@@ -17,6 +17,10 @@ export interface PrerequisiteFacts {
   scores: Readonly<Record<Ability, number>>;
   capabilities: ReadonlySet<PrerequisiteCapability>;
   armorTrainings: ReadonlySet<ArmorTraining>;
+  /** V4-136 : le niveau dans chaque classe ; absent, un prérequis de niveau de classe n'est pas jugé. */
+  classLevels?: Readonly<Record<string, number>>;
+  /** V4-136 : les dons déjà pris (Manifestations occultes comprises) ; absent, un prérequis de don n'est pas jugé. */
+  feats?: ReadonlySet<string>;
 }
 
 export interface UnmetPrerequisite {
@@ -60,6 +64,10 @@ export function describePrerequisite(p: Prerequisite): string {
       return `Formation aux ${orList(p.any.map((t) => ARMOR_LABELS[t]))}`;
     case "text":
       return p.text;
+    case "class_level":
+      return `${p.label ?? p.class} de niveau ${p.min} ou plus`;
+    case "feat":
+      return p.label ?? p.key;
   }
 }
 
@@ -76,6 +84,10 @@ export function prerequisiteMet(p: Prerequisite, facts: PrerequisiteFacts): bool
       return p.any.some((t) => facts.armorTrainings.has(t));
     case "text":
       return null;
+    case "class_level":
+      return facts.classLevels ? (facts.classLevels[p.class] ?? 0) >= p.min : null;
+    case "feat":
+      return facts.feats ? facts.feats.has(p.key) : null;
   }
 }
 
@@ -90,6 +102,10 @@ function why(p: Prerequisite, facts: PrerequisiteFacts): string {
       return "absente";
     case "text":
       return "";
+    case "class_level":
+      return `niveau ${facts.classLevels?.[p.class] ?? 0}`;
+    case "feat":
+      return "non pris";
   }
 }
 

@@ -3,6 +3,7 @@ import "server-only";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
+import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { immunitesDEtat } from "@/src/core/rules/etats";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
@@ -1587,6 +1588,12 @@ export async function resolveTargetedRoll(
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
         degatsAPart((cast.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total })), rolled.attack.isCritical);
+        // V4-136 (Décharge répulsive) : comme le Coup appuyé du barbare, la table déplace le pion.
+        if (sortsDesignes(ctx.characterData.choices, DECHARGE_REPULSIVE).includes(action.spellKey)) {
+          const taille = await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+          const metres = repousseParDecharge(ctx.characterData.choices, action.spellKey, taille ?? undefined);
+          fait(metres > 0 ? `Décharge répulsive : ${target.label} est repoussé de ${metres} m en ligne droite (la table déplace le pion).` : `Décharge répulsive : ${target.label} est trop grand pour reculer.`);
+        }
       }
       const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
       if (moitie !== null) {

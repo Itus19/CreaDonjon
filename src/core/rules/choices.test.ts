@@ -501,6 +501,33 @@ describe("V4-56 — prérequis, reprise et hausse de caractéristique d'un don",
     expect(r.features.flatMap((f) => f.modifiers).filter((m) => m.target === "ability.str")).toHaveLength(1);
   });
 
+  it("V4-136 : une Manifestation occulte en demande une autre, prise plus tôt, et un niveau d'occultiste", () => {
+    const PACTE: FeatChoiceData = { key: "pact-of-the-blade", label: "Pacte de la lame", category: "eldritch-invocation", modifiers: [], grants: [] };
+    const SOIF: FeatChoiceData = {
+      key: "thirsting-blade",
+      label: "Lame assoiffée",
+      category: "eldritch-invocation",
+      modifiers: [],
+      prerequisites: [{ kind: "class_level", class: "warlock", label: "Occultiste", min: 5 }, { kind: "feat", key: "pact-of-the-blade", label: "Pacte de la lame" }],
+      grants: [],
+    };
+    const manif = { "pact-of-the-blade": PACTE, "thirsting-blade": SOIF };
+    const occultiste: ChoiceSource = {
+      key: "warlock-eldritch-invocations",
+      label: "Manifestations occultes",
+      layer: 5,
+      grants: [
+        { id: "i1", label: { fr: "Manifestation" }, from: { kind: "feat", category: "eldritch-invocation" } },
+        { id: "i2", label: { fr: "Manifestation" }, from: { kind: "feat", category: "eldritch-invocation" } },
+      ],
+    };
+    const faits = { ...facts(10, 10, 5), classLevels: { warlock: 5 } };
+    const avec = resolveChoices({ sources: [occultiste], choices: { "warlock-eldritch-invocations.i1": ["pact-of-the-blade"], "warlock-eldritch-invocations.i2": ["thirsting-blade"] }, characterLevel: 5, feats: manif, prerequisiteFacts: faits });
+    expect(avec.open.map((c) => c.chosen)).toEqual([["pact-of-the-blade"], ["thirsting-blade"]]);
+    const sans = resolveChoices({ sources: [occultiste], choices: { "warlock-eldritch-invocations.i2": ["thirsting-blade"] }, characterLevel: 5, feats: manif, prerequisiteFacts: faits });
+    expect(sans.open[1].refused).toEqual([{ value: "thirsting-blade", reasons: ["Prérequis : Pacte de la lame (non pris)"] }]);
+  });
+
   it("sans les faits du personnage, les prérequis ne sont pas jugés mais suivent le don jusqu'à la fiche", () => {
     const r = resolveChoices({ sources: [niveau(4)], choices: { "fighter.l4.feat": ["grappler"] }, characterLevel: 4, feats });
     expect(r.open[0].chosen).toEqual(["grappler"]);

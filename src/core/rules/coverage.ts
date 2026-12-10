@@ -107,6 +107,11 @@ export function playedByEngineCode(key: string): boolean {
  *   emplacements, le DD et l'attaque au Charisme comme toute classe lanceuse ;
  *   une option de Métamagie gratuite par tour pendant la Sorcellerie innée
  *   (`coutDesMetamagies`, `ensorceleur.ts`), au solo et à la table.
+ * - **Magie de pacte** (Occultiste 1), V3.1-113 : la réserve de pacte séparée,
+ *   rendue au repos court (`computeSpellSlots`, `castSpell`, `shortRest`) ; et
+ *   **Maître de l'occulte** (Occultiste 20), V4-136 : la Rouerie magique rend
+ *   tous les emplacements de pacte (activation `cunning-master` de
+ *   `warlock-magical-cunning`, réservée par `has_feature`).
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -125,6 +130,8 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "boon-of-spell-recall",
   "sorcerer-spellcasting",
   "sorcerer-arcane-apotheosis",
+  "warlock-pact-magic",
+  "warlock-eldritch-master",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

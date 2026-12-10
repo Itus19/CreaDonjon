@@ -61,6 +61,8 @@ export interface FeatChoiceData {
   /** V4-133 : ce que le don joue (bloc `activation`) et ses ressources (bloc `resources`) : Faveur du destin, Chance. */
   activation?: ResolvedFeature["activation"];
   resources?: ResolvedFeature["resources"];
+  /** V4-136 : les sorts qu'il accorde (bloc `granted_spells`) : Armure d'ombres, Pacte de la chaîne. */
+  spells?: readonly { key: string; at_level?: number; always_prepared?: boolean; free_cast?: FreeCast }[];
 }
 
 /** Ce que le moteur sait d'un sort pour valider un choix : son niveau et les listes de classe qui le portent. */
@@ -71,6 +73,8 @@ export interface SpellMeta {
   school?: string;
   /** V4-129 : le sort se lance en une action (Maîtrise des sorts). Absent : inconnu, le choix `casting_action` le refuse. */
   castingAction?: boolean;
+  /** V4-136 : le sort porte la mention « rituel » (Pacte du grimoire). Absent : inconnu, le choix `ritual` le refuse. */
+  ritual?: boolean;
 }
 
 export interface ResolveChoicesInput {
@@ -206,6 +210,7 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
     if (from.max_level !== undefined && meta.level > from.max_level) return false;
     if (from.school !== undefined && meta.school !== from.school) return false;
     if (from.casting_action && meta.castingAction !== true) return false;
+    if (from.ritual && meta.ritual !== true) return false;
     if (from.spellbook && input.spellbook && !input.spellbook.includes(key)) return false;
     if (from.list !== undefined && !meta.lists.includes(from.list)) return false;
     return from.lists === undefined || from.lists.some((l) => meta.lists.includes(l));
@@ -274,7 +279,9 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
         const a = answerOf(`${prefix}.${g.id}`).values[0];
         if (a && (ABILITIES as readonly string[]).includes(a)) scores[a as Ability] -= g.from.increase.amount;
       }
-      reasons.push(...unmetPrerequisites(feat.prerequisites, { ...facts, scores }).map((u) => `Prérequis : ${u.reason}`));
+      // V4-136 : les dons déjà pris dans ces choix (une Manifestation occulte en demande une autre), avant celui-ci.
+      const feats = new Set([...(facts.feats ?? []), ...featsTaken.keys()]);
+      reasons.push(...unmetPrerequisites(feat.prerequisites, { ...facts, scores, feats }).map((u) => `Prérequis : ${u.reason}`));
     }
     return reasons;
   }
@@ -354,7 +361,8 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
         }
         case "spell": {
           open.chosen = retain(answer.values, count, (v) => spellAccepted(v, from));
-          const spells = featureSpells(
+          // V4-136 : un sort seulement désigné (déjà connu) n'est pas accordé une seconde fois.
+          const spells = from.target_only ? [] : featureSpells(
             open.chosen.map((k) => ({ key: k, at_level: grant.at_level, always_prepared: from.always_prepared, free_cast: from.free_cast })),
             ability,
             classKey
@@ -396,7 +404,7 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
           const featSource: ChoiceSource = { key: `${key}.${feat.key}`, label: feat.label, layer: 5, grants: feat.grants };
           const featScope: Scope = { prefix: `${key}.${feat.key}`, source: featSource, atLevel: open.atLevel };
           // Un don choisi figure parmi les traits même sans effet chiffré (Vigilant).
-          pushFeature(`choice:${key}`, feat.label, featScope, resolveDeclaredModifiers(feat.modifiers, featSource.key, feat.label, 5), [], true);
+          pushFeature(`choice:${key}`, feat.label, featScope, resolveDeclaredModifiers(feat.modifiers, featSource.key, feat.label, 5), featureSpells(feat.spells ?? [], ability, classKey), true);
           // V4-56 : la fiche calculée signale un prérequis qui ne tient plus (une caractéristique baissée depuis).
           if (feat.prerequisites && feat.prerequisites.length > 0) {
             const pushed = result.features[result.features.length - 1];

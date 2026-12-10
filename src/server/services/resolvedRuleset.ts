@@ -234,7 +234,7 @@ interface BatchEntry {
   name: string;
   fields: Record<string, unknown>;
   /** V4-55 : niveau, listes et école d'un sort, lus dans `spell_casting` (fiche officielle, personnelle ou maison). */
-  spell?: { level: number; classes: string[]; school: string; castingAction?: boolean } | null;
+  spell?: { level: number; classes: string[]; school: string; castingAction?: boolean; ritual?: boolean } | null;
   progressionRows: ProgressionRow[];
   /**
    * Le bloc `background` : V4-58, la seule forme lue d'un historique (SRD, personnel ou maison) ;
@@ -684,8 +684,14 @@ async function fetchFeatCatalog(
       // V4-133 : ce que le don joue, déjà lu avec ses blocs (aucune requête de plus).
       ...(entry.activation ? { activation: entry.activation } : {}),
       ...(entry.resources && entry.resources.length > 0 ? { resources: entry.resources } : {}),
+      // V4-136 : les sorts qu'il accorde (Armure d'ombres : armure du mage à volonté).
+      ...(entry.grantedSpells && entry.grantedSpells.length > 0 ? { spells: entry.grantedSpells } : {}),
     };
   }
+  // V4-136 : un don qui en accorde un autre (Enseignement des Premiers-Nés : un don d'origine) : une vague de plus,
+  // seulement pour les catégories qu'on n'a pas encore.
+  const suivantes = new Set([...featCategoriesOf(Object.values(catalog).flatMap((f) => f.grants), new Set())].filter((c) => !categories.has(c)));
+  if (suivantes.size > 0) return { ...(await fetchFeatCatalog(supabase, rulesetId, suivantes, locale)), ...catalog };
   return catalog;
 }
 
@@ -746,7 +752,7 @@ export async function readSpellMeta(supabase: TypedClient, rulesetId: string, sp
   const batch = await fetchEntriesBatch(supabase, rulesetId, spellKeys, "en");
   const spells: Record<string, SpellMeta> = {};
   for (const [key, entry] of batch) {
-    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school, ...(entry.spell.castingAction !== undefined ? { castingAction: entry.spell.castingAction } : {}) };
+    if (entry.spell) spells[key] = { level: entry.spell.level, lists: entry.spell.classes, school: entry.spell.school, ...(entry.spell.castingAction !== undefined ? { castingAction: entry.spell.castingAction } : {}), ...(entry.spell.ritual !== undefined ? { ritual: entry.spell.ritual } : {}) };
   }
   return spells;
 }

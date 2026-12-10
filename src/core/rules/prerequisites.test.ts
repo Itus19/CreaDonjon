@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describePrerequisite, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
+import { describePrerequisite, prerequisiteMet, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 
 const niveau4: PrerequisiteFacts = {
@@ -36,5 +36,27 @@ describe("describePrerequisite", () => {
   it("écrit les alternatives en français", () => {
     expect(describePrerequisite(lutteur[1])).toBe("Force ou Dextérité 13 ou plus");
     expect(describePrerequisite({ kind: "capability", any: ["spellcasting", "pact_magic"] })).toBe("Capacité Sorts ou Magie de pacte");
+  });
+});
+
+describe("V4-136 — niveau dans une classe et autre don pris (Manifestations occultes)", () => {
+  const lameAssoiffee: Prerequisite[] = [
+    { kind: "class_level", class: "warlock", label: "Occultiste", min: 5 },
+    { kind: "feat", key: "pact-of-the-blade", label: "Pacte de la lame" },
+  ];
+  it("tient avec le niveau d'occultiste et le pacte pris", () => {
+    expect(unmetPrerequisites(lameAssoiffee, { ...niveau4, level: 6, classLevels: { warlock: 5 }, feats: new Set(["pact-of-the-blade"]) })).toEqual([]);
+  });
+  it("le niveau de personnage ne suffit pas : c'est le niveau dans la classe qui compte", () => {
+    const manque = unmetPrerequisites(lameAssoiffee, { ...niveau4, level: 8, classLevels: { warlock: 3, fighter: 5 }, feats: new Set(["pact-of-the-blade"]) });
+    expect(manque.map((m) => m.reason)).toEqual(["Occultiste de niveau 5 ou plus (niveau 3)"]);
+  });
+  it("sans le don requis, la raison le nomme", () => {
+    const manque = unmetPrerequisites(lameAssoiffee, { ...niveau4, classLevels: { warlock: 5 }, feats: new Set() });
+    expect(manque.map((m) => m.reason)).toEqual(["Pacte de la lame (non pris)"]);
+  });
+  it("sans les faits (niveaux de classe, dons pris), la table tranche : rien ne bloque", () => {
+    expect(prerequisiteMet(lameAssoiffee[0], niveau4)).toBeNull();
+    expect(prerequisiteMet(lameAssoiffee[1], niveau4)).toBeNull();
   });
 });
