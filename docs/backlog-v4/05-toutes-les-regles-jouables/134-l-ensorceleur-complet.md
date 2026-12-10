@@ -14,7 +14,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - La Faveur épique suit V4-133 (PR 318) : deux dons de Faveur épique y restent partiels (Esprit nocturne, Déplacement dimensionnel).
 
 **Critères d'acceptation**
-- [ ] Le relevé régénéré donne l'ensorceleur à 13 aptitudes jouables sur 14 au moins (la Faveur épique peut rester partielle tant que deux dons de Faveur épique le sont).
+- [x] Le relevé régénéré donne l'ensorceleur à 13 aptitudes jouables sur 14 au moins (la Faveur épique peut rester partielle tant que deux dons de Faveur épique le sont).
 - [x] Chaque aptitude se joue en solo par une phrase, et à la table selon l'esquisse choisie.
 - [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
@@ -35,3 +35,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Sort renforcé se coche avant le lancer à la table (le serveur relance les dés faibles) plutôt qu'après les dégâts : ceux-ci sont déjà appliqués ou figés dans la sauvegarde demandée.
 - Compagnon draconique sans Concentration : en solo seulement (à la table, le MJ rompt la Concentration à la main).
 - Une Sorcellerie innée active profite aussi aux sorts d'une autre classe d'un multiclassé.
+
+**Après fusion** (PR 321, 10 décembre) : import `Feats,Features,Subclasses,Classes` (294 fiches, 0 échec) ; relevé régénéré : Ensorceleur 14 aptitudes jouables sur 15 (la Faveur épique reste non évaluée, V4-133), Sous-classes 4 jouables sur 12.
