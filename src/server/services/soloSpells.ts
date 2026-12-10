@@ -11,10 +11,10 @@ import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, 
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
-import { profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
+import { profilDEtats, sauvegardeSelonEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { AdvantageState } from "@/src/core/rules/action";
-import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
+import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -595,8 +595,39 @@ export async function castSoloSpell(
       castBase.metamagie = { ids: [...(castBase.metamagie?.ids ?? []), "seeking"], transmuteEn: castBase.metamagie?.transmuteEn, souple: true };
     }
     // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
-    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(energie ? { damageType: energie.type } : {}) });
+    // V4-120 : sur une touche, la cible passe par l'exécuteur — ce que la fiche impose à la touche (un état, un effet qui dure,
+    // une sauvegarde) s'applique avec les dégâts. Sa CA, et ses sauvegardes si la touche en demande.
+    let cibleTouchee: { id: string; etat: TriggerActorState } | null = null;
+    if (verdict === "hit" && target) {
+      const numbers: Record<string, number> = ac !== null ? { ac } : {};
+      const saveOutcomes: Partial<Record<string, "fail" | "advantage" | "disadvantage">> = {};
+      for (const a of premierEffet?.savesOnHit ?? []) {
+        const lu = await saveBonusOf(supabase, { target, ability: a, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: premierEffet?.summary.conditions ?? [] } });
+        numbers[`save.${a}`] = lu.bonus;
+        if (lu.selonEtats) saveOutcomes[a] = lu.selonEtats;
+      }
+      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}) } };
+    }
+    cast = await castSpell(supabase, {
+      ...castBase,
+      critical: attack.isCritical,
+      rollDamage: verdict === "hit" || (appuye && verdict === "miss"),
+      ...(energie ? { damageType: energie.type } : {}),
+      ...(cibleTouchee ? { jeu: { casterId: ctx.entityId, ...(saveDc !== undefined ? { saveDc } : {}), cibles: [cibleTouchee] } } : {}),
+    });
     if ("error" in cast) return { error: spellError(cast.error) };
+    if (cibleTouchee && target) {
+      // Les dégâts partent par `detail.damage`, comme une arme ; le reste de la touche part ici.
+      const resolus = cast.jeu?.effects ?? [];
+      const etats = [...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === target.id ? [e.key] : [])), ...(cast.jeu?.applied ?? []).filter((a) => a.bearer === target.id).flatMap((a) => a.conditions)];
+      for (const jet of resolus) if (jet.action === "saving_throw") facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
+      for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
+      if (etats.length > 0) facts.push(`${target.label} : ${[...new Set(etats)].map((k) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k).join(", ")} (${spell.label}).`);
+      const repete = (cast.jeu?.applied ?? []).find((a) => a.repeatSave)?.repeatSave;
+      if (spell.concentration && etats.length > 0 && params.campaignId) {
+        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [...new Set(etats)], bearers: [target.id], round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? "con", dc: repete.dc } : null });
+      }
+    }
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
       `${who} lance ${spell.label}${sur} : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
@@ -958,10 +989,23 @@ const DAMAGE_TYPE_FR: Record<string, string> = {
 };
 
 /** V3.2-213, V4-55 — ce que dit la charge d'effets du sort résolu (surcharges de la variante comprises), et son rebond (H14). */
-async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null } | null> {
+async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[] } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
-  return effets.success ? { summary: spellSummary(effets.data), leap: effets.data.leap ?? null } : null;
+  if (!effets.success) return null;
+  // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
+  const savesOnHit = new Set<Ability>();
+  const parcourir = (liste: readonly EffectNode[]) => {
+    for (const e of liste) {
+      if (e.action === "saving_throw") {
+        const a = abilityKey(e.ability);
+        if (a) savesOnHit.add(a);
+      }
+      for (const b of effectBranches(e)) parcourir(b);
+    }
+  };
+  for (const e of effets.data.effects) if (e.action === "attack") parcourir(e.on_hit ?? []);
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: [...savesOnHit] };
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

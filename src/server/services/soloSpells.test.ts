@@ -93,6 +93,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
   castSpell: async (
     _s: unknown,
     p: {
+      spellKey: string;
       slotLevel: number;
       rollDamage?: boolean;
       free?: boolean;
@@ -112,7 +113,19 @@ vi.mock("@/src/server/services/characterActions", () => ({
       const { runEffectList } = await import("@/src/core/rules/effectList");
       const { avecLeLanceur } = await vi.importActual<typeof import("@/src/server/services/characterActions")>("@/src/server/services/characterActions");
       const cibles = typeof p.jeu.cibles === "function" ? p.jeu.cibles(p.metamagie?.ids ?? []) : p.jeu.cibles;
-      const charge = effectsV1ToV2({ effects: [{ id: "e1", ...(degats ? { formula: { op: "dice", count: 1, faces: 10 }, damage_type: "fire" } : {}), save: { ability: "dex", effect_on_success: "half" }, target: { immune_conditions_block: ["prone"] }, repeat_save: "turn_end" }] });
+      // Une attaque de sort (le jeu ne lui passe sa cible que sur une touche) : 1d10 de feu à la touche, rien d'autre.
+      const touche = ["fire-bolt", "chromatic-orb", "rayon-test"].includes(p.spellKey);
+      const charge =
+        p.spellKey === "rayon-test"
+          ? {
+              targets: { kind: "creature" as const },
+              effects: [{ action: "attack" as const, who: "target", reach: "ranged" as const, source: "spell" as const, bonus: { op: "ref" as const, name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage" as const, who: "target", amount: { op: "dice" as const, count: 2, faces: 8 }, damage_type: "poison" }, { action: "apply_condition" as const, who: "target", key: "poisoned" }] }],
+              durable_effects: [],
+              variants: null,
+            }
+          : touche
+        ? effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 1, faces: 10 }, damage_type: "fire", attack: { range: "ranged" } }] })
+        : effectsV1ToV2({ effects: [{ id: "e1", ...(degats ? { formula: { op: "dice", count: 1, faces: 10 }, damage_type: "fire" } : {}), save: { ability: "dex", effect_on_success: "half" }, target: { immune_conditions_block: ["prone"] }, repeat_save: "turn_end" }] });
       const joue = runEffectList({
         effects: charge.effects,
         durableEffects: charge.durable_effects,
@@ -124,6 +137,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
         round: null,
         rng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 },
         sharedDice: () => degats?.total ?? 0,
+        ...(touche ? { attackVerdict: { hit: true, critical: false } } : {}),
       });
       if (joue.ok) jeu = { effects: joue.effects, applied: joue.applied };
     }
@@ -153,7 +167,7 @@ const ctx = {
   entityId: "pj",
   entityName: "Ysolde",
   rulesetId: "rs",
-  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
+  spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
   activeEffects: [],
   weaponByKey: {},
@@ -163,6 +177,7 @@ const ctx = {
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
 const SORTS: SpellOption[] = [
+  { key: "rayon-test", label: "Rayon nauséeux", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { shape: "cone", size: 4.5, origin: "self" }, durationRounds: null },
@@ -666,5 +681,20 @@ describe("la zone lue sur le plan (V4-120)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.effects).toContainEqual({ action: "deal_damage", who: "pj", amount: 3 });
     expect(r.facts).toContain("Ysolde : sauvegarde réussie, 3 dégâts.");
+  });
+});
+
+describe("l'attaque de sort qui touche (V4-120)", () => {
+  it("ce que la fiche impose à la touche s'applique avec les dégâts ; rien sur un raté", async () => {
+    const r = await lancer("rayon-test", gobelin, 1);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toEqual([{ action: "apply_condition", who: "participant:g1", key: "poisoned" }]);
+    expect(r.facts).toContain("Gobelin : Empoisonné (Rayon nauséeux).");
+    expect(r.detail.damage).toMatchObject({ total: 7 });
+
+    attaque = { total: 6, isCritical: false, isCriticalFail: false };
+    const rate = await lancer("rayon-test", gobelin, 1);
+    if ("error" in rate) throw new Error(rate.error);
+    expect(rate.effects).toEqual([]);
   });
 });
