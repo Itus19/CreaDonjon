@@ -217,3 +217,20 @@ export function sournoiseSansLesDes(formule: FormulaNode, cout: number): Formula
 export function porteUneTrousseDEmpoisonneur(objets: readonly { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]): boolean {
   return objets.some((o) => /poisoner|empoisonneur/i.test(`${o.ref?.key ?? ""} ${o.name ?? ""} ${o.label ?? ""}`));
 }
+
+/**
+ * Attaque sournoise (SRD 5.2.1) : l'avantage au jet, ou un ennemi de la cible
+ * à 1,5 m d'elle, pas Neutralisé, sans désavantage au jet. `distanceM` null :
+ * personne n'est posé sur un plan — on ne sait pas, la table tranche
+ * (`undefined`), comme avant ce ticket.
+ */
+export function conditionSournoise(p: {
+  avantage: "advantage" | "disadvantage" | "normal";
+  allies: readonly { conditions: readonly string[]; distanceM: number | null }[];
+}): boolean | undefined {
+  if (p.avantage === "advantage") return true;
+  if (p.avantage === "disadvantage") return false;
+  const debout = p.allies.filter((a) => !estNeutralise(a.conditions));
+  if (debout.some((a) => a.distanceM !== null && a.distanceM <= 1.5 + 1e-9)) return true;
+  return debout.some((a) => a.distanceM === null) ? undefined : false;
+}

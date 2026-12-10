@@ -163,6 +163,7 @@ export async function soloRollWindow(
     acBonus: 0,
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
+    ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
   };
 
   const result = await interveneOnRoll(supabase, {

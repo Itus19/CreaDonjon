@@ -90,6 +90,8 @@ const zPendingRequestBase = z.object({
    * héroïque ; le tour attend « Relancer » ou « Garder ». Le naturel et le total
    * (dés de bonus compris, déjà lancés) sont gardés ici, rien n'est encore écrit.
    */
+  /** V4-125 : la condition de l'Attaque sournoise, constatée à la touche et portée par les dégâts chaînés ; absente, la fenêtre propose. */
+  sneak_edge: z.boolean().optional(),
   inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
 });
 

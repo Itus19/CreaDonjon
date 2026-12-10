@@ -73,6 +73,8 @@ import { tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFrom
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { zonePoint } from "@/src/core/rules/rollWindow";
+import { conditionSournoise } from "@/src/core/rules/roublard";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -215,6 +217,38 @@ async function etatsPourLAttaque(
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
     jetsPropres: true,
+  });
+}
+
+/**
+ * V4-125 — la condition de l'Attaque sournoise d'une attaque solo qui touche :
+ * l'avantage du jet, ou un allié du personnage (ligne alliée du combat, pas
+ * Neutralisée) dans la même zone que la cible. Rien n'est lu sans aptitude
+ * qui en dépende, ni quand l'avantage tranche ; sinon les lignes du combat et
+ * la scène. `undefined` : on ne sait pas (pas de zone), la fenêtre propose.
+ */
+async function sournoiseEnSolo(supabase: TypedClient, params: { ctx: CharacterActionContext; pending: PendingRequest; campaignId: string }): Promise<boolean | undefined> {
+  const enDepend = params.ctx.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.edge === true));
+  if (!enDepend) return undefined;
+  const avantage = params.pending.advantage ?? "normal";
+  if (avantage !== "normal" || !params.pending.target_id?.startsWith("participant:")) return conditionSournoise({ avantage, allies: [] });
+  const ligneCible = await getCombatParticipantById(supabase, params.pending.target_id.slice("participant:".length));
+  if (!ligneCible) return false;
+  const [lignes, scene] = await Promise.all([listCombatParticipants(supabase, ligneCible.combat_id), getSceneState(supabase, params.campaignId)]);
+  const zoneDe = (entityId: string | null) => (entityId ? scene?.present.find((p) => p.entityId === entityId)?.zone : undefined);
+  const zoneCible = zoneDe(ligneCible.entity_id);
+  const etatsDe = (row: { conditions: unknown }) => (Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+  return conditionSournoise({
+    avantage,
+    allies: lignes
+      .filter((l) => l.is_ally && l.id !== ligneCible.id && l.entity_id !== params.ctx.entityId)
+      .map((l) => {
+        const zone = zoneDe(l.entity_id);
+        return {
+          conditions: [...etatsDe(l), ...(l.hp_current === 0 ? ["unconscious"] : [])],
+          distanceM: zone && zoneCible ? Math.hypot(zonePoint(zone).x - zonePoint(zoneCible).x, zonePoint(zone).y - zonePoint(zoneCible).y) : null,
+        };
+      }),
   });
 }
 
@@ -1678,6 +1712,7 @@ async function finishResolution(
     if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
+        const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
         chained = {
           ...basis,
           target_id: pending.target_id,
@@ -1686,6 +1721,7 @@ async function finishResolution(
           actor_name: pending.actor_name,
           player_action_text: pending.player_action_text,
           critical: isCritical,
+          ...(edge !== undefined ? { sneak_edge: edge } : {}),
         };
       }
     }

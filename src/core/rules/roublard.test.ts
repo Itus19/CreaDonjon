@@ -3,6 +3,7 @@ import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import {
   avantageContreInsaisissable,
+  conditionSournoise,
   brancheAvecDerobade,
   coutDesFrappes,
   degatsAvecDerobade,
@@ -147,5 +148,21 @@ describe("Frappe malicieuse (Roublard 5, 11, 14 ; Voleur 9)", () => {
     expect(porteUneTrousseDEmpoisonneur([{ ref: { kind: "rule", key: "poisoners-kit" } }])).toBe(true);
     expect(porteUneTrousseDEmpoisonneur([{ name: "Trousse d'empoisonneur" }])).toBe(true);
     expect(porteUneTrousseDEmpoisonneur([{ ref: { kind: "rule", key: "thieves-tools" } }])).toBe(false);
+  });
+});
+
+describe("conditionSournoise", () => {
+  it("l'avantage suffit, le désavantage interdit", () => {
+    expect(conditionSournoise({ avantage: "advantage", allies: [] })).toBe(true);
+    expect(conditionSournoise({ avantage: "disadvantage", allies: [{ conditions: [], distanceM: 1.5 }] })).toBe(false);
+  });
+  it("un allié au contact de la cible, pas neutralisé", () => {
+    expect(conditionSournoise({ avantage: "normal", allies: [{ conditions: [], distanceM: 1.5 }] })).toBe(true);
+    expect(conditionSournoise({ avantage: "normal", allies: [{ conditions: ["unconscious"], distanceM: 1.5 }] })).toBe(false);
+    expect(conditionSournoise({ avantage: "normal", allies: [{ conditions: [], distanceM: 6 }] })).toBe(false);
+  });
+  it("sans plan, on ne sait pas : le choix reste à la table", () => {
+    expect(conditionSournoise({ avantage: "normal", allies: [{ conditions: [], distanceM: null }] })).toBeUndefined();
+    expect(conditionSournoise({ avantage: "normal", allies: [] })).toBe(false);
   });
 });

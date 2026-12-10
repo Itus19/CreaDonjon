@@ -237,6 +237,14 @@ export async function gatherReactors(
     const actor: TriggerActorState = { conditions: [...state.conditions], features: ctx.sheet.features.map((f) => f.key), numbers: numbersByRule[premiere] ?? {} };
     pool.ctx = { actors: { ...pool.ctx.actors, [pc.entity_id]: actor } };
   }
+  // V4-125 : les états des autres participants (un monstre Invisible ou Caché), pour qu'une réaction qui exige de voir
+  // l'auteur du jet (Esquive instinctive) le sache. Aucune lecture de plus : ils sont sur les lignes du combat.
+  for (const p of params.participants) {
+    const key = p.entity_id && params.pcs.some((c) => c.entity_id === p.entity_id) ? p.entity_id : `participant:${p.id}`;
+    if (pool.ctx.actors[key]) continue;
+    const conditions = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+    pool.ctx = { actors: { ...pool.ctx.actors, [key]: { conditions, features: [], numbers: {} } } };
+  }
   return pool;
 }
 
