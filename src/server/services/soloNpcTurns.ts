@@ -23,7 +23,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { ciblesDeZone, cleDUsage, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, cleDUsage, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -1450,7 +1450,7 @@ export async function jouerTourDesPnj(
     }
 
     // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
-    // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`ciblesDeZone`), et vaut ses dégâts fois les ennemis pris.
+    // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`areaTargetsInScene`), et vaut ses dégâts fois les ennemis pris.
     const incantation = incantations.get(pnj.entity_id);
     if (incantation && ennemis.length > 0) {
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -1468,7 +1468,7 @@ export async function jouerTourDesPnj(
       const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
       const sculpte = sculpteLesSorts(statblocks.get(pnj.entity_id)?.traits);
       const ciblesPour = (m: MecaniqueSort, niveau: number) => {
-        const prises = ciblesDeZone({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const prises = areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
         const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
         return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
       };
@@ -1648,7 +1648,7 @@ export async function jouerTourDesPnj(
         if (!res || usagesRestants(utilises, res) <= 0) continue;
         // Loin, un souffle court ne l'atteint pas.
         if (zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18) continue;
-        const cibles = ciblesDeZone({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const cibles = areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
         const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
         const prisAllies = cibles.length - prisEnnemis;
         // Un état seul (la Toile) : d'abord, tant que la cible ne le porte pas.

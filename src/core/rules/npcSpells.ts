@@ -288,26 +288,35 @@ export type ZoneDeSort = EffectArea;
  *
  * Rendus dans l'ordre de `autres`, la cible toujours dedans.
  */
-export function ciblesDeZone(p: {
+export function areaTargetsInScene(p: {
   zone: ZoneDeSort | null;
   lanceur: { id: string; pos: Point | null };
   cible: { id: string; pos: Point | null };
   /** Les autres participants debout (cible comprise, lanceur exclu) ; `ennemi` : du lanceur ; `zone` : vis-à-vis du personnage, « engaged » pour lui-même. */
   autres: readonly { id: string; pos: Point | null; ennemi: boolean; zone: ZoneCombat }[];
+  /**
+   * V4-120 — le lanceur peut se trouver dans sa propre zone posée sur un point (la Boule de feu
+   * d'un personnage sur un ennemi au contact) : il est alors pris, en dernier. Jamais pour une
+   * zone qui part de lui (cône, ligne, « Self »).
+   */
+  lanceurDedans?: boolean;
 }): string[] {
   if (!p.zone) return [p.cible.id];
   if (p.lanceur.pos && p.cible.pos) {
     const directionnelle = p.zone.shape === "cone" || p.zone.shape === "line";
+    const depuisLui = directionnelle || p.zone.origin === "self";
     const lu = areaTargets({
-      area: { shape: p.zone.shape, size: p.zone.size, ...(p.zone.width ? { width: p.zone.width } : {}), origin: directionnelle || p.zone.origin === "self" ? "self" : "point" },
+      area: { shape: p.zone.shape, size: p.zone.size, ...(p.zone.width ? { width: p.zone.width } : {}), origin: depuisLui ? "self" : "point" },
       caster: p.lanceur,
       point: p.cible.pos,
       aim: p.cible.pos,
-      others: p.autres.map((o) => ({ id: o.id, pos: o.pos })),
+      // Une zone posée sur un point ne met pas le lanceur à part (`areaTargets`) : il y est pris s'il s'y tient.
+      others: [...p.autres.map((o) => ({ id: o.id, pos: o.pos })), ...(p.lanceurDedans && !depuisLui ? [p.lanceur] : [])],
     });
     const ids = new Set(lu.ok ? lu.ids : []);
     ids.add(p.cible.id);
-    return p.autres.filter((o) => ids.has(o.id)).map((o) => o.id);
+    const pris = p.autres.filter((o) => ids.has(o.id)).map((o) => o.id);
+    return ids.has(p.lanceur.id) && p.lanceurDedans && !depuisLui ? [...pris, p.lanceur.id] : pris;
   }
   const cible = p.autres.find((o) => o.id === p.cible.id);
   if (!cible || cible.zone !== "engaged") return [p.cible.id];
