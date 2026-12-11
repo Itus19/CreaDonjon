@@ -9,13 +9,14 @@ import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
-import { attackVerdict, damageAfterSave } from "@/src/core/rules/targeting";
-import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
+import { attackVerdict } from "@/src/core/rules/targeting";
+import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
+import { profilDEtats, sauvegardeSelonEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { AdvantageState } from "@/src/core/rules/action";
-import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
+import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
@@ -38,12 +39,11 @@ import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
-import { abriDeLaCible } from "@/src/server/services/scenePlan";
+import { abriDeLaCible, ciblesDeZoneDuPj } from "@/src/server/services/scenePlan";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { pousserUnPresent } from "@/src/server/services/deplacementForceSolo";
 import { teleportationParSortSolo } from "@/src/server/services/teleportationSolo";
 import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
-import { serverRng } from "@/src/server/services/rng";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
@@ -349,6 +349,8 @@ export async function castSoloSpell(
     targets?: readonly IntentTargetDetail[];
     /** V3.2-213 : la phrase du joueur, où il nomme un choix du sort (« orbe chromatique de feu »). */
     text?: string;
+    /** V4-120 : tous les présents que le serveur connaît ; sur le plan, la zone prend ceux qu'elle couvre, nommés ou non. */
+    presents?: readonly IntentTargetDetail[];
     /**
      * V4-67 : le sort préparé (Se tenir prêt) que la réaction libère : son emplacement a été dépensé à la
      * préparation, au niveau `choice.slotLevel` ; aucun n'est repris ici.
@@ -436,13 +438,28 @@ export async function castSoloSpell(
   // V3.2-97 : une zone touche tous les présents nommés ; un sort à une cible ne garde que le premier.
   // V4-134 (Sort jumelé) : un sort qui gagne une cible par niveau en prend une de plus, la deuxième nommée.
   const jumele = nommeesMM.includes("twinned") && SORTS_JUMELABLES.includes(spell.key) && !spell.area;
-  const cibles = target
+  const nommees = target
     ? spell.area
       ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)]
       : jumele
         ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id).slice(0, 1)]
         : [target]
     : [];
+  // V4-120 (demande de l'auteur du 10 décembre) : sur le plan, la zone prend tous ceux qu'elle couvre, alliés compris,
+  // et le lanceur s'il s'y tient ; sans plan ni positions, les présents que la phrase nomme.
+  const surLePlan =
+    target && spell.area && params.campaignId && params.presents
+      ? await ciblesDeZoneDuPj(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, aimId: target.id, zone: spell.area, presents: params.presents }).catch((e: unknown) => {
+          // Le sort passe d'abord : sans plan lisible, la zone se lit comme sans plan.
+          console.error("Zone du sort non lue sur le plan", e);
+          return null;
+        })
+      : null;
+  const soiMeme: IntentTargetDetail = { id: ctx.entityId, label: who, ac: null, hpCurrent: null, source: "combat" };
+  const cibles = surLePlan
+    ? surLePlan.flatMap((id) => (id === ctx.entityId ? [soiMeme] : (params.presents ?? []).filter((t) => t.id === id)))
+    : nommees;
+  if (surLePlan && cibles.length > 0) facts.push(`${spell.label} : la zone prend ${listeFr(cibles.map((c) => (c.id === ctx.entityId ? `${who} (le lanceur)` : c.label)))}, d'après le plan.`);
   const sur = cibles.length > 0 ? ` sur ${listeFr(cibles.map((c) => c.label))}` : "";
 
   // ADR 0121 : un sort de dégâts sur un présent de la scène ouvre le combat, comme une arme ; la CA vient alors de sa fiche.
@@ -587,8 +604,39 @@ export async function castSoloSpell(
       castBase.metamagie = { ids: [...(castBase.metamagie?.ids ?? []), "seeking"], transmuteEn: castBase.metamagie?.transmuteEn, souple: true };
     }
     // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
-    cast = await castSpell(supabase, { ...castBase, critical: attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(energie ? { damageType: energie.type } : {}) });
+    // V4-120 : sur une touche, la cible passe par l'exécuteur — ce que la fiche impose à la touche (un état, un effet qui dure,
+    // une sauvegarde) s'applique avec les dégâts. Sa CA, et ses sauvegardes si la touche en demande.
+    let cibleTouchee: { id: string; etat: TriggerActorState } | null = null;
+    if (verdict === "hit" && target) {
+      const numbers: Record<string, number> = ac !== null ? { ac } : {};
+      const saveOutcomes: Partial<Record<string, "fail" | "advantage" | "disadvantage">> = {};
+      for (const a of premierEffet?.savesOnHit ?? []) {
+        const lu = await saveBonusOf(supabase, { target, ability: a, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: premierEffet?.summary.conditions ?? [] } });
+        numbers[`save.${a}`] = lu.bonus;
+        if (lu.selonEtats) saveOutcomes[a] = lu.selonEtats;
+      }
+      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}) } };
+    }
+    cast = await castSpell(supabase, {
+      ...castBase,
+      critical: attack.isCritical,
+      rollDamage: verdict === "hit" || (appuye && verdict === "miss"),
+      ...(energie ? { damageType: energie.type } : {}),
+      ...(cibleTouchee ? { jeu: { casterId: ctx.entityId, ...(saveDc !== undefined ? { saveDc } : {}), cibles: [cibleTouchee] } } : {}),
+    });
     if ("error" in cast) return { error: spellError(cast.error) };
+    if (cibleTouchee && target) {
+      // Les dégâts partent par `detail.damage`, comme une arme ; le reste de la touche part ici.
+      const resolus = cast.jeu?.effects ?? [];
+      const etats = [...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === target.id ? [e.key] : [])), ...(cast.jeu?.applied ?? []).filter((a) => a.bearer === target.id).flatMap((a) => a.conditions)];
+      for (const jet of resolus) if (jet.action === "saving_throw") facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
+      for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
+      if (etats.length > 0) facts.push(`${target.label} : ${[...new Set(etats)].map((k) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k).join(", ")} (${spell.label}).`);
+      const repete = (cast.jeu?.applied ?? []).find((a) => a.repeatSave)?.repeatSave;
+      if (spell.concentration && etats.length > 0 && params.campaignId) {
+        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [...new Set(etats)], bearers: [target.id], round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? "con", dc: repete.dc } : null });
+      }
+    }
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
       `${who} lance ${spell.label}${sur} : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
@@ -637,13 +685,7 @@ export async function castSoloSpell(
       }
     }
   } else if (spell.genre === "save" && target && saveAbility && saveDc !== undefined) {
-    cast = await castSpell(supabase, { ...castBase, critical: false });
-    if ("error" in cast) return { error: spellError(cast.error) };
-    const conditions = mechanics?.target?.immune_conditions_block ?? [];
     const zone = cibles.length > 1;
-    // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
-    facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
-    const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
     // V4-129 (Façonneur de sorts) : les présents que la phrase épargne réussissent d'office, sans dégâts.
     const epargnes = new Set(
       protegesFaconneur({
@@ -653,41 +695,82 @@ export async function castSoloSpell(
         choisies: epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)),
       })
     );
-    if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);
-    // V4-134 (Sort prudent) : jusqu'au modificateur de Charisme de créatures nommées réussissent d'office, sans dégâts sur une réussite.
-    if (cast.metamagie?.ids.includes("careful")) {
-      const prudents = protegesPrudent(epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)).filter((id) => !epargnes.has(id)), ctx.sheet.abilities.cha.mod);
-      for (const id of prudents) epargnes.add(id);
-      if (prudents.length > 0) facts.push(`Sort prudent : ${listeFr(cibles.filter((c) => prudents.includes(c.id)).map((c) => c.label))} réussi${prudents.length > 1 ? "ssent" : "t"} d'office sa sauvegarde.`);
+    // V4-134 (Sort prudent) : les créatures nommées que l'option protégerait, si `castSpell` la paie.
+    const prudentsVoulus = !(castBase.metamagie?.ids ?? []).includes("careful") ? [] : protegesPrudent(epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)).filter((id) => !epargnes.has(id)), ctx.sheet.abilities.cha.mod);
+    const conditionsDuSort = mechanics?.target?.immune_conditions_block ?? [];
+    // V4-120 : chaque cible avec ses nombres (sa sauvegarde, l'abri) et ce que ses états font à son jet ; l'exécuteur lance le reste.
+    const indices = new Map<string, string | null>();
+    const lues: { id: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null }[] = [];
+    for (const cible of cibles) {
+      if (epargnes.has(cible.id)) continue;
+      const lu =
+        cible.id === ctx.entityId
+          ? { bonus: ctx.sheet.savingThrows[saveAbility].mod, hint: null, selonEtats: null }
+          : await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: conditionsDuSort } });
+      indices.set(cible.id, lu.hint);
+      lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats });
     }
-    // V4-134 (Sort intensifié) : la première cible fait son jet avec le désavantage.
-    const intensifiee = cast.metamagie?.ids.includes("heightened") ? (cibles.find((c) => !epargnes.has(c.id))?.id ?? null) : null;
+    // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
+    let intensifiee: string | null = null;
+    const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
+      const jouees = lues.filter((l) => !(payee.includes("careful") && prudentsVoulus.includes(l.id)));
+      intensifiee = payee.includes("heightened") ? (jouees[0]?.id ?? null) : null;
+      return jouees.map((l) => {
+        const issue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
+        const etat: TriggerActorState = { conditions: [], features: [], numbers: { [`save.${saveAbility}`]: l.bonus }, ...(issue && issue !== "normal" ? { saveOutcomes: { [saveAbility]: issue } } : {}) };
+        return { id: l.id, etat };
+      });
+    };
+    cast = await castSpell(supabase, { ...castBase, critical: false, jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const resolus = cast.jeu?.effects ?? [];
+    const poses = cast.jeu?.applied ?? [];
+    // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
+    facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
+    if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);
+    const prudents = cast.metamagie?.ids.includes("careful") ? prudentsVoulus : [];
+    for (const id of prudents) epargnes.add(id);
+    if (prudents.length > 0) facts.push(`Sort prudent : ${listeFr(cibles.filter((c) => prudents.includes(c.id)).map((c) => c.label))} réussi${prudents.length > 1 ? "ssent" : "t"} d'office sa sauvegarde.`);
+    const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
+    const tenus: { id: string; conditions: string[] }[] = [];
     for (const cible of cibles) {
       if (epargnes.has(cible.id)) {
         issues.push({ id: cible.id, label: cible.label, passed: true, damage: 0 });
         continue;
       }
-      const { bonus, hint, selonEtats } = await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: conditions } });
-      const abriDex = abris.get(cible.id) ?? 0;
-      const jet = resoudreJetPnj(bonus + abriDex, saveDc, serverRng, cible.id === intensifiee ? avecDesavantage(selonEtats) : selonEtats);
+      const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === cible.id);
+      if (!jet) {
+        // L'exécuteur n'a pas pu jouer cette cible (fiche du sort illisible) : on le dit, on n'invente rien.
+        facts.push(`${cible.label} : sauvegarde non jouée par le moteur.`);
+        issues.push({ id: cible.id, label: cible.label, passed: true, damage: 0 });
+        continue;
+      }
       if (cible.id === intensifiee) facts.push(`Sort intensifié : ${cible.label} fait sa sauvegarde avec le désavantage.`);
-      const plein = cast.damage ? damageAfterSave(cast.damage.total, jet.reussi, mechanics?.save?.effectOnSuccess) : 0;
+      const plein = resolus.reduce((n, e) => n + (e.action === "deal_damage" && e.who === cible.id ? Math.max(0, e.amount) : 0), 0);
       // V4-129 (Sort mineur appuyé) : une sauvegarde réussie contre un sort mineur coûte quand même la moitié.
-      const appuyee = jet.reussi && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
+      const appuyee = jet.passed && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
       const amount = appuyee ?? plein;
       if (appuyee !== null) facts.push(`Sort mineur appuyé : ${cible.label} subit quand même la moitié des dégâts.`);
+      const abriDex = abris.get(cible.id) ?? 0;
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
       facts.push(
-        `${cible.label} : sauvegarde ${jet.automatique ? "ratée d'office (ses états)" : jet.reussi ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatique ? ` (abri : +${abriDex})` : ""}` +
+        `${cible.label} : sauvegarde ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatic ? ` (abri : +${abriDex})` : ""}` +
           (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
       );
+      const hint = indices.get(cible.id);
       if (hint) facts.push(hint);
-      issues.push({ id: cible.id, label: cible.label, passed: jet.reussi, damage: amount });
+      issues.push({ id: cible.id, label: cible.label, passed: jet.passed, damage: amount });
       // Une seule cible : ses dégâts passent par `detail.damage`, comme une arme ; une zone en pose un par cible.
       if (zone && amount > 0) effects.push({ action: "deal_damage", who: cible.id, amount });
-      if (!jet.reussi) for (const key of conditions) effects.push({ action: "apply_condition", who: cible.id, key });
+      // Les états que la branche ratée impose : posés directement, ou portés par un effet qui dure du sort.
+      const etats = [
+        ...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === cible.id ? [e.key] : [])),
+        ...poses.filter((a) => a.bearer === cible.id).flatMap((a) => a.conditions),
+      ];
+      for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: cible.id, key });
+      if (etats.length > 0) tenus.push({ id: cible.id, conditions: [...new Set(etats)] });
       // V4-113 (C11) : repoussée ou attirée sur un échec (Vague tonnante), depuis le lanceur, sans attaque d'opportunité.
-      if (!jet.reussi && mechanics?.push && params.campaignId) {
+      if (!jet.passed && mechanics?.push && params.campaignId) {
         const scene = await getSceneState(supabase, params.campaignId);
         const force = await pousserUnPresent(supabase, { scene, sourceEntityId: ctx.entityId, cibleId: cible.id, cibleNom: cible.label, sourceNom: who, metres: mechanics.push.metres, sens: sensDe(mechanics.push.direction) });
         if (force.fait) facts.push(force.fait);
@@ -704,9 +787,11 @@ export async function castSoloSpell(
       if (cast.damage) detail.damage_rolled = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace };
     }
     // V3.2-97 : un état tenu par la concentration part avec elle (ADR 0060 §3) ; `castSpell` vient de poser la nouvelle.
-    const tenus = issues.filter((i) => !i.passed).map((i) => i.id);
-    if (spell.concentration && conditions.length > 0 && tenus.length > 0 && params.campaignId) {
-      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus, round: running?.round ?? null, repeatSave: mechanics?.repeatSave ? { ability: saveAbility, dc: saveDc } : null });
+    // V3.2-118 : la sauvegarde répétée, figée à la pose par l'exécuteur (DD du lanceur).
+    const repete = poses.find((a) => a.repeatSave)?.repeatSave;
+    if (spell.concentration && tenus.length > 0 && params.campaignId) {
+      const conditions = [...new Set(tenus.flatMap((t) => t.conditions))];
+      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus.map((t) => t.id), round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? saveAbility, dc: repete.dc } : null });
     }
   } else if (spell.genre === "heal") {
     cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -933,10 +1018,12 @@ const DAMAGE_TYPE_FR: Record<string, string> = {
 };
 
 /** V3.2-213, V4-55 — ce que dit la charge d'effets du sort résolu (surcharges de la variante comprises), et son rebond (H14). */
-async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null } | null> {
+async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[] } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
-  return effets.success ? { summary: spellSummary(effets.data), leap: effets.data.leap ?? null } : null;
+  if (!effets.success) return null;
+  // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data) };
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

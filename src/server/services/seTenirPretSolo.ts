@@ -6,7 +6,7 @@ import { DECLENCHEUR_FR, lireSeTenirPret, poserPreparation, type Preparation, ty
 import type { SceneState } from "@/src/core/rules/scene";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { SE_TENIR_PRET_FR } from "@/src/i18n/fr";
-import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { castSpell, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -187,6 +187,13 @@ export async function declencherPreparationDuPj(
   if (!campagne || !ctx) throw new Error(`Sort préparé impossible à libérer : partie ou fiche introuvable (${p.pj.entity_id})`);
   const sorts = await loadSpellBook(supabase, { ctx, locale: p.locale, state: await getEntityRuntimeState(supabase, p.pj.entity_id, p.campaignId) });
   const cible = { id: `participant:${p.cible.id}`, label: p.cible.label, ac: p.cible.ac, hpCurrent: p.cible.hp_current, source: "combat" as const };
+  // V4-120 : un sort de zone préparé prend, sur le plan, tous ceux que sa zone couvre (alliés compris), comme au tour du joueur.
+  const zone = sorts.find((s) => s.key === p.prep.sortKey)?.area ?? null;
+  const presents = zone
+    ? (await listCombatParticipants(supabase, p.combat.id))
+        .filter((l) => l.id !== p.pj.id && l.entity_id !== p.pj.entity_id)
+        .map((l) => ({ id: `participant:${l.id}`, label: l.label, ac: l.ac, hpCurrent: l.hp_current, source: "combat" as const }))
+    : undefined;
   const lance = await castSoloSpell(supabase, {
     ctx,
     spells: sorts,
@@ -196,6 +203,7 @@ export async function declencherPreparationDuPj(
     locale: p.locale,
     choice: { actionId: p.prep.sortKey, slotLevel: p.prep.slotLevel ?? 0, advantage: "normal" },
     target: cible,
+    ...(presents ? { presents } : {}),
     dejaPaye: true,
   });
   if ("error" in lance) return { faits: [`${p.pj.label} libère ${p.prep.sortLabel ?? "son sort"}, qui échoue (${lance.error}).`], effets: [], joue: true };

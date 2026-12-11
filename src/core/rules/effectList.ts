@@ -1,6 +1,7 @@
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
+import { doubleDiceCounts } from "../formula/doubleDice";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { instantiateDurableEffect, type ActiveDurableEffect } from "./durableEffects";
 import { figerPeriodiques, figerZone } from "./zones";
@@ -23,6 +24,28 @@ import { resolveEffectList, type EffectNode, type ResolvedEffect, type TriggerCo
  * ajoute `slot.level` ou `amount` s'il le faut) ; le DD d'une sauvegarde
  * répétée et les valeurs d'un jeton se calculent ici, à la pose, et se figent.
  */
+
+/**
+ * V4-120 — ce que le lanceur de dés partagés sait du montant qu'il lance :
+ * l'effet (dégâts, soins, PV temporaires), le type de dégâts, si la branche
+ * vient d'une attaque critique (les dés se doublent), et son rang (0 : le
+ * premier montant lancé, la formule principale du sort).
+ */
+export interface SharedDiceInfo {
+  action: "deal_damage" | "heal" | "temp_hp";
+  damageType: string | undefined;
+  critical: boolean;
+  index: number;
+}
+
+/** Lance une formule pour tout le lancer et rend son total. L'appelant y joint ses bonus et son journal. */
+export type SharedDiceRoller = (formula: FormulaNode, info: SharedDiceInfo) => number;
+
+/** Le jet d'attaque déjà tranché par l'appelant (le jet du personnage, avec ses bonus) : on suit sa branche. `hit: null`, aucune branche. */
+export interface AttackVerdict {
+  hit: boolean | null;
+  critical: boolean;
+}
 
 export type EffectListRefusal = "unknown_effect" | "invalid_formula";
 
@@ -77,6 +100,18 @@ export function runEffectList(p: {
   round: number | null;
   rng: Rng;
   locale?: string;
+  /**
+   * V4-120 — les dés d'un sort se lancent une fois pour tout le lancer (règle 2024 :
+   * « un effet qui inflige des dégâts à plusieurs cibles en même temps les lance une
+   * fois pour toutes ») : chaque montant est lancé avant la première cible, et les
+   * sous-arbres identiques du même effet et du même type (les 8d6 de l'échec et de la
+   * moitié) reçoivent le même total. `true` : avec le `Rng` ; une fonction : l'appelant
+   * lance (bonus de la fiche, Surcharge, journal des jets). Les branches d'une attaque
+   * que l'exécuteur lance lui-même restent par cible.
+   */
+  sharedDice?: boolean | SharedDiceRoller;
+  /** V4-120 — l'attaque déjà lancée par l'appelant : chaque `attack` de premier rang cède la place à la branche du verdict. */
+  attackVerdict?: AttackVerdict;
   /** V4-108 : les créatures que le lanceur désigne pour qu'une zone les épargne (Esprits gardiens), en clés de porteur. */
   spared?: readonly string[];
 }): EffectListResult {
@@ -84,8 +119,12 @@ export function runEffectList(p: {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
     const fired = { event: "spell_cast" as const, subject: p.actorId };
     const effects: ResolvedEffect[] = [];
+    const tranche = p.attackVerdict ? suivreLeVerdict(p.effects, p.attackVerdict) : p.effects.map((e) => ({ effect: e, critical: false }));
+    const liste = p.sharedDice
+      ? figerLesDes(tranche, typeof p.sharedDice === "function" ? p.sharedDice : (f, info) => nombre(info.critical ? doubleDiceCounts(f) : f, refs, p.rng))
+      : tranche.map((t) => (t.critical ? critEffects([t.effect])[0]! : t.effect));
     for (const cible of p.targetIds) {
-      const lies = bindActors(p.effects, { self: p.actorId, target: cible });
+      const lies = bindActors(liste, { self: p.actorId, target: cible });
       try {
         effects.push(...resolveEffectList(lies, p.ctx, fired, p.rng));
       } catch (err) {
@@ -132,4 +171,118 @@ export function runEffectList(p: {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };
     throw err;
   }
+}
+
+/** Un effet de premier rang, et s'il vient de la touche d'une attaque critique. */
+interface EffetTranche {
+  effect: EffectNode;
+  critical: boolean;
+}
+
+/** V4-120 — remplace chaque attaque de premier rang par la branche que le verdict donne. */
+function suivreLeVerdict(effects: readonly EffectNode[], verdict: AttackVerdict): EffetTranche[] {
+  return effects.flatMap((e): EffetTranche[] => {
+    if (e.action !== "attack") return [{ effect: e, critical: false }];
+    if (verdict.hit === null) return [];
+    const branche = verdict.hit ? (e.on_hit ?? []) : (e.on_miss ?? []);
+    return branche.map((b) => ({ effect: b, critical: verdict.hit === true && verdict.critical }));
+  });
+}
+
+/** V4-104 : le critique double les dés des dégâts d'une branche, sous-branches de sauvegarde comprises. */
+function critEffects(effects: readonly EffectNode[]): EffectNode[] {
+  return effects.map((e): EffectNode => {
+    if (e.action === "deal_damage") return { ...e, amount: doubleDiceCounts(e.amount) };
+    if (e.action === "saving_throw") return { ...e, ...(e.on_fail ? { on_fail: critEffects(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: critEffects(e.on_pass) } : {}) };
+    return e;
+  });
+}
+
+function aDesDes(f: FormulaNode): boolean {
+  switch (f.op) {
+    case "dice":
+      return true;
+    case "num":
+    case "ref":
+      return false;
+    default:
+      return f.args.some(aDesDes);
+  }
+}
+
+function memeArbre(a: FormulaNode, b: FormulaNode): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Remplace dans `f` chaque sous-arbre identique à `motif` par le nombre `valeur`. */
+function remplacer(f: FormulaNode, motif: FormulaNode, valeur: number): FormulaNode {
+  if (memeArbre(f, motif)) return { op: "num", value: valeur };
+  switch (f.op) {
+    case "num":
+    case "ref":
+      return f;
+    case "dice":
+      return f;
+    case "min":
+    case "max":
+      return { ...f, args: f.args.map((x) => remplacer(x, motif, valeur)) };
+    case "floor":
+    case "ceil":
+    case "round":
+      return { ...f, args: [remplacer(f.args[0], motif, valeur)] };
+    default:
+      return { ...f, args: [remplacer(f.args[0], motif, valeur), remplacer(f.args[1], motif, valeur)] };
+  }
+}
+
+type Montant = Extract<EffectNode, { action: "deal_damage" | "heal" | "temp_hp" }>;
+
+function estMontant(e: EffectNode): e is Montant {
+  return e.action === "deal_damage" || e.action === "heal" || e.action === "temp_hp";
+}
+
+/** Les montants de la liste, dans l'ordre de lecture (l'échec avant la réussite) ; jamais sous une attaque, qui se lance par cible. */
+function montants(effects: readonly EffectNode[], out: Montant[] = []): Montant[] {
+  for (const e of effects) {
+    if (estMontant(e)) out.push(e);
+    else if (e.action === "saving_throw") {
+      montants(e.on_fail ?? [], out);
+      montants(e.on_pass ?? [], out);
+    }
+  }
+  return out;
+}
+
+function cleDeMontant(e: Montant): string {
+  return `${e.action}:${e.action === "deal_damage" ? (e.damage_type ?? "") : ""}`;
+}
+
+/** Applique `f` à chaque montant de la liste (branches de sauvegarde comprises, jamais sous une attaque). */
+function surLesMontants(effects: readonly EffectNode[], f: (m: Montant) => Montant): EffectNode[] {
+  return effects.map((e): EffectNode => {
+    if (estMontant(e)) return f(e);
+    if (e.action === "saving_throw") return { ...e, ...(e.on_fail ? { on_fail: surLesMontants(e.on_fail, f) } : {}), ...(e.on_pass ? { on_pass: surLesMontants(e.on_pass, f) } : {}) };
+    return e;
+  });
+}
+
+/**
+ * V4-120 — lance une fois les dés de chaque montant et fige les totaux dans la
+ * liste. Le premier montant d'un effet et d'un type qui porte encore des dés est
+ * lancé ; partout où sa formule revient à l'identique sous ce même effet et ce
+ * même type (la moitié d'une sauvegarde réussie), elle devient son total.
+ */
+function figerLesDes(tranche: readonly EffetTranche[], lancer: SharedDiceRoller): EffectNode[] {
+  let index = 0;
+  return tranche.map(({ effect, critical }) => {
+    let liste: EffectNode[] = [effect];
+    for (;;) {
+      const prochain = montants(liste).find((m) => aDesDes(m.amount));
+      if (!prochain) return liste[0]!;
+      const motif = prochain.amount;
+      const cle = cleDeMontant(prochain);
+      const total = lancer(motif, { action: prochain.action, damageType: prochain.action === "deal_damage" ? prochain.damage_type : undefined, critical, index: index++ });
+      liste = surLesMontants(liste, (m) => (cleDeMontant(m) === cle ? { ...m, amount: remplacer(m.amount, motif, total) } : m));
+    }
+  });
 }

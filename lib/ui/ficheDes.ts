@@ -1,3 +1,4 @@
+import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { rollsForDisplay } from "@/src/core/dice/diceTool";
 import { weaponAttackAbilityMod } from "@/src/core/rules/action";
 import type { TraceStep } from "@/src/core/formula/evaluate";
@@ -64,6 +65,8 @@ export interface SortFiche {
   modificateurAttaque: number;
   /** V3.1-205 : l'école (`spell_casting.school`), pour proposer ce qu'un sort lancé déclenche ; `null` si inconnue. */
   ecole: string | null;
+  /** V4-144 : la zone du sort (`spell_casting.area`) ; présente, le lancer ciblé coche plusieurs créatures. */
+  zone?: ZoneDeSort | null;
 }
 
 // ---- ce que le serveur a rendu -------------------------------------------------

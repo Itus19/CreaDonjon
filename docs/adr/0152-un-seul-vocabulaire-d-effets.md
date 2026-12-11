@@ -44,3 +44,7 @@ L'auteur a retenu le 9 décembre la recommandation des lignes directrices : le v
 - Les briques nouvelles du catalogue (V4-104 à V4-117) s'ajoutent au `zEffect` ou à l'effet qui dure, et nulle part ailleurs.
 - Aucun comportement ne change dans ce ticket : `planActivation` délègue à `runEffectList`, les blocs restent en version 1, la couverture du SRD ne bouge pas.
 - Coût (`docs/QUOTAS.md`) : rien. Aucune requête de plus ; la relecture est un calcul sur des lignes déjà lues.
+
+## Suivi
+
+- **10 décembre 2026 (V4-120).** Les trois lanceurs de sorts (solo, table, PNJ) passent par `runEffectList`. Deux options s'y ajoutent : `sharedDice` (les dés d'un sort lancés une fois pour tout le lancer, les sous-arbres identiques du même effet et du même type recevant le même total) et `attackVerdict` (suivre la branche d'une attaque déjà lancée). `chargeDuSort` prépare la charge au lancer (variante, type transmuté, montée en puissance). `ciblesDeZone` est devenue `areaTargetsInScene` ; le sort de zone d'un personnage la lit sur le plan quand il y a des positions, alliés et lanceur compris. Les trois premières lignes du tableau des doublons sont retirées ; le sort de zone d'un personnage à la table, sur plusieurs cibles, attend V4-144.

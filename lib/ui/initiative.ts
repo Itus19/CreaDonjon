@@ -12,7 +12,8 @@ import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { npcSaveActionFromAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { abilityKey, abilityName, creatureResourcesFrom, usagesRestants } from "@/src/core/rules/creatureRecharge";
-import { ciblesDeZone, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, incantationDuPnj, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { zEffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 
 /**
@@ -322,6 +323,8 @@ export interface DemandeJetCible {
   acteur: TargetedRollInput["actor"];
   action: TargetedRollInput["action"];
   cibleId: string;
+  /** V4-144 : les autres cibles cochées d'un sort de zone à sauvegarde. */
+  autresCibleIds?: readonly string[];
 }
 
 /**
@@ -335,6 +338,7 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     actor: demande.acteur,
     action: demande.action,
     targetId: demande.cibleId,
+    ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     advantage: options.avantage ?? "normal",
     critical: options.critique ?? false,
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
@@ -396,6 +400,7 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     actor: acteur.kind === "character" ? { kind: "character", entityId: acteur.entityId } : { kind: "participant", participantId: acteur.participantId },
     action,
     targetId: demande.cibleId,
+    ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     advantage: options.avantage ?? "normal",
     ...(options.jeton ? { damageToken: options.jeton } : {}),
   };
@@ -565,12 +570,27 @@ export function zoneDuSort(blocs: readonly BlocDeRegle[] | undefined): ZoneDeSor
  * elle (sphère, cube) ou partant du lanceur vers elle (cône, ligne), d'après les jetons du plan. Sans zone ou
  * sans jetons posés, la première seule. Jamais le lanceur ; un participant à 0 PV n'est pas pris.
  */
-export function ciblesCocheesDOffice(p: { zone: ZoneDeSort | null; acteur: CombatParticipantRow; participants: readonly CombatParticipantRow[]; premiere: string }): string[] {
+/**
+ * V4-144 — la même chose depuis la vue filtrée d'une joueuse (positions, camps ; un adversaire « hors de
+ * combat » n'est pas pris). Le lanceur est trouvé par sa fiche ; sans lui ou sans jetons, la première seule.
+ */
+export function ciblesCocheesDOfficeJoueur(p: { zone: ZoneDeSort | null; lanceurEntityId: string; participants: readonly PlayerCombatParticipant[]; premiere: string }): string[] {
+  const lanceur = p.participants.find((x) => x.entityId === p.lanceurEntityId);
+  const premiere = p.participants.find((x) => x.id === p.premiere);
+  if (!p.zone || !lanceur?.position || !premiere?.position) return [p.premiere];
+  const autres = p.participants
+    .filter((x) => x.id !== lanceur.id && x.spellObject !== true && (x.id === p.premiere || x.wound !== "down") && (x.id === p.premiere || x.hp === null || (x.hp.current ?? 1) > 0))
+    .map((x) => ({ id: x.id, pos: x.position, ennemi: x.side !== lanceur.side, zone: "near" as const }));
+  // Le personnage peut être pris dans sa propre sphère (V4-120) : il est alors coché aussi.
+  return areaTargetsInScene({ zone: p.zone, lanceur: { id: lanceur.id, pos: lanceur.position }, cible: { id: premiere.id, pos: premiere.position }, autres, lanceurDedans: true });
+}
+
+export function ciblesCocheesDOffice(p: { zone: ZoneDeSort | null; acteur: CombatParticipantRow; participants: readonly CombatParticipantRow[]; premiere: string; /** V4-144 : le sort d'un PJ prend aussi le lanceur dans sa propre sphère. */ lanceurDedans?: boolean }): string[] {
   const pos = (x: CombatParticipantRow) => (x.pos_x === null || x.pos_y === null ? null : { x: Number(x.pos_x), y: Number(x.pos_y) });
   const premiere = p.participants.find((x) => x.id === p.premiere);
   if (!p.zone || !premiere || !pos(p.acteur) || !pos(premiere)) return [p.premiere];
   const autres = p.participants
     .filter((x) => x.id !== p.acteur.id && (x.id === p.premiere || (x.hp_current ?? 1) > 0))
     .map((x) => ({ id: x.id, pos: pos(x), ennemi: x.is_ally !== p.acteur.is_ally, zone: "near" as const }));
-  return ciblesDeZone({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres });
+  return areaTargetsInScene({ zone: p.zone, lanceur: { id: p.acteur.id, pos: pos(p.acteur) }, cible: { id: premiere.id, pos: pos(premiere) }, autres, ...(p.lanceurDedans ? { lanceurDedans: true } : {}) });
 }
