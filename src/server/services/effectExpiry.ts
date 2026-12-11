@@ -9,6 +9,9 @@ import { getActiveCombatForCampaign, listCombatParticipants, updateCombatPartici
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { etatsQuiTombentALaFin } from "@/src/core/rules/zones";
+import { posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -158,6 +161,22 @@ export async function expireFeatureEffects(
     for (const key of effect.conditions) {
       const tenu = effets.some((k) => k.bearer === effect.bearer && k.conditions.includes(key));
       if (!tenu) aRetirer.set(effect.bearer, new Set([...(aRetirer.get(effect.bearer) ?? []), key]));
+    }
+  }
+
+  // V4-108 : une zone qui prend fin lâche les états qu'elle ne tenait que dedans (la Toile disparaît : Entravé tombe),
+  // lue AVANT que la fin ne renvoie son objet de sort (plus bas).
+  if (combatId) {
+    const finies = partis.map((x) => x.effect).filter((e) => e.zone?.hits?.some((h) => h.while_inside));
+    if (finies.length > 0) {
+      const { zones } = zonesDesLignes(finies, participants, pcIds);
+      const creatures = participants.map((l) => ({ id: porteurDeLaLigne(l, pcIds), pos: posOf(l) }));
+      for (const zone of zones) {
+        for (const [porteur, cles] of etatsQuiTombentALaFin(zone, creatures)) {
+          const tenues = cles.filter((key) => !effets.some((k) => k.bearer === porteur && k.conditions.includes(key)));
+          if (tenues.length > 0) aRetirer.set(porteur, new Set([...(aRetirer.get(porteur) ?? []), ...tenues]));
+        }
+      }
     }
   }
 

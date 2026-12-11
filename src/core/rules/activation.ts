@@ -170,6 +170,8 @@ export function planActivation(p: {
   profiles?: Readonly<Record<string, TargetProfile>>;
   /** V4-146 : les états que le geste retire aussi à la cible (`activation.removable_conditions`, Toucher réparateur). */
   retraits?: readonly string[];
+  /** V4-108 : les créatures que la zone posée épargne (Esprits gardiens), désignées au lancement. */
+  spared?: readonly string[];
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -285,6 +287,7 @@ export function planActivation(p: {
       round: p.round,
       rng: p.rng,
       ...(p.locale !== undefined ? { locale: p.locale } : {}),
+      ...(p.spared ? { spared: p.spared } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;

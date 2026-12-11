@@ -29,6 +29,8 @@ export interface DemandeActivation {
   amount?: number;
   /** V4-146 : les états retirés du même geste (Toucher réparateur) ; le serveur les revérifie. */
   retraits?: string[];
+  /** V4-108 : les participants que la zone épargne (Esprits gardiens), cochés avant de lancer. */
+  sparedParticipantIds?: string[];
 }
 
 export interface ReponseActivation {
@@ -41,6 +43,12 @@ export interface ReponseActivation {
   overBudget?: boolean;
 }
 
+/** V4-108 : l'événement de la fenêtre qui dit qu'un effet vient d'être posé ; le plan relit alors ses zones (`useZonesDurables`). */
+export const EFFETS_POSES = "creadonjon:effets-poses";
+
 export async function activerRegle(entityId: string, demande: DemandeActivation, parDefaut: string): Promise<ReponseActivation> {
-  return posterActionFiche<ReponseActivation>(entityId, "activate", demande, parDefaut);
+  const reponse = await posterActionFiche<ReponseActivation>(entityId, "activate", demande, parDefaut);
+  // Un geste, une lecture : le plan ouvert dans cette fenêtre montre la zone dès le lancement, sans attendre un pas ni le tour suivant.
+  if (reponse.applied.length > 0 && typeof window !== "undefined") window.dispatchEvent(new Event(EFFETS_POSES));
+  return reponse;
 }

@@ -2626,6 +2626,9 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "combatJoueur": {
+    "seLiberer": "Se libérer de {zone} (DD {dd})",
+    "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
     "actionFoncer": "Foncer",
@@ -2924,6 +2927,11 @@
       "choisirCiblesSansMax": "Cibles choisies ({choisies})",
       "lectureCombat": "Lecture du combat…",
       "aucunCombat": "Aucun combat en cours : cette capacité vise d'autres créatures, elle se joue pendant l'initiative.",
+      "epargne": {
+        "titre": "Créatures que la zone épargne",
+        "cocher": "Épargner {nom}",
+        "lancer": "Lancer {nom} ({n, plural, =0 {aucune créature épargnée} one {# épargnée} other {# épargnées}})"
+      },
       "poserZone": "Poser la zone",
       "aucunJeton": "Ton personnage n'est pas dans le combat en cours.",
       "aucuneCible": "Aucune créature de ce genre dans le combat en cours.",

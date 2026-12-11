@@ -9,7 +9,9 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { advanceCombatTurn, orderParticipants } from "@/src/server/services/combats";
-import { listCombatParticipants } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 
 type TypedClient = SupabaseClient<Database>;
@@ -105,8 +107,37 @@ export async function debutDuTourDuPersonnage(
  * lectures), puis, pour un personnage, ce que dit `debutDuTourDuPersonnage`.
  */
 export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params: { combatId: string; actorUserId: string }) {
+  const avant = await getCombatById(supabase, params.combatId);
+  const lignesAvant = avant ? await listCombatParticipants(supabase, avant.id) : [];
   const combat = await advanceCombatTurn(supabase, params);
-  const [participants, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
+  const [lus, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
+  let participants = lus;
+  // V4-108 (D5, D11) : la fin du tour du sortant et le début du tour de l'entrant dans les zones qui durent
+  // (Esprits gardiens, Toile d'araignée), et leurs effets de chaque tour. Une panne n'emporte pas la bascule.
+  if (avant && avant.status === "running") {
+    try {
+      const campagne = await getCampaign(supabase, combat.campaign_id);
+      const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+      const sortantId = orderParticipants(lignesAvant)[avant.turn_index]?.id;
+      const entrantId = orderParticipants(participants)[combat.turn_index]?.id;
+      if (campagne) {
+        const phrases = await zonesALaBascule(supabase, {
+          campaignId: combat.campaign_id,
+          worldId: campagne.worldId,
+          combat: avant,
+          lignes: participants,
+          pcEntityIds,
+          sortant: participants.find((l) => l.id === sortantId),
+          entrant: participants.find((l) => l.id === entrantId),
+          suivant: { round: combat.round, turnIndex: combat.turn_index },
+          callerId: params.actorUserId,
+        });
+        if (phrases.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+      }
+    } catch (err) {
+      console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);
+    }
+  }
   const entrant = orderParticipants(participants)[combat.turn_index];
   const pj = entrant?.entity_id ? personnages.find((c) => c.is_pc && c.entity_id === entrant.entity_id) : undefined;
   if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });

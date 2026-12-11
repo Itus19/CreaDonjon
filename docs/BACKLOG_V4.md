@@ -105,7 +105,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☑ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
 | [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) | ☑ | Opus | sans | Filtrer les cibles, marquer une cible, frapper de nouveau | — |
-| [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☐ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
+| [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) | ☑ | Opus | sans | Les zones qui durent et les effets de chaque tour | — |
 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde | — |
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☑ | Opus | sans | Les charges d'objet | — |
@@ -143,6 +143,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-146](backlog-v4/05-toutes-les-regles-jouables/146-le-paladin-complet.md) | ☐ | Opus | sans | Le paladin complet, niveaux 1 à 20, Serment de dévotion compris | V4-131, V4-133 |
 | [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☐ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
 | [V4-152](backlog-v4/05-toutes-les-regles-jouables/152-l-abri.md) | ☐ | Opus | sans | L'abri : Abri partiel et Abri important lus à l'attaque et aux sauvegardes de Dextérité | V4-146 |
+| [V4-143](backlog-v4/05-toutes-les-regles-jouables/143-les-murs-et-le-silence.md) | ☐ | Opus | sans | Les murs, les zones en ligne et le silence (Mur de feu, Silence) | V4-108 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

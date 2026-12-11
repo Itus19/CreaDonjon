@@ -186,6 +186,76 @@ export const zSourceLinkBrick = z
   });
 export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
 
+// --- les zones qui durent et l'effet de chaque tour (V4-108 : D5, D6, D11) ---
+
+/** Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans. */
+export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end"] as const;
+
+/**
+ * D5 — ce que la zone fait à une créature : une sauvegarde (DD figé à la pose,
+ * avec les nombres de la source), des dégâts (dés lancés par le serveur à
+ * chaque fois, `half_on_success` : la moitié sur une réussite), des états sur
+ * un échec (ou sans sauvegarde).
+ */
+export const zZoneHit = z
+  .object({
+    when: z.array(z.enum(ZONE_MOMENTS)).min(1),
+    save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
+    damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
+    conditions: z.array(z.string().min(1)).optional(),
+    /** Les états ne durent que tant que la créature est dans la zone (Toile d'araignée : « tant qu'elle est dans la toile ») : en sortir les retire. */
+    while_inside: z.boolean().optional(),
+    /**
+     * Se libérer de ses états : une action, un test (Force (Athlétisme) contre
+     * le DD du sort pour la Toile) ; réussi, les états tombent.
+     */
+    escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
+  })
+  .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
+
+/** D6 — ce que la zone change à la scène : la vue (voilée ou nulle), l'obscurité (magique : la vision dans le noir n'y voit pas), le terrain, le silence. */
+export const zZoneScene = z.object({
+  obscured: z.enum(["light", "heavy"]).optional(),
+  darkness: z.enum(["normal", "magical"]).optional(),
+  difficult_terrain: z.boolean().optional(),
+  silence: z.boolean().optional(),
+});
+
+/**
+ * D5, D6 — une zone qui dure, portée par un effet : sa forme (`zEffectArea`,
+ * sans cône ni ligne), son ancrage (`bearer` : elle suit le porteur, Esprits
+ * gardiens ; `spell_object` : elle reste là où est posé l'objet du sort, la
+ * Toile d'araignée, et se déplace avec lui), qui elle touche, ce qu'elle fait.
+ */
+export const zZoneBrick = z
+  .object({
+    area: zEffectArea,
+    anchor: z.enum(["bearer", "spell_object"]),
+    affects: z.enum(["all", "enemies", "allies"]),
+    /** Le porteur lui-même (le lanceur au centre des Esprits gardiens) n'est jamais touché, sauf `self`. */
+    self: z.boolean().optional(),
+    /**
+     * Le lanceur désigne, au lancement, les créatures que la zone épargne
+     * (Esprits gardiens) : la zone touche alors tout le monde sauf elles, et
+     * `affects` ne vaut plus que si rien n'a été désigné.
+     */
+    spare_chosen: z.boolean().optional(),
+    hits: z.array(zZoneHit).optional(),
+    scene: zZoneScene.optional(),
+  })
+  .refine((z0) => z0.area.shape !== "cone" && z0.area.shape !== "line", { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation." })
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined, { message: "Une zone qui dure agit, ou change la scène." });
+export type ZoneBrick = z.infer<typeof zZoneBrick>;
+
+/** D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure. */
+export const zPeriodicBrick = z.object({
+  when: z.enum(["turn_start", "turn_end"]),
+  kind: z.enum(["damage", "heal"]),
+  amount: zFormulaNode,
+  damage_type: z.string().min(1).max(30).optional(),
+});
+export type PeriodicBrick = z.infer<typeof zPeriodicBrick>;
+
 export const zDurableEffect = z.object({
   id: z.string().min(1),
   label: zLocalized,
@@ -222,6 +292,10 @@ export const zDurableEffect = z.object({
   rolls: zRollsBrick.optional(),
   /** V4-105 (D10) : le lien du porteur à la source de l'effet. */
   source_link: zSourceLinkBrick.optional(),
+  /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */
+  zone: zZoneBrick.optional(),
+  /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */
+  periodic: z.array(zPeriodicBrick).max(4).optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

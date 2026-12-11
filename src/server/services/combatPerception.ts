@@ -2,6 +2,7 @@ import "server-only";
 import { lisLesMarques, passiveEnSituation } from "@/src/core/rules/situation";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
@@ -101,8 +102,10 @@ export async function recomputeMasking(
   const adversaires = rows.filter((r) => !r.is_ally && !estPj(r));
   const pjs = rows.filter(estPj);
 
+  // V4-108 (D6) : les zones qui changent la vue (Ténèbres, Toile), lues seulement quand un objet de sort est posé.
+  const zonesVue = pjs.length > 0 ? await zonesDeLaVue(supabase, { campaignId: params.campaignId, combatId: params.combat.id, lignes: rows, pcEntityIds: pcIds, callerIsGm: params.callerIsGm }) : [];
   let voulu: Map<string, boolean>;
-  if (perceptionIsTrivial(params.combat, rows) || pjs.length === 0) {
+  if ((perceptionIsTrivial(params.combat, rows) && zonesVue.length === 0) || pjs.length === 0) {
     voulu = new Map(adversaires.map((r) => [r.id, false]));
   } else {
     const fiches = await Promise.all(pjs.map((r) => resolveCharacterActionContext(supabase, r.entity_id!, params.campaignId, params.locale)));
@@ -114,6 +117,7 @@ export async function recomputeMasking(
       ambient: lightingOf(params.combat),
       sources: vus.flatMap((v) => (v.light ? [v.light] : [])),
       planned: rows.filter((r) => posOf(r) !== null).length >= 2,
+      zones: zonesVue,
     };
     voulu = new Map(
       adversaires.map((r) => {
@@ -201,7 +205,9 @@ export async function attackSightFor(
     callerIsGm?: boolean;
   },
 ): Promise<{ sight: "advantage" | "disadvantage" | "normal"; attackerSees: Sight; targetSees: Sight }> {
-  if (perceptionIsTrivial(params.combat, [params.attacker, params.target])) return { sight: "normal", attackerSees: "clear", targetSees: "clear" };
+  // V4-108 (D6) : une zone de vue (Ténèbres) ne se lit que quand un objet de sort est posé sur le plan.
+  const zonesVue = await zonesDeLaVue(supabase, { campaignId: params.campaignId, combatId: params.combat.id, lignes: params.rows, pcEntityIds: params.pcEntityIds, callerIsGm: params.callerIsGm ?? true });
+  if (perceptionIsTrivial(params.combat, [params.attacker, params.target]) && zonesVue.length === 0) return { sight: "normal", attackerSees: "clear", targetSees: "clear" };
   const vu = async (r: CombatParticipantRow) => {
     if (r.entity_id && params.pcEntityIds.has(r.entity_id)) {
       const ctx = params.loaded?.find((c) => c.entityId === r.entity_id) ?? (await resolveCharacterActionContext(supabase, r.entity_id, params.campaignId, params.locale));
@@ -215,6 +221,7 @@ export async function attackSightFor(
     ambient: lightingOf(params.combat),
     sources: [a.light, t.light].flatMap((l) => (l ? [l] : [])),
     planned: params.rows.filter((r) => posOf(r) !== null).length >= 2,
+    zones: zonesVue,
   };
   // V4-107 : la rôdeuse a l'Avantage à trouver la proie de sa Marque (+5 à sa Perception passive contre elle).
   const effets = a.ctx && lisLesMarques(a.ctx.sheet.situationalModifiers)

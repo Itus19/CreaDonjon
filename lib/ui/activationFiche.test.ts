@@ -14,7 +14,15 @@ import {
   ressourceManquante,
   ressourceRestante,
   tempsRestant,
+  epargnablesJoueur,
+  epargnablesMj,
+  zoneEpargnable,
 } from "@/lib/ui/activationFiche";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 
 const nombres = nombresDeLaFiche({
   niveau: 9,
@@ -260,5 +268,37 @@ describe("gesteChoisi — l'Imposition des mains et le Toucher réparateur (V4-1
     expect(gesteChoisi(avecToucher, n, 0, ["charmed"]).valide).toBe(true);
     expect(gesteChoisi(avecToucher, n, 0, []).valide).toBe(false);
     expect(gesteChoisi(imposition, n, 71, []).valide).toBe(false);
+  });
+});
+
+describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
+  const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+  const textes = { allie: "allié", adversaire: "adversaire", blessure: () => "" };
+
+  it("seuls les Esprits gardiens proposent la liste, dans leurs deux variantes", () => {
+    const esprits = zActivationBlockData.parse(PLAYABLE["spirit-guardians"]?.activation);
+    const act = esprits.activations[0]!;
+    expect(zoneEpargnable(esprits, act.effects)).toBe(true);
+    for (const v of act.variants ?? []) expect(zoneEpargnable(esprits, v.effects)).toBe(true);
+    const toile = zActivationBlockData.parse(PLAYABLE["web"]?.activation);
+    expect(zoneEpargnable(toile, toile.activations[0]!.effects)).toBe(false);
+  });
+
+  it("la liste du MJ : sans le lanceur ni l'objet de sort, alliés cochés d'office", () => {
+    const ligne = (id: string, o: Partial<CombatParticipantRow>) => ({ id, label: id, entity_id: null, is_ally: false, hp_current: null, hp_max: null, temp_hp: 0, rule_key: null, source_rule_key: null, summoned_by: null, ...o }) as CombatParticipantRow;
+    const liste = epargnablesMj([ligne("ilse", { entity_id: "e-ilse", is_ally: true }), ligne("brunhild", { is_ally: true }), ligne("gobelin", {})], "e-ilse", textes);
+    expect(liste.map((x) => [x.id, x.allie])).toEqual([
+      ["brunhild", true],
+      ["gobelin", false],
+    ]);
+  });
+
+  it("la liste d'une joueuse : même tri sur la vue filtrée", () => {
+    const vue = (id: string, o: Partial<PlayerCombatParticipant>) => ({ id, label: id, entityId: null, side: "enemy", hp: null, wound: null, ...o }) as PlayerCombatParticipant;
+    const liste = epargnablesJoueur([vue("moi", { entityId: "e-moi", side: "ally" }), vue("ami", { side: "ally" }), vue("ogre", {}), vue("arme", { spellObject: true })], "e-moi", textes);
+    expect(liste.map((x) => [x.id, x.allie])).toEqual([
+      ["ami", true],
+      ["ogre", false],
+    ]);
   });
 });

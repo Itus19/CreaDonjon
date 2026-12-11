@@ -1,4 +1,5 @@
 import { distance, type Point } from "./geometry";
+import { sceneSurLaVue, type ZonePosee } from "./zones";
 
 /**
  * V3.1-180 (ADR 0078) — qui voit qui, en fonctions PURES. Les entrées : la
@@ -41,6 +42,8 @@ export interface PerceptionWorld {
   ambient: Lighting;
   sources: readonly LightSource[];
   planned: boolean;
+  /** V4-108 (D6) : les zones qui durent posées sur le plan ; seules celles qui changent la vue comptent. */
+  zones?: readonly ZonePosee[];
 }
 
 export interface Perceiver {
@@ -99,11 +102,31 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
 
   // Sans plan, la lumière ne se mesure pas.
   if (!world.planned) return "clear";
+
+  // V4-108 (D6) : une zone sur la ligne de vue (la cible dedans, l'observateur dedans, ou entre eux).
+  let voile = false;
+  if (world.zones && world.zones.length > 0 && observer.pos && target.pos) {
+    const sc = sceneSurLaVue(world.zones, observer.pos, target.pos);
+    // Ténèbres magiques : ni la vision dans le noir ni la lumière n'y font rien ; la vision véritable et la perception aveugle, si.
+    if (sc.darkness === "magical") return aPortee("truesight") || sansYeux ? "clear" : "unseen";
+    // Ténèbres ordinaires : comme le noir (la vision dans le noir y voit voilé).
+    if (sc.darkness === "normal") {
+      if (aPortee("truesight") || sansYeux) return "clear";
+      if (!aPortee("darkvision")) return "unseen";
+      voile = true;
+    }
+    // Visibilité nulle (brouillard épais) : seule la perception aveugle (ou des vibrations) perçoit.
+    if (sc.obscured === "heavy" && sc.darkness === null) return sansYeux ? "clear" : "unseen";
+    // Visibilité réduite : voilée (désavantage en Perception), sauf sans les yeux.
+    if (sc.obscured === "light" && !sansYeux) voile = true;
+  }
+
   const lumiere = lightAt(target.pos, world);
   if (lumiere === "dark") {
     if (aPortee("truesight") || sansYeux) return "clear";
     return aPortee("darkvision") ? "obscured" : "unseen";
   }
+  if (voile) return "obscured";
   if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux ? "clear" : "obscured";
   return "clear";
 }

@@ -8,6 +8,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { ciblesDuCombat, ciblesDuCombatJoueur, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 import type { CibleDeJet } from "@/lib/ui/outilDes";
+import { appliedEffectIds } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 
 /**
  * V3.1-131 — la fiche jouable : un bouton par activation. Ici, ce qui se calcule
@@ -182,6 +183,31 @@ export function basculerCible(choisies: readonly string[], id: string, max: numb
   if (choisies.includes(id)) return choisies.filter((c) => c !== id);
   if (max !== null && choisies.length >= max) return [...choisies];
   return [...choisies, id];
+}
+
+// --- créatures épargnées (V4-108, esquisse A) --------------------------------
+
+/** La liste d'effets pose-t-elle une zone qui laisse désigner des créatures épargnées (Esprits gardiens) ? */
+export function zoneEpargnable(bloc: ActivationBlockData, effects: readonly EffectNode[]): boolean {
+  const ids = appliedEffectIds(effects);
+  return (bloc.durable_effects ?? []).some((d) => ids.includes(d.id) && d.zone?.spare_chosen === true);
+}
+
+/** Une créature du combat qu'on peut épargner ; `allie` : cochée d'office. */
+export interface Epargnable extends CibleDeJet {
+  allie: boolean;
+}
+
+/** Les créatures du combat, sans le lanceur (la zone ne le touche jamais) ni les objets de sort ; les alliés cochés d'office. */
+export function epargnablesMj(participants: readonly CombatParticipantRow[], lanceurEntityId: string, textes: Pick<TextesJetCible, "allie" | "adversaire">): Epargnable[] {
+  const autres = participants.filter((p) => p.entity_id !== lanceurEntityId);
+  return ciblesDuCombat(autres, textes).map((c) => ({ ...c, allie: autres.find((p) => p.id === c.id)?.is_ally === true }));
+}
+
+/** Même liste pour une joueuse, sur la vue filtrée du combat. */
+export function epargnablesJoueur(participants: readonly PlayerCombatParticipant[], lanceurEntityId: string, textes: Pick<TextesJetCible, "allie" | "adversaire" | "blessure">): Epargnable[] {
+  const autres = participants.filter((p) => p.entityId !== lanceurEntityId);
+  return ciblesDuCombatJoueur(autres, textes).map((c) => ({ ...c, allie: autres.find((p) => p.id === c.id)?.side === "ally" }));
 }
 
 // --- résultat --------------------------------------------------------------
