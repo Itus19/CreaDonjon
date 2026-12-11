@@ -83,6 +83,8 @@ const zPendingRoll = z.object({
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
   /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
   edge: z.boolean().optional(),
+  /** V4-145 : les états que l'échec de la sauvegarde impose (Contre-charme). */
+  conditions: z.array(z.string().max(40)).max(15).optional(),
 });
 
 const zVueDeFrappe = z.object({

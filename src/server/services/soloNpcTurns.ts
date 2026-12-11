@@ -4,7 +4,7 @@ import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects"
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
-import { fenetreSurAttaqueDePnj } from "@/src/server/services/soloRollWindow";
+import { fenetreSurAttaqueDePnj, fenetreSurDegatsDePnj, fenetreSurTestDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -149,6 +149,10 @@ export async function jouerTourDesPnj(
       pret?: { cibleId: string | null };
       /** V4-109 (esquisse A) : la réponse à la réaction offerte (Contresort, Représailles), déjà jouée ; `annule` : le sort est dissipé. */
       reaction?: { reagi: boolean; annule: boolean; faits: string[] };
+      /** V4-150 : la fenêtre portait sur les dégâts (`npcEnPause.surLesDegats`) : les dégâts après la réaction. */
+      degats?: number;
+      /** V4-150 : la fenêtre portait sur un test du PNJ (`npcEnPause.degagement`) : son issue après la réaction. */
+      reussi?: boolean;
     };
   }
 ): Promise<string[]> {
@@ -463,7 +467,7 @@ export async function jouerTourDesPnj(
     return fiche ? ddDeLaFiche(fiche) : 10;
   };
   /** V4-68 : un PNJ empoigné tente de se dégager (son action) : Athlétisme ou Acrobaties, le meilleur, contre le DD de l'agrippeur. */
-  const seDegager = async (pnj: CombatParticipantRow, fiche: StatblockBlockData): Promise<boolean> => {
+  const seDegager = async (pnj: CombatParticipantRow, fiche: StatblockBlockData, avecFenetre = true): Promise<boolean | "pause"> => {
     const x = prises.find((y) => y.cibleId === pnj.id);
     const agrippeur = x ? lignes.find((l) => l.id === x.sourceId) : undefined;
     const dd = agrippeur ? await ddDeLutteDe(agrippeur) : 10;
@@ -473,6 +477,34 @@ export async function jouerTourDesPnj(
     );
     const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
+    // V4-150 : il se dégage de la prise du personnage ; celui-ci peut réagir à ce test réussi (Mots cinglants).
+    if (avecFenetre && jet.reussi && !jet.automatique && agrippeur?.id === pj.id && pj.entity_id) {
+      ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const fenetre = ficheDuPj
+        ? await fenetreSurTestDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} tente de se dégager : ${jet.total}`, natural: jet.naturel, total: jet.total, dc: dd })
+        : null;
+      if (fenetre?.kind === "window") {
+        pause = {
+          combatId: combat.id,
+          pnjParticipantId: pnj.id,
+          ...(avantLePjSeulement ? { avantLePj: true } : {}),
+          naturel: jet.naturel,
+          total: jet.total,
+          degats: 0,
+          critique: false,
+          ca: 0,
+          phrase: `${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu}`,
+          types: "",
+          degagement: true,
+        };
+        faits.push(`${pnj.label} tente de se dégager (${lu})… ${pj.label} peut réagir.`);
+        return "pause";
+      }
+      if (fenetre?.kind === "continue" && !fenetre.reussi) {
+        faits.push(`${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu} — raté${fenetre.names ? ` (${fenetre.names})` : ""}.`);
+        return false;
+      }
+    }
     if (!jet.reussi) {
       faits.push(`${pnj.label} tente de se dégager${agrippeur ? ` (prise de ${agrippeur.label})` : ""} : ${lu} — raté.`);
       return false;
@@ -874,17 +906,50 @@ export async function jouerTourDesPnj(
         }
       }
       const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
+      // V4-150 : le personnage touché peut réagir aux dégâts (Mots cinglants, Esquive instinctive) ; le tour attend.
+      let degats = jet.degats;
+      let reactionAuxDegats = "";
+      if (cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
+        ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+        const fenetre = ficheDuPj
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats })
+          : null;
+        if (fenetre?.kind === "window") {
+          const suite = attaques.slice(i + 1).map((a) => a.name);
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: jet.naturel,
+            total: jet.total,
+            degats,
+            critique: jet.critique,
+            ca: ca ?? 0,
+            phrase: `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}`,
+            types,
+            surLesDegats: true,
+            ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
+            ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
+          };
+          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}, ${degats} dégâts… ${cible.label} peut réagir.`);
+          return true;
+        }
+        if (fenetre?.kind === "continue" && fenetre.names) {
+          reactionAuxDegats = ` (${fenetre.names})`;
+          degats = fenetre.degats;
+        }
+      }
       faits.push(
         `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
           `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
-          (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
+          (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}` : "")
       );
-      if (jet.touche) await toucher(cible, jet.degats, jet.etats);
+      if (jet.touche) await toucher(cible, degats, jet.etats);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
       // V4-109 (esquisse A) : touché au contact, le personnage peut rendre le coup (Représailles) ; le tour attend.
-      if (jet.touche && jet.degats > 0 && cible.id === pj.id && attaque.melee && (pv.get(pj.id) ?? 0) > 0) {
+      if (jet.touche && degats > 0 && cible.id === pj.id && attaque.melee && (pv.get(pj.id) ?? 0) > 0) {
         const offre = await reactionOfferteAuPj(pnj, "damaged");
         if (offre) {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1121,10 +1186,38 @@ export async function jouerTourDesPnj(
         if (await frapper(pnj, visee, attaquesRestantes, enAttente.phrase, bonus)) break;
         continue;
       }
-      const touche = params.reprise!.touche;
+      // V4-150 : la réaction du personnage au dégagement (Mots cinglants) est jouée ; l'issue du test est refaite.
+      if (enAttente.degagement) {
+        const reussi = params.reprise!.reussi ?? true;
+        if (!reussi) faits.push(`${enAttente.phrase} — raté après la réaction de ${pj.label}.`);
+        else {
+          const x = prises.find((y) => y.cibleId === pnj.id);
+          faits.push(`${enAttente.phrase} — réussi : ${pnj.label} se dégage.`);
+          if (x) finirPrise(x);
+          else retirerMarque(pnj, "grappled");
+        }
+        continue;
+      }
+      const touche = enAttente.surLesDegats ? true : params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
-      else faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche) await toucher(pj, enAttente.degats, enAttente.etats ?? []);
+      // V4-150 : la fenêtre portait sur les dégâts (Mots cinglants, Esquive instinctive) : ils arrivent modifiés.
+      let degatsRepris = enAttente.surLesDegats ? Math.max(0, params.reprise!.degats ?? enAttente.degats) : enAttente.degats;
+      // Après la réaction à l'attaque (Bouclier passé, le coup porte encore), les dégâts ouvrent à leur tour leur fenêtre.
+      if (touche && !enAttente.surLesDegats && !enAttente.parBouclier && degatsRepris > 0 && pj.entity_id) {
+        ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+        const fenetre = ficheDuPj
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris })
+          : null;
+        if (fenetre?.kind === "window") {
+          pause = { ...enAttente, phrase: `${enAttente.phrase} — touché${enAttente.critique ? " — critique" : ""}`, surLesDegats: true };
+          faits.push(`${enAttente.phrase} — touché, ${degatsRepris} dégâts… ${pj.label} peut réagir.`);
+          break;
+        }
+        if (fenetre?.kind === "continue") degatsRepris = fenetre.degats;
+      }
+      if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
+      else if (!enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      if (touche) await toucher(pj, degatsRepris, enAttente.etats ?? []);
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
@@ -1268,7 +1361,8 @@ export async function jouerTourDesPnj(
           // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
           faits.push(`${pnj.label} perd courage (${lu}) et veut s'enfuir, mais il est empoigné.`);
           const fiche = statblocks.get(pnj.entity_id);
-          if (!fiche || !(await seDegager(pnj, fiche))) continue;
+          // V4-150 : pas de fenêtre ici (la fuite suivrait la reprise) : le test de dégagement se joue d'un trait.
+          if (!fiche || (await seDegager(pnj, fiche, false)) !== true) continue;
         }
         if (apres.etat === "fuite") {
           // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
@@ -1371,7 +1465,7 @@ export async function jouerTourDesPnj(
       const auContactDeSaCible = aDistance || (visee ? (contactEntre(pnj, visee) ?? zone === "engaged") : false);
       const viseLAgrippeur = tenu !== undefined && visee?.id === tenu.sourceId;
       if (doitSeDegager({ but: esprit?.but ?? "vaincre", fuit: false, viseLAgrippeur, auContactDeSaCible })) {
-        await seDegager(pnj, ficheDuPnj);
+        if ((await seDegager(pnj, ficheDuPnj)) === "pause") break;
         continue;
       }
     }

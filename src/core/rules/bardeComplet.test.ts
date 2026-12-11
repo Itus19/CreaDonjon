@@ -41,11 +41,11 @@ const jet = (p: Partial<PendingRoll>): PendingRoll => ({ kind: "check", roller: 
 const eligibles = (roll: PendingRoll, c: ReactionCandidate[]) => eligibleReactions({ roll, candidates: c, ctx, teams: equipes, stamp: "1:1", rng: des() }).choices;
 
 describe("les fiches de règle du barde se lisent ; chaque lacune restante nomme son ticket", () => {
-  it("Inspiration bardique : plus de lacune ; Mots cinglants et Contre-charme : les fenêtres qui manquent, V4-150", () => {
+  it("Inspiration bardique : plus de lacune ; Mots cinglants et Contre-charme : les fenêtres qui manquent, V4-153", () => {
     expect(PLAYABLE["bard-bardic-inspiration"]!.coverage).toBeUndefined();
     for (const cle of ["lore-cutting-words", "bard-countercharm"]) {
       const gaps = (PLAYABLE[cle]!.coverage as { gaps: { missing: string }[] }).gaps;
-      expect(gaps.every((g) => g.missing.includes("V4-150"))).toBe(true);
+      expect(gaps.every((g) => g.missing.includes("V4-153"))).toBe(true);
     }
     for (const a of bloc("lore-cutting-words").activations) expect(a.trigger).toMatchObject({ subject: "enemy", sees_roller: true, range: { value: 18 } });
     expect(act("lore-cutting-words", "cutting-words-check").trigger).toMatchObject({ roll: "check", when: "succeeded" });

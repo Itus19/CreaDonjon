@@ -1,0 +1,200 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+
+/**
+ * V4-150 — le personnage réagit aux dégâts et aux tests d'un PNJ pendant le tour des PNJ (Mots cinglants,
+ * Esquive instinctive). La base est simulée ; la fenêtre aussi : on vérifie que le tour s'arrête au bon endroit,
+ * que la pause garde de quoi reprendre, et que la reprise applique les dégâts ou l'issue modifiés.
+ */
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
+
+type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null };
+let lignes: Ligne[] = [];
+let zone: "engaged" | "near" = "engaged";
+let but: "arreter" | "survivre" | "vaincre" = "arreter";
+let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
+const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
+const effetsRetires: string[] = [];
+let effetsAppliques: { action: string; who?: string; key?: string; amount?: number }[] = [];
+let pauseEcrite: Record<string, unknown> | undefined;
+let pauseEnBase: Record<string, unknown> | undefined;
+let fenetreDegats: "window" | "continue" = "continue";
+let fenetreTest: "window" | "continue" = "continue";
+const appels: { degats?: number; total?: number }[] = [];
+
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => ({
+    activeCombatId: "c1",
+    locationId: "cour",
+    present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone })),
+    time: { day: 1, hour: 12, minute: 0 },
+    ...(pauseEnBase ? { npcEnPause: pauseEnBase } : {}),
+    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+  }),
+  putSceneState: async (_s: unknown, p: { state: { npcEnPause?: Record<string, unknown> } }) => {
+    pauseEcrite = p.state.npcEnPause;
+  },
+}));
+vi.mock("@/src/server/services/soloRollWindow", () => ({
+  fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
+  fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => {
+    appels.push({ degats: p.degats });
+    return fenetreDegats === "window" ? { kind: "window", windowId: "w1" } : { kind: "continue", degats: p.degats, names: null };
+  },
+  fenetreSurTestDePnj: async (_s: unknown, p: { total: number; dc: number }) => {
+    appels.push({ total: p.total });
+    return fenetreTest === "window" ? { kind: "window", windowId: "w2" } : { kind: "continue", reussi: p.total >= p.dc, names: null };
+  },
+}));
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
+  listCombatParticipants: async () => lignes,
+  updateCombat: async () => undefined,
+  updateCombatParticipant: async () => ({}),
+}));
+const epee = { name: "Épée", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 5 (1d6 + 2) slashing damage." };
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
+    ids.filter((id) => id !== "pj").map((id) => ({
+      entity_id: id,
+      data: {
+        __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: [epee], reactions: [], legendary_actions: [],
+      },
+    })),
+  updateBlockWithVersionCheck: async () => true,
+}));
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => null }));
+vi.mock("@/src/server/services/combats", () => ({
+  orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
+  endCombat: async () => undefined,
+  patchCombatParticipant: async () => undefined,
+}));
+vi.mock("@/src/server/services/targetedRoll", () => ({
+  applyResolvedEffects: async (_s: unknown, p: { effects: typeof effetsAppliques }) => {
+    effetsAppliques = p.effects;
+    return { changes: [] };
+  },
+}));
+/** La fiche du personnage : Force +0, maîtrise +2 (DD de lutte 10), sauvegardes à +0. */
+vi.mock("@/src/server/services/characterActions", () => ({
+  resolveCharacterActionContext: async () => ({
+    sheet: {
+      size: { value: "medium", sources: [] },
+      proficiencyBonus: 2,
+      abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+    },
+  }),
+}));
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
+vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => effetsEnBase,
+  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown }) => {
+    effetsPoses.push(p);
+  },
+  deleteFeatureEffect: async (_s: unknown, id: string) => {
+    effetsRetires.push(id);
+  },
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
+vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
+vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
+/** Un dé qui fait toujours 10. */
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+
+const { jouerTourDesPnj } = await import("./soloNpcTurns");
+const supabase = {} as SupabaseClient<Database>;
+
+const pj = (conditions: string[] = []): Ligne => ({ id: "p-pj", entity_id: "pj", label: "Ysolde", is_ally: true, initiative: 20, display_order: 0, hp_current: 20, hp_max: 20, ac: 13, conditions, pos_x: null, pos_y: null });
+const garde = (conditions: string[] = []): Ligne => ({ id: "p-garde", entity_id: "garde", label: "le garde", is_ally: false, initiative: 10, display_order: 1, hp_current: 11, hp_max: 11, ac: 12, conditions, pos_x: null, pos_y: null });
+
+/** L'effet qui tient l'empoignade de `cible` par `source`, tel que `poserEtatAvecSource` l'écrit. */
+function prise(cible: string, source: string) {
+  const effet: ActiveDurableEffect = {
+    instanceId: `etat_pose:grappled:participant:${cible}`, effectId: "etat_pose:grappled", activationId: "etat_pose:grappled", label: "grappled",
+    bearer: `participant:${cible}`, source: `participant:${source}`, conditions: ["grappled"], modifiers: [], concentration: false, endsOn: [],
+    remainingRounds: null, untilTurnEnd: null, untilRest: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1,
+  };
+  const row = effectToRow(effet, "etat_pose:grappled");
+  return { id: `eff-${cible}`, entity_id: null, combat_participant_id: cible, source_key: row.source_key, payload: row.payload };
+}
+
+beforeEach(() => {
+  zone = "engaged";
+  but = "vaincre";
+  effetsEnBase = [];
+  effetsPoses.length = 0;
+  effetsRetires.length = 0;
+  effetsAppliques = [];
+  pauseEcrite = undefined;
+  pauseEnBase = undefined;
+  fenetreDegats = "continue";
+  fenetreTest = "continue";
+  appels.length = 0;
+});
+
+describe("V4-150 — réagir aux dégâts d'un PNJ", () => {
+  it("le coup porte : la fenêtre sur les dégâts s'ouvre, le tour s'arrête sans rien appliquer, la pause garde les dégâts", async () => {
+    fenetreDegats = "window";
+    lignes = [pj(), garde()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(appels).toHaveLength(1);
+    expect(faits.join(" ")).toContain("Ysolde peut réagir");
+    expect(effetsAppliques.filter((e) => e.action === "deal_damage")).toEqual([]);
+    expect(pauseEcrite).toMatchObject({ pnjParticipantId: "p-garde", surLesDegats: true, degats: appels[0]!.degats });
+  });
+
+  it("la reprise applique les dégâts réduits par la réaction", async () => {
+    lignes = [pj(), garde()];
+    pauseEnBase = { combatId: "c1", pnjParticipantId: "p-garde", naturel: 10, total: 14, degats: 12, critique: false, ca: 13, phrase: "le garde attaque Ysolde avec Épée : 14 (dé : 10) contre CA 13 — touché", types: "tranchant", surLesDegats: true };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, degats: 5 } });
+    expect(faits.join(" ")).toContain("Dégâts : 5 tranchant (12 avant la réaction)");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "participant:p-pj", amount: 5 }));
+    // Pas de seconde fenêtre sur les mêmes dégâts.
+    expect(appels).toEqual([]);
+  });
+
+  it("sans réaction possible, le coup s'applique d'un trait", async () => {
+    lignes = [pj(), garde()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.join(" ")).toContain("Dégâts : ");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(true);
+    expect(pauseEcrite).toBeUndefined();
+  });
+});
+
+describe("V4-150 — réagir au dégagement d'un PNJ empoigné par le personnage", () => {
+  it("son test réussi ouvre la fenêtre ; la prise tient tant que le personnage n'a pas répondu", async () => {
+    fenetreTest = "window";
+    but = "survivre";
+    lignes = [pj(), garde(["grappled"])];
+    effetsEnBase = [prise("p-garde", "p-pj")];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(appels).toEqual([{ total: 11 }]);
+    expect(faits.join(" ")).toContain("le garde tente de se dégager (Athlétisme : 11 contre DD 10)… Ysolde peut réagir.");
+    expect(effetsRetires).toEqual([]);
+    expect(pauseEcrite).toMatchObject({ pnjParticipantId: "p-garde", degagement: true });
+  });
+
+  it("la reprise : raté après la réaction, la prise tient ; réussi, il se dégage", async () => {
+    but = "survivre";
+    lignes = [pj(), garde(["grappled"])];
+    effetsEnBase = [prise("p-garde", "p-pj")];
+    const pause = { combatId: "c1", pnjParticipantId: "p-garde", naturel: 10, total: 11, degats: 0, critique: false, ca: 0, phrase: "le garde tente de se dégager (prise de Ysolde) : Athlétisme : 11 contre DD 10", types: "", degagement: true };
+    pauseEnBase = pause;
+    let faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: false } });
+    expect(faits.join(" ")).toContain("— raté après la réaction de Ysolde.");
+    expect(effetsRetires).toEqual([]);
+    pauseEnBase = pause;
+    faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: true } });
+    expect(faits.join(" ")).toContain("— réussi : le garde se dégage.");
+    expect(effetsRetires).toEqual(["eff-p-garde"]);
+  });
+});

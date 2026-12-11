@@ -1603,7 +1603,7 @@
       "gaps": [
         {
           "text": "effectue un jet de dégâts, ou bien réussit un test de caractéristique",
-          "missing": "Le moteur juge les deux cas, mais en solo les dégâts et les tests d'un PNJ ne s'arrêtent pas encore pour laisser réagir le personnage, ni les tests d'un monstre à la table (V4-150). L'attaque réussie se joue partout ; les dégâts, à la table.",
+          "missing": "Joué sur l'attaque réussie partout, sur les dégâts à la table et au tour des PNJ en solo, et quand un PNJ se dégage de la lutte du personnage en solo (V4-150). Les tests d'un monstre à la table n'ouvrent pas encore la fenêtre du barde (V4-153).",
           "brick": "timing"
         }
       ]
@@ -1692,7 +1692,7 @@
       "gaps": [
         {
           "text": "Si vous ou une créature dans un rayon de 9 m ratez un jet de sauvegarde",
-          "missing": "Joué sur la propre sauvegarde du barde quand la table la lui demande. La sauvegarde d'un allié à la table, et celles que les PNJ imposent en solo, n'ouvrent pas encore la fenêtre du barde (V4-150).",
+          "missing": "Joué sur la propre sauvegarde du barde quand la table la lui demande. La sauvegarde d'un allié à la table, et celles que les PNJ imposent en solo, n'ouvrent pas encore la fenêtre du barde (V4-153).",
           "brick": "timing"
         }
       ]

@@ -10,8 +10,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Toute interface neuve à la table passe par des esquisses et le choix de l'auteur avant d'être codée. En solo, la phrase choisit.
 
 **Critères d'acceptation**
-- [x] Le relevé régénéré donne le barde à 16 / 16, ou nomme chaque morceau sorti en ticket. (13 jouables attendues après l'import ; Mots cinglants et Contre-charme → V4-150, Verbe de la création → V4-151)
-- [ ] Un barde du Savoir de niveau 20 joue un combat solo complet : Inspiration bardique donnée, Mots cinglants, Contre-charme, Compétence hors pair, un Mot de pouvoir à deux cibles. (à vérifier en jeu après l'import ; Contre-charme en solo et le mot de pouvoir à deux cibles attendent V4-150 et V4-151)
+- [x] Le relevé régénéré donne le barde à 16 / 16, ou nomme chaque morceau sorti en ticket. (13 jouables attendues après l'import ; Mots cinglants et Contre-charme → V4-150 et V4-153, Verbe de la création → V4-151)
+- [ ] Un barde du Savoir de niveau 20 joue un combat solo complet : Inspiration bardique donnée, Mots cinglants, Contre-charme, Compétence hors pair, un Mot de pouvoir à deux cibles. (à vérifier en jeu après l'import ; Contre-charme en solo et le mot de pouvoir à deux cibles attendent V4-153 et V4-151)
 - [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-109, V4-133 (faits).
@@ -30,7 +30,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 ## Limites
 
-- **V4-150** : en solo, les dégâts et les tests d'un PNJ, et les sauvegardes que ses sorts ou ses attaques imposent, ne s'arrêtent pas pour laisser réagir le personnage (Mots cinglants sur ces jets, Contre-charme) ; à la table, la sauvegarde d'un allié ne propose que les réactions de cet allié.
+- **V4-150** (fait sur la même PR) : en solo, les dégâts d'un PNJ et son dégagement d'une lutte s'arrêtent pour laisser réagir le personnage.
+- **V4-153** : en solo, les sauvegardes que les sorts ou les attaques d'un PNJ imposent ; à la table, la sauvegarde d'un allié ou le test d'un monstre ne proposent pas les réactions des autres PJ (Contre-charme pour un allié, Mots cinglants).
 - **V4-151** : les mots de pouvoir n'ont pas encore de briques, ni la seconde cible du Verbe de la création.
 - Secrets magiques : le moteur ouvre les quatre listes à tout sort préparé neuf ou remplacé dès le niveau 10, sans compter « l'un de vos nouveaux sorts » niveau par niveau (le texte le permet de toute façon au fil des remplacements).
 - Le relevé est à régénérer après l'import (`ingest-srd.ts --only=Features,Subclasses,Classes`).

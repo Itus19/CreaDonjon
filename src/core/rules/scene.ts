@@ -239,6 +239,10 @@ export interface SceneState {
     phrase: string;
     types: string;
     parBouclier?: boolean;
+    /** V4-150 : le coup a porté ; la fenêtre attend la réaction du personnage aux dégâts (`degats`), pas à l'attaque. */
+    surLesDegats?: true;
+    /** V4-150 : il tente de se dégager de la prise du personnage ; la fenêtre attend sa réaction à ce test réussi. */
+    degagement?: true;
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
     /**
@@ -460,6 +464,8 @@ export const zSceneState = z.object({
       phrase: z.string().max(400),
       types: z.string().max(120),
       parBouclier: z.boolean().optional(),
+      surLesDegats: z.literal(true).optional(),
+      degagement: z.literal(true).optional(),
       opportunite: z.literal(true).optional(),
       vers: z.object({ x: z.number(), y: z.number() }).optional(),
       cibleId: z.string().min(1).optional(),
