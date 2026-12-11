@@ -16,7 +16,7 @@ import { zActivationBlockData, type Activation, type ActivationBlockData } from 
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
-import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
@@ -43,7 +43,7 @@ import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { limitKey } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
@@ -299,7 +299,8 @@ export async function activateFeature(
   let round: number | null = null;
   let currentTurn: string | null = null;
   const deZone = activation.targets.kind === "area" && activation.targets.area !== undefined;
-  if (params.targetParticipantIds.length > 0 || deZone) {
+  // V4-108 : des créatures épargnées se lisent dans le combat, même quand le sort vise son lanceur (Esprits gardiens).
+  if (params.targetParticipantIds.length > 0 || deZone || (params.sparedParticipantIds?.length ?? 0) > 0) {
     const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
     if (!combat || combat.status !== "running") return { ok: false, reason: "no_combat" };
     combatId = combat.id;
@@ -701,6 +702,24 @@ export async function activateFeature(
     await ecrireLeTransfert(supabase, { campaignId: params.campaignId, transfert: t, ruleKey: params.ruleKey, participants, callerIsGm: params.callerIsGm, ownEntityId: params.entityId });
     const nom = (cle: string) => participants.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle)?.label ?? cle;
     phrasesTransferts.push(`${t.moved.label} passe de ${nom(t.from)} à ${nom(t.moved.bearer)}.`);
+  }
+
+  // V4-108 : une zone posée touche la ligne de son lanceur (un geste daté dans `turn_usage.once`) ;
+  // la base date alors le combat, et chaque écran ouvert sur le plan relit ses zones sans attendre un pas.
+  const zonePosee = plan.plan.applied.find((a) => a.zone);
+  if (zonePosee) {
+    const actif = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    if (actif && actif.status === "running") {
+      const lignes = participants.length > 0 ? participants : params.callerIsGm ? await listCombatParticipants(supabase, actif.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: actif.id });
+      const sienne = lignes.find((l) => l.entity_id === params.entityId);
+      if (sienne) {
+        const lu = zTurnUsage.safeParse(sienne.turn_usage);
+        const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+        const suite = { ...usage, once: { ...usage.once, zone_posee: `${zonePosee.instanceId}@${new Date().toISOString()}` } };
+        if (params.callerIsGm) await updateCombatParticipant(supabase, sienne.id, { turnUsage: suite as unknown as Json });
+        else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: sienne.id, turn_usage: suite }] });
+      }
+    }
   }
 
   // V3.1-183 : le consommable retiré, puis les formes et les invocations (le combat est relu s'il ne l'a pas été).

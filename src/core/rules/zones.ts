@@ -27,6 +27,8 @@ export interface CoupFige {
   conditions?: string[];
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
+  /** Se libérer : une action, un test contre un DD figé. */
+  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
 }
 
 export interface ZoneFigee {
@@ -62,6 +64,7 @@ export const zZoneFigee = z.object({
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
         while_inside: z.boolean().optional(),
+        escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
       }),
     )
     .optional(),
@@ -102,6 +105,7 @@ export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
+            ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
           })),
         }
       : {}),
@@ -292,6 +296,47 @@ export function etatsQuiTombentEnSortant(p: { zones: readonly ZonePosee[]; avant
     for (const h of z.zone.hits ?? []) if (h.while_inside) for (const c of h.conditions ?? []) out.add(c);
   }
   return [...out];
+}
+
+/**
+ * Quand la zone prend fin : les états `while_inside` qu'elle tenait sur les
+ * créatures qui sont dedans (la Toile disparaît, Entravé tombe). Rend, par
+ * créature, les états à retirer ; l'appelant ne retire que ceux portés.
+ */
+export function etatsQuiTombentALaFin(zone: ZonePosee, creatures: readonly { id: string; pos: Point | null }[]): Map<string, string[]> {
+  const etats = [...new Set((zone.zone.hits ?? []).filter((h) => h.while_inside).flatMap((h) => h.conditions ?? []))];
+  const out = new Map<string, string[]>();
+  if (etats.length === 0) return out;
+  for (const c of creatures) if (c.pos && dansLaZone(zone, c.pos)) out.set(c.id, etats);
+  return out;
+}
+
+/** Une façon de se libérer d'une zone : le test à faire et les états qu'il fait tomber. */
+export interface Liberation {
+  zoneId: string;
+  label: string;
+  ability: NonNullable<CoupFige["escape"]>["ability"];
+  skill?: string;
+  dc: number;
+  conditions: string[];
+}
+
+/**
+ * Les libérations offertes à une créature : les zones où elle est, dont un
+ * coup a posé un état qu'elle porte encore et qui laisse s'en libérer.
+ */
+export function liberationsPossibles(zones: readonly ZonePosee[], creature: { pos: Point | null; conditions: readonly string[] }): Liberation[] {
+  const out: Liberation[] = [];
+  if (!creature.pos) return out;
+  for (const z of zones) {
+    if (!dansLaZone(z, creature.pos)) continue;
+    for (const h of z.zone.hits ?? []) {
+      const portes = (h.conditions ?? []).filter((c) => creature.conditions.includes(c));
+      if (!h.escape || portes.length === 0) continue;
+      out.push({ zoneId: z.instanceId, label: z.label, ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: h.escape.dc, conditions: portes });
+    }
+  }
+  return out;
 }
 
 export interface IssueDuCoup {

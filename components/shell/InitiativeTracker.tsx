@@ -28,6 +28,7 @@ import LigneParticipant from "./initiative/LigneParticipant";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanAvecZones from "./combat/PlanAvecZones";
+import { zTurnUsage } from "@/src/core/rules/rollWindow";
 import OffreOpportunite from "./combat/OffreOpportunite";
 import OffreReaction from "./combat/OffreReaction";
 import { reactionsDuCombat } from "@/lib/ui/offresReaction";
@@ -72,6 +73,11 @@ export default function InitiativeTracker({
   const [combatsList, setCombatsList] = useState<CombatRow[]>(savedCombats);
   /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après un pas sur le plan. */
   const [pasDuPlan, setPasDuPlan] = useState(0);
+  // V4-108 : un sort de zone lancé date la ligne de son lanceur (`zone_posee`) ; le plan relit alors ses zones, quel que soit l'écran qui a lancé.
+  const zonesPosees = participants.map((p) => {
+    const lu = zTurnUsage.safeParse(p.turn_usage);
+    return lu.success ? (lu.data.once.zone_posee ?? "") : "";
+  }).join("|");
 
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -577,7 +583,7 @@ export default function InitiativeTracker({
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
-          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
+          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
           {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map(reactionUI)}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}

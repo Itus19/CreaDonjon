@@ -205,6 +205,11 @@ export const zZoneHit = z
     conditions: z.array(z.string().min(1)).optional(),
     /** Les états ne durent que tant que la créature est dans la zone (Toile d'araignée : « tant qu'elle est dans la toile ») : en sortir les retire. */
     while_inside: z.boolean().optional(),
+    /**
+     * Se libérer de ses états : une action, un test (Force (Athlétisme) contre
+     * le DD du sort pour la Toile) ; réussi, les états tombent.
+     */
+    escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 

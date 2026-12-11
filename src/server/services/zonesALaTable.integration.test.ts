@@ -13,6 +13,7 @@ const { moveParticipant } = await import("./combatPositions");
 const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
+const { expireFeatureEffects } = await import("./effectExpiry");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -128,5 +129,29 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     expect(mj).toMatchObject({ ok: true, zones: [attendu] });
     const joueuse = await lireZonesDuPlan(client(a), { campaignId, combatId, userId: a.id });
     expect(joueuse).toMatchObject({ ok: true, zones: [attendu] });
+  }, 60000);
+
+  it("la Toile prend fin : le gobelin pris dedans n'est plus entravé", async () => {
+    // L'objet du sort (la Toile) posé sur le gobelin, et l'effet de Mira qui la porte.
+    const { data: objet, error: oe } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Toile", display_order: 9, is_ally: false, conditions: [], temp_hp: 0, pos_x: 3, pos_y: 0, rule_key: "web", source_rule_key: "web", summoned_by: ligne.Mira })
+      .select("id")
+      .single();
+    if (oe || !objet) throw new Error(oe?.message ?? "objet");
+    const bloc = zActivationBlockData.parse(PLAYABLE["web"]?.activation);
+    const r = planActivation({
+      block: bloc, activationId: "web", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 2,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 5 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const row = effectToRow(r.plan.applied[0]!, "web");
+    await admin.from("entity_active_effects").insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    await admin.from("combat_participants").update({ conditions: ["restrained"] }).eq("id", ligne.Gobelin);
+
+    await expireFeatureEffects(client(gm), { campaignId, events: [{ kind: "concentration_broken", source: mira }], callerId: gm.id, callerIsGm: true, combatId });
+    const { data: gob } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Gobelin).single();
+    expect(gob?.conditions).toEqual([]);
   }, 60000);
 });

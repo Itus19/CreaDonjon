@@ -6907,7 +6907,15 @@
                 "conditions": [
                   "restrained"
                 ],
-                "while_inside": true
+                "while_inside": true,
+                "escape": {
+                  "ability": "str",
+                  "skill": "athletics",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                }
               }
             ],
             "scene": {

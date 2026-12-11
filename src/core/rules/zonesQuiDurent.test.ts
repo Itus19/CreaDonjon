@@ -14,8 +14,10 @@ import {
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   coutDuPas,
+  etatsQuiTombentALaFin,
   etatsQuiTombentEnSortant,
   lancerPeriodique,
+  liberationsPossibles,
   periodiquesDuMoment,
   resoudreCoup,
   sceneEn,
@@ -198,6 +200,28 @@ describe("V4-108 — Toile d'araignée : zone posée qui entrave", () => {
     expect(etatsQuiTombentEnSortant({ zones, avant: { x: 1, y: 0 }, apres: { x: 6, y: 0 } })).toEqual(["restrained"]);
     expect(etatsQuiTombentEnSortant({ zones, avant: { x: 1, y: 0 }, apres: { x: 2, y: 0 } })).toEqual([]);
     expect(etatsQuiTombentEnSortant({ zones, avant: { x: 8, y: 0 }, apres: { x: 9, y: 0 } })).toEqual([]);
+  });
+
+  it("se libérer de la toile : Force (Athlétisme) contre le DD du lanceur, seulement entravé et dedans", () => {
+    const zones = posees(effets, {}, { x: 0, y: 0 });
+    expect(liberationsPossibles(zones, { pos: { x: 1, y: 0 }, conditions: ["restrained"] })).toEqual([
+      { zoneId: toile.instanceId, label: toile.label, ability: "str", skill: "athletics", dc: 15, conditions: ["restrained"] },
+    ]);
+    expect(liberationsPossibles(zones, { pos: { x: 1, y: 0 }, conditions: [] })).toEqual([]);
+    expect(liberationsPossibles(zones, { pos: { x: 9, y: 0 }, conditions: ["restrained"] })).toEqual([]);
+  });
+
+  it("la toile disparaît : Entravé tombe chez qui est dedans", () => {
+    const [zone] = posees(effets, {}, { x: 0, y: 0 });
+    const fin = etatsQuiTombentALaFin(zone!, [
+      { id: "gobelin", pos: { x: 1, y: 1 } },
+      { id: "ogre", pos: { x: 8, y: 0 } },
+      { id: "ami", pos: null },
+    ]);
+    expect([...fin]).toEqual([["gobelin", ["restrained"]]]);
+    // Les Esprits gardiens ne tiennent aucun état : rien ne tombe.
+    const [esprits] = posees(lancer("spirit-guardians", 3), { clerc: { x: 0, y: 0 } });
+    expect(etatsQuiTombentALaFin(esprits!, [{ id: "gobelin", pos: { x: 1, y: 1 } }]).size).toBe(0);
   });
 
   it("terrain difficile et visibilité réduite ; un cube a des coins", () => {

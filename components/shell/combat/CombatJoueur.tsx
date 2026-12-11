@@ -103,6 +103,7 @@ function ModeCombat({
   const [occupe, setOccupe] = useState(false);
   /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après son propre pas. */
   const [pas, setPas] = useState(0);
+  // V4-108 : la vue d'une joueuse ne montre pas les gestes datés ; un combat redaté (un sort de zone lancé ailleurs, un pas) relit les zones du plan, plan ouvert seulement.
   /** V3.1-184 : Se cacher avec son PJ ; le serveur lance le test, une seule requête par geste. */
   async function cacher() {
     if (!moiId) return;
@@ -147,7 +148,7 @@ function ModeCombat({
       <OrdreDuTour combat={combat} participants={participants} moiId={moiId} />
       <div className={`${CARTE} p-3`}>
         <h2 className="mb-2 font-chrome text-sm font-semibold text-ink">{t("planTitre")}</h2>
-        <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turnIndex}:${participants.length}:${pas}`} jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} opaquesParDessus />
+        <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`} jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} opaquesParDessus />
       </div>
       {/* V4-65 (esquisse A) : l'attaque d'opportunité offerte à son personnage, ou à la créature qu'elle pilote. */}
       {combat.status === "running" &&
