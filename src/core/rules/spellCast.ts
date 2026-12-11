@@ -3,7 +3,7 @@ import type { EffectNode } from "./triggers";
 import type { EffectsBlockData, SpellCastingTime, SpellDuration } from "../schemas/rule-blocks/spellBlocks";
 import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import type { BudgetKind } from "./actionBudget";
-import type { TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
+import type { DurableEffect, TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
 
 /**
  * V3.2-96 — Lancer un sort en solo : ce que le moteur sait en jouer, et où
@@ -23,12 +23,13 @@ import type { TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
  * - `temp_hp` (V3.2-213) : des points de vie temporaires pour le lanceur (Simulacre de vie) ;
  * - `detect` (V3.2-213) : le moteur dit ce qui porte de la magie à portée (Détection de la magie) ;
  * - `teleport` (V4-113) : le lanceur se téléporte (Foulée brumeuse, Porte dimensionnelle) ;
+ * - `buff` (V4-110) : un effet qui dure posé sur la cible, soi par défaut (Respiration aquatique) ;
  * - `described` (V3.2-213) : aucune conséquence mécanique (Élémentalisme, Réparation) ; le moteur
  *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "narrative";
+export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -58,6 +59,8 @@ export interface SpellSummary {
   push: { metres: number; direction: "away" | "toward" } | null;
   /** V4-113 (C12) : la téléportation du lanceur, sa portée, un point vu ou un lieu décrit, ses compagnons. */
   teleport: { range_m: number; to: "seen" | "described"; companions: number } | null;
+  /** V4-110 : l'effet qui dure que le sort pose sur sa cible (genre `buff`). */
+  buff: DurableEffect | null;
 }
 
 function pushOf(list: readonly EffectNode[] | undefined): SpellSummary["push"] {
@@ -75,7 +78,7 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
@@ -100,6 +103,10 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "damage", formula: first.amount, damageType: first.damage_type };
     case "narrate_hint":
       return { ...empty, ...common, genre: "described", described: first.text };
+    case "apply_effect": {
+      const def = effects.durable_effects.find((d) => d.id === first.effect) ?? null;
+      return def ? { ...empty, ...common, genre: "buff", buff: def } : { ...empty, ...common };
+    }
     case "teleport":
       return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to ?? "seen", companions: first.companions ?? 0 } };
     default:

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
+import { WORLD_CAPABILITIES } from "./capacitesDeMonde";
 import type { FormulaNode } from "../formula/ast";
 import type { EffectNode } from "./triggers";
 import type { DurableEffect, EffectArea, EffectTargets } from "../schemas/rule-blocks/effectVocabulary";
@@ -57,7 +58,9 @@ export const zEffectV1 = z.object({
     })
     .optional(),
   repeat_save: z.literal("turn_end").optional(),
-  grant: z.literal("temp_hp").optional(),
+  grant: z.enum(["temp_hp", "capability"]).optional(),
+  /** V4-110 (E12) : avec `grant: "capability"`, la capacité de monde que le sort donne à sa cible le temps qu'il dure (Respiration aquatique). */
+  capability: z.enum(WORLD_CAPABILITIES).optional(),
   damage_type_choice: z.array(z.string().min(1)).min(2).optional(),
   leap: z.object({ on: z.literal("matching_dice"), range_m: z.number().positive() }).optional(),
   described: z.object({ fr: z.string().min(1), en: z.string().min(1).optional() }).optional(),
@@ -241,6 +244,9 @@ export function durableDurationOf(d: SpellDuration): DurableEffect["duration"] {
 
 const SPELL_SAVE_DC: FormulaNode = { op: "ref", name: "spell_save_dc" };
 
+/** V4-110 : l'effet qui dure d'un sort qui donne une capacité de monde. */
+export const SPELL_CAPABILITY = "spell_capability";
+
 /** La moitié, arrondie à l'inférieur (règle de la sauvegarde réussie). */
 export function halfOf(f: FormulaNode): FormulaNode {
   return { op: "floor", args: [{ op: "div", args: [f, { op: "num", value: 2 }] }] };
@@ -314,6 +320,22 @@ export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): Ef
     if (e.teleport) {
       const t = e.teleport;
       return { effects: [{ action: "teleport", who: "self", range_m: t.range_m, ...(t.to ? { to: t.to } : {}), ...(t.companions ? { companions: t.companions } : {}) }], kind: "self" };
+    }
+    if (e.grant === "capability" && e.capability) {
+      // V4-110 : un effet qui dure sur la cible (soi par défaut), porteur de la capacité de monde.
+      if (!durable.some((d) => d.id === SPELL_CAPABILITY)) {
+        durable.push({
+          id: SPELL_CAPABILITY,
+          label: { fr: "Effet du sort" },
+          conditions: [],
+          modifiers: [{ target: e.capability, op: "set", value: 1 }],
+          duration: casting ? durableDurationOf(casting.duration) : { unit: "hour", amount: 1 },
+          concentration: casting?.concentration ?? false,
+          ends_on: [],
+          token: null,
+        });
+      }
+      return { effects: [{ action: "apply_effect", who: "target", effect: SPELL_CAPABILITY }], kind: "creature" };
     }
     if (e.formula && e.grant === "temp_hp") return { effects: [{ action: "temp_hp", who: "self", amount: e.formula }], kind: "self" };
     if (e.formula && !type && !e.attack) return { effects: [{ action: "heal", who: "target", amount: e.formula }], kind: "creature" };

@@ -46,6 +46,17 @@ export const LECTEUR_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "sight.darkness": "perception.ts (canSee)",
 };
 
+/** La capacité en mots, pour les faits du tour (le récit la raconte, l'écran l'affiche). */
+export const PHRASE_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
+  "breathe.water": "respire sous l'eau",
+  "fall.slow": "tombe lentement, sans dégâts de chute",
+  "walk.water": "marche sur l'eau comme sur un sol ferme",
+  "rest.trance": "finit son repos long en quatre heures de transe",
+  "hide.behind_larger": "peut se cacher derrière une créature plus grande",
+  "hearing.none": "n'entend rien",
+  "sight.darkness": "voit dans les ténèbres, même magiques",
+};
+
 export function estCapaciteDeMonde(cible: string): cible is WorldCapability {
   return (WORLD_CAPABILITIES as readonly string[]).includes(cible);
 }

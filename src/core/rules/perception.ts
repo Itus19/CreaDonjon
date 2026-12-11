@@ -180,6 +180,23 @@ export function estSourd(p: { capacites?: WorldCapabilities | null; etats?: read
   return (p.etats ?? []).some((e) => /^(deafened|assourdie?)$/i.test(e.trim()));
 }
 
+const OUIE = /\b(ecout\w*|entend\w*|ouie|oreille|tend l.oreille|bruits?|sons?|murmur\w*|chuchot\w*|voix|pas qui|qui approche)\b/;
+
+/**
+ * V4-110 — un test de Perception demandé par la phrase du joueur demande-t-il
+ * l'ouïe (« j'écoute à la porte », « je tends l'oreille », « j'entends des
+ * pas ? ») ? Les paroles entre guillemets ne comptent pas.
+ */
+export function testDemandeLOuie(p: { competence: string; texte: string }): boolean {
+  if (p.competence !== "perception") return false;
+  const t = p.texte
+    .replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return OUIE.test(t);
+}
+
 /** La portée de la Vision du diable d'une fiche, pour `Perceiver.seesInDarkness` (absente : pas de capacité). */
 export function porteeDansLeNoir(capacites?: WorldCapabilities | null): number | undefined {
   const r = capacites?.["sight.darkness"];

@@ -94,8 +94,8 @@ describe("coverageOf : un état par le moteur", () => {
     // V4-105 : écrit en briques, joué en partie (il ne vieillit plus).
     expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("partial");
     expect(coverageOf({ category: "condition", key: "exhaustion" }).state).toBe("unevaluated");
-    // V4-110 : Assourdi pose `hearing.none` (réveil au bruit) ; le test d'ouïe du tour reste un écart.
-    expect(coverageOf({ category: "condition", key: "deafened" }).state).toBe("partial");
+    // V4-110 : Assourdi pose `hearing.none` (réveil au bruit, test d'ouïe raté d'office).
+    expect(coverageOf({ category: "condition", key: "deafened" }).state).toBe("playable");
   });
 });
 

@@ -4,6 +4,7 @@ import { parseFormula } from "../formula/parser";
 import { zEffectsBlockData, zSpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import { formatCastingTime, formatDuration, formatRange } from "./spellText";
+import { spellNeedsTarget, spellSummary } from "./spellCast";
 import {
   areaFromSrd,
   effectsV1ToV2,
@@ -263,5 +264,26 @@ describe("upgradeSpellBlockList (conversion des fiches en base)", () => {
     const r = upgradeSpellBlockList([{ block_type: "effects", data: { n_importe: "quoi" } }]);
     expect(r.errors).toHaveLength(1);
     expect(r.blocks[0]!.data).toEqual({ n_importe: "quoi" });
+  });
+});
+
+describe("V4-110 — un sort qui donne une capacité de monde", () => {
+  it("Respiration aquatique : un effet de 24 heures, sans concentration, qui pose `breathe.water` ; genre `buff`", () => {
+    const casting = { level: 3, school: "Transmutation", casting_time: "1 action", range: "30 feet", components: ["V", "S", "M"], duration: "24 hours", concentration: false, ritual: true };
+    const v2 = effectsV1ToV2({ effects: [{ id: "e1", grant: "capability", capability: "breathe.water" }] }, new Map([["spell_casting", casting]]));
+    expect(zEffectsBlockData.parse(v2)).toBeTruthy();
+    expect(v2.effects).toEqual([{ action: "apply_effect", who: "target", effect: "spell_capability" }]);
+    expect(v2.durable_effects[0]).toMatchObject({ id: "spell_capability", modifiers: [{ target: "breathe.water", op: "set", value: 1 }], duration: { unit: "hour", amount: 24 }, concentration: false });
+    const resume = spellSummary(v2);
+    expect(resume.genre).toBe("buff");
+    expect(resume.buff?.modifiers[0]?.target).toBe("breathe.water");
+    expect(spellNeedsTarget(resume.genre)).toBe(false);
+  });
+
+  it("les trois sorts saisis dans spell-effects-2024.json sont des capacités de la liste fermée", () => {
+    const saisis = JSON.parse(readFileSync(new URL("../../../data/srd/spell-effects-2024.json", import.meta.url), "utf8")) as Record<string, { effect?: { capability?: string } }>;
+    expect(saisis["water-breathing"]?.effect?.capability).toBe("breathe.water");
+    expect(saisis["feather-fall"]?.effect?.capability).toBe("fall.slow");
+    expect(saisis["water-walk"]?.effect?.capability).toBe("walk.water");
   });
 });

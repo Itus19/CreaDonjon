@@ -1,4 +1,5 @@
 import "server-only";
+import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
 import { bonusDeDechargeDechirante, vigueurFielonne } from "@/src/core/rules/occultiste";
@@ -825,6 +826,8 @@ export async function castSpell(
         niveauEmplacement: params.slotLevel,
         emplacementDemande: params.freeCastMode === "never",
         maitrise: ctx.sheet.proficiencyBonus,
+        // V4-110 (Maître des ombres) : la lumière à sa place, lue seulement quand le lancer gratuit en dépend.
+        ...(accorde?.freeCast?.in_lighting ? { lumiere: await lumiereDuLanceur(supabase, { campaignId: params.campaignId, ctx }) } : {}),
       })
     : { gratuit: false, ressource: null };
   if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };

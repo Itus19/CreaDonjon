@@ -1,4 +1,5 @@
 import "server-only";
+import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -22,7 +23,7 @@ import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
-import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -396,7 +397,7 @@ export async function castSoloSpell(
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
-  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   // V4-59 : le DD fixe de l'objet (Parchemin : selon le niveau), sinon celui du personnage.
@@ -750,6 +751,27 @@ export async function castSoloSpell(
       facts.push(...r.facts);
       Object.assign(zonesForcees, r.zones);
       detail.teleport = { range_m: tp.range_m, to: tp.to };
+    }
+  } else if (spell.genre === "buff") {
+    // V4-110 : un effet qui dure posé sur la cible nommée, soi par défaut (Respiration aquatique, Feuille morte, Marche sur l'onde).
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const def = premierEffet?.summary.buff ?? null;
+    const porteur: { entityId: string } | { participantId: string } = target?.id.startsWith("participant:")
+      ? { participantId: target.id.slice("participant:".length) }
+      : { entityId: target?.id.startsWith("entity:") ? target.id.slice("entity:".length) : ctx.entityId };
+    facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"}.`);
+    if (def && params.campaignId) {
+      const cle = "entityId" in porteur ? porteur.entityId : `participant:${porteur.participantId}`;
+      const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+      const row = effectToRow({ ...effet, label: spell.label }, spell.key);
+      await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      const capacites = def.modifiers.map((m) => m.target).filter(estCapaciteDeMonde);
+      if (capacites.length > 0) facts.push(`${target ? target.label : who} : ${capacites.map((c) => PHRASE_DE_CAPACITE[c]).join(", ")}, tant que dure le sort.`);
+      detail.buff = { effect: def.id, bearer: cle };
+    } else {
+      facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
+      detail.narrative_effect = true;
     }
   } else if (spell.genre === "described") {
     // V3.2-213 : aucune conséquence mécanique ; le récit reçoit ce que le sort permet, mot pour mot, et ne va pas au-delà.

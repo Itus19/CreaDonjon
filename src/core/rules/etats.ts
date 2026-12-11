@@ -59,7 +59,7 @@ const echecForceDex = { abilities: ["str", "dex"] as Ability[], outcome: "fail" 
 /** Les états du SRD 5.2.1, en briques. Une règle de plus s'écrit ici en données, jamais en code dans un appelant. */
 export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
   blinded: etat("blinded", "Aveuglé", { modifiers: [mod("attack", "disadvantage")], rolls: { attacks_against: [contreAvantage] } }),
-  // V4-110 : la capacité de monde `hearing.none` (lue par `estSourd`, perception.ts).
+  // V4-110 : la capacité de monde `hearing.none` (`estSourd`, perception.ts) : le bruit ne réveille pas, le test d'ouïe du tour rate d'office.
   deafened: etat("deafened", "Assourdi", { modifiers: [mod("hearing.none", "set", 1)] }),
   charmed: etat("charmed", "Charmé", { source_link: { no_harm: true, source_social_advantage: true } }),
   frightened: etat("frightened", "Effrayé", { source_link: { no_approach: true, disadvantage_in_sight: ["attack", "check"] } }),
@@ -514,8 +514,6 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
-  // V4-110 : `hearing.none` est lu par le réveil au bruit (`premierReveil`) ; le test d'ouïe du tour ne rate pas encore d'office.
-  deafened: ["Un test qui demande l'ouïe, au tour, ne rate pas encore d'office"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,

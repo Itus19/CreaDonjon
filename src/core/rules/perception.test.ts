@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attackSight, canSee, estSourd, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
+import { attackSight, canSee, estSourd, lightAt, testDemandeLOuie, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
 import { characterSheet } from "./sheet";
 
 /**
@@ -146,5 +146,16 @@ describe("V4-110 — la vue et l'ouïe lisent les capacités de monde", () => {
     expect(estSourd({ etats: ["Assourdi"] })).toBe(true);
     expect(estSourd({ etats: ["deafened"] })).toBe(true);
     expect(estSourd({ capacites: {}, etats: ["poisoned"] })).toBe(false);
+  });
+});
+
+describe("V4-110 — un test de Perception qui demande l'ouïe", () => {
+  it("écouter, entendre, tendre l'oreille : oui ; regarder, fouiller : non ; d'autres compétences : non", () => {
+    expect(testDemandeLOuie({ competence: "perception", texte: "J'écoute à la porte." })).toBe(true);
+    expect(testDemandeLOuie({ competence: "perception", texte: "Je tends l'oreille vers le couloir" })).toBe(true);
+    expect(testDemandeLOuie({ competence: "perception", texte: "Est-ce que j'entends des pas ?" })).toBe(true);
+    expect(testDemandeLOuie({ competence: "perception", texte: "Je regarde par la fenêtre." })).toBe(false);
+    expect(testDemandeLOuie({ competence: "perception", texte: "Je crie « vous m'entendez ? » et je scrute la salle." })).toBe(false);
+    expect(testDemandeLOuie({ competence: "investigation", texte: "J'écoute la conversation." })).toBe(false);
   });
 });
