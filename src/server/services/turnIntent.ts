@@ -82,6 +82,7 @@ import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
+import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { perceptionConditions } from "@/src/core/rules/perception";
@@ -1249,15 +1250,26 @@ export async function proposeIntentRequest(
   }
 ): Promise<ProposeIntentOutcome> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  let ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
   const choice = params.choice;
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
 
+  // V4-146 (esquisse A) : la phrase prend l'Arme sacrée avec l'attaque ; posée, la fiche est relue pour que son bonus compte dès ce jet.
+  const armeSacree =
+    choice.kind === "weapon_attack" && target
+      ? await armeSacreeALaPose(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, itemId: choice.actionId })
+      : null;
+  if (armeSacree?.relire) {
+    const relu = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+    if (relu) ctx = relu;
+  }
+
   const basis = buildPendingBasis(ctx, choice);
   if ("error" in basis) return basis;
+  if (armeSacree) basis.what = `${basis.what} (${armeSacree.note})`;
 
   // V3.2-24 (ADR 0113) : le palier du classement devient un DD, ici, par le
   // moteur ; et si le pire jet l'atteint, aucun dé ne se pose.

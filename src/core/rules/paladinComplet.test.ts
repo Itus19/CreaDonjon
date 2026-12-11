@@ -8,6 +8,7 @@ import { applyPatches } from "./patches";
 import { immunitesDEtatRecues } from "./auras";
 import { profilDEtats } from "./etats";
 import { planActivation } from "./activation";
+import { activeEffectsForSheet, effectFromRow, effectToRow, effetsLiesA, objetsQuiQuittentLaMain, type ActiveDurableEffect } from "./durableEffects";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import type { ResolvedFeature } from "./sheet";
 import type { Rng } from "../dice/rng";
@@ -188,5 +189,45 @@ describe("V4-146 — Toucher réparateur : l'Imposition des mains retire aussi d
     expect(jouer(avecToucher(), 5, ["poisoned"])).toMatchObject({ ok: false, reason: "removal_not_allowed" });
     expect(jouer(avecToucher(), 5, ["charmed", "charmed"])).toMatchObject({ ok: false, reason: "removal_not_allowed" });
     expect(jouer(avecToucher(), 65, ["charmed", "frightened"], 0)).toMatchObject({ ok: false, reason: "not_enough_resource" });
+  });
+});
+
+describe("V4-146 — Arme sacrée liée à l'arme choisie", () => {
+  const effet = (item?: string): ActiveDurableEffect => ({
+    instanceId: "e1", effectId: "sacred-weapon", activationId: "sacred-weapon", label: "Arme sacrée", bearer: "aldric", source: "aldric",
+    conditions: [], modifiers: [{ target: "attack.weapon", op: "add", value: 3, when: { this_item: true } }, { target: "light.bright", op: "add", value: 6 }],
+    concentration: false, endsOn: [], remainingRounds: 100, untilTurnEnd: null, untilRest: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null,
+    ...(item ? { item } : {}),
+  });
+
+  it("le bonus a pour source l'arme liée ; la lumière reste à l'effet", () => {
+    const [a] = activeEffectsForSheet([effet("item:epee")], "aldric");
+    expect(a!.modifiers.map((m) => m.source)).toEqual(["item:epee", "effect:e1"]);
+  });
+
+  it("l'objet lié survit à l'écriture en base ; l'effet tombe avec lui", () => {
+    const ligne = effectToRow(effet("item:epee"), "devotion-sacred-weapon");
+    const relu = effectFromRow({ id: "e1", ...ligne }, "aldric");
+    expect(relu?.item).toBe("item:epee");
+    expect(effetsLiesA([effet("item:epee"), effet()], "epee")).toHaveLength(1);
+    expect(effetsLiesA([effet("item:epee")], "marteau")).toHaveLength(0);
+  });
+
+  it("la fiche : +Charisme à l'attaque avec l'épée seulement", () => {
+    const sac = PLAYABLE["devotion-sacred-weapon"] as { activation: unknown; coverage?: unknown };
+    const bloc = zActivationBlockData.parse(sac.activation);
+    expect(bloc.durable_effects[0]!.modifiers[0]).toMatchObject({ target: "attack.weapon", when: { this_item: true } });
+    expect(sac.coverage).toBeUndefined();
+  });
+});
+
+describe("V4-146 — l'arme qui quitte la main", () => {
+  it("déséquipée ou retirée du sac : elle compte ; restée en main, ou jamais tenue : non", () => {
+    expect(
+      objetsQuiQuittentLaMain(
+        [{ id: "epee", equipped: true }, { id: "marteau", equipped: true }, { id: "dague", equipped: true }, { id: "corde" }],
+        [{ id: "epee", equipped: false }, { id: "dague", equipped: true }, { id: "corde" }]
+      )
+    ).toEqual(["item:epee", "item:marteau"]);
   });
 });

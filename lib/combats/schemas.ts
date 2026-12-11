@@ -168,6 +168,8 @@ const BARBARE_AU_JET = {
   reckless: z.boolean().optional(),
   brutal: z.boolean().optional(),
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
+  /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
+  sacred: z.boolean().optional(),
 } as const;
 
 /**

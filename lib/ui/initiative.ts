@@ -291,6 +291,12 @@ export function choixDuBarbare(p: { classes: readonly { class: { kind: string; k
 }
 type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
 
+/** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
+export function armeSacreeOfferte(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): boolean {
+  const paladin = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "paladin");
+  return !!paladin && paladin.level >= 3 && paladin.subclass?.kind === "rule" && paladin.subclass.key === "oath-of-devotion";
+}
+
 /**
  * V4-129 — les sorts que le magicien lance sans emplacement, d'après les réponses de sa fiche : la
  * Maîtrise des sorts (à volonté) et les Sorts de prédilection (une fois par repos). Le serveur compte

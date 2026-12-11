@@ -114,6 +114,8 @@ export const PASTILLE_EPARGNE = "spared";
 export const PASTILLE_TEMERITE = "reckless";
 export const PASTILLE_COUP_BRUTAL = "brutal";
 export const PREFIXE_EFFET_BRUTAL = "brutal:";
+/** V4-146 (esquisse A) — l'Arme sacrée prise avec l'attaque, sur l'action d'arme. */
+export const PASTILLE_ARME_SACREE = "sacred";
 
 function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
   if (!cochees || cochees.length === 0) return action;
@@ -124,6 +126,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       ...action,
       ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
+      ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
     };
   }

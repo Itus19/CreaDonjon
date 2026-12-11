@@ -1604,7 +1604,7 @@
     }
   },
   "devotion-sacred-weapon": {
-    "_regle": "Arme sacree (Devotion 3) : en prenant l'action Attaque, Conduit divin, 10 minutes : + mod. CHA (min. 1) aux attaques avec l'arme. V3.1-167.",
+    "_regle": "Arme sacree (Devotion 3) : en prenant l'action Attaque, Conduit divin, 10 minutes : + mod. CHA (min. 1) aux attaques avec l'arme imprégnée, lumière. V4-146 (esquisse A) : pastille « Arme sacrée » de l'outil d'attaque (table, fiche) ou phrase en solo ; l'effet est lié à l'arme de l'attaque et tombe quand elle quitte la main.",
     "activation": {
       "activations": [
         {
@@ -1662,6 +1662,9 @@
                     "name": "ability.cha"
                   }
                 ]
+              },
+              "when": {
+                "this_item": true
               }
             },
             {
@@ -1692,20 +1695,6 @@
             }
           ],
           "token": null
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Lorsque vous entreprenez l’action Attaque",
-          "missing": "« En prenant l'action Attaque » n'est pas vérifié : l'activation ne coûte rien et se joue au moment voulu.",
-          "brick": "timing"
-        },
-        {
-          "text": "L’effet cesse également si vous cessez de porter l’arme.",
-          "missing": "La fin quand l'arme n'est plus portée attend une condition d'équipement sur un effet qui dure : on met fin à l'effet à la main. La lumière émise, elle, est jouée (V3.1-185).",
-          "brick": "equipment_condition"
         }
       ]
     }

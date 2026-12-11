@@ -94,6 +94,15 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { ARME_SACREE } from "@/src/core/rules/armeSacree";
+import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
+
+/** V4-146 : pourquoi l'Arme sacrée n'a pas pris, dit au journal du jet. */
+const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
+  not_enough_resource: "plus de Conduit divin",
+  weapon_not_held: "il faut une arme de corps à corps tenue",
+  feature_not_owned: "sa fiche ne le permet pas",
+};
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -847,6 +856,8 @@ export async function resolveTargetedRoll(
     contresortTranche?: boolean;
     /** V4-130 : l'activation de la Témérité demandée dans l'outil de dés (`temeriteParLaFiche`), fournie par la route : ce service ne peut importer les activations (cycle). */
     activerTemerite?: ActiverTemerite;
+    /** V4-146 : l'Arme sacrée demandée dans l'outil de dés (`armeSacreeParLaFiche`), fournie par la route pour la même raison. */
+    activerArmeSacree?: ActiverArmeSacree;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1095,6 +1106,16 @@ export async function resolveTargetedRoll(
             })
           : null;
       if (barbare) hintsBefore.push(...barbare.notes.map((n) => `${n}.`));
+      // V4-146 (esquisse A) : l'Arme sacrée prise avec l'attaque, liée à cette arme ; son bonus vaut déjà pour ce jet
+      // (la fiche est relue par `rollWeaponAttack`). Déjà imprégnée : rien n'est redépensé.
+      if (action.sacred && params.activerArmeSacree) {
+        const deja = ctx.activeEffects.some((e) => e.item === `item:${action.itemId}` && e.ruleKey === ARME_SACREE);
+        if (deja) hintsBefore.push("Arme sacrée : l'arme est déjà imprégnée.");
+        else {
+          const r = await params.activerArmeSacree(action.itemId);
+          hintsBefore.push(r.ok ? "Arme sacrée : l'arme est imprégnée pour 10 minutes." : `Arme sacrée impossible (${RAISON_ARME_SACREE[r.reason] ?? r.reason}).`);
+        }
+      }
       const rolled = await rollWeaponAttack(supabase, {
         entityId: ctx.entityId,
         campaignId: params.campaignId,

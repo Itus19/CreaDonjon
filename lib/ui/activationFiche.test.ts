@@ -302,3 +302,11 @@ describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
     ]);
   });
 });
+
+describe("V4-146 — l'Arme sacrée n'a plus de carte", () => {
+  it("se prend dans l'outil d'attaque : la carte est cachée ; une autre activation de la même fiche resterait", () => {
+    const bloc = { activations: [{ id: "sacred-weapon", label: { fr: "Arme sacrée" }, cost: { action: "none" as const, resources: [] }, targets: { kind: "self" as const }, effects: [], variants: null }], durable_effects: [] };
+    expect(activationsVisibles(bloc, [], "devotion-sacred-weapon")).toHaveLength(0);
+    expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
+  });
+});

@@ -2523,6 +2523,8 @@
     "epargner": "Spare this target",
     "epargnerDetail": "Sculpt Spells: automatic success, no damage ({n} creatures per cast)",
     "temerite": "Reckless Attack",
+    "armeSacree": "Sacred Weapon",
+    "armeSacreeDetail": "one Channel Divinity: + Charisma to attacks with this melee weapon, and light, 10 minutes; ends if it leaves your hand",
     "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
     "coupBrutal": "Brutal Strike",
     "coupBrutalDetail": "without advantage; on a hit, +1d10 and an effect of your choice with the damage",
