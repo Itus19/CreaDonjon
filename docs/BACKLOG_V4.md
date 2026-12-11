@@ -144,7 +144,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-145](backlog-v4/05-toutes-les-regles-jouables/145-le-barde-complet.md) | ☑ | Opus | sans | Le barde complet, niveaux 1 à 20, Collège du Savoir compris | V4-109, V4-133 |
 | [V4-150](backlog-v4/05-toutes-les-regles-jouables/150-reagir-aux-jets-des-autres.md) | ☑ | Opus | sans | Réagir aux jets des autres : Mots cinglants sur les dégâts et les tests des PNJ | V4-145 |
 | [V4-151](backlog-v4/05-toutes-les-regles-jouables/151-les-mots-de-pouvoir.md) | ☐ | Opus | sans | Les mots de pouvoir jouables et la seconde cible du Verbe de la création | V4-145, V4-120, V4-144 |
-| [V4-153](backlog-v4/05-toutes-les-regles-jouables/153-les-reactions-sur-les-jets-d-un-autre.md) | ☐ | Opus | sans | Réagir aux sauvegardes imposées par un PNJ et aux jets d'un allié à la table | V4-150, V4-120 |
+| [V4-153](backlog-v4/05-toutes-les-regles-jouables/153-les-reactions-sur-les-jets-d-un-autre.md) | ☑ | Opus | sans | Réagir aux sauvegardes imposées par un PNJ et aux jets d'un allié à la table | V4-150, V4-120 |
+| [V4-154](backlog-v4/05-toutes-les-regles-jouables/154-les-reactions-sur-les-autres-jets-de-pnj.md) | ☐ | Opus | sans | Réagir aux sauvegardes des coups et sorts de PNJ en solo, et aux jets de monstres à la table | V4-153, V4-120 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

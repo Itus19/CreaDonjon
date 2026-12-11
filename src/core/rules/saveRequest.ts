@@ -34,6 +34,11 @@ export const zSaveRequestEffect = z.object({
     })
     .strict()
     .optional(),
+  /**
+   * V4-153 (esquisse A) : les réactions des autres PJ notées par le MJ à la demande (Contre-charme d'un allié),
+   * proposées si la sauvegarde est ratée. Leur forme est celle de la fenêtre, validée côté serveur (`zReactionDAllie`).
+   */
+  allies: z.array(z.unknown()).max(8).optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 

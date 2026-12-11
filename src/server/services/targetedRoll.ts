@@ -29,7 +29,7 @@ import { attackSightFor, lumiereEnPlace, recomputeMasking, touchesPerception } f
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
-import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { critiqueSelonEtats, estAuContact, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
@@ -94,7 +94,7 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { PendingRoll } from "@/src/core/rules/rollWindow";
-import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
+import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
@@ -1765,6 +1765,23 @@ export async function resolveTargetedRoll(
   }
   if (pendingSave) {
     const targetUserId = target.entity_id ? (campaignCharacters.find((c) => c.entity_id === target.entity_id)?.user_id ?? null) : null;
+    // V4-153 (esquisse A) : le MJ lit toutes les fiches ; il note les réactions des autres PJ à cette sauvegarde
+    // (Contre-charme), que la joueuse qui répond ne pourrait pas lire. Seulement si l'échec impose un état.
+    const etatsEnJeu = etatsEnJeuDeLaDemande(pendingSave.effect);
+    const allies =
+      target.entity_id && targetUserId && etatsEnJeu.length > 0
+        ? await reactionsDesAllies(supabase, {
+            campaignId: params.campaignId,
+            combat,
+            participants: await listCombatParticipants(supabase, combat.id),
+            pcs: campaignCharacters.map((c) => ({ entity_id: c.entity_id, user_id: c.user_id })),
+            targetEntityId: target.entity_id,
+            dc: pendingSave.dc,
+            conditions: etatsEnJeu,
+            locale: params.locale,
+          })
+        : [];
+    if (allies.length > 0) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, allies } };
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
       combatId: combat.id,

@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
 import { defensesEnSituation } from "@/src/core/rules/situation";
 import { lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
@@ -25,7 +26,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { journalCombatEvent } from "@/src/server/services/combats";
-import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
+import { interveneOnRoll, nomsDesReactions, selfReactorPool, zReactionDAllie } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
@@ -212,6 +213,7 @@ export async function answerSaveRequest(
       loaded: ctx,
       locale: params.locale,
     });
+    const alliesSiRate = z.array(zReactionDAllie).catch([]).parse(effect.data.allies ?? []);
     const r = await interveneOnRoll(supabase, {
         callerIsGm: false,
       campaignId: request.campaign_id,
@@ -219,10 +221,13 @@ export async function answerSaveRequest(
       // V4-145 : les états que l'échec impose (Contre-charme ne joue que contre Charmé ou Effrayé).
       roll: { kind: "save", roller: request.target_entity_id, target: null, natural, total, critRange: 20, ac: null, dc: request.dc, acBonus: 0, damage: null, conditions: etatsEnJeuDeLaDemande(effect.data) },
       pool,
-      label: `${request.label} : ${total}`,
+      // V4-153 : le nom de la cible, pour l'allié qui lit le bandeau.
+      label: alliesSiRate.length > 0 ? `${ctx.entityName} — ${request.label} : ${total}` : `${request.label} : ${total}`,
       resume: { requestId: request.id, input: params.input },
       origin: "save_request",
       locale: params.locale,
+      // V4-153 (esquisse A) : les réactions des alliés notées par le MJ à la demande (Contre-charme), si elle est ratée.
+      alliesSiRate,
     });
     if (r.kind === "window") return { ok: true, passed: false, natural, total, changes: [], hints: ["En attente des réactions."], ignored: [], rollWindowId: r.windowId };
     if (r.automatic.length > 0) {
