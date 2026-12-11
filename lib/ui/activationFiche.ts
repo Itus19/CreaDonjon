@@ -248,3 +248,33 @@ export function tempsRestant(effet: Pick<ActiveDurableEffect, "remainingRounds" 
 export function rageAProlonger(ruleKey: string, effets: readonly Pick<ActiveDurableEffect, "ruleKey" | "effectId">[]): boolean {
   return ruleKey === "barbarian-rage" && effets.some((e) => e.ruleKey === "barbarian-rage" && e.effectId === "rage");
 }
+
+// --- quantité choisie et états retirés (V4-146) ------------------------------
+
+/**
+ * V4-146 (esquisse A) : l'Imposition des mains en un geste — la quantité de PV
+ * choisie, et les états que le Toucher réparateur retire aussi, chacun à son
+ * prix. Rend le maximum de la quantité, les coûts à payer, et si le geste est
+ * jouable (au moins 1 PV, ou 0 avec un état retiré ; au plus le maximum, s'il se lit). Le
+ * serveur revérifie tout.
+ */
+export function gesteChoisi(
+  activation: Activation,
+  nombres: Readonly<Record<string, number>>,
+  quantite: number,
+  retraits: readonly string[]
+): { max: number | null; couts: { cle: string; montant: number }[]; valide: boolean } {
+  const max = activation.amount ? evaluerNombre(activation.amount.max, nombres) : null;
+  const couts = coutsEvalues(activation.cost, activation.amount ? { ...nombres, amount: quantite } : nombres);
+  const permis = activation.removable_conditions;
+  if (permis && retraits.length > 0) {
+    const prix = permis.cost_each * retraits.length;
+    const deja = couts.find((c) => c.cle === permis.resource);
+    if (deja) deja.montant += prix;
+    else couts.push({ cle: permis.resource, montant: prix });
+  }
+  const plancher = retraits.length > 0 ? 0 : 1;
+  // Un maximum que la fiche ne sait pas lire (`class.level` d'une classe parmi plusieurs) : le serveur le bornera.
+  const valide = !activation.amount || (Number.isInteger(quantite) && quantite >= plancher && (max === null || quantite <= max));
+  return { max, couts, valide };
+}

@@ -178,13 +178,18 @@ export function planActivation(p: {
     if (p.variantId && !variant) throw new Refus("unknown_variant");
     let cost = variant?.cost ?? activation.cost;
     let effects: EffectNode[] = variant ? variant.effects : activation.effects;
-    // V4-146 : les états retirés du même geste, chacun à son prix, ajouté au coût de la même ressource.
-    const retraits = p.retraits ?? [];
+    // V4-146 : les états retirés du même geste, chacun à son prix, ajouté au coût de la même ressource. Un état que la
+    // cible ne porte pas (ses états connus) n'est ni retiré ni payé (esquisse A).
+    const demandes = p.retraits ?? [];
     const permis = activation.removable_conditions;
-    if (retraits.length > 0) {
-      if (!permis || variant || new Set(retraits).size !== retraits.length) throw new Refus("removal_not_allowed");
-      const hors = retraits.find((k) => !permis.keys.includes(k));
+    if (demandes.length > 0) {
+      if (!permis || variant || new Set(demandes).size !== demandes.length) throw new Refus("removal_not_allowed");
+      const hors = demandes.find((k) => !permis.keys.includes(k));
       if (hors) throw new Refus("removal_not_allowed", hors);
+    }
+    const portes = p.targetIds.length === 1 ? p.ctx.actors[p.targetIds[0]!]?.conditions.map((c) => c.toLowerCase()) : undefined;
+    const retraits = portes ? demandes.filter((k) => portes.includes(k)) : [...demandes];
+    if (permis && retraits.length > 0) {
       const prix: FormulaNode = { op: "num", value: permis.cost_each * retraits.length };
       const deja = cost.resources.find((r) => r.key === permis.resource);
       cost = {
@@ -204,7 +209,7 @@ export function planActivation(p: {
     if (activation.amount) {
       const max = nombre(activation.amount.max, refs, p.rng);
       // V4-146 : avec des états retirés, la quantité peut être nulle (retirer sans soigner) ; les effets de soin tombent alors.
-      const plancher = retraits.length > 0 ? 0 : 1;
+      const plancher = demandes.length > 0 ? 0 : 1;
       if (p.amount === undefined || !Number.isInteger(p.amount) || p.amount < plancher || p.amount > max) throw new Refus("amount_out_of_range");
       refs = { ...refs, amount: p.amount };
       if (p.amount === 0) effects = [];

@@ -2852,6 +2852,9 @@
       "inconnue": "Pièce inconnue de ce monde : comptée à 0, jamais dépensée."
     },
     "activation": {
+      "quantite": "Quantité",
+      "retraits": "Retirer aussi",
+      "coutDuGeste": "{montants} au total",
       "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée."},
       "forme": "Forme",
       "choisirForme": "Choisir la forme",

@@ -16,6 +16,7 @@ import {
   ciblesActivationMj,
   ligneResultat,
   rageAProlonger,
+  gesteChoisi,
   resumeActivation,
   ressourceManquante,
   ressourceRestante,
@@ -32,6 +33,7 @@ import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
 import { ABILITY_LABELS } from "./sheetLabels";
+import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import type { Ability } from "@/src/core/rules/abilities";
 
 /**
@@ -45,6 +47,12 @@ import type { Ability } from "@/src/core/rules/abilities";
  * applique (règle 8) ; ce composant montre ce qu'il rend. Une joueuse ne voit
  * que le verdict de chaque cible, le MJ voit aussi le jet.
  */
+
+/** V4-146 : le nom d'un état, en français d'après le libellé du SRD ; la clé, ailleurs. */
+function libelleDEtat(cle: string, locale: string): string {
+  const nom = cle.charAt(0).toUpperCase() + cle.slice(1);
+  return locale === "fr" ? (CONDITION_LABELS_FR[nom] ?? nom) : nom;
+}
 
 const ETIQUETTE = "text-xs font-bold uppercase tracking-widest text-ink-muted";
 const CARTE = "flex flex-col gap-2 rounded-md border border-edge/60 bg-panel-raised px-2.5 py-2.5";
@@ -251,7 +259,16 @@ function CarteCapacite(
   }
 
   const resume = resumeActivation(bloc, activation, nombres, varianteId);
-  const manquante = ressourceManquante(resume.couts, ressources, utilises);
+  // V4-146 (esquisse A) : la quantité choisie (Imposition des mains) et les états retirés du même geste (Toucher réparateur).
+  const aUnGeste = activation.amount !== undefined || activation.removable_conditions !== undefined;
+  const [quantite, setQuantite] = useState<number | null>(null);
+  const [retraits, setRetraits] = useState<string[]>([]);
+  // Le maximum se lit sur la fiche ; sinon (`class.level` d'une classe parmi d'autres), ce qui reste de la réserve payée.
+  const reserve = activation.cost.resources[0] ? ressources.find((r) => r.key === activation.cost.resources[0]!.key) : undefined;
+  const maxQuantite = aUnGeste && activation.amount ? (gesteChoisi(activation, nombres, 0, []).max ?? (reserve ? ressourceRestante(reserve, utilises).restants : null)) : null;
+  const quantiteEffective = quantite ?? Math.min(5, maxQuantite ?? 0);
+  const geste = aUnGeste ? gesteChoisi(activation, nombres, quantiteEffective, retraits) : null;
+  const manquante = ressourceManquante(geste?.couts ?? resume.couts, ressources, utilises);
   const nomRessource = (cle: string) => {
     const r = ressources.find((x) => x.key === cle);
     return r ? localized(r.label, locale) : cle;
@@ -300,6 +317,8 @@ function CarteCapacite(
           ...(area ? { area } : {}),
           ...(destination ? { destination } : {}),
           ...(choixDeForme && forme ? { creature: forme } : {}),
+          ...(geste && activation.amount ? { amount: quantiteEffective } : {}),
+          ...(geste && retraits.length > 0 ? { retraits } : {}),
           ...(p.sort
             ? {
                 spell: {
@@ -364,7 +383,7 @@ function CarteCapacite(
   const ouvert = cibles !== null;
   const zoneOuverte = zone !== null;
   const occupe = p.busy || envoi || cibles === "lecture" || zone === "lecture";
-  const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement;
+  const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement || (geste !== null && !geste.valide);
 
   return (
     <div className={CARTE}>
@@ -401,6 +420,47 @@ function CarteCapacite(
             </button>
           ))}
         </div>
+      )}
+
+      {geste && activation.amount && (
+        <label className="flex items-center gap-2 text-sm text-ink">
+          {activation.amount.label ? localized(activation.amount.label, locale) : t("quantite")}
+          <input
+            type="number"
+            inputMode="numeric"
+            min={retraits.length > 0 ? 0 : 1}
+            max={maxQuantite ?? undefined}
+            value={quantiteEffective}
+            onChange={(e) => setQuantite(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+            className="min-h-11 w-20 rounded-md border border-edge bg-panel px-2 py-1 text-sm text-ink"
+          />
+          {maxQuantite !== null && <span className="text-xs text-ink-muted">/ {maxQuantite}</span>}
+        </label>
+      )}
+
+      {geste && activation.removable_conditions && (
+        <div className="flex flex-col gap-1">
+          <span className={ETIQUETTE}>{activation.removable_conditions.label ? localized(activation.removable_conditions.label, locale) : t("retraits")}</span>
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t("retraits")}>
+            {activation.removable_conditions.keys.map((cle) => (
+              <button
+                key={cle}
+                type="button"
+                aria-pressed={retraits.includes(cle)}
+                onClick={() => setRetraits((r) => (r.includes(cle) ? r.filter((x) => x !== cle) : [...r, cle]))}
+                className={`min-h-11 rounded-full border px-3 py-1 text-xs ${retraits.includes(cle) ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+              >
+                {libelleDEtat(cle, locale)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {geste && geste.couts.length > 0 && (activation.amount || retraits.length > 0) && (
+        <p className="border-l-2 border-accent pl-2 text-xs text-ink-soft">
+          {t("coutDuGeste", { montants: geste.couts.map((c) => `${c.montant} ${nomRessource(c.cle)}`).join(", ") })}
+        </p>
       )}
 
       {choixDeForme && campaignId !== null && (

@@ -87,10 +87,12 @@ describe("Frappes radiantes, Toucher réparateur, Fidèle destrier, Style de com
     expect(a.roll_operations).toEqual([{ op: "add_damage", formula: { op: "dice", count: { op: "num", value: 1 }, faces: { op: "num", value: 8 } }, damage_type: "radiant" }]);
   });
 
-  it("Toucher réparateur : six états retirés, 5 points de l'Imposition des mains chacun", () => {
-    const acts = bloc("paladin-restoring-touch").activations;
-    expect(acts.map((a) => a.effects[0])).toEqual(["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"].map((key) => ({ action: "remove_condition", who: "target", key })));
-    for (const a of acts) expect(a.cost.resources).toEqual([{ key: "lay-on-hands", amount: { op: "num", value: 5 } }]);
+  it("Toucher réparateur : une retouche de l'Imposition des mains, six états à 5 points chacun, sans activation à part", () => {
+    expect(PLAYABLE["paladin-restoring-touch"]).toBeUndefined();
+    const patches = (MODIFIERS["paladin-restoring-touch"] as { patches: { rule: string; field: string; value: { keys: string[]; cost_each: number; resource: string } }[] }).patches;
+    expect(patches).toHaveLength(1);
+    expect(patches[0]).toMatchObject({ rule: "paladin-lay-on-hands", field: "activation.lay-on-hands.removable_conditions" });
+    expect(patches[0]!.value).toMatchObject({ keys: ["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"], cost_each: 5, resource: "lay-on-hands" });
   });
 
   it("Fidèle destrier : Appel de destrier toujours préparé au niveau 5, une fois sans emplacement par repos long", () => {
@@ -140,12 +142,11 @@ describe("V4-146 — un état déjà posé ne compte plus sous l'Aura de dévoti
 });
 
 describe("V4-146 — Toucher réparateur : l'Imposition des mains retire aussi des états, d'un seul geste", () => {
-  const RETRAITS = { keys: ["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"], resource: "lay-on-hands", cost_each: 5 };
   const imposition = zActivationBlockData.parse((PLAYABLE["paladin-lay-on-hands"] as { activation: unknown }).activation);
   const avecToucher = (): ReturnType<typeof zActivationBlockData.parse> => {
     const [lay] = applyPatches([
       { key: "paladin-lay-on-hands", label: "Imposition", source: "class:paladin", modifiers: [], activation: imposition },
-      { key: "paladin-restoring-touch", label: "Toucher", source: "class:paladin", modifiers: [], patches: [{ rule: "paladin-lay-on-hands", field: "activation.lay-on-hands.removable_conditions", value: RETRAITS }] },
+      { key: "paladin-restoring-touch", label: "Toucher", source: "class:paladin", modifiers: [], patches: (MODIFIERS["paladin-restoring-touch"] as { patches: NonNullable<ResolvedFeature["patches"]> }).patches },
     ]);
     return lay!.activation!;
   };
@@ -174,6 +175,12 @@ describe("V4-146 — Toucher réparateur : l'Imposition des mains retire aussi d
     expect(r.ok && r.plan.used["lay-on-hands"]).toBe(5);
     expect(r.ok && r.plan.effects).toEqual([{ action: "remove_condition", who: "bram", key: "charmed" }]);
     expect(jouer(avecToucher(), 0, [])).toMatchObject({ ok: false, reason: "amount_out_of_range" });
+  });
+
+  it("un état que la cible ne porte pas n'est ni retiré ni payé", () => {
+    const r = jouer(avecToucher(), 5, ["charmed", "stunned"]);
+    expect(r.ok && r.plan.used["lay-on-hands"]).toBe(10);
+    expect(r.ok && r.plan.effects.filter((e) => e.action === "remove_condition")).toEqual([{ action: "remove_condition", who: "bram", key: "charmed" }]);
   });
 
   it("sans Toucher réparateur, un état hors liste ou demandé deux fois : refusé ; la réserve compte les retraits", () => {

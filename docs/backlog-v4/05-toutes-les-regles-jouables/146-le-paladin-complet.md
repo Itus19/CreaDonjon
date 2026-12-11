@@ -32,10 +32,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - le Châtiment divin est proposé une fois par niveau d'emplacement libre (« Châtiment divin (niveau 3) »), pour tout sort de réaction dont les formules lisent `slot.level` ;
   - les dégâts qu'une réaction ajoute dans un type (`add_damage.damage_type` : le radiant du Châtiment, des Frappes radiantes) restent à part de la somme de l'arme (`PendingRoll.damage.ajouts`, `partsDesDegats`) et s'appliquent dans leur type, en solo comme à la table ; le facteur (½) vaut pour chaque part ;
   - un état déjà posé dont un PJ est immunisé (Aura de dévotion, de courage, la sienne ou celle d'un allié) ne compte plus (`profilDEtats({ immunites })`) : attaques à la table et en solo, tests et sauvegardes de la fiche, pas vers la source de la peur ;
-  - Toucher réparateur : une activation peut retirer des états d'un même geste (`removable_conditions`, posé par une retouche ; « 0 PV » permis avec un état retiré).
+  - Toucher réparateur (esquisse A choisie par l'auteur le 11 décembre) : une activation peut retirer des états d'un même geste (`removable_conditions`, posé par une retouche de `paladin-restoring-touch` sur l'Imposition des mains ; « 0 PV » permis avec un état retiré). La carte de l'Imposition montre enfin le champ de PV à rendre (il manquait : la quantité n'était pas envoyée), puis une pastille par état et le total payé.
 
 ## Limites
 
-- Toucher réparateur : le moteur du geste unique est prêt, l'écran attend le choix d'esquisse de l'auteur (`/mnt/project-files/paladin-complet/esquisses-toucher-reparateur.html`) ; jusque-là, six activations à part.
+- Toucher réparateur : les pastilles ne savent pas quels états la cible porte (le choix précède la cible) ; le moteur ne retire ni ne fait payer un état absent, mais le total affiché avant de jouer le compte.
 - L'état déjà posé sous l'aura : en solo, seule la fiche du PJ compte (pas d'allié paladin) ; à la table, les auras des alliés sont lues aux attaques et aux pas vers la peur, pas aux tests ni aux sauvegardes de la fiche.
 - Restent partielles, avec leur chantier : Perception divine (modèle du monde, V3.1-138), Arme sacrée (« en prenant l'action Attaque », fin quand l'arme n'est plus tenue), Abjuration d'ennemis (« une seule chose par tour », V3.1-136).

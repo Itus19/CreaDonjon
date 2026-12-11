@@ -2851,6 +2851,9 @@
       "inconnue": "Coin unknown to this world: counted as 0, never spent."
     },
     "activation": {
+      "quantite": "Amount",
+      "retraits": "Also remove",
+      "coutDuGeste": "{montants} in total",
       "apresSort": {"libelle": "Right after: {action} ({aptitude})", "passer": "Skip", "passe": "Skipped: nothing is used.", "utilisee": "Used.", "erreur": "The use could not be played."},
       "forme": "Form",
       "choisirForme": "Choose the form",

@@ -1236,5 +1236,31 @@
         }
       }
     ]
+  },
+  "paladin-restoring-touch": {
+    "_regle": "Toucher réparateur (Paladin 14, V4-146) : retouche de l'Imposition des mains, qui retire aussi des états d'un même geste, 5 points chacun.",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "paladin-lay-on-hands",
+        "field": "activation.lay-on-hands.removable_conditions",
+        "value": {
+          "keys": [
+            "blinded",
+            "charmed",
+            "deafened",
+            "frightened",
+            "paralyzed",
+            "stunned"
+          ],
+          "resource": "lay-on-hands",
+          "cost_each": 5,
+          "label": {
+            "fr": "Retirer aussi (5 points chacun)",
+            "en": "Also remove (5 points each)"
+          }
+        }
+      }
+    ]
   }
 }

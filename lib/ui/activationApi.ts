@@ -25,6 +25,10 @@ export interface DemandeActivation {
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */
   creature?: string;
+  /** V3.1-182 : la quantité choisie (Imposition des mains) ; le serveur la borne. */
+  amount?: number;
+  /** V4-146 : les états retirés du même geste (Toucher réparateur) ; le serveur les revérifie. */
+  retraits?: string[];
 }
 
 export interface ReponseActivation {
