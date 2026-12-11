@@ -349,7 +349,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(response, { status: 200 });
     }
     // V3.2-24 : le pire jet atteint le DD — aucun dé, le tour se joue comme une action réussie.
-    common.choice = { kind: "free", sansJet: { raison: "automatique", what: outcome.what, dc: outcome.dc } };
+    // V4-110 : ou le test rate d'office (Assourdi qui écoute) — aucun dé, le tour se joue comme un échec.
+    common.choice =
+      outcome.kind === "auto_fail"
+        ? { kind: "free", sansJet: { raison: "echec_automatique", what: outcome.what, pourquoi: outcome.pourquoi } }
+        : { kind: "free", sansJet: { raison: "automatique", what: outcome.what, dc: outcome.dc } };
   }
 
   // Hors campagne, il n'y a ni scene, ni etat de jeu, ni session ou

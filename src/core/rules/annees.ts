@@ -88,6 +88,8 @@ export interface PersonneDuMonde {
   age: number | null;
   /** La clé ou le nom de l'espèce, `null` si inconnue. */
   espece: string | null;
+  /** V4-110 : pétrifiée (état Pétrifié) : elle ne vieillit pas, ne meurt pas de l'âge et n'a pas d'enfant. */
+  petrifie?: boolean;
 }
 
 /**
@@ -100,6 +102,7 @@ export interface PersonneDuMonde {
 export function tirerLesMorts(p: { personnes: readonly PersonneDuMonde[]; mois: number; graine: number; depuisJour: number; max?: number }): { id: string; moisDeLaMort: number }[] {
   const morts: { id: string; moisDeLaMort: number; age: number }[] = [];
   for (const personne of [...p.personnes].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (personne.petrifie) continue;
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence", p.depuisJour, personne.id));
     const facteur = facteurDEspece(personne.espece);
     for (let debut = 0; debut < p.mois; debut += 12) {
@@ -243,7 +246,7 @@ export function tirerLesNaissances(p: {
   const naissances: { parents: [string, string]; moisDeNaissance: number; prenom: string }[] = [];
   const tries = [...p.couples].map((c) => (c.a.id < c.b.id ? c : { a: c.b, b: c.a })).sort((x, y) => `${x.a.id}|${x.b.id}`.localeCompare(`${y.a.id}|${y.b.id}`));
   for (const { a, b } of tries) {
-    if (a.age === null || b.age === null) continue;
+    if (a.age === null || b.age === null || a.petrifie || b.petrifie) continue;
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence-naissances", p.depuisJour, a.id, b.id));
     const fin = Math.min(p.mois, p.morts.get(a.id) ?? Infinity, p.morts.get(b.id) ?? Infinity);
     let enfants = 0;

@@ -1,4 +1,6 @@
 import type { Rng } from "../dice/rng";
+import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
+import { TAILLES, type Taille } from "./tailles";
 
 /**
  * V4-125 — Se cacher en combat solo, et chercher qui s'est caché (règles 2024,
@@ -12,9 +14,31 @@ import type { Rng } from "../dice/rng";
 
 export const DD_SE_CACHER = 15;
 
-export function peutSeCacherEnCombat(p: { total: number; ennemisAuContact: number }): { cache: true } | { cache: false; raison: "rate" | "au_contact" } {
-  if (p.ennemisAuContact > 0) return { cache: false, raison: "au_contact" };
-  return p.total >= DD_SE_CACHER ? { cache: true } : { cache: false, raison: "rate" };
+/**
+ * V4-110 (capacité `hide.behind_larger`, Discrétion naturelle du halfelin) :
+ * une créature plus grande d'une taille au moins, au contact, suffit à le
+ * voiler. Il se cache alors même qu'un ennemi est à son contact : on lit
+ * qu'elle s'interpose (le solo ne mesure pas la ligne de vue).
+ */
+export function peutSeCacherEnCombat(p: {
+  total: number;
+  ennemisAuContact: number;
+  capacites?: WorldCapabilities | null;
+  /** Sa taille et celle des créatures debout à son contact, qui pourraient le voiler. */
+  taille?: Taille;
+  voisins?: readonly Taille[];
+}): { cache: true; derriere?: true } | { cache: false; raison: "rate" | "au_contact" } {
+  const voile = p.ennemisAuContact > 0 && voileParPlusGrand(p);
+  if (p.ennemisAuContact > 0 && !voile) return { cache: false, raison: "au_contact" };
+  if (p.total < DD_SE_CACHER) return { cache: false, raison: "rate" };
+  return voile ? { cache: true, derriere: true } : { cache: true };
+}
+
+/** Discrétion naturelle : une créature voisine plus grande que lui d'une taille au moins. */
+export function voileParPlusGrand(p: { capacites?: WorldCapabilities | null; taille?: Taille; voisins?: readonly Taille[] }): boolean {
+  if (!aLaCapacite(p.capacites, "hide.behind_larger") || !p.taille) return false;
+  const rang = TAILLES.indexOf(p.taille);
+  return (p.voisins ?? []).some((v) => TAILLES.indexOf(v) >= rang + 1);
 }
 
 /**

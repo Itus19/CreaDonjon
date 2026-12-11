@@ -34,7 +34,7 @@ const sans = (...keys: string[]) => keys.map((key) => ({ key, sourceId: null }))
 const par = (sourceId: string, ...keys: string[]) => keys.map((key) => ({ key, sourceId }));
 
 describe("les quinze états du SRD en briques", () => {
-  it("chaque état s'écrit comme un effet qui dure, sauf l'Épuisement (forme propre) ; Assourdi attend la capacité de monde", () => {
+  it("chaque état s'écrit comme un effet qui dure, sauf l'Épuisement (forme propre) ; Assourdi pose la capacité de monde `hearing.none` (V4-110)", () => {
     expect(SRD_CONDITION_KEYS).toHaveLength(15);
     for (const key of SRD_CONDITION_KEYS) {
       if (key in ETATS_EN_ATTENTE) {
@@ -49,7 +49,8 @@ describe("les quinze états du SRD en briques", () => {
       const briques = (def!.restrictions?.length ?? 0) + (def!.rolls ? 1 : 0) + (def!.source_link ? 1 : 0) + def!.modifiers.length + def!.conditions.length;
       expect(briques, key).toBeGreaterThan(0);
     }
-    expect(Object.keys(ETATS_EN_ATTENTE).sort()).toEqual(["deafened", "exhaustion"]);
+    expect(Object.keys(ETATS_EN_ATTENTE).sort()).toEqual(["exhaustion"]);
+    expect(SRD_CONDITION_EFFECTS.deafened?.modifiers).toEqual([{ target: "hearing.none", op: "set", value: 1 }]);
   });
 
   it("Paralysé, Étourdi, Inconscient et Pétrifié incluent Neutralisé ; Inconscient inclut aussi À terre", () => {

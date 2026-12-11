@@ -124,9 +124,12 @@ export function lancerSansEmplacement(p: {
   niveauEmplacement: number;
   emplacementDemande: boolean;
   maitrise: number;
+  /** V4-110 : la lumière à la place du lanceur, quand le lancer gratuit en dépend (Maître des ombres). Inconnue : pas de condition lue. */
+  lumiere?: "bright" | "dim" | "dark" | null;
 }): { gratuit: boolean; ressource: string | null } {
   const fc = p.accorde?.freeCast;
   if (!fc || !p.accorde || p.niveauDuSort < 1 || p.niveauEmplacement !== p.niveauDuSort) return { gratuit: false, ressource: null };
+  if (fc.in_lighting && p.lumiere && !fc.in_lighting.includes(p.lumiere)) return { gratuit: false, ressource: null };
   if (fc.uses === "at_will") return { gratuit: true, ressource: null };
   if (p.emplacementDemande) return { gratuit: false, ressource: null };
   const max = fc.uses === "proficiency" ? p.maitrise : fc.uses;

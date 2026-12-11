@@ -1,4 +1,6 @@
 import "server-only";
+import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
+import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -23,7 +25,7 @@ import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
-import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -398,7 +400,7 @@ export async function castSoloSpell(
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
-  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   // V4-59 : le DD fixe de l'objet (Parchemin : selon le niveau), sinon celui du personnage.
@@ -557,6 +559,8 @@ export async function castSoloSpell(
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
+    // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues (seulement si le lancer gratuit en dépend).
+    lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
   const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
@@ -835,6 +839,35 @@ export async function castSoloSpell(
       facts.push(...r.facts);
       Object.assign(zonesForcees, r.zones);
       detail.teleport = { range_m: tp.range_m, to: tp.to };
+    }
+  } else if (spell.genre === "buff") {
+    // V4-110 : un effet qui dure posé sur chaque cible nommée, jusqu'au nombre du sort, soi par défaut
+    // (Respiration aquatique, Feuille morte, Marche sur l'onde).
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const resume = premierEffet?.summary ?? null;
+    const def = resume?.buff ?? null;
+    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume?.maxTargets ?? 1) : [];
+    facts.push(`${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
+    if (def && params.campaignId) {
+      const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
+      const poses: string[] = [];
+      for (const c of porteurs) {
+        const porteur: { entityId: string } | { participantId: string } = c.id.startsWith("participant:")
+          ? { participantId: c.id.slice("participant:".length) }
+          : { entityId: c.id.startsWith("entity:") ? c.id.slice("entity:".length) : ctx.entityId };
+        const cle = "entityId" in porteur ? porteur.entityId : c.id;
+        const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        const row = effectToRow({ ...effet, label: spell.label }, spell.key);
+        await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+        poses.push(c.label);
+      }
+      const capacites = def.modifiers.map((m) => m.target).filter(estCapaciteDeMonde);
+      if (capacites.length > 0) facts.push(`${listeFr(poses)} : ${capacites.map((cap) => PHRASE_DE_CAPACITE[cap]).join(", ")}, tant que dure le sort.`);
+      detail.buff = { effect: def.id, bearers: porteurs.map((c) => c.id) };
+    } else {
+      facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
+      detail.narrative_effect = true;
     }
   } else if (spell.genre === "described") {
     // V3.2-213 : aucune conséquence mécanique ; le récit reçoit ce que le sort permet, mot pour mot, et ne va pas au-delà.

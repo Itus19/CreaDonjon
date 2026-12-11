@@ -1,4 +1,5 @@
 import "server-only";
+import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
 import { bonusDeDechargeDechirante, vigueurFielonne } from "@/src/core/rules/occultiste";
@@ -813,6 +814,12 @@ export async function castSpell(
     /** V4-107 (B5) : les faits d'une attaque de sort qui a touché (les marques posées sur la cible : Marque du chasseur). */
     faits?: FaitsDuJet;
     /**
+     * V4-110 (Maître des ombres) : lit la lumière à la place du lanceur, toutes sources comprises
+     * (`lumiereDuLanceurEnPlace`, combatPerception). Absent : `lumiereDuLanceur` (sans les lumières des autres).
+     * Appelé seulement quand un lancer gratuit dépend de la lumière.
+     */
+    lireLumiere?: (ctx: CharacterActionContext) => Promise<"bright" | "dim" | "dark" | null>;
+    /**
      * V4-120 : les cibles que l'exécuteur résout (le solo) — leurs nombres (`save.*`, `ac`) et ce que leurs états
      * font à leur sauvegarde ; `casterId`, l'identifiant du lanceur dans les effets (`self`) ; `saveDc`, le DD d'une
      * aptitude ou d'un objet qui l'emporte sur celui du personnage. Absent : les dés seuls (la table).
@@ -847,6 +854,8 @@ export async function castSpell(
         niveauEmplacement: params.slotLevel,
         emplacementDemande: params.freeCastMode === "never",
         maitrise: ctx.sheet.proficiencyBonus,
+        // V4-110 (Maître des ombres) : la lumière à sa place, lue seulement quand le lancer gratuit en dépend.
+        ...(accorde?.freeCast?.in_lighting ? { lumiere: params.lireLumiere ? await params.lireLumiere(ctx) : await lumiereDuLanceur(supabase, { campaignId: params.campaignId, ctx }) } : {}),
       })
     : { gratuit: false, ressource: null };
   if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };

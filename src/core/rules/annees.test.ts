@@ -90,6 +90,12 @@ describe("tirerLesMorts", () => {
     expect(tirerLesMorts({ personnes: humains, mois: 12, graine: 3, depuisJour: 1, max: 1000 }).length).toBeGreaterThan(40);
   });
 
+  it("V4-110 : une personne pétrifiée ne vieillit pas, et ne meurt donc pas de l'âge pendant l'absence", () => {
+    const vieux = foule.map((p) => ({ ...p, age: 95 }));
+    expect(tirerLesMorts({ personnes: vieux, mois: 240, graine: 2, depuisJour: 1, max: 1000 }).length).toBeGreaterThan(150);
+    expect(tirerLesMorts({ personnes: vieux.map((p) => ({ ...p, petrifie: true })), mois: 240, graine: 2, depuisJour: 1, max: 1000 })).toEqual([]);
+  });
+
   it("date chaque mort dans l'absence, et plafonne le nombre d'écritures", () => {
     const morts = tirerLesMorts({ personnes: foule.map((p) => ({ ...p, age: 90 })), mois: 300, graine: 1, depuisJour: 1 });
     expect(morts.length).toBe(MORTS_MAX);
@@ -149,6 +155,11 @@ describe("tirerLesNaissances", () => {
   const prenom = () => "Ilda";
   const couple = (i: number, ageA: number | null, ageB: number | null) => ({ a: { id: `a${i}`, age: ageA, espece: null }, b: { id: `b${i}`, age: ageB, espece: null } });
   const jeunes = Array.from({ length: 30 }, (_, i) => couple(i, 25, 27));
+
+  it("V4-110 : un couple dont l'un est pétrifié n'a pas d'enfant", () => {
+    const figes = jeunes.map((c) => ({ ...c, a: { ...c.a, petrifie: true } }));
+    expect(tirerLesNaissances({ couples: figes, mois: 120, graine: 5, depuisJour: 1, morts: new Map(), prenom, max: 1000 })).toEqual([]);
+  });
 
   it("fait naître des enfants aux couples en âge, au plus deux, espacés de deux ans", () => {
     const n = tirerLesNaissances({ couples: jeunes, mois: 120, graine: 5, depuisJour: 1, morts: new Map(), prenom, max: 1000 });

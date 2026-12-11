@@ -110,7 +110,7 @@
 | E9 | Retouche d'une règle par une autre | `zPatch` : portée d'aura, recharge, durée, portée d'activation | existe | aucune | 2 | Rage persistante, Sort mineur appuyé | — |
 | E10 | Choix au niveau ou au repos | `choices` (manœuvres, métamagie, formes, terrain), `refresh` | existe | aucune | 12 | Forme sauvage, Décharge déchirante, Métamagie : sort accéléré | — |
 | E11 | Sorts accordés ou toujours préparés | bloc `granted_spells` (V4-57, ADR 0155) sur la fiche de l'aptitude, du don ou du lignage (V4-58 : ils prennent la caractéristique d'incantation choisie sur la fiche) : `key`, `at_level` (niveau de classe pour une aptitude de classe ou de sous-classe), `always_prepared` ; les listes au choix restent dans `choices` | existe | aucune | 10 au SRD, 20 aptitudes personnelles | Sorts de domaine, Sorts de serment, Découvertes magiques | — |
-| E12 | Capacité de monde | respirer sous l'eau, chute ralentie, marcher sur l'eau, transe, se cacher derrière plus grand, ouïe ; lue par la survie, le voyage, la scène | manque | aucune | 13 | Faveur de l'esprit nocturne, Transe, Agilité halfeline | V4-110 |
+| E12 | Capacité de monde | une cible de modificateur dans une liste fermée (`capacitesDeMonde.ts`, V4-110), un lecteur chacune : `breathe.water` et `walk.water` (l'eau, `survival.ts`), `fall.slow` (la chute, `survival.ts`), `rest.trance` (le repos long en 4 h, `sleepRest.ts`), `hide.behind_larger` (se cacher, `cache.ts`), `hearing.none` (Assourdi : le réveil au bruit, le test d'ouïe raté d'office, `perception.ts`), `sight.darkness` (Vision du diable, `canSee`) ; un sort la donne par un effet qui dure (genre `buff`) ; V4-92 fera déclencher l'eau et la chute par le milieu | existe | aucune | 13 | Faveur de l'esprit nocturne, Transe, Agilité halfeline | — |
 | E13 | Prérequis | `prerequisites` v2 (V4-56, ADR 0153) : niveau, caractéristique (l'une ou l'autre), capacité (lancer des sorts, magie de pacte, style de combat), formation aux armures ; `text` en échappatoire non jugée ; jugés par la création de personnage | existe | — | 13 au SRD, 58 dons personnels | Lutteur, Faveur épique, Maître des armes lourdes | — |
 | E14 | Hausse de caractéristique | un choix `ability` avec `increase` (`amount`, `max` jusqu'à 30) ; le modificateur porte son plafond (V4-56) | existe | — | 8 au SRD, 46 dons personnels | Lutteur, Faveur de combat irrésistible, Faveur du rappel des sorts | — |
 | E15 | Identité de don | bloc `feat` : catégorie (origine, général, style de combat, faveur épique), répétable avec un choix distinct (V4-56) | existe | — | 17 au SRD, 58 dons personnels | Initié à la magie, Doué, Archerie | — |
@@ -206,7 +206,7 @@
 | E9 | Retouche d'une règle par une autre | existe | 2 | 0 | 2 | aucune |
 | E10 | Choix au niveau ou au repos | existe | 11 | 1 | 12 | aucune |
 | E11 | Sorts accordés ou toujours préparés | existe | 8 | 2 | 10 | aucune |
-| E12 | Capacité de monde | manque | 11 | 2 | 13 | aucune |
+| E12 | Capacité de monde | existe | 11 | 2 | 13 | aucune |
 | E13 | Prérequis | existe | — | — | — | — |
 | E14 | Hausse de caractéristique | existe | — | — | — | — |
 | E15 | Identité de don | existe | — | — | — | — |
@@ -301,7 +301,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 4 | ☑ [V4-107](backlog-v4/05-toutes-les-regles-jouables/107-filtrer-marquer-frapper-de-nouveau.md) Filtrer les cibles, marquer une cible, frapper de nouveau | B3, B5, D7 | ≈ 140 | ≈ 45 | 22 sorts se rejouent à un tour suivant ; filtres de type dans 5 aptitudes déjà relevées par `couverture-srd.md` |
 | 5 | [V4-108](backlog-v4/05-toutes-les-regles-jouables/108-les-zones-qui-durent.md) Les zones qui durent et les effets de chaque tour | D5, D6, D11 | ≈ 105 | ≈ 10 | 26 sorts agissent à l'entrée ou au début du tour, 24 changent la vue ou le terrain ; 24 monstres ont une aura qui agit |
 | 6 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | A8, A10, A13 | ≈ 95 | ≈ 60 | 23 monstres parlent de 0 PV ; Contresort, Représailles, Acharnement, Rage persistante |
-| 7 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) Les capacités de monde | E12 | ≈ 85 | ≈ 35 | respiration aquatique, chute ralentie, transe, ouïe, se cacher : espèces, objets, états |
+| 7 | ☑ [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) Les capacités de monde | E12 | ≈ 85 | ≈ 35 | respiration aquatique, chute ralentie, transe, ouïe, se cacher : espèces, objets, états |
 | 8 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) Les charges d'objet | A5 | ≈ 60 | ≈ 45 | 47 objets magiques regagnent des charges |
 | 9 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) Révéler, relever un mort, dissiper | C16, C17, C20 | ≈ 55 | ≈ 45 | 21 sorts de détection, 19 qui mettent fin à un sort |
 | 10 | ☑ [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
