@@ -106,6 +106,20 @@ describe("la scene", () => {
     expect(out.changes).toContainEqual({ kind: "zone", who: "gob", from: "engaged", to: "far" });
   });
 
+  it("V4-113 (C11) : le personnage repousse un présent de 3 m (Vague tonnante) : il quitte le contact, sans événement de mouvement", () => {
+    const state = stateWith({ gob: actor(7) });
+    const out = applyEffects(state, [{ action: "move", who: "gob", forced: { metres: 3, direction: "away", from: "pj" } }]);
+    expect(out.state.scene.present.find((p) => p.entityId === "gob")?.zone).toBe("near");
+    expect(out.changes).toContainEqual({ kind: "zone", who: "gob", from: "engaged", to: "near" });
+  });
+
+  it("V4-113 (C11) : entre deux présents, sans plan, rien ne change et c'est dit", () => {
+    const state = stateWith({ gob: actor(7), orc: actor(9) });
+    const out = applyEffects(state, [{ action: "move", who: "gob", forced: { metres: 3, direction: "away", from: "orc" } }]);
+    expect(out.state.scene.present.find((p) => p.entityId === "gob")?.zone).toBe("engaged");
+    expect(out.changes).toEqual([expect.objectContaining({ kind: "ignored", action: "move" })]);
+  });
+
   it("ne leve JAMAIS sur un acteur absent : une regle maison ne fige pas une partie", () => {
     const state = stateWith({ bram: actor(9) });
     const out = applyEffects(state, [

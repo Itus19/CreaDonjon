@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
-import { arriveeDansLaPiece, lireTeleportation, verifierTeleportation, vuDansLaPiece, zonesApresTeleportation } from "./teleportation";
+import { arriveeDansLaPiece, butDeTeleportation, compagnonsDuVoyage, compagnonsNommes, issueDArriveeOccupee, lireTeleportation, placesDesCompagnons, verifierEchange, verifierTeleportation, vuDansLaPiece, zonesApresEchange, zonesApresTeleportation } from "./teleportation";
 
 const glyph = { char: "#", ink: "#888", ground: "#222" };
 const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "total", glyph });
@@ -87,5 +87,68 @@ describe("V4-133 — un point du plan de la pièce est-il vu ? (les murs coupent
     expect(vuDansLaPiece(cloison, { x: 2, y: 5 }, { x: 4, y: 5 })).toBe(true);
     expect(vuDansLaPiece(cloison, { x: 2, y: 5 }, { x: 9, y: 5 })).toBe(false);
     expect(vuDansLaPiece(salle, { x: 2, y: 5 }, { x: 25, y: 5 })).toBe(false);
+  });
+});
+
+describe("V4-113 (brique C12) — un lieu décrit, l'échange de places, les compagnons", () => {
+  const depuis = { x: 5, y: 5 };
+  it("Porte dimensionnelle : un lieu décrit n'a pas à être vu", () => {
+    expect(verifierTeleportation({ depuis, vers: { x: 12, y: 5 }, porteeM: 150, autres: [], voit: false, decrit: true })).toBeNull();
+  });
+  it("Porte dimensionnelle : arriver dans un espace occupé fait échouer, 4d6 de force pour chacun", () => {
+    expect(verifierTeleportation({ depuis, vers: { x: 8, y: 5 }, porteeM: 150, autres: [{ x: 8.5, y: 5 }], voit: false, decrit: true })).toBe("occupied");
+    expect(issueDArriveeOccupee("described")).toEqual({ echec: true, degats: "4d6", type: "force" });
+    expect(issueDArriveeOccupee("seen")).toEqual({ echec: true, degats: null, type: null });
+  });
+  it("Foulée brumeuse : 9 m au plus, vers un point vu", () => {
+    expect(verifierTeleportation({ depuis, vers: { x: 13.9, y: 5 }, porteeM: 9, autres: [], voit: true })).toBeNull();
+    expect(verifierTeleportation({ depuis, vers: { x: 14.5, y: 5 }, porteeM: 9, autres: [], voit: true })).toBe("too_far");
+  });
+  it("échange de places : l'autre créature à portée et vue", () => {
+    expect(verifierEchange({ depuis, autre: { x: 12, y: 5 }, porteeM: 9, voit: true })).toBeNull();
+    expect(verifierEchange({ depuis, autre: { x: 15, y: 5 }, porteeM: 9, voit: true })).toBe("too_far");
+    expect(verifierEchange({ depuis, autre: { x: 12, y: 5 }, porteeM: 9, voit: false })).toBe("unseen");
+  });
+  it("les compagnons : les créatures à 1,5 m au plus, les plus proches d'abord, sans dépasser le nombre", () => {
+    const at = { pj: { x: 5, y: 5 }, ysolde: { x: 6.5, y: 5 }, garde: { x: 5, y: 6.2 }, loin: { x: 10, y: 5 } };
+    expect(compagnonsDuVoyage(at, "pj", ["ysolde", "garde", "loin"], 1)).toEqual(["garde"]);
+    expect(compagnonsDuVoyage(at, "pj", ["ysolde", "garde", "loin"], 5)).toEqual(["garde", "ysolde"]);
+  });
+  it("les compagnons arrivent dans des espaces libres au contact de l'arrivée, chacun le sien", () => {
+    const at = { pj: { x: 2.25, y: 5.25 }, ysolde: { x: 3.75, y: 5.25 }, garde: { x: 2.25, y: 6.75 } };
+    const arrivee = { x: 12.25, y: 5.25 };
+    const places = placesDesCompagnons({ plan: salle, at, moiId: "pj", arrivee, compagnons: ["ysolde", "garde"] })!;
+    expect(Object.keys(places).sort()).toEqual(["garde", "ysolde"]);
+    for (const q of Object.values(places)) {
+      expect(distance(q, arrivee)).toBeLessThanOrEqual(1.6);
+      expect(distance(q, arrivee)).toBeGreaterThan(0.9);
+    }
+    expect(distance(places.ysolde!, places.garde!)).toBeGreaterThan(0.9);
+  });
+  it("sans place pour un compagnon, null : la table tranche", () => {
+    const etroit: SpacePlan = { width: 1.5, depth: 1.5, exits: [], furniture: [], unplaced: [] };
+    expect(placesDesCompagnons({ plan: etroit, at: { pj: { x: 0.75, y: 0.75 } }, moiId: "pj", arrivee: { x: 0.75, y: 0.75 }, compagnons: ["a", "b", "c", "d", "e"] })).toBeNull();
+  });
+  it("sans plan, l'échange : les créatures au contact du personnage le quittent, l'autre garde sa zone", () => {
+    expect(zonesApresEchange({ orc: "engaged", ysolde: "near", mage: "far" }, "ysolde")).toEqual({ orc: "near", ysolde: "near", mage: "far" });
+  });
+  it("la phrase d'un sort qui téléporte se lit sans verbe (« Foulée brumeuse près d'Ysolde »)", () => {
+    const presents = [{ id: "a1", nom: "Ysolde" }];
+    expect(butDeTeleportation("je lance foulée brumeuse près d'Ysolde", presents)).toEqual({ pres: "a1" });
+    expect(butDeTeleportation("je lance foulée brumeuse", presents)).toEqual({ loin: true });
+  });
+});
+
+describe("V4-113 — les compagnons nommés dans la phrase (« avec Ysolde », « j'emmène le garde »)", () => {
+  const presents = [
+    { id: "g1", nom: "Garde du pont" },
+    { id: "a1", nom: "Ysolde" },
+  ];
+  it("seuls les présents nommés après « avec » ou « emmène »", () => {
+    expect(compagnonsNommes("je franchis la porte dimensionnelle avec Ysolde", presents)).toEqual(["a1"]);
+    expect(compagnonsNommes("j'emmène le garde et Ysolde loin d'ici", presents)).toEqual(["g1", "a1"]);
+  });
+  it("un nom sans « avec » n'emmène personne (« près d'Ysolde » est un but)", () => {
+    expect(compagnonsNommes("je me téléporte près d'Ysolde", presents)).toEqual([]);
   });
 });

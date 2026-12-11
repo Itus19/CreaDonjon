@@ -170,7 +170,7 @@ export async function moveParticipant(
  */
 export async function teleporterSurLePlan(
   supabase: TypedClient,
-  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale },
+  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale; /** V4-113 : le verbe du journal (« est repoussé·e ») ; défaut : se téléporte. */ verbe?: string },
 ): Promise<boolean> {
   const before = params.ligne.pos_x !== null && params.ligne.pos_y !== null ? { x: Number(params.ligne.pos_x), y: Number(params.ligne.pos_y) } : null;
   let written: { before: unknown; after: unknown };
@@ -187,7 +187,7 @@ export async function teleporterSurLePlan(
     targetId: params.ligne.id,
     before: written.before,
     after: written.after,
-    note: `${params.ligne.label} se téléporte : ${libellePosition(before)} → ${libellePosition(params.vers)}`,
+    note: `${params.ligne.label} ${params.verbe ?? "se téléporte"} : ${libellePosition(before)} → ${libellePosition(params.vers)}`,
     actorUserId: params.userId,
     actor: params.callerIsGm ? "gm" : "player",
   });

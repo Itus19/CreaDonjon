@@ -40,5 +40,17 @@
         "fr": "Répare une dégradation (déchirure ou bris) de 30 cm au plus dans toute dimension sur l’objet touché — un maillon de chaîne brisé, une clef en deux morceaux, une cape déchirée, une outre percée — sans qu’il en reste trace. Répare la structure d’un objet magique sans lui rendre sa magie. Plus grande qu’une trentaine de centimètres, la dégradation reste."
       }
     }
+  },
+  "misty-step": {
+    "_regle": "Foulee brumeuse : action Bonus, vous vous teleportez jusqu'a 9 m vers un espace inoccupe que vous voyez.",
+    "effect": { "teleport": { "range_m": 9 } }
+  },
+  "dimension-door": {
+    "_regle": "Porte dimensionnelle : vous vous teleportez jusqu'a 150 m, vers un lieu vu, imagine ou decrit (distance et direction), avec une creature consentante a 1,50 m ; arrivee occupee : 4d6 degats de force pour chacun, la teleportation echoue.",
+    "effect": { "teleport": { "range_m": 150, "to": "described", "companions": 1 } }
+  },
+  "thunderwave": {
+    "_regle": "Vague tonnante : cube de 4,50 m depuis vous, sauvegarde de Constitution ; echec : 2d8 de tonnerre et repousse de 3 m ; reussite : la moitie, sans recul. +1d8 par niveau au-dela du 1er.",
+    "effect": { "formula": "2d8", "damage_type": "thunder", "save": { "ability": "con", "effect_on_success": "half" }, "push": { "metres": 3, "direction": "away" } }
   }
 }
