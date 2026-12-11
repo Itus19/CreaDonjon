@@ -13,6 +13,7 @@ const { createRulesetVariant } = await import("./rules");
 const { checkSheetActionAccess } = await import("./sheetActionAccess");
 const { insertFeatureEffect } = await import("../repos/activeEffects");
 const { effectToRow, instantiateDurableEffect } = await import("../../core/rules/durableEffects");
+const { teleporterParLeJeton } = await import("./teleportationTable");
 
 /**
  * V3.1-130 (ADR 0060 §5, ADR 0073) — jouer une règle contre la base réelle :
@@ -284,7 +285,19 @@ describe.skipIf(!hasCreds)("activer une règle (V3.1-130, integration, base reel
     if (!r.ok) throw new Error(r.reason);
     expect(r.changes.join(" ")).toMatch(/se téléporte/);
     expect(await place()).toMatchObject({ pos_x: 0, pos_y: 6 });
-  });
+    // V4-147 : sans point choisi, rien ne bouge ; l'annonce porte la portée signée, et « Choisir sur le plan » la pose une seule fois.
+    const sansPoint = await activateFeature(client(joueuse), base);
+    if (!sansPoint.ok) throw new Error(sansPoint.reason);
+    expect(await place()).toMatchObject({ pos_x: 0, pos_y: 6 });
+    const pose = sansPoint.annonces?.[0]?.pose;
+    expect(pose).toMatchObject({ participantId: aldric, porteeM: 9 });
+    const fiche = (await resolveCharacterActionContext(client(joueuse), paladinId, campaignId, "fr"))!;
+    const viaJeton = { campaignId, entityId: paladinId, jeton: pose!.jeton, destination: { x: 6, y: 6 }, fiche, callerIsGm: false, userId: joueuse.id, locale: "fr" as const };
+    expect(await teleporterParLeJeton(client(joueuse), viaJeton)).toEqual({ ok: true });
+    expect(await place()).toMatchObject({ pos_x: 6, pos_y: 6 });
+    expect(await teleporterParLeJeton(client(joueuse), { ...viaJeton, destination: { x: 6, y: 3 } })).toEqual({ ok: false, reason: "used" });
+    // V4-147 : quelques allers-retours de plus vers la base ; une minute laisse la marge.
+  }, 60_000);
 
   it("ADR 0161 : l'Invisible qui finit « quand on entreprend une action » reste après l'action Bonus qui le pose, tombe à l'action suivante", async () => {
     const aldric = (await admin.from("combat_participants").select("id").eq("combat_id", combatId).eq("entity_id", paladinId).single()).data!.id;

@@ -4613,6 +4613,13 @@
     "tombe": "{nom} (fell in {annee})",
     "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
   },
+  "fenetreDeplacement": {
+    "sansPlan": "No token on the map: place yours by hand.",
+    "compris": "Got it",
+    "placerLesJetons": "Place the tokens",
+    "choisirSurLePlan": "Choose on the map",
+    "erreur": "The movement could not be applied."
+  },
   "pret": {
     "bouton": "Ready…",
     "boutonPour": "Ready: {nom}",

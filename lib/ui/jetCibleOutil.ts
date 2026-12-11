@@ -201,7 +201,11 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             ? await lancerJetCibleJoueur(p.campaignId, p.combatId, corpsJetJoueur(demande, options2), textes.erreurJet)
             : await lancerJetCible(p.campaignId, p.combatId, corpsJetCible(demande, options2), textes.erreurJet);
           p.apresJet();
-          const sortie = sortieDepuisJetCible(reponse, demande.kind, { acteur: p.nomActeur, cible: nomCible, libelle: textes.libelle });
+          const sortie: SortieJet = {
+            ...sortieDepuisJetCible(reponse, demande.kind, { acteur: p.nomActeur, cible: nomCible, libelle: textes.libelle }),
+            // V4-147 : ce que le jet a fait bouger s'annonce à la table (l'outil de dés ouvre la fenêtre).
+            ...(reponse.annonces && reponse.annonces.length > 0 ? { annonces: reponse.annonces, combatId: p.combatId } : {}),
+          };
           // V4-134 (esquisse 2A) : une attaque de sort ratée propose la relance de Sort ciblé, une fois, sans nouvel emplacement.
           if (p.relanceCiblee && demande.kind === "spell_attack" && demande.action.kind === "spell" && !demande.action.seekingReroll && reponse.verdict === "miss") {
             const sort = demande.action;

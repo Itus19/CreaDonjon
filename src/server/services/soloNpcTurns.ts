@@ -80,7 +80,7 @@ import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { advantageFromMarkers, expiredMasteryMarkers, masteryOnAttack, parseMasteryMarker, pousseePossible, vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
-import { pousserSurLePlan, zoneApresDeplacementForce } from "@/src/core/rules/deplacementForce";
+import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 
@@ -991,13 +991,27 @@ export async function jouerTourDesPnj(
     if (issue.push && (pv.get(cible.id) ?? 0) > 0) dits.push(await pousseeDuPnj(pnj, cible, issue.push.metres));
     return dits;
   };
-  /** V4-119 — Poussée d'un PNJ : la cible (taille G au plus) recule en ligne droite, sur le plan ou d'une zone ; sans attaque d'opportunité. */
-  const pousseeDuPnj = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, metres: number): Promise<string> => {
-    const taille = cible.id === pj.id ? await tailleDuPj() : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
-    if (!pousseePossible(taille)) return `Poussée : ${cible.label} est bien trop grand pour reculer.`;
+  /**
+   * V4-119 — Poussée d'un PNJ : la cible (taille G au plus) recule en ligne droite, sur le plan ou d'une zone ; sans attaque d'opportunité.
+   * V4-147 — le même déplacement forcé pour un sort de PNJ (Vague tonnante : 3 m, toute taille) : `quoi` nomme la cause,
+   * `sens` dit s'il éloigne ou attire, `sansLimiteDeTaille` lève la borne de la botte.
+   */
+  const pousseeDuPnj = async (
+    pnj: CombatParticipantRow,
+    cible: CombatParticipantRow,
+    metres: number,
+    options: { quoi?: string; sens?: SensDuDeplacement; sansLimiteDeTaille?: boolean } = {}
+  ): Promise<string> => {
+    const quoi = options.quoi ?? "Poussée";
+    const sens = options.sens ?? "eloigner";
+    if (!options.sansLimiteDeTaille) {
+      const taille = cible.id === pj.id ? await tailleDuPj() : tailleDe(cible.entity_id ? statblocks.get(cible.entity_id)?.size : null);
+      if (!pousseePossible(taille)) return `${quoi} : ${cible.label} est de bien trop grande taille pour reculer.`;
+    }
+    const recit = (m: number) => (sens === "eloigner" ? `${quoi} : ${cible.label} recule de ${metresFr(m)}.` : `${quoi} : ${pnj.label} attire ${cible.label} de ${metresFr(m)}.`);
     if (plan && at[pnj.id] && at[cible.id]) {
-      const r = pousserSurLePlan({ plan, at, sourceId: pnj.id, cibleId: cible.id, metres, sens: "eloigner" });
-      if (!r || r.metres === 0) return `Poussée : ${cible.label} bute contre un obstacle et ne recule pas.`;
+      const r = pousserSurLePlan({ plan, at, sourceId: pnj.id, cibleId: cible.id, metres, sens });
+      if (!r || r.metres === 0) return `${quoi} : ${cible.label} bute contre un obstacle et ne bouge pas.`;
       if (cible.id === pj.id) {
         at[pj.id] = r.point;
         bouges.add(pj.id);
@@ -1006,12 +1020,12 @@ export async function jouerTourDesPnj(
           return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, r.point)) } : p;
         });
       } else deplacer(cible, r.point);
-      return `Poussée : ${cible.label} est repoussé de ${metresFr(r.metres)}.`;
+      return recit(r.metres);
     }
-    // Sans plan : la zone de celui qui s'éloigne du personnage (la cible, ou le PNJ quand c'est le personnage qui recule).
+    // Sans plan : la zone de celui qui bouge vis-à-vis du personnage (la cible, ou le PNJ quand c'est le personnage qui bouge).
     const quiChange = cible.id === pj.id ? pnj : cible;
-    present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, "eloigner") } : p));
-    return `Poussée : ${cible.label} est repoussé de ${metresFr(metres)}.`;
+    present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, sens) } : p));
+    return recit(metres);
   };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
@@ -1621,6 +1635,14 @@ export async function jouerTourDesPnj(
         for (const [id, montant] of lance.degats) {
           effets.push(await coupPorte(id, montant));
           if (id === pj.id) coupsSurPj.push(montant);
+        }
+        // V4-147 (brique C11) : le sort repousse ou attire ceux qu'il emporte (Vague tonnante : 3 m sur un échec), encore debout.
+        const pousse = spellSummary(mecanique.effets).push;
+        if (pousse) {
+          for (const id of lance.ratees) {
+            const cible = lignes.find((l) => l.id === id);
+            if (cible && (pv.get(id) ?? 0) > 0) faits.push(await pousseeDuPnj(pnj, cible, pousse.metres, { quoi: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort", sens: sensDe(pousse.direction), sansLimiteDeTaille: true }));
+          }
         }
         // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
         if (await surveiller("sort", pnj)) break;

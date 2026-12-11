@@ -3,6 +3,8 @@ import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } fro
 import { advantagePairFromTrace, type AdvantagePair } from "@/src/core/dice/diceTool";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import type { AdvantageState } from "@/src/core/rules/action";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import type { JetonPlan } from "@/lib/ui/planCombat";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
 
 /**
@@ -155,6 +157,14 @@ export interface SortieJet {
   sauvegardeId?: string;
   /** V3.1-163 (ADR 0075) : une fenêtre de réaction est ouverte sur ce jet ; ni verdict ni total tant qu'elle n'est pas reprise. */
   rollWindowId?: string;
+  /** V4-147 : ce que le jet a fait bouger ; l'outil ouvre la fenêtre de déplacement (rien ne bouge d'office). */
+  annonces?: AnnonceDeDeplacement[];
+  /** V4-147 : le combat du jet ciblé, pour « Placer les jetons » (absent d'un jet de la fiche). */
+  combatId?: string;
+  /** V4-147 : l'entité qui se téléporte (sort lancé depuis la fiche), pour « Choisir sur le plan ». */
+  entiteId?: string;
+  /** V4-147 : lit les jetons du plan au toucher de « Choisir sur le plan » (une lecture, seulement sur ce geste). */
+  chargerJetons?: () => Promise<JetonPlan[] | null>;
 }
 
 /** Un geste proposé après un jet : son libellé, et le jet qu'il lance (même forme qu'un `lancer`). */

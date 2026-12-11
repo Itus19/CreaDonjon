@@ -104,6 +104,10 @@ export const moveParticipantSchema = z
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 
+/** V4-147 (esquisse A) — « Placer les jetons » : la place signée par le serveur à l'annonce d'une poussée. */
+export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).regex(/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/) }).strict();
+export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;
+
 /** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
 export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;

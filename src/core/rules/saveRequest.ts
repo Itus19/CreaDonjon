@@ -35,6 +35,21 @@ export const zSaveRequestEffect = z.object({
     .strict()
     .optional(),
   /**
+   * V4-147 : le déplacement forcé d'un échec (Vague tonnante : 3 m loin de la
+   * lanceuse), figé à la demande avec le nom de la cause et la ligne de qui
+   * le provoque. À la réponse, rien ne bouge : la table l'annonce.
+   */
+  push: z
+    .object({
+      metres: z.number().positive().max(1000),
+      direction: z.enum(["away", "toward"]),
+      cause: z.string().min(1).max(200),
+      source_id: z.string().uuid().optional(),
+      source_label: z.string().min(1).max(200).optional(),
+    })
+    .strict()
+    .optional(),
+  /**
    * V4-144 : l'effet qui dure que pose un échec (Immobilisation de personne : tenu par la concentration,
    * sauvegarde répétée), figé à la demande par l'exécuteur ; posé sur la cible à la réponse, s'il échoue.
    * Exactement ce que la base accepte (`effect_add`). Absent : les états se posent seuls, comme avant.

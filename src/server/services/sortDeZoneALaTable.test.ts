@@ -5,6 +5,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { CiblesDuJeu } from "@/src/server/services/characterActions";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
 
 /** Les d20 des sauvegardes, dans l'ordre ; les dégâts du sort valent 28 pour tout le monde. */
 let naturels: number[] = [];
@@ -57,7 +58,7 @@ const worg = ligne("worg", "Worg");
 const ogre = ligne("ogre", "Ogre");
 const brann = ligne("brann", "Brann", { entity_id: "e-brann" });
 
-const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number }, issuesImposees?: Map<string, "fail" | "disadvantage">) =>
+const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number }, issuesImposees?: Map<string, "fail" | "disadvantage">, recul?: Parameters<typeof jouerSortDeZoneALaTable>[1]["recul"]) =>
   jouerSortDeZoneALaTable(supabase, {
     castBase: { entityId: "e-kaelis", campaignId: "c", spellKey: "fireball", slotLevel: 3, actorUserId: "u", locale: "fr" },
     campaignId: "c",
@@ -75,6 +76,7 @@ const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; facon
     spellName: "Boule de feu",
     ...(proteges ? { proteges } : {}),
     ...(issuesImposees ? { issuesImposees } : {}),
+    ...(recul ? { recul } : {}),
   });
 
 beforeEach(() => {
@@ -84,6 +86,21 @@ beforeEach(() => {
 });
 
 describe("jouerSortDeZoneALaTable (V4-144)", () => {
+  it("V4-147 — un sort qui repousse : le monstre qui rate est annoncé (place signée), la demande du PJ porte le recul", async () => {
+    naturels = [14, 3]; // Worg réussit, Ogre rate.
+    const kaelis = ligne("39335772-0a92-4ce8-befd-4a0e7eb42bb0", "Kaelis", { entity_id: "e-kaelis", pos_x: 10.75, pos_y: 10.75 } as Partial<CombatParticipantRow>);
+    const w = ligne("worg", "Worg", { pos_x: 12.25, pos_y: 10.75 } as Partial<CombatParticipantRow>);
+    const o = ligne("7c9e6679-7425-40de-944b-e07fc1f90ae7", "Ogre", { pos_x: 10.75, pos_y: 12.25 } as Partial<CombatParticipantRow>);
+    const push = { metres: 3, direction: "away" as const, cause: "Vague tonnante", source_id: kaelis.id, source_label: "Kaelis" };
+    const b = ligne("brann", "Brann", { entity_id: "e-brann", pos_x: null, pos_y: null } as Partial<CombatParticipantRow>);
+    const r = await jouer([w, o, b], undefined, undefined, { push, combatId: "3b241101-e2bb-4255-8caf-4136c566a962", lignes: [kaelis, w, o, b] });
+    if (!r.ok) throw new Error("refus");
+    expect(r.annonces).toHaveLength(1);
+    expect(r.annonces[0]).toMatchObject({ cause: "Vague tonnante", cible: "Ogre", metres: 3, sens: "eloigner", source: "Kaelis" });
+    expect(r.annonces[0]!.placement).toBeDefined();
+    expect(r.demandes[0]!.effect.push).toEqual(push);
+  });
+
   it("les dégâts une fois ; chaque monstre fait sa sauvegarde, lancée par le serveur", async () => {
     naturels = [14, 3]; // Worg 14 + 2 = 16 : réussie ; Ogre 3 − 1 : ratée.
     const r = await jouer([worg, ogre]);

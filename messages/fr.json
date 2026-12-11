@@ -4613,6 +4613,13 @@
     "tombe": "{nom} (tombé en {annee})",
     "approximation": "Frontières approchées : chaque terre prend le maître de sa ville la plus proche à cette date. Une croix marque une ville en ruine."
   },
+  "fenetreDeplacement": {
+    "sansPlan": "Aucun jeton sur le plan : pose le tien à la main.",
+    "compris": "Compris",
+    "placerLesJetons": "Placer les jetons",
+    "choisirSurLePlan": "Choisir sur le plan",
+    "erreur": "Le déplacement n'a pas pu être appliqué."
+  },
   "pret": {
     "bouton": "Se tenir prêt…",
     "boutonPour": "Se tenir prêt : {nom}",

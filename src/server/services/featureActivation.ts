@@ -22,6 +22,8 @@ import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -34,7 +36,7 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
-import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
@@ -123,6 +125,8 @@ export interface ActivateFeatureSuccess {
    * restent au MJ) ; `save` n'est rempli que pour le MJ.
    */
   targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number } }[];
+  /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
+  annonces?: AnnonceDeDeplacement[];
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
@@ -468,6 +472,14 @@ export async function activateFeature(
   const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);
   const arrivees: { combat: CombatRow; ligne: CombatParticipantRow; vers: { x: number; y: number } }[] = [];
   const phrasesTeleport: string[] = [];
+  /** V4-147 : ce que la fenêtre de la table annonce (poussées, téléportations dont la place se pose à la main). */
+  const annonces: AnnonceDeDeplacement[] = [];
+  const cause = activation.label[params.locale] ?? activation.label.fr ?? activation.id;
+  /** V4-147 : la portée signée d'une téléportation sans point choisi, pour « Choisir sur le plan » (jeton sur le plan seulement). */
+  const poseSignee = (combat: CombatRow | null, ligne: CombatParticipantRow | undefined, porteeM: number, decrit: boolean) =>
+    combat && combat.status === "running" && ligne && posDe(ligne)
+      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, engineSigningKeyFromEnv()), participantId: ligne.id, porteeM } }
+      : {};
   /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
   const effetsDeTeleport: ResolvedEffect[] = [];
   // V4-113 (C12) : téléporter une AUTRE créature consentante — la place se pose à la main (le point choisi est celui de qui agit).
@@ -475,6 +487,7 @@ export async function activateFeature(
     if (e.action !== "teleport" || e.who === params.entityId) continue;
     const nomAutre = participants.find((x) => `participant:${x.id}` === e.who)?.label ?? "la créature consentante";
     phrasesTeleport.push(`${nomAutre} se téléporte (${e.range_m} m au plus) : le MJ pose son jeton, sans mouvement ni attaque d'opportunité.`);
+    if (campaign.mode !== "solo") annonces.push({ cause, cible: nomAutre, metres: e.range_m, sens: "teleporter", ...poseSignee(combatRow, participants.find((x) => `participant:${x.id}` === e.who), e.range_m, e.to === "described") });
   }
   if (teleport) {
     let combatTp = combatRow;
@@ -501,8 +514,10 @@ export async function activateFeature(
       arrivees.push({ combat: combatTp, ligne: moi, vers: la }, { combat: combatTp, ligne: autreLigne, vers: depuis });
     } else if (!combatTp || !moi || !depuis) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
+      if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
     } else if (!params.destination) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
+      if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter", ...poseSignee(combatTp, moi, teleport.range_m, decrit) });
     } else {
       // La lumière et les sens au point ; en solo, les murs du plan de la pièce aussi (la table n'a pas de murs sur son plan).
       const scene = campaign.mode === "solo" ? await getSceneState(supabase, params.campaignId) : null;
@@ -674,9 +689,9 @@ export async function activateFeature(
     const lignesF = !enCours ? [] : combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, enCours.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: enCours.id });
     const sceneF = campaign.mode === "solo" && enCours ? await getSceneState(supabase, params.campaignId) : null;
     const pieceF = sceneF ? ((await planDeLaPiece(supabase, sceneF))?.plan ?? null) : null;
-    phrasesTeleport.push(
-      ...(await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale })),
-    );
+    const joues = await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, solo: campaign.mode === "solo", cause: label });
+    phrasesTeleport.push(...joues.phrases);
+    annonces.push(...joues.annonces);
   }
 
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle
@@ -885,6 +900,7 @@ export async function activateFeature(
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
     overBudget: budget?.over ?? false,
+    ...(annonces.length > 0 ? { annonces } : {}),
   };
 }
 
