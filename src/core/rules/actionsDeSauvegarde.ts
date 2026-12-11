@@ -29,7 +29,7 @@ export interface NpcSaveAction {
   name: string;
   ability: Ability;
   dc: number;
-  /** La zone, en pieds (lue par `ciblesDeZone`) ; `null` : une seule créature. */
+  /** La zone, en pieds (lue par `areaTargetsInScene`) ; `null` : une seule créature. */
   zone: ZoneDeSort | null;
   /** Les dégâts d'un échec ; `null` : aucun. */
   failDamage: NpcDamage | null;

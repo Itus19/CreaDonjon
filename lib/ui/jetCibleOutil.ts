@@ -2,7 +2,10 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
+import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import {
+  ciblesCocheesDOffice,
+  ciblesCocheesDOfficeJoueur,
   corpsJetCible,
   corpsJetJoueur,
   demandeDegatsApres,
@@ -88,6 +91,19 @@ export interface ParametresJetCible {
    * résultat d'une attaque de sort ratée quand l'ensorceleur a choisi Sort ciblé. Le serveur revérifie tout.
    */
   relanceCiblee?: string;
+  /**
+   * V4-144 (esquisse A) : la zone d'un sort à sauvegarde. Présente, « Cibler » devient une liste à cocher ;
+   * la première cochée entraîne celles que la zone couvre sur le plan, et le serveur lance sur toutes.
+   */
+  zone?: ZoneDeSort | null;
+}
+
+/** V4-144 — les cibles cochées d'office à la première, depuis la vue du MJ ou celle de la joueuse. */
+function cocheesDOffice(p: ParametresJetCible, zone: ZoneDeSort, premiere: string): string[] {
+  const acteur = p.acteur;
+  if (p.joueur) return acteur.kind === "character" ? ciblesCocheesDOfficeJoueur({ zone, lanceurEntityId: acteur.entityId, participants: p.joueur, premiere }) : [premiere];
+  const ligne = p.participants.find((x) => (acteur.kind === "character" ? x.entity_id === acteur.entityId : x.id === acteur.participantId));
+  return ligne ? ciblesCocheesDOffice({ zone, acteur: ligne, participants: p.participants, premiere, lanceurDedans: true }) : [premiere];
 }
 
 /** V4-134 (esquisse 1A) — une option de Métamagie (`mm:careful`), et Sort transmuté vers un type (`mm:transmuted:cold`). */
@@ -160,6 +176,7 @@ export function ciblesDuCombatJoueur(participants: readonly PlayerCombatParticip
 export function preReglageCible(p: ParametresJetCible): PreReglage {
   const { participants, textes } = p;
   const grille = p.touche ? { dice: { d20: 1 }, modifier: p.modifier ?? 0 } : desDeLaFormule(p.formule);
+  const zoneDuSort = p.kind === "spell_save" ? (p.zone ?? null) : null;
 
   return {
     label: p.titre,
@@ -170,6 +187,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
+    ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere), epargnePar: [PASTILLE_EPARGNE, `${PREFIXE_METAMAGIE}careful`] } : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
@@ -221,7 +239,12 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
         }
       };
 
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecPastilles(p.action, options.pastilles), cibleId }, { avantage: options.avantage, critique: p.critique });
+      const autres = options.autresCibles?.filter((id) => id !== cibleId) ?? [];
+      const action = avecPastilles(p.action, options.pastilles);
+      // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
+      const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
+      const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique });
     },
   };
 }

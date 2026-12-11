@@ -12,7 +12,7 @@ import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
 import { itemLabel, itemRef } from "./inventoryItem";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
-import { classerSort } from "@/lib/ui/initiative";
+import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
 import NomDeRegle from "./NomDeRegle";
@@ -154,6 +154,7 @@ function PreparedSpellCard({
     genre: classerSort(blocks).genre,
     modificateurAttaque: spellAttackBonus,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
+    zone: zoneDuSort(blocks),
   });
 
   return (
