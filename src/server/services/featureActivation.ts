@@ -23,6 +23,7 @@ import { issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaP
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -35,7 +36,7 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
-import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
@@ -474,6 +475,11 @@ export async function activateFeature(
   /** V4-147 : ce que la fenêtre de la table annonce (poussées, téléportations dont la place se pose à la main). */
   const annonces: AnnonceDeDeplacement[] = [];
   const cause = activation.label[params.locale] ?? activation.label.fr ?? activation.id;
+  /** V4-147 : la portée signée d'une téléportation sans point choisi, pour « Choisir sur le plan » (jeton sur le plan seulement). */
+  const poseSignee = (combat: CombatRow | null, ligne: CombatParticipantRow | undefined, porteeM: number, decrit: boolean) =>
+    combat && combat.status === "running" && ligne && posDe(ligne)
+      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, engineSigningKeyFromEnv()), participantId: ligne.id, porteeM } }
+      : {};
   /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
   const effetsDeTeleport: ResolvedEffect[] = [];
   // V4-113 (C12) : téléporter une AUTRE créature consentante — la place se pose à la main (le point choisi est celui de qui agit).
@@ -481,7 +487,7 @@ export async function activateFeature(
     if (e.action !== "teleport" || e.who === params.entityId) continue;
     const nomAutre = participants.find((x) => `participant:${x.id}` === e.who)?.label ?? "la créature consentante";
     phrasesTeleport.push(`${nomAutre} se téléporte (${e.range_m} m au plus) : le MJ pose son jeton, sans mouvement ni attaque d'opportunité.`);
-    if (campaign.mode !== "solo") annonces.push({ cause, cible: nomAutre, metres: e.range_m, sens: "teleporter" });
+    if (campaign.mode !== "solo") annonces.push({ cause, cible: nomAutre, metres: e.range_m, sens: "teleporter", ...poseSignee(combatRow, participants.find((x) => `participant:${x.id}` === e.who), e.range_m, e.to === "described") });
   }
   if (teleport) {
     let combatTp = combatRow;
@@ -511,7 +517,7 @@ export async function activateFeature(
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
     } else if (!params.destination) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
-      if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
+      if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter", ...poseSignee(combatTp, moi, teleport.range_m, decrit) });
     } else {
       // La lumière et les sens au point ; en solo, les murs du plan de la pièce aussi (la table n'a pas de murs sur son plan).
       const scene = campaign.mode === "solo" ? await getSceneState(supabase, params.campaignId) : null;

@@ -34,6 +34,7 @@ vi.mock("@/src/server/services/runtimeState", () => ({
 }));
 
 const { annonceDeTeleportation, teleporterParLeJeton } = await import("./teleportationTable");
+const { signerTeleport } = await import("./jetonsDeDeplacement");
 const supabase = {} as SupabaseClient<Database>;
 const fiche = {} as never;
 const annoncer = () => annonceDeTeleportation(supabase, { campaignId: "c", entityId: ENTITE, entityName: "Aria", cause: "Foulée brumeuse", porteeM: 9, decrit: false, compagnons: 0, callerIsGm: false });
@@ -75,6 +76,13 @@ describe("V4-147 — la téléportation d'un sort lancé depuis la fiche, à la 
     expect(await poser(a!.pose!.jeton, { x: 3, y: 0 })).toEqual({ ok: false, reason: "occupied" });
     expect(ecrits).toHaveLength(0);
     expect(resources).toEqual({});
+  });
+
+  it("une autre créature (aptitude qui la déplace) : sa place s'écrit, la distance part de son jeton", async () => {
+    const tp = signerTeleport({ combatId: COMBAT, participantId: "c0a80101-0000-4000-8000-000000000001", entityId: ENTITE, porteeM: 9, decrit: false }, CLE);
+    lignes.push({ id: "c0a80101-0000-4000-8000-000000000001", entity_id: null, label: "Loup", pos_x: 20, pos_y: 0 });
+    expect(await poser(tp, { x: 26, y: 0 })).toEqual({ ok: true });
+    expect(ecrits).toEqual([{ vers: { x: 26, y: 0 } }]);
   });
 
   it("un jeton forgé ou pour une autre entité : refusé", async () => {

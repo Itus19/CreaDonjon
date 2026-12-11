@@ -379,6 +379,17 @@ function CarteCapacite(
   }
 
   /** V3.1-170 : lit le combat en cours avec les positions, et retrouve le jeton du lanceur. */
+  /** V4-147 : sans jetons déjà lus (activation à cibles), « Choisir sur le plan » les lit au toucher (une lecture, sur ce geste seul). */
+  async function chargerJetons(): Promise<JetonPlan[] | null> {
+    if (campaignId === null) return null;
+    if (estMj) {
+      const combat = await lireCombatEnCours(campaignId, t("erreur"));
+      return combat ? jetonsDepuisLignes(combat.participants, null) : null;
+    }
+    const combat = await lireCombatEnCoursJoueur(campaignId);
+    return combat ? jetonsDepuisVue(combat.participants) : null;
+  }
+
   async function ouvrirZone() {
     if (campaignId === null) return;
     setResultat(null);
@@ -675,6 +686,7 @@ function CarteCapacite(
           combatId={contexteCombat?.combatId ?? null}
           jetons={contexteCombat?.jetons ?? null}
           entiteId={p.entityId}
+          chargerJetons={chargerJetons}
           onFermer={() => setAnnonces(null)}
         />
       )}

@@ -51,7 +51,9 @@ export async function annonceDeTeleportation(
 export type TeleportParJetonRefus = "invalid_token" | "used" | "not_running" | "not_found" | "too_far" | "occupied" | "unseen" | "refused";
 
 /**
- * V4-147 — le point choisi sur le plan pour une téléportation annoncée :
+ * V4-147 — le point choisi sur le plan pour une téléportation annoncée (le
+ * personnage, ou une autre créature que son aptitude déplace ; une joueuse
+ * n'écrit que son propre jeton, `set_own_position` le refuse sinon) :
  * le jeton signé (qui, combien, lieu vu ou décrit), puis les mêmes
  * vérifications que l'activation (distance, espace libre, vue au point), et
  * l'écriture sans passer par le pas. Le jeton ne sert qu'une fois : son heure
@@ -73,10 +75,12 @@ export async function teleporterParLeJeton(
   const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
   if (!combat || combat.id !== lu.combat || combat.status !== "running") return { ok: false, reason: "not_running" };
   const lignes = p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
-  const moi = lignes.find((l) => l.id === lu.participant && l.entity_id === p.entityId);
+  // Qui se téléporte : le personnage, ou (V4-147) une autre créature qu'une de ses aptitudes déplace ; c'est lui qui doit voir le point.
+  const moi = lignes.find((l) => l.id === lu.participant);
   const depuis = posDe(moi);
   if (!moi || !depuis) return { ok: false, reason: "not_found" };
-  const voit = lu.described || (await voitLePoint(supabase, { combat, rows: lignes, who: moi, point: p.destination, fiche: p.fiche, campaignId: p.campaignId, locale: p.locale }));
+  const regard = moi.entity_id === p.entityId ? moi : (lignes.find((l) => l.entity_id === p.entityId) ?? moi);
+  const voit = lu.described || (await voitLePoint(supabase, { combat, rows: lignes, who: regard, point: p.destination, fiche: p.fiche, campaignId: p.campaignId, locale: p.locale }));
   const autres = lignes.flatMap((l) => {
     const q = l.id === moi.id ? null : posDe(l);
     return q ? [q] : [];
