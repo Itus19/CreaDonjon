@@ -243,6 +243,8 @@ describe("V4-108 — Ténèbres : la vue", () => {
     expect(canSee(vue("clerc", { x: 9, y: 0 }, { darkvision: 18 }), cible, monde)).toBe("unseen");
     expect(canSee(vue("clerc", { x: 9, y: 0 }, { truesight: 18 }), cible, monde)).toBe("clear");
     expect(canSee(vue("clerc", { x: 9, y: 0 }, { blindsight: 9 }), cible, monde)).toBe("clear");
+    // V4-110 : la Vision du diable perce les ténèbres « magiques ou non ».
+    expect(canSee({ ...vue("occultiste", { x: 9, y: 0 }, { darkvision: 18 }), seesInDarkness: 36 }, cible, monde)).toBe("clear");
   });
 
   it("derrière les ténèbres non plus ; à côté, on voit", () => {
