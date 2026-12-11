@@ -210,7 +210,7 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[] }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[] }) => Promise<SortieJet | null>;
   /**
    * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
    * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.
@@ -225,6 +225,16 @@ export interface PreReglage {
    * liste et « Lancer » attend une cible : `lancer` reçoit son identifiant.
    */
   cibles?: CibleDeJet[];
+  /**
+   * V4-144 (esquisse A) : un sort de zone — « Cibler » liste des cases à cocher. La première cochée appelle
+   * cette fonction, qui rend celles que la zone couvre sur le plan (elle comprise) ; ensuite, à la main.
+   */
+  ciblesMultiples?: (premiere: string) => string[];
+  /**
+   * V4-144 (esquisse A du 11 décembre 2026) : les pastilles qui permettent d'épargner des cibles cochées
+   * (Façonneur de sorts, Sort prudent). L'une d'elles cochée, chaque ligne cochée porte un « Épargné ».
+   */
+  epargnePar?: readonly string[];
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */

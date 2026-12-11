@@ -30,6 +30,7 @@ import { journalCombatEvent } from "@/src/server/services/combats";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
@@ -284,6 +285,11 @@ export async function answerSaveRequest(
     if (a) annonces.push(a);
   }
   const avecAnnonces = annonces.length > 0 ? { annonces } : {};
+  // V4-144 : un échec pose l'effet qui dure figé à la demande (concentration du lanceur, sauvegarde répétée).
+  const tenir = async (callerIsGm: boolean) => {
+    if (passed || !effect.data.hold || request.target_kind !== "participant") return;
+    await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
+  };
   if (answeringAsTarget && ctx && request.target_entity_id) {
     // V3.1-38 : l'état de jeu recopie lui-même PV et états vers la ligne de
     // combat (déclencheur `sync_combat_participants_from_runtime_state`). Les
@@ -333,6 +339,7 @@ export async function answerSaveRequest(
         });
       }
     }
+    await tenir(false);
     return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
@@ -358,6 +365,7 @@ export async function answerSaveRequest(
     // V3.1-149 : les PV d'un monstre ne vont qu'au MJ ; le journal garde les phrases des joueurs.
     gmJournal: true,
   });
+  await tenir(true);
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }
 

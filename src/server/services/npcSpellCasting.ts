@@ -1,17 +1,17 @@
 import "server-only";
-import { degatsAvecDerobade } from "@/src/core/rules/roublard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
-import { resolveDamageRoll } from "@/src/core/rules/action";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { formatFormulaNode } from "@/src/core/formula";
-import { DAMAGE_TYPE_LABELS_FR, resoudreAttaquePnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
+import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
+import { runEffectList } from "@/src/core/rules/effectList";
+import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
-import { damageAfterSave } from "@/src/core/rules/targeting";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -67,10 +67,26 @@ export function formuleAuNiveau(m: MecaniqueSort, niveau: number): string | null
  * (« 2d8 + MOD »), le modificateur de sa caractéristique d'incantation, dé du serveur (règle 8). `null` : pas un soin.
  */
 export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: number): number | null {
-  const base = m.genre === "heal" ? spellSummary(m.effets).formula : undefined;
-  if (!base) return null;
-  const texte = m.scaling ? resolveScaledFormulaText(m.scaling, niveau, m.effets, base) : formatFormulaNode(base);
-  return Math.max(0, resolveDamageRoll({ formula: texte, critical: false, refs: { [SPELL_MOD_REF]: modIncantation } }, serverRng).total);
+  if (m.genre !== "heal" || !m.effets) return null;
+  // V4-120 : par l'exécuteur unique, comme tout sort ; la cible n'a pas besoin de nombres pour un soin.
+  const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
+  const joue = runEffectList({
+    effects: charge.effects,
+    durableEffects: charge.durable_effects,
+    actorId: "pnj:lanceur",
+    targetIds: ["pnj:cible"],
+    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau, [SPELL_MOD_REF]: modIncantation } }, "pnj:cible": { conditions: [], features: [], numbers: {} } } },
+    originId: `npc-spell:${m.key}`,
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+  });
+  if (!joue.ok) {
+    console.error("Soin de PNJ injouable par l'exécuteur", m.key, joue.reason, joue.detail);
+    return null;
+  }
+  const soin = joue.effects.find((e) => e.action === "heal");
+  return soin && soin.action === "heal" ? Math.max(0, soin.amount) : null;
 }
 
 /**
@@ -195,43 +211,72 @@ export function resoudreSortDePnj(p: {
 }): SortLance {
   const m = p.mecanique;
   const niveau = p.niveauLance ?? m.niveau;
-  const formule = formuleAuNiveau(m, niveau);
   const quoi = p.nomVu ?? "un sort";
   const types = m.typeDegats ? ` ${DAMAGE_TYPE_LABELS_FR[m.typeDegats.toLowerCase()] ?? m.typeDegats}` : "";
-  const lancer = (critique: boolean) => (formule ? Math.max(0, resolveDamageRoll({ formula: formule, critical: critique, refs: { [SPELL_MOD_REF]: p.modIncantation } }, serverRng).total) : 0);
   const degats = new Map<string, number>();
   const premiere = p.cibles[0]!;
+  // V4-120 : la charge de la fiche, montée au niveau du lancer, jouée par l'exécuteur unique. Un sort d'attaque ne vise que la première.
+  const charge = m.effets ? chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau }) : null;
+  const sauvegarde = m.genre === "save" ? m.sauvegarde : null;
+  const visees = m.genre === "save" ? p.cibles : [premiere];
+  const lanceurId = "pnj:lanceur";
+  const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation };
+  if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
+  if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
+  const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };
+  for (const c of visees) {
+    const issue = sauvegarde ? (c.selonEtats?.(sauvegarde.caracteristique) ?? null) : null;
+    actors[c.id] = {
+      conditions: c.derobade?.conditions ?? [],
+      features: [],
+      numbers: { ...(c.ac !== null ? { ac: c.ac } : {}), ...(sauvegarde ? { [`save.${sauvegarde.caracteristique}`]: c.bonusSauvegarde(sauvegarde.caracteristique) } : {}) },
+      ...(sauvegarde && issue ? { saveOutcomes: { [sauvegarde.caracteristique]: issue } } : {}),
+      ...(c.derobade ? { evasion: true } : {}),
+    };
+  }
+  const joue = charge
+    ? runEffectList({
+        effects: charge.effects,
+        durableEffects: charge.durable_effects,
+        actorId: lanceurId,
+        targetIds: visees.map((c) => c.id),
+        ctx: { actors },
+        originId: `npc-spell:${m.key}`,
+        currentTurn: null,
+        round: null,
+        rng: serverRng,
+        // Règle 2024 : les dégâts d'un sort se lancent une fois pour toutes les cibles.
+        sharedDice: true,
+      })
+    : null;
+  if (joue && !joue.ok) console.error("Sort de PNJ injouable par l'exécuteur", m.key, joue.reason, joue.detail);
+  const resolus = joue?.ok ? joue.effects : [];
+  for (const e of resolus) if (e.action === "deal_damage" && e.amount > 0) degats.set(e.who, (degats.get(e.who) ?? 0) + Math.max(0, e.amount));
 
-  if (m.genre === "attack" && p.incantation.bonusAttaque !== null) {
-    const jet = resoudreAttaquePnj({ name: quoi, melee: false, ranged: true, attackBonus: p.incantation.bonusAttaque, damage: [] }, premiere.ac, serverRng);
-    const total = jet.touche ? lancer(jet.critique) : 0;
-    if (total > 0) degats.set(premiere.id, total);
-    const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${premiere.ac} — touché` : ` contre CA ${premiere.ac} — raté`;
+  if (m.genre === "attack") {
+    const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack");
+    const total = degats.get(premiere.id) ?? 0;
+    const verdict = !jet || jet.hit === null ? "" : jet.hit ? ` contre CA ${premiere.ac} — touché` : ` contre CA ${premiere.ac} — raté`;
     return {
-      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet.total} (dé : ${jet.naturel})${verdict}${jet.critique ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`],
+      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet?.total ?? 0} (dé : ${jet?.natural ?? 0})${verdict}${jet?.critical ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`],
       degats,
       niveau,
-      ratees: jet.touche ? [premiere.id] : [],
+      ratees: jet?.hit ? [premiere.id] : [],
     };
   }
   // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
-  if (m.genre === "damage") {
-    const total = lancer(false);
-    if (total > 0) degats.set(premiere.id, total);
+  if (m.genre === "damage" || !sauvegarde) {
+    const total = degats.get(premiere.id) ?? 0;
     return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau, ratees: [premiere.id] };
   }
-  const sauvegarde = m.sauvegarde!;
   const dd = p.incantation.dd!;
-  const jetDeDegats = lancer(false);
   const ratees: string[] = [];
   const issue = (c: CibleDeSort) => {
-    const jet = resoudreJetPnj(c.bonusSauvegarde(sauvegarde.caracteristique), dd, serverRng, c.selonEtats?.(sauvegarde.caracteristique) ?? null);
-    if (!jet.reussi) ratees.push(c.id);
-    const subis = c.derobade
-      ? degatsAvecDerobade({ degats: jetDeDegats, reussie: jet.reussi, moitieSurReussite: sauvegarde.surReussite === "half", dex: sauvegarde.caracteristique === "dex", evasion: true, conditions: c.derobade.conditions })
-      : damageAfterSave(jetDeDegats, jet.reussi, sauvegarde.surReussite);
-    if (subis > 0) degats.set(c.id, subis);
-    return `${jet.automatique ? "ratée d'office (ses états)" : `${jet.reussi ? "réussie" : "ratée"} (${jet.total}, dé : ${jet.naturel})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
+    const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === c.id);
+    const reussi = jet?.passed ?? false;
+    if (!reussi) ratees.push(c.id);
+    const subis = degats.get(c.id) ?? 0;
+    return `${jet?.automatic ? "ratée d'office (ses états)" : `${reussi ? "réussie" : "ratée"} (${jet?.total ?? 0}, dé : ${jet?.roll ?? 0})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
   const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
   if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau, ratees };

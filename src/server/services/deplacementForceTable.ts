@@ -24,7 +24,7 @@ export interface DeplacementForceResolu {
   forced: ForcedMove;
 }
 
-const pos = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+const pos = (l: CombatParticipantRow): Point | null => (l.pos_x != null && l.pos_y != null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
 
 /**
  * V4-113 (brique C11) — les déplacements forcés d'une activation (Technique

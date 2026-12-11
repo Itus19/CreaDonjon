@@ -39,6 +39,7 @@ function de(nom: string): string {
 /** La phrase d'une annonce, épicène (« recule », « X attire Y »). */
 export function phraseDAnnonce(a: AnnonceDeDeplacement): string {
   const m = metresEnFrancais(a.metres);
+  if (a.sens !== "teleporter" && a.metres <= 0) return `${a.cible} bute contre un obstacle et ne bouge pas.`;
   const base =
     a.sens === "teleporter"
       ? `${a.cible} se téléporte jusqu'à ${m}, vers un espace libre et visible`

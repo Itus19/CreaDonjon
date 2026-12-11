@@ -6,7 +6,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { engineSigningKeyFromEnv } from "@/src/server/services/engineSigning";
 import { signerPlacement } from "@/src/server/services/jetonsDeDeplacement";
 
-const pos = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+const pos = (l: CombatParticipantRow): Point | null => (l.pos_x != null && l.pos_y != null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
 
 /**
  * V4-147 (esquisse A) — l'annonce d'une poussée ou d'une traction à la table

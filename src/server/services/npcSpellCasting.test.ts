@@ -133,3 +133,34 @@ describe("resoudreSortDePnj — V3.2-221, un sort qui touche d'office", () => {
     expect(lance.faits[0]).toBe("Le mage lance Projectile magique sur Ysolde : le sort touche d'office. Dégâts : 15 de force.");
   });
 });
+
+describe("resoudreSortDePnj — V4-120, l'attaque de sort par l'exécuteur", () => {
+  const traitDeFeu: Mecanique = {
+    ...bouleDeFeu,
+    key: "fire-bolt",
+    nom: "Trait de feu",
+    niveau: 0,
+    genre: "attack",
+    sauvegarde: null,
+    typeDegats: "fire",
+    effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 2, faces: 10 }, attack: { range: "ranged" } }] }),
+    scaling: undefined,
+    zone: null,
+  };
+  const lanceurDeTraits: IncantationPnj = { ...mage, bonusAttaque: 6, sorts: [{ key: "fire-bolt", nom: "Fire Bolt", usages: null, niveauLance: null }] };
+
+  it("un 20 naturel touche en critique : les dés de dégâts se doublent", () => {
+    des = [20, 5, 5, 5, 5];
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [{ id: "pj", label: "Ysolde", ac: 30, bonusSauvegarde: () => 0 }], incantation: lanceurDeTraits, mecanique: traitDeFeu, niveauLance: null, nomVu: null, modIncantation: 3 });
+    expect(lance.degats).toEqual(new Map([["pj", 20]]));
+    expect(lance.ratees).toEqual(["pj"]);
+    expect(lance.faits[0]).toBe("Le mage lance un sort sur Ysolde : 26 (dé : 20) contre CA 30 — touché — critique. Dégâts : 20 de feu.");
+  });
+
+  it("raté : ni dégâts ni état", () => {
+    des = [3];
+    const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [{ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0 }], incantation: lanceurDeTraits, mecanique: traitDeFeu, niveauLance: null, nomVu: null, modIncantation: 3 });
+    expect(lance.degats.size).toBe(0);
+    expect(lance.ratees).toEqual([]);
+  });
+});
