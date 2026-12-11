@@ -22,12 +22,79 @@ const EPS = 1e-6;
 /** En solo, l'écart minimal entre la place d'arrivée et chaque créature posée. */
 const ESPACE_EN_SOLO = 1;
 
-/** Le point d'arrivée choisi à la table : à la portée, libre (aucune créature à moins d'un contact), et vu. */
-export function verifierTeleportation(p: { depuis: Point; vers: Point; porteeM: number; autres: readonly Point[]; voit: boolean }): RefusDeTeleportation | null {
+/**
+ * Le point d'arrivée choisi à la table : à la portée, libre (aucune créature à
+ * moins d'un contact), et vu. `decrit` (Porte dimensionnelle, un lieu « décrit
+ * par une distance et une direction ») : la vue ne compte pas.
+ */
+export function verifierTeleportation(p: { depuis: Point; vers: Point; porteeM: number; autres: readonly Point[]; voit: boolean; decrit?: boolean }): RefusDeTeleportation | null {
   if (distance(p.depuis, p.vers) > p.porteeM + EPS) return "too_far";
   if (p.autres.some((o) => distance(o, p.vers) < CONTACT_METRES - EPS)) return "occupied";
+  if (!p.voit && !p.decrit) return "unseen";
+  return null;
+}
+
+/**
+ * V4-113 — ce qu'une arrivée occupée fait. Vers un point vu, on ne peut pas
+ * le choisir : refusé, rien ne se passe. Vers un lieu décrit (Porte
+ * dimensionnelle) : la téléportation échoue et chaque voyageur subit 4d6 de
+ * force (dés lancés par le serveur).
+ */
+export function issueDArriveeOccupee(to: "seen" | "described"): { echec: true; degats: string | null; type: string | null } {
+  return to === "described" ? { echec: true, degats: "4d6", type: "force" } : { echec: true, degats: null, type: null };
+}
+
+/** V4-113 — l'échange de places : l'autre créature à la portée, et vue. Aucun espace à libérer : chacun prend celui de l'autre. */
+export function verifierEchange(p: { depuis: Point; autre: Point; porteeM: number; voit: boolean }): Exclude<RefusDeTeleportation, "occupied"> | null {
+  if (distance(p.depuis, p.autre) > p.porteeM + EPS) return "too_far";
   if (!p.voit) return "unseen";
   return null;
+}
+
+/**
+ * V4-113 — les créatures consentantes qui suivent (« jusqu'à une créature
+ * consentante à 1,50 m de vous ») : parmi `candidats`, celles au contact de
+ * `moiId`, les plus proches d'abord, `max` au plus.
+ */
+export function compagnonsDuVoyage(at: Record<string, Point>, moiId: string, candidats: readonly string[], max: number): string[] {
+  const moi = at[moiId];
+  if (!moi || max <= 0) return [];
+  return candidats
+    .filter((id) => id !== moiId && at[id] && distance(at[id]!, moi) <= CONTACT_METRES + EPS)
+    .sort((a, b) => distance(at[a]!, moi) - distance(at[b]!, moi) || a.localeCompare(b))
+    .slice(0, max);
+}
+
+/**
+ * V4-113 — où arrivent les compagnons : chacun un espace libre au contact du
+ * point d'arrivée (ni sur le voyageur, ni sur un autre), le plus proche
+ * d'abord, dans l'ordre donné. `null` : la place manque pour l'un d'eux.
+ */
+export function placesDesCompagnons(p: { plan: SpacePlan; at: Record<string, Point>; moiId: string; arrivee: Point; compagnons: readonly string[] }): Record<string, Point> | null {
+  const partis = new Set([p.moiId, ...p.compagnons]);
+  // Les autres restent où ils sont ; le voyageur occupe déjà l'arrivée.
+  const occupes: Point[] = [p.arrivee, ...Object.entries(p.at).filter(([id]) => !partis.has(id)).map(([, q]) => q)];
+  const candidates = freePlaces(p.plan, {}, p.moiId).filter((q) => distance(q, p.arrivee) <= CONTACT_METRES + 0.1 + EPS);
+  const out: Record<string, Point> = {};
+  for (const id of p.compagnons) {
+    const libres = candidates.filter((q) => occupes.every((o) => distance(o, q) >= ESPACE_EN_SOLO - EPS));
+    if (libres.length === 0) return null;
+    const q = libres.reduce((m, c) => (distance(c, p.arrivee) < distance(m, p.arrivee) - EPS ? c : m));
+    out[id] = q;
+    occupes.push(q);
+  }
+  return out;
+}
+
+/**
+ * V4-113 — sans plan, l'échange de places avec `autre` : l'écart entre les
+ * deux ne change pas ; celles qui étaient au contact du personnage ne le
+ * sont plus (il est parti), les autres zones ne disent rien de plus.
+ */
+export function zonesApresEchange(zones: Readonly<Record<string, ZoneDeCombat>>, autre: string): Record<string, ZoneDeCombat> {
+  const out: Record<string, ZoneDeCombat> = { ...zones };
+  for (const [id, z] of Object.entries(zones)) if (id !== autre && z === "engaged") out[id] = "near";
+  return out;
 }
 
 /** Le segment [a, b] traverse-t-il le rectangle (un meuble qui cache la vue) ? La trame de la vue est grossière : on vérifie aussi la ligne exacte (Liang-Barsky). */
@@ -134,12 +201,34 @@ const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").to
  * Un nom est reconnu par l'un de ses mots de plus de trois lettres.
  */
 export function lireTeleportation(text: string, presents: readonly { id: string; nom: string }[]): ButDeTeleportation | null {
+  if (!/\b(me\s+teleport\w*|teleporte-moi|teleportation|entrechats?)\b/.test(sansAccents(text))) return null;
+  return butDeTeleportation(text, presents);
+}
+
+/**
+ * V4-113 — le but d'une téléportation déjà décidée (un sort lancé : Foulée
+ * brumeuse, Porte dimensionnelle), sans verbe à chercher : même lecture que
+ * `lireTeleportation`.
+ */
+export function butDeTeleportation(text: string, presents: readonly { id: string; nom: string }[]): ButDeTeleportation {
   const t = sansAccents(text);
-  if (!/\b(me\s+teleport\w*|teleporte-moi|teleportation|entrechats?)\b/.test(t)) return null;
   if (/\b(loin|ecart|eloign\w*|hors\s+de\s+portee|degag\w*|a\s+l'abri)\b/.test(t)) return { loin: true };
   const mots = new Set(t.split(/[^a-z0-9]+/));
   for (const p of presents) {
     if (sansAccents(p.nom).split(/[^a-z0-9]+/).some((m) => m.length > 3 && mots.has(m))) return { pres: p.id };
   }
   return { loin: true };
+}
+
+/**
+ * V4-113 — les présents que la phrase emmène (« avec Ysolde », « j'emmène le
+ * garde ») : ceux nommés après « avec », « emmène » ou « emporte ». Un nom
+ * sans ces mots est un but (« près d'Ysolde »), jamais un compagnon.
+ */
+export function compagnonsNommes(text: string, presents: readonly { id: string; nom: string }[]): string[] {
+  const t = sansAccents(text);
+  const m = /\b(avec|emmen\w*|emport\w*)\b/.exec(t);
+  if (!m) return [];
+  const mots = new Set(t.slice(m.index).split(/[^a-z0-9]+/));
+  return presents.filter((p) => sansAccents(p.nom).split(/[^a-z0-9]+/).some((w) => w.length > 3 && mots.has(w))).map((p) => p.id);
 }

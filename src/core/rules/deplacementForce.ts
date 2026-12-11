@@ -2,6 +2,7 @@ import { CONTACT_METRES, distance, type Point } from "./geometry";
 import { walkDistances } from "./planPaths";
 import { freePlaces } from "./scenePositions";
 import type { SpacePlan } from "../worldgen/spacePlan";
+import { TAILLES, type Taille } from "./tailles";
 
 /**
  * V4-68 — le DÉPLACEMENT FORCÉ (brique C11 de `docs/briques-de-regles.md`) :
@@ -52,6 +53,7 @@ export function pousserSurLePlan(p: {
   // Attirée, elle s'arrête au contact de la source, jamais au-delà.
   const course = p.sens === "attirer" ? Math.min(p.metres, Math.max(0, ecart - CONTACT_METRES)) : p.metres;
   const walk = walkDistances(p.plan, cible);
+  const autres = Object.entries(p.at).filter(([id]) => id !== p.cibleId).map(([, q]) => q);
   let mieux: { point: Point; avance: number; deviation: number } | null = null;
   for (const place of freePlaces(p.plan, p.at, p.cibleId)) {
     const dx = place.x - cible.x;
@@ -62,12 +64,23 @@ export function pousserSurLePlan(p: {
     if (deviation > ECART_MAX) continue;
     const droit = Math.hypot(dx, dy);
     if (walk(place) > droit * DETOUR_MAX + EPS) continue;
+    // V4-113 : une autre créature sur la ligne l'arrête (le chemin à pied, lui, ne voit que les meubles).
+    if (autres.some((o) => distanceAuSegment(o, cible, place) < CONTACT_METRES / 2 - EPS)) continue;
     if (!mieux || avance > mieux.avance + EPS || (Math.abs(avance - mieux.avance) <= EPS && deviation < mieux.deviation)) mieux = { point: place, avance, deviation };
   }
   // Rien devant : elle ne bouge pas (un mur, un meuble, une créature).
   if (!mieux) return { point: cible, metres: 0, arrete: true };
   const metres = Math.round(distance(cible, mieux.point) * 10) / 10;
   return { point: mieux.point, metres, arrete: mieux.avance < course - 0.3 };
+}
+
+/** La distance d'un point au segment [a, b]. */
+function distanceAuSegment(o: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 < EPS ? 0 : Math.max(0, Math.min(1, ((o.x - a.x) * dx + (o.y - a.y) * dy) / l2));
+  return Math.hypot(o.x - (a.x + t * dx), o.y - (a.y + t * dy));
 }
 
 /**
@@ -86,4 +99,58 @@ export function zoneApresDeplacementForce(zone: ZoneDeCombat, metres: number, se
   if (zone === "near" && metres >= 3 - EPS) return "engaged";
   if (zone === "far" && metres >= 6 - EPS) return "near";
   return zone;
+}
+
+/** V4-113 — le sens de l'effet `move` forcé (`away`, `toward`) en sens du plan. */
+export function sensDe(direction: "away" | "toward"): SensDuDeplacement {
+  return direction === "away" ? "eloigner" : "attirer";
+}
+
+/**
+ * V4-113 — « une créature de taille G ou moins » : trop grande, elle ne bouge
+ * pas. Une taille inconnue ne la retient jamais (la table tranche), et sans
+ * `max` toute taille se déplace.
+ */
+export function tropGrandPourEtreDeplace(taille: Taille | null | undefined, max: Taille | undefined): boolean {
+  if (!max || !taille) return false;
+  return TAILLES.indexOf(taille) > TAILLES.indexOf(max);
+}
+
+/**
+ * V4-113 — sans plan, ce que le déplacement forcé change aux zones, qui se
+ * lisent toutes vis-à-vis du personnage (`zones` : les présents, sans lui).
+ * Le personnage pousse ou attire un présent : la zone du présent change. Un
+ * présent pousse ou attire le personnage : l'écart est le même, c'est la zone
+ * de la source qui change. Entre deux présents, les zones ne disent rien de
+ * leur écart : aucun changement (`null`), le récit le raconte.
+ */
+export function zoneDeLaPoussee(
+  zones: Readonly<Record<string, ZoneDeCombat>>,
+  p: { cible: string; source: string; metres: number; sens: SensDuDeplacement }
+): { id: string; zone: ZoneDeCombat } | null {
+  const zCible = zones[p.cible];
+  const zSource = zones[p.source];
+  const [id, avant] = zCible && !zSource ? [p.cible, zCible] : zSource && !zCible ? [p.source, zSource] : [null, null];
+  if (!id || !avant) return null;
+  const apres = zoneApresDeplacementForce(avant, p.metres, p.sens);
+  return apres === avant ? null : { id, zone: apres };
+}
+
+/**
+ * V4-113 — le déplacement forcé sur le plan de la TABLE, qui n'a pas de murs :
+ * la même fonction (`pousserSurLePlan`) dans un plan ouvert taillé autour de
+ * la cible (sa course et une marge), décalé pour commencer à 0 et jamais
+ * sous 0 (le bord du plan de combat). Seules les autres créatures l'arrêtent.
+ */
+export function pousserSansMurs(p: { at: Record<string, Point>; sourceId: string; cibleId: string; metres: number; sens: SensDuDeplacement }): { point: Point; metres: number; arrete: boolean } | null {
+  const cible = p.at[p.cibleId];
+  if (!cible || !p.at[p.sourceId]) return null;
+  const marge = p.metres + 2;
+  const ox = Math.max(0, Math.floor((cible.x - marge) / 0.5) * 0.5);
+  const oy = Math.max(0, Math.floor((cible.y - marge) / 0.5) * 0.5);
+  const plan: SpacePlan = { width: cible.x + marge - ox, depth: cible.y + marge - oy, exits: [], furniture: [], unplaced: [] };
+  const at: Record<string, Point> = {};
+  for (const [id, q] of Object.entries(p.at)) at[id] = { x: q.x - ox, y: q.y - oy };
+  const r = pousserSurLePlan({ plan, at, sourceId: p.sourceId, cibleId: p.cibleId, metres: p.metres, sens: p.sens });
+  return r ? { ...r, point: { x: r.point.x + ox, y: r.point.y + oy } } : null;
 }

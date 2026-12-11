@@ -1004,6 +1004,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "grant_budget":
       return { ...base, who: e.who, type: "grant_budget", kind: e.kind, montant: formatFormulaNode(e.amount) };
     case "move":
+      // V4-113 (C11) : le déplacement forcé ne se saisit pas encore dans le formulaire (V4-63) ; conservé tel quel.
+      if ("forced" in e) return { ...base, who: e.who, type: "opaque", effet: e };
       return { ...base, who: e.who, type: "move", zone: e.zone };
     case "roll":
       return { ...base, who: "self", type: "roll", libelle: e.label, formule: formatFormulaNode(e.formula) };
