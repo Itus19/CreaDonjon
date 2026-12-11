@@ -37,7 +37,9 @@ export type ActivationRefusal =
   /** V3.1-182 (ADR 0078) : une quantité choisie absente, nulle, ou au-delà de son maximum. */
   | "amount_out_of_range"
   /** V4-107 (B3) : une cible choisie que le filtre de l'activation refuse (type, taille, blessée…) ; `detail` : `<cible>:<raison>`. */
-  | "target_filtered";
+  | "target_filtered"
+  /** V4-146 : un état à retirer que l'activation ne permet pas (ou demandé deux fois). */
+  | "removal_not_allowed";
 
 export interface ActivationPlan {
   activationId: string;
@@ -166,14 +168,32 @@ export function planActivation(p: {
    * on ne refuse pas sans savoir.
    */
   profiles?: Readonly<Record<string, TargetProfile>>;
+  /** V4-146 : les états que le geste retire aussi à la cible (`activation.removable_conditions`, Toucher réparateur). */
+  retraits?: readonly string[];
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
     if (!activation) throw new Refus("unknown_activation");
     const variant = p.variantId ? activation.variants?.find((v) => v.id === p.variantId) : undefined;
     if (p.variantId && !variant) throw new Refus("unknown_variant");
-    const cost = variant?.cost ?? activation.cost;
-    const effects: EffectNode[] = variant ? variant.effects : activation.effects;
+    let cost = variant?.cost ?? activation.cost;
+    let effects: EffectNode[] = variant ? variant.effects : activation.effects;
+    // V4-146 : les états retirés du même geste, chacun à son prix, ajouté au coût de la même ressource.
+    const retraits = p.retraits ?? [];
+    const permis = activation.removable_conditions;
+    if (retraits.length > 0) {
+      if (!permis || variant || new Set(retraits).size !== retraits.length) throw new Refus("removal_not_allowed");
+      const hors = retraits.find((k) => !permis.keys.includes(k));
+      if (hors) throw new Refus("removal_not_allowed", hors);
+      const prix: FormulaNode = { op: "num", value: permis.cost_each * retraits.length };
+      const deja = cost.resources.find((r) => r.key === permis.resource);
+      cost = {
+        ...cost,
+        resources: deja
+          ? cost.resources.map((r) => (r === deja ? { ...r, amount: { op: "add", args: [r.amount, prix] } } : r))
+          : [...cost.resources, { key: permis.resource, amount: prix }],
+      };
+    }
 
     const actor = p.ctx.actors[p.actorId];
     if (!actor) throw new Refus("unknown_target", p.actorId);
@@ -183,9 +203,13 @@ export function planActivation(p: {
     // V3.1-182 : une quantité choisie (Imposition des mains) : entière, d'au moins 1, au plus son maximum ; AVANT le moindre dé.
     if (activation.amount) {
       const max = nombre(activation.amount.max, refs, p.rng);
-      if (p.amount === undefined || !Number.isInteger(p.amount) || p.amount < 1 || p.amount > max) throw new Refus("amount_out_of_range");
+      // V4-146 : avec des états retirés, la quantité peut être nulle (retirer sans soigner) ; les effets de soin tombent alors.
+      const plancher = retraits.length > 0 ? 0 : 1;
+      if (p.amount === undefined || !Number.isInteger(p.amount) || p.amount < plancher || p.amount > max) throw new Refus("amount_out_of_range");
       refs = { ...refs, amount: p.amount };
+      if (p.amount === 0) effects = [];
     }
+    if (retraits.length > 0) effects = [...effects, ...retraits.map((key): EffectNode => ({ action: "remove_condition", who: "target", key }))];
     // Les effets lisent les mêmes nombres que le coût (`slot.level`, `amount`).
     const ctxEffets: TriggerContext = refs === actor.numbers ? p.ctx : { ...p.ctx, actors: { ...p.ctx.actors, [p.actorId]: { ...actor, numbers: refs } } };
 

@@ -160,6 +160,8 @@ export async function activateFeature(
     skipBudget?: boolean;
     /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains), bornée par l'activation. */
     amount?: number;
+    /** V4-146 : les états que le geste retire aussi à la cible (Toucher réparateur), vérifiés par le noyau. */
+    retraits?: readonly string[];
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /**
@@ -446,6 +448,7 @@ export async function activateFeature(
     locale: params.locale,
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
+    ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),
     profiles,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };

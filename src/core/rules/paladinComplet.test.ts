@@ -7,6 +7,7 @@ import type { Aura } from "../schemas/rule-blocks/primitives";
 import { applyPatches } from "./patches";
 import { immunitesDEtatRecues } from "./auras";
 import { profilDEtats } from "./etats";
+import { planActivation } from "./activation";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import type { ResolvedFeature } from "./sheet";
 import type { Rng } from "../dice/rng";
@@ -135,5 +136,50 @@ describe("V4-146 — un état déjà posé ne compte plus sous l'Aura de dévoti
 
   it("l'immunité lit le nom de l'état comme le reste du moteur (« Effrayé », « Frightened »)", () => {
     expect(profilDEtats({ conditions: [{ key: "Frightened", sourceId: null }], immunites: ["frightened"] }).etats).toEqual([]);
+  });
+});
+
+describe("V4-146 — Toucher réparateur : l'Imposition des mains retire aussi des états, d'un seul geste", () => {
+  const RETRAITS = { keys: ["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"], resource: "lay-on-hands", cost_each: 5 };
+  const imposition = zActivationBlockData.parse((PLAYABLE["paladin-lay-on-hands"] as { activation: unknown }).activation);
+  const avecToucher = (): ReturnType<typeof zActivationBlockData.parse> => {
+    const [lay] = applyPatches([
+      { key: "paladin-lay-on-hands", label: "Imposition", source: "class:paladin", modifiers: [], activation: imposition },
+      { key: "paladin-restoring-touch", label: "Toucher", source: "class:paladin", modifiers: [], patches: [{ rule: "paladin-lay-on-hands", field: "activation.lay-on-hands.removable_conditions", value: RETRAITS }] },
+    ]);
+    return lay!.activation!;
+  };
+  const jouer = (block: ReturnType<typeof zActivationBlockData.parse>, amount: number, retraits: string[], used = 0) =>
+    planActivation({
+      block, activationId: "lay-on-hands", actorId: "aldric", targetIds: ["bram"],
+      ctx: { actors: { aldric: { conditions: [], features: [], numbers: { "class.level": 14 } }, bram: { conditions: ["charmed", "frightened"], features: [], numbers: {} } } },
+      resources: [{ key: "lay-on-hands", max: 70 }], used: { "lay-on-hands": used }, budget: null, currentTurn: null, round: null, rng: (() => 0) as unknown as Rng,
+      amount, retraits,
+    });
+
+  it("10 PV et deux états : 20 points, un soin et deux retraits, une seule activation", () => {
+    const r = jouer(avecToucher(), 10, ["charmed", "frightened"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.used["lay-on-hands"]).toBe(20);
+    expect(r.plan.effects).toEqual([
+      { action: "heal", who: "bram", amount: 10 },
+      { action: "remove_condition", who: "bram", key: "charmed" },
+      { action: "remove_condition", who: "bram", key: "frightened" },
+    ]);
+  });
+
+  it("retirer sans soigner : 0 PV permis avec un état, refusé sans", () => {
+    const r = jouer(avecToucher(), 0, ["charmed"]);
+    expect(r.ok && r.plan.used["lay-on-hands"]).toBe(5);
+    expect(r.ok && r.plan.effects).toEqual([{ action: "remove_condition", who: "bram", key: "charmed" }]);
+    expect(jouer(avecToucher(), 0, [])).toMatchObject({ ok: false, reason: "amount_out_of_range" });
+  });
+
+  it("sans Toucher réparateur, un état hors liste ou demandé deux fois : refusé ; la réserve compte les retraits", () => {
+    expect(jouer(imposition, 5, ["charmed"])).toMatchObject({ ok: false, reason: "removal_not_allowed" });
+    expect(jouer(avecToucher(), 5, ["poisoned"])).toMatchObject({ ok: false, reason: "removal_not_allowed" });
+    expect(jouer(avecToucher(), 5, ["charmed", "charmed"])).toMatchObject({ ok: false, reason: "removal_not_allowed" });
+    expect(jouer(avecToucher(), 65, ["charmed", "frightened"], 0)).toMatchObject({ ok: false, reason: "not_enough_resource" });
   });
 });

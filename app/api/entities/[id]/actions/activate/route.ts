@@ -42,6 +42,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   teleport_unseen: "Tu ne vois pas ce point : la téléportation exige un espace que tu vois.",
   target_unseen: "Le lanceur ne voit pas cette cible.",
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
+  removal_not_allowed: "Cet état ne peut pas être retiré par ce geste.",
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
   creature_not_allowed: "Cette forme n'est pas permise par le sort.",
@@ -74,6 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.area ? { area: body.area } : {}),
     ...(body.destination ? { destination: body.destination } : {}),
     ...(body.amount !== undefined ? { amount: body.amount } : {}),
+    ...(body.retraits !== undefined ? { retraits: body.retraits } : {}),
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
   });
   if (!result.ok) {

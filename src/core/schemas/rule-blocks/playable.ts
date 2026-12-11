@@ -306,6 +306,14 @@ const zActivationVariant = zEffectVariant.extend({
   roll_operations: z.array(zRollOperation).optional(),
 });
 
+export const zRemovableConditions = z.object({
+  keys: z.array(z.string().min(1)).min(1).max(12),
+  resource: z.string().min(1),
+  cost_each: z.number().int().min(1).max(20),
+  label: zLocalized.optional(),
+});
+export type RemovableConditions = z.infer<typeof zRemovableConditions>;
+
 export const zActivation = z.object({
   id: z.string().min(1),
   label: zLocalized,
@@ -328,6 +336,12 @@ export const zActivation = z.object({
   cast_options: z.array(zCastOption).optional(),
   /** V3.1-182 (ADR 0078) : une quantité choisie à l'activation (Imposition des mains) — `amount` dans les formules, de 1 à `max`. */
   amount: z.object({ max: zFormulaNode, label: zLocalized.optional() }).optional(),
+  /**
+   * V4-146 : des états que le même geste peut aussi retirer à la cible, chacun au prix de `cost_each` de la ressource
+   * (Toucher réparateur : l'Imposition des mains retire Aveuglé, Charmé… pour 5 points chacun, qui ne soignent pas).
+   * Posé par une retouche de la règle qui l'accorde (`activation.<id>.removable_conditions`).
+   */
+  removable_conditions: zRemovableConditions.optional(),
   /** V3.1-171 (ADR 0077) : une réaction qui exige une arme (Attaque sournoise : Finesse ou À distance), lue sur l'arme du jet. */
   when: zEquipmentCondition.optional(),
   /** V3.1-132 : le passage dont vient chaque brique, par chemin (`brickPaths`) : `cost`, `targets`, `effects.0.on_fail.0`… */
