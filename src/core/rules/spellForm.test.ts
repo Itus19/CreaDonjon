@@ -199,6 +199,24 @@ describe("effects v1 → v2", () => {
     expect(effectsV1ToV2({ effects: [{ id: "e1", described: { fr: "Répare un objet." } }] })).toMatchObject({ targets: { kind: "point" }, effects: [{ action: "narrate_hint", text: "Répare un objet." }] });
   });
 
+  it("V4-113 (C11) — Vague tonnante : sur un échec, 2d8 de tonnerre ET repoussé de 3 m depuis le lanceur", () => {
+    const v2 = effectsV1ToV2({ effects: [{ id: "e1", damage_type: "Thunder", formula: f("2d8"), save: { ability: "con", effect_on_success: "half" }, push: { metres: 3, direction: "away" } }] });
+    expect(zEffectsBlockData.parse(v2)).toBeTruthy();
+    const save = v2.effects[0] as Extract<(typeof v2.effects)[number], { action: "saving_throw" }>;
+    expect(save.on_fail).toEqual([
+      { action: "deal_damage", who: "target", amount: f("2d8"), damage_type: "thunder" },
+      { action: "move", who: "target", forced: { metres: 3, direction: "away", from: "self" } },
+    ]);
+    expect(save.on_pass).toEqual([{ action: "deal_damage", who: "target", amount: halfOf(f("2d8")), damage_type: "thunder" }]);
+  });
+
+  it("V4-113 (C12) — Foulée brumeuse et Porte dimensionnelle : l'effet `teleport` sur soi", () => {
+    expect(effectsV1ToV2({ effects: [{ id: "e1", teleport: { range_m: 9 } }] })).toMatchObject({ targets: { kind: "self" }, effects: [{ action: "teleport", who: "self", range_m: 9 }] });
+    const porte = effectsV1ToV2({ effects: [{ id: "e1", teleport: { range_m: 150, to: "described", companions: 1 } }] });
+    expect(zEffectsBlockData.parse(porte)).toBeTruthy();
+    expect(porte.effects).toEqual([{ action: "teleport", who: "self", range_m: 150, to: "described", companions: 1 }]);
+  });
+
   it("un bloc vide se relit en une charge vide", () => {
     expect(zEffectsBlockData.parse(effectsV1ToV2({ effects: [] })).effects).toEqual([]);
   });

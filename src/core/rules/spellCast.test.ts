@@ -32,6 +32,16 @@ describe("spellGenre — ce que le moteur sait jouer d'un sort, d'après son pre
     expect(spellSummary(p)).toMatchObject({ genre: "save", conditions: ["paralyzed"], repeatSave: true, formula: null });
   });
 
+  it("V4-113 — une téléportation (Foulée brumeuse), et une sauvegarde qui repousse (Vague tonnante)", () => {
+    expect(spellSummary(payload([{ action: "teleport", who: "self", range_m: 9 }], { targets: { kind: "self" } }))).toMatchObject({ genre: "teleport", teleport: { range_m: 9, to: "seen", companions: 0 } });
+    const vague = payload([
+      { action: "saving_throw", who: "target", ability: "con", dc: { op: "ref", name: "spell_save_dc" }, on_fail: [{ action: "deal_damage", who: "target", amount: FORMULE, damage_type: "thunder" }, { action: "move", who: "target", forced: { metres: 3, direction: "away", from: "self" } }] },
+    ]);
+    expect(spellSummary(vague)).toMatchObject({ genre: "save", push: { metres: 3, direction: "away" } });
+    expect(spellSummary(payload([{ action: "heal", who: "target", amount: FORMULE }])).push).toBeNull();
+    expect(spellNeedsTarget("teleport")).toBe(false);
+  });
+
   it("rien de tout cela : l'effet est laissé au récit", () => {
     expect(spellGenre(payload([]))).toBe("narrative");
     expect(spellGenre(undefined)).toBe("narrative");
