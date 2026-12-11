@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-10.
+Généré le 2026-12-11.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 182 | 32 | 177 | 391 | 47 % |
-| Sorts | 91 | 1 | 247 | 339 | 27 % |
+| Sorts | 92 | 1 | 246 | 339 | 27 % |
 | Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 3 | 24 | 6 | 33 | 9 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 470 | 308 | 712 | 1490 | 32 % |
+| **Ensemble** | 471 | 308 | 711 | 1490 | 32 % |
 
 ## Lacunes par brique
 
@@ -622,7 +622,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
-### Sorts non jouables, niveaux 0 à 3 — 135
+### Sorts non jouables, niveaux 0 à 3 — 134
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -711,7 +711,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Épine mentale (`mind-spike`), non évaluée
 - niveau 0 : Illusion mineure (`minor-illusion`), non évaluée
 - niveau 2 : Image miroir (`mirror-image`), non évaluée
-- niveau 2 : Foulée brumeuse (`misty-step`), non évaluée
 - niveau 3 : Antidétection (`nondetection`), non évaluée
 - niveau 2 : Passage sans trace (`pass-without-trace`), non évaluée
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), non évaluée
@@ -1016,7 +1015,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 45 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 46 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1038,7 +1037,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 8 | 16 | 50 % |
 | 1 | 9 | 20 | 45 % |
-| 2 | 3 | 24 | 13 % |
+| 2 | 4 | 24 | 17 % |
 | 3 | 3 | 20 | 15 % |
 | 4 | 5 | 12 | 42 % |
 | 5 | 5 | 11 | 45 % |
@@ -1049,7 +1048,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 12 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
+aptitudes : 12 jouable(s) sur 14 ; sorts : 19 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1069,7 +1068,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
 |---:|---:|---:|---:|
 | 0 | 3 | 7 | 43 % |
 | 1 | 2 | 8 | 25 % |
-| 2 | 2 | 11 | 18 % |
+| 2 | 3 | 11 | 27 % |
 | 3 | 2 | 11 | 18 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
@@ -1080,7 +1079,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 18 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 59 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1100,7 +1099,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 8 | 15 | 53 % |
 | 1 | 10 | 30 | 33 % |
-| 2 | 5 | 34 | 15 % |
+| 2 | 6 | 34 | 18 % |
 | 3 | 4 | 28 | 14 % |
 | 4 | 10 | 25 | 40 % |
 | 5 | 6 | 24 | 25 % |
