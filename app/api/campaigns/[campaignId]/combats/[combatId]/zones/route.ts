@@ -21,7 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cam
   try {
     const r = await lireZonesDuPlan(supabase, { ...parsed.data, userId: user.id });
     if (!r.ok) return NextResponse.json({ error: "Combat introuvable." }, { status: 404 });
-    return NextResponse.json({ zones: r.zones }, { status: 200 });
+    return NextResponse.json({ zones: r.zones, liberations: r.liberations }, { status: 200 });
   } catch (e) {
     console.error("Lecture des zones du plan impossible", parsed.data.combatId, e);
     return NextResponse.json({ error: "Zones illisibles." }, { status: 500 });

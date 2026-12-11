@@ -2618,6 +2618,9 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "combatJoueur": {
+    "seLiberer": "Break free of {zone} (DC {dd})",
+    "erreurSeLiberer": "The attempt could not be played.",
+    "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
     "actionFoncer": "Dash",

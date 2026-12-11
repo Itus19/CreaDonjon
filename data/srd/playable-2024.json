@@ -6934,11 +6934,6 @@
           "brick": "other"
         },
         {
-          "text": "tant qu’elle reste dans la toile et qu’elle ne s’en est pas libérée",
-          "missing": "Sortir de la toile retire l'état Entravé ; s'en libérer (une action, test de Force (Athlétisme) contre le DD du sort) se joue à la main.",
-          "brick": "other"
-        },
-        {
           "text": "La toile est inflammable",
           "missing": "Brûler la toile se joue à la main.",
           "brick": "other"

@@ -2,11 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { getCombatById, listCombatParticipants, listPlayerCombatViewRows } from "@/src/server/repos/combats";
-import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { checkCombatAccess } from "@/src/server/services/combats";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
-import { zonesDuPlan, type ZoneDuPlan } from "@/src/server/services/zonesLecture";
+import { liberationsDesLignes, zonesDuPlan, type LiberationDuPlan, type ZoneDuPlan } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -15,11 +15,13 @@ type TypedClient = SupabaseClient<Database>;
  * lit tout ; une joueuse, membre de la campagne, lit par la vue filtrée et la
  * lecture signée du moteur, et ne reçoit que les zones dont le jeton central
  * est dans sa vue. Coût (QUOTAS) : le combat, ses lignes, ses effets.
+ * Avec elles, les libérations offertes (Toile) : toutes au MJ, la sienne à
+ * une joueuse ; calculées sur les mêmes lectures, sans requête de plus.
  */
 export async function lireZonesDuPlan(
   supabase: TypedClient,
   p: { campaignId: string; combatId: string; userId: string },
-): Promise<{ ok: true; zones: ZoneDuPlan[] } | { ok: false; reason: "not_found" }> {
+): Promise<{ ok: true; zones: ZoneDuPlan[]; liberations: LiberationDuPlan[] } | { ok: false; reason: "not_found" }> {
   const combat = await getCombatById(supabase, p.combatId);
   if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
   const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
@@ -27,13 +29,16 @@ export async function lireZonesDuPlan(
   if (gm) {
     const lignes = await listCombatParticipants(supabase, combat.id);
     const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
-    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds) };
+    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds), liberations: liberationsDesLignes(effets, lignes, pcIds, lignes) };
   }
   const vue = await listPlayerCombatViewRows(supabase, combat.id);
   if (!vue) return { ok: false, reason: "not_found" };
   const visibles = new Set(vue.filter((r) => r.pos_x !== null && r.pos_y !== null).map((r) => r.id));
-  if (visibles.size === 0) return { ok: true, zones: [] };
+  if (visibles.size === 0) return { ok: true, zones: [], liberations: [] };
   const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
   const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
-  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles) };
+  // Son personnage : lu seulement quand une zone laisse s'en libérer.
+  const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape)) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
+  const miennes = mine ? lignes.filter((l) => l.entity_id === mine) : [];
+  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes) };
 }

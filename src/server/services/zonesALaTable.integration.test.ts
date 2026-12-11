@@ -14,6 +14,7 @@ const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { expireFeatureEffects } = await import("./effectExpiry");
+const { seLibererDeLaZone } = await import("./liberationDeZone");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -148,6 +149,16 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     if (!r.ok) throw new Error(r.reason);
     const row = effectToRow(r.plan.applied[0]!, "web");
     await admin.from("entity_active_effects").insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    await admin.from("combat_participants").update({ conditions: ["restrained"] }).eq("id", ligne.Gobelin);
+
+    // Se libérer : le plan l'offre au MJ, puis le serveur lance le dé (Force 10, DD 15) et paie l'action.
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    const offerte = plan.ok ? plan.liberations.find((l) => l.participantId === ligne.Gobelin) : undefined;
+    expect(offerte).toMatchObject({ label: "Toile d’araignée", ability: "str", skill: "athletics", dc: 15 });
+    const tente = await seLibererDeLaZone(client(gm), { campaignId, combatId, participantId: ligne.Gobelin, zoneId: offerte!.zoneId, userId: gm.id, locale: "fr" });
+    expect(tente.ok).toBe(true);
+    const { data: apres } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Gobelin).single();
+    expect(apres?.conditions).toEqual(tente.ok && tente.reussi ? [] : ["restrained"]);
     await admin.from("combat_participants").update({ conditions: ["restrained"] }).eq("id", ligne.Gobelin);
 
     await expireFeatureEffects(client(gm), { campaignId, events: [{ kind: "concentration_broken", source: mira }], callerId: gm.id, callerIsGm: true, combatId });

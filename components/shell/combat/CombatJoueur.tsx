@@ -24,6 +24,7 @@ import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import PlanAvecZones from "./PlanAvecZones";
 import OffreOpportunite from "./OffreOpportunite";
 import OffreReaction from "./OffreReaction";
+import SeLibererDeZone from "./SeLibererDeZone";
 import SeTenirPret from "./SeTenirPret";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
@@ -187,6 +188,8 @@ function ModeCombat({
           ))}
           {/* V4-67 (esquisse A) : Se tenir prêt, deux listes fermées ; le MJ reçoit le rappel au bon moment. */}
           <SeTenirPret campaignId={campaignId} combatId={combat.id} participantId={moi.id} nom={moi.label} taille="md" classeBouton={BOUTON_GESTE} onPrepare={onApresAction} />
+          {/* V4-108 (esquisse A) : se libérer d'une zone qui entrave (la Toile), seulement quand on y est pris. */}
+          <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} classeBouton={BOUTON_GESTE} onFait={onApresAction} />
           {allies.length > 0 && (
             <Dropdown
               value=""

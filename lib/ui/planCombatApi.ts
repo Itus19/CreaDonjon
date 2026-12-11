@@ -51,3 +51,40 @@ export async function lireZonesDurables(campaignId: string, combatId: string): P
   const zones = corps && typeof corps === "object" ? (corps as { zones?: unknown }).zones : null;
   return Array.isArray(zones) ? (zones as ZoneDurable[]) : [];
 }
+
+/** V4-108 — une libération offerte (Toile) : qui, de quelle zone, quel test. */
+export interface LiberationOfferte {
+  participantId: string;
+  zoneId: string;
+  label: string;
+  ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
+  skill?: string;
+  dc: number;
+}
+
+/**
+ * Les libérations offertes du combat (le MJ : toutes ; une joueuse : la
+ * sienne), lues avec les zones. Lue seulement pour une créature qui porte un
+ * état, au changement de tour ou de ses états : jamais en boucle.
+ */
+export async function lireLiberations(campaignId: string, combatId: string): Promise<LiberationOfferte[]> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
+  if (!res.ok) {
+    console.error("Libérations illisibles", res.status);
+    return [];
+  }
+  const corps: unknown = await res.json().catch(() => null);
+  const liste = corps && typeof corps === "object" ? (corps as { liberations?: unknown }).liberations : null;
+  return Array.isArray(liste) ? (liste as LiberationOfferte[]) : [];
+}
+
+/** Se libérer : le serveur paie l'action, lance le dé et rend la phrase du journal. Un refus lève son message. */
+export async function seLiberer(campaignId: string, combatId: string, corps: { participantId: string; zoneId: string }, parDefaut: string): Promise<{ reussi: boolean | null; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/escape-zone`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { reussi: boolean | null; phrase: string; over: boolean };
+}

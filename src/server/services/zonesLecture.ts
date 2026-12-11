@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, toucheParLaZone, zonesPosees, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, liberationsPossibles, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 
@@ -67,6 +67,29 @@ export async function zonesDeLaVue(
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const { zones } = await lireLesZones(supabase, p);
   return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness);
+}
+
+/** Les libérations offertes à une ligne (Toile : entravée dedans), d'après les zones déjà lues. */
+export function liberationsDeLaLigne(scene: Pick<ScèneDesZones, "zones">, ligne: CombatParticipantRow): Liberation[] {
+  const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+  return liberationsPossibles(scene.zones, { pos: posOf(ligne), conditions: etats });
+}
+
+/** V4-108 — une libération telle que l'écran la propose : qui, de quelle zone, quel test. */
+export interface LiberationDuPlan {
+  participantId: string;
+  zoneId: string;
+  label: string;
+  ability: Liberation["ability"];
+  skill?: string;
+  dc: number;
+}
+
+/** Les libérations des lignes données (le MJ : toutes ; une joueuse : la sienne). */
+export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): LiberationDuPlan[] {
+  if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
 }
 
 /**
