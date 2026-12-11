@@ -18,7 +18,9 @@ import {
   setOwnParticipantVitals,
   type SaveRequestRow,
 } from "@/src/server/repos/saveRequests";
-import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -99,6 +101,8 @@ export type AnswerSaveRequestResult =
       ignored: string[];
       /** V3.1-163 (ADR 0075) : une fenêtre de réaction s'est ouverte sur la sauvegarde ; rien n'est encore écrit, la suite viendra à sa reprise. */
       rollWindowId: string | null;
+      /** V4-147 (esquisse A) : le recul d'un échec (Vague tonnante), annoncé ; rien n'a bougé d'office. */
+      annonces?: AnnonceDeDeplacement[];
     }
   | { ok: false; reason: "not_found" | "not_pending" | "invalid_effect" | "no_target" | "refused" };
 
@@ -270,6 +274,16 @@ export async function answerSaveRequest(
   });
 
   const note = `Sauvegarde — ${request.label}`;
+  // V4-147 (esquisse A) : un échec qui repousse (Vague tonnante) s'annonce ; avec les jetons sur le plan, la place se signe.
+  // Une lecture des lignes du combat de plus, seulement sur un échec qui repousse.
+  const recul = !passed ? effect.data.push : undefined;
+  const annonces: AnnonceDeDeplacement[] = [];
+  if (recul && request.combat_id && request.target_kind === "participant") {
+    const lignes = answeringAsTarget ? await readCombatParticipantsSigned(supabase, { campaignId: request.campaign_id, combatId: request.combat_id }) : await listCombatParticipants(supabase, request.combat_id);
+    const a = annonceDePoussee({ combatId: request.combat_id, lignes, cibleId: request.target_id, sourceId: recul.source_id ?? null, ...(recul.source_label ? { sourceLabel: recul.source_label } : {}), metres: recul.metres, direction: recul.direction, cause: recul.cause });
+    if (a) annonces.push(a);
+  }
+  const avecAnnonces = annonces.length > 0 ? { annonces } : {};
   if (answeringAsTarget && ctx && request.target_entity_id) {
     // V3.1-38 : l'état de jeu recopie lui-même PV et états vers la ligne de
     // combat (déclencheur `sync_combat_participants_from_runtime_state`). Les
@@ -319,7 +333,7 @@ export async function answerSaveRequest(
         });
       }
     }
-    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null };
+    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
@@ -344,7 +358,7 @@ export async function answerSaveRequest(
     // V3.1-149 : les PV d'un monstre ne vont qu'au MJ ; le journal garde les phrases des joueurs.
     gmJournal: true,
   });
-  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null };
+  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }
 
 /** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */

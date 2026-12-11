@@ -299,3 +299,17 @@ export const fontOfMagicSchema = z.object({
   mode: z.enum(["convertir", "creer"]),
   niveau: z.number().int().min(1).max(9),
 });
+
+/**
+ * V4-147 (esquisse A) — « Choisir sur le plan » après un sort de téléportation
+ * lancé depuis la fiche : la portée signée par le serveur à l'annonce, et le
+ * point choisi (vérifié au serveur : distance, espace libre, vue).
+ */
+export const teleportParJetonSchema = z
+  .object({
+    campaignId: z.string().uuid(),
+    jeton: z.string().min(10).max(2000).regex(/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/),
+    destination: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict(),
+  })
+  .strict();
+export type TeleportParJetonInput = z.infer<typeof teleportParJetonSchema>;

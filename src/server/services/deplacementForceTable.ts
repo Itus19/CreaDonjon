@@ -12,6 +12,9 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { metresFr } from "@/src/server/services/deplacementForceSolo";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import { engineSigningKeyFromEnv } from "@/src/server/services/engineSigning";
+import { signerPlacement } from "@/src/server/services/jetonsDeDeplacement";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -33,8 +36,16 @@ const pos = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.po
  * une joueuse reçoit la place calculée, que le MJ pose (RLS : elle n'écrit
  * que son propre jeton). Les phrases retournées vont au journal de l'activation.
  *
+ * V4-147 (esquisse A, choix de l'auteur) : à la TABLE, rien ne bouge d'office
+ * — on y joue souvent sans carte. Chaque déplacement devient une annonce
+ * (qui bouge, de combien, loin de qui) ; quand les jetons sont sur le plan,
+ * la place calculée est signée et le bouton « Placer les jetons » de la
+ * fenêtre la pose (`placerUnJeton`). En solo (`planDeLaPiece` donné, ou
+ * `solo`), la place s'écrit comme avant.
+ *
  * Coût (QUOTAS) : la fiche allégée de la cible seulement avec `max_size` ;
- * une écriture et une ligne de journal par créature déplacée.
+ * en solo, une écriture et une ligne de journal par créature déplacée ; à la
+ * table, aucune écriture.
  */
 export async function jouerDeplacementsForces(
   supabase: TypedClient,
@@ -50,10 +61,15 @@ export async function jouerDeplacementsForces(
     callerIsGm: boolean;
     userId: string;
     locale: Locale;
+    /** V4-147 : la partie est solo (la place s'écrit) ; sinon la table (une annonce, rien n'est écrit). */
+    solo: boolean;
+    /** V4-147 : ce qui fait bouger (le nom de l'aptitude), pour le titre de la fenêtre. */
+    cause: string;
   },
-): Promise<string[]> {
+): Promise<{ phrases: string[]; annonces: AnnonceDeDeplacement[] }> {
   const ligneDe = (cle: string) => (cle.startsWith("participant:") ? p.lignes.find((l) => `participant:${l.id}` === cle) : p.lignes.find((l) => l.entity_id === cle && cle === p.acteurEntityId)) ?? null;
   const phrases: string[] = [];
+  const annonces: AnnonceDeDeplacement[] = [];
   for (const e of p.effets) {
     const cible = ligneDe(e.who);
     const source = ligneDe(e.forced.from);
@@ -78,6 +94,24 @@ export async function jouerDeplacementsForces(
     const r = p.planDeLaPiece
       ? pousserSurLePlan({ plan: p.planDeLaPiece, at, sourceId: source.id, cibleId: cible.id, metres: e.forced.metres, sens })
       : pousserSansMurs({ at, sourceId: source.id, cibleId: cible.id, metres: e.forced.metres, sens });
+    if (!p.solo) {
+      // V4-147 : la table annonce, sans rien écrire ; la place calculée (s'il y a un plan) est signée pour « Placer les jetons ».
+      const annonce: AnnonceDeDeplacement = {
+        cause: p.cause,
+        cible: cible.label,
+        metres: r ? r.metres : e.forced.metres,
+        sens,
+        source: source.label,
+        ...(r?.arrete ? { note: "un obstacle l'arrête" } : {}),
+        ...(r && r.metres > 0 && p.combat ? { placement: signerPlacement({ combatId: p.combat.id, participantId: cible.id, point: r.point }, engineSigningKeyFromEnv()) } : {}),
+      };
+      if (r && r.metres === 0) phrases.push(`${cible.label} bute contre un obstacle et ne bouge pas.`);
+      else {
+        annonces.push(annonce);
+        phrases.push(sens === "eloigner" ? `${cible.label} recule de ${metresFr(annonce.metres)}, sans attaque d'opportunité.` : `${source.label} attire ${cible.label} de ${metresFr(annonce.metres)}, sans attaque d'opportunité.`);
+      }
+      continue;
+    }
     if (!r || !p.combat) {
       phrases.push(`${cible.label} : déplacement forcé de ${metresFr(e.forced.metres)} (${sens === "eloigner" ? "poussée" : "traction"}), jetons hors du plan : le MJ le pose, sans attaque d'opportunité.`);
       continue;
@@ -95,5 +129,5 @@ export async function jouerDeplacementsForces(
         : `${dit(r.metres)} : le MJ pose le jeton en (${r.point.x.toFixed(1).replace(".", ",")} ; ${r.point.y.toFixed(1).replace(".", ",")}), sans attaque d'opportunité.`,
     );
   }
-  return phrases;
+  return { phrases, annonces };
 }

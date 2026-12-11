@@ -73,6 +73,8 @@ import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -631,6 +633,8 @@ export type TargetedRollResult =
       saveRequestId: string | null;
       /** V3.1-38 (suite) : le jet tel que l'outil de dés le montre (attaque, ou dégâts) ; `null` sans dés à montrer. */
       dice: RollDisplay | null;
+      /** V4-147 (esquisse A) : qui bouge et de combien ; rien n'a bougé d'office, la fenêtre de la table l'annonce. */
+      annonces?: AnnonceDeDeplacement[];
     }
   | { ok: false; reason: TargetedRollErrorReason; detail?: { refusal: TargetRefusal; value: string } };
 
@@ -939,6 +943,15 @@ export async function resolveTargetedRoll(
   let chained: ChainedDamage | null = null;
   let events: FiredEvent[] = [];
   let pendingSave: { ability: string; dc: number; effect: SaveRequestEffect; label: string } | null = null;
+  /** V4-147 (esquisse A) : qui bouge et de combien — rien ne bouge d'office à la table, la fenêtre l'annonce. */
+  const annonces: AnnonceDeDeplacement[] = [];
+  const lignesDuCombat = async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+  const annoncerPoussee = async (p: { cause: string; metres: number; direction: "away" | "toward"; sourceLabel: string }) => {
+    const lignes = await lignesDuCombat();
+    const source = ctx ? (lignes.find((l) => l.entity_id === ctx.entityId) ?? null) : actorParticipant;
+    const a = annonceDePoussee({ combatId: combat.id, lignes, cibleId: target.id, sourceId: source?.id ?? null, sourceLabel: p.sourceLabel, metres: p.metres, direction: p.direction, cause: p.cause });
+    if (a) annonces.push(a);
+  };
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
@@ -1588,11 +1601,17 @@ export async function resolveTargetedRoll(
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
         degatsAPart((cast.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total })), rolled.attack.isCritical);
-        // V4-136 (Décharge répulsive) : comme le Coup appuyé du barbare, la table déplace le pion.
+        // V4-136 (Décharge répulsive) : la cible recule ; V4-147 : la table l'annonce, rien ne bouge d'office.
         if (sortsDesignes(ctx.characterData.choices, DECHARGE_REPULSIVE).includes(action.spellKey)) {
           const taille = await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
           const metres = repousseParDecharge(ctx.characterData.choices, action.spellKey, taille ?? undefined);
-          fait(metres > 0 ? `Décharge répulsive : ${target.label} est repoussé de ${metres} m en ligne droite (la table déplace le pion).` : `Décharge répulsive : ${target.label} est trop grand pour reculer.`);
+          fait(metres > 0 ? `Décharge répulsive : ${target.label} recule de ${metres} m en ligne droite.` : `Décharge répulsive : ${target.label} est de trop grande taille pour reculer.`);
+          // V4-147 : la fenêtre de la table l'annonce ; avec un plan, « Placer les jetons » pose la place calculée.
+          if (metres > 0) await annoncerPoussee({ cause: "Décharge répulsive", metres, direction: "away", sourceLabel: actorName });
+        }
+        // V4-147 : un sort d'attaque qui repousse à la touche (fiche `push` dans `on_hit`).
+        else if (mechanics?.push) {
+          await annoncerPoussee({ cause: spellNameAtt, metres: mechanics.push.metres, direction: mechanics.push.direction, sourceLabel: actorName });
         }
       }
       const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
@@ -1629,6 +1648,21 @@ export async function resolveTargetedRoll(
           on_success: { damage: damageAfterSave(rolledDamage, true, mechanics.save.effectOnSuccess) || (degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: rolledDamage }) ?? 0), conditions: [] },
           // V4-106 (E6) : un sort, et les états qu'il impose ; la réponse les lit avec la fiche de la cible.
           source: { spell: true, ...(imposed.length > 0 ? { conditions: imposed } : {}) },
+          // V4-147 : le recul d'un échec (Vague tonnante), annoncé à la réponse, jamais écrit d'office.
+          ...(mechanics.push
+            ? {
+                push: {
+                  metres: mechanics.push.metres,
+                  direction: mechanics.push.direction,
+                  cause: spellName,
+                  source_label: actorName,
+                  ...(await (async () => {
+                    const id = (await lignesDuCombat()).find((l) => l.entity_id === ctx.entityId)?.id;
+                    return id ? { source_id: id } : {};
+                  })()),
+                },
+              }
+            : {}),
         }),
       };
       amount = cast.damage ? rolledDamage : null;
@@ -1679,6 +1713,8 @@ export async function resolveTargetedRoll(
         if (issueImposee === "fail") {
           effects.push(...effectsForSaveOutcome(pendingSave.effect, false, targetKey));
           fait(`${actorName} lance ${spellName} sur ${target.label} : la sauvegarde échoue d'office.` + (cast.damage ? ` Dégâts : ${rolledDamage}.` : ""));
+          const recul = pendingSave.effect.push;
+          if (recul) await annoncerPoussee({ cause: recul.cause, metres: recul.metres, direction: recul.direction, sourceLabel: actorName });
           pendingSave = null;
         } else {
           fait(
@@ -1869,6 +1905,7 @@ export async function resolveTargetedRoll(
     rollWindowId: null,
     saveRequestId: null,
     dice: rollsForDisplay(shown),
+    ...(annonces.length > 0 ? { annonces } : {}),
   };
 }
 
