@@ -21,3 +21,26 @@ export function containsDice(n: FormulaNode): boolean {
 export function additiveTerms(n: FormulaNode): FormulaNode[] {
   return n.op === "add" ? [...additiveTerms(n.args[0]), ...additiveTerms(n.args[1])] : [n];
 }
+
+/**
+ * V4-108 — figer une formule avec des nombres connus (ceux de la source, à la
+ * pose d'un effet) : chaque référence devient son nombre, les dés restent des
+ * dés (lancés à chaque fois). Une référence inconnue lève une erreur, comme
+ * l'évaluation.
+ */
+export function substituteRefs(n: FormulaNode, refs: Readonly<Record<string, number>>): FormulaNode {
+  const cote = (c: number | FormulaNode): number | FormulaNode => (typeof c === "number" ? c : substituteRefs(c, refs));
+  switch (n.op) {
+    case "num":
+      return n;
+    case "ref": {
+      const v = refs[n.name];
+      if (v === undefined) throw new Error(`référence inconnue : ${n.name}`);
+      return { op: "num", value: v };
+    }
+    case "dice":
+      return { ...n, count: cote(n.count), faces: cote(n.faces) };
+    default:
+      return { ...n, args: n.args.map((a) => substituteRefs(a, refs)) } as FormulaNode;
+  }
+}

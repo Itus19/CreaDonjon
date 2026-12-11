@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 182 | 32 | 177 | 391 | 47 % |
-| Sorts | 92 | 1 | 246 | 339 | 27 % |
+| Sorts | 92 | 4 | 243 | 339 | 27 % |
 | Objets magiques | 24 | 0 | 279 | 303 | 8 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 3 | 24 | 6 | 33 | 9 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 471 | 308 | 711 | 1490 | 32 % |
+| **Ensemble** | 471 | 311 | 708 | 1490 | 32 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 25 |
+| `other` (Autre) | 30 |
 
 ## Règles concernées, par brique
 
@@ -542,10 +542,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 25
+### `other` (Autre) — 30
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
+- Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
+- Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Vision du diable (`eldritch-invocation-devils-sight`) : Vision du diable
 - Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
 - Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
@@ -565,10 +567,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Utilisation d’objets magiques (`thief-use-magic-device`) : Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
+- Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
+- Toile d’araignée (`web`) : La toile est inflammable
 
 ## Fréquentes d'abord
 
@@ -650,7 +655,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Création de nourriture et d’eau (`create-food-and-water`), non évaluée
 - niveau 1 : Création ou destruction d’eau (`create-or-destroy-water`), non évaluée
 - niveau 0 : Lumières dansantes (`dancing-lights`), non évaluée
-- niveau 2 : Ténèbres (`darkness`), non évaluée
+- niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 2 : Vision dans le noir (`darkvision`), non évaluée
 - niveau 3 : Lumière du jour (`daylight`), non évaluée
 - niveau 1 : Détection du mal et du bien (`detect-evil-and-good`), non évaluée
@@ -744,7 +749,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Communication avec les plantes (`speak-with-plants`), non évaluée
 - niveau 2 : Pattes d’araignée (`spider-climb`), non évaluée
 - niveau 2 : Croissance d’épines (`spike-growth`), non évaluée
-- niveau 3 : Esprits gardiens (`spirit-guardians`), non évaluée
+- niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
 - niveau 0 : Poussière d’étoile (`starry-wisp`), non évaluée
 - niveau 3 : Nuage nauséabond (`stinking-cloud`), non évaluée
 - niveau 2 : Suggestion (`suggestion`), non évaluée
@@ -756,7 +761,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Lien de protection (`warding-bond`), non évaluée
 - niveau 3 : Respiration aquatique (`water-breathing`), non évaluée
 - niveau 3 : Marche sur l’onde (`water-walk`), non évaluée
-- niveau 2 : Toile d’araignée (`web`), non évaluée
+- niveau 2 : Toile d’araignée (`web`), partielle
 - niveau 2 : Zone de vérité (`zone-of-truth`), non évaluée
 
 ## Par classe et par niveau
