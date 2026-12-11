@@ -1,4 +1,4 @@
-# ☐ V4-147 — Dire qu'une cible bouge à la table, et la Vague tonnante des PNJ · `S` · sans modèle IA · Modèle conseillé : Opus (moteur), Sonnet (écran)
+# ☑ V4-147 — Dire qu'une cible bouge à la table, et la Vague tonnante des PNJ · `S` · sans modèle IA · Modèle conseillé : Opus (moteur), Sonnet (écran)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -6,13 +6,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **À faire.**
 - **Moteur (solo)** : le sort d'un PNJ qui porte un effet `move` forcé (Vague tonnante : 3 m sur un échec) repousse ou attire ceux qui ont raté la sauvegarde (ou que l'attaque a touchés), encore debout, sur le plan ou d'une zone, sans limite de taille (la botte Poussée garde la sienne).
-- **Écran (table)** : esquisses `/mnt/project-files/pousser-teleporter/esquisses-fenetre-table.html` (A fenêtre au centre, B bandeau dans le suivi, C pastille sur la ligne), **en attente du choix de l'auteur**. Dans les trois : rien ne bouge d'office ; sans plan affiché, le message seul ; avec un plan, un bouton applique le déplacement calculé (`jouerDeplacementsForces`) ou ouvre la pose de téléportation (esquisse A de V4-133) pour Foulée brumeuse lancée depuis la fiche.
+- **Écran (table)** : esquisses `/mnt/project-files/pousser-teleporter/esquisses-fenetre-table.html` (A fenêtre au centre, B bandeau dans le suivi, C pastille sur la ligne) ; **l'auteur a choisi A** le 11 décembre. Dans les trois : rien ne bouge d'office ; sans plan affiché, le message seul ; avec un plan, un bouton applique le déplacement calculé (`jouerDeplacementsForces`) ou ouvre la pose de téléportation (esquisse A de V4-133) pour Foulée brumeuse lancée depuis la fiche.
 
 **Critères d'acceptation**
 - [x] En solo, un PNJ qui lance Vague tonnante repousse de 3 m le personnage qui rate sa sauvegarde (test `soloNpcTurnsSorts.test.ts`).
-- [ ] À la table, Vague tonnante ou Foulée brumeuse lancée depuis la fiche affiche le message choisi, et aucun jeton ne bouge sans le bouton.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] À la table, Vague tonnante ou Foulée brumeuse lancée depuis la fiche affiche le message choisi, et aucun jeton ne bouge sans le bouton.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-113.
 
-**Ce qui a été fait (11 décembre).** Moteur : `pousseeDuPnj` (`soloNpcTurns.ts`) prend la cause, le sens et la levée de la borne de taille ; le sort d'un PNJ appelle le même geste pour chaque cible ratée. Les phrases de recul sont épicènes (« recule de 3 m », « X attire Y »). Écran : en attente des esquisses.
+**Ce qui a été fait (11 décembre).** Moteur : `pousseeDuPnj` (`soloNpcTurns.ts`) prend la cause, le sens et la levée de la borne de taille ; le sort d'un PNJ appelle le même geste pour chaque cible ratée. Les phrases de recul sont épicènes (« recule de 3 m », « X attire Y »). Table (esquisse A) : rien ne bouge d'office. Le serveur rend `annonces` (`src/core/rules/annonceDeDeplacement.ts`) avec l'activation (`jouerDeplacementsForces`, plus d'écriture à la table), le jet ciblé (Décharge répulsive, sort d'attaque qui repousse, échec d'office), la réponse à une sauvegarde (le recul est figé dans `save_requests.effect.push`, sans migration : colonne jsonb) et le sort de téléportation lancé depuis la fiche (route `cast-spell`). Avec les jetons sur le plan, la place est signée (`jetonsDeDeplacement.ts`, même clé que le jeton de dégâts, dix minutes) : « Placer les jetons » la pose (route `combats/[id]/placer`, le MJ pour tous, une joueuse pour son jeton) ; « Choisir sur le plan » ouvre `PoseTeleportation` et la route `actions/teleport` vérifie distance, espace libre et vue, jeton à usage unique (heure inscrite dans l'état de jeu). Fenêtre : `components/shell/combat/FenetreDeplacement.tsx` (écran par Sonnet, relu), branchée à l'onglet Actions, à l'outil de dés, au bandeau de sauvegarde et à la liste du MJ.
+
+**Limites.** « Choisir sur le plan » n'est pas offert après une activation visant des cibles ni après un jet ciblé (l'écran n'a pas les jetons ; la place se pose à la main) ; le sort lancé depuis la fiche lit les jetons au toucher du bouton. Les compagnons de Porte dimensionnelle se posent à la main.

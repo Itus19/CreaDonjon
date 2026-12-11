@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { attenteDeReponse, issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde } from "@/lib/ui/sauvegardes";
 import { repondreSauvegarde } from "@/lib/ui/sauvegardesApi";
+import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import SaisieVraiDe from "./SaisieVraiDe";
 
 const BTN = "rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
@@ -33,6 +35,8 @@ export default function ListeSauvegardesMj({
   const [occupee, setOccupee] = useState<string | null>(null);
   const [saisie, setSaisie] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  // V4-147 : ce que la réponse a fait bouger (Vague tonnante ratée), annoncé jusqu'à « Compris ».
+  const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null } | null>(null);
   const [verdict, setVerdict] = useState<{ label: string; issue: IssueSauvegarde } | null>(null);
 
   // Le verdict du dernier jet se retire seul.
@@ -55,11 +59,16 @@ export default function ListeSauvegardesMj({
     setSaisie(null);
     onRepondue?.(demande);
     setVerdict({ label: demande.label, issue: issueDepuisReponse(res.reponse, demande.dc) });
+    if (res.reponse.annonces && res.reponse.annonces.length > 0) setAnnonces({ liste: res.reponse.annonces, combatId: demande.combat_id });
   }
 
-  if (demandes.length === 0 && !verdict && !erreur) return null;
+  const fenetre = annonces && (
+    <FenetreDeplacement annonces={annonces.liste} campaignId={campaignId} combatId={annonces.combatId} onFermer={() => setAnnonces(null)} />
+  );
+  if (demandes.length === 0 && !verdict && !erreur) return fenetre || null;
 
   return (
+    <>
     <section aria-label={t("listeTitre")} className="flex flex-col gap-2 rounded-[18px] border border-accent bg-panel p-3 backdrop-blur-[var(--blur)]">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t("listeTitre")}</h2>
       {demandes.length > 0 && (
@@ -105,5 +114,7 @@ export default function ListeSauvegardesMj({
         </p>
       )}
     </section>
+    {fenetre}
+    </>
   );
 }

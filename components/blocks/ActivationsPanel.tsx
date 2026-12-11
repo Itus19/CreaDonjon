@@ -31,6 +31,8 @@ import PoseZone from "./PoseZone";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
+import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { ABILITY_LABELS } from "./sheetLabels";
 import type { Ability } from "@/src/core/rules/abilities";
 
@@ -217,6 +219,9 @@ function CarteCapacite(
   const [envoi, setEnvoi] = useState(false);
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.
   const [zone, setZone] = useState<{ jetons: JetonPlan[]; lanceurId: string } | "lecture" | "aucunCombat" | "aucunJeton" | null>(null);
+  // V4-147 : ce que l'activation a fait bouger ; le combat et le plan ne sont connus que s'ils ont déjà été lus au toucher (aucun chargement de plus).
+  const [contexteCombat, setContexteCombat] = useState<{ combatId: string; jetons: JetonPlan[] | null } | null>(null);
+  const [annonces, setAnnonces] = useState<AnnonceDeDeplacement[] | null>(null);
   const zoneActivation = activation.targets.kind === "area" ? activation.targets.area : undefined;
   // V4-113 (esquisse A) : une téléportation choisit son arrivée sur le plan ; le même chargement que la zone, au toucher.
   const teleportM = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).flatMap((e) => (e.action === "teleport" ? [e.range_m] : []))[0];
@@ -312,6 +317,7 @@ function CarteCapacite(
         t("erreur")
       );
       setResultat(reponse);
+      setAnnonces(reponse.annonces && reponse.annonces.length > 0 ? reponse.annonces : null);
       setCibles(null);
       setChoisies([]);
       setZone(null);
@@ -335,8 +341,14 @@ function CarteCapacite(
     setCibles("lecture");
     const genre = activation.targets.kind;
     const liste = estMj
-      ? await lireCombatEnCours(campaignId, t("erreur")).then((c) => (c ? ciblesActivationMj(genre, c.participants, textes) : null))
-      : await lireCombatEnCoursJoueur(campaignId).then((c) => (c ? ciblesActivationJoueur(genre, c.participants, textes) : null));
+      ? await lireCombatEnCours(campaignId, t("erreur")).then((c) => {
+          if (c) setContexteCombat({ combatId: c.combatId, jetons: null });
+          return c ? ciblesActivationMj(genre, c.participants, textes) : null;
+        })
+      : await lireCombatEnCoursJoueur(campaignId).then((c) => {
+          if (c) setContexteCombat({ combatId: c.combatId, jetons: null });
+          return c ? ciblesActivationJoueur(genre, c.participants, textes) : null;
+        });
     setCibles(liste ?? "aucunCombat");
   }
 
@@ -351,14 +363,22 @@ function CarteCapacite(
       const lanceur = combat?.participants.find((x) => x.entity_id === p.entityId);
       if (!combat) setZone("aucunCombat");
       else if (!lanceur) setZone("aucunJeton");
-      else setZone({ jetons: jetonsDepuisLignes(combat.participants, null), lanceurId: lanceur.id });
+      else {
+        const jetons = jetonsDepuisLignes(combat.participants, null);
+        setContexteCombat({ combatId: combat.combatId, jetons });
+        setZone({ jetons, lanceurId: lanceur.id });
+      }
       return;
     }
     const combat = await lireCombatEnCoursJoueur(campaignId);
     const moi = combat ? monParticipant(combat.participants, p.entityId) : null;
     if (!combat) setZone("aucunCombat");
     else if (!moi) setZone("aucunJeton");
-    else setZone({ jetons: jetonsDepuisVue(combat.participants), lanceurId: moi.id });
+    else {
+      const jetons = jetonsDepuisVue(combat.participants);
+      setContexteCombat({ combatId: combat.combatId, jetons });
+      setZone({ jetons, lanceurId: moi.id });
+    }
   }
 
   const ouvert = cibles !== null;
@@ -592,6 +612,17 @@ function CarteCapacite(
         <p role="alert" className="text-xs text-danger">
           {erreur}
         </p>
+      )}
+
+      {annonces !== null && campaignId !== null && (
+        <FenetreDeplacement
+          annonces={annonces}
+          campaignId={campaignId}
+          combatId={contexteCombat?.combatId ?? null}
+          jetons={contexteCombat?.jetons ?? null}
+          entiteId={p.entityId}
+          onFermer={() => setAnnonces(null)}
+        />
       )}
 
       {resultat !== null && <ResultatActivation reponse={resultat} estMj={estMj} nom={nomCapacite} caracteristique={libelleSauvegarde} onFermer={() => setResultat(null)} />}

@@ -1,3 +1,4 @@
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
 import { signalerGeste } from "@/lib/ui/signalGeste";
 
@@ -15,6 +16,8 @@ export interface ReponseSauvegarde {
   hints: string[];
   /** V3.1-163 (ADR 0075) : une fenêtre de réaction s'est ouverte sur la sauvegarde ; rien n'est encore écrit, le verdict viendra à la reprise. */
   rollWindowId?: string | null;
+  /** V4-147 : ce que la réponse a fait bouger (Vague tonnante ratée) ; la table l'annonce, rien ne bouge d'office. */
+  annonces?: AnnonceDeDeplacement[];
 }
 
 export type ResultatReponse = { ok: true; reponse: ReponseSauvegarde } | { ok: false; erreur: string };

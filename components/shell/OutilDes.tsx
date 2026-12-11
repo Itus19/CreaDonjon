@@ -38,6 +38,9 @@ import { useMatchMedia } from "./useMatchMedia";
 import { CarreDe as Carre, useBruit } from "@/components/shared/DeAnime";
 import { ATTENTE_MIN_MS, PAS_FIGE_MS, REDUIT_QUERY } from "@/lib/ui/animationDe";
 import { useSauvegardes } from "./SauvegardesProvider";
+import FenetreDeplacement from "./combat/FenetreDeplacement";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import type { JetonPlan } from "@/lib/ui/planCombat";
 
 /**
  * L'outil de dés unique (V3.1-33, ADR 0035) : le même corps dans la feuille du
@@ -181,6 +184,8 @@ export default function OutilDes({
   const [avantage, setAvantage] = useState<AdvantageState>(preset?.advantage ?? "normal");
   const [secret, setSecret] = useState(preset?.secret ?? false);
   const [resultat, setResultat] = useState<ResultatLocal | null>(null);
+  /** V4-147 : les déplacements annoncés par le dernier jet, jusqu'à « Compris ». */
+  const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null; entiteId: string | null; chargerJetons: (() => Promise<JetonPlan[] | null>) | null } | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   /** V3.1-38 : la cible choisie parmi `actif.cibles`, et la liste des cibles ouverte ou non. */
@@ -236,6 +241,7 @@ export default function OutilDes({
         return;
       }
       setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: "normal", secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId });
+      setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
     } catch (e) {
       console.error("Jet de dés non lancé", e);
       setErreur(e instanceof ErreurLancer ? e.message : t("erreurJet"));
@@ -279,6 +285,7 @@ export default function OutilDes({
             return;
           }
           setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: avantageEff, secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId });
+      setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
         } catch (e) {
           console.error("Jet de dés non lancé", e);
           setErreur(e instanceof ErreurLancer ? e.message : t("erreurJet"));
@@ -617,6 +624,11 @@ export default function OutilDes({
 
       {/* Derniers jets (30), avec l'ascenseur fin de globals.css. */}
       <ListeJets jets={jets} etat={etatHistorique} onReessayer={onReessayer} />
+
+      {/* V4-147 : ce que le jet a fait bouger s'annonce à la table ; la fenêtre sort en portail, rien ne bouge d'office. */}
+      {annonces && campaignId && (
+        <FenetreDeplacement annonces={annonces.liste} campaignId={campaignId} combatId={annonces.combatId} entiteId={annonces.entiteId} chargerJetons={annonces.chargerJetons} onFermer={() => setAnnonces(null)} />
+      )}
     </div>
   );
 }
