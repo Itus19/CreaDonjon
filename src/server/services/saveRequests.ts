@@ -189,7 +189,7 @@ export async function answerSaveRequest(
   } else if (params.input.mode === "roll") {
     // V3.1-191 : une règle de la lanceuse impose le désavantage (Embuscade magique), figé dans la demande.
     // V4-106 (E6) : et l'avantage de ses règles contre cette source (Résistance à la magie) ; les deux s'annulent.
-    const roll = resolveCheckRoll({ modifier: bonus, advantage: combinerTous(effect.data.roll_mode === "disadvantage" ? "disadvantage" : "normal", situation.avantage), bonusDice: dice }, serverRng);
+    const roll = resolveCheckRoll({ modifier: bonus, advantage: combinerTous(effect.data.roll_mode ?? "normal", situation.avantage), bonusDice: dice }, serverRng);
     natural = roll.trace[0]?.value ?? null;
     total = roll.total;
     expression = roll.expression;

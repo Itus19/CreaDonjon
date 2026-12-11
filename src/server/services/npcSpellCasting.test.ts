@@ -50,7 +50,7 @@ describe("sortsJouables — V3.2-161", () => {
     expect(sortsJouables(mage, mecaniques, { "spell:fireball": 1 }, () => ({ ennemis: 3, allies: 0 }))).toEqual([
       { key: "light", usages: null, utilises: 0, moyenne: 0, impose: false },
       { key: "fireball", usages: 2, utilises: 1, moyenne: 31.5, impose: false, touches: 3 },
-      { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true },
+      { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true, etats: [] },
     ]);
   });
 });

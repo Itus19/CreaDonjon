@@ -1603,7 +1603,7 @@
       "gaps": [
         {
           "text": "effectue un jet de dégâts, ou bien réussit un test de caractéristique",
-          "missing": "Joué sur l'attaque réussie partout, sur les dégâts à la table et au tour des PNJ en solo, et quand un PNJ se dégage de la lutte du personnage en solo (V4-150). Les tests d'un monstre à la table n'ouvrent pas encore la fenêtre du barde (V4-154).",
+          "missing": "Joué sur l'attaque réussie partout, sur les dégâts à la table et au tour des PNJ en solo, et quand un PNJ se dégage de la lutte du personnage en solo (V4-150). Les tests d'un monstre à la table n'ouvrent pas encore la fenêtre du barde (V4-156).",
           "brick": "timing"
         }
       ]
@@ -1687,15 +1687,6 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si vous ou une créature dans un rayon de 9 m ratez un jet de sauvegarde",
-          "missing": "Joué à la table sur la sauvegarde demandée du barde ou d'un allié (V4-153), et en solo quand une capacité d'un PNJ l'impose. En solo, la sauvegarde qu'impose la touche d'un PNJ, et à la table celle d'une capacité de monstre, n'ouvrent pas encore de fenêtre (V4-154).",
-          "brick": "timing"
-        }
-      ]
     }
   },
   "lore-peerless-skill": {

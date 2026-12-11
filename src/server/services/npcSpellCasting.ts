@@ -156,6 +156,8 @@ export function sortsJouables(
         utilises: utilises[cleDUsage(s)] ?? 0,
         moyenne: formule ? moyenneFormule(formule) : 0,
         impose: m.impose,
+        // V4-154 : les états qu'il impose ; `sortDuTour` le fait passer d'abord tant que la cible ne les porte pas.
+        ...(m.impose ? { etats: spellSummary(m.effets).conditions } : {}),
         ...(touches !== 1 ? { touches } : {}),
         ...(allies > 0 ? { allies } : {}),
       },
@@ -178,6 +180,13 @@ export interface SortLance {
   niveau: number;
   /** V4-127 : les cibles qui ont raté leur sauvegarde (ou que l'attaque a touchées) : les états du sort les visent. */
   ratees: string[];
+  /** V4-154 : la sauvegarde de chaque cible (d20 gardé, total), pour la fenêtre de réaction du personnage. */
+  jets?: Record<string, { roll: number; total: number; automatic?: true }>;
+  /**
+   * V4-154 (table) : les dégâts qu'une cible `demandee` subirait en ratant, figés pour sa demande de sauvegarde
+   * (ADR 0044) ; ni dans `degats`, ni dans `ratees` : sa réponse les tranche.
+   */
+  figes?: Record<string, number>;
 }
 
 export interface CibleDeSort {
@@ -189,6 +198,11 @@ export interface CibleDeSort {
   selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
   /** V4-125 : Esquive totale, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
   derobade?: { conditions: readonly string[] };
+  /**
+   * V4-154 (table) : la personne qui joue ce PJ fait elle-même sa sauvegarde (une demande, ADR 0044), où sa réaction
+   * et celles des autres PJ s'offrent (Contre-charme). L'exécuteur la joue ratée, sans dé, pour figer ses dégâts.
+   */
+  demandee?: true;
 }
 
 /**
@@ -225,13 +239,13 @@ export function resoudreSortDePnj(p: {
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };
   for (const c of visees) {
-    const issue = sauvegarde ? (c.selonEtats?.(sauvegarde.caracteristique) ?? null) : null;
+    const issue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
     actors[c.id] = {
       conditions: c.derobade?.conditions ?? [],
       features: [],
       numbers: { ...(c.ac !== null ? { ac: c.ac } : {}), ...(sauvegarde ? { [`save.${sauvegarde.caracteristique}`]: c.bonusSauvegarde(sauvegarde.caracteristique) } : {}) },
       ...(sauvegarde && issue ? { saveOutcomes: { [sauvegarde.caracteristique]: issue } } : {}),
-      ...(c.derobade ? { evasion: true } : {}),
+      ...(c.derobade && !c.demandee ? { evasion: true } : {}),
     };
   }
   const joue = charge
@@ -270,17 +284,29 @@ export function resoudreSortDePnj(p: {
     return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau, ratees: [premiere.id] };
   }
   const dd = p.incantation.dd!;
+  const figes: Record<string, number> = {};
+  for (const c of p.cibles.filter((x) => x.demandee)) {
+    figes[c.id] = degats.get(c.id) ?? 0;
+    degats.delete(c.id);
+  }
   const ratees: string[] = [];
+  const jets: Record<string, { roll: number; total: number; automatic?: true }> = {};
   const issue = (c: CibleDeSort) => {
+    if (c.demandee) return "demandée";
     const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === c.id);
     const reussi = jet?.passed ?? false;
     if (!reussi) ratees.push(c.id);
+    if (jet) jets[c.id] = { roll: jet.roll, total: jet.total, ...(jet.automatic ? { automatic: true as const } : {}) };
     const subis = degats.get(c.id) ?? 0;
     return `${jet?.automatic ? "ratée d'office (ses états)" : `${reussi ? "réussie" : "ratée"} (${jet?.total ?? 0}, dé : ${jet?.roll ?? 0})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
   const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
-  if (p.cibles.length === 1) return { faits: [`${entete} — ${issue(premiere)}.`], degats, niveau, ratees };
-  return { faits: [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)], degats, niveau, ratees };
+  if (p.cibles.length === 1) {
+    const fait = `${entete} — ${issue(premiere)}.`;
+    return { faits: [fait], degats, niveau, ratees, jets, figes };
+  }
+  const faits = [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)];
+  return { faits, degats, niveau, ratees, jets, figes };
 }
 
 /**
@@ -310,3 +336,4 @@ export async function sortAReconnaitreChez(
   const choisi = sortAReconnaitre({ known, niveaux });
   return choisi ? { ...choisi, nom: mecaniques.get(choisi.key)?.nom ?? choisi.key } : null;
 }
+

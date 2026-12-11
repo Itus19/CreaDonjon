@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rng } from "../dice/rng";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj } from "./actionsDeSauvegarde";
-import { effetDAttaque, npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
+import { desEnregistres, desRejoues, effetDAttaque, npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
 
 /**
  * V4-104 — les actions d'une créature du SRD 5.2.1, lues dans leur texte et
@@ -48,7 +48,16 @@ describe("V4-104 — ce que la touche d'un PNJ fait en plus des dégâts", () =>
     expect(effetDAttaque(morsure)).toMatchObject({ action: "attack", reach: "melee", on_hit: [{ action: "deal_damage" }, { action: "saving_throw", ability: "con" }] });
     // d20 = 15 (touché), 1d4 = 2, sauvegarde d20 = 8 (+3 = 11 < 12 : ratée).
     const r = resoudreAttaquePnj(morsure, 14, faces(15, 2, 8), { con: 3 });
-    expect(r).toMatchObject({ touche: true, degats: 4, etats: ["poisoned"], sauvegardes: [{ ability: "con", dc: 12, total: 11, passed: false }] });
+    expect(r).toMatchObject({ touche: true, degats: 4, etats: ["poisoned"], sauvegardes: [{ ability: "con", dc: 12, total: 11, passed: false, roll: 8 }] });
+  });
+
+  it("V4-154 : les mêmes dés rejoués, la sauvegarde forcée, donnent l'issue réussie sans rien relancer", () => {
+    const morsure = npcAttackFromAction(MORSURE_DU_CHIEN)!;
+    const garde = desEnregistres(faces(15, 2, 8));
+    const rate = resoudreAttaquePnj(morsure, 14, garde.rng, { con: 3 });
+    expect(rate.etats).toEqual(["poisoned"]);
+    const reussi = resoudreAttaquePnj(morsure, 14, desRejoues(garde.tirages, faces()), { con: 103 });
+    expect(reussi).toMatchObject({ touche: true, degats: 4, etats: [], sauvegardes: [{ passed: true, roll: 8 }] });
   });
 
   it("raté : ni dégâts, ni état, ni sauvegarde", () => {

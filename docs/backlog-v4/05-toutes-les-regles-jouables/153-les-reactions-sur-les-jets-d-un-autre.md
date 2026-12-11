@@ -12,7 +12,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Critères d'acceptation**
 - [x] En solo, un barde qui rate la sauvegarde qu'une capacité d'un PNJ lui impose (un regard qui effraie) peut la relancer avec l'Avantage (Contre-charme), et l'état n'est posé que si la relance échoue. (Les sorts de PNJ qui imposent un état ne sont pas encore lancés en solo : `sortDuTour` les écarte.)
 - [x] À la table, le Contre-charme du barde est proposé sur la sauvegarde ratée d'un allié à 9 m contre Charme-personne (esquisse A choisie par l'auteur le 11 décembre : chacun son bandeau).
-- [ ] À la table, les Mots cinglants sont proposés sur le test réussi d'un monstre à 18 m → **V4-154** (le moteur ne lance aujourd'hui aucun test de monstre à la table).
+- [ ] À la table, les Mots cinglants sont proposés sur le test réussi d'un monstre à 18 m → **V4-156** (sorti de V4-154) (le moteur ne lance aujourd'hui aucun test de monstre à la table).
 - [x] Tests d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-150, V4-120.
@@ -29,5 +29,5 @@ Sur la branche de V4-145 (PR 331), à la demande de l'auteur (« Compléter d'ab
 
 ## Limites
 
-- **V4-154** : en solo, les sauvegardes qu'impose la touche d'une attaque de PNJ (`resoudreAttaquePnj`) et les sorts de PNJ qui imposent un état (que `sortDuTour` n'offre pas encore) ; à la table, un test de monstre lancé par le moteur (Mots cinglants), et les capacités à sauvegarde d'un monstre sur un PJ (`monstresALaTable.ts`, jouées sans fenêtre).
+- **V4-154** (fait) : en solo, les sauvegardes qu'impose la touche d'une attaque de PNJ (`resoudreAttaquePnj`) et les sorts de PNJ qui imposent un état (que `sortDuTour` n'offre pas encore) ; à la table, un test de monstre lancé par le moteur (Mots cinglants), et les capacités à sauvegarde d'un monstre sur un PJ (`monstresALaTable.ts`, jouées sans fenêtre). Le test d'un monstre à la table est parti dans **V4-156**.
 - Un PJ dont la sauvegarde est saisie par le MJ (et non par sa joueuse) n'ouvre pas de fenêtre, comme avant.

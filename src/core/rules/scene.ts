@@ -249,6 +249,24 @@ export interface SceneState {
      * (nom, caractéristique, DD, état d'un échec, moitié sur réussite, type des dégâts), les dégâts déjà
      * lancés, et l'Esquive totale du personnage avec ses états. Le reste de la zone est déjà appliqué.
      */
+    /**
+     * V4-154 : la touche a imposé une sauvegarde que le personnage a ratée ; la fenêtre attend sa réaction.
+     * `degats` et `etats` du coup sont ceux de l'échec ; ici, ceux d'une réussite (mêmes dés, rejoués).
+     */
+    /**
+     * V4-154 : le sort d'un PNJ impose un état ; le personnage a raté sa sauvegarde et la fenêtre attend sa réaction.
+     * `degats` : ceux d'un échec ; ici ceux d'une réussite, et de quoi tenir l'état s'il rate encore.
+     */
+    sortDuPnj?: {
+      sortKey: string;
+      nom: string;
+      etats: string[];
+      concentration: boolean;
+      repete: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number } | null;
+      lanceurId: string;
+      degatsSiReussi: number;
+    };
+    sauvegardeDuCoup?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; total: number; degats: number; etats: string[] };
     sauvegardeDuPj?: {
       nom: string;
       ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -290,7 +308,16 @@ export interface SceneState {
       kind: "contresort" | "represailles";
       regle: string;
       label: string;
-      sort?: { nom: string; cle: string; degats: Record<string, number>; faits: string[]; usage: boolean; concentration?: string };
+      sort?: {
+        nom: string;
+        cle: string;
+        degats: Record<string, number>;
+        faits: string[];
+        usage: boolean;
+        concentration?: string;
+        /** V4-154 : l'état qu'il impose à ceux qui ont raté, posé (et tenu) s'il part. */
+        etats?: { ratees: string[]; etats: string[]; concentration: boolean; repete: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number } | null };
+      };
     };
   };
   /**
@@ -482,6 +509,26 @@ export const zSceneState = z.object({
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
       degagement: z.literal(true).optional(),
+      sortDuPnj: z
+        .object({
+          sortKey: z.string().min(1).max(120),
+          nom: z.string().min(1).max(120),
+          etats: z.array(z.string().min(1).max(40)).max(8),
+          concentration: z.boolean(),
+          repete: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(0).max(40) }).nullable(),
+          lanceurId: z.string().min(1),
+          degatsSiReussi: z.number().int().min(0),
+        })
+        .optional(),
+      sauvegardeDuCoup: z
+        .object({
+          ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+          dc: z.number().int().min(0).max(40),
+          total: z.number().int(),
+          degats: z.number().int().min(0),
+          etats: z.array(z.string().min(1).max(40)).max(8),
+        })
+        .optional(),
       sauvegardeDuPj: z
         .object({
           nom: z.string().min(1).max(120),
@@ -514,6 +561,14 @@ export const zSceneState = z.object({
               faits: z.array(z.string().max(800)).max(16),
               usage: z.boolean(),
               concentration: z.string().max(120).optional(),
+              etats: z
+                .object({
+                  ratees: z.array(z.string().max(80)).max(20),
+                  etats: z.array(z.string().max(40)).max(15),
+                  concentration: z.boolean(),
+                  repete: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(0).max(40) }).nullable(),
+                })
+                .optional(),
             })
             .optional(),
         })

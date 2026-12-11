@@ -19,8 +19,11 @@ const zSaveOutcome = z.object({
 export const zSaveRequestEffect = z.object({
   on_fail: zSaveOutcome,
   on_success: zSaveOutcome,
-  /** V3.1-191 : la sauvegarde se fait avec le désavantage (Embuscade magique) ; absent : normale. */
-  roll_mode: z.literal("disadvantage").optional(),
+  /**
+   * V3.1-191 : la sauvegarde se fait avec le désavantage (Embuscade magique) ; absent : normale.
+   * V4-154 : ou avec l'avantage (le PJ qui Esquive, contre la capacité d'un monstre).
+   */
+  roll_mode: z.enum(["disadvantage", "advantage"]).optional(),
   /**
    * V4-106 (E6) : d'où vient la sauvegarde — un sort, un autre effet magique,
    * les états que son échec impose. Lue à la réponse avec la fiche de la cible

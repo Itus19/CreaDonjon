@@ -1,6 +1,6 @@
 import "server-only";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
-import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -9,7 +9,7 @@ import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
@@ -23,7 +23,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { areaTargetsInScene, cleDUsage, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -60,7 +60,7 @@ import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
-import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -69,7 +69,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
-import { estNeutralise } from "@/src/core/rules/roublard";
+import { degatsAvecDerobade, estNeutralise } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
@@ -158,8 +158,18 @@ export async function jouerTourDesPnj(
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return [];
-  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  const [combat, lignesLues] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
   if (!combat || combat.status !== "running") return [];
+  let lignes = lignesLues;
+  // V4-154 : la fin du tour du personnage, juste avant ceux des PNJ : ses sauvegardes refaites (un sort de PNJ qui
+  // l'immobilise ou l'effraie). Seulement s'il porte un état ; relu si une réussite l'en a libéré.
+  const finDuTourDuPj: string[] = [];
+  const ligneDuPj = lignes.find((l) => l.entity_id === params.pcEntityId);
+  if (!params.reprise && !params.avantLePjSeulement && ligneDuPj && (ligneDuPj.hp_current ?? 0) > 0 && Array.isArray(ligneDuPj.conditions) && ligneDuPj.conditions.length > 0) {
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
+    for (const j of jets) finDuTourDuPj.push(j.passed ? `${ligneDuPj.label} se libère de ${j.label} (sauvegarde réussie).` : `${ligneDuPj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    if (jets.some((j) => j.passed)) lignes = await listCombatParticipants(supabase, combat.id);
+  }
 
   // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
   const enAttente = params.reprise && scene.npcEnPause?.combatId === combat.id && scene.npcEnPause.pnjParticipantId === params.reprise.pnjParticipantId ? scene.npcEnPause : null;
@@ -262,7 +272,7 @@ export async function jouerTourDesPnj(
 
   const pv = new Map(lignes.map((p) => [p.id, p.hp_current ?? 0]));
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
-  const faits: string[] = [];
+  const faits: string[] = [...finDuTourDuPj];
   const effets: ResolvedEffect[] = [];
   // V4-130 : le tour du personnage s'achève ; sa Rage, que rien n'a prolongée pendant ce tour, retombe.
   // Pas à la reprise (son tour est déjà fini), ni quand les PNJ jouent avant lui.
@@ -854,11 +864,17 @@ export async function jouerTourDesPnj(
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
-      const jet = resoudreAttaquePnj(dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque, ca, serverRng, sauvegardes, marques.advantage, {
+      const attaqueJouee = dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque;
+      const optionsDuJet = {
         attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
-      });
+      };
+      // V4-154 : les dés gardés, pour refaire l'issue d'une sauvegarde changée par une réaction sans rien relancer.
+      const des = desEnregistres(serverRng);
+      const jet = resoudreAttaquePnj(attaqueJouee, ca, des.rng, sauvegardes, marques.advantage, optionsDuJet);
+      const siSauvegardeReussie = (ability: Ability) =>
+        resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, marques.advantage, optionsDuJet);
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
       const suites = [
@@ -906,6 +922,50 @@ export async function jouerTourDesPnj(
         }
       }
       const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
+      // V4-154 : la sauvegarde que la touche impose au personnage, ratée : une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
+      const rateeParLePj = cible.id === pj.id && jet.touche && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj ? jet.sauvegardes.find((x) => !x.passed && !x.automatic) : undefined;
+      if (rateeParLePj && ficheDuPj) {
+        const carac = ABILITY_LABELS[rateeParLePj.ability as Ability] ?? rateeParLePj.ability;
+        const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          locale: params.locale ?? "fr",
+          pc: ficheDuPj,
+          pnjParticipantId: pnj.id,
+          label: `${attaque.name} de ${pnj.label} : sauvegarde de ${carac} de ${cible.label}, ${rateeParLePj.total} contre DD ${rateeParLePj.dc}`,
+          natural: rateeParLePj.roll ?? 0,
+          total: rateeParLePj.total,
+          dc: rateeParLePj.dc,
+          conditions: jet.etats,
+        });
+        const reussie = siSauvegardeReussie(rateeParLePj.ability as Ability);
+        if (fenetre.kind === "window") {
+          const suite = attaques.slice(i + 1).map((a) => a.name);
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: jet.naturel,
+            total: jet.total,
+            degats: jet.degats,
+            critique: jet.critique,
+            ca: ca ?? 0,
+            phrase: `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}`,
+            types,
+            ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
+            sauvegardeDuCoup: { ability: rateeParLePj.ability as Ability, dc: rateeParLePj.dc, total: rateeParLePj.total, degats: reussie.degats, etats: reussie.etats },
+            ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
+          };
+          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}, ${jet.degats} dégâts ; ${cible.label} rate sa sauvegarde de ${carac} (${rateeParLePj.total} contre DD ${rateeParLePj.dc})… ${cible.label} peut réagir.`);
+          return true;
+        }
+        if (fenetre.names && fenetre.reussi) {
+          faits.push(`${cible.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}.`);
+          jet.degats = reussie.degats;
+          jet.etats = reussie.etats;
+          jet.sauvegardes = reussie.sauvegardes;
+        }
+      }
       // V4-150 : le personnage touché peut réagir aux dégâts (Mots cinglants, Esquive instinctive) ; le tour attend.
       let degats = jet.degats;
       let reactionAuxDegats = "";
@@ -1078,6 +1138,24 @@ export async function jouerTourDesPnj(
     present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, "eloigner") } : p));
     return `Poussée : ${cible.label} est repoussé de ${metresFr(metres)}.`;
   };
+  /** V4-154 : l'effet qui tient l'état d'un sort de PNJ sur une ligne (le personnage le porte par son entité, ADR 0073). */
+  const tenirLEtatDuSort = async (
+    ligne: CombatParticipantRow,
+    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string },
+  ) => {
+    const parEntite = ligne.id === pj.id && pj.entity_id !== null;
+    const effet = effetDEtatsDuSort({ ...t, porteur: parEntite ? pj.entity_id! : `participant:${ligne.id}`, round: combat.round });
+    const row = effectToRow(effet, t.sortKey);
+    await insertFeatureEffect(supabase, {
+      campaignId: params.campaignId,
+      bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: ligne.id },
+      label: row.label,
+      sourceKey: row.source_key,
+      modifiers: row.modifiers as unknown as Json,
+      duration: row.duration as unknown as Json,
+      payload: row.payload as unknown as Json,
+    });
+  };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
     if (degats > 0) {
@@ -1131,6 +1209,14 @@ export async function jouerTourDesPnj(
             usagesApres.set(pnj.id, { ...utilises, [`spell:${sortEnAttente.cle}`]: (utilises[`spell:${sortEnAttente.cle}`] ?? 0) + 1 });
           }
           if (sortEnAttente.concentration) concentrationsApres.set(pnj.id, { label: sortEnAttente.concentration });
+          // V4-154 : l'état du sort qui part, sur ceux qui ont raté (sans nouvelle fenêtre : la réaction du personnage est prise).
+          const tenu = sortEnAttente.etats;
+          for (const id of tenu?.ratees ?? []) {
+            const ligne = lignes.find((l) => l.id === id);
+            if (!tenu || !ligne || (pv.get(id) ?? 0) <= 0) continue;
+            await toucher(ligne, 0, tenu.etats);
+            if (tenu.concentration || tenu.repete) await tenirLEtatDuSort(ligne, { sortKey: sortEnAttente.cle, nom: sortEnAttente.nom, etats: tenu.etats, concentration: tenu.concentration, repete: tenu.repete, lanceurId: pnj.id });
+          }
           continue;
         }
         if ((pv.get(pnj.id) ?? 0) <= 0 || !auCombat(pnj)) continue;
@@ -1211,6 +1297,35 @@ export async function jouerTourDesPnj(
         const quoi = `${refaite.degats > 0 ? ` : ${refaite.degats} dégâts${enAttente.types ? ` ${enAttente.types}` : ""}` : ""}${refaite.etats.length > 0 ? `${refaite.degats > 0 ? " et" : " :"} ${refaite.etats.map(etatFr).join(", ")}` : ""}`;
         faits.push(reussi ? `${pj.label} réussit finalement sa sauvegarde de ${ABILITY_LABELS[sv.ability]} contre ${sv.nom}${quoi}.` : `${enAttente.phrase}, même après sa réaction${quoi}.`);
         await toucher(pj, refaite.degats, refaite.etats);
+        continue;
+      }
+      // V4-154 : la sauvegarde que le sort imposait au personnage est tranchée par sa réaction.
+      if (enAttente.sortDuPnj) {
+        const sp = enAttente.sortDuPnj;
+        const reussi = params.reprise!.reussi ?? false;
+        const subis = reussi ? sp.degatsSiReussi : enAttente.degats;
+        faits.push(
+          reussi
+            ? `${pj.label} réussit finalement sa sauvegarde contre ${sp.nom}${subis > 0 ? ` : ${subis} dégâts${enAttente.types ? ` ${enAttente.types}` : ""}` : ""}.`
+            : `${enAttente.phrase}, même après sa réaction${subis > 0 ? ` : ${subis} dégâts${enAttente.types ? ` ${enAttente.types}` : ""} et` : " :"} ${sp.etats.map(etatFr).join(", ")}.`
+        );
+        await toucher(pj, subis, reussi ? [] : sp.etats);
+        if (!reussi && (sp.concentration || sp.repete)) await tenirLEtatDuSort(pj, { ...sp, repete: sp.repete ?? null });
+        continue;
+      }
+      // V4-154 : la sauvegarde que la touche imposait est tranchée par la réaction ; réussie, ses dégâts et états d'une réussite.
+      if (enAttente.sauvegardeDuCoup) {
+        const sc = enAttente.sauvegardeDuCoup;
+        const reussi = params.reprise!.reussi ?? false;
+        const degatsCoup = reussi ? sc.degats : enAttente.degats;
+        const etatsCoup = reussi ? sc.etats : (enAttente.etats ?? []);
+        faits.push(
+          `${enAttente.phrase}. Dégâts : ${degatsCoup}${enAttente.types ? ` ${enAttente.types}` : ""}.` +
+            ` ${pj.label} ${reussi ? "réussit finalement" : "rate, même après sa réaction,"} sa sauvegarde de ${ABILITY_LABELS[sc.ability]}${etatsCoup.length > 0 ? ` : ${etatsCoup.map(etatFr).join(", ")}` : ""}.`
+        );
+        await toucher(pj, degatsCoup, etatsCoup);
+        const restantesCoup = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
+        if (restantesCoup.length > 0 && (await frapper(pnj, pj, restantesCoup, "", enAttente.abri ?? 0))) break;
         continue;
       }
       const touche = enAttente.surLesDegats ? true : params.reprise!.touche;
@@ -1591,6 +1706,8 @@ export async function jouerTourDesPnj(
         }),
         moyenneArme: action.kind === "attack" ? moyenneDegats(action.attack) : null,
         ...(esprit ? { but: esprit.but } : {}),
+        // V4-154 : un sort qui impose un état que sa cible ne porte pas passe d'abord.
+        etatsDeLaCible: etatsActuels(visee),
       });
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
@@ -1671,6 +1788,14 @@ export async function jouerTourDesPnj(
                 faits: lance.faits,
                 usage: sort.usages !== null,
                 ...(mecanique.concentration ? { concentration: mecanique.nom } : {}),
+                // V4-154 : s'il n'est pas contré, l'état qu'il impose à ceux qui ont raté.
+                ...(() => {
+                  const r = spellSummary(mecanique.effets);
+                  const etats = mecanique.impose ? r.conditions : [];
+                  if (etats.length === 0 || lance.ratees.length === 0) return {};
+                  const repete = r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+                  return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
+                })(),
               },
             },
           };
@@ -1718,6 +1843,63 @@ export async function jouerTourDesPnj(
           }
         }
         if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
+        // V4-154 : l'état que le sort impose à ceux qui ont raté (tenu par sa concentration, ou refait à la fin de leurs tours).
+        // Le personnage qui a raté peut d'abord réagir à sa sauvegarde (Contre-charme, Indomptable) ; le tour attend.
+        const resumeDuSort = spellSummary(mecanique.effets);
+        const etatsDuSort = mecanique.impose ? resumeDuSort.conditions : [];
+        const repete = resumeDuSort.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+        const tenuDuSort = { sortKey: sort.key, nom: mecanique.nom, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, lanceurId: pnj.id };
+        let pauseSurLeSort = false;
+        for (const id of etatsDuSort.length > 0 ? lance.ratees : []) {
+          const ligne = lignes.find((l) => l.id === id);
+          if (!ligne || (pv.get(id) ?? 0) <= 0) continue;
+          const jetDuPj = id === pj.id && mecanique.sauvegarde && incantation.dd !== null ? lance.jets?.[id] : undefined;
+          if (jetDuPj && !jetDuPj.automatic && ficheDuPj) {
+            const carac = ABILITY_LABELS[mecanique.sauvegarde!.caracteristique];
+            const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              locale: params.locale ?? "fr",
+              pc: ficheDuPj,
+              pnjParticipantId: pnj.id,
+              label: `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Un sort"} de ${pnj.label} : sauvegarde de ${carac} de ${pj.label}, ${jetDuPj.total} contre DD ${incantation.dd}`,
+              natural: jetDuPj.roll,
+              total: jetDuPj.total,
+              dc: incantation.dd!,
+              conditions: etatsDuSort,
+            });
+            const degatsSiRate = lance.degats.get(pj.id) ?? 0;
+            const derobe = ficheDuPj.sheet.evasion === true;
+            const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", dex: mecanique.sauvegarde!.caracteristique === "dex", evasion: derobe, conditions: etatsActuels(pj) });
+            if (fenetre.kind === "window") {
+              lance.degats.delete(pj.id);
+              pause = {
+                combatId: combat.id,
+                pnjParticipantId: pnj.id,
+                ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                naturel: jetDuPj.roll,
+                total: jetDuPj.total,
+                degats: degatsSiRate,
+                critique: false,
+                ca: 0,
+                phrase: `${pj.label} rate sa sauvegarde de ${carac} (${jetDuPj.total} contre DD ${incantation.dd})`,
+                types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
+                sortDuPnj: { ...tenuDuSort, degatsSiReussi },
+              };
+              faits.push(`${pj.label} peut réagir à sa sauvegarde ratée.`);
+              pauseSurLeSort = true;
+              continue;
+            }
+            if (fenetre.names && fenetre.reussi) {
+              faits.push(`${pj.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}.`);
+              if (degatsSiReussi > 0) lance.degats.set(pj.id, degatsSiReussi);
+              else lance.degats.delete(pj.id);
+              continue;
+            }
+          }
+          await toucher(ligne, 0, etatsDuSort);
+          if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
+        }
         if (prises.epargnes.length > 0) {
           const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
           faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
@@ -1731,6 +1913,7 @@ export async function jouerTourDesPnj(
           effets.push(await coupPorte(id, montant));
           if (id === pj.id) coupsSurPj.push(montant);
         }
+        if (pauseSurLeSort) break;
         // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
         if (await surveiller("sort", pnj)) break;
         continue;

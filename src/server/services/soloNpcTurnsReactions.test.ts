@@ -97,6 +97,9 @@ vi.mock("@/src/server/services/characterActions", () => ({
     sheet: {
       size: { value: "medium", sources: [] },
       proficiencyBonus: 2,
+      modifiers: [],
+      situationalModifiers: [],
+      features: [],
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
@@ -249,5 +252,72 @@ describe("V4-153 — réagir à la sauvegarde qu'une capacité d'un PNJ impose",
     expect(faits.join(" ")).toContain("Ysolde réussit sa sauvegarde de Sagesse après Contre-charme.");
     expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "frightened")).toBe(false);
     expect(pauseEcrite).toBeUndefined();
+  });
+});
+
+describe("V4-154 — réagir à la sauvegarde qu'impose la touche d'un PNJ", () => {
+  const morsure = { name: "Morsure", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 4 (1d4 + 2) Piercing damage. Constitution Saving Throw: DC 12. Failure: The target has the Poisoned condition." };
+
+  it("la touche, puis la sauvegarde ratée : la fenêtre s'ouvre avec l'état en jeu ; rien n'est appliqué, la pause garde l'issue d'une réussite", async () => {
+    fenetreSauvegarde = "window";
+    actionsDuGarde = [morsure];
+    lignes = [pj(), garde()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(appels).toEqual([{ total: 10, conditions: ["poisoned"] }]);
+    expect(faits.join(" ")).toContain("Ysolde rate sa sauvegarde de Constitution (10 contre DD 12)… Ysolde peut réagir.");
+    expect(effetsAppliques.filter((e) => e.who === "participant:p-pj")).toEqual([]);
+    expect(pauseEcrite).toMatchObject({ pnjParticipantId: "p-garde", etats: ["poisoned"], sauvegardeDuCoup: { ability: "con", dc: 12, etats: [] } });
+  });
+
+  it("la reprise : réussie, les dégâts sans l'état ; ratée, l'état est posé", async () => {
+    actionsDuGarde = [morsure];
+    lignes = [pj(), garde()];
+    const pause = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 10, total: 14, degats: 4, critique: false, ca: 13, phrase: "le garde attaque Ysolde avec Morsure : 14 (dé : 10) contre CA 13 — touché", types: "perforant",
+      etats: ["poisoned"], sauvegardeDuCoup: { ability: "con", dc: 12, total: 10, degats: 4, etats: [] },
+    };
+    pauseEnBase = pause;
+    let faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: true } });
+    expect(faits.join(" ")).toContain("Ysolde réussit finalement sa sauvegarde de Constitution.");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "participant:p-pj", amount: 4 }));
+    expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "poisoned")).toBe(false);
+    pauseEnBase = pause;
+    faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: false } });
+    expect(faits.join(" ")).toContain("même après sa réaction");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "poisoned" }));
+  });
+});
+
+describe("V4-154 — réagir à la sauvegarde qu'impose un sort de PNJ", () => {
+  it("la reprise : réussie, aucun état ni effet ; ratée, l'état est posé et tenu par la concentration du lanceur", async () => {
+    lignes = [pj(), garde()];
+    const pause = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 10, total: 10, degats: 0, critique: false, ca: 0, phrase: "Ysolde rate sa sauvegarde de Sagesse (10 contre DD 13)", types: "",
+      sortDuPnj: { sortKey: "hold-person", nom: "Immobilisation de personne", etats: ["paralyzed"], concentration: true, repete: { ability: "wis", dc: 13 }, lanceurId: "p-garde", degatsSiReussi: 0 },
+    };
+    pauseEnBase = pause;
+    let faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: true } });
+    expect(faits.join(" ")).toContain("Ysolde réussit finalement sa sauvegarde contre Immobilisation de personne.");
+    expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "paralyzed")).toBe(false);
+    expect(effetsPoses).toEqual([]);
+    pauseEnBase = pause;
+    faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: false } });
+    expect(faits.join(" ")).toContain("même après sa réaction");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "paralyzed" }));
+    expect(effetsPoses).toHaveLength(1);
+    expect(effetsPoses[0].bearer).toEqual({ entityId: "pj" });
+  });
+  it("un Contresort raté : le sort part, son état est posé sur ceux qui ont raté et tenu par la concentration", async () => {
+    lignes = [pj(), garde()];
+    pauseEnBase = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "",
+      reactionPj: {
+        kind: "contresort", regle: "counterspell", label: "Contresort",
+        sort: { nom: "Immobilisation de personne", cle: "hold-person", degats: {}, faits: ["le garde lance Immobilisation de personne sur Ysolde."], usage: true, concentration: "Immobilisation de personne", etats: { ratees: ["p-pj"], etats: ["paralyzed"], concentration: true, repete: { ability: "wis", dc: 13 } } },
+      },
+    };
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reaction: { reagi: true, annule: false, faits: ["Le Contresort échoue."] } } });
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "paralyzed" }));
+    expect(effetsPoses).toHaveLength(1);
   });
 });

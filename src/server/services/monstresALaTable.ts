@@ -15,7 +15,7 @@ import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avanta
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
-import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
@@ -33,12 +33,17 @@ import { chargerSortsDesPnj, resoudreSortDePnj, type CibleDeSort } from "@/src/s
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes } from "@/src/server/services/opportunitesTable";
 import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effectToRow } from "@/src/core/rules/durableEffects";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { serverRng } from "@/src/server/services/rng";
+import { randomUUID } from "node:crypto";
+import { etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { damageAfterSave } from "@/src/core/rules/targeting";
+import { insertSaveRequest } from "@/src/server/repos/saveRequests";
+import { reactionsDesAllies } from "@/src/server/services/rollWindows";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 
 type TypedClient = SupabaseClient<Database>;
@@ -171,8 +176,65 @@ async function jouer(
   if (!fiche) return { ok: false, reason: "action_inconnue" };
   const campagne = await getCampaignById(supabase, p.campaignId);
   if (!campagne) return { ok: false, reason: "not_found" };
-  const pcs = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const persos = await listCampaignCharacters(supabase, p.campaignId);
+  const pcs = new Set(persos.filter((c) => c.is_pc).map((c) => c.entity_id));
   const estPj = (l: CombatParticipantRow) => l.entity_id !== null && pcs.has(l.entity_id);
+  /** V4-154 : la personne qui joue ce PJ ; `null` (le MJ le joue) : le serveur lance sa sauvegarde, comme avant. */
+  const joueuseDe = (l: CombatParticipantRow): string | null => (l.entity_id ? (persos.find((c) => c.is_pc && c.entity_id === l.entity_id)?.user_id ?? null) : null);
+  /**
+   * V4-154 — la sauvegarde qu'un monstre impose à un PJ joué par une personne : une demande (ADR 0044), dégâts
+   * figés, comme le jet ciblé du MJ (V4-153) et le sort de zone (V4-144). Sa réaction et, si l'échec impose un
+   * état, celles des autres PJ (Contre-charme, que le MJ seul peut lire) s'offrent à sa réponse.
+   */
+  const demandees: string[] = [];
+  const demanderAuPj = async (c: CombatParticipantRow, d: { label: string; ability: Ability; dc: number; effect: SaveRequestEffect }): Promise<void> => {
+    let effect = d.effect;
+    const etatsEnJeu = etatsEnJeuDeLaDemande(effect);
+    if (p.callerIsGm && c.entity_id && etatsEnJeu.length > 0) {
+      const allies = await reactionsDesAllies(supabase, {
+        campaignId: p.campaignId,
+        combat: p.combat,
+        participants: p.lignes,
+        pcs: persos.filter((x) => x.is_pc).map((x) => ({ entity_id: x.entity_id, user_id: x.user_id })),
+        targetEntityId: c.entity_id,
+        dc: d.dc,
+        conditions: etatsEnJeu,
+        locale: p.locale,
+      });
+      if (allies.length > 0) effect = { ...effect, allies };
+    }
+    if (p.callerIsGm) {
+      await insertSaveRequest(supabase, {
+        campaignId: p.campaignId,
+        combatId: p.combat.id,
+        originRollId: null,
+        targetKind: "participant",
+        targetId: c.id,
+        targetEntityId: c.entity_id,
+        targetUserId: joueuseDe(c),
+        label: d.label,
+        ability: d.ability,
+        dc: d.dc,
+        effect: effect as unknown as Json,
+      });
+    } else {
+      // Le sort part après la réponse d'une joueuse au Contresort : la demande passe par un changement signé (ADR 0099).
+      await applySignedEngineChange(supabase, {
+        campaignId: p.campaignId,
+        changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: p.combat.id, target_id: c.id, label: d.label, ability: d.ability, dc: d.dc, effect: effect as unknown as Record<string, unknown>, origin_roll_id: null } }],
+      });
+    }
+    demandees.push(c.label);
+  };
+  /** Un PJ joué par une personne, que ses états ne font pas rater d'office : sa sauvegarde lui est demandée. */
+  const aDemander = (c: CombatParticipantRow, a: Ability): boolean =>
+    estPj(c) && joueuseDe(c) !== null && sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key: cleDEtat(key), sourceId: null })) }), a) !== "fail";
+  /** Désavantage (états) ou avantage (Esquiver) de la sauvegarde demandée, figé dans la demande ; s'annulent. */
+  const modeDemande = (c: CombatParticipantRow, a: Ability): "advantage" | "disadvantage" | null => {
+    const parEtats = sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key: cleDEtat(key), sourceId: null })) }), a);
+    const mode = combinerTous(parEtats === "disadvantage" ? "disadvantage" : parEtats === "advantage" ? "advantage" : "normal", sauvegardesAvecAvantage(etatsDe(c)).includes(a) ? "advantage" : "normal");
+    return mode === "normal" ? null : mode;
+  };
   const utilises = usagesDe(acteur);
   const faits: string[] = [...(p.avant ?? [])];
 
@@ -272,8 +334,9 @@ async function jouer(
     // Une recharge (5–6) ou des usages par jour : décomptés ; sans mention, l'action se répète à volonté.
     const ressource = creatureResourcesFrom(fiche.actions).find((r) => r.key === abilityKey(cap.name));
     if (ressource && usagesRestants(utilises, ressource) <= 0) return { ok: false, reason: "plus_d_usage" };
+    const aux = cibles.filter((c) => aDemander(c, cap.ability));
     const avecBonus = await Promise.all(
-      cibles.map(async (c) => ({
+      cibles.filter((c) => !aux.includes(c)).map(async (c) => ({
         id: c.id,
         sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [] }) },
         // V4-106 (E6) : l'avantage de l'Esquive et celui de ses règles contre l'état imposé ; un désavantage les annule.
@@ -285,6 +348,24 @@ async function jouer(
     const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
     faits.push(`${acteur.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
     faits.push(...desAjoutes);
+    // V4-154 : les PJ joués par une personne font leur sauvegarde eux-mêmes ; dégâts figés (un seul lancer pour tous).
+    const surReussite = cap.failDamage && cap.halfOnSuccess ? Math.floor(r.degatsLances / 2) : 0;
+    for (const c of aux) {
+      const mode = modeDemande(c, cap.ability);
+      const typeDegats = cap.failDamage ? { damage_type: cap.failDamage.type } : {};
+      await demanderAuPj(c, {
+        label: `${abilityName(cap.name)} · JS ${carac} DD ${cap.dc}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
+        ability: cap.ability,
+        dc: cap.dc,
+        effect: zSaveRequestEffect.parse({
+          on_fail: { damage: r.degatsLances, ...typeDegats, conditions: cap.failCondition ? [cap.failCondition] : [] },
+          on_success: { damage: surReussite, ...typeDegats, conditions: [] },
+          ...(cap.failCondition ? { source: { conditions: [cap.failCondition] } } : {}),
+          ...(mode ? { roll_mode: mode } : {}),
+        }),
+      });
+    }
+    if (demandees.length > 0) faits.push(`Sauvegarde de ${carac} DD ${cap.dc} demandée à ${demandees.join(", ")}.`);
     const effets: ResolvedEffect[] = [];
     for (const issue of r.issues) {
       const c = cibles.find((x) => x.id === issue.id)!;
@@ -425,6 +506,8 @@ async function jouer(
       ac: c.ac,
       bonusSauvegarde: () => bonus,
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
+      // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
+      ...(mecanique.genre === "save" && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
     });
   }
   const lance = resoudreSortDePnj({
@@ -454,6 +537,34 @@ async function jouer(
     faits.push(`${noms.join(", ")} : ${etatsDuSort.map(etatFr).join(", ")} (${nomDuSort}).`);
   }
   faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), mecanique.typeDegats))));
+  // V4-154 : la demande de chaque PJ joué par une personne, dégâts figés ; l'effet qui dure de l'état l'accompagne.
+  const caracDuSort = mecanique.sauvegarde?.caracteristique;
+  if (caracDuSort && incantation.dd !== null) {
+    const typeDegats = mecanique.typeDegats ? { damage_type: mecanique.typeDegats.toLowerCase() } : {};
+    const repeteDemande = resume.repeatSave ? { ability: caracDuSort, dc: incantation.dd } : null;
+    for (const [id, figes] of Object.entries(lance.figes ?? {})) {
+      const c = cibles.find((x) => x.id === id);
+      if (!c) continue;
+      const mode = modeDemande(c, caracDuSort);
+      const tenue =
+        etatsDuSort.length > 0 && (mecanique.concentration || resume.repeatSave)
+          ? effectToRow(effetDEtatsDuSort({ sortKey: sort.key, nom: nomDuSort, porteur: `participant:${id}`, lanceurId: acteur.id, etats: etatsDuSort, concentration: mecanique.concentration === true, repete: repeteDemande, round: p.combat.round }), sort.key)
+          : null;
+      await demanderAuPj(c, {
+        label: `${nomDuSort} · JS ${ABILITY_LABELS[caracDuSort]} DD ${incantation.dd}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
+        ability: caracDuSort,
+        dc: incantation.dd,
+        effect: zSaveRequestEffect.parse({
+          on_fail: { damage: figes, ...typeDegats, conditions: [...etatsDuSort] },
+          on_success: { damage: damageAfterSave(figes, true, mecanique.sauvegarde?.surReussite), ...typeDegats, conditions: [] },
+          source: { spell: true, ...(etatsDuSort.length > 0 ? { conditions: [...etatsDuSort] } : {}) },
+          ...(mode ? { roll_mode: mode } : {}),
+          ...(tenue ? { hold: { label: tenue.label, source_key: tenue.source_key, modifiers: tenue.modifiers, duration: tenue.duration, payload: tenue.payload } } : {}),
+        }),
+      });
+    }
+    if (demandees.length > 0) faits.push(`Sauvegarde de ${ABILITY_LABELS[caracDuSort]} DD ${incantation.dd} demandée à ${demandees.join(", ")}.`);
+  }
   const patch = {
     ...(usageApres ? { resourcesUsed: usageApres } : {}),
     ...(mecanique.concentration ? { concentration: { label: nomDuSort } } : {}),
@@ -467,25 +578,7 @@ async function jouer(
     const repete = resume.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
     const signes: EngineChangeLine[] = [];
     for (const id of lance.ratees) {
-      const effet: ActiveDurableEffect = {
-        instanceId: `cast:${sort.key}:participant:${id}`,
-        effectId: sort.key,
-        activationId: `cast:${sort.key}`,
-        label: nomDuSort,
-        bearer: `participant:${id}`,
-        source: `participant:${acteur.id}`,
-        conditions: [...etatsDuSort],
-        modifiers: [],
-        concentration: mecanique.concentration === true,
-        endsOn: [],
-        remainingRounds: null,
-        untilTurnEnd: null,
-        untilRest: false,
-        tokenGrants: null,
-        tokenUsesLeft: 0,
-        startedRound: p.combat.round,
-        ...(repete ? { repeatSave: repete } : {}),
-      };
+      const effet = effetDEtatsDuSort({ sortKey: sort.key, nom: nomDuSort, porteur: `participant:${id}`, lanceurId: acteur.id, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, round: p.combat.round });
       const row = effectToRow(effet, sort.key);
       if (p.callerIsGm) {
         await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { participantId: id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
