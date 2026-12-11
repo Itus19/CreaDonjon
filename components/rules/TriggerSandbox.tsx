@@ -147,6 +147,7 @@ export default function TriggerSandbox() {
       case "apply_modifier":
         return `${effect.who} — ${effect.modifier.label} (${effect.modifier.target})`;
       case "move":
+        if ("forced" in effect) return `${effect.who} — ${effect.forced.direction === "away" ? "poussée" : "traction"} de ${effect.forced.metres} m (depuis ${effect.forced.from})`;
         return `${effect.who} passe en zone « ${effect.zone} »`;
       case "teleport":
         return `${effect.who} se téléporte (${effect.range_m} m au plus)`;

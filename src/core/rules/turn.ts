@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
+import { sensDe, zoneDeLaPoussee } from "./deplacementForce";
 import type { ResolvedEffect, TriggerZone } from "./triggers";
 import { applyDamageToHp, grantTempHp } from "./tempHp";
 import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSaves";
@@ -301,6 +302,19 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
       }
 
       case "move": {
+        if ("forced" in effect) {
+          // V4-113 (C11) : sans plan, les zones vis-à-vis du personnage (`zoneDeLaPoussee`) ; sur un plan, le service pose la place.
+          const zones: Record<string, TriggerZone> = {};
+          for (const x of next.scene.present) if (x.zone === "engaged" || x.zone === "near" || x.zone === "far") zones[x.entityId] = x.zone;
+          const z = zoneDeLaPoussee(zones, { cible: effect.who, source: effect.forced.from, metres: effect.forced.metres, sens: sensDe(effect.forced.direction) });
+          if (!z) {
+            changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: `Déplacement forcé (${effect.forced.metres} m) sans changement de zone lisible : au récit.` });
+            break;
+          }
+          changes.push({ kind: "zone", who: z.id, from: zones[z.id]!, to: z.zone });
+          next = { ...next, scene: moveToZone(next.scene, z.id, z.zone) };
+          break;
+        }
         const from = sceneZoneOf(next.scene, effect.who);
         if (from === undefined) {
           missing(effect, effect.who);
