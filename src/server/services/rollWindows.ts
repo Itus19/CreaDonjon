@@ -17,6 +17,8 @@ import {
   type EligibleReaction,
   type PendingRoll,
   type ReactionCandidate,
+  cleDesNombres,
+  memeCandidat,
   zonePoint,
   type RollOutcome,
 } from "@/src/core/rules/rollWindow";
@@ -137,8 +139,6 @@ export interface ReactorPool {
   meta: Record<string, { userId: string | null; participantId: string | null; name: string; numbers: Record<string, Record<string, number>> }>;
   ctx: TriggerContext;
   teams: Record<string, string>;
-  /** V3.1-165 : `"<acteur>|<sort>"` → le plus petit emplacement disponible d'un sort de réaction. */
-  spellSlots: Record<string, number>;
   /** V3.1-169 (ADR 0077) : la position sur le plan de chaque acteur posé, pour la portée des réactions. */
   positions: Record<string, { x: number; y: number }>;
 }
@@ -163,7 +163,7 @@ export async function gatherReactors(
     locale: Locale;
   },
 ): Promise<ReactorPool> {
-  const pool: ReactorPool = { candidates: [], meta: {}, ctx: { actors: {} }, teams: {}, spellSlots: {}, positions: {} };
+  const pool: ReactorPool = { candidates: [], meta: {}, ctx: { actors: {} }, teams: {}, positions: {} };
   const ordre = orderParticipants(params.participants);
   for (const p of params.participants) {
     const key = p.entity_id && params.pcs.some((c) => c.entity_id === p.entity_id) ? p.entity_id : `participant:${p.id}`;
@@ -234,21 +234,24 @@ export async function gatherReactors(
       });
     }
     // V3.1-165 (ADR 0076) : un sort de réaction préparé (Bouclier), tant qu'un emplacement de son niveau ou plus reste.
+    // V4-146 : un sort dont les formules lisent `slot.level` (Châtiment divin) est proposé à chaque niveau libre ; les
+    // autres (Bouclier) au plus petit, le seul qui ait un sens.
     for (const sort of sorts) {
       const base = sort.activation.cost.slot?.level ?? 0;
-      const libre = base === 0 ? 0 : lowestFreeSlot(ctx, state, base);
-      if (libre === null) continue;
-      numbersByRule[sort.key] = { ...actorNumbersFor(ctx, sort.key), "slot.level": libre };
-      if (libre > 0) pool.spellSlots[`${pc.entity_id}|${sort.key}`] = libre;
-      pool.candidates.push({
-        actorId: pc.entity_id,
-        ruleKey: sort.key,
-        activation: sort.activation,
-        resources: ctx.sheet.resources,
-        used: state.resources,
-        usage: usage.success ? usage.data : EMPTY_TURN_USAGE,
-        ownTurnIndex: p ? Math.max(0, ordre.findIndex((o) => o.id === p.id)) : null,
-      });
+      const niveaux = base === 0 ? [0] : JSON.stringify(sort.activation).includes("slot.level") ? freeSlotLevels(ctx, state, base) : [lowestFreeSlot(ctx, state, base)].filter((n): n is number => n !== null);
+      for (const libre of niveaux) {
+        numbersByRule[cleDesNombres(sort.key, libre)] = { ...actorNumbersFor(ctx, sort.key), "slot.level": libre };
+        pool.candidates.push({
+          actorId: pc.entity_id,
+          ruleKey: sort.key,
+          activation: sort.activation,
+          resources: ctx.sheet.resources,
+          used: state.resources,
+          usage: usage.success ? usage.data : EMPTY_TURN_USAGE,
+          ownTurnIndex: p ? Math.max(0, ordre.findIndex((o) => o.id === p.id)) : null,
+          ...(libre > 0 ? { slotLevel: libre } : {}),
+        });
+      }
     }
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
@@ -345,9 +348,9 @@ export async function interveneOnRoll(
   const { automatic, choices } = eligibleReactions({ roll: params.roll, candidates: params.pool.candidates, ctx: params.pool.ctx, teams: params.pool.teams, stamp, rng: serverRng, positions: params.pool.positions });
 
   // Les réactions automatiques (Chance) s'appliquent d'office, avant la fenêtre.
-  const activationOf = (e: EligibleReaction) => params.pool.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation;
+  const activationOf = (e: EligibleReaction) => params.pool.candidates.find((c) => memeCandidat(c, e))?.activation;
   const opsOf = (e: EligibleReaction) => activationOf(e)?.roll_operations ?? [];
-  const numbersOf = (e: EligibleReaction) => params.pool.meta[e.actorId]?.numbers[e.ruleKey] ?? {};
+  const numbersOf = (e: EligibleReaction) => params.pool.meta[e.actorId]?.numbers[cleDesNombres(e.ruleKey, e.slotLevel)] ?? {};
   const roll = automatic.length === 0 ? params.roll : applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: numbersOf(e) })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool: params.pool, automatic, stamp, callerIsGm: params.callerIsGm });
   if (choices.length === 0) return { kind: "continue", roll, automatic };
@@ -372,13 +375,16 @@ export async function interveneOnRoll(
     numbers: numbersOf(e),
     operations: [...opsOf(e)],
     usage: usageOf(e),
-    ...(params.pool.spellSlots[`${e.actorId}|${e.ruleKey}`] ? { spellSlot: params.pool.spellSlots[`${e.actorId}|${e.ruleKey}`] } : {}),
+    ...(e.slotLevel ? { spellSlot: e.slotLevel } : {}),
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
   }));
   const activationLabel = (e: EligibleReaction) => {
-    const a = params.pool.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation;
-    return a ? (a.label[params.locale] ?? a.label.fr ?? a.id) : e.activationId;
+    const a = activationOf(e);
+    const nom = a ? (a.label[params.locale] ?? a.label.fr ?? a.id) : e.activationId;
+    // V4-146 : le même sort offert à plusieurs niveaux dit lequel chaque bouton dépense.
+    const plusieurs = ordered.filter((o) => o.actorId === e.actorId && o.ruleKey === e.ruleKey && o.activationId === e.activationId).length > 1;
+    return plusieurs && e.slotLevel ? `${nom} (${params.locale === "en" ? "level" : "niveau"} ${e.slotLevel})` : nom;
   };
   const outcome = outcomeOf(roll);
   const state: RollWindowState = {
@@ -464,6 +470,15 @@ async function reactionSpells(supabase: TypedClient, ctx: CharacterActionContext
     .flatMap(([key, b]) => b.activations.filter((a) => a.trigger?.on === "roll").map((activation) => ({ key, activation })));
 }
 
+/** V4-146 : chaque niveau d'emplacement libre d'au moins `base` (ordinaires, puis celui de la réserve de pacte), du plus petit au plus grand. */
+function freeSlotLevels(ctx: CharacterActionContext, state: { spell_slots_used: Record<string, number>; pact_slots_used: number }, base: number): number[] {
+  const niveaux = new Set<number>();
+  for (let n = base; n <= 9; n++) if ((state.spell_slots_used[String(n)] ?? 0) < (ctx.sheet.spellcasting?.slots[n] ?? 0)) niveaux.add(n);
+  const pact = ctx.sheet.spellcasting?.pactSlots;
+  if (pact && pact.slotLevel >= base && state.pact_slots_used < pact.count) niveaux.add(pact.slotLevel);
+  return [...niveaux].sort((a, b) => a - b);
+}
+
 /** Le plus petit emplacement libre d'au moins `base` (ordinaire, puis la réserve de pacte) ; `null` s'il n'y en a plus. */
 function lowestFreeSlot(ctx: CharacterActionContext, state: { spell_slots_used: Record<string, number>; pact_slots_used: number }, base: number): number | null {
   for (let n = base; n <= 9; n++) {
@@ -502,8 +517,8 @@ export async function automaticSelfReactions(
   const stamp = combat ? turnStamp(combat.round, combat.turn_index) : null;
   const { automatic } = eligibleReactions({ roll: params.roll, candidates: pool.candidates, ctx: pool.ctx, teams: pool.teams, stamp, rng: serverRng, positions: pool.positions });
   if (automatic.length === 0) return { roll: params.roll, names: null };
-  const opsOf = (e: EligibleReaction) => pool.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation.roll_operations ?? [];
-  const roll = applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: pool.meta[e.actorId]?.numbers[e.ruleKey] ?? {} })), serverRng).roll;
+  const opsOf = (e: EligibleReaction) => pool.candidates.find((c) => memeCandidat(c, e))?.activation.roll_operations ?? [];
+  const roll = applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: pool.meta[e.actorId]?.numbers[cleDesNombres(e.ruleKey, e.slotLevel)] ?? {} })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool, automatic, stamp, callerIsGm });
   return { roll, names: nomsDesReactions(pool, automatic) };
 }

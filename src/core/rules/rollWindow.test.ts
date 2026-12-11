@@ -6,7 +6,9 @@ import type { TriggerActorState, TriggerContext, TriggerZone } from "./triggers"
 import { distance } from "./geometry";
 import {
   applyRollOperations,
+  cleDesNombres,
   eligibleReactions,
+  memeCandidat,
   limitKey,
   outcomeOf,
   reactionAvailable,
@@ -624,6 +626,15 @@ describe("V4-146 — Châtiment divin : les dégâts en plus à la touche, doubl
     expect(avec(1, tour)).toEqual([expect.objectContaining({ bonus: true, reaction: false })]);
     expect(avec(null, tour)).toHaveLength(1);
     expect(avec(0, null)).toHaveLength(1);
+  });
+
+  it("un candidat par emplacement libre : un choix par niveau, chacun dit l'emplacement qu'il dépense", () => {
+    const parNiveau = [1, 3].map((slotLevel) => ({ ...candidat("lia", CHATIMENT), slotLevel }));
+    const choix = eligibleReactions({ roll: degats(), candidates: parNiveau, ctx, teams: equipes, stamp: null, rng: des() }).choices;
+    expect(choix.map((c) => c.slotLevel)).toEqual([1, 3]);
+    expect(parNiveau.filter((c) => memeCandidat(c, choix[1]!)).map((c) => c.slotLevel)).toEqual([3]);
+    expect(cleDesNombres("divine-smite", 3)).toBe("divine-smite@3");
+    expect(cleDesNombres("lucky")).toBe("lucky");
   });
 
   it("le schéma accepte « en plus contre un type de créature » sur des dégâts ajoutés", () => {

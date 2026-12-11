@@ -169,6 +169,11 @@ export interface ReactionCandidate {
   usage: TurnUsage;
   /** Sa place dans l'ordre du combat (`turn_index`) ; `null` hors de l'ordre. */
   ownTurnIndex: number | null;
+  /**
+   * V4-146 : un sort de réaction, l'emplacement qu'il dépenserait. Un sort qui gagne à monter en niveau (Châtiment
+   * divin) est proposé une fois par niveau d'emplacement libre : la personne choisit lequel dépenser.
+   */
+  slotLevel?: number;
 }
 
 export interface EligibleReaction {
@@ -182,6 +187,8 @@ export interface EligibleReaction {
   bonus: boolean;
   /** La clé du compte « une fois par tour », s'il y a une limite. */
   limitKey: string | null;
+  /** V4-146 : l'emplacement que ce sort de réaction dépenserait (voir `ReactionCandidate.slotLevel`). */
+  slotLevel?: number;
   /** Le moteur sait-il que la réaction changerait l'issue ? `null` : un dé décidera. */
   changesOutcome: boolean | null;
   range: RollTrigger["range"] | null;
@@ -280,6 +287,16 @@ function canPay(c: ReactionCandidate, numbers: Readonly<Record<string, number>>,
   return Object.entries(total).every(([key, a]) => (c.used[key] ?? 0) + a <= (c.resources.find((r) => r.key === key)?.max ?? 0));
 }
 
+/** V4-146 : le candidat d'une réaction éligible (même acteur, même règle, même activation, même emplacement). */
+export function memeCandidat(c: ReactionCandidate, e: Pick<EligibleReaction, "actorId" | "ruleKey" | "activationId" | "slotLevel">): boolean {
+  return c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId && (c.slotLevel ?? 0) === (e.slotLevel ?? 0);
+}
+
+/** V4-146 : la clé des nombres d'une réaction : ceux d'un sort lu à un emplacement donné portent son `slot.level`. */
+export function cleDesNombres(ruleKey: string, slotLevel?: number): string {
+  return slotLevel ? `${ruleKey}@${slotLevel}` : ruleKey;
+}
+
 export function eligibleReactions(p: {
   roll: PendingRoll;
   candidates: readonly ReactionCandidate[];
@@ -303,7 +320,7 @@ export function eligibleReactions(p: {
     const t = c.activation.trigger;
     // V3.1-205 : un déclencheur « après un sort » n'ouvre pas de fenêtre de jet.
     if (!t || t.on !== "roll") continue;
-    const id = `${c.actorId}|${c.ruleKey}|${c.activation.id}`;
+    const id = `${c.actorId}|${c.ruleKey}|${c.activation.id}|${c.slotLevel ?? ""}`;
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
     if (t.proficient && p.roll.proficient !== true) continue;
@@ -334,13 +351,14 @@ export function eligibleReactions(p: {
       reaction,
       bonus,
       limitKey: key,
+      ...(c.slotLevel ? { slotLevel: c.slotLevel } : {}),
       changesOutcome: wouldChangeOutcome(p.roll, c.activation.roll_operations ?? [], numbers),
       range: t.range ?? null,
     };
     (e.automatic ? automatic : choices).push(e);
   }
   // V3.2-269 : un plancher du d20 passe après les autres automatiques — Chance relance le 1 d'abord, le plancher vaut pour le dé gardé.
-  const plancher = (e: EligibleReaction) => (p.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation.roll_operations ?? []).some((o) => o.op === "floor_natural");
+  const plancher = (e: EligibleReaction) => (p.candidates.find((c) => memeCandidat(c, e))?.activation.roll_operations ?? []).some((o) => o.op === "floor_natural");
   automatic.sort((a, b) => Number(plancher(a)) - Number(plancher(b)));
   return { automatic, choices };
 }
