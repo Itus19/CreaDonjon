@@ -52,5 +52,17 @@
   "thunderwave": {
     "_regle": "Vague tonnante : cube de 4,50 m depuis vous, sauvegarde de Constitution ; echec : 2d8 de tonnerre et repousse de 3 m ; reussite : la moitie, sans recul. +1d8 par niveau au-dela du 1er.",
     "effect": { "formula": "2d8", "damage_type": "thunder", "save": { "ability": "con", "effect_on_success": "half" }, "push": { "metres": 3, "direction": "away" } }
+  },
+  "water-breathing": {
+    "_regle": "V4-110 — Respiration aquatique : les cibles respirent sous l'eau tant que le sort dure (capacité de monde `breathe.water`).",
+    "effect": { "grant": "capability", "capability": "breathe.water", "targets_max": 10 }
+  },
+  "feather-fall": {
+    "_regle": "V4-110 — Feuille morte : les cibles tombent lentement et ne subissent aucun dégât de chute (capacité de monde `fall.slow`).",
+    "effect": { "grant": "capability", "capability": "fall.slow", "targets_max": 5 }
+  },
+  "water-walk": {
+    "_regle": "V4-110 — Marche sur l'onde : les cibles marchent sur les liquides comme sur un sol ferme (capacité de monde `walk.water`).",
+    "effect": { "grant": "capability", "capability": "walk.water", "targets_max": 10 }
   }
 }

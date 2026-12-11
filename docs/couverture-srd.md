@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 182 | 32 | 177 | 391 | 47 % |
-| Sorts | 92 | 4 | 243 | 339 | 27 % |
-| Objets magiques | 24 | 0 | 279 | 303 | 8 % |
+| Aptitudes et dons | 186 | 30 | 175 | 391 | 48 % |
+| Sorts | 95 | 4 | 240 | 339 | 28 % |
+| Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 4 | 7 | 1 | 12 | 33 % |
-| Espèces | 3 | 24 | 6 | 33 | 9 % |
+| Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
-| États | 7 | 6 | 2 | 15 | 47 % |
-| **Ensemble** | 471 | 311 | 708 | 1490 | 32 % |
+| États | 8 | 6 | 1 | 15 | 53 % |
+| **Ensemble** | 483 | 308 | 699 | 1490 | 32 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 2 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 30 |
+| `other` (Autre) | 27 |
 
 ## Règles concernées, par brique
 
@@ -542,20 +542,18 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 30
+### `other` (Autre) — 27
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
-- Vision du diable (`eldritch-invocation-devils-sight`) : Vision du diable
 - Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
 - Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
 - Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
 - Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
 - Engagement du maître des chaînes (`eldritch-invocation-investment-of-the-chain-master`) : Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.
 - Buveuse de vie (`eldritch-invocation-lifedrinker`) : vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)
-- Maître des ombres (`eldritch-invocation-one-with-shadows`) : Tant que vous vous trouvez dans une zone de Lumière faible ou de Ténèbres
 - Lame assoiffée (`eldritch-invocation-thirsting-blade`) : Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
@@ -565,7 +563,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Aura de protection (`paladin-aura-of-protection`) : Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
-- Pétrifié (`petrified`) : Ne vieillit plus (V4-110)
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
@@ -627,7 +624,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
-### Sorts non jouables, niveaux 0 à 3 — 134
+### Sorts non jouables, niveaux 0 à 3 — 131
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -675,7 +672,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Repli expéditif (`expeditious-retreat`), non évaluée
 - niveau 1 : Lueurs féeriques (`faerie-fire`), non évaluée
 - niveau 3 : Terreur (`fear`), non évaluée
-- niveau 1 : Feuille morte (`feather-fall`), non évaluée
 - niveau 2 : Détection des pièges (`find-traps`), non évaluée
 - niveau 1 : Disque flottant (`floating-disk`), non évaluée
 - niveau 3 : Vol (`fly`), non évaluée
@@ -759,8 +755,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Coup au but (`true-strike`), non évaluée
 - niveau 1 : Serviteur invisible (`unseen-servant`), non évaluée
 - niveau 2 : Lien de protection (`warding-bond`), non évaluée
-- niveau 3 : Respiration aquatique (`water-breathing`), non évaluée
-- niveau 3 : Marche sur l’onde (`water-walk`), non évaluée
 - niveau 2 : Toile d’araignée (`web`), partielle
 - niveau 2 : Zone de vérité (`zone-of-truth`), non évaluée
 
@@ -794,7 +788,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 6 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
+aptitudes : 6 jouable(s) sur 16 ; sorts : 23 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -814,7 +808,7 @@ aptitudes : 6 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 2 | 10 | 20 % |
-| 1 | 7 | 20 | 35 % |
+| 1 | 8 | 20 | 40 % |
 | 2 | 3 | 20 | 15 % |
 | 3 | 0 | 15 | 0 % |
 | 4 | 2 | 9 | 22 % |
@@ -826,7 +820,7 @@ aptitudes : 6 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
+aptitudes : 4 jouable(s) sur 16 ; sorts : 23 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -848,7 +842,7 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 | 0 | 2 | 7 | 29 % |
 | 1 | 5 | 15 | 33 % |
 | 2 | 3 | 17 | 18 % |
-| 3 | 1 | 19 | 5 % |
+| 3 | 2 | 19 | 11 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 3 | 13 | 23 % |
 | 6 | 3 | 10 | 30 % |
@@ -858,7 +852,7 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 22 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 4 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
+aptitudes : 4 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -881,7 +875,7 @@ aptitudes : 4 jouable(s) sur 18 ; sorts : 32 jouable(s) sur 111
 | 0 | 4 | 9 | 44 % |
 | 1 | 6 | 17 | 35 % |
 | 2 | 5 | 17 | 29 % |
-| 3 | 2 | 12 | 17 % |
+| 3 | 4 | 12 | 33 % |
 | 4 | 5 | 17 | 29 % |
 | 5 | 2 | 14 | 14 % |
 | 6 | 3 | 9 | 33 % |
@@ -966,7 +960,7 @@ aptitudes : 8 jouable(s) sur 22 ; sorts : 5 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 7 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
+aptitudes : 7 jouable(s) sur 22 ; sorts : 6 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -992,7 +986,7 @@ aptitudes : 7 jouable(s) sur 22 ; sorts : 4 jouable(s) sur 38
 |---:|---:|---:|---:|
 | 1 | 3 | 12 | 25 % |
 | 2 | 0 | 11 | 0 % |
-| 3 | 1 | 9 | 11 % |
+| 3 | 3 | 9 | 33 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 0 | 2 | 0 % |
 
@@ -1020,7 +1014,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 46 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 49 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1041,9 +1035,9 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 16 | 50 % |
-| 1 | 9 | 20 | 45 % |
+| 1 | 10 | 20 | 50 % |
 | 2 | 4 | 24 | 17 % |
-| 3 | 3 | 20 | 15 % |
+| 3 | 5 | 20 | 25 % |
 | 4 | 5 | 12 | 42 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
@@ -1084,7 +1078,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 19 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 59 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 61 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1103,9 +1097,9 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 59 jouable(s) sur 214
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 15 | 53 % |
-| 1 | 10 | 30 | 33 % |
+| 1 | 11 | 30 | 37 % |
 | 2 | 6 | 34 | 18 % |
-| 3 | 4 | 28 | 14 % |
+| 3 | 5 | 28 | 18 % |
 | 4 | 10 | 25 | 40 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |

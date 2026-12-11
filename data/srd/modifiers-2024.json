@@ -1149,17 +1149,17 @@
     ]
   },
   "eldritch-invocation-devils-sight": {
-    "_regle": "V4-136 — Vision du diable : voir normalement dans la Lumière faible et les Ténèbres, magiques ou non, sur 36 m. Le moteur n'a pas encore la lumière du lieu (V4-110) : compté comme Vision dans le noir de 36 m.",
+    "_regle": "V4-136, V4-110 — Vision du diable : voir normalement dans la Lumière faible et les Ténèbres, magiques ou non, sur 36 m (capacité de monde `sight.darkness`, lue par `canSee`).",
     "modifiers": [
       {
-        "target": "sense.darkvision",
-        "op": "min",
+        "target": "sight.darkness",
+        "op": "max",
         "value": 36
       }
     ]
   },
   "eldritch-invocation-gift-of-the-depths": {
-    "_regle": "V4-136 — Présent des profondeurs : une Vitesse de nage égale à la Vitesse ; respirer sous l'eau reste au récit.",
+    "_regle": "V4-136, V4-110 — Présent des profondeurs : respirer sous l'eau (capacité de monde `breathe.water`) et une Vitesse de nage égale à la Vitesse.",
     "modifiers": [
       {
         "target": "speed.swim",
@@ -1168,6 +1168,31 @@
           "op": "ref",
           "name": "speed"
         }
+      },
+      {
+        "target": "breathe.water",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "trance": {
+    "_regle": "V4-110 — Transe (elfe) : pas besoin de dormir ; un repos long se termine en 4 heures de méditation (capacité de monde `rest.trance`, lue par `dureeDuReposLong`).",
+    "modifiers": [
+      {
+        "target": "rest.trance",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "naturally-stealthy": {
+    "_regle": "V4-110 — Discrétion naturelle (halfelin) : se cacher même voilé seulement par une créature plus grande d'une taille au moins (capacité de monde `hide.behind_larger`, lue par `peutSeCacherEnCombat`).",
+    "modifiers": [
+      {
+        "target": "hide.behind_larger",
+        "op": "set",
+        "value": 1
       }
     ]
   }

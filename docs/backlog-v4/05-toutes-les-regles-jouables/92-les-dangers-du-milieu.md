@@ -28,6 +28,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
-**Dépend de.** Rien. Se sert de V4-56 pour l'effet de l'épuisement, s'il est fait.
+**Dépend de.** Rien. Se sert de V4-56 pour l'effet de l'épuisement, s'il est fait. Déjà posé par V4-110 : `degatsDeChute`, `souffleEnMinutes`, `milieuAquatique` et `consequencesDuMilieu` (`survival.ts`), qui déclenchent la chute écrite dans la phrase, et `souffleSousLEau` (la suffocation suivie d'un tour à l'autre, `scene.sousLEau`) ; ce ticket les branche au terrain et à la météo (la hauteur, l'eau profonde du lieu).
 
 **Ce qui a été fait** (à remplir à la clôture).
