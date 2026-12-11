@@ -76,8 +76,6 @@ export async function jouerSortDeZoneALaTable(
   /** Les protégées, une fois connue la Métamagie payée. */
   let protegees = new Set<string>(faconnees);
   const estPj = (c: CombatParticipantRow) => c.entity_id !== null && p.pcEntityIds.has(c.entity_id);
-  // L'ordre coché compte : la première cible est celle du Sort intensifié.
-  const premiere = p.cibles[0]?.id ?? null;
   const pjs = p.cibles.filter(estPj);
   const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null }[] = [];
   for (const c of p.cibles) {
