@@ -107,6 +107,8 @@ export interface CombatParticipantRow {
   pos_y: number | null;
   /** V3.1-181 (ADR 0078) : drapeau d'accès — aucun PJ ne voit la créature ; la vue des joueuses la masque. */
   hidden_from_players: boolean;
+  /** V4-146 (esquisse A) : les lignes dans l'aura desquelles le MJ a dit celle-ci, sans plan (migration du 11 décembre 2026, 12 h). */
+  in_aura_of?: string[];
   /** V3.1-181 : total du test de Discrétion d'un Caché (lancé par le serveur). */
   stealth_total: number | null;
   /** V3.1-183 (ADR 0078) : la forme portée (`{ rule_key, mode, label, source_rule_key? }`), la ligne de celle qui invoque, la joueuse qui pilote, la règle qui l'a fait naître. */
@@ -117,7 +119,7 @@ export interface CombatParticipantRow {
 }
 
 const PARTICIPANT_COLUMNS =
-  "id, combat_id, source_kind, entity_id, rule_key, label, initiative, ac, hp_max, hp_current, temp_hp, conditions, concentration, resources_used, turn_usage, is_ally, display_order, created_at, pos_x, pos_y, hidden_from_players, stealth_total, form, summoned_by, controlled_by, source_rule_key";
+  "id, combat_id, source_kind, entity_id, rule_key, label, initiative, ac, hp_max, hp_current, temp_hp, conditions, concentration, resources_used, turn_usage, is_ally, display_order, created_at, pos_x, pos_y, hidden_from_players, stealth_total, form, summoned_by, controlled_by, source_rule_key, in_aura_of";
 
 export async function listCombatParticipants(supabase: TypedClient, combatId: string): Promise<CombatParticipantRow[]> {
   const { data, error } = await supabase
@@ -232,6 +234,8 @@ export interface CombatParticipantPatch {
   stealthTotal?: number | null;
   /** V3.1-183 : la forme portée, `null` pour l'ôter. */
   form?: Json | null;
+  /** V4-146 (esquisse A) : les porteurs d'aura dits par le MJ, remplacés en entier. */
+  inAuraOf?: string[];
 }
 
 export async function updateCombatParticipant(
@@ -252,6 +256,7 @@ export async function updateCombatParticipant(
   if (patch.hiddenFromPlayers !== undefined) update.hidden_from_players = patch.hiddenFromPlayers;
   if (patch.stealthTotal !== undefined) update.stealth_total = patch.stealthTotal;
   if (patch.form !== undefined) update.form = patch.form;
+  if (patch.inAuraOf !== undefined) update.in_aura_of = patch.inAuraOf;
   if (patch.position !== undefined) {
     update.pos_x = patch.position?.x ?? null;
     update.pos_y = patch.position?.y ?? null;
@@ -302,6 +307,8 @@ export interface PlayerCombatViewRow {
   opportunities?: Json | null;
   /** V4-107 : un objet de sort (l'Arme spirituelle), qu'on ne vise pas ; absente avant la migration du 10 décembre 2026 (16 h). */
   spell_object?: boolean | null;
+  /** V4-146 (esquisse A) : les porteurs d'aura dans l'aura desquels le MJ a dit cet allié ; absente avant la migration du 11 décembre 2026 (12 h). */
+  in_aura_of?: string[] | null;
 }
 
 /**

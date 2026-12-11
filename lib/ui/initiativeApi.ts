@@ -109,6 +109,8 @@ export interface CorrectifParticipant {
   sourceDEtat?: { etat: string; sourceId: string | null };
   /** Renommage d'un adversaire. */
   label?: string;
+  /** V4-146 (esquisse A) : « Dans l'aura de… », les lignes porteuses d'aura, remplacées en entier. */
+  inAuraOf?: string[];
 }
 
 export function modifierParticipant(

@@ -2524,6 +2524,9 @@
     "epargnerDetail": "Sculpt Spells: automatic success, no damage ({n} creatures per cast)",
     "temerite": "Reckless Attack",
     "armeSacree": "Sacred Weapon",
+    "dansLAuraDe": "In {nom}'s aura",
+    "horsDeLAuraDe": "Out of {nom}'s aura",
+    "dansLAuraDetail": "Without a token on the map, say by hand who is within this aura. Click to turn it on or off; with both tokens placed, the map measures.",
     "armeSacreeDetail": "one Channel Divinity: + Charisma to attacks with this melee weapon, and light, 10 minutes; ends if it leaves your hand",
     "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
     "coupBrutal": "Brutal Strike",
@@ -2627,6 +2630,7 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "combatJoueur": {
+    "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
     "horsBudget": "(over budget)",

@@ -2525,6 +2525,9 @@
     "epargnerDetail": "Façonneur de sorts : sauvegarde réussie d'office, aucun dégât ({n} créatures par lancer)",
     "temerite": "Témérité",
     "armeSacree": "Arme sacrée",
+    "dansLAuraDe": "Dans l'aura de {nom}",
+    "horsDeLAuraDe": "Hors de l'aura de {nom}",
+    "dansLAuraDetail": "Sans jeton sur le plan, dis à la main qui est à portée de cette aura. Un clic l'allume ou l'éteint ; posés tous deux, le plan mesure.",
     "armeSacreeDetail": "un Conduit divin : + Charisme aux attaques avec cette arme de corps à corps, et lumière, 10 minutes ; s'éteint si elle quitte ta main",
     "temeriteDetail": "avantage aux attaques de Force ce tour ; les attaques contre toi aussi, jusqu'à ton prochain tour",
     "coupBrutal": "Coup brutal",
@@ -2628,6 +2631,7 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "combatJoueur": {
+    "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
     "horsBudget": "(hors budget)",

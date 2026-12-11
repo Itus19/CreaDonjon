@@ -67,6 +67,8 @@ export const patchParticipantSchema = z.object({
     .record(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80), z.number().int().min(0).max(99))
     .refine((r) => Object.keys(r).length <= 32, "32 capacités au plus.")
     .optional(),
+  /** V4-146 (esquisse A) : « Dans l'aura de… » sans plan, les lignes porteuses d'aura, remplacées en entier. */
+  inAuraOf: z.array(z.string().uuid()).max(12).optional(),
   note: z.string().trim().min(1).max(200),
 });
 

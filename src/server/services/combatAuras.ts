@@ -17,6 +17,14 @@ type TypedClient = SupabaseClient<Database>;
 const PORTEE_MAX_AURA = 18;
 
 const posOf = (p: CombatParticipantRow): Point | null => (p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
+/** V4-146 (esquisse A) : les lignes dans l'aura desquelles le MJ a dit celle-ci, sans plan (absente avant la migration : rien). */
+const declareesDe = (p: CombatParticipantRow): string[] => (Array.isArray(p.in_aura_of) ? p.in_aura_of : []);
+/** Une source à lire pour cette cible : dite par le MJ, ou posée à portée d'une cible posée. */
+const aPortee = (source: CombatParticipantRow, cible: CombatParticipantRow, posCible: Point | null) => {
+  if (declareesDe(cible).includes(source.id)) return true;
+  const pos = posOf(source);
+  return pos !== null && posCible !== null && distance(pos, posCible) <= PORTEE_MAX_AURA;
+};
 const conditionsOf = (p: CombatParticipantRow) => (Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 
 function sourcesOf(ctx: Pick<CharacterActionContext, "characterData" | "sheet">, row: CombatParticipantRow, team: string): AuraSource[] {
@@ -30,7 +38,8 @@ function sourcesOf(ctx: Pick<CharacterActionContext, "characterData" | "sheet">,
  * combat en cours : celles des PJ posés près de lui (Aura de protection), et
  * les siennes si elles le couvrent (`self`). Rendues comme des effets en
  * couche 7, à passer à `resolveCharacterActionContext` ; recalculées à chaque
- * jet, jamais stockées (règle 16). Rien hors combat, ou sans position.
+ * jet, jamais stockées (règle 16). Rien hors combat ; sans position, seules
+ * ses propres auras et celles que le MJ a dites à la main (V4-146, `in_aura_of`).
  *
  * `self` : la fiche déjà chargée du personnage (ses propres auras), pour ne
  * pas la relire.
@@ -49,16 +58,15 @@ export async function receivedAurasFor(
     ? await listCombatParticipants(supabase, combat.id)
     : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
   const cible = participants.find((p) => p.entity_id === params.entityId);
-  const posCible = cible ? posOf(cible) : null;
-  if (!cible || !posCible) return [];
+  if (!cible) return [];
+  const posCible = posOf(cible);
+  // V4-146 (esquisse A) : sans jeton, seules comptent ses propres auras et celles que le MJ a dites.
+  if (!posCible && !params.self && declareesDe(cible).length === 0) return [];
 
   const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const teamOf = (p: CombatParticipantRow) => (p.is_ally || (p.entity_id !== null && pcs.has(p.entity_id)) ? "pj" : "adv");
 
-  const proches = participants.filter((p) => {
-    const pos = posOf(p);
-    return p.id !== cible.id && p.entity_id !== null && pcs.has(p.entity_id) && pos !== null && distance(pos, posCible) <= PORTEE_MAX_AURA;
-  });
+  const proches = participants.filter((p) => p.id !== cible.id && p.entity_id !== null && pcs.has(p.entity_id) && aPortee(p, cible, posCible));
   const fiches = await Promise.all(proches.map((p) => resolveCharacterActionContext(supabase, p.entity_id!, params.campaignId, params.locale)));
   const sources: AuraSource[] = proches.flatMap((p, i) => {
     const ctx = fiches[i];
@@ -66,7 +74,7 @@ export async function receivedAurasFor(
   });
   if (params.self) sources.push(...sourcesOf(params.self, cible, teamOf(cible)));
 
-  return aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible) }, sources }).map((r) => ({
+  return aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible), declared: declareesDe(cible) }, sources }).map((r) => ({
     key: r.key,
     label: r.label,
     modifiers: r.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: r.key, label: `${r.label} (aura)`, layer: 7 as const })),
@@ -130,17 +138,16 @@ export async function immunitesDEtatDesCibles(
     const propres = c.pcEntityId ? ((await fiche(c.pcEntityId))?.sheet.conditionImmunities ?? []) : [];
     const pos = c.participant ? posOf(c.participant) : null;
     let recues: string[] = [];
-    if (c.participant && pos) {
-      const proches = params.participants.filter((p) => {
-        const q = posOf(p);
-        return p.entity_id !== null && params.pcEntityIds.has(p.entity_id) && q !== null && distance(q, pos) <= PORTEE_MAX_AURA;
-      });
+    if (c.participant) {
+      const ligne = c.participant;
+      // V4-146 (esquisse A) : sa propre aura (posé ou non), celles des PJ posés à portée, celles que le MJ a dites.
+      const proches = params.participants.filter((p) => p.entity_id !== null && params.pcEntityIds.has(p.entity_id) && (p.id === ligne.id || aPortee(p, ligne, pos)));
       const sources: AuraSource[] = [];
       for (const p of proches) {
         const ctx = await fiche(p.entity_id!);
         if (ctx) sources.push(...sourcesOf(ctx, p, teamOf(p)));
       }
-      recues = immunitesDEtatRecues({ target: { id: c.participant.id, pos, team: teamOf(c.participant) }, sources });
+      recues = immunitesDEtatRecues({ target: { id: ligne.id, pos, team: teamOf(ligne), declared: declareesDe(ligne) }, sources });
     }
     const toutes = [...new Set([...propres, ...recues])];
     if (toutes.length > 0) out[c.who] = toutes;

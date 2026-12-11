@@ -70,6 +70,8 @@ export default function InitiativeTracker({
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
+  /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura, relues avec le combat. */
+  const [porteursDAura, setPorteursDAura] = useState<string[]>(initialCombat?.porteursDAura ?? []);
   const [combatsList, setCombatsList] = useState<CombatRow[]>(savedCombats);
   /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après un pas sur le plan. */
   const [pasDuPlan, setPasDuPlan] = useState(0);
@@ -185,6 +187,7 @@ export default function InitiativeTracker({
     const detail = await api.lireCombat(campaignId, combatId, t("erreurLecture"));
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
+    setPorteursDAura(detail.porteursDAura ?? []);
   }
 
   /** Un geste du MJ : l'écran se met en attente, une erreur s'affiche, rien n'est avalé. */
@@ -265,6 +268,7 @@ export default function InitiativeTracker({
       const detail = await api.lireCombat(campaignId, id, t("erreurLecture"));
       setCombat(detail.combat);
       poserParticipants(detail.participants);
+      setPorteursDAura(detail.porteursDAura ?? []);
       setOuverts(new Set());
       setDetails({});
       setQuitterDemande(false);
@@ -604,6 +608,7 @@ export default function InitiativeTracker({
                   campaignId={campaignId}
                   combatId={combat.id}
                   participants={participants}
+                  porteursDAura={porteursDAura}
                   actif={actif?.id === p.id}
                   ouvert={ouverts.has(p.id)}
                   enCours={enCours}

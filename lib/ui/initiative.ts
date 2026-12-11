@@ -48,6 +48,18 @@ export function estUnPj(p: CombatParticipantRow): boolean {
   return p.source_kind === "entity";
 }
 
+/**
+ * V4-146 (esquisse A) — les porteurs d'aura dont le MJ peut dire cette ligne « dans l'aura » à la main :
+ * sur un allié (PJ ou allié), chaque autre porteur, quand l'un des deux n'a pas de jeton sur le plan
+ * (posés tous deux, la distance mesurée l'emporte). Un porteur déjà allumé reste montré, pour l'éteindre.
+ */
+export function aurasADire(p: CombatParticipantRow, participants: readonly CombatParticipantRow[], porteurs: readonly string[]): CombatParticipantRow[] {
+  if (!p.is_ally && !estUnPj(p)) return [];
+  const pose = (q: CombatParticipantRow) => q.pos_x !== null && q.pos_y !== null;
+  const allumees = p.in_aura_of ?? [];
+  return participants.filter((q) => q.id !== p.id && porteurs.includes(q.id) && (!pose(p) || !pose(q) || allumees.includes(q.id)));
+}
+
 /** Les joueuses dont le PJ n'a pas encore de score. */
 export function joueusesEnAttente(participants: readonly CombatParticipantRow[]): CombatParticipantRow[] {
   return participants.filter((p) => estUnPj(p) && p.initiative === null);
