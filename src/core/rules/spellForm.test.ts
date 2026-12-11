@@ -278,6 +278,13 @@ describe("V4-110 — un sort qui donne une capacité de monde", () => {
     expect(resume.genre).toBe("buff");
     expect(resume.buff?.modifiers[0]?.target).toBe("breathe.water");
     expect(spellNeedsTarget(resume.genre)).toBe(false);
+    expect(resume.maxTargets).toBe(1);
+  });
+
+  it("jusqu'à dix cibles (`targets_max`) : le nombre passe dans `targets.count` et dans le résumé", () => {
+    const v2 = effectsV1ToV2({ effects: [{ id: "e1", grant: "capability", capability: "walk.water", targets_max: 10 }] });
+    expect(v2.targets.count).toEqual({ op: "num", value: 10 });
+    expect(spellSummary(v2).maxTargets).toBe(10);
   });
 
   it("les trois sorts saisis dans spell-effects-2024.json sont des capacités de la liste fermée", () => {

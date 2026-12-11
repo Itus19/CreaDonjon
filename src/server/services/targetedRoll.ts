@@ -25,7 +25,7 @@ import { perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { attackSightFor, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
+import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
@@ -1531,6 +1531,8 @@ export async function resolveTargetedRoll(
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
+      // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
+      lireLumiere: (fiche: CharacterActionContext) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     };
     const metamagieJouee = (cast: CastSpellOutcome) => {
       const mm = cast.metamagie;

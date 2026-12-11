@@ -797,6 +797,12 @@ export async function castSpell(
     sansConcentration?: boolean;
     /** V4-107 (B5) : les faits d'une attaque de sort qui a touché (les marques posées sur la cible : Marque du chasseur). */
     faits?: FaitsDuJet;
+    /**
+     * V4-110 (Maître des ombres) : lit la lumière à la place du lanceur, toutes sources comprises
+     * (`lumiereDuLanceurEnPlace`, combatPerception). Absent : `lumiereDuLanceur` (sans les lumières des autres).
+     * Appelé seulement quand un lancer gratuit dépend de la lumière.
+     */
+    lireLumiere?: (ctx: CharacterActionContext) => Promise<"bright" | "dim" | "dark" | null>;
   }
 ): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -827,7 +833,7 @@ export async function castSpell(
         emplacementDemande: params.freeCastMode === "never",
         maitrise: ctx.sheet.proficiencyBonus,
         // V4-110 (Maître des ombres) : la lumière à sa place, lue seulement quand le lancer gratuit en dépend.
-        ...(accorde?.freeCast?.in_lighting ? { lumiere: await lumiereDuLanceur(supabase, { campaignId: params.campaignId, ctx }) } : {}),
+        ...(accorde?.freeCast?.in_lighting ? { lumiere: params.lireLumiere ? await params.lireLumiere(ctx) : await lumiereDuLanceur(supabase, { campaignId: params.campaignId, ctx }) } : {}),
       })
     : { gratuit: false, ressource: null };
   if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };

@@ -61,6 +61,8 @@ export const zEffectV1 = z.object({
   grant: z.enum(["temp_hp", "capability"]).optional(),
   /** V4-110 (E12) : avec `grant: "capability"`, la capacité de monde que le sort donne à sa cible le temps qu'il dure (Respiration aquatique). */
   capability: z.enum(WORLD_CAPABILITIES).optional(),
+  /** V4-110 : le nombre de cibles au plus (Respiration aquatique : dix créatures consentantes). Absent : une. */
+  targets_max: z.number().int().min(2).max(20).optional(),
   damage_type_choice: z.array(z.string().min(1)).min(2).optional(),
   leap: z.object({ on: z.literal("matching_dice"), range_m: z.number().positive() }).optional(),
   described: z.object({ fr: z.string().min(1), en: z.string().min(1).optional() }).optional(),
@@ -350,7 +352,7 @@ export function effectsV1ToV2(data: unknown, siblings: Siblings = new Map()): Ef
   if (base.effects.length === 0) return EMPTY_PAYLOAD;
   const variants = choix ? choix.map((t) => ({ id: t, label: { en: t }, effects: build(t).effects })) : null;
   return {
-    targets: { kind: base.kind, ...filter },
+    targets: { kind: base.kind, ...filter, ...(e.targets_max ? { count: { op: "num" as const, value: e.targets_max } } : {}) },
     effects: base.effects,
     durable_effects: durable,
     variants,

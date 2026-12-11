@@ -55,14 +55,14 @@
   },
   "water-breathing": {
     "_regle": "V4-110 — Respiration aquatique : les cibles respirent sous l'eau tant que le sort dure (capacité de monde `breathe.water`).",
-    "effect": { "grant": "capability", "capability": "breathe.water" }
+    "effect": { "grant": "capability", "capability": "breathe.water", "targets_max": 10 }
   },
   "feather-fall": {
     "_regle": "V4-110 — Feuille morte : les cibles tombent lentement et ne subissent aucun dégât de chute (capacité de monde `fall.slow`).",
-    "effect": { "grant": "capability", "capability": "fall.slow" }
+    "effect": { "grant": "capability", "capability": "fall.slow", "targets_max": 5 }
   },
   "water-walk": {
     "_regle": "V4-110 — Marche sur l'onde : les cibles marchent sur les liquides comme sur un sol ferme (capacité de monde `walk.water`).",
-    "effect": { "grant": "capability", "capability": "walk.water" }
+    "effect": { "grant": "capability", "capability": "walk.water", "targets_max": 10 }
   }
 }

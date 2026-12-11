@@ -9,12 +9,13 @@ import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, s
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
-import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, listCombatsForCampaign, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
+import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -159,6 +160,29 @@ export async function lumiereEnPlace(
     return lumiere ? [lumiere] : [];
   });
   return lightAt(pos, { ambient, sources });
+}
+
+/**
+ * V4-110 (Maître des ombres) — la lumière à la place d'un personnage, toutes
+ * les sources lues : en combat, sa case (`lumiereEnPlace` : l'ambiante et les
+ * lumières que portent les PJ posés) ; hors combat, `lumiereDuLanceur` (la
+ * scène, et la lumière qu'il porte). Passée à `castSpell` par ses appelants
+ * (`lireLumiere`) : `characterActions` ne peut pas importer ce module, qui
+ * relit les fiches. Coût : la liste des combats ; en combat sombre, les
+ * lignes et les fiches des PJ.
+ */
+export async function lumiereDuLanceurEnPlace(
+  supabase: TypedClient,
+  p: { campaignId: string | null; ctx: CharacterActionContext; locale: Locale },
+): Promise<Lighting | null> {
+  if (!p.campaignId) return null;
+  const combat = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running");
+  if (combat) {
+    const rows = await listCombatParticipants(supabase, combat.id);
+    const moi = rows.find((r) => r.entity_id === p.ctx.entityId);
+    if (moi) return lumiereEnPlace(supabase, { combat, rows, who: moi, campaignId: p.campaignId, locale: p.locale, loaded: [p.ctx] });
+  }
+  return lumiereDuLanceur(supabase, { campaignId: p.campaignId, ctx: p.ctx });
 }
 
 /**

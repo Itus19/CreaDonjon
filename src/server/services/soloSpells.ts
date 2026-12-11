@@ -1,4 +1,5 @@
 import "server-only";
+import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -541,6 +542,8 @@ export async function castSoloSpell(
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
+    // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues (seulement si le lancer gratuit en dépend).
+    lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
   const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
@@ -753,22 +756,30 @@ export async function castSoloSpell(
       detail.teleport = { range_m: tp.range_m, to: tp.to };
     }
   } else if (spell.genre === "buff") {
-    // V4-110 : un effet qui dure posé sur la cible nommée, soi par défaut (Respiration aquatique, Feuille morte, Marche sur l'onde).
+    // V4-110 : un effet qui dure posé sur chaque cible nommée, jusqu'au nombre du sort, soi par défaut
+    // (Respiration aquatique, Feuille morte, Marche sur l'onde).
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
-    const def = premierEffet?.summary.buff ?? null;
-    const porteur: { entityId: string } | { participantId: string } = target?.id.startsWith("participant:")
-      ? { participantId: target.id.slice("participant:".length) }
-      : { entityId: target?.id.startsWith("entity:") ? target.id.slice("entity:".length) : ctx.entityId };
-    facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"}.`);
+    const resume = premierEffet?.summary ?? null;
+    const def = resume?.buff ?? null;
+    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume?.maxTargets ?? 1) : [];
+    facts.push(`${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
     if (def && params.campaignId) {
-      const cle = "entityId" in porteur ? porteur.entityId : `participant:${porteur.participantId}`;
-      const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
-      const row = effectToRow({ ...effet, label: spell.label }, spell.key);
-      await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
+      const poses: string[] = [];
+      for (const c of porteurs) {
+        const porteur: { entityId: string } | { participantId: string } = c.id.startsWith("participant:")
+          ? { participantId: c.id.slice("participant:".length) }
+          : { entityId: c.id.startsWith("entity:") ? c.id.slice("entity:".length) : ctx.entityId };
+        const cle = "entityId" in porteur ? porteur.entityId : c.id;
+        const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        const row = effectToRow({ ...effet, label: spell.label }, spell.key);
+        await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+        poses.push(c.label);
+      }
       const capacites = def.modifiers.map((m) => m.target).filter(estCapaciteDeMonde);
-      if (capacites.length > 0) facts.push(`${target ? target.label : who} : ${capacites.map((c) => PHRASE_DE_CAPACITE[c]).join(", ")}, tant que dure le sort.`);
-      detail.buff = { effect: def.id, bearer: cle };
+      if (capacites.length > 0) facts.push(`${listeFr(poses)} : ${capacites.map((cap) => PHRASE_DE_CAPACITE[cap]).join(", ")}, tant que dure le sort.`);
+      detail.buff = { effect: def.id, bearers: porteurs.map((c) => c.id) };
     } else {
       facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
       detail.narrative_effect = true;
