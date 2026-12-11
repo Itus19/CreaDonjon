@@ -20,7 +20,7 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
-import { perceptionConditions } from "@/src/core/rules/perception";
+import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -1032,6 +1032,8 @@ export async function resolveTargetedRoll(
       situations: [
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) }))) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
+        // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
+        ...(enPleinSoleil(combat.lighting) ? (["in_sunlight"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),

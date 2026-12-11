@@ -67,7 +67,7 @@ export async function listCombatsForCampaign(supabase: TypedClient, campaignId: 
 export async function updateCombat(
   supabase: TypedClient,
   id: string,
-  patch: { name?: string | null; round?: number; turnIndex?: number; status?: string; sessionId?: string; lighting?: "bright" | "dim" | "dark" }
+  patch: { name?: string | null; round?: number; turnIndex?: number; status?: string; sessionId?: string; lighting?: "sunlight" | "bright" | "dim" | "dark" }
 ): Promise<CombatRow> {
   const update: Database["public"]["Tables"]["combats"]["Update"] = {};
   if (patch.sessionId !== undefined) update.session_id = patch.sessionId;

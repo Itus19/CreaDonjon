@@ -186,7 +186,7 @@ export function lancerJetCibleJoueur(campaignId: string, combatId: string, corps
 // ---- V3.1-184 : lumière et Se cacher ----------------------------------------------
 
 /** La lumière du combat (réglée par le MJ) : le serveur recalcule le masquage des joueuses. */
-export function changerLumiere(campaignId: string, combatId: string, lighting: "bright" | "dim" | "dark", parDefaut: string): Promise<CombatRow> {
+export function changerLumiere(campaignId: string, combatId: string, lighting: "sunlight" | "bright" | "dim" | "dark", parDefaut: string): Promise<CombatRow> {
   return appeler<CombatRow>(`${base(campaignId)}/${combatId}`, { method: "PATCH", headers: ENTETES_JSON, body: JSON.stringify({ lighting }) }, parDefaut);
 }
 

@@ -402,7 +402,7 @@ export default function InitiativeTracker({
   }
 
   /** V3.1-184 : la lumière du combat ; le serveur recalcule le masquage, le temps réel rapporte les lignes. */
-  async function regler(lumiere: "bright" | "dim" | "dark") {
+  async function regler(lumiere: "sunlight" | "bright" | "dim" | "dark") {
     if (!combat || combat.lighting === lumiere) return;
     await executer(async () => {
       poserCombat(await api.changerLumiere(campaignId, combat.id, lumiere, t("erreurGeste")));
@@ -553,6 +553,7 @@ export default function InitiativeTracker({
         <span className="pr-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t("lumiere")}</span>
         {(
           [
+            ["sunlight", "lumiereSoleil"],
             ["bright", "lumiereVive"],
             ["dim", "lumiereFaible"],
             ["dark", "lumiereTenebres"],

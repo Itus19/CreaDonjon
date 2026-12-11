@@ -20,7 +20,7 @@ export const patchCombatSchema = z
     name: z.string().trim().max(200).nullable().optional(),
     status: z.enum(["draft", "rolling", "running", "ended"]).optional(),
     /** V3.1-181 (ADR 0078) : la lumière ambiante du combat. */
-    lighting: z.enum(["bright", "dim", "dark"]).optional(),
+    lighting: z.enum(["sunlight", "bright", "dim", "dark"]).optional(),
   })
   .refine((data) => data.name !== undefined || data.status !== undefined || data.lighting !== undefined, { message: "Rien à modifier." });
 

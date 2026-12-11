@@ -2396,6 +2396,7 @@
     "actionPour": "Action for {nom}",
     "lumiere": "Light",
     "lumiereChoix": "Combat lighting",
+    "lumiereSoleil": "Full sun",
     "lumiereVive": "Bright",
     "lumiereFaible": "Dim",
     "lumiereTenebres": "Darkness",
