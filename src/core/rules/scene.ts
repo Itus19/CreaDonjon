@@ -395,6 +395,8 @@ export interface SceneState {
   voyage?: Voyage;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
+  /** V4-110 — sous l'eau, par personnage : le souffle dépensé (minutes) et l'Épuisement de la suffocation (`souffleSousLEau`). */
+  sousLEau?: Record<string, { minutes: number; epuisement: number }>;
 }
 
 export interface SceneCombatMinds {
@@ -614,6 +616,7 @@ export const zSceneState = z.object({
   streetsWalked: zTronconsParcourus.optional(),
   voyage: zVoyage.optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
+  sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   releve: z.literal(true).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  chuteDemandee,
+  remonteeDemandee,
+  souffleSousLEau,
+  consequencesDuMilieu,
+  sousLEauDemande,
+  degatsDeChute,
+  milieuAquatique,
+  souffleEnMinutes,
   EAU_QUOTA_L,
   NOURRITURE_QUOTA_KG,
   apportsDuTexte,
@@ -171,5 +179,91 @@ describe("jaugesDeSurvie — des mots, pas des chiffres", () => {
 describe("phraseSurvie", () => {
   it("dit les deux jauges en mots accordés à la faim et à la soif, pas à la personne", () => {
     expect(phraseSurvie({ faim: "presente", soif: "etanchee" })).toBe("faim présente, soif étanchée");
+  });
+});
+
+describe("V4-110 — l'eau et la chute lisent les capacités de monde", () => {
+  it("Cape de la raie manta (respirer sous l'eau) : sous l'eau, aucun souffle à retenir ; sans elle, le souffle", () => {
+    expect(milieuAquatique({ sousLEau: true, capacites: { "breathe.water": 1 } })).toBe("rien");
+    expect(milieuAquatique({ sousLEau: true })).toBe("souffle");
+  });
+  it("Anneau de marche sur l'eau : en surface, ni nage ni noyade", () => {
+    expect(milieuAquatique({ sousLEau: false, capacites: { "walk.water": 1 } })).toBe("rien");
+    expect(milieuAquatique({ sousLEau: false })).toBe("nage");
+  });
+  it("le souffle : 1 + Constitution minutes, 30 secondes au moins", () => {
+    expect(souffleEnMinutes(2)).toBe(3);
+    expect(souffleEnMinutes(-3)).toBe(0.5);
+  });
+  it("Anneau de feuille morte : une chute de 30 m ne blesse pas et ne met pas à terre ; sans lui, 10d6 et à terre ; 20d6 au plus", () => {
+    expect(degatsDeChute({ metres: 30, capacites: { "fall.slow": 1 } })).toEqual({ des: 0, aTerre: false, lente: true });
+    expect(degatsDeChute({ metres: 30 })).toEqual({ des: 10, aTerre: true, lente: false });
+    expect(degatsDeChute({ metres: 9 }).des).toBe(3);
+    expect(degatsDeChute({ metres: 200 }).des).toBe(20);
+    expect(degatsDeChute({ metres: 2 })).toEqual({ des: 0, aTerre: false, lente: false });
+  });
+});
+
+describe("V4-110 — la phrase dit la chute ou la plongée", () => {
+  it("sauter ou se laisser tomber d'une hauteur chiffrée : les mètres", () => {
+    expect(chuteDemandee("Je saute du toit, il y a bien 6 mètres")).toBe(6);
+    expect(chuteDemandee("je me laisse tomber dans le vide, 30 m plus bas")).toBe(30);
+    expect(chuteDemandee("Je bondis depuis le balcon (4,5 m)")).toBe(4.5);
+  });
+  it("sans hauteur, ou un saut en longueur : rien", () => {
+    expect(chuteDemandee("je saute du toit")).toBeNull();
+    expect(chuteDemandee("je saute par-dessus le fossé de 3 m")).toBeNull();
+    expect(chuteDemandee("je marche 6 mètres vers la porte")).toBeNull();
+  });
+  it("plonger, nager sous l'eau, retenir son souffle", () => {
+    expect(sousLEauDemande("Je plonge pour récupérer la clé")).toBe(true);
+    expect(sousLEauDemande("je nage sous l'eau jusqu'à la grille")).toBe(true);
+    expect(sousLEauDemande("je bois un peu d'eau")).toBe(false);
+  });
+});
+
+describe("V4-110 — consequencesDuMilieu : la chute et la plongée de la phrase", () => {
+  const base = { nom: "Ilda", modCon: 2, enCombat: true, lancerD6: (n: number) => n * 4 };
+  it("une chute de 9 m : 3d6 lancés par le serveur, à terre en combat", () => {
+    const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m" });
+    expect(c).toEqual({ degats: 12, aTerre: true, faits: ["Ilda tombe de 9 m : 3d6 = 12 dégâts contondants, à terre à l'arrivée."] });
+  });
+  it("avec Feuille morte (chute lente) : aucun dé", () => {
+    const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m", capacites: { "fall.slow": 1 } });
+    expect(c.degats).toBeNull();
+    expect(c.aTerre).toBe(false);
+  });
+  it("une phrase sans chute ni eau : rien", () => {
+    expect(consequencesDuMilieu({ ...base, texte: "je fouille le coffre" })).toEqual({ degats: null, aTerre: false, faits: [] });
+  });
+});
+
+describe("V4-110 — souffleSousLEau : le souffle se suit d'un tour à l'autre", () => {
+  const base = { nom: "Ilda", modCon: 2 };
+  it("plonger ouvre le suivi ; le souffle (Con +2 → 3 minutes) se dépense au temps du tour", () => {
+    const t = souffleSousLEau({ ...base, etat: null, texte: "je plonge vers l'épave", minutes: 1 });
+    expect(t.etat).toEqual({ minutes: 1, epuisement: 0 });
+    expect(t.faits).toEqual(["Ilda retient son souffle sous l'eau : encore 2 minutes avant de suffoquer."]);
+  });
+  it("à bout de souffle : un niveau d'Épuisement par tour de 6 secondes, 6 au plus", () => {
+    const combat = souffleSousLEau({ ...base, etat: { minutes: 3, epuisement: 0 }, texte: "je frappe le requin", minutes: 0.1 });
+    expect(combat.gagne).toBe(1);
+    expect(combat.etat).toEqual({ minutes: 3.1, epuisement: 1 });
+    const longue = souffleSousLEau({ ...base, etat: combat.etat, texte: "je fouille l'épave", minutes: 5 });
+    expect(longue.gagne).toBe(5);
+    expect(longue.etat?.epuisement).toBe(6);
+  });
+  it("remonter efface l'Épuisement de la suffocation, et le suivi", () => {
+    const t = souffleSousLEau({ ...base, etat: { minutes: 3.2, epuisement: 2 }, texte: "je remonte à la surface", minutes: 0.1 });
+    expect(t).toEqual({ etat: null, gagne: 0, retire: 2, faits: ["Ilda refait surface et respire : 2 niveaux d'Épuisement de la suffocation s'effacent."] });
+  });
+  it("respirer sous l'eau (Cape de la raie manta) : jamais suivi", () => {
+    const t = souffleSousLEau({ ...base, etat: null, texte: "je plonge", minutes: 10, capacites: { "breathe.water": 1 } });
+    expect(t).toEqual({ etat: null, gagne: 0, retire: 0, faits: ["Ilda respire sous l'eau."] });
+  });
+  it("hors de l'eau, rien ; et la phrase de remontée se reconnaît", () => {
+    expect(souffleSousLEau({ ...base, etat: null, texte: "je marche vers la porte", minutes: 1 }).faits).toEqual([]);
+    expect(remonteeDemandee("je refais surface")).toBe(true);
+    expect(remonteeDemandee("je sors de l'eau")).toBe(true);
   });
 });

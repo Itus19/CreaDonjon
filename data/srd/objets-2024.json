@@ -1664,5 +1664,46 @@
         }
       ]
     }
+  },
+  "ring-of-feather-falling": {
+    "_regle": "V4-110 — capacité de monde (brique E12).",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "fall.slow",
+          "op": "set",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "ring-of-water-walking": {
+    "_regle": "V4-110 — capacité de monde (brique E12).",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "walk.water",
+          "op": "set",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "cloak-of-the-manta-ray": {
+    "_regle": "V4-110 — capacité de monde (brique E12).",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "breathe.water",
+          "op": "set",
+          "value": 1
+        },
+        {
+          "target": "speed.swim",
+          "op": "max",
+          "value": 18
+        }
+      ]
+    }
   }
 }

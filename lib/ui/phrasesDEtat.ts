@@ -39,6 +39,8 @@ function phraseModificateur(target: string, op: string): string | null {
   }
   const resist = /^resist\.(\w+)$/.exec(target);
   if (resist) return `résistance:${resist[1]}`;
+  // V4-110 : une capacité de monde posée par l'état (Assourdi).
+  if (target === "hearing.none") return "N'entend rien : rate tout test qui demande l'ouïe.";
   const immune = /^immune\.(\w+)$/.exec(target);
   if (immune) return `Immunité aux dégâts : ${(DAMAGE_TYPE_LABELS_FR[immune[1]!] ?? immune[1]!).toLowerCase()}.`;
   return null;

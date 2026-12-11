@@ -6,16 +6,17 @@ import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, lightAt, perceptionConditions, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
-import { getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, listCombatsForCampaign, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
+import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -51,7 +52,8 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
   for (const [k, v] of Object.entries(ctx.sheet.senses)) if (v && v.value > 0) senses[k as keyof Perceiver["senses"]] = v.value;
   const pos = posOf(row);
   return {
-    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total },
+    // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
+    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities) },
     passive: ctx.sheet.passives.perception.value,
     light: pos && ctx.sheet.light ? { pos, bright: ctx.sheet.light.bright, dim: ctx.sheet.light.dim } : null,
     ctx,
@@ -162,6 +164,29 @@ export async function lumiereEnPlace(
     return lumiere ? [lumiere] : [];
   });
   return lightAt(pos, { ambient, sources });
+}
+
+/**
+ * V4-110 (Maître des ombres) — la lumière à la place d'un personnage, toutes
+ * les sources lues : en combat, sa case (`lumiereEnPlace` : l'ambiante et les
+ * lumières que portent les PJ posés) ; hors combat, `lumiereDuLanceur` (la
+ * scène, et la lumière qu'il porte). Passée à `castSpell` par ses appelants
+ * (`lireLumiere`) : `characterActions` ne peut pas importer ce module, qui
+ * relit les fiches. Coût : la liste des combats ; en combat sombre, les
+ * lignes et les fiches des PJ.
+ */
+export async function lumiereDuLanceurEnPlace(
+  supabase: TypedClient,
+  p: { campaignId: string | null; ctx: CharacterActionContext; locale: Locale },
+): Promise<Lighting | null> {
+  if (!p.campaignId) return null;
+  const combat = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running");
+  if (combat) {
+    const rows = await listCombatParticipants(supabase, combat.id);
+    const moi = rows.find((r) => r.entity_id === p.ctx.entityId);
+    if (moi) return lumiereEnPlace(supabase, { combat, rows, who: moi, campaignId: p.campaignId, locale: p.locale, loaded: [p.ctx] });
+  }
+  return lumiereDuLanceur(supabase, { campaignId: p.campaignId, ctx: p.ctx });
 }
 
 /**

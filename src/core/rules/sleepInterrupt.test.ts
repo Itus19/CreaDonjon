@@ -34,3 +34,13 @@ describe("le sommeil interrompu (V3.2-229, règles 2024)", () => {
     expect(premierReveil({ debut: minuit, minutes: 480, perceptionPassive: 10, tirer })).toEqual(premierReveil({ debut: minuit, minutes: 480, perceptionPassive: 10, tirer }));
   });
 });
+
+describe("V4-110 — un sourd ne se réveille pas au bruit", () => {
+  it("Assourdi : le bruit de la nuit (réveil 12) ne le réveille pas, l'attaque (réveil nul) si", () => {
+    const debut = { day: 1, hour: 22, minute: 0 };
+    const bruit = () => ({ phrase: "Des pas dans le couloir.", reveil: 12 });
+    expect(premierReveil({ debut, minutes: 480, perceptionPassive: 15, tirer: bruit })).not.toBeNull();
+    expect(premierReveil({ debut, minutes: 480, perceptionPassive: 15, tirer: bruit, sourd: true })).toBeNull();
+    expect(premierReveil({ debut, minutes: 480, perceptionPassive: 15, tirer: () => ({ phrase: "Une lame.", reveil: null }), sourd: true })?.minutesDormies).toBe(60);
+  });
+});

@@ -15,13 +15,15 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
-import { decideLongRest, LONG_REST_MIN_MINUTES, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
+import { estSourd } from "@/src/core/rules/perception";
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
@@ -630,6 +632,22 @@ async function applyResolvedTurn(
     effects.push(...(await fireActorTriggers(supabase, { ctx, actorEntityId: params.entityId, campaignId: params.campaignId, events: fired, scene })));
   }
 
+  // V4-110 (E12) : une chute chiffrée ou une plongée écrite dans la phrase ; les dés au serveur, la chute lente et
+  // la respiration aquatique lues dans les capacités de monde. Pas pour une résolution chaînée (déjà jouée).
+  const milieu =
+    params.choiceKind !== null
+      ? consequencesDuMilieu({
+          texte: params.text,
+          nom: ctx.entityName,
+          capacites: ctx.sheet.worldCapabilities,
+          modCon: ctx.sheet.abilities.con.mod,
+          enCombat: combatDuTour !== null,
+          lancerD6: (n) => rollDice(n, 6, serverRng).total,
+        })
+      : null;
+  if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
+  if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+
   // 3 a 5. L'application, la persistance et son journal : le coeur commun
   // (V3.1-105, ADR 0042), partage avec la table. Le combat de la scene s'il
   // y en a un, sinon celui qui tourne dans la campagne — meme source que les
@@ -714,10 +732,12 @@ async function applyResolvedTurn(
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
+  if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
   let sommeil: ReturnType<typeof decideLongRest> = null;
+  let dureeDuRepos: number | undefined;
   // V3.2-218 : le repos court du récit, décidé avec la même horloge.
   let pause: ReturnType<typeof decideShortRest> = null;
   // V3.2-229 : la nuit coupée, et le repos long repris.
@@ -735,6 +755,8 @@ async function applyResolvedTurn(
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
+  // V4-110 : le souffle sous l'eau de ce tour (Épuisement gagné ou retiré, et ses phrases).
+  let souffle: ReturnType<typeof souffleSousLEau> | null = null;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -765,20 +787,24 @@ async function applyResolvedTurn(
       // V3.2-229 — un repos long coupé, repris dans l'heure : ce qui reste à dormir, plus une heure par interruption.
       const coupe = scene.sommeilCoupe?.[params.entityId];
       reprise = coupe && enMinutesDeJeu(scene.time) - enMinutesDeJeu(coupe.fin) <= 60 ? coupe : null;
+      // V4-110 : la Transe (`rest.trance`) finit le repos long en quatre heures.
+      dureeDuRepos = dureeDuReposLong(ctx.sheet.worldCapabilities);
       sommeil = decideLongRest({
         sommeil: !enRoute && sommeilDemande(params.text),
         minutesEcrites,
         enCombat: scene.activeCombatId !== null,
         maintenant: scene.time,
         dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null,
-        ...(reprise ? { requis: minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: LONG_REST_MIN_MINUTES }) } : {}),
+        requis: reprise ? minutesPourReprendre({ dormies: reprise.dormies, interruptions: reprise.interruptions, requis: dureeDuRepos }) : dureeDuRepos,
       });
       // V3.2-218 — le repos court quand le joueur écrit que son personnage se repose (le sommeil reste un repos long).
       if (!sommeil) pause = decideShortRest({ demande: reposCourtDemande(params.text), minutesEcrites, enCombat: scene.activeCombatId !== null });
       // V3.2-229 — la nuit peut être coupée : un bruit, une attaque. Le moteur tire, heure par heure.
       if (sommeil && sommeil.minutes >= 60) {
         try {
-          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value });
+          // V4-110 : qui n'entend rien (Assourdi, `hearing.none`) ne se réveille pas au bruit.
+          const sourd = estSourd({ capacites: ctx.sheet.worldCapabilities, etats: applied.state.actors[params.entityId]?.conditions });
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value, sourd });
         } catch (e) {
           // Le tour passe d'abord : sans tirage, la nuit va à son terme.
           console.error("Nuit non tirée", e);
@@ -894,6 +920,23 @@ async function applyResolvedTurn(
         const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
+      }
+      // V4-110 — sous l'eau, le souffle se dépense au temps du tour (6 secondes en combat), puis la suffocation épuise.
+      souffle = souffleSousLEau({
+        etat: scene.sousLEau?.[params.entityId] ?? null,
+        texte: params.text,
+        nom: ctx.entityName,
+        capacites: ctx.sheet.worldCapabilities,
+        modCon: ctx.sheet.abilities.con.mod,
+        minutes: scene.activeCombatId ? MINUTES_PAR_TOUR : minutes,
+      });
+      if (souffle.etat || scene.sousLEau?.[params.entityId]) {
+        const sous = { ...(scene.sousLEau ?? {}) };
+        if (souffle.etat) sous[params.entityId] = souffle.etat;
+        else delete sous[params.entityId];
+        const suite: typeof scene = { ...scene, sousLEau: sous };
+        if (Object.keys(sous).length === 0) delete suite.sousLEau;
+        scene = suite;
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
       if (enRoute && route) {
@@ -1122,12 +1165,25 @@ async function applyResolvedTurn(
     });
   }
 
+  // V4-110 — la suffocation donne un niveau d'Épuisement par tour à bout de souffle ; respirer de nouveau les retire tous.
+  if (souffle && (souffle.gagne > 0 || souffle.retire > 0)) {
+    const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { exhaustion: Math.max(0, Math.min(6, avant.exhaustion + souffle.gagne - souffle.retire)) },
+      note: souffle.retire > 0 ? "Respire de nouveau" : "Suffocation",
+      actor: "system",
+      actorUserId: params.callerId,
+    });
+  }
+
   // V3.2-106 : l'Épuisement des journées passées, avant le repos qui en retire un.
   if (repas || survie) await ecrireSurvie(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, repas, bilan: survie });
 
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
-  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos) : null;
+  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos) : null;
   // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
   if (sommeil && nuit) {
     const heures = Math.floor(nuit.minutesDormies / 60);
@@ -1197,7 +1253,7 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

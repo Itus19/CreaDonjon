@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { castSpellSchema } from "@/lib/characterActions/schemas";
 import { castSpell } from "@/src/server/services/characterActions";
+import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import type { Locale } from "@/src/i18n/request";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     critical: body.critical,
     actorUserId: userId,
     locale,
+    // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
+    lireLumiere: (ctx) => lumiereDuLanceurEnPlace(supabase, { campaignId: body.campaignId ?? null, ctx, locale }),
   });
 
   if ("error" in result) {

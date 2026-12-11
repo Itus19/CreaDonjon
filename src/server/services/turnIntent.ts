@@ -84,7 +84,7 @@ import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
-import { perceptionConditions } from "@/src/core/rules/perception";
+import { estSourd, perceptionConditions, testDemandeLOuie } from "@/src/core/rules/perception";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { carteDInitiative } from "@/src/core/rules/combatSoloVue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -485,7 +485,12 @@ export async function readClassifyContext(
  * le moteur, ou le joueur a choisi « Sans jet » sur la pastille. Le fait
  * correspondant part au narrateur, qui raconte en conséquence.
  */
-export type SansJet = { raison: "evidente" } | { raison: "automatique"; what: string; dc: number } | { raison: "joueur" };
+export type SansJet =
+  | { raison: "evidente" }
+  | { raison: "automatique"; what: string; dc: number }
+  | { raison: "joueur" }
+  /** V4-110 : le test rate d'office (Assourdi : un test qui demande l'ouïe). */
+  | { raison: "echec_automatique"; what: string; pourquoi: string };
 
 /**
  * V3.2-24 : `tier`, le palier rendu par le classement du modèle — posé par la
@@ -846,6 +851,7 @@ export async function executeIntent(
     if (sansJet?.raison === "evidente") facts.push(`Réussite sans jet : action évidente pour ${data.actor.name}.`);
     if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
     if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
+    if (sansJet?.raison === "echec_automatique") facts.push(`${sansJet.what} : échec automatique, ${sansJet.pourquoi}.`);
     // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
     const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
     if (oracle) facts.push(oracleFact(oracle));
@@ -1057,7 +1063,12 @@ export async function executeIntent(
  */
 
 /** V3.2-24 : `auto` — le pire jet atteint le DD tiré du palier ; rien n'est posé, la route joue le tour sans dé. */
-export type ProposeIntentOutcome = { kind: "pending"; request: PendingRequest } | { kind: "auto"; what: string; dc: number } | { error: IntentErrorReason };
+export type ProposeIntentOutcome =
+  | { kind: "pending"; request: PendingRequest }
+  | { kind: "auto"; what: string; dc: number }
+  /** V4-110 : raté d'office, sans dé (Assourdi qui écoute). */
+  | { kind: "auto_fail"; what: string; pourquoi: string }
+  | { error: IntentErrorReason };
 
 interface PendingBasis {
   kind: PendingRequestKind;
@@ -1263,6 +1274,14 @@ export async function proposeIntentRequest(
   // V3.2-24 (ADR 0113) : le palier du classement devient un DD, ici, par le
   // moteur ; et si le pire jet l'atteint, aucun dé ne se pose.
   const tier = choice.kind === "weapon_attack" ? undefined : choice.tier;
+
+  // V4-110 (`hearing.none`) : qui n'entend rien rate d'office un test de Perception qui demande l'ouïe, sans dé.
+  if (choice.kind === "skill_check" && testDemandeLOuie({ competence: choice.actionId, texte: params.text })) {
+    const etats = (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions;
+    if (estSourd({ capacites: ctx.sheet.worldCapabilities, etats: [...etats, ...ctx.activeEffects.flatMap((e) => e.conditions)] })) {
+      return { kind: "auto_fail", what: basis.what, pourquoi: `${ctx.entityName} n'entend rien` };
+    }
+  }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher : DD 15 (règles 2024), jamais de réussite automatique.
   const cacheEnCombat = choice.kind === "skill_check" && choice.actionId === "stealth" && choice.dc === null && (await getSceneState(supabase, params.campaignId))?.activeCombatId != null;
@@ -1898,7 +1917,7 @@ async function finishResolution(
   }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
-  const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total }) : null;
+  const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
   const facts = [
     ...(relance ? [relance] : []),
     `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +

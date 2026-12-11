@@ -23,3 +23,18 @@ describe("V4-125 — se cacher et chercher en solo", () => {
     expect(bonusDePerception({ abilities: { wis: 14 } })).toBe(2);
   });
 });
+
+describe("V4-110 — Discrétion naturelle (hide.behind_larger)", () => {
+  const halfelin = { capacites: { "hide.behind_larger": 1 }, taille: "small" as const };
+  it("un halfelin au contact d'un ennemi se cache derrière une alliée Moyenne ; sans la capacité, refusé", () => {
+    expect(peutSeCacherEnCombat({ total: 16, ennemisAuContact: 1, ...halfelin, voisins: ["medium"] })).toEqual({ cache: true, derriere: true });
+    expect(peutSeCacherEnCombat({ total: 16, ennemisAuContact: 1, taille: "small", voisins: ["medium"] })).toEqual({ cache: false, raison: "au_contact" });
+  });
+  it("une voisine de sa taille ne le voile pas ; le DD 15 reste dû", () => {
+    expect(peutSeCacherEnCombat({ total: 16, ennemisAuContact: 1, ...halfelin, voisins: ["small", "tiny"] })).toEqual({ cache: false, raison: "au_contact" });
+    expect(peutSeCacherEnCombat({ total: 12, ennemisAuContact: 1, ...halfelin, voisins: ["large"] })).toEqual({ cache: false, raison: "rate" });
+  });
+  it("sans ennemi au contact, rien ne change", () => {
+    expect(peutSeCacherEnCombat({ total: 15, ennemisAuContact: 0, ...halfelin })).toEqual({ cache: true });
+  });
+});
