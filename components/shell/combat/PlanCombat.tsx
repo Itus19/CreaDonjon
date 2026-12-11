@@ -21,6 +21,7 @@ import {
   vueQuiCadre,
   voileLumiere,
   zoomerAutour,
+  zonesPeintes,
   type Cadre,
   type EtapeZone,
   type JetonPlan,
@@ -30,6 +31,8 @@ import {
   type Surcharge,
   type VuePlan,
   type ZoneAPoser,
+  type ZoneDurable,
+  type ZonePeinte,
 } from "@/lib/ui/planCombat";
 
 /**
@@ -76,6 +79,10 @@ export interface PlanCombatProps {
   zone?: ZonePosee;
   /** V3.1-184 : la lumière du combat ; le plan s'assombrit en lumière faible et dans les ténèbres. */
   lumiere?: Lumiere | string | null;
+  /** V4-108 (esquisse A) : les zones qui durent, peintes et nommées ; chacune suit son jeton central. */
+  zonesDurables?: readonly ZoneDurable[];
+  /** Une joueuse ne voit rien dans des ténèbres : la zone opaque se peint par-dessus les jetons. */
+  opaquesParDessus?: boolean;
 }
 
 interface Glisse {
@@ -97,7 +104,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -313,6 +320,23 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const etapesZoneListe = zone ? etapesZone(zone.zone.spec) : [];
 
   const voile = voileLumiere(lumiere);
+  const peintes = zonesPeintes(zonesDurables, affiches);
+  const dessous = peintes.filter((z) => !(z.opaque && opaquesParDessus));
+  const dessus = peintes.filter((z) => z.opaque && opaquesParDessus);
+  // V4-108 (esquisse A des épargnées) : les jetons qu'une zone épargne portent un anneau pointillé vert.
+  const epargnes = new Set(zonesDurables.flatMap((z) => z.epargnes ?? []));
+  const peindre = (z: ZonePeinte) => (
+    <g key={z.id} pointerEvents="none" data-zone={z.id}>
+      {z.contour.type === "cercle" ? (
+        <circle cx={ecran(z.contour.centre).x} cy={ecran(z.contour.centre).y} r={z.contour.rayon * k} className={z.teinte} strokeWidth={1.5} />
+      ) : (
+        <polygon points={z.contour.points.map((p) => `${ecran(p).x},${ecran(p).y}`).join(" ")} className={z.teinte} strokeWidth={1.5} strokeLinejoin="round" />
+      )}
+      <text x={ecran(z.etiquette).x} y={ecran(z.etiquette).y - 4} textAnchor="middle" className={`${z.texte} text-xs`}>
+        {z.label}
+      </text>
+    </g>
+  );
   const peutRetirer = retirable && onDeplacer && jetonChoisi?.pos && deplacables(jetonChoisi.id) && !zone;
 
   return (
@@ -355,6 +379,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       >
         {voile && <div className={`pointer-events-none absolute inset-0 ${voile}`} data-testid="plan-voile" aria-hidden="true" />}
         <svg width={cadre.largeur} height={cadre.hauteur} className="absolute inset-0" role="img" aria-label={t("planTitre")}>
+          {dessous.map(peindre)}
           {contour?.type === "cercle" && (
             <circle cx={ecran(contour.centre).x} cy={ecran(contour.centre).y} r={contour.rayon * k} className="fill-accent/15 stroke-accent" strokeWidth={2} />
           )}
@@ -410,6 +435,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 <circle r={RAYON_TOUCHER} className="fill-transparent" />
                 {j.actif && <circle r={RAYON_JETON + 5} className="fill-none stroke-ink" strokeWidth={2} />}
                 {dedans.has(j.id) && <circle r={RAYON_JETON + 5} className="fill-none stroke-success" strokeWidth={3} />}
+                {epargnes.has(j.id) && <circle r={RAYON_JETON + 5} className="fill-none stroke-success" strokeWidth={2} strokeDasharray="3 3" data-epargne={j.id} />}
                 {choisi === j.id && <circle r={RAYON_JETON + 8} className="fill-none stroke-ink-soft" strokeWidth={1.5} strokeDasharray="3 3" />}
                 <circle
                   r={enGlisse ? RAYON_JETON + 3 : RAYON_JETON}
@@ -427,6 +453,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               </g>
             );
           })}
+
+          {dessus.map(peindre)}
 
           {mesure && mesure.de.pos && mesure.vers.pos && (
             <text
