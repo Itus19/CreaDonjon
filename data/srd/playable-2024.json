@@ -7007,5 +7007,390 @@
         }
       ]
     }
+  },
+  "spirit-guardians": {
+    "_regle": "Esprits gardiens (sort, niveau 3, concentration 10 minutes) : une Émanation de 4,50 m autour du lanceur ; une créature non désignée qui y entre pour la première fois d'un tour ou y termine son tour fait un JS de Sagesse : 3d8 radiants sur un échec, la moitié sur une réussite ; +1d8 par niveau au-delà du 3e ; Vitesse réduite de moitié dans la zone (V4-108 : zone qui suit le lanceur, D5 ; créatures épargnées désignées au lancement ; variante nécrotique).",
+    "activation": {
+      "activations": [
+        {
+          "id": "spirit-guardians",
+          "label": {
+            "fr": "Esprits gardiens",
+            "en": "Spirit Guardians"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "spirit-guardians"
+            }
+          ],
+          "variants": [
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Dégâts radiants",
+                "en": "Radiant damage"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "spirit-guardians"
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Dégâts nécrotiques",
+                "en": "Necrotic damage"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "spirit-guardians-necrotic"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Des esprits protecteurs volètent autour de vous pour toute la durée, sous forme d’une Émanation de 4,50 m."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "spirit-guardians",
+          "label": {
+            "fr": "Esprits gardiens",
+            "en": "Spirit Guardians"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 4.5,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "enemies",
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "wis",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "radiant"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "spare_chosen": true
+          }
+        },
+        {
+          "id": "spirit-guardians-necrotic",
+          "label": {
+            "fr": "Esprits gardiens",
+            "en": "Spirit Guardians"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 4.5,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "enemies",
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "wis",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "necrotic"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "spare_chosen": true
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone",
+          "missing": "La Vitesse réduite de moitié se compte comme un terrain difficile (chaque mètre en coûte deux), ce qui revient au même pour un pas tout entier dans la zone.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "web": {
+    "_regle": "Toile d'araignée (sort, niveau 2, concentration 1 heure) : un Cube de 6 m en un point à 18 m ; Terrain difficile et Visibilité réduite ; une créature qui y entre pour la première fois d'un tour ou y commence son tour fait un JS de Dextérité, Entravée sur un échec (V4-108 : zone posée sur l'objet du sort, D5 et D6).",
+    "activation": {
+      "activations": [
+        {
+          "id": "web",
+          "label": {
+            "fr": "Toile d’araignée",
+            "en": "Web"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "web",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "web"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous invoquez une masse gluante de fils d’araignée en un point que vous choisissez à portée. Pour toute la durée, cette toile remplit un Cube de 6 m depuis ce point d’origine."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "web",
+          "label": {
+            "fr": "Toile d’araignée",
+            "en": "Web"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_start"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ],
+                "while_inside": true,
+                "escape": {
+                  "ability": "str",
+                  "skill": "athletics",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true,
+              "obscured": "light"
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si les fils ne peuvent pas se fixer à deux volumes solides",
+          "missing": "Le plan ne connaît pas les appuis : la toile tient toujours.",
+          "brick": "other"
+        },
+        {
+          "text": "La toile est inflammable",
+          "missing": "Brûler la toile se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "darkness": {
+    "_regle": "Ténèbres (sort, niveau 2, concentration 10 minutes) : une Sphère de 4,50 m de ténèbres magiques en un point à 18 m ; la vision dans le noir n'y voit pas (V4-108 : zone posée sur l'objet du sort, D6).",
+    "activation": {
+      "activations": [
+        {
+          "id": "darkness",
+          "label": {
+            "fr": "Ténèbres",
+            "en": "Darkness"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "darkness",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "darkness"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "darkness",
+          "label": {
+            "fr": "Ténèbres",
+            "en": "Darkness"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 4.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "darkness": "magical",
+              "obscured": "heavy"
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez lancer le sort sur un objet porté par personne",
+          "missing": "Les Ténèbres se posent en un point (leur jeton) ; posées sur un objet, le recouvrir pour les bloquer se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur",
+          "missing": "La dissipation des lumières magiques se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

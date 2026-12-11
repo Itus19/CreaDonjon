@@ -14,12 +14,16 @@ import {
   basculerCible,
   ciblesActivationJoueur,
   ciblesActivationMj,
+  epargnablesJoueur,
+  epargnablesMj,
   ligneResultat,
   rageAProlonger,
   resumeActivation,
   ressourceManquante,
   ressourceRestante,
   tempsRestant,
+  zoneEpargnable,
+  type Epargnable,
 } from "@/lib/ui/activationFiche";
 import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
@@ -235,6 +239,9 @@ function CarteCapacite(
   const choixDeForme = choixDesEffets(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
   const [formes, setFormes] = useState<{ forms: { key: string; name: string }[]; others: { key: string; name: string }[] } | "chargement" | null>(null);
   const [forme, setForme] = useState<string | null>(null);
+  // V4-108 (esquisse A) : une zone qui épargne des créatures désignées (Esprits gardiens) ouvre, au toucher, la liste du combat, alliés cochés.
+  const epargnable = zoneEpargnable(bloc, variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
+  const [epargne, setEpargne] = useState<{ liste: Epargnable[]; cochees: string[] } | "lecture" | null>(null);
   async function chargerFormes() {
     if (campaignId === null) return;
     setFormes("chargement");
@@ -287,7 +294,7 @@ function CarteCapacite(
   const visePersonne = activation.targets.kind !== "self";
   const max = resume.cibles?.max ?? null;
 
-  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point) {
+  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[]) {
     if (campaignId === null) return;
     setEnvoi(true);
     setErreur(null);
@@ -300,6 +307,7 @@ function CarteCapacite(
           ...(area ? { area } : {}),
           ...(destination ? { destination } : {}),
           ...(choixDeForme && forme ? { creature: forme } : {}),
+          ...(epargnees ? { sparedParticipantIds: epargnees } : {}),
           ...(p.sort
             ? {
                 spell: {
@@ -315,6 +323,7 @@ function CarteCapacite(
       setCibles(null);
       setChoisies([]);
       setZone(null);
+      setEpargne(null);
       p.apresActivation();
     } catch (e) {
       if (e instanceof ErreurLancer) setErreur(e.message);
@@ -340,6 +349,23 @@ function CarteCapacite(
     setCibles(liste ?? "aucunCombat");
   }
 
+  /** V4-108 : la liste des créatures à épargner, lue au toucher ; sans combat, personne à désigner : le sort se lance tout de suite. */
+  async function ouvrirEpargne() {
+    if (campaignId === null) return;
+    setResultat(null);
+    setErreur(null);
+    setEpargne("lecture");
+    const liste = estMj
+      ? await lireCombatEnCours(campaignId, t("erreur")).then((c) => (c ? epargnablesMj(c.participants, p.entityId, textes) : null))
+      : await lireCombatEnCoursJoueur(campaignId).then((c) => (c ? epargnablesJoueur(c.participants, p.entityId, textes) : null));
+    if (liste === null) {
+      setEpargne(null);
+      await jouer([]);
+      return;
+    }
+    setEpargne({ liste, cochees: liste.filter((x) => x.allie).map((x) => x.id) });
+  }
+
   /** V3.1-170 : lit le combat en cours avec les positions, et retrouve le jeton du lanceur. */
   async function ouvrirZone() {
     if (campaignId === null) return;
@@ -363,7 +389,7 @@ function CarteCapacite(
 
   const ouvert = cibles !== null;
   const zoneOuverte = zone !== null;
-  const occupe = p.busy || envoi || cibles === "lecture" || zone === "lecture";
+  const occupe = p.busy || envoi || cibles === "lecture" || zone === "lecture" || epargne === "lecture";
   const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement;
 
   return (
@@ -373,12 +399,12 @@ function CarteCapacite(
           <span className="break-words text-sm font-semibold text-ink">{nomCapacite}</span>
           <span className="break-words text-xs text-ink-muted">{prolonger ? t("rageActive") : morceaux.join(" · ")}</span>
         </div>
-        {!ouvert && !zoneOuverte && !reaction && (
+        {!ouvert && !zoneOuverte && epargne === null && !reaction && (
           <button
             type="button"
             className={BOUTON_PRINCIPAL}
             disabled={occupe || bloque}
-            onClick={() => (zoneActivation || teleportM !== undefined ? void ouvrirZone() : visePersonne ? void ouvrirChoix() : void jouer([]))}
+            onClick={() => (zoneActivation || teleportM !== undefined ? void ouvrirZone() : visePersonne ? void ouvrirChoix() : epargnable ? void ouvrirEpargne() : void jouer([]))}
           >
             {zoneActivation ? t("poserZone") : teleportM !== undefined ? t("teleportation.choisir") : prolonger ? t("prolonger") : t("utiliser")}
           </button>
@@ -538,6 +564,34 @@ function CarteCapacite(
           onValider={(area, retenues) => void jouer(retenues, area)}
           onAnnuler={() => setZone(null)}
         />
+      )}
+
+      {epargne === "lecture" && <p className="text-xs text-ink-muted">{t("lectureCombat")}</p>}
+      {epargne !== null && epargne !== "lecture" && (
+        <div className="flex flex-col gap-2 rounded-md bg-panel p-2.5">
+          <span className={ETIQUETTE}>{t("epargne.titre")}</span>
+          {epargne.liste.length === 0 && <p className="text-xs text-ink-muted">{t("aucuneCible")}</p>}
+          {epargne.liste.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center gap-x-2 text-sm">
+              <Checkbox
+                checked={epargne.cochees.includes(c.id)}
+                onChange={() => setEpargne({ ...epargne, cochees: basculerCible(epargne.cochees, c.id, null) })}
+                aria-label={t("epargne.cocher", { nom: c.label })}
+                disabled={envoi}
+              />
+              <span className="min-w-0 flex-1 break-words text-ink">{c.label}</span>
+              {c.info && <span className="text-xs text-ink-muted">{c.info}</span>}
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={BOUTON_PRINCIPAL} disabled={envoi} onClick={() => void jouer([], undefined, undefined, epargne.cochees)}>
+              {t("epargne.lancer", { nom: nomCapacite, n: epargne.cochees.length })}
+            </button>
+            <button type="button" className={BOUTON_SECONDAIRE} disabled={envoi} onClick={() => setEpargne(null)}>
+              {t("annuler")}
+            </button>
+          </div>
+        </div>
       )}
 
       {ouvert && (
