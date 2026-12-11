@@ -144,6 +144,8 @@ export interface ResolvedTurnRecord extends TurnRecord {
   effects: ResolvedEffect[];
   /** V4-119 : sans plan, la cible repoussée (botte Poussée) change de zone ; la boucle de tour l'écrit dans la scène. */
   zoneForcee?: { entityId: string; zone: "engaged" | "near" | "far" };
+  /** V4-113 : sans plan, les zones vis-à-vis du personnage après un sort qui pousse ou téléporte ; la boucle de tour les écrit. */
+  zonesForcees?: Record<string, "engaged" | "near" | "far">;
 }
 
 function itemRef(item: InventoryItem): BlockReference | null {
@@ -888,7 +890,7 @@ export async function executeIntent(
       // V3.2-222 : une composante consumée a déjà quitté le sac ; le relevé d'avant le sort permet de l'annuler.
       ...(cast.inventoryBefore !== undefined ? { inventoryBefore: cast.inventoryBefore } : {}),
     });
-    return { kind: "roll", facts: cast.facts, eventId, detail: payload, effects: cast.effects, ...(cast.zoneForcee ? { zoneForcee: cast.zoneForcee } : {}) };
+    return { kind: "roll", facts: cast.facts, eventId, detail: payload, effects: cast.effects, ...(cast.zoneForcee ? { zoneForcee: cast.zoneForcee } : {}), ...(cast.zonesForcees ? { zonesForcees: cast.zonesForcees } : {}) };
   }
 
   if (choice.kind === "weapon_attack") {

@@ -110,7 +110,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☑ | Opus | sans | Les capacités de monde | — |
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☑ | Opus | sans | Les charges d'objet | — |
 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper | — |
-| [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☐ | Opus | sans | Pousser, attirer, téléporter | — |
+| [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter | — |
 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table | — |
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération | — |
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |

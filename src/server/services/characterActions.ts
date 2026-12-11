@@ -108,7 +108,7 @@ import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
-import { spellSummary } from "@/src/core/rules/spellCast";
+import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -1072,7 +1072,7 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -1085,6 +1085,8 @@ export async function readSpellMechanics(
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
     // V3.2-118 : la cible refait sa sauvegarde à la fin de chacun de ses tours.
     repeatSave: summary.repeatSave,
+    // V4-113 (C11) : la cible poussée ou attirée sur un échec (Vague tonnante).
+    ...(summary.push ? { push: summary.push } : {}),
     // V4-129 : le niveau et l'école (Sort mineur appuyé, Façonneur de sorts).
     ...spellLevelAndSchool(resolved.blocksByType.get("spell_casting")),
   };
