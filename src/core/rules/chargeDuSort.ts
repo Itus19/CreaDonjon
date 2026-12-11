@@ -3,7 +3,8 @@ import { parseFormula } from "../formula/parser";
 import type { EffectsBlockData, ScalingBlockData } from "../schemas/rule-blocks/blocks";
 import { resolveScaledFormulaText } from "./scaling";
 import { spellSummary } from "./spellCast";
-import type { EffectNode } from "./triggers";
+import { effectBranches, type EffectNode } from "./triggers";
+import { ABILITIES, type Ability } from "./abilities";
 
 /**
  * V4-120 — la charge d'effets d'un sort telle qu'elle part au lancer, avant
@@ -78,4 +79,23 @@ function remplacerArbre(f: FormulaNode, motif: FormulaNode, par: FormulaNode): F
     default:
       return { ...f, args: [remplacerArbre(f.args[0], motif, par), remplacerArbre(f.args[1], motif, par)] };
   }
+}
+
+/**
+ * V4-120 / V4-144 — les sauvegardes qu'impose la touche d'une attaque de sort (Rayon empoisonné) : la cible y
+ * répond avec sa fiche, que l'appelant lit seulement pour ces caractéristiques.
+ */
+export function sauvegardesALaTouche(effets: EffectsBlockData): Ability[] {
+  const out = new Set<Ability>();
+  const parcourir = (liste: readonly EffectNode[]) => {
+    for (const e of liste) {
+      if (e.action === "saving_throw") {
+        const a = ABILITIES.find((x) => x === e.ability.toLowerCase());
+        if (a) out.add(a);
+      }
+      for (const b of effectBranches(e)) parcourir(b);
+    }
+  };
+  for (const e of effets.effects) if (e.action === "attack") parcourir(e.on_hit ?? []);
+  return [...out];
 }

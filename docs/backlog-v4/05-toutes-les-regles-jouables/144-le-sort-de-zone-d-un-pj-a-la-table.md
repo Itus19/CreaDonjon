@@ -21,7 +21,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Requête : `extraTargetIds` (Zod, 29 au plus) sur les deux routes du jet ciblé ; la reprise d'un Contresort rejoue la même entrée.
 - Serveur (`sortDeZoneALaTable.ts`) : un seul `castSpell` (dégâts lancés une fois) ; chaque créature qui n'est pas un PJ sauvegarde aussitôt par l'exécuteur (bonus, dés de Bénédiction, états, règles contre un sort) ; chaque PJ coché reçoit sa demande de sauvegarde, dégâts figés, ou rate d'office selon ses états ; Sort intensifié sur la première cible cochée. Défenses aux dégâts typés et « hors de combat » pour chaque cible.
 
+**Comblé avant la fusion** (11 décembre 2026, choix de l'auteur « Compléter d'abord »).
+- Épargne à plusieurs cibles (esquisse A du 11 décembre, `esquisses-epargne.html`) : avec la pastille du Façonneur de sorts ou du Sort prudent, chaque ligne cochée porte « Épargné » ; `protectedIds` (Zod) part avec le sort ; le serveur protège d'abord par le Façonneur (évocation, 1 + niveau), puis par le Sort prudent s'il est payé (modificateur de Charisme). Une protégée réussit d'office, sans dégâts ni demande.
+- États qui durent à la table : l'effet que construit l'exécuteur (concentration du lanceur, sauvegarde répétée) se pose sur la cible qui rate (`tenirEtatsALaTable.ts`) ; pour un PJ, il part dans sa demande de sauvegarde (`hold`, sans migration : le JSON de la demande) et se pose à la réponse s'il échoue. Vaut aussi à une cible seule.
+- Attaque de sort d'un PJ à la table : une touche joue toute la branche par l'exécuteur (sauvegarde à la touche avec la fiche de la cible, état imposé, effet qui dure) ; `sauvegardesALaTouche` est partagée avec le solo.
+
 **Limites.**
-- Façonneur de sorts et Sort prudent à plusieurs cibles : on décoche les créatures épargnées (elles ne sont pas dans le sort).
-- Les états imposés à plusieurs cibles se posent sans effet qui dure (comme à une cible seule) : pas de sauvegarde répétée ni de lien à la concentration à la table.
 - Une sauvegarde imposée par une aptitude du lanceur (Mante de majesté, Embuscade magique) ne joue qu'à une cible seule.

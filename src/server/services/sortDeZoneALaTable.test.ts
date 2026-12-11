@@ -10,6 +10,7 @@ vi.mock("server-only", () => ({}));
 let naturels: number[] = [];
 const bonus: Record<string, number> = { worg: 2, ogre: -1 };
 let demandeLeSort: { metamagie?: { ids: string[] } } = {};
+let tenir = false;
 
 vi.mock("@/src/server/services/participantSave", () => ({
   targetSaveBonus: async (_s: unknown, p: { target: CombatParticipantRow }) => ({ bonus: bonus[p.target.id] ?? 0, hint: null, dice: [], situation: { avantage: "normal", bonus: 0 } }),
@@ -22,7 +23,10 @@ vi.mock("@/src/server/services/characterActions", () => ({
     const { runEffectList } = await import("@/src/core/rules/effectList");
     const { avecLeLanceur } = await vi.importActual<typeof import("@/src/server/services/characterActions")>("@/src/server/services/characterActions");
     const cibles = typeof p.jeu.cibles === "function" ? p.jeu.cibles(demandeLeSort.metamagie?.ids ?? []) : p.jeu.cibles;
-    const charge = effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", save: { ability: "dex", effect_on_success: "half" } }] });
+    // `tenir` : la même sauvegarde impose À terre, tenu par la concentration (effet qui dure de l'exécuteur).
+    const charge = tenir
+      ? effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", save: { ability: "dex", effect_on_success: "half" }, target: { immune_conditions_block: ["prone"] }, repeat_save: "turn_end" }] }, new Map([["spell_casting", { duration: { unit: "minute", amount: 1 }, concentration: true }]]))
+      : effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", save: { ability: "dex", effect_on_success: "half" } }] });
     const joue = runEffectList({
       effects: charge.effects,
       durableEffects: charge.durable_effects,
@@ -53,7 +57,7 @@ const worg = ligne("worg", "Worg");
 const ogre = ligne("ogre", "Ogre");
 const brann = ligne("brann", "Brann", { entity_id: "e-brann" });
 
-const jouer = (cibles: CombatParticipantRow[]) =>
+const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number }) =>
   jouerSortDeZoneALaTable(supabase, {
     castBase: { entityId: "e-kaelis", campaignId: "c", spellKey: "fireball", slotLevel: 3, actorUserId: "u", locale: "fr" },
     campaignId: "c",
@@ -69,10 +73,12 @@ const jouer = (cibles: CombatParticipantRow[]) =>
     niveauDuSort: 3,
     effectOnSuccess: "half",
     spellName: "Boule de feu",
+    ...(proteges ? { proteges } : {}),
   });
 
 beforeEach(() => {
   naturels = [];
+  tenir = false;
   demandeLeSort = {};
 });
 
@@ -112,5 +118,37 @@ describe("jouerSortDeZoneALaTable (V4-144)", () => {
     if (!r.ok) throw new Error("refus");
     expect(r.demandes[0]).toMatchObject({ label: "Boule de feu · JS Dextérité DD 15 · désavantage", effect: { roll_mode: "disadvantage" } });
     expect(r.faits).toContain("Sort intensifié : Brann fait sa sauvegarde avec le désavantage.");
+  });
+
+  it("un état tenu par la concentration : posé sur le monstre qui rate, joint à la demande du PJ", async () => {
+    tenir = true;
+    naturels = [3, 19]; // Worg rate, Ogre réussit.
+    const r = await jouer([worg, ogre, brann]);
+    if (!r.ok) throw new Error("refus");
+    expect(r.tenues.map((t) => t.participantId)).toEqual(["worg"]);
+    expect(r.tenues[0]?.tenue).toMatchObject({ source_key: "fireball", payload: { conditions: ["prone"], concentration: true, repeatSave: { ability: "dex", dc: 15 } } });
+    expect(r.demandes[0]?.effect.hold).toMatchObject({ payload: { conditions: ["prone"], concentration: true } });
+  });
+
+  it("Façonneur de sorts : la cible protégée réussit d'office, sans dégâts ni demande", async () => {
+    naturels = [3];
+    const r = await jouer([worg, brann], { ids: ["brann"], faconneur: { actif: true, ecole: "Evocation" }, modCharisme: 0 });
+    if (!r.ok) throw new Error("refus");
+    expect(r.demandes).toEqual([]);
+    expect(r.effects.map((e) => ("who" in e ? e.who : null))).toEqual(["participant:worg"]);
+    expect(r.faits[0]).toBe("Façonneur de sorts : Brann épargné·e·s (sauvegarde réussie d'office, aucun dégât).");
+  });
+
+  it("Sort prudent : seulement s'il est payé, et pas plus que le modificateur de Charisme", async () => {
+    naturels = [3, 3];
+    const sansPaiement = await jouer([worg, ogre], { ids: ["worg", "ogre"], faconneur: { actif: false, ecole: undefined }, modCharisme: 1 });
+    if (!sansPaiement.ok) throw new Error("refus");
+    expect(sansPaiement.effects).toHaveLength(2);
+    demandeLeSort = { metamagie: { ids: ["careful"] } };
+    naturels = [3];
+    const paye = await jouer([worg, ogre], { ids: ["worg", "ogre"], faconneur: { actif: false, ecole: undefined }, modCharisme: 1 });
+    if (!paye.ok) throw new Error("refus");
+    expect(paye.effects.map((e) => ("who" in e ? e.who : null))).toEqual(["participant:ogre"]);
+    expect(paye.faits).toContain("Sort prudent : Worg réussit d'office la sauvegarde, sans dégâts.");
   });
 });

@@ -151,6 +151,8 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
 const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
   spared: z.boolean().optional(),
+  // V4-144 : à plusieurs cibles, les créatures cochées que le lanceur protège (Façonneur de sorts, ou Sort prudent payé).
+  protectedIds: z.array(z.string().uuid()).max(30).optional(),
   freeCast: z.enum(["auto", "never", "only"]).optional(),
   // V4-134 : les options de Métamagie de l'ensorceleur (deux au plus, Sorcellerie incarnée), et le type de Sort transmuté.
   metamagic: z.array(z.enum(METAMAGIES.map((m) => m.id) as [MetamagieId, ...MetamagieId[]])).max(2).optional(),

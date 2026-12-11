@@ -187,7 +187,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
-    ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere) } : {}),
+    ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere), epargnePar: [PASTILLE_EPARGNE, `${PREFIXE_METAMAGIE}careful`] } : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
@@ -240,7 +240,11 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       };
 
       const autres = options.autresCibles?.filter((id) => id !== cibleId) ?? [];
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecPastilles(p.action, options.pastilles), cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique });
+      const action = avecPastilles(p.action, options.pastilles);
+      // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
+      const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
+      const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique });
     },
   };
 }

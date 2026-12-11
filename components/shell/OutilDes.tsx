@@ -194,6 +194,10 @@ export default function OutilDes({
   const multiple = actif?.ciblesMultiples;
   const cocheesZone = ciblesZone.pour === actif ? ciblesZone.ids : [];
   const cibleEff = multiple ? (cocheesZone[0] ?? null) : cibleId;
+  /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné », quand une pastille d'épargne est cochée. */
+  const [epargnees, setEpargnees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
+  const epargnePossible = multiple !== undefined && (actif?.epargnePar ?? []).some((id) => cochees.includes(id));
+  const protegees = epargnePossible && epargnees.pour === actif ? epargnees.ids.filter((id) => cocheesZone.includes(id)) : [];
 
   const action = actif?.action;
   const lancerFourni = actif?.lancer;
@@ -217,6 +221,7 @@ export default function OutilDes({
     setErreur(null);
     setCibleId(null);
     setCiblesZone({ pour: null, ids: [] });
+    setEpargnees({ pour: null, ids: [] });
     setListeCibles(false);
   }
 
@@ -279,7 +284,7 @@ export default function OutilDes({
         setErreur(null);
         try {
           const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}) }), attente]);
+          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}), ...(protegees.length > 0 ? { protegees } : {}) }), attente]);
           if (sortie === null) {
             setErreur(t("erreurJet"));
             return;
@@ -547,8 +552,8 @@ export default function OutilDes({
           {multiple && cibles.length > 0 && <li className="px-2 py-1 text-xs text-ink-muted">{t("ciblerZone")}</li>}
           {multiple &&
             cibles.map((c) => (
-              <li key={c.id}>
-                <label className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-panel-raised">
+              <li key={c.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-panel-raised">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                   <input
                     type="checkbox"
                     checked={cocheesZone.includes(c.id)}
@@ -562,6 +567,17 @@ export default function OutilDes({
                   <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
                   {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
                 </label>
+                {/* V4-144 (esquisse A) : « Épargné » au bout d'une ligne cochée, avec le Façonneur de sorts ou le Sort prudent. */}
+                {epargnePossible && cocheesZone.includes(c.id) && (
+                  <button
+                    type="button"
+                    aria-pressed={protegees.includes(c.id)}
+                    onClick={() => setEpargnees({ pour: actif, ids: protegees.includes(c.id) ? protegees.filter((id) => id !== c.id) : [...protegees, c.id] })}
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-xs transition-colors ${protegees.includes(c.id) ? "border-success bg-success/10 text-success" : "border-edge text-ink-muted hover:border-edge-strong"}`}
+                  >
+                    {t("epargne")}
+                  </button>
+                )}
               </li>
             ))}
           {!multiple && cibles.map((c) => (

@@ -14,8 +14,9 @@ import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { profilDEtats, sauvegardeSelonEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { AdvantageState } from "@/src/core/rules/action";
-import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState } from "@/src/core/rules/triggers";
+import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
+import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
@@ -994,18 +995,7 @@ async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: str
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
   if (!effets.success) return null;
   // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
-  const savesOnHit = new Set<Ability>();
-  const parcourir = (liste: readonly EffectNode[]) => {
-    for (const e of liste) {
-      if (e.action === "saving_throw") {
-        const a = abilityKey(e.ability);
-        if (a) savesOnHit.add(a);
-      }
-      for (const b of effectBranches(e)) parcourir(b);
-    }
-  };
-  for (const e of effets.data.effects) if (e.action === "attack") parcourir(e.on_hit ?? []);
-  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: [...savesOnHit] };
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data) };
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

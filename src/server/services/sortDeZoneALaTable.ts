@@ -3,12 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 
 import { sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
-import { avecDesavantage, type MetamagieId } from "@/src/core/rules/ensorceleur";
+import { avecDesavantage, protegesPrudent, type MetamagieId } from "@/src/core/rules/ensorceleur";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
-import { zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { zSaveRequestEffect, type SaveRequestEffect, type TenueDEtat } from "@/src/core/rules/saveRequest";
+import { tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { damageAfterSave } from "@/src/core/rules/targeting";
 import { profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
-import { degatsSortMineurAppuye } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, protegesFaconneur } from "@/src/core/rules/magicien";
 import { issueAvecSituation } from "@/src/core/rules/situation";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -29,10 +30,12 @@ type TypedClient = SupabaseClient<Database>;
  * pas un personnage fait sa sauvegarde aussitôt, lancée par le serveur avec
  * l'exécuteur unique. Chaque PJ coché reçoit sa demande de sauvegarde, comme
  * à une cible seule (ADR 0044) : les dégâts figés sont ceux de tout le monde.
- * Une seule cible garde le chemin d'avant.
+ * Une seule cible garde le chemin d'avant. L'état imposé est tenu par l'effet
+ * qui dure que l'exécuteur construit (concentration, sauvegarde répétée) :
+ * posé sur un monstre qui rate, joint à la demande d'un PJ.
  *
- * Le Façonneur de sorts et le Sort prudent, à plusieurs cibles, se jouent en
- * décochant les créatures épargnées : elles ne sont pas dans le sort.
+ * Le Façonneur de sorts et le Sort prudent protègent des cibles cochées
+ * (`proteges`) : elles réussissent d'office, sans dégâts ni demande.
  */
 export async function jouerSortDeZoneALaTable(
   supabase: TypedClient,
@@ -54,12 +57,24 @@ export async function jouerSortDeZoneALaTable(
     /** Ce que vaut une sauvegarde réussie (« moitié », « aucun »), pour la demande faite à un PJ. */
     effectOnSuccess?: string;
     spellName: string;
+    /**
+     * Les cibles cochées que le lanceur protège (identifiants de lignes) : le Façonneur de sorts d'abord
+     * (évocation, 1 + niveau du sort), puis le Sort prudent s'il est payé (modificateur de Charisme).
+     * Une protégée réussit d'office et ne subit rien.
+     */
+    proteges?: { ids: readonly string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number };
   }
 ): Promise<
-  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[] }
+  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[] }
   | { ok: false; error: Exclude<Awaited<ReturnType<typeof castSpell>>, CastSpellOutcome>["error"]; refus?: MetamagicRefusal["refus"] }
 > {
   const faits: string[] = [];
+  const cochees = new Set(p.cibles.map((c) => c.id));
+  const voulues = [...new Set(p.proteges?.ids ?? [])].filter((id) => cochees.has(id));
+  const faconnees = new Set(p.proteges ? protegesFaconneur({ actif: p.proteges.faconneur.actif, ecole: p.proteges.faconneur.ecole, niveauDuSort: p.niveauDuSort, choisies: voulues }) : []);
+  const prudentsVoulus = p.proteges ? protegesPrudent(voulues.filter((id) => !faconnees.has(id)), p.proteges.modCharisme) : [];
+  /** Les protégées, une fois connue la Métamagie payée. */
+  let protegees = new Set<string>(faconnees);
   const estPj = (c: CombatParticipantRow) => c.entity_id !== null && p.pcEntityIds.has(c.entity_id);
   // L'ordre coché compte : la première cible est celle du Sort intensifié.
   const premiere = p.cibles[0]?.id ?? null;
@@ -67,32 +82,25 @@ export async function jouerSortDeZoneALaTable(
   const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null }[] = [];
   for (const c of p.cibles) {
     if (estPj(c)) continue;
-    const etats = etatsDe(c);
-    const lu = await targetSaveBonus(supabase, { target: c, isPc: false, ability: p.ability, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale, source: { sort: true, etats: [...p.imposes] } });
-    // Les dés ajoutés à une sauvegarde (le 1d4 de Bénédiction, ADR 0074), lancés par le serveur avec elle (règle 8).
-    let ajout = 0;
-    for (const d of lu.dice) {
-      let somme = 0;
-      for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
-      ajout += somme;
-      faits.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
-    }
-    if (lu.hint) faits.push(lu.hint);
-    // V4-105 (D9) : ses états (Paralysé : Dex ratée d'office) ; Esquive : avantage en Dex ; V4-106 : ses règles contre un sort.
-    const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) });
-    const parEtats = sauvegardeSelonEtats(profil, p.ability) ?? (sauvegardesAvecAvantage(etats).includes(p.ability) ? "advantage" : null);
-    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage) });
+    const lu = await lireSauvegarde(supabase, { cible: c, estPj: false, ability: p.ability, imposes: p.imposes, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale });
+    faits.push(...lu.faits);
+    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus, selonEtats: lu.selonEtats });
   }
 
   // V4-134 (Sort intensifié) : la première cible cochée fait son jet avec le désavantage, si l'option est payée.
   let intensifiee: string | null = null;
   const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
-    intensifiee = payee.includes("heightened") && premiere ? `participant:${premiere}` : null;
-    return lues.map((l) => {
+    protegees = new Set([...faconnees, ...(payee.includes("careful") ? prudentsVoulus : [])]);
+    const premiereJouee = p.cibles.find((c) => !protegees.has(c.id))?.id ?? null;
+    intensifiee = payee.includes("heightened") && premiereJouee ? `participant:${premiereJouee}` : null;
+    const jouees = lues.filter((l) => !protegees.has(l.id.slice("participant:".length))).map((l) => {
       const issue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
       const etat: TriggerActorState = { conditions: [], features: [], numbers: { [`save.${p.ability}`]: l.bonus }, ...(issue && issue !== "normal" ? { saveOutcomes: { [p.ability]: issue } } : {}) };
       return { id: l.id, etat };
     });
+    // Les PJ : l'exécuteur joue pour eux un échec, sans dé, seulement pour figer l'effet qui dure de leur demande.
+    const gabarits = pjs.filter((c) => !protegees.has(c.id)).map((c) => ({ id: `participant:${c.id}`, etat: { conditions: [], features: [], numbers: {}, saveOutcomes: { [p.ability]: "fail" as const } } satisfies TriggerActorState }));
+    return [...jouees, ...gabarits];
   };
   const cast = await castSpell(supabase, { ...p.castBase, critical: false, jeu: { casterId: p.casterEntityId, saveDc: p.dc, cibles: ciblesDuJeu } });
   if ("error" in cast) return { ok: false, error: cast.error, ...("refus" in cast ? { refus: cast.refus } : {}) };
@@ -100,7 +108,17 @@ export async function jouerSortDeZoneALaTable(
   const resolus = cast.jeu?.effects ?? [];
   const poses = cast.jeu?.applied ?? [];
   const effects: ResolvedEffect[] = [];
+  const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
+  const tenueDuPj = (c: CombatParticipantRow): TenueDEtat | undefined => {
+    const a = poses.find((x) => x.bearer === `participant:${c.id}`);
+    return a ? tenueDe(a, p.castBase.spellKey) : undefined;
+  };
+  const nomsProteges = (ids: readonly string[]) => p.cibles.filter((c) => ids.includes(c.id)).map((c) => c.label).join(", ");
+  if (faconnees.size > 0) faits.push(`Façonneur de sorts : ${nomsProteges([...faconnees])} épargné·e·s (sauvegarde réussie d'office, aucun dégât).`);
+  const prudents = prudentsVoulus.filter((id) => protegees.has(id));
+  if (prudents.length > 0) faits.push(`Sort prudent : ${nomsProteges(prudents)} réussi${prudents.length > 1 ? "ssent" : "t"} d'office la sauvegarde, sans dégâts.`);
   for (const l of lues) {
+    if (protegees.has(l.id.slice("participant:".length))) continue;
     const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === l.id);
     if (!jet) {
       // L'exécuteur n'a pas pu jouer cette cible (fiche du sort illisible) : on le dit, on n'invente rien.
@@ -121,6 +139,7 @@ export async function jouerSortDeZoneALaTable(
     // Les états de la branche ratée : posés directement, ou portés par un effet qui dure du sort (posés ici comme à une cible seule).
     const etats = new Set([...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === l.id ? [e.key] : [])), ...poses.filter((a) => a.bearer === l.id).flatMap((a) => a.conditions)]);
     for (const key of etats) effects.push({ action: "apply_condition", who: l.id, key });
+    if (!jet.passed) for (const a of poses.filter((x) => x.bearer === l.id)) tenues.push({ participantId: l.id.slice("participant:".length), tenue: tenueDe(a, p.castBase.spellKey) });
   }
 
   // Les PJ cochés : la demande de sauvegarde, dégâts figés (ADR 0044) ; leurs états peuvent la faire rater d'office.
@@ -133,6 +152,7 @@ export async function jouerSortDeZoneALaTable(
     source: { spell: true, ...(p.imposes.length > 0 ? { conditions: [...p.imposes] } : {}) },
   });
   for (const c of pjs) {
+    if (protegees.has(c.id)) continue;
     const parEtats = sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })) }), p.ability);
     const intensifie = intensifiee === `participant:${c.id}`;
     const issue = intensifie ? avecDesavantage(parEtats) : parEtats;
@@ -140,14 +160,17 @@ export async function jouerSortDeZoneALaTable(
       faits.push(`${c.label} : sauvegarde ratée d'office (ses états)` + (cast.damage ? `, ${lances} dégâts.` : "."));
       if (lances > 0) effects.push({ action: "deal_damage", who: `participant:${c.id}`, amount: lances });
       for (const key of p.imposes) effects.push({ action: "apply_condition", who: `participant:${c.id}`, key });
+      const tenue = tenueDuPj(c);
+      if (tenue) tenues.push({ participantId: c.id, tenue });
       continue;
     }
     if (intensifie) faits.push(`Sort intensifié : ${c.label} fait sa sauvegarde avec le désavantage.`);
     const desavantage = issue === "disadvantage";
-    demandes.push({ cible: c, label: desavantage ? `${libelle} · désavantage` : libelle, ability: p.ability, dc: p.dc, effect: desavantage ? { ...effet, roll_mode: "disadvantage" } : effet });
+    const tenue = tenueDuPj(c);
+    demandes.push({ cible: c, label: desavantage ? `${libelle} · désavantage` : libelle, ability: p.ability, dc: p.dc, effect: { ...effet, ...(desavantage ? { roll_mode: "disadvantage" as const } : {}), ...(tenue ? { hold: tenue } : {}) } });
   }
   if (demandes.length > 0) faits.push(`Sauvegarde ${p.ability.toUpperCase()} DD ${p.dc} demandée à ${demandes.map((d) => d.cible.label).join(", ")}.`);
-  return { ok: true, cast, faits, effects, demandes };
+  return { ok: true, cast, faits, effects, demandes, tenues };
 }
 
 /** Une demande de sauvegarde à ouvrir pour un PJ pris dans la zone (après le journal du jet, qui en est l'origine). */
@@ -161,4 +184,30 @@ export interface DemandeDeZone {
 
 function etatsDe(c: CombatParticipantRow): string[] {
   return Array.isArray(c.conditions) ? c.conditions.filter((x): x is string => typeof x === "string") : [];
+}
+
+/**
+ * La sauvegarde d'une cible contre le sort d'un PJ, pour l'exécuteur : son bonus (dés de Bénédiction lancés par
+ * le serveur, règle 8), et ce qu'y font ses états (Paralysé : Dex ratée d'office ; Esquive : avantage en Dex)
+ * et ses règles contre un sort (Résistance à la magie, V4-106).
+ */
+export async function lireSauvegarde(
+  supabase: TypedClient,
+  p: { cible: CombatParticipantRow; estPj: boolean; ability: Ability; imposes: readonly string[]; campaignId: string; worldId: string; locale: Locale }
+): Promise<{ bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; faits: string[] }> {
+  const c = p.cible;
+  const etats = etatsDe(c);
+  const faits: string[] = [];
+  const lu = await targetSaveBonus(supabase, { target: c, isPc: p.estPj, ability: p.ability, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale, source: { sort: true, etats: [...p.imposes] } });
+  let ajout = 0;
+  for (const d of lu.dice) {
+    let somme = 0;
+    for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
+    ajout += somme;
+    faits.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
+  }
+  if (lu.hint) faits.push(lu.hint);
+  const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) });
+  const parEtats = sauvegardeSelonEtats(profil, p.ability) ?? (sauvegardesAvecAvantage(etats).includes(p.ability) ? "advantage" : null);
+  return { bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage), faits };
 }

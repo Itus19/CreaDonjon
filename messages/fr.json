@@ -169,6 +169,7 @@
     "jetSecret": "secret",
     "ciblerChoisir": "Choisir la cible",
     "ciblerZone": "Sort de zone : coche les créatures prises. La première entraîne celles que la zone couvre sur le plan.",
+    "epargne": "Épargné",
     "ciblesN": "{n} cibles",
     "lancerSur": "Lancer sur {n, plural, one {# cible} other {# cibles}}",
     "ciblerAucune": "Aucun participant à viser.",

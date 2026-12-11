@@ -83,6 +83,14 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
+import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
+import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
+import type { TriggerActorState } from "@/src/core/rules/triggers";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
+import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
+import type { TenueDEtat } from "@/src/core/rules/saveRequest";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
@@ -944,6 +952,8 @@ export async function resolveTargetedRoll(
   let ciblesDeZone: CombatParticipantRow[] | null = null;
   /** V4-144 : les PJ cochés, à qui la sauvegarde est demandée une fois le jet journalisé. */
   let demandesDeZone: DemandeDeZone[] = [];
+  /** V4-144 : les effets qui durent des cibles qui ont raté (état tenu par la concentration, sauvegarde répétée), posés après les dégâts. */
+  const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
@@ -1572,7 +1582,30 @@ export async function resolveTargetedRoll(
       // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
       // V4-107 (B5) : la Marque du chasseur compte aussi sur une attaque de sort qui touche.
       const faitsDuSort = verdict === "hit" ? await faitsDesMarques() : undefined;
-      const cast = await castSpell(supabase, { ...castBase, critical: rolled.attack.isCritical, rollDamage: verdict === "hit" || (appuye && verdict === "miss"), ...(faitsDuSort ? { faits: faitsDuSort } : {}) });
+      // V4-144 : une touche joue toute la branche du sort par l'exécuteur (état imposé, sauvegarde à la touche) ;
+      // la cible ne lit sa sauvegarde que pour les caractéristiques que la touche demande.
+      let surLaTouche: { etat: TriggerActorState; faits: string[] } | null = null;
+      if (verdict === "hit") {
+        const numbers: Record<string, number> = {};
+        const issues: Record<string, "fail" | "advantage" | "disadvantage"> = {};
+        const faitsDeLaTouche: string[] = [];
+        const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, action.spellKey);
+        const effets = zEffectsBlockData.safeParse(resolu?.blocksByType.get("effects"));
+        for (const ab of effets.success ? sauvegardesALaTouche(effets.data) : []) {
+          const lu = await lireSauvegarde(supabase, { cible: target, estPj: targetIsPc, ability: ab, imposes: [], campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+          numbers[`save.${ab}`] = lu.bonus;
+          if (lu.selonEtats) issues[ab] = lu.selonEtats;
+          faitsDeLaTouche.push(...lu.faits);
+        }
+        surLaTouche = { etat: { conditions: [], features: [], numbers, ...(Object.keys(issues).length > 0 ? { saveOutcomes: issues } : {}) }, faits: faitsDeLaTouche };
+      }
+      const cast = await castSpell(supabase, {
+        ...castBase,
+        critical: rolled.attack.isCritical,
+        rollDamage: verdict === "hit" || (appuye && verdict === "miss"),
+        ...(faitsDuSort ? { faits: faitsDuSort } : {}),
+        ...(surLaTouche ? { jeu: { casterId: ctx.entityId, ...(objet?.dc !== undefined ? { saveDc: objet.dc } : {}), cibles: [{ id: targetKey, etat: surLaTouche.etat }] } } : {}),
+      });
       if ("error" in cast) return { ok: false, reason: cast.error };
       await surcharge(cast);
       metamagieJouee(cast);
@@ -1592,6 +1625,17 @@ export async function resolveTargetedRoll(
         }
         fait(`Dégâts sur ${target.label} : ${amount}${rolled.attack.isCritical ? " (critique)" : ""}.`);
         effects.push({ action: "deal_damage", who: targetKey, amount, critical: rolled.attack.isCritical });
+        // V4-144 : le reste de la branche (les dégâts viennent ci-dessus, avec leurs bonus de fiche) : sauvegardes, états, effet qui dure.
+        if (surLaTouche && cast.jeu) {
+          for (const f of surLaTouche.faits) fait(f);
+          for (const e of cast.jeu.effects) {
+            if (e.action === "saving_throw" && e.who === targetKey) fait(`${target.label} : sauvegarde ${e.automatic ? "ratée d'office (ses états)" : e.passed ? "réussie" : "ratée"}.`);
+          }
+          const etats = new Set([...cast.jeu.effects.flatMap((e) => (e.action === "apply_condition" && e.who === targetKey ? [e.key] : [])), ...cast.jeu.applied.filter((a) => a.bearer === targetKey).flatMap((a) => a.conditions)]);
+          for (const key of etats) effects.push({ action: "apply_condition", who: targetKey, key });
+          if (etats.size > 0) fait(`${target.label} : ${[...etats].map(etatFr).join(", ")} (${spellNameAtt}).`);
+          for (const a of cast.jeu.applied.filter((x) => x.bearer === targetKey)) tenues.push({ participantId: target.id, tenue: tenueDe(a, action.spellKey) });
+        }
         degatsAPart((cast.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total })), rolled.attack.isCritical);
         // V4-136 (Décharge répulsive) : comme le Coup appuyé du barbare, la table déplace le pion.
         if (sortsDesignes(ctx.characterData.choices, DECHARGE_REPULSIVE).includes(action.spellKey)) {
@@ -1631,6 +1675,9 @@ export async function resolveTargetedRoll(
         niveauDuSort: mechanics.level ?? action.slotLevel,
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
         spellName,
+        ...(action.protectedIds && action.protectedIds.length > 0
+          ? { proteges: { ids: action.protectedIds, faconneur: { actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS), ecole: mechanics.school }, modCharisme: ctx.sheet.abilities.cha.mod } }
+          : {}),
       });
       if (!joue.ok) return { ok: false, reason: joue.error };
       await surcharge(joue.cast);
@@ -1641,6 +1688,7 @@ export async function resolveTargetedRoll(
       for (const f of joue.faits) fait(f);
       effects.push(...joue.effects);
       demandesDeZone = joue.demandes;
+      tenues.push(...joue.tenues);
       amount = joue.cast.damage?.total ?? null;
     } else if (input.kind === "spell_save") {
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
@@ -1648,10 +1696,16 @@ export async function resolveTargetedRoll(
       // joueur de la cible (ou au MJ). Rien n'est appliqué ici.
       const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
-      const cast = await castSpell(supabase, { ...castBase, critical: false });
+      // V4-144 : l'exécuteur joue un échec pour la cible, sans dé, seulement pour figer l'effet qui dure qu'elle porterait.
+      const ab = abiliteDeSauvegarde(mechanics.save.ability);
+      const cast = await castSpell(supabase, { ...castBase, critical: false, jeu: { casterId: ctx.entityId, saveDc: dc, cibles: [{ id: targetKey, etat: { conditions: [], features: [], numbers: {}, saveOutcomes: { [ab]: "fail" } } }] } });
       if ("error" in cast) return { ok: false, reason: cast.error };
       await surcharge(cast);
       metamagieJouee(cast);
+      const tenueSiRate = (() => {
+        const a = cast.jeu?.applied.find((x) => x.bearer === targetKey);
+        return a ? tenueDe(a, action.spellKey) : undefined;
+      })();
       const rolledDamage = cast.damage?.total ?? 0;
       const ability = mechanics.save.ability.toLowerCase();
       const imposed = mechanics.target?.immune_conditions_block ?? [];
@@ -1669,6 +1723,7 @@ export async function resolveTargetedRoll(
           on_success: { damage: damageAfterSave(rolledDamage, true, mechanics.save.effectOnSuccess) || (degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: rolledDamage }) ?? 0), conditions: [] },
           // V4-106 (E6) : un sort, et les états qu'il impose ; la réponse les lit avec la fiche de la cible.
           source: { spell: true, ...(imposed.length > 0 ? { conditions: imposed } : {}) },
+          ...(tenueSiRate ? { hold: tenueSiRate } : {}),
         }),
       };
       amount = cast.damage ? rolledDamage : null;
@@ -1718,6 +1773,7 @@ export async function resolveTargetedRoll(
         }
         if (issueImposee === "fail") {
           effects.push(...effectsForSaveOutcome(pendingSave.effect, false, targetKey));
+          if (tenueSiRate) tenues.push({ participantId: target.id, tenue: tenueSiRate });
           fait(`${actorName} lance ${spellName} sur ${target.label} : la sauvegarde échoue d'office.` + (cast.damage ? ` Dégâts : ${rolledDamage}.` : ""));
           pendingSave = null;
         } else {
@@ -1888,6 +1944,7 @@ export async function resolveTargetedRoll(
   const targetOutOfFight = targetAfter
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
+  await poserTenues(supabase, { campaignId: params.campaignId, callerIsGm: !joueur, tenues });
   // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
   let saveRequestIdDeZone: string | null = null;
   if (demandesDeZone.length > 0) {
@@ -1959,6 +2016,8 @@ export async function resolveTargetedRoll(
 }
 
 const ABILITES = ["str", "dex", "con", "int", "wis", "cha"] as const;
+/** Le nom français d'un état, en minuscules (« empoisonné »). */
+const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 /** La caractéristique d'une sauvegarde, en clé du moteur ; une valeur inattendue est une erreur, jamais devinée. */
 function abiliteDeSauvegarde(ability: string): (typeof ABILITES)[number] {
   const a = ABILITES.find((x) => x === ability.toLowerCase());

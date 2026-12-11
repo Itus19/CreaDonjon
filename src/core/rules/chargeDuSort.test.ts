@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zEffectsBlockData } from "../schemas/rule-blocks/blocks";
-import { chargeDuSort } from "./chargeDuSort";
+import { chargeDuSort, sauvegardesALaTouche } from "./chargeDuSort";
 
 /** V4-120 — la charge d'un sort au lancer : variante, énergie transmutée, montée en puissance. Exemples du SRD 5.2.1. */
 
@@ -53,5 +53,27 @@ describe("chargeDuSort", () => {
     const c = chargeDuSort({ effects: orbe, scaling: { axis: "slot_level", base: 1, rule: null, table: { "1": "3d8", "2": "4d8" } }, level: 2, damageType: "fire" });
     expect(c.effects[0]).toMatchObject({ on_hit: [{ damage_type: "fire", amount: { op: "dice", count: 4, faces: 8 } }] });
     expect(c.variants).toBeNull();
+  });
+});
+
+describe("sauvegardesALaTouche (V4-144)", () => {
+  it("les sauvegardes que la touche d'une attaque de sort impose, à toute profondeur", () => {
+    const effets = {
+      targets: { kind: "creature" as const },
+      effects: [
+        {
+          action: "attack" as const,
+          who: "target",
+          reach: "ranged" as const,
+          source: "spell" as const,
+          bonus: { op: "ref" as const, name: "spell_attack_bonus" },
+          on_hit: [{ action: "saving_throw" as const, who: "target", ability: "con", dc: { op: "ref" as const, name: "spell_save_dc" }, on_fail: [{ action: "apply_condition" as const, who: "target", key: "poisoned" }] }],
+        },
+      ],
+      durable_effects: [],
+      variants: null,
+    };
+    expect(sauvegardesALaTouche(effets)).toEqual(["con"]);
+    expect(sauvegardesALaTouche({ ...effets, effects: [] })).toEqual([]);
   });
 });

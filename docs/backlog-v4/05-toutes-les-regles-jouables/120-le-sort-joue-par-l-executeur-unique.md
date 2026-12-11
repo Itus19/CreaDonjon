@@ -36,4 +36,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - À la table, le sort de zone d'un PJ sur plusieurs cibles : fait dans la même PR, ticket [V4-144](144-le-sort-de-zone-d-un-pj-a-la-table.md).
 - Le genre (`spellSummary`) choisit encore le chemin du solo et de la table (attaque, sauvegarde, soin) et le nombre d'adversaires qu'un PNJ estime toucher (`formuleAuNiveau`, une moyenne) ; aucun nombre joué n'en vient.
 - Comblé avant la fusion (choix de l'auteur « Compléter d'abord ») : en solo, l'attaque de sort qui touche joue toute sa branche (dégâts, état imposé, sauvegarde à la touche, tenue par la concentration) ; la libération d'un sort préparé (Se tenir prêt) lit sa zone sur le plan.
-- À la table, l'attaque de sort d'un PJ n'applique encore que ses dégâts à la touche (comme avant).
+- À la table, l'attaque de sort d'un PJ qui touche joue aussi toute sa branche : fait avec V4-144.

@@ -226,3 +226,21 @@ describe("preReglageCible — sort de zone d'un PJ (V4-144, esquisse A)", () => 
     expect(JSON.parse(init.body)).toMatchObject({ targetId: "worg", extraTargetIds: ["ours"] });
   });
 });
+
+describe("preReglageCible — épargner des cibles cochées (V4-144, esquisse A)", () => {
+  const sphere = { shape: "sphere" as const, size: 6, origin: "point" as const };
+  const sort = { kind: "spell" as const, spellKey: "fireball", slotLevel: 3 };
+  const zone = () => parametres({ kind: "spell_save", action: sort, acteur: { kind: "character", entityId: "e" }, touche: false, formule: "8d6", zone: sphere });
+
+  it("propose l'épargne avec le Façonneur ou le Sort prudent", () => {
+    expect(preReglageCible(zone()).epargnePar).toEqual(["spared", "mm:careful"]);
+  });
+
+  it("les cibles marquées « Épargné » partent en `protectedIds`, seulement à plusieurs cibles", async () => {
+    const f = reponduPar({ ...reponseTouche("worg"), verdict: null, chained: null, dice: null });
+    await preReglageCible(zone()).lancer?.("worg", { avantage: "normal", pastilles: ["spared"], autresCibles: ["leonie"], protegees: ["leonie"] });
+    expect(JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body).action).toMatchObject({ spared: true, protectedIds: ["leonie"] });
+    await preReglageCible(zone()).lancer?.("worg", { avantage: "normal", pastilles: ["spared"], protegees: ["worg"] });
+    expect(JSON.parse((f.mock.calls[1] as unknown as [unknown, { body: string }])[1].body).action).not.toHaveProperty("protectedIds");
+  });
+});
