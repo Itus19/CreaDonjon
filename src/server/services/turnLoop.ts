@@ -22,7 +22,8 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { consequencesDuMilieu, consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
@@ -631,6 +632,22 @@ async function applyResolvedTurn(
     effects.push(...(await fireActorTriggers(supabase, { ctx, actorEntityId: params.entityId, campaignId: params.campaignId, events: fired, scene })));
   }
 
+  // V4-110 (E12) : une chute chiffrée ou une plongée écrite dans la phrase ; les dés au serveur, la chute lente et
+  // la respiration aquatique lues dans les capacités de monde. Pas pour une résolution chaînée (déjà jouée).
+  const milieu =
+    params.choiceKind !== null
+      ? consequencesDuMilieu({
+          texte: params.text,
+          nom: ctx.entityName,
+          capacites: ctx.sheet.worldCapabilities,
+          modCon: ctx.sheet.abilities.con.mod,
+          enCombat: combatDuTour !== null,
+          lancerD6: (n) => rollDice(n, 6, serverRng).total,
+        })
+      : null;
+  if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
+  if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+
   // 3 a 5. L'application, la persistance et son journal : le coeur commun
   // (V3.1-105, ADR 0042), partage avec la table. Le combat de la scene s'il
   // y en a un, sinon celui qui tourne dans la campagne — meme source que les
@@ -715,6 +732,7 @@ async function applyResolvedTurn(
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
+  if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];

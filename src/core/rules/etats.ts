@@ -517,7 +517,7 @@ export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,
-  petrified: [...NEUTRALISE, "Ne vieillit plus", "L'immunité à l'état Empoisonné"],
+  petrified: [...NEUTRALISE, "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
 };
 

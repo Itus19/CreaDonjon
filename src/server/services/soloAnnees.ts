@@ -87,12 +87,14 @@ export async function laisserPasserLesAnnees(
   ]);
   const ficheDe = new Map(fiches.map((b) => [b.entity_id, b]));
   const dejaMorts = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.death_saves.fail === 3).map((e) => e.entity_id));
+  // V4-110 : une personne pétrifiée ne vieillit pas (ni mort de l'âge, ni enfant pendant l'absence).
+  const petrifies = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.conditions.includes("petrified")).map((e) => e.entity_id));
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
     .map((id) => {
       const data = ficheDe.get(id)?.data ?? null;
       const espece = (data as { species?: { kind?: string; key?: string } | null } | null)?.species;
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null, ...(petrifies.has(id) ? { petrifie: true } : {}) };
     });
 
   // 1. Les morts.

@@ -188,7 +188,8 @@ export function phraseSurvie(jauges: { faim: JaugeFaim; soif: JaugeSoif }): stri
 /**
  * V4-110 (E12) — l'eau et la chute, lues avec les capacités de monde. Les
  * chiffres sont ceux du SRD 5.2.1 (« Suffocation », « Falling ») ; V4-92 les
- * fera déclencher par le milieu et les reportera dans les données. Les dés
+ * fera déclencher par le terrain et la météo et les reportera dans les données ;
+ * la phrase du joueur les déclenche déjà (`consequencesDuMilieu`). Les dés
  * restent au serveur (règle 8) : on ne rend que leur nombre.
  */
 
@@ -213,4 +214,67 @@ export function degatsDeChute(p: { metres: number; capacites?: WorldCapabilities
   if (aLaCapacite(p.capacites, "fall.slow")) return { des: 0, aTerre: false, lente: true };
   const des = Math.min(DES_DE_CHUTE_MAX, Math.floor(Math.max(0, p.metres) / METRES_PAR_DE_DE_CHUTE));
   return { des, aTerre: des > 0, lente: false };
+}
+
+/**
+ * V4-110 — la phrase du joueur dit une chute : sauter ou se laisser tomber
+ * d'une hauteur qu'elle chiffre (« je saute du toit, 6 m »). Sans hauteur
+ * écrite, ou pour un saut par-dessus quelque chose, rien : le moteur n'invente
+ * pas la hauteur (V4-92 la lira dans le terrain).
+ */
+const MOTS_DE_CHUTE = /\b(me laisse tomber|se laisse tomber|tombe|chute|dégringole)\b/i;
+const MOTS_DE_SAUT = /\b(saute|sauter|bondis|bondit|me jette|se jette)\b/i;
+const VERS_LE_BAS = /\b(du |de la |des |depuis|dans le vide|en bas|par la fenêtre|plus bas)/i;
+const HAUTEUR = /(\d+(?:[.,]\d+)?)\s*(?:m|mètres?|metres?)\b/i;
+
+export function chuteDemandee(texte: string): number | null {
+  if (/par-dessus|par dessus/i.test(texte)) return null;
+  const tombe = MOTS_DE_CHUTE.test(texte) || (MOTS_DE_SAUT.test(texte) && VERS_LE_BAS.test(texte));
+  if (!tombe) return null;
+  const h = HAUTEUR.exec(texte);
+  if (!h?.[1]) return null;
+  const metres = Number(h[1].replace(",", "."));
+  return Number.isFinite(metres) && metres > 0 ? metres : null;
+}
+
+/** V4-110 — la phrase met le personnage sous l'eau : plonger, nager sous l'eau, retenir son souffle. */
+export function sousLEauDemande(texte: string): boolean {
+  return /\b(plonge|plonger|plongeant)\b|sous l['’]eau|sous la surface|en apnée|retiens? (mon|son) souffle/i.test(texte);
+}
+
+/**
+ * V4-110 — ce que la phrase du joueur fait arriver au personnage dans le
+ * milieu : une chute chiffrée (les dés au serveur, par `lancerD6`) ou une
+ * plongée (le souffle qu'il peut retenir). La suffocation qui suit, minute
+ * après minute, attend V4-92 (le temps passé sous l'eau n'est pas suivi).
+ */
+export function consequencesDuMilieu(p: {
+  texte: string;
+  nom: string;
+  capacites?: WorldCapabilities;
+  modCon: number;
+  enCombat: boolean;
+  lancerD6: (nombre: number) => number;
+}): { degats: number | null; aTerre: boolean; faits: string[] } {
+  const faits: string[] = [];
+  let degats: number | null = null;
+  let aTerre = false;
+  const metres = chuteDemandee(p.texte);
+  if (metres !== null) {
+    const chute = degatsDeChute({ metres, capacites: p.capacites });
+    if (chute.lente) faits.push(`${p.nom} descend lentement de ${metres} m (chute lente) : aucun dégât, toujours debout.`);
+    else if (chute.des > 0) {
+      degats = p.lancerD6(chute.des);
+      aTerre = p.enCombat;
+      faits.push(`${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`);
+    }
+  }
+  if (sousLEauDemande(p.texte)) {
+    if (milieuAquatique({ sousLEau: true, capacites: p.capacites }) === "rien") faits.push(`${p.nom} respire sous l'eau.`);
+    else {
+      const minutes = souffleEnMinutes(p.modCon);
+      faits.push(`${p.nom} retient son souffle : ${minutes < 1 ? "30 secondes" : `${minutes} minute${minutes > 1 ? "s" : ""}`} au plus avant de suffoquer.`);
+    }
+  }
+  return { degats, aTerre, faits };
 }

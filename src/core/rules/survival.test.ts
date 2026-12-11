@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  chuteDemandee,
+  consequencesDuMilieu,
+  sousLEauDemande,
   degatsDeChute,
   milieuAquatique,
   souffleEnMinutes,
@@ -196,5 +199,43 @@ describe("V4-110 — l'eau et la chute lisent les capacités de monde", () => {
     expect(degatsDeChute({ metres: 9 }).des).toBe(3);
     expect(degatsDeChute({ metres: 200 }).des).toBe(20);
     expect(degatsDeChute({ metres: 2 })).toEqual({ des: 0, aTerre: false, lente: false });
+  });
+});
+
+describe("V4-110 — la phrase dit la chute ou la plongée", () => {
+  it("sauter ou se laisser tomber d'une hauteur chiffrée : les mètres", () => {
+    expect(chuteDemandee("Je saute du toit, il y a bien 6 mètres")).toBe(6);
+    expect(chuteDemandee("je me laisse tomber dans le vide, 30 m plus bas")).toBe(30);
+    expect(chuteDemandee("Je bondis depuis le balcon (4,5 m)")).toBe(4.5);
+  });
+  it("sans hauteur, ou un saut en longueur : rien", () => {
+    expect(chuteDemandee("je saute du toit")).toBeNull();
+    expect(chuteDemandee("je saute par-dessus le fossé de 3 m")).toBeNull();
+    expect(chuteDemandee("je marche 6 mètres vers la porte")).toBeNull();
+  });
+  it("plonger, nager sous l'eau, retenir son souffle", () => {
+    expect(sousLEauDemande("Je plonge pour récupérer la clé")).toBe(true);
+    expect(sousLEauDemande("je nage sous l'eau jusqu'à la grille")).toBe(true);
+    expect(sousLEauDemande("je bois un peu d'eau")).toBe(false);
+  });
+});
+
+describe("V4-110 — consequencesDuMilieu : la chute et la plongée de la phrase", () => {
+  const base = { nom: "Ilda", modCon: 2, enCombat: true, lancerD6: (n: number) => n * 4 };
+  it("une chute de 9 m : 3d6 lancés par le serveur, à terre en combat", () => {
+    const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m" });
+    expect(c).toEqual({ degats: 12, aTerre: true, faits: ["Ilda tombe de 9 m : 3d6 = 12 dégâts contondants, à terre à l'arrivée."] });
+  });
+  it("avec Feuille morte (chute lente) : aucun dé", () => {
+    const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m", capacites: { "fall.slow": 1 } });
+    expect(c.degats).toBeNull();
+    expect(c.aTerre).toBe(false);
+  });
+  it("plonger : le souffle (Constitution +2 → 3 minutes), ou respirer sous l'eau avec la capacité", () => {
+    expect(consequencesDuMilieu({ ...base, texte: "je plonge" }).faits).toEqual(["Ilda retient son souffle : 3 minutes au plus avant de suffoquer."]);
+    expect(consequencesDuMilieu({ ...base, texte: "je plonge", capacites: { "breathe.water": 1 } }).faits).toEqual(["Ilda respire sous l'eau."]);
+  });
+  it("une phrase sans chute ni eau : rien", () => {
+    expect(consequencesDuMilieu({ ...base, texte: "je fouille le coffre" })).toEqual({ degats: null, aTerre: false, faits: [] });
   });
 });
