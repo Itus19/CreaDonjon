@@ -27,11 +27,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Toucher réparateur** : six activations (Aveuglé, Charmé, Assourdi, Effrayé, Paralysé, Étourdi), 5 points de l'Imposition des mains chacune.
 - **Style de combat** : un don de Style de combat, ou **Guerrier béni** (deux sorts mineurs de clerc). **Fidèle destrier** : Appel de destrier toujours préparé, une fois sans emplacement par repos long. **Incantation** : jouée en code comme les autres lanceurs (demi-lanceur arrondi au supérieur, Charisme).
 - **Aura de protection** : plus de lacune (jouée au jet de sauvegarde). **Nimbe sacré** : l'activation, la ressource regagnée par un emplacement de niveau 5, la Lumière vive ; le reste nommé en **V4-149**. **Châtiment de protection** : l'abri n'existe pas dans le moteur, nommé en **V4-152**.
-- Esquisses du plein soleil à la table (V4-131) : `/mnt/project-files/plein-soleil-table/esquisses.html`, en attente du choix de l'auteur.
+- **Plein soleil à la table** (V4-131, esquisse A choisie par l'auteur le 11 décembre) : une quatrième pastille « Plein soleil » dans la lumière du combat (migration `20261211090000_plein_soleil_du_combat`, `combats.lighting = 'sunlight'`). Lumière vive pour la vue ; la situation `in_sunlight` aux attaques (Sensibilité au soleil).
+- **Limites comblées avant la fusion** (l'auteur a choisi « Compléter d'abord », 11 décembre) :
+  - le Châtiment divin est proposé une fois par niveau d'emplacement libre (« Châtiment divin (niveau 3) »), pour tout sort de réaction dont les formules lisent `slot.level` ;
+  - les dégâts qu'une réaction ajoute dans un type (`add_damage.damage_type` : le radiant du Châtiment, des Frappes radiantes) restent à part de la somme de l'arme (`PendingRoll.damage.ajouts`, `partsDesDegats`) et s'appliquent dans leur type, en solo comme à la table ; le facteur (½) vaut pour chaque part ;
+  - un état déjà posé dont un PJ est immunisé (Aura de dévotion, de courage, la sienne ou celle d'un allié) ne compte plus (`profilDEtats({ immunites })`) : attaques à la table et en solo, tests et sauvegardes de la fiche, pas vers la source de la peur ;
+  - Toucher réparateur : une activation peut retirer des états d'un même geste (`removable_conditions`, posé par une retouche ; « 0 PV » permis avec un état retiré).
 
 ## Limites
 
-- Le Châtiment part au plus petit emplacement libre : choisir un emplacement plus haut attend une fenêtre à variantes. Ses dégâts prennent le type de l'arme (le type radiant d'`add_damage` n'est pas encore lu par les défenses).
-- Toucher réparateur : chaque état retiré coûte sa propre action Bonus (lacune déclarée).
-- Un allié déjà Charmé ou Effrayé qui entre dans l'aura garde son état (V4-149).
+- Toucher réparateur : le moteur du geste unique est prêt, l'écran attend le choix d'esquisse de l'auteur (`/mnt/project-files/paladin-complet/esquisses-toucher-reparateur.html`) ; jusque-là, six activations à part.
+- L'état déjà posé sous l'aura : en solo, seule la fiche du PJ compte (pas d'allié paladin) ; à la table, les auras des alliés sont lues aux attaques et aux pas vers la peur, pas aux tests ni aux sauvegardes de la fiche.
 - Restent partielles, avec leur chantier : Perception divine (modèle du monde, V3.1-138), Arme sacrée (« en prenant l'action Attaque », fin quand l'arme n'est plus tenue), Abjuration d'ennemis (« une seule chose par tour », V3.1-136).
