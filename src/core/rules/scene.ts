@@ -243,6 +243,22 @@ export interface SceneState {
     surLesDegats?: true;
     /** V4-150 : il tente de se dégager de la prise du personnage ; la fenêtre attend sa réaction à ce test réussi. */
     degagement?: true;
+    /**
+     * V4-153 : le personnage a raté la sauvegarde qu'impose une capacité de ce PNJ ; la fenêtre attend sa
+     * réaction (Contre-charme, Indomptable). Ce qu'il faut pour refaire l'issue sans relancer : la capacité
+     * (nom, caractéristique, DD, état d'un échec, moitié sur réussite, type des dégâts), les dégâts déjà
+     * lancés, et l'Esquive totale du personnage avec ses états. Le reste de la zone est déjà appliqué.
+     */
+    sauvegardeDuPj?: {
+      nom: string;
+      ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
+      dc: number;
+      degatsLances: number;
+      typeDegats: string | null;
+      etat: string | null;
+      moitie: boolean;
+      derobade?: { conditions: string[] };
+    };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
     /**
@@ -466,6 +482,18 @@ export const zSceneState = z.object({
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
       degagement: z.literal(true).optional(),
+      sauvegardeDuPj: z
+        .object({
+          nom: z.string().min(1).max(120),
+          ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+          dc: z.number().int().min(0).max(40),
+          degatsLances: z.number().int().min(0),
+          typeDegats: z.string().max(40).nullable(),
+          etat: z.string().max(40).nullable(),
+          moitie: z.boolean(),
+          derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
+        })
+        .optional(),
       opportunite: z.literal(true).optional(),
       vers: z.object({ x: z.number(), y: z.number() }).optional(),
       cibleId: z.string().min(1).optional(),

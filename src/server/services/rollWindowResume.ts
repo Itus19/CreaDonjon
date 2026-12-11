@@ -236,7 +236,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss",
         bonusCaPj: roll.acBonus,
         ...(roll.kind === "damage" ? { degats: Math.max(0, roll.total) } : {}),
-        ...(roll.kind === "check" ? { reussi: outcomeOf(roll) === "success" } : {}),
+        // V4-153 : une sauvegarde du personnage (Contre-charme, Indomptable) rend aussi son issue.
+        ...(roll.kind === "check" || roll.kind === "save" ? { reussi: outcomeOf(roll) === "success" } : {}),
       },
     });
     return { origin: "solo_npc_turn", result: { faits } };

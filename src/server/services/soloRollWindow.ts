@@ -378,3 +378,64 @@ export async function fenetreSurTestDePnj(
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   return { kind: "continue", reussi: outcomeOf(result.roll) === "success", names: result.automatic.length > 0 ? nomsDesReactions(pool, result.automatic) : null };
 }
+
+/**
+ * V4-153 — le personnage rate la sauvegarde qu'une capacité d'un PNJ lui
+ * impose pendant le tour des PNJ (un regard qui effraie, une toile) : le tour
+ * s'arrête si une réaction de sa fiche peut la changer (Contre-charme contre
+ * Charmé ou Effrayé, Indomptable, Inspiration héroïque). `conditions` : les
+ * états qu'impose l'échec (`PendingRoll.conditions`), que lit le déclencheur
+ * `against_conditions`. La reprise refait l'issue sans relancer de dé.
+ *
+ * Coût : seulement sur une sauvegarde ratée du personnage, et seulement si sa
+ * fiche porte une réaction sur un jet de sauvegarde (aucune lecture sinon).
+ */
+export async function fenetreSurSauvegardeDuPj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pc: CharacterActionContext;
+    pnjParticipantId: string;
+    label: string;
+    natural: number;
+    total: number;
+    dc: number;
+    conditions: readonly string[];
+  },
+): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; reussi: boolean; names: string | null }> {
+  const sansReaction = { kind: "continue" as const, reussi: params.total >= params.dc, names: null };
+  if (!params.pc.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && (a.trigger.roll === "save" || a.trigger.roll === "d20")))) return sansReaction;
+  const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
+  if (!campagne) return sansReaction;
+  const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: campagne.world_id, userId: params.callerId });
+  const { pool, combat } = await selfReactorPool(supabase, { campaignId: params.campaignId, entityId: params.pc.entityId, userId: params.callerId, callerIsGm, loaded: params.pc, zones, locale: params.locale });
+  const roll: PendingRoll = {
+    kind: "save",
+    roller: params.pc.entityId,
+    target: null,
+    natural: params.natural,
+    total: params.total,
+    critRange: 20,
+    ac: null,
+    dc: params.dc,
+    acBonus: 0,
+    damage: null,
+    conditions: [...params.conditions],
+  };
+  const result = await interveneOnRoll(supabase, {
+    callerIsGm,
+    campaignId: params.campaignId,
+    combat,
+    roll,
+    pool,
+    label: params.label,
+    resume: { pcEntityId: params.pc.entityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
+    origin: "solo_npc_turn",
+    locale: params.locale,
+  });
+  if (result.kind === "window") return { kind: "window", windowId: result.windowId };
+  return { kind: "continue", reussi: outcomeOf(result.roll) === "success", names: result.automatic.length > 0 ? nomsDesReactions(pool, result.automatic) : null };
+}

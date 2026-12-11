@@ -1692,7 +1692,7 @@
       "gaps": [
         {
           "text": "Si vous ou une créature dans un rayon de 9 m ratez un jet de sauvegarde",
-          "missing": "Joué sur la propre sauvegarde du barde quand la table la lui demande. La sauvegarde d'un allié à la table, et celles que les PNJ imposent en solo, n'ouvrent pas encore la fenêtre du barde (V4-153).",
+          "missing": "Joué sur la propre sauvegarde du barde quand la table la lui demande, et en solo quand une capacité d'un PNJ la lui impose (V4-153). La sauvegarde d'un allié à la table n'ouvre pas encore la fenêtre du barde (V4-153, esquisses).",
           "brick": "timing"
         }
       ]

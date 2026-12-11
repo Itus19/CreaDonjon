@@ -5,7 +5,7 @@ import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableE
 
 /**
  * V4-150 — le personnage réagit aux dégâts et aux tests d'un PNJ pendant le tour des PNJ (Mots cinglants,
- * Esquive instinctive). La base est simulée ; la fenêtre aussi : on vérifie que le tour s'arrête au bon endroit,
+ * Esquive instinctive). V4-153 : et à la sauvegarde qu'une capacité du PNJ lui impose (Contre-charme). La base est simulée ; la fenêtre aussi : on vérifie que le tour s'arrête au bon endroit,
  * que la pause garde de quoi reprendre, et que la reprise applique les dégâts ou l'issue modifiés.
  */
 
@@ -24,7 +24,8 @@ let pauseEcrite: Record<string, unknown> | undefined;
 let pauseEnBase: Record<string, unknown> | undefined;
 let fenetreDegats: "window" | "continue" = "continue";
 let fenetreTest: "window" | "continue" = "continue";
-const appels: { degats?: number; total?: number }[] = [];
+let fenetreSauvegarde: "window" | "continue" | "reaction" = "continue";
+const appels: { degats?: number; total?: number; conditions?: readonly string[] }[] = [];
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -49,6 +50,13 @@ vi.mock("@/src/server/services/soloRollWindow", () => ({
     appels.push({ total: p.total });
     return fenetreTest === "window" ? { kind: "window", windowId: "w2" } : { kind: "continue", reussi: p.total >= p.dc, names: null };
   },
+  fenetreSurSauvegardeDuPj: async (_s: unknown, p: { total: number; dc: number; conditions: readonly string[] }) => {
+    appels.push({ total: p.total, conditions: p.conditions });
+    if (fenetreSauvegarde === "window") return { kind: "window", windowId: "w3" };
+    // Une réaction jouée d'office qui fait passer la sauvegarde.
+    if (fenetreSauvegarde === "reaction") return { kind: "continue", reussi: true, names: "Contre-charme" };
+    return { kind: "continue", reussi: p.total >= p.dc, names: null };
+  },
 }));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
@@ -57,13 +65,16 @@ vi.mock("@/src/server/repos/combats", () => ({
   updateCombatParticipant: async () => ({}),
 }));
 const epee = { name: "Épée", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 5 (1d6 + 2) slashing damage." };
+/** V4-153 : une capacité bornée qui effraie (sauvegarde de Sagesse DD 13). */
+const regard = { name: "Regard terrifiant (1/Day)", text: "Wisdom Saving Throw: DC 13, one creature the guard can see within 30 feet. Failure: The target has the Frightened condition." };
+let actionsDuGarde: { name: string; text: string }[] = [epee];
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
     ids.filter((id) => id !== "pj").map((id) => ({
       entity_id: id,
       data: {
         __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
-        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: [epee], reactions: [], legendary_actions: [],
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: actionsDuGarde, reactions: [], legendary_actions: [],
       },
     })),
   updateBlockWithVersionCheck: async () => true,
@@ -137,6 +148,8 @@ beforeEach(() => {
   pauseEnBase = undefined;
   fenetreDegats = "continue";
   fenetreTest = "continue";
+  fenetreSauvegarde = "continue";
+  actionsDuGarde = [epee];
   appels.length = 0;
 });
 
@@ -196,5 +209,45 @@ describe("V4-150 — réagir au dégagement d'un PNJ empoigné par le personnage
     faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: true } });
     expect(faits.join(" ")).toContain("— réussi : le garde se dégage.");
     expect(effetsRetires).toEqual(["eff-p-garde"]);
+  });
+});
+
+describe("V4-153 — réagir à la sauvegarde qu'une capacité d'un PNJ impose", () => {
+  it("la sauvegarde ratée ouvre la fenêtre avec l'état en jeu ; rien n'est posé, la pause garde de quoi refaire l'issue", async () => {
+    fenetreSauvegarde = "window";
+    actionsDuGarde = [epee, regard];
+    lignes = [pj(), garde()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(appels).toEqual([{ total: 10, conditions: ["frightened"] }]);
+    expect(faits.join(" ")).toContain("Ysolde rate sa sauvegarde de Sagesse (10 contre DD 13)… Ysolde peut réagir.");
+    expect(effetsAppliques.filter((e) => e.action === "apply_condition" && e.key === "frightened")).toEqual([]);
+    expect(pauseEcrite).toMatchObject({ pnjParticipantId: "p-garde", sauvegardeDuPj: { ability: "wis", dc: 13, etat: "frightened", degatsLances: 0 } });
+  });
+
+  it("la reprise : réussie après le Contre-charme, aucun état ; ratée encore, l'état est posé", async () => {
+    actionsDuGarde = [epee, regard];
+    lignes = [pj(), garde()];
+    const pause = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 10, total: 10, degats: 0, critique: false, ca: 0, phrase: "Ysolde rate sa sauvegarde de Sagesse (10 contre DD 13)", types: "",
+      sauvegardeDuPj: { nom: "Regard terrifiant", ability: "wis", dc: 13, degatsLances: 0, typeDegats: null, etat: "frightened", moitie: false },
+    };
+    pauseEnBase = pause;
+    let faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: true } });
+    expect(faits.join(" ")).toContain("Ysolde réussit finalement sa sauvegarde de Sagesse contre Regard terrifiant.");
+    expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "frightened")).toBe(false);
+    pauseEnBase = pause;
+    faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reussi: false } });
+    expect(faits.join(" ")).toContain("même après sa réaction");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "frightened" }));
+  });
+
+  it("une réaction jouée d'office fait passer la sauvegarde : le tour continue, sans état", async () => {
+    fenetreSauvegarde = "reaction";
+    actionsDuGarde = [epee, regard];
+    lignes = [pj(), garde()];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.join(" ")).toContain("Ysolde réussit sa sauvegarde de Sagesse après Contre-charme.");
+    expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "frightened")).toBe(false);
+    expect(pauseEcrite).toBeUndefined();
   });
 });

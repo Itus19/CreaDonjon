@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Rng } from "../dice/rng";
-import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj } from "./actionsDeSauvegarde";
+import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj } from "./actionsDeSauvegarde";
 import { effetDAttaque, npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
 
 /**
@@ -82,8 +82,8 @@ describe("V4-104 — les actions à sauvegarde d'une créature", () => {
     const r = resoudreSauvegardePnj(a, [{ id: "guerriere", sauvegardes: { dex: 1 } }, { id: "voleur", sauvegardes: { dex: 4 } }], faces(3, 3, 3, 3, 3, 4, 18));
     expect(r.degatsLances).toBe(15);
     expect(r.issues).toEqual([
-      { id: "guerriere", total: 5, passed: false, degats: 15, etats: [] },
-      { id: "voleur", total: 22, passed: true, degats: 7, etats: [] },
+      { id: "guerriere", roll: 4, total: 5, passed: false, degats: 15, etats: [] },
+      { id: "voleur", roll: 18, total: 22, passed: true, degats: 7, etats: [] },
     ]);
   });
 
@@ -91,4 +91,18 @@ describe("V4-104 — les actions à sauvegarde d'une créature", () => {
     expect(npcSaveActionFromAction({ name: "Blinding Breath (Recharge 6)", text: "Dexterity Saving Throw: DC 10, each creature in a 15-foot Cone. Failure: The target has the Blinded condition until the end of the mephit's next turn." })).toBeNull();
     expect(npcSaveActionFromAction({ name: "Bite", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage." })).toBeNull();
   });
+
+  it("V4-153 : une sauvegarde changée par une réaction refait ses dégâts et ses états, sans relancer de dé", () => {
+    const souffle = npcSaveActionFromAction(SOUFFLE)!;
+    expect(issueDeSauvegardeRefaite(souffle, 15, true)).toEqual({ degats: 7, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, false)).toEqual({ degats: 15, etats: [] });
+    // Esquive totale : rien sur une réussite, la moitié sur un échec ; sauf Neutralisé.
+    expect(issueDeSauvegardeRefaite(souffle, 15, true, { conditions: [] })).toEqual({ degats: 0, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, false, { conditions: [] })).toEqual({ degats: 7, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, true, { conditions: ["incapacitated"] })).toEqual({ degats: 7, etats: [] });
+    const regard = { name: "Regard terrifiant", ability: "wis" as const, dc: 13, zone: null, failDamage: null, failCondition: "frightened", halfOnSuccess: false };
+    expect(issueDeSauvegardeRefaite(regard, 0, false)).toEqual({ degats: 0, etats: ["frightened"] });
+    expect(issueDeSauvegardeRefaite(regard, 0, true)).toEqual({ degats: 0, etats: [] });
+  });
+
 });

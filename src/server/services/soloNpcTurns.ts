@@ -4,7 +4,7 @@ import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects"
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
-import { fenetreSurAttaqueDePnj, fenetreSurDegatsDePnj, fenetreSurTestDePnj } from "@/src/server/services/soloRollWindow";
+import { fenetreSurAttaqueDePnj, fenetreSurDegatsDePnj, fenetreSurSauvegardeDuPj, fenetreSurTestDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,7 +13,7 @@ import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats,
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
-import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
+import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { CONDITION_LABELS_FR, COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1198,6 +1198,21 @@ export async function jouerTourDesPnj(
         }
         continue;
       }
+      // V4-153 : la réaction du personnage à sa sauvegarde ratée est jouée ; l'issue est refaite, sans relancer de dé.
+      if (enAttente.sauvegardeDuPj) {
+        const sv = enAttente.sauvegardeDuPj;
+        const reussi = params.reprise!.reussi ?? false;
+        const refaite = issueDeSauvegardeRefaite(
+          { name: sv.nom, ability: sv.ability, dc: sv.dc, zone: null, failDamage: sv.typeDegats ? { count: 0, faces: 0, bonus: 0, type: sv.typeDegats } : null, failCondition: sv.etat, halfOnSuccess: sv.moitie },
+          sv.degatsLances,
+          reussi,
+          sv.derobade,
+        );
+        const quoi = `${refaite.degats > 0 ? ` : ${refaite.degats} dégâts${enAttente.types ? ` ${enAttente.types}` : ""}` : ""}${refaite.etats.length > 0 ? `${refaite.degats > 0 ? " et" : " :"} ${refaite.etats.map(etatFr).join(", ")}` : ""}`;
+        faits.push(reussi ? `${pj.label} réussit finalement sa sauvegarde de ${ABILITY_LABELS[sv.ability]} contre ${sv.nom}${quoi}.` : `${enAttente.phrase}, même après sa réaction${quoi}.`);
+        await toucher(pj, refaite.degats, refaite.etats);
+        continue;
+      }
       const touche = enAttente.surLesDegats ? true : params.reprise!.touche;
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       // V4-150 : la fenêtre portait sur les dégâts (Mots cinglants, Esquive instinctive) : ils arrivent modifiés.
@@ -1769,8 +1784,58 @@ export async function jouerTourDesPnj(
         const carac = ABILITY_LABELS[cap.ability];
         const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
         faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
+        let enPause = false;
         for (const issue of r.issues) {
           const p = prises.find((x) => x.id === issue.id)!;
+          // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
+          if (p.id === pj.id && !issue.passed && !issue.automatic && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
+            const derobade = ficheDuPj.sheet.evasion ? { conditions: [...etatsActuels(p)] } : undefined;
+            const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              locale: params.locale ?? "fr",
+              pc: ficheDuPj,
+              pnjParticipantId: pnj.id,
+              label: `${abilityName(cap.name)} : sauvegarde de ${carac} de ${p.label}, ${issue.total} contre DD ${cap.dc}`,
+              natural: issue.roll,
+              total: issue.total,
+              dc: cap.dc,
+              conditions: cap.failCondition ? [cap.failCondition] : [],
+            });
+            if (fenetre.kind === "window") {
+              pause = {
+                combatId: combat.id,
+                pnjParticipantId: pnj.id,
+                ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                naturel: issue.roll,
+                total: issue.total,
+                degats: 0,
+                critique: false,
+                ca: 0,
+                phrase: `${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})`,
+                types: type,
+                sauvegardeDuPj: {
+                  nom: abilityName(cap.name),
+                  ability: cap.ability,
+                  dc: cap.dc,
+                  degatsLances: r.degatsLances,
+                  typeDegats: cap.failDamage?.type ?? null,
+                  etat: cap.failCondition,
+                  moitie: cap.halfOnSuccess,
+                  ...(derobade ? { derobade } : {}),
+                },
+              };
+              faits.push(`${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})… ${p.label} peut réagir.`);
+              enPause = true;
+              continue;
+            }
+            if (fenetre.names && fenetre.reussi) {
+              const refaite = issueDeSauvegardeRefaite(cap, r.degatsLances, true, derobade);
+              faits.push(`${p.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}${refaite.degats > 0 ? ` : ${refaite.degats} dégâts ${type}` : ""}.`);
+              await toucher(p, refaite.degats, refaite.etats);
+              continue;
+            }
+          }
           faits.push(
             `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
               `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
@@ -1778,6 +1843,7 @@ export async function jouerTourDesPnj(
           await toucher(p, issue.degats, issue.etats);
         }
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
+        if (enPause) break;
         continue;
       }
     }
