@@ -26,5 +26,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - États qui durent à la table : l'effet que construit l'exécuteur (concentration du lanceur, sauvegarde répétée) se pose sur la cible qui rate (`tenirEtatsALaTable.ts`) ; pour un PJ, il part dans sa demande de sauvegarde (`hold`, sans migration : le JSON de la demande) et se pose à la réponse s'il échoue. Vaut aussi à une cible seule.
 - Attaque de sort d'un PJ à la table : une touche joue toute la branche par l'exécuteur (sauvegarde à la touche avec la fiche de la cible, état imposé, effet qui dure) ; `sauvegardesALaTouche` est partagée avec le solo.
 
-**Limites.**
-- Une sauvegarde imposée par une aptitude du lanceur (Mante de majesté, Embuscade magique) ne joue qu'à une cible seule.
+- Une sauvegarde imposée par une aptitude du lanceur (Mante de majesté : échec d'office ; Embuscade magique : désavantage) joue pour chaque cible cochée, monstre ou PJ (11 décembre, second « Compléter d'abord »).
+
+**Limites.** Aucune connue.

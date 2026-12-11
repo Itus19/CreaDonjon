@@ -1547,6 +1547,32 @@ export async function resolveTargetedRoll(
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
     };
+    // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
+    // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).
+    // V4-144 : pour chaque cible cochée ; les effets ne sont lus que si une aptitude du lanceur en impose.
+    const issuesImposeesParLeLanceur = async (cibles: readonly CombatParticipantRow[]): Promise<Map<string, "fail" | "disadvantage">> => {
+      const issues = new Map<string, "fail" | "disadvantage">();
+      const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
+      if (echecsImposes.length === 0 || cibles.length === 0) return issues;
+      const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+      const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
+      // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
+      const effets = joueur
+        ? await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combat.id })
+        : await listFeatureEffectsForBearers(supabase, {
+            campaignId: params.campaignId,
+            entityIds: [...cibles.flatMap((c) => (c.entity_id ? [c.entity_id] : [])), ctx.entityId],
+            participantIds: [...cibles.map((c) => c.id), ...(lanceuse ? [lanceuse.id] : [])],
+          });
+      const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
+      const casterConditions = conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key);
+      for (const c of cibles) {
+        const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === c.entity_id) || e.combat_participant_id === c.id);
+        const issue = saveRuleOutcome(echecsImposes, { spellKey: action.spellKey, casterId: ctx.entityId, targetConditions: conditionsWithSource(etats(c), surCible), casterConditions });
+        if (issue) issues.set(c.id, issue);
+      }
+      return issues;
+    };
     const metamagieJouee = (cast: CastSpellOutcome) => {
       const mm = cast.metamagie;
       if (!mm || mm.ids.length === 0) return;
@@ -1670,6 +1696,7 @@ export async function resolveTargetedRoll(
         ability,
         imposes: mechanics.target?.immune_conditions_block ?? [],
         cibles: ciblesDeZone,
+        issuesImposees: await issuesImposeesParLeLanceur(ciblesDeZone),
         pcEntityIds,
         appuye,
         niveauDuSort: mechanics.level ?? action.slotLevel,
@@ -1739,28 +1766,7 @@ export async function resolveTargetedRoll(
       if (pendingSave) {
         // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
         // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).
-        const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-        let issueImposee: "fail" | "disadvantage" | null = null;
-        if (echecsImposes.length > 0) {
-          const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
-          const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
-          // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
-          const effets = joueur
-            ? await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combat.id })
-            : await listFeatureEffectsForBearers(supabase, {
-                campaignId: params.campaignId,
-                entityIds: [...(target.entity_id ? [target.entity_id] : []), ctx.entityId],
-                participantIds: [target.id, ...(lanceuse ? [lanceuse.id] : [])],
-              });
-          const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === target.entity_id) || e.combat_participant_id === target.id);
-          const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
-          issueImposee = saveRuleOutcome(echecsImposes, {
-            spellKey: action.spellKey,
-            casterId: ctx.entityId,
-            targetConditions: conditionsWithSource(etats(target), surCible),
-            casterConditions: conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key),
-          });
-        }
+        let issueImposee: "fail" | "disadvantage" | null = (await issuesImposeesParLeLanceur([target])).get(target.id) ?? null;
         // V4-105 (D9) : les états de la cible changent sa sauvegarde (Paralysé, Étourdi : Force et Dextérité ratées d'office ;
         // Entravé : désavantage en Dextérité). L'échec l'emporte ; un avantage et un désavantage s'annulent.
         const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;

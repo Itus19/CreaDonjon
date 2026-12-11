@@ -57,7 +57,7 @@ const worg = ligne("worg", "Worg");
 const ogre = ligne("ogre", "Ogre");
 const brann = ligne("brann", "Brann", { entity_id: "e-brann" });
 
-const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number }) =>
+const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number }, issuesImposees?: Map<string, "fail" | "disadvantage">) =>
   jouerSortDeZoneALaTable(supabase, {
     castBase: { entityId: "e-kaelis", campaignId: "c", spellKey: "fireball", slotLevel: 3, actorUserId: "u", locale: "fr" },
     campaignId: "c",
@@ -74,6 +74,7 @@ const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; facon
     effectOnSuccess: "half",
     spellName: "Boule de feu",
     ...(proteges ? { proteges } : {}),
+    ...(issuesImposees ? { issuesImposees } : {}),
   });
 
 beforeEach(() => {
@@ -150,5 +151,14 @@ describe("jouerSortDeZoneALaTable (V4-144)", () => {
     if (!paye.ok) throw new Error("refus");
     expect(paye.effects.map((e) => ("who" in e ? e.who : null))).toEqual(["participant:ogre"]);
     expect(paye.faits).toContain("Sort prudent : Worg réussit d'office la sauvegarde, sans dégâts.");
+  });
+
+  it("une aptitude du lanceur impose l'échec ou le désavantage à chaque cible concernée (Mante de majesté, Embuscade magique)", async () => {
+    naturels = [19];
+    const r = await jouer([worg, ogre, brann], undefined, new Map([["worg", "fail" as const], ["brann", "disadvantage" as const]]));
+    if (!r.ok) throw new Error("refus");
+    expect(r.faits).toContain("Worg : sauvegarde ratée d'office, 28 dégâts.");
+    expect(r.faits).toContain("Ogre : sauvegarde réussie, 14 dégâts.");
+    expect(r.demandes[0]).toMatchObject({ cible: { id: "brann" }, effect: { roll_mode: "disadvantage" } });
   });
 });

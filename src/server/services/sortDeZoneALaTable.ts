@@ -50,6 +50,8 @@ export async function jouerSortDeZoneALaTable(
     /** Les états qu'impose le sort (pour les règles de sauvegarde « contre un sort qui charme »). */
     imposes: readonly string[];
     cibles: readonly CombatParticipantRow[];
+    /** V3.1-207 / V3.1-191 : l'issue qu'une aptitude du lanceur impose à une cible (Mante de majesté, Embuscade magique), par ligne. */
+    issuesImposees?: ReadonlyMap<string, "fail" | "disadvantage">;
     pcEntityIds: ReadonlySet<string>;
     /** V4-129 (Sort mineur appuyé) : la moitié d'un sort mineur, même sur une réussite. */
     appuye: boolean;
@@ -82,7 +84,7 @@ export async function jouerSortDeZoneALaTable(
     if (estPj(c)) continue;
     const lu = await lireSauvegarde(supabase, { cible: c, estPj: false, ability: p.ability, imposes: p.imposes, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale });
     faits.push(...lu.faits);
-    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus, selonEtats: lu.selonEtats });
+    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus, selonEtats: avecLImposee(lu.selonEtats, p.issuesImposees?.get(c.id)) });
   }
 
   // V4-134 (Sort intensifié) : la première cible cochée fait son jet avec le désavantage, si l'option est payée.
@@ -133,7 +135,7 @@ export async function jouerSortDeZoneALaTable(
     } else effects.push(...degats);
     const total = appuyee ?? plein;
     // ADR 0118 §5 : ni le dé ni le total de la cible au journal des joueurs — l'issue et les dégâts suffisent.
-    faits.push(`${l.label} : sauvegarde ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}` + (cast.damage ? (total > 0 ? `, ${total} dégâts.` : ", aucun dégât.") : "."));
+    faits.push(`${l.label} : sauvegarde ${jet.automatic ? "ratée d'office" : jet.passed ? "réussie" : "ratée"}` + (cast.damage ? (total > 0 ? `, ${total} dégâts.` : ", aucun dégât.") : "."));
     // Les états de la branche ratée : posés directement, ou portés par un effet qui dure du sort (posés ici comme à une cible seule).
     const etats = new Set([...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === l.id ? [e.key] : [])), ...poses.filter((a) => a.bearer === l.id).flatMap((a) => a.conditions)]);
     for (const key of etats) effects.push({ action: "apply_condition", who: l.id, key });
@@ -151,11 +153,11 @@ export async function jouerSortDeZoneALaTable(
   });
   for (const c of pjs) {
     if (protegees.has(c.id)) continue;
-    const parEtats = sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })) }), p.ability);
+    const parEtats = avecLImposee(sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })) }), p.ability), p.issuesImposees?.get(c.id));
     const intensifie = intensifiee === `participant:${c.id}`;
     const issue = intensifie ? avecDesavantage(parEtats) : parEtats;
     if (issue === "fail") {
-      faits.push(`${c.label} : sauvegarde ratée d'office (ses états)` + (cast.damage ? `, ${lances} dégâts.` : "."));
+      faits.push(`${c.label} : sauvegarde ratée d'office` + (cast.damage ? `, ${lances} dégâts.` : "."));
       if (lances > 0) effects.push({ action: "deal_damage", who: `participant:${c.id}`, amount: lances });
       for (const key of p.imposes) effects.push({ action: "apply_condition", who: `participant:${c.id}`, key });
       const tenue = tenueDuPj(c);
@@ -208,4 +210,11 @@ export async function lireSauvegarde(
   const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) });
   const parEtats = sauvegardeSelonEtats(profil, p.ability) ?? (sauvegardesAvecAvantage(etats).includes(p.ability) ? "advantage" : null);
   return { bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage), faits };
+}
+
+/** L'issue imposée par le lanceur s'ajoute à celle des états : l'échec l'emporte, un désavantage annule un avantage. */
+function avecLImposee(issue: "fail" | "advantage" | "disadvantage" | null, imposee: "fail" | "disadvantage" | undefined): "fail" | "advantage" | "disadvantage" | null {
+  if (!imposee) return issue;
+  if (imposee === "fail" || issue === "fail") return "fail";
+  return issue === "advantage" ? null : "disadvantage";
 }
