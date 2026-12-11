@@ -13,6 +13,11 @@ import { recomputeMasking } from "@/src/server/services/combatPerception";
 import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
 import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { zonesAuPas } from "@/src/server/services/zonesALaTable";
+import { coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -62,6 +67,8 @@ export async function moveParticipant(
   /** Le pas de l'objet déjà compté (joueuse), pour ne pas le compter deux fois. */
   let objetCompte: { moved: number; speed: number; over: boolean } | null | undefined;
   let written: { before: unknown; after: unknown };
+  /** V4-108 : le PJ de la joueuse (ses propres écritures, directes). */
+  let mine: string | null = null;
 
   if (callerIsGm) {
     const row = await getCombatParticipantById(supabase, params.participantId);
@@ -75,7 +82,7 @@ export async function moveParticipant(
     written = { before: row, after };
   } else {
     if (!params.position) return { ok: false, reason: "refused" };
-    const mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+    mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
     if (!mine) return { ok: false, reason: "no_character" };
     // La joueuse ne lit pas `combat_participants` : elle trouve son jeton dans sa vue filtrée.
     const rows = await listPlayerCombatViewRows(supabase, combat.id);
@@ -99,10 +106,26 @@ export async function moveParticipant(
     written = r;
   }
 
+  // V4-108 (D5, D6) : les zones qui durent du combat, lues une fois après l'écriture (terrain difficile, entrées).
+  // Une panne n'annule pas le déplacement : le pas se compte alors à plat, et le MJ résout la zone à la main.
+  let zones: { scene: ScèneDesZones; lignes: CombatParticipantRow[]; pcIds: Set<string>; worldId: string } | null = null;
+  if (params.position && combat.status === "running") {
+    try {
+      const campagne = await getCampaign(supabase, params.campaignId);
+      const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+      if (campagne) zones = { scene: await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm }), lignes, pcIds, worldId: campagne.worldId };
+    } catch (e) {
+      console.error("Lecture des zones impossible après un déplacement", params.participantId, e);
+    }
+  }
+  const ligneBougee = zones?.lignes.find((l) => l.id === params.participantId);
+
   // Le mouvement : seulement pour un PJ (fiche de personnage), seulement si le jeton était déjà posé.
   let movement: { moved: number; speed: number; over: boolean } | null = null;
   if (before && params.position && entityId && combat.status === "running") {
-    const metres = distance(before, params.position);
+    // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
+    const metres = zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position) : distance(before, params.position);
     const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
     if (ctx) {
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
@@ -141,7 +164,30 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}`;
+  // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
+  let frappes: string[] = [];
+  if (zones && params.position && zones.scene.zones.length > 0) {
+    try {
+      frappes = await zonesAuPas(supabase, {
+        campaignId: params.campaignId,
+        worldId: zones.worldId,
+        combat,
+        lignes: zones.lignes,
+        pcEntityIds: zones.pcIds,
+        scene: zones.scene,
+        moverId: params.participantId,
+        avant: before,
+        apres: params.position,
+        callerId: params.userId,
+        callerIsGm,
+        ...(mine ? { ownEntityId: mine } : {}),
+      });
+    } catch (e) {
+      console.error("Zones au pas impossibles", params.participantId, e);
+    }
+  }
+
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,
@@ -170,7 +216,7 @@ export async function moveParticipant(
  */
 export async function teleporterSurLePlan(
   supabase: TypedClient,
-  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale },
+  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale; /** V4-113 : le verbe du journal (« est repoussé·e ») ; défaut : se téléporte. */ verbe?: string },
 ): Promise<boolean> {
   const before = params.ligne.pos_x !== null && params.ligne.pos_y !== null ? { x: Number(params.ligne.pos_x), y: Number(params.ligne.pos_y) } : null;
   let written: { before: unknown; after: unknown };
@@ -187,7 +233,7 @@ export async function teleporterSurLePlan(
     targetId: params.ligne.id,
     before: written.before,
     after: written.after,
-    note: `${params.ligne.label} se téléporte : ${libellePosition(before)} → ${libellePosition(params.vers)}`,
+    note: `${params.ligne.label} ${params.verbe ?? "se téléporte"} : ${libellePosition(before)} → ${libellePosition(params.vers)}`,
     actorUserId: params.userId,
     actor: params.callerIsGm ? "gm" : "player",
   });

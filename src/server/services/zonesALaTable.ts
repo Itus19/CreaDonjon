@@ -1,0 +1,267 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import type { Point } from "@/src/core/rules/geometry";
+import { ABILITY_LABELS } from "@/src/core/rules/abilities";
+import { sauvegardeSelonEtats } from "@/src/core/rules/etats";
+import type { Ability } from "@/src/core/rules/abilities";
+import { issueAvecSituation } from "@/src/core/rules/situation";
+import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { campDeLaLigne, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import type { TurnActor } from "@/src/core/rules/turn";
+import {
+  coupsALEntree,
+  coupsDeLaZoneQuiArrive,
+  coupsDuMoment,
+  etatsQuiTombentEnSortant,
+  lancerPeriodique,
+  periodiquesDuMoment,
+  resoudreCoup,
+  type CoupDue,
+  type ZonePosee,
+} from "@/src/core/rules/zones";
+import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
+import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { targetSaveBonus } from "@/src/server/services/participantSave";
+import { serverRng } from "@/src/server/services/rng";
+import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour à la
+ * table, autour des fonctions pures de `zones.ts`.
+ *
+ * Une zone est portée par un effet qui dure : elle est où est son porteur
+ * (`bearer`, les Esprits gardiens suivent le clerc), ou son objet de sort
+ * (`spell_object`, la Toile se pose et se déplace par son jeton). Les
+ * sauvegardes et les dégâts sont lancés par le serveur (règle 8) ; la
+ * créature frappée l'est une fois par tour au plus (sa ligne date la zone
+ * dans `turn_usage.once`, du tour en cours).
+ *
+ * Coût (QUOTAS) : une lecture des effets du combat par bascule de tour et par
+ * déplacement pendant un combat ; pour chaque coup, une fiche (sa sauvegarde),
+ * ses défenses si des dégâts typés la visent, et les écritures du coup.
+ */
+
+function dejaFrappeSur(ligne: CombatParticipantRow, stamp: string) {
+  const lu = zTurnUsage.safeParse(ligne.turn_usage);
+  const once = lu.success ? lu.data.once : {};
+  return (cle: string) => once[cle] === stamp;
+}
+
+interface Coup {
+  ligne: CombatParticipantRow;
+  du: CoupDue;
+}
+
+/**
+ * Joue des coups de zone : sauvegarde (d20 + bonus de la créature, avec ses
+ * états et ses règles contre un sort), dégâts et états, puis date chaque zone
+ * sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
+ */
+async function jouerLesCoups(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; coups: readonly Coup[]; stamp: string; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+): Promise<string[]> {
+  if (p.coups.length === 0) return [];
+  const phrases: string[] = [];
+  const effets: ResolvedEffect[] = [];
+  const defenses: Record<string, TurnActor["defenses"]> = {};
+  const datees = new Map<string, Set<string>>();
+  for (const { ligne, du } of p.coups) {
+    const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
+    const who = `participant:${ligne.id}`;
+    let total: number | null = null;
+    let detail = "";
+    if (du.coup.save) {
+      const ability = du.coup.save.ability;
+      const lu = await targetSaveBonus(supabase, { target: ligne, isPc: estPj, ability, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", source: { sort: true, etats: du.coup.conditions ?? [] } });
+      const issue = issueAvecSituation(sauvegardeSelonEtats(etatsDeLaLigne(ligne), ability as Ability), lu.situation.avantage);
+      const d1 = serverRng.nextInt(20) + 1;
+      const d2 = issue === "advantage" || issue === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
+      const de = issue === "advantage" ? Math.max(d1, d2) : issue === "disadvantage" ? Math.min(d1, d2) : d1;
+      let ajout = 0;
+      for (const d of lu.dice) for (let i = 0; i < d.count; i++) ajout += serverRng.nextInt(d.faces) + 1;
+      total = issue === "fail" ? 0 : de + lu.bonus + lu.situation.bonus + ajout;
+      detail = issue === "fail" ? ` : JS de ${ABILITY_LABELS[ability]} raté d'office` : ` : JS de ${ABILITY_LABELS[ability]} ${total} contre DD ${du.coup.save.dc}`;
+    }
+    const issue = resoudreCoup(du.coup, total, serverRng);
+    if (issue.degats) {
+      effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
+      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
+    }
+    for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
+    const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
+    phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
+    datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
+  }
+
+  if (effets.length > 0) {
+    await applyResolvedEffects(supabase, {
+      campaignId: p.campaignId,
+      callerId: p.callerId,
+      actor: null,
+      scene: null,
+      spend: null,
+      effects: effets,
+      note: phrases.join(" ; "),
+      fromEventId: null,
+      combatId: p.combat.id,
+      participants: p.lignes,
+      defenses,
+      ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
+    });
+  }
+
+  // « Une fois par tour » : la zone datée sur la ligne frappée, du tour en cours.
+  const signes: EngineChangeLine[] = [];
+  for (const [id, cles] of datees) {
+    const ligne = p.lignes.find((l) => l.id === id);
+    if (!ligne) continue;
+    const lu = zTurnUsage.safeParse(ligne.turn_usage);
+    const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+    const once = { ...usage.once };
+    for (const c of cles) once[c] = p.stamp;
+    const suite = { ...usage, once };
+    if (p.callerIsGm) await updateCombatParticipant(supabase, id, { turnUsage: suite as unknown as Json });
+    else signes.push({ kind: "turn_usage", id, turn_usage: suite });
+  }
+  if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
+  return phrases;
+}
+
+/**
+ * Un pas sur le plan : la créature qui entre dans une zone (ou la traverse)
+ * est frappée ; une zone qui suit sa créature (ou son objet de sort) et qui
+ * arrive sur d'autres les frappe. Rend les phrases du journal.
+ */
+export async function zonesAuPas(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    scene: ScèneDesZones;
+    moverId: string;
+    avant: Point | null;
+    apres: Point;
+    callerId: string;
+    callerIsGm: boolean;
+    ownEntityId?: string;
+  },
+): Promise<string[]> {
+  const stamp = turnStamp(p.combat.round, p.combat.turn_index);
+  const mover = p.lignes.find((l) => l.id === p.moverId);
+  if (!mover) return [];
+  const coups: Coup[] = [];
+  const cleMover = porteurDeLaLigne(mover, p.pcEntityIds);
+  // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
+  if (p.avant && !estObjetDeSort(mover)) {
+    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
+  }
+  // 2. Les zones qui ont bougé avec lui (il les porte, ou il est leur objet de sort).
+  if (p.avant) {
+    const sonObjet = (z: ZonePosee) => {
+      const lanceur = p.scene.ligneDe(z.source) ?? p.scene.ligneDe(z.bearer);
+      return estObjetDeSort(mover) && z.ruleKey === mover.rule_key && lanceur?.id === mover.summoned_by;
+    };
+    const bougees = p.scene.zones.filter((z) => (z.zone.anchor === "bearer" && z.bearer === cleMover) || (z.zone.anchor === "spell_object" && sonObjet(z)));
+    for (const zone of bougees) {
+      const autres = p.lignes.filter((l) => l.id !== mover.id && !estObjetDeSort(l));
+      for (const l of autres) {
+        const cle = porteurDeLaLigne(l, p.pcEntityIds);
+        const dus = coupsDeLaZoneQuiArrive({ zone, centreAvant: p.avant, creatures: [{ id: cle, team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) }], campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(l, stamp) });
+        for (const du of dus) coups.push({ ligne: l, du });
+      }
+    }
+  }
+  const phrases = await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) });
+  // 3. Sortir d'une zone dont les états ne durent que dedans (Toile d'araignée) : ceux que la créature porte tombent.
+  if (p.avant && !estObjetDeSort(mover)) {
+    const porte = Array.isArray(mover.conditions) ? mover.conditions.filter((c): c is string => typeof c === "string") : [];
+    const tombent = etatsQuiTombentEnSortant({ zones: p.scene.zones, avant: p.avant, apres: p.apres }).filter((c) => porte.includes(c));
+    if (tombent.length > 0) {
+      const note = `${mover.label} sort de la zone : ${tombent.join(", ")} tombe.`;
+      await applyResolvedEffects(supabase, {
+        campaignId: p.campaignId,
+        callerId: p.callerId,
+        actor: null,
+        scene: null,
+        spend: null,
+        effects: tombent.map((key) => ({ action: "remove_condition" as const, who: cleMover, key })),
+        note,
+        fromEventId: null,
+        combatId: p.combat.id,
+        participants: p.lignes,
+        ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
+      });
+      phrases.push(note);
+    }
+  }
+  return phrases;
+}
+
+/**
+ * La bascule de tour (au MJ) : à la fin du tour du sortant, ses zones de fin
+ * de tour et ses effets de fin de tour ; au début du tour de l'entrant, les
+ * mêmes du début. Rend les phrases du journal.
+ */
+export async function zonesALaBascule(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    sortant: CombatParticipantRow | undefined;
+    entrant: CombatParticipantRow | undefined;
+    /** Le tour qui commence. */
+    suivant: { round: number; turnIndex: number };
+    callerId: string;
+  },
+): Promise<string[]> {
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
+  const aDesPeriodiques = scene.effets.some((e) => (e.periodic ?? []).length > 0);
+  if (scene.zones.length === 0 && !aDesPeriodiques) return [];
+  const phrases: string[] = [];
+  const moments: { ligne: CombatParticipantRow | undefined; moment: "turn_end" | "turn_start"; stamp: string }[] = [
+    { ligne: p.sortant, moment: "turn_end", stamp: turnStamp(p.combat.round, p.combat.turn_index) },
+    { ligne: p.entrant, moment: "turn_start", stamp: turnStamp(p.suivant.round, p.suivant.turnIndex) },
+  ];
+  let lignes = p.lignes;
+  for (const m of moments) {
+    if (!m.ligne || estObjetDeSort(m.ligne)) continue;
+    const ligne = lignes.find((l) => l.id === m.ligne!.id) ?? m.ligne;
+    const cle = porteurDeLaLigne(ligne, p.pcEntityIds);
+    // D11 : l'effet de chaque tour du porteur.
+    const periodiques = periodiquesDuMoment(scene.effets, cle, m.moment);
+    if (periodiques.length > 0) {
+      const who = `participant:${ligne.id}`;
+      const effets: ResolvedEffect[] = [];
+      const dites: string[] = [];
+      for (const per of periodiques) {
+        const n = lancerPeriodique(per.effet, serverRng);
+        if (per.effet.kind === "heal") effets.push({ action: "heal", who, amount: n });
+        else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });
+        dites.push(`${ligne.label} (${per.label}) : ${per.effet.kind === "heal" ? `regagne ${n} PV` : `${n} dégâts${per.effet.damage_type ? ` (${per.effet.damage_type})` : ""}`}`);
+      }
+      await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true });
+      phrases.push(...dites);
+    }
+    // D5 : les zones où la créature commence ou finit son tour.
+    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
+    phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
+    if (periodiques.length > 0 || dus.length > 0) {
+      lignes = await listCombatParticipants(supabase, p.combat.id);
+    }
+  }
+  return phrases;
+}

@@ -849,6 +849,12 @@
         "modificateur": "Modificateur : {libelle}",
         "budget": "{genre} : {montant}",
         "deplacement": "Déplace : {zone}",
+        "pousse": "Pousse de {m} m en ligne droite, sans attaque d'opportunité",
+        "attire": "Attire de {m} m en ligne droite, sans attaque d'opportunité",
+        "teleporteDecrit": "Se téléporte à {m} m au plus, vers un lieu décrit (sans le voir)",
+        "echangePlaces": "Échange de places avec une créature à {m} m au plus",
+        "compagnons": "emmène {n} créature(s) consentante(s) à 1,50 m",
+        "tailleMax": "taille {taille} ou moins",
         "jet": "Jet : {libelle}",
         "indication": "Indication au narrateur",
         "depense": "Dépense {montant} {cle}",
@@ -2623,6 +2629,9 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "combatJoueur": {
+    "seLiberer": "Se libérer de {zone} (DD {dd})",
+    "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
     "actionFoncer": "Foncer",
@@ -2918,6 +2927,11 @@
       "choisirCiblesSansMax": "Cibles choisies ({choisies})",
       "lectureCombat": "Lecture du combat…",
       "aucunCombat": "Aucun combat en cours : cette capacité vise d'autres créatures, elle se joue pendant l'initiative.",
+      "epargne": {
+        "titre": "Créatures que la zone épargne",
+        "cocher": "Épargner {nom}",
+        "lancer": "Lancer {nom} ({n, plural, =0 {aucune créature épargnée} one {# épargnée} other {# épargnées}})"
+      },
       "poserZone": "Poser la zone",
       "aucunJeton": "Ton personnage n'est pas dans le combat en cours.",
       "aucuneCible": "Aucune créature de ce genre dans le combat en cours.",

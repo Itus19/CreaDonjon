@@ -60,6 +60,18 @@ export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 /** Trois zones abstraites, jamais une grille tactique (spec §6). */
 export const TRIGGER_ZONES = ["engaged", "near", "far"] as const;
 export type TriggerZone = (typeof TRIGGER_ZONES)[number];
+
+/** V4-113 (brique C11) : pousser (`away`) ou attirer (`toward`) de `metres` au plus, depuis `from` (`self` : le porteur). */
+export interface ForcedMove {
+  metres: number;
+  direction: "away" | "toward";
+  from: string;
+  max_size?: "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+}
+
+/** V4-113 (brique C12) : où arrive la téléportation — un point vu, ou un lieu décrit sans le voir (Porte dimensionnelle). */
+export const TELEPORT_TARGETS = ["seen", "described"] as const;
+export type TeleportTarget = (typeof TELEPORT_TARGETS)[number];
 const ZONE_RANK: Record<TriggerZone, number> = { engaged: 0, near: 1, far: 2 };
 
 /** Les quatre bornes obligatoires de la spec §4. Sans elles, deux regles qui se repondent bloquent la partie. */
@@ -171,8 +183,25 @@ export type EffectNode =
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
   | { action: "move"; who: string; zone: TriggerZone }
-  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
-  | { action: "teleport"; who: string; range_m: number }
+  /**
+   * V4-113 (brique C11) — le DÉPLACEMENT FORCÉ : `who` poussé (`away`) ou attiré
+   * (`toward`) de `forced.metres` au plus en ligne droite depuis `forced.from`
+   * (`self` : le porteur). Ni attaque d'opportunité, ni mouvement dépensé, ni
+   * événement `movement` ; s'arrête sur un obstacle. `max_size` : seulement une
+   * cible de cette taille ou moins (« Large or smaller »). La place vient du
+   * service (`pousserSurLePlan`) ; sans plan, le tour lit les zones.
+   */
+  | { action: "move"; who: string; forced: ForcedMove }
+  /**
+   * V4-113 (brique C12) — la TÉLÉPORTATION de `who` (soi, ou une créature
+   * consentante) à `range_m` au plus ; ni attaque d'opportunité ni mouvement
+   * dépensé. `to` : un point vu (défaut) ou un lieu décrit (Porte
+   * dimensionnelle : sans le voir ; arrivée occupée = 4d6 de force et échec).
+   * `swap_with` : échange de places avec cette créature (à portée).
+   * `companions` : autant de créatures consentantes à 1,5 m qui suivent.
+   * L'arrivée vient du serveur (point choisi à la table, place choisie en solo).
+   */
+  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -273,8 +302,8 @@ export type ResolvedEffect =
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
-  /** V4-113 (brique C12) : se téléporter à `range_m` au plus, vers un espace libre vu ; ni attaque d'opportunité ni mouvement dépensé. L'arrivée vient du serveur (point choisi à la table, place choisie en solo). */
-  | { action: "teleport"; who: string; range_m: number }
+  | { action: "move"; who: string; forced: ForcedMove }
+  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
@@ -318,6 +347,13 @@ export interface Trigger {
 // ---------------------------------------------------------------------------
 
 const zZone = z.enum(TRIGGER_ZONES);
+
+const zForcedMove = z.object({
+  metres: z.number().positive().max(300),
+  direction: z.enum(["away", "toward"]),
+  from: z.string().min(1),
+  max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
+});
 
 export const zCondition: z.ZodType<ConditionNode> = z.lazy(() =>
   z.union([
@@ -384,7 +420,15 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       amount: zFormulaNode,
     }),
     z.object({ action: z.literal("move"), who: z.string().min(1), zone: zZone }),
-    z.object({ action: z.literal("teleport"), who: z.string().min(1), range_m: z.number().positive().max(1000) }),
+    z.object({ action: z.literal("move"), who: z.string().min(1), forced: zForcedMove }),
+    z.object({
+      action: z.literal("teleport"),
+      who: z.string().min(1),
+      range_m: z.number().positive().max(1000),
+      to: z.enum(TELEPORT_TARGETS).optional(),
+      swap_with: z.string().min(1).optional(),
+      companions: z.number().int().min(1).max(10).optional(),
+    }),
     z.object({
       action: z.literal("grant_budget"),
       who: z.string().min(1),
@@ -519,7 +563,8 @@ function followUpEvent(effect: ResolvedEffect): FiredEvent | null {
     case "remove_condition":
       return { event: "condition_removed", subject: effect.who };
     case "move":
-      return { event: "movement", subject: effect.who };
+      // V4-113 : un déplacement forcé n'est pas un mouvement de la créature (pas d'attaque d'opportunité, pas de Lame retentissante).
+      return "forced" in effect ? null : { event: "movement", subject: effect.who };
     default:
       return null;
   }
@@ -542,7 +587,7 @@ export function bindSelf(trigger: Trigger, bearer: string): Trigger {
     if (value === null || typeof value !== "object") return value;
     const out: Record<string, unknown> = {};
     for (const [key, v] of Object.entries(value)) {
-      out[key] = (key === "who" || key === "of" || key === "subject" || key === "from") && v === SELF ? bearer : swap(v);
+      out[key] = (key === "who" || key === "of" || key === "subject" || key === "from" || key === "swap_with") && v === SELF ? bearer : swap(v);
     }
     return out;
   };

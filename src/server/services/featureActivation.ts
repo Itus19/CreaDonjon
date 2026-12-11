@@ -16,11 +16,12 @@ import { zActivationBlockData, type Activation, type ActivationBlockData } from 
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
-import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
-import { verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import { issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -43,7 +44,7 @@ import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { limitKey } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
@@ -174,6 +175,11 @@ export async function activateFeature(
      * absent, la place se pose à la main (MJ) ou se dit au récit (hors plan).
      */
     destination?: { x: number; y: number };
+    /**
+     * V4-108 : les participants que la zone posée épargne (Esprits gardiens),
+     * désignés au lancement. Chacun doit être du combat en cours.
+     */
+    sparedParticipantIds?: readonly string[];
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -294,7 +300,8 @@ export async function activateFeature(
   let round: number | null = null;
   let currentTurn: string | null = null;
   const deZone = activation.targets.kind === "area" && activation.targets.area !== undefined;
-  if (params.targetParticipantIds.length > 0 || deZone) {
+  // V4-108 : des créatures épargnées se lisent dans le combat, même quand le sort vise son lanceur (Esprits gardiens).
+  if (params.targetParticipantIds.length > 0 || deZone || (params.sparedParticipantIds?.length ?? 0) > 0) {
     const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
     if (!combat || combat.status !== "running") return { ok: false, reason: "no_combat" };
     combatId = combat.id;
@@ -414,6 +421,12 @@ export async function activateFeature(
     };
   }
   const sceneCtx: TriggerContext = { actors };
+  let epargnees: string[] | undefined;
+  if (params.sparedParticipantIds) {
+    const inconnue = params.sparedParticipantIds.find((id) => !participants.some((x) => x.id === id));
+    if (inconnue) return { ok: false, reason: "target_not_found", detail: inconnue };
+    epargnees = params.sparedParticipantIds.map((id) => porteurDeLaLigne(participants.find((x) => x.id === id)!, pcEntityIds));
+  }
   // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
   const profiles: Record<string, TargetProfile> = {};
   if (activation.targets.filter) {
@@ -446,13 +459,23 @@ export async function activateFeature(
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     profiles,
+    // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
+    ...(epargnees ? { spared: epargnees } : {}),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
   const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);
-  let arrivee: { combat: CombatRow; ligne: CombatParticipantRow; vers: { x: number; y: number } } | null = null;
+  const arrivees: { combat: CombatRow; ligne: CombatParticipantRow; vers: { x: number; y: number } }[] = [];
   const phrasesTeleport: string[] = [];
+  /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
+  const effetsDeTeleport: ResolvedEffect[] = [];
+  // V4-113 (C12) : téléporter une AUTRE créature consentante — la place se pose à la main (le point choisi est celui de qui agit).
+  for (const e of plan.plan.effects) {
+    if (e.action !== "teleport" || e.who === params.entityId) continue;
+    const nomAutre = participants.find((x) => `participant:${x.id}` === e.who)?.label ?? "la créature consentante";
+    phrasesTeleport.push(`${nomAutre} se téléporte (${e.range_m} m au plus) : le MJ pose son jeton, sans mouvement ni attaque d'opportunité.`);
+  }
   if (teleport) {
     let combatTp = combatRow;
     let lignesTp = participants;
@@ -465,7 +488,18 @@ export async function activateFeature(
     }
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
-    if (!combatTp || !moi || !depuis) {
+    const decrit = teleport.to === "described";
+    const autreLigne = teleport.swap_with ? (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null) : null;
+    if (teleport.companions) phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à 1,50 m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} au contact de l'arrivée.`);
+    if (teleport.swap_with && combatTp && moi && depuis) {
+      // V4-113 (C12) : l'échange de places — l'autre créature à portée et vue ; chacun prend la place de l'autre.
+      const la = posDe(autreLigne ?? undefined);
+      if (!autreLigne || !la) return { ok: false, reason: "teleport_unseen" };
+      const voit = await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: la, fiche: ctx, campaignId: params.campaignId, locale: params.locale });
+      const refus = verifierEchange({ depuis, autre: la, porteeM: teleport.range_m, voit });
+      if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : "teleport_unseen" };
+      arrivees.push({ combat: combatTp, ligne: moi, vers: la }, { combat: combatTp, ligne: autreLigne, vers: depuis });
+    } else if (!combatTp || !moi || !depuis) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
     } else if (!params.destination) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
@@ -473,16 +507,25 @@ export async function activateFeature(
       // La lumière et les sens au point ; en solo, les murs du plan de la pièce aussi (la table n'a pas de murs sur son plan).
       const scene = campaign.mode === "solo" ? await getSceneState(supabase, params.campaignId) : null;
       const piece = scene ? ((await planDeLaPiece(supabase, scene))?.plan ?? null) : null;
+      // V4-113 : un lieu décrit (Porte dimensionnelle) n'a pas à être vu.
       const voit =
-        (piece ? vuDansLaPiece(piece, depuis, params.destination) : true) &&
-        (await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale }));
+        decrit ||
+        ((piece ? vuDansLaPiece(piece, depuis, params.destination) : true) &&
+          (await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale })));
       const autres = lignesTp.flatMap((p) => {
         const q = p.id === moi.id ? null : posDe(p);
         return q ? [q] : [];
       });
-      const refus = verifierTeleportation({ depuis, vers: params.destination, porteeM: teleport.range_m, autres, voit });
-      if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : refus === "occupied" ? "teleport_occupied" : "teleport_unseen" };
-      arrivee = { combat: combatTp, ligne: moi, vers: params.destination };
+      const refus = verifierTeleportation({ depuis, vers: params.destination, porteeM: teleport.range_m, autres, voit, decrit });
+      const issue = refus === "occupied" ? issueDArriveeOccupee(decrit ? "described" : "seen") : null;
+      if (issue?.degats) {
+        // Arrivée occupée vers un lieu décrit : l'échec, et 4d6 de force (dés lancés ici, règle 8).
+        let total = 0;
+        for (let i = 0; i < 4; i++) total += serverRng.nextInt(6) + 1;
+        effetsDeTeleport.push({ action: "deal_damage", who: params.entityId, amount: total, damage_type: issue.type ?? "force" });
+        phrasesTeleport.push(`L'arrivée de ${ctx.entityName} est occupée : la téléportation échoue, ${total} dégâts de force (4d6).`);
+      } else if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : refus === "occupied" ? "teleport_occupied" : "teleport_unseen" };
+      else arrivees.push({ combat: combatTp, ligne: moi, vers: params.destination });
     }
   }
 
@@ -595,9 +638,19 @@ export async function activateFeature(
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
       ...plan.plan.effects.filter(
-        (e) => e.action !== "apply_effect" && e.action !== "cast_spell" && e.action !== "transform" && e.action !== "summon" && e.action !== "restore_resource" && e.action !== "transfer_effect" && e.action !== "teleport"
+        (e) =>
+          e.action !== "apply_effect" &&
+          e.action !== "cast_spell" &&
+          e.action !== "transform" &&
+          e.action !== "summon" &&
+          e.action !== "restore_resource" &&
+          e.action !== "transfer_effect" &&
+          e.action !== "teleport" &&
+          // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
+          !(e.action === "move" && "forced" in e)
       ),
       ...etats,
+      ...effetsDeTeleport,
     ],
     note,
     fromEventId: null,
@@ -607,9 +660,23 @@ export async function activateFeature(
   });
 
   // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
-  if (arrivee) {
-    const ecrit = await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale });
-    phrasesTeleport.push(ecrit ? `${ctx.entityName} se téléporte.` : `La place de ${ctx.entityName} n'a pas pu être écrite : le MJ pose le jeton.`);
+  for (const arrivee of arrivees) {
+    // Une joueuse n'écrit que son propre jeton (RLS) : l'autre place d'un échange revient au MJ.
+    const ecrit = (params.callerIsGm || arrivee.ligne.entity_id === params.entityId) && (await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale }));
+    phrasesTeleport.push(ecrit ? `${arrivee.ligne.label} se téléporte.` : `La place de ${arrivee.ligne.label} n'a pas pu être écrite : le MJ pose le jeton.`);
+  }
+
+  // V4-113 (brique C11) : pousser ou attirer (Technique de la Paume), sur le plan du combat, sans attaque d'opportunité.
+  const forces = plan.plan.effects.flatMap((e) => (e.action === "move" && "forced" in e ? [{ who: e.who, forced: e.forced }] : []));
+  if (forces.length > 0) {
+    const combatF = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    const enCours = combatF && combatF.status === "running" ? combatF : null;
+    const lignesF = !enCours ? [] : combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, enCours.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: enCours.id });
+    const sceneF = campaign.mode === "solo" && enCours ? await getSceneState(supabase, params.campaignId) : null;
+    const pieceF = sceneF ? ((await planDeLaPiece(supabase, sceneF))?.plan ?? null) : null;
+    phrasesTeleport.push(
+      ...(await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale })),
+    );
   }
 
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle
@@ -688,6 +755,24 @@ export async function activateFeature(
     await ecrireLeTransfert(supabase, { campaignId: params.campaignId, transfert: t, ruleKey: params.ruleKey, participants, callerIsGm: params.callerIsGm, ownEntityId: params.entityId });
     const nom = (cle: string) => participants.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle)?.label ?? cle;
     phrasesTransferts.push(`${t.moved.label} passe de ${nom(t.from)} à ${nom(t.moved.bearer)}.`);
+  }
+
+  // V4-108 : une zone posée touche la ligne de son lanceur (un geste daté dans `turn_usage.once`) ;
+  // la base date alors le combat, et chaque écran ouvert sur le plan relit ses zones sans attendre un pas.
+  const zonePosee = plan.plan.applied.find((a) => a.zone);
+  if (zonePosee) {
+    const actif = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    if (actif && actif.status === "running") {
+      const lignes = participants.length > 0 ? participants : params.callerIsGm ? await listCombatParticipants(supabase, actif.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: actif.id });
+      const sienne = lignes.find((l) => l.entity_id === params.entityId);
+      if (sienne) {
+        const lu = zTurnUsage.safeParse(sienne.turn_usage);
+        const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+        const suite = { ...usage, once: { ...usage.once, zone_posee: `${zonePosee.instanceId}@${new Date().toISOString()}` } };
+        if (params.callerIsGm) await updateCombatParticipant(supabase, sienne.id, { turnUsage: suite as unknown as Json });
+        else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: sienne.id, turn_usage: suite }] });
+      }
+    }
   }
 
   // V3.1-183 : le consommable retiré, puis les formes et les invocations (le combat est relu s'il ne l'a pas été).

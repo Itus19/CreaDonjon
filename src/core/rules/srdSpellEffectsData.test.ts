@@ -39,6 +39,6 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
 
   it("chaque sort a le genre que le moteur sait jouer", () => {
     const genres = Object.fromEntries(SAISIES.map(([k, s]) => [k, spellGenre(effectsV1ToV2({ effects: [effetDe(s)] }))]));
-    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described" });
+    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described", "misty-step": "teleport", "dimension-door": "teleport", thunderwave: "save" });
   });
 });

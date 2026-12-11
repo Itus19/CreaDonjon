@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -68,8 +68,8 @@
 | C8 | Budget d'action accordé | `grant_budget` | existe | — | 3 | Sursaut d'action, Poussée d'adrénaline | — |
 | C9 | Lancer un sort | `cast_spell` (gratuit ou payé) ; depuis un objet (V4-59, ADR 0157) : niveau en formule de la quantité de charges, DD et attaque fixes, sort inscrit (`@inscribed`), sur la liste de la classe, test de niveau trop haut | existe | — | 9 | Initié à la magie, Lignage elfique, Lignage gnome | — |
 | C10 | Dépenser ou rendre une ressource | `spend_resource`, `restore_resource` | existe | — | 1 | Ressourcement | — |
-| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite ; la fonction existe (`deplacementForce.ts`, V4-68 : la bousculade) ; reste à en faire la forme de l'effet `move` et à y brancher la botte Poussée (V4-119) | partielle | — | 5 | Lutteur, Technique de la paume, Agrippé | V4-113 |
-| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ; échange de places | partielle (soi vers un point vu : effet `teleport`, `teleportation.ts`, V4-133) | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | V4-113 |
+| C11 | Déplacement forcé | pousser ou attirer de X m, en ligne droite depuis la source, taille maximale ; l'effet `move` dans sa forme `forced` (V4-113) ; une seule fonction, `pousserSurLePlan` (`deplacementForce.ts`), pour la bousculade (V4-68), la botte Poussée (V4-119), les sorts (Vague tonnante) et les aptitudes ; à la table, la même dans un plan ouvert (`pousserSansMurs`) ; sans plan, les zones (`zoneDeLaPoussee`) ; ni attaque d'opportunité ni événement de mouvement | existe | — | 5 | Lutteur, Technique de la paume, Agrippé | — |
+| C12 | Téléportation | soi ou une autre créature, jusqu'à X m, vers un point vu ou un lieu décrit (arrivée occupée : 4d6 de force, échec) ; échange de places ; compagnons consentants à 1,5 m ; effet `teleport` (`to`, `swap_with`, `companions`), `teleportation.ts` (V4-133, V4-113) | existe | — | 3 | Foulée brumeuse, Porte dimensionnelle, Faveur de déplacement dimensionnel | — |
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
 | C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) ; une créature au choix parmi des formes ou un type et un FP maximal, une seule à la fois (`summon.creature_choices`, `replaces`, V4-122) | existe | — | 4 | Convocation de dragon, Appel de destrier, Appel de familier, Convocation d'élémentaire (Manuel) | — |
@@ -87,13 +87,13 @@
 | D2 | Sauvegarde répétée | `repeat_save` en fin de tour | existe | — | 6 | Immobilisation de personne, Confusion, Goule | — |
 | D3 | Jeton | `token` : une activation accordée au porteur, valeurs figées | existe | — | 1 | Inspiration bardique | — |
 | D4 | Aura de modificateurs | `aura` : rayon, camp, tant que la source n'est pas neutralisée | existe | — | 1 | Aura de dévotion | — |
-| D5 | Zone qui agit | zone qui dure : à l'entrée ou au début du tour d'une créature, dégâts, sauvegarde, état ; fixe, qui suit sa source, ou qu'on déplace | manque | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | V4-108 |
-| D6 | Zone qui change la scène | obscurité (magique ou non), lumière, silence, brouillard, terrain difficile, mur qui bloque ; aujourd'hui la lumière émise seule | partielle | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | V4-108 |
-| D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone attend V4-108 | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
+| D5 | Zone qui agit | `zone` de l'effet qui dure (`zZoneBrick`) : forme ronde ou carrée, ancrée sur le porteur (elle le suit) ou sur l'objet du sort (posée, déplacée par son jeton) ; `hits` à l'entrée (une fois par tour et par créature), au début ou à la fin du tour : sauvegarde au DD figé à la pose, dégâts (moitié sur une réussite), états ; `zones.ts` (V4-108). Murs et lignes : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | — |
+| D6 | Zone qui change la scène | `zone.scene` : visibilité réduite ou nulle, ténèbres (magiques : la vision dans le noir n'y voit pas), terrain difficile, silence ; lue par la perception (`canSee`, sur la ligne de vue) et le décompte des pas (`coutDuPas`) (V4-108). Mur qui bloque et silence appliqué : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | — |
+| D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone : son objet de sort (V4-108) | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
 | D8 | Restrictions d'actions | `restrictions` de l'effet qui dure : ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | existe | — | 10 | Rage, Technique de la paume, Neutralisé | — |
 | D9 | Jets subis | `rolls` de l'effet qui dure : les jets contre le porteur ont l'avantage ou le désavantage (selon la distance), critique d'office au contact, critique annulé ; ses sauvegardes ratées d'office, de la même forme que `forced_save_failures` | existe | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | — |
 | D10 | Lien à la source | `source_link` de l'effet qui dure : ne peut s'approcher de la source, ne peut nuire au charmeur, désavantage tant que la source est en vue, désavantage contre une autre cible que la source | existe | — | 6 | Charme-personne, Vampire, Charmé | — |
-| D11 | Effet périodique | dégâts ou soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure | manque | — | 4 | Troll, Vampire, Cube gélatineux | V4-108 |
+| D11 | Effet périodique | `periodic` de l'effet qui dure : dégâts ou soins au début ou à la fin de chaque tour du porteur, figés à la pose, lancés par le serveur à la bascule (V4-108) | existe | — | 4 | Troll, Vampire, Cube gélatineux | — |
 
 ### E — Valeurs et modificateurs permanents
 
@@ -174,8 +174,8 @@
 | C8 | Budget d'action accordé | existe | 2 | 1 | 3 | — |
 | C9 | Lancer un sort | existe | 8 | 1 | 9 | — |
 | C10 | Dépenser ou rendre une ressource | existe | 1 | 0 | 1 | — |
-| C11 | Déplacement forcé | partielle | 3 | 2 | 5 | — |
-| C12 | Téléportation | partielle | 3 | 0 | 3 | — |
+| C11 | Déplacement forcé | existe | 3 | 2 | 5 | — |
+| C12 | Téléportation | existe | 3 | 0 | 3 | — |
 | C13 | Transformation | existe | 4 | 0 | 4 | — |
 | C14 | Invocation | existe | 2 | 1 | 3 | — |
 | C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |
@@ -188,13 +188,13 @@
 | D2 | Sauvegarde répétée | existe | 5 | 1 | 6 | — |
 | D3 | Jeton | existe | 1 | 0 | 1 | — |
 | D4 | Aura de modificateurs | existe | 1 | 0 | 1 | — |
-| D5 | Zone qui agit | manque | 4 | 1 | 5 | — |
-| D6 | Zone qui change la scène | partielle | 5 | 0 | 5 | — |
+| D5 | Zone qui agit | existe | 4 | 1 | 5 | — |
+| D6 | Zone qui change la scène | existe | 5 | 0 | 5 | — |
 | D7 | Activation répétable tant que l'effet dure | existe | 3 | 3 | 6 | bonus ou Magie |
 | D8 | Restrictions d'actions | existe | 8 | 2 | 10 | — |
 | D9 | Jets subis | existe | 14 | 1 | 15 | — |
 | D10 | Lien à la source | existe | 5 | 1 | 6 | — |
-| D11 | Effet périodique | manque | 4 | 0 | 4 | — |
+| D11 | Effet périodique | existe | 4 | 0 | 4 | — |
 | E1 | Modificateur permanent | existe | 33 | 6 | 39 | aucune |
 | E2 | Défenses | existe | 16 | 3 | 19 | aucune |
 | E3 | Sens, vitesses, lumière émise | existe | 12 | 4 | 16 | aucune |
@@ -304,7 +304,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 7 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) Les capacités de monde | E12 | ≈ 85 | ≈ 35 | respiration aquatique, chute ralentie, transe, ouïe, se cacher : espèces, objets, états |
 | 8 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) Les charges d'objet | A5 | ≈ 60 | ≈ 45 | 47 objets magiques regagnent des charges |
 | 9 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) Révéler, relever un mort, dissiper | C16, C17, C20 | ≈ 55 | ≈ 45 | 21 sorts de détection, 19 qui mettent fin à un sort |
-| 10 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
+| 10 | ☑ [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
 | 11 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
 | 12 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) Créatures légendaires et régénération | F3, F5 | ≈ 65 | 0 seul | 32 monstres ont la Résistance légendaire ; Régénération, Robustesse de mort-vivant |
 | 13 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) Le monde répond aux sorts : objets, illusions, voyage lointain | G1, G2, G3 | ≈ 70 | ≈ 35 | 21 sorts d'illusion, 19 de voyage entre plans ou lieux |

@@ -848,6 +848,12 @@
         "modificateur": "Modifier: {libelle}",
         "budget": "{genre}: {montant}",
         "deplacement": "Moves: {zone}",
+        "pousse": "Pushes {m} m in a straight line, no opportunity attack",
+        "attire": "Pulls {m} m in a straight line, no opportunity attack",
+        "teleporteDecrit": "Teleports up to {m} m, to a described place (unseen)",
+        "echangePlaces": "Swaps places with a creature within {m} m",
+        "compagnons": "brings {n} willing creature(s) within 1.5 m",
+        "tailleMax": "size {taille} or smaller",
         "jet": "Roll: {libelle}",
         "indication": "Hint for the narrator",
         "depense": "Spends {montant} {cle}",
@@ -2622,6 +2628,9 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "combatJoueur": {
+    "seLiberer": "Break free of {zone} (DC {dd})",
+    "erreurSeLiberer": "The attempt could not be played.",
+    "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
     "actionFoncer": "Dash",
@@ -2917,6 +2926,11 @@
       "choisirCiblesSansMax": "Chosen targets ({choisies})",
       "lectureCombat": "Reading the combat…",
       "aucunCombat": "No combat in progress: this ability targets other creatures and is played during initiative.",
+      "epargne": {
+        "titre": "Creatures the area spares",
+        "cocher": "Spare {nom}",
+        "lancer": "Cast {nom} ({n, plural, =0 {nobody spared} one {# spared} other {# spared}})"
+      },
       "poserZone": "Place the area",
       "aucunJeton": "Your character is not in the current combat.",
       "aucuneCible": "No creature of that kind in the current combat.",

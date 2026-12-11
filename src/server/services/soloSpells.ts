@@ -40,6 +40,10 @@ import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible, ciblesDeZoneDuPj } from "@/src/server/services/scenePlan";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { pousserUnPresent } from "@/src/server/services/deplacementForceSolo";
+import { teleportationParSortSolo } from "@/src/server/services/teleportationSolo";
+import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
@@ -198,6 +202,8 @@ export interface CastSoloSpellResult {
   inventoryBefore?: InventoryBlockData | null;
   /** V4-136 (Décharge répulsive) : la cible repoussée change de zone sur la scène. */
   zoneForcee?: { entityId: string; zone: "engaged" | "near" | "far" };
+  /** V4-113 : sans plan, les zones vis-à-vis du personnage après une poussée ou une téléportation ; la boucle de tour les écrit dans la scène. */
+  zonesForcees?: Record<string, ZoneDeCombat>;
 }
 
 /** Le bonus de sauvegarde de la cible : sa fiche allégée (PNJ), sinon la fiche ou le bloc de stats du participant. Le chiffre ne quitte jamais le serveur. */
@@ -392,7 +398,7 @@ export async function castSoloSpell(
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
-  const premierEffet = spell.genre === "attack" || spell.genre === "described" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
+  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   // V4-59 : le DD fixe de l'objet (Parchemin : selon le niveau), sinon celui du personnage.
@@ -575,6 +581,8 @@ export async function castSoloSpell(
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
+  // V4-113 : les zones changées sans plan (poussée, téléportation), que la boucle de tour reporte dans la scène.
+  const zonesForcees: Record<string, ZoneDeCombat> = {};
   if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;
@@ -761,6 +769,13 @@ export async function castSoloSpell(
       ];
       for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: cible.id, key });
       if (etats.length > 0) tenus.push({ id: cible.id, conditions: [...new Set(etats)] });
+      // V4-113 (C11) : repoussée ou attirée sur un échec (Vague tonnante), depuis le lanceur, sans attaque d'opportunité.
+      if (!jet.passed && mechanics?.push && params.campaignId) {
+        const scene = await getSceneState(supabase, params.campaignId);
+        const force = await pousserUnPresent(supabase, { scene, sourceEntityId: ctx.entityId, cibleId: cible.id, cibleNom: cible.label, sourceNom: who, metres: mechanics.push.metres, sens: sensDe(mechanics.push.direction) });
+        if (force.fait) facts.push(force.fait);
+        if (force.zone) zonesForcees[force.zone.entityId] = force.zone.zone;
+      }
     }
     const [seule] = issues;
     if (!zone && seule) {
@@ -808,6 +823,19 @@ export async function castSoloSpell(
     facts.push(magicAurasFact(who, auras));
     // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
     detail.detect = { auras: auras.length, rounds: spell.durationRounds };
+  } else if (spell.genre === "teleport") {
+    // V4-113 (C12) : Foulée brumeuse, Porte dimensionnelle — le moteur choisit la place (près de qui la phrase nomme, sinon loin des menaces).
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}.`);
+    const tp = premierEffet?.summary.teleport;
+    if (tp && params.campaignId) {
+      const scene = await getSceneState(supabase, params.campaignId);
+      const r = await teleportationParSortSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text ?? "", scene, porteeM: tp.range_m, decrit: tp.to === "described", compagnonsMax: tp.companions });
+      facts.push(...r.facts);
+      Object.assign(zonesForcees, r.zones);
+      detail.teleport = { range_m: tp.range_m, to: tp.to };
+    }
   } else if (spell.genre === "described") {
     // V3.2-213 : aucune conséquence mécanique ; le récit reçoit ce que le sort permet, mot pour mot, et ne va pas au-delà.
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
@@ -876,7 +904,7 @@ export async function castSoloSpell(
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
-  return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}) };
+  return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };
 }
 
 /** V4-134 — ce que la Métamagie a fait, en phrases pour le récit et l'écran. */

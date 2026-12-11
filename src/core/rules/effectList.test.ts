@@ -223,3 +223,35 @@ describe("runEffectList — l'attaque déjà lancée par l'appelant (V4-120)", (
     expect(r).toEqual({ ok: true, effects: [], applied: [] });
   });
 });
+
+describe("V4-113 — pousser, attirer, téléporter dans la liste d'effets (exemples du SRD 5.2.1)", () => {
+  const MOINE: TriggerContext = {
+    actors: {
+      moine: { conditions: [], features: [], numbers: { ki_save_dc: 14 } },
+      orc: { conditions: [], features: [], numbers: { "save.str": 3 } },
+      allie: { conditions: [], features: [], numbers: {} },
+    },
+  };
+  const avec = { actorId: "moine", ctx: MOINE, originId: "open-hand", round: 1, currentTurn: "moine" };
+
+  it("Technique de la Paume (Repousser) : sauvegarde de Force ratée, la cible poussée de 4,5 m depuis le moine", () => {
+    const paume = zEffectPayload.parse({
+      targets: { kind: "creature" },
+      effects: [{ action: "saving_throw", who: "target", ability: "str", dc: { op: "ref", name: "ki_save_dc" }, on_fail: [{ action: "move", who: "target", forced: { metres: 4.5, direction: "away", from: "self", max_size: "large" } }] }],
+      durable_effects: [],
+      variants: null,
+    });
+    const r = runEffectList({ ...avec, effects: paume.effects, durableEffects: [], targetIds: ["orc"], rng: faces(4) });
+    expect(r.ok && r.effects).toContainEqual({ action: "move", who: "orc", forced: { metres: 4.5, direction: "away", from: "moine", max_size: "large" } });
+  });
+
+  it("Foulée brumeuse et Porte dimensionnelle (lieu décrit, un compagnon) : l'effet `teleport` sur soi", () => {
+    const r = runEffectList({ ...avec, effects: [{ action: "teleport", who: "self", range_m: 150, to: "described", companions: 1 }], durableEffects: [], targetIds: ["moine"], rng: faces() });
+    expect(r.ok && r.effects).toEqual([{ action: "teleport", who: "moine", range_m: 150, to: "described", companions: 1 }]);
+  });
+
+  it("l'échange de places nomme l'autre créature par sa cible", () => {
+    const r = runEffectList({ ...avec, effects: [{ action: "teleport", who: "self", range_m: 9, swap_with: "target" }], durableEffects: [], targetIds: ["allie"], rng: faces() });
+    expect(r.ok && r.effects).toEqual([{ action: "teleport", who: "moine", range_m: 9, swap_with: "allie" }]);
+  });
+});

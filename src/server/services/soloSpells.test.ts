@@ -84,6 +84,23 @@ vi.mock("@/src/server/services/contresortPnj", () => ({ contresortDesPnj: async 
 /** V4-120 : ce que la zone couvre sur le plan (identifiants) ; `null` : aucun plan, la phrase décide. */
 let zoneSurLePlan: string[] | null = null;
 vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri, ciblesDeZoneDuPj: async () => zoneSurLePlan }));
+// V4-113 : la poussée et la téléportation d'un sort, simulées ; leur calcul a ses tests dans le noyau.
+let poussees: { cibleId: string; metres: number; sens: string }[] = [];
+let teleports: { porteeM: number; decrit: boolean; compagnonsMax: number }[] = [];
+let poussePush: { metres: number; direction: "away" | "toward" } | undefined;
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null }));
+vi.mock("@/src/server/services/deplacementForceSolo", () => ({
+  pousserUnPresent: async (_s: unknown, p: { cibleId: string; cibleNom: string; metres: number; sens: string }) => {
+    poussees.push({ cibleId: p.cibleId, metres: p.metres, sens: p.sens });
+    return { fait: `${p.cibleNom} recule de 3 m.`, zone: { entityId: "g1", zone: "near" } };
+  },
+}));
+vi.mock("@/src/server/services/teleportationSolo", () => ({
+  teleportationParSortSolo: async (_s: unknown, p: { porteeM: number; decrit: boolean; compagnonsMax: number }) => {
+    teleports.push({ porteeM: p.porteeM, decrit: p.decrit, compagnonsMax: p.compagnonsMax });
+    return { facts: ["Ysolde se téléporte loin de ses adversaires."], zones: { g1: "far" } };
+  },
+}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 } }));
 vi.mock("@/src/server/services/characterActions", () => ({
   rollSpellAttack: async () => {
@@ -157,7 +174,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     };
   },
   itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
-  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true }),
+  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true, ...(poussePush ? { push: poussePush } : {}) }),
 }));
 
 const { castSoloSpell } = await import("./soloSpells");
@@ -167,7 +184,7 @@ const ctx = {
   entityId: "pj",
   entityName: "Ysolde",
   rulesetId: "rs",
-  spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
+  spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
   activeEffects: [],
   weaponByKey: {},
@@ -189,6 +206,8 @@ const SORTS: SpellOption[] = [
   { key: "false-life", label: "Simulacre de vie", level: 1, genre: "temp_hp", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "detect-magic", label: "Détection de la magie", level: 1, genre: "detect", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 100, ritual: true, castingTime: { unit: "action", amount: 1 } },
   { key: "elementalism", label: "Élémentalisme", level: 0, genre: "described", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
+  { key: "misty-step", label: "Foulée brumeuse", level: 2, genre: "teleport", concentration: false, slots: [{ level: 2, remaining: 1, pool: "slots" as const }], cost: "bonus", area: null, durationRounds: null },
+  { key: "dimension-door", label: "Porte dimensionnelle", level: 4, genre: "teleport", concentration: false, slots: [{ level: 4, remaining: 1, pool: "slots" as const }], cost: "action", area: null, durationRounds: null },
   { key: "sleep", label: "Sommeil", level: 1, genre: "narrative", concentration: true, slots: unEmplacement, cost: "action", area: null, durationRounds: 10 },
 ];
 const gobelin: IntentTargetDetail = { id: "participant:g1", label: "Gobelin", ac: 13, hpCurrent: 7, source: "combat" };
@@ -202,6 +221,9 @@ function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel =
 beforeEach(() => {
   zoneSurLePlan = null;
   appels.length = 0;
+  poussees = [];
+  teleports = [];
+  poussePush = undefined;
   attaque = { total: 17, isCritical: false, isCriticalFail: false };
   degats = { total: 7 };
   concentration = undefined;
@@ -696,5 +718,44 @@ describe("l'attaque de sort qui touche (V4-120)", () => {
     const rate = await lancer("rayon-test", gobelin, 1);
     if ("error" in rate) throw new Error(rate.error);
     expect(rate.effects).toEqual([]);
+  });
+});
+
+describe("V4-113 — un sort qui pousse ou qui téléporte", () => {
+  it("Vague tonnante (sauvegarde ratée) : la cible recule de 3 m depuis le lanceur, la zone revient à la boucle", async () => {
+    poussePush = { metres: 3, direction: "away" };
+    naturelPnj = 2;
+    const r = await lancer("burning-hands", gobelin);
+    if ("error" in r) throw new Error(r.error);
+    expect(poussees).toEqual([{ cibleId: "participant:g1", metres: 3, sens: "eloigner" }]);
+    expect(r.facts).toContain("Gobelin recule de 3 m.");
+    expect(r.zonesForcees).toEqual({ g1: "near" });
+  });
+
+  it("sauvegarde réussie : pas de recul", async () => {
+    poussePush = { metres: 3, direction: "away" };
+    naturelPnj = 19;
+    const r = await lancer("burning-hands", gobelin);
+    if ("error" in r) throw new Error(r.error);
+    expect(poussees).toEqual([]);
+    expect(r.zonesForcees).toBeUndefined();
+  });
+
+  it("Foulée brumeuse : sans cible, sans dégâts, 9 m vers un point vu", async () => {
+    premiersEffets.set("misty-step", { teleport: { range_m: 9 } });
+    const r = await lancer("misty-step", null, 2);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:2:sans-degats"]);
+    expect(teleports).toEqual([{ porteeM: 9, decrit: false, compagnonsMax: 0 }]);
+    expect(r.facts).toContain("Ysolde se téléporte loin de ses adversaires.");
+    expect(r.zonesForcees).toEqual({ g1: "far" });
+    expect(r.detail.teleport).toEqual({ range_m: 9, to: "seen" });
+  });
+
+  it("Porte dimensionnelle : 150 m, un lieu décrit, un compagnon", async () => {
+    premiersEffets.set("dimension-door", { teleport: { range_m: 150, to: "described", companions: 1 } });
+    const r = await lancer("dimension-door", null, 4);
+    if ("error" in r) throw new Error(r.error);
+    expect(teleports).toEqual([{ porteeM: 150, decrit: true, compagnonsMax: 1 }]);
   });
 });

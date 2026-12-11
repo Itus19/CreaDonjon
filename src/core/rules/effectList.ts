@@ -4,6 +4,7 @@ import type { FormulaNode } from "../formula/ast";
 import { doubleDiceCounts } from "../formula/doubleDice";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { instantiateDurableEffect, type ActiveDurableEffect } from "./durableEffects";
+import { figerPeriodiques, figerZone } from "./zones";
 import { resolveEffectList, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
@@ -59,7 +60,7 @@ export function bindActors<T>(value: T, roles: Readonly<Record<string, string>>)
     if (v === null || typeof v !== "object") return v;
     const out: Record<string, unknown> = {};
     for (const [key, x] of Object.entries(v)) {
-      out[key] = (key === "who" || key === "of" || key === "from") && typeof x === "string" && x in roles ? roles[x] : swap(x);
+      out[key] = (key === "who" || key === "of" || key === "from" || key === "swap_with") && typeof x === "string" && x in roles ? roles[x] : swap(x);
     }
     return out;
   };
@@ -111,6 +112,8 @@ export function runEffectList(p: {
   sharedDice?: boolean | SharedDiceRoller;
   /** V4-120 — l'attaque déjà lancée par l'appelant : chaque `attack` de premier rang cède la place à la branche du verdict. */
   attackVerdict?: AttackVerdict;
+  /** V4-108 : les créatures que le lanceur désigne pour qu'une zone les épargne (Esprits gardiens), en clés de porteur. */
+  spared?: readonly string[];
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -138,6 +141,15 @@ export function runEffectList(p: {
       const repeatSaveDc = def.repeat_save ? nombre(def.repeat_save.dc, refs, p.rng) : undefined;
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
+      // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
+      let zone: ReturnType<typeof figerZone> | undefined;
+      let periodic: ReturnType<typeof figerPeriodiques> | undefined;
+      try {
+        zone = def.zone ? figerZone(def.zone, refs, p.spared) : undefined;
+        periodic = def.periodic ? figerPeriodiques(def.periodic, refs) : undefined;
+      } catch (err) {
+        throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
+      }
       applied.push(
         instantiateDurableEffect(def, {
           bearer: e.who,
@@ -149,6 +161,8 @@ export function runEffectList(p: {
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
+          ...(zone ? { zone } : {}),
+          ...(periodic ? { periodic } : {}),
         }),
       );
     }

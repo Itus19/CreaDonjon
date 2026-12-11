@@ -1,0 +1,135 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
+import { testSelonEtats } from "@/src/core/rules/etats";
+import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import type { Liberation } from "@/src/core/rules/zones";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
+import { rollSkillCheck } from "@/src/server/services/checkRolls";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { loadMonsterBlocks } from "@/src/server/services/participantSave";
+import { serverRng } from "@/src/server/services/rng";
+import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { etatsDeLaLigne, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { liberationsDeLaLigne, lireLesZones } from "@/src/server/services/zonesLecture";
+import type { Locale } from "@/src/i18n/request";
+
+type TypedClient = SupabaseClient<Database>;
+
+const NOMS_DE_COMPETENCE: Partial<Record<string, string>> = { athletics: "Athlétisme", acrobatics: "Acrobaties" };
+const NOMS_DE_CARAC: Record<Liberation["ability"], string> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
+
+export type LiberationResult =
+  | { ok: true; reussi: boolean | null; phrase: string; over: boolean; interdit: string | null }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" | "nothing_to_escape" };
+
+/**
+ * V4-108 — se libérer d'une zone qui entrave (la Toile d'araignée) à la
+ * table : une action, un test (Force (Athlétisme) contre le DD du sort, figé
+ * au lancement) lancé par le serveur ; réussi, les états de la zone tombent.
+ * Le MJ fait agir tout le monde ; une joueuse, son seul PJ (le service le
+ * revérifie). Un PJ lance par sa fiche (le jet s'inscrit au volet des dés,
+ * fenêtres de réaction comprises) ; un PNJ par son bloc de stats.
+ *
+ * Coût (docs/QUOTAS.md) : le combat, l'accès, les lignes, les effets du
+ * combat (une lecture), la fiche ou le bloc de stats, une écriture du compte
+ * du tour, une écriture des états si réussi, une ligne de journal.
+ */
+export async function seLibererDeLaZone(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; participantId: string; zoneId: string; userId: string; locale: Locale },
+): Promise<LiberationResult> {
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
+  if (combat.status !== "running") return { ok: false, reason: "not_running" };
+  const callerIsGm = (await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.participantId })) === "ok";
+
+  let lignes: CombatParticipantRow[];
+  let mine: string | null = null;
+  if (callerIsGm) {
+    const row = await getCombatParticipantById(supabase, params.participantId);
+    if (!row || row.combat_id !== combat.id) return { ok: false, reason: "not_found" };
+    lignes = await listCombatParticipants(supabase, combat.id);
+  } else {
+    mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+    if (!mine) return { ok: false, reason: "no_character" };
+    const vue = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.participantId);
+    if (!vue) return { ok: false, reason: "not_found" };
+    if (vue.side !== "ally" || vue.entity_id !== mine) return { ok: false, reason: "not_yours" };
+    lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  }
+  const ligne = lignes.find((l) => l.id === params.participantId);
+  if (!ligne) return { ok: false, reason: "not_found" };
+
+  const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm });
+  const liberation = liberationsDeLaLigne(scene, ligne).find((l) => l.zoneId === params.zoneId);
+  if (!liberation) return { ok: false, reason: "nothing_to_escape" };
+
+  // L'action du tour : un état qui l'interdit (Neutralisé) ne paie rien et ne lance rien.
+  const paye = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: ligne.id }, kind: "action", attacksPerAction: 1, callerIsGm, callerId: params.userId });
+  const interdit = paye?.interdit ?? null;
+  const over = paye?.over === true;
+  const nomJet = liberation.skill ? (NOMS_DE_COMPETENCE[liberation.skill] ?? liberation.skill) : NOMS_DE_CARAC[liberation.ability];
+  if (interdit) {
+    const phrase = `${ligne.label} ne peut pas tenter de se libérer de ${liberation.label} (${interdit}).`;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+    return { ok: true, reussi: null, phrase, over, interdit };
+  }
+
+  const estPj = ligne.entity_id !== null && pcEntityIds.has(ligne.entity_id);
+  const skill = liberation.skill && liberation.skill in SKILL_ABILITIES ? (liberation.skill as Skill) : null;
+  let reussi: boolean | null;
+  let detail: string;
+  if (estPj && skill) {
+    // Un PJ : le jet de sa fiche, inscrit au volet des dés ; une fenêtre de réaction ouverte laisse le verdict en suspens.
+    const jet = await rollSkillCheck(supabase, { entityId: ligne.entity_id!, campaignId: params.campaignId, callerId: params.userId, advantage: "normal", dc: liberation.dc, hidden: false, locale: params.locale, skill });
+    if (!jet.ok) return { ok: false, reason: "not_found" };
+    reussi = jet.roll.rollWindowId ? null : jet.roll.verdict === "success";
+    detail = jet.roll.rollWindowId ? `${nomJet} en attente d'une réaction` : `${nomJet} : ${jet.roll.total} contre DD ${liberation.dc}`;
+  } else {
+    // Un PNJ (ou un test sans compétence) : son bloc de stats, sinon la caractéristique seule (10 faute de bloc).
+    const blocs = ligne.rule_key ? await loadMonsterBlocks(supabase, { worldId: (await getCampaign(supabase, params.campaignId))?.worldId ?? "", ruleKey: ligne.rule_key, locale: params.locale }) : null;
+    const stat = blocs?.statBlock;
+    const fiche = {
+      abilities: stat?.abilities ?? { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      skills: Object.fromEntries((stat?.skills ?? []).map((s) => [s.name, s.bonus])),
+    };
+    const mod = skill ? modificateurJetPnj(fiche, { kind: "skill", key: skill, label: nomJet }) : Math.floor((fiche.abilities[liberation.ability] - 10) / 2);
+    const issue = testSelonEtats(etatsDeLaLigne(ligne), { ability: liberation.ability }).avantage;
+    const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue);
+    reussi = jet.reussi;
+    detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;
+  }
+
+  const phrase =
+    reussi === null
+      ? `${ligne.label} tente de se libérer de ${liberation.label} (${detail}).`
+      : reussi
+        ? `${ligne.label} se libère de ${liberation.label} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
+        : `${ligne.label} tente de se libérer de ${liberation.label} (${detail}) : raté.`;
+  if (reussi) {
+    const qui = porteurDeLaLigne(ligne, pcEntityIds);
+    await applyResolvedEffects(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.userId,
+      actor: null,
+      scene: null,
+      spend: null,
+      effects: liberation.conditions.map((key) => ({ action: "remove_condition" as const, who: qui, key })),
+      note: phrase,
+      fromEventId: null,
+      combatId: combat.id,
+      participants: lignes,
+      ...(callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(mine ? [mine] : []) } }),
+    });
+  } else {
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  }
+  return { ok: true, reussi, phrase, over, interdit: null };
+}

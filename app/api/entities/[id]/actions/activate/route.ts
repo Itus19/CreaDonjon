@@ -75,6 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.destination ? { destination: body.destination } : {}),
     ...(body.amount !== undefined ? { amount: body.amount } : {}),
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
+    ...(body.sparedParticipantIds ? { sparedParticipantIds: body.sparedParticipantIds } : {}),
   });
   if (!result.ok) {
     const message = MESSAGES[result.reason];
