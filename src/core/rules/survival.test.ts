@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   chuteDemandee,
+  remonteeDemandee,
+  souffleSousLEau,
   consequencesDuMilieu,
   sousLEauDemande,
   degatsDeChute,
@@ -231,11 +233,37 @@ describe("V4-110 — consequencesDuMilieu : la chute et la plongée de la phrase
     expect(c.degats).toBeNull();
     expect(c.aTerre).toBe(false);
   });
-  it("plonger : le souffle (Constitution +2 → 3 minutes), ou respirer sous l'eau avec la capacité", () => {
-    expect(consequencesDuMilieu({ ...base, texte: "je plonge" }).faits).toEqual(["Ilda retient son souffle : 3 minutes au plus avant de suffoquer."]);
-    expect(consequencesDuMilieu({ ...base, texte: "je plonge", capacites: { "breathe.water": 1 } }).faits).toEqual(["Ilda respire sous l'eau."]);
-  });
   it("une phrase sans chute ni eau : rien", () => {
     expect(consequencesDuMilieu({ ...base, texte: "je fouille le coffre" })).toEqual({ degats: null, aTerre: false, faits: [] });
+  });
+});
+
+describe("V4-110 — souffleSousLEau : le souffle se suit d'un tour à l'autre", () => {
+  const base = { nom: "Ilda", modCon: 2 };
+  it("plonger ouvre le suivi ; le souffle (Con +2 → 3 minutes) se dépense au temps du tour", () => {
+    const t = souffleSousLEau({ ...base, etat: null, texte: "je plonge vers l'épave", minutes: 1 });
+    expect(t.etat).toEqual({ minutes: 1, epuisement: 0 });
+    expect(t.faits).toEqual(["Ilda retient son souffle sous l'eau : encore 2 minutes avant de suffoquer."]);
+  });
+  it("à bout de souffle : un niveau d'Épuisement par tour de 6 secondes, 6 au plus", () => {
+    const combat = souffleSousLEau({ ...base, etat: { minutes: 3, epuisement: 0 }, texte: "je frappe le requin", minutes: 0.1 });
+    expect(combat.gagne).toBe(1);
+    expect(combat.etat).toEqual({ minutes: 3.1, epuisement: 1 });
+    const longue = souffleSousLEau({ ...base, etat: combat.etat, texte: "je fouille l'épave", minutes: 5 });
+    expect(longue.gagne).toBe(5);
+    expect(longue.etat?.epuisement).toBe(6);
+  });
+  it("remonter efface l'Épuisement de la suffocation, et le suivi", () => {
+    const t = souffleSousLEau({ ...base, etat: { minutes: 3.2, epuisement: 2 }, texte: "je remonte à la surface", minutes: 0.1 });
+    expect(t).toEqual({ etat: null, gagne: 0, retire: 2, faits: ["Ilda refait surface et respire : 2 niveaux d'Épuisement de la suffocation s'effacent."] });
+  });
+  it("respirer sous l'eau (Cape de la raie manta) : jamais suivi", () => {
+    const t = souffleSousLEau({ ...base, etat: null, texte: "je plonge", minutes: 10, capacites: { "breathe.water": 1 } });
+    expect(t).toEqual({ etat: null, gagne: 0, retire: 0, faits: ["Ilda respire sous l'eau."] });
+  });
+  it("hors de l'eau, rien ; et la phrase de remontée se reconnaît", () => {
+    expect(souffleSousLEau({ ...base, etat: null, texte: "je marche vers la porte", minutes: 1 }).faits).toEqual([]);
+    expect(remonteeDemandee("je refais surface")).toBe(true);
+    expect(remonteeDemandee("je sors de l'eau")).toBe(true);
   });
 });

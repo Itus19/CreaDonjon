@@ -22,7 +22,7 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { consequencesDuMilieu, consommer, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
@@ -755,6 +755,8 @@ async function applyResolvedTurn(
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
+  // V4-110 : le souffle sous l'eau de ce tour (Épuisement gagné ou retiré, et ses phrases).
+  let souffle: ReturnType<typeof souffleSousLEau> | null = null;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -918,6 +920,23 @@ async function applyResolvedTurn(
         const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
+      }
+      // V4-110 — sous l'eau, le souffle se dépense au temps du tour (6 secondes en combat), puis la suffocation épuise.
+      souffle = souffleSousLEau({
+        etat: scene.sousLEau?.[params.entityId] ?? null,
+        texte: params.text,
+        nom: ctx.entityName,
+        capacites: ctx.sheet.worldCapabilities,
+        modCon: ctx.sheet.abilities.con.mod,
+        minutes: scene.activeCombatId ? MINUTES_PAR_TOUR : minutes,
+      });
+      if (souffle.etat || scene.sousLEau?.[params.entityId]) {
+        const sous = { ...(scene.sousLEau ?? {}) };
+        if (souffle.etat) sous[params.entityId] = souffle.etat;
+        else delete sous[params.entityId];
+        const suite: typeof scene = { ...scene, sousLEau: sous };
+        if (Object.keys(sous).length === 0) delete suite.sousLEau;
+        scene = suite;
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
       if (enRoute && route) {
@@ -1146,6 +1165,19 @@ async function applyResolvedTurn(
     });
   }
 
+  // V4-110 — la suffocation donne un niveau d'Épuisement par tour à bout de souffle ; respirer de nouveau les retire tous.
+  if (souffle && (souffle.gagne > 0 || souffle.retire > 0)) {
+    const avant = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { exhaustion: Math.max(0, Math.min(6, avant.exhaustion + souffle.gagne - souffle.retire)) },
+      note: souffle.retire > 0 ? "Respire de nouveau" : "Suffocation",
+      actor: "system",
+      actorUserId: params.callerId,
+    });
+  }
+
   // V3.2-106 : l'Épuisement des journées passées, avant le repos qui en retire un.
   if (repas || survie) await ecrireSurvie(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, repas, bilan: survie });
 
@@ -1221,7 +1253,7 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

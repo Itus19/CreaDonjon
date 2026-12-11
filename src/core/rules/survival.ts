@@ -244,9 +244,8 @@ export function sousLEauDemande(texte: string): boolean {
 
 /**
  * V4-110 — ce que la phrase du joueur fait arriver au personnage dans le
- * milieu : une chute chiffrée (les dés au serveur, par `lancerD6`) ou une
- * plongée (le souffle qu'il peut retenir). La suffocation qui suit, minute
- * après minute, attend V4-92 (le temps passé sous l'eau n'est pas suivi).
+ * milieu : une chute chiffrée (les dés au serveur, par `lancerD6`). La
+ * plongée et le souffle se suivent d'un tour à l'autre (`souffleSousLEau`).
  */
 export function consequencesDuMilieu(p: {
   texte: string;
@@ -269,12 +268,60 @@ export function consequencesDuMilieu(p: {
       faits.push(`${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`);
     }
   }
-  if (sousLEauDemande(p.texte)) {
-    if (milieuAquatique({ sousLEau: true, capacites: p.capacites }) === "rien") faits.push(`${p.nom} respire sous l'eau.`);
-    else {
-      const minutes = souffleEnMinutes(p.modCon);
-      faits.push(`${p.nom} retient son souffle : ${minutes < 1 ? "30 secondes" : `${minutes} minute${minutes > 1 ? "s" : ""}`} au plus avant de suffoquer.`);
-    }
-  }
   return { degats, aTerre, faits };
+}
+
+/** V4-110 — remonter à la surface : la phrase le dit. */
+export function remonteeDemandee(texte: string): boolean {
+  return /\b(remonte|remonter|émerge|émerger)\b|refais? surface|à la surface|sors de l['’]eau|sortir de l['’]eau|reprends? (mon |son )?souffle/i.test(texte);
+}
+
+/** Ce que la scène garde d'un personnage sous l'eau : le souffle dépensé (minutes) et l'Épuisement que la suffocation lui a donné. */
+export interface SousLEau {
+  minutes: number;
+  epuisement: number;
+}
+
+/** Un tour de combat dure 6 secondes. */
+export const MINUTES_PAR_TOUR = 0.1;
+
+/**
+ * V4-110 — le souffle sous l'eau, d'un tour à l'autre (SRD 5.2.1,
+ * « Suffocation ») : on retient son souffle 1 + Constitution minutes ; à bout
+ * de souffle, un niveau d'Épuisement à la fin de chacun de ses tours (6
+ * secondes) ; on retire tous ces niveaux quand on respire de nouveau. Qui
+ * respire sous l'eau (`breathe.water`) n'est jamais suivi.
+ * `minutes` : le temps que ce tour a duré (un tour de combat : 0,1).
+ */
+export function souffleSousLEau(p: {
+  etat: SousLEau | null;
+  texte: string;
+  nom: string;
+  capacites?: WorldCapabilities;
+  modCon: number;
+  minutes: number;
+}): { etat: SousLEau | null; gagne: number; retire: number; faits: string[] } {
+  const plonge = sousLEauDemande(p.texte) && !remonteeDemandee(p.texte);
+  if (p.etat && remonteeDemandee(p.texte)) {
+    const retire = p.etat.epuisement;
+    const fait = retire > 0 ? `${p.nom} refait surface et respire : ${retire} niveau${retire > 1 ? "x" : ""} d'Épuisement de la suffocation s'effacent.` : `${p.nom} refait surface et respire.`;
+    return { etat: null, gagne: 0, retire, faits: [fait] };
+  }
+  if (!p.etat && !plonge) return { etat: null, gagne: 0, retire: 0, faits: [] };
+  if (aLaCapacite(p.capacites, "breathe.water")) {
+    return { etat: null, gagne: 0, retire: p.etat?.epuisement ?? 0, faits: plonge && !p.etat ? [`${p.nom} respire sous l'eau.`] : [] };
+  }
+  const souffle = souffleEnMinutes(p.modCon);
+  const minutes = (p.etat?.minutes ?? 0) + Math.max(0, p.minutes);
+  const epuisement = minutes > souffle + 1e-9 ? Math.min(6, Math.ceil((minutes - souffle) / MINUTES_PAR_TOUR - 1e-9)) : 0;
+  const gagne = Math.max(0, epuisement - (p.etat?.epuisement ?? 0));
+  const reste = souffle - minutes;
+  const duree = (m: number) => (m < 1 ? `${Math.round(m * 60)} secondes` : `${Math.round(m * 10) / 10} minute${m >= 2 ? "s" : ""}`);
+  const faits =
+    gagne > 0
+      ? [`${p.nom} suffoque sous l'eau : +${gagne} niveau${gagne > 1 ? "x" : ""} d'Épuisement (${epuisement} en tout tant qu'il ne remonte pas).`]
+      : epuisement > 0
+        ? []
+        : [`${p.nom} retient son souffle sous l'eau : encore ${duree(Math.max(0, reste))} avant de suffoquer.`];
+  return { etat: { minutes, epuisement }, gagne, retire: 0, faits };
 }
