@@ -108,9 +108,18 @@ export interface CibleDUnEtat {
  */
 export async function immunitesDEtatDesCibles(
   supabase: TypedClient,
-  params: { campaignId: string; locale: Locale; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cibles: readonly CibleDUnEtat[] },
+  params: {
+    campaignId: string;
+    locale: Locale;
+    participants: readonly CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    cibles: readonly CibleDUnEtat[];
+    /** Les fiches déjà lues par l'appelant, pour ne pas les relire. */
+    loaded?: readonly CharacterActionContext[];
+  },
 ): Promise<Record<string, string[]>> {
   const fiches = new Map<string, Promise<CharacterActionContext | null>>();
+  for (const c of params.loaded ?? []) fiches.set(c.entityId, Promise.resolve(c));
   const fiche = (entityId: string) => {
     if (!fiches.has(entityId)) fiches.set(entityId, resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale));
     return fiches.get(entityId)!;
@@ -137,4 +146,28 @@ export async function immunitesDEtatDesCibles(
     if (toutes.length > 0) out[c.who] = toutes;
   }
   return out;
+}
+
+/**
+ * V4-146 — les immunités des lignes qui portent déjà un état (un PJ ou un allié) : sous l'Aura de dévotion, un Charmé
+ * déjà posé n'a plus d'effet (« cet état n'a aucun effet sur lui tant qu'il s'y trouve »). Rendues par id de ligne.
+ *
+ * Coût (QUOTAS) : rien pour une ligne sans état (le cas courant) ; sinon celui d'`immunitesDEtatDesCibles`.
+ */
+export async function immunitesDesLignesAvecEtats(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    locale: Locale;
+    participants: readonly CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    lignes: readonly (CombatParticipantRow | null | undefined)[];
+    loaded?: readonly CharacterActionContext[];
+  },
+): Promise<Record<string, string[]>> {
+  const cibles: CibleDUnEtat[] = params.lignes
+    .filter((l): l is CombatParticipantRow => !!l && conditionsOf(l).length > 0 && (l.is_ally || (l.entity_id !== null && params.pcEntityIds.has(l.entity_id))))
+    .map((l) => ({ who: l.id, participant: l, pcEntityId: l.entity_id !== null && params.pcEntityIds.has(l.entity_id) ? l.entity_id : null }));
+  if (cibles.length === 0) return {};
+  return immunitesDEtatDesCibles(supabase, { campaignId: params.campaignId, locale: params.locale, participants: params.participants, pcEntityIds: params.pcEntityIds, cibles, ...(params.loaded ? { loaded: params.loaded } : {}) });
 }

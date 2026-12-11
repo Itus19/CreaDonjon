@@ -6,9 +6,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **À faire.**
 - **Dégâts radiants** : chaque fois qu'un ennemi débute son tour dans l'Aura de protection (3 m, 9 m avec Aura étendue), il subit Charisme + bonus de maîtrise de dégâts radiants. C'est une émanation qui suit son porteur et frappe au début du tour : à écrire sur la brique des zones qui durent (V4-108, ADR 0162), en solo (tour des PNJ) comme à la table.
-- **Lumière du soleil** : une créature dans l'aura est « en plein soleil » (situation `in_sunlight`, Sensibilité au soleil), en solo et à la table (V4-131).
+- **Lumière du soleil** : une créature dans l'aura est « en plein soleil » (situation `in_sunlight`, Sensibilité au soleil), en solo et à la table. La pastille « Plein soleil » du combat (V4-146) le dit déjà pour tout le combat ; ici, seulement dans l'aura.
 - **Périmètre sacré** : l'Avantage aux sauvegardes qu'impose un Fiélon ou un Mort-vivant. Une situation de sauvegarde neuve (E6, `situation.ts`), établie d'après le type de la créature source, là où le serveur la connaît (tour des PNJ, monstres à la table, sorts de PNJ).
-- Au passage : l'allié déjà Charmé (ou Effrayé) qui entre dans l'Aura de dévotion (ou de courage) voit l'état réprimé tant qu'il y est (V4-131 n'empêche que l'état neuf).
 
 **Critères d'acceptation**
 - [ ] Une goule qui débute son tour à 3 m d'un paladin de niveau 20 sous Nimbe sacré subit Charisme + maîtrise de dégâts radiants, en solo et à la table.

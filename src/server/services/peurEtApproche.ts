@@ -27,10 +27,20 @@ interface Ligne {
  */
 export async function approcheDeSaPeur(
   supabase: TypedClient,
-  p: { campaignId: string; lignes: readonly Ligne[]; porteur: Ligne; avant: Point; apres: Point }
+  p: {
+    campaignId: string;
+    lignes: readonly Ligne[];
+    porteur: Ligne;
+    avant: Point;
+    apres: Point;
+    /** V4-146 : les états dont le porteur est immunisé (Aura de courage) : lus seulement s'il est Effrayé. */
+    immunites?: () => Promise<readonly string[]>;
+  }
 ): Promise<string[]> {
   const cles = (Array.isArray(p.porteur.conditions) ? p.porteur.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
   if (!cles.includes("frightened")) return [];
+  // V4-146 : sous l'Aura de courage, la peur déjà posée n'a plus d'effet.
+  if (p.immunites && (await p.immunites()).map(cleDEtat).includes("frightened")) return [];
   const effets = await listFeatureEffectsForBearers(supabase, {
     campaignId: p.campaignId,
     entityIds: p.porteur.entity_id ? [p.porteur.entity_id] : [],

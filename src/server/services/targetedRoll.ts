@@ -33,7 +33,7 @@ import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSa
 import { critiqueSelonEtats, estAuContact, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { immunitesDEtatDesCibles, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -1007,11 +1007,13 @@ export async function resolveTargetedRoll(
             return e ? [briquesDeLEffet(e)] : [];
           })
       : [];
+    // V4-146 : un état déjà posé dont un PJ ou un allié est immunisé (Aura de dévotion, de courage) ne compte pas.
+    const immunites = await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: params.locale, participants: tousParticipants, pcEntityIds, lignes: [attaquant, target], ...(ctx ? { loaded: [ctx] } : {}) });
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
-      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null }),
+      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [] }),
       // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,

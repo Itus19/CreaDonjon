@@ -6,6 +6,7 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import type { Aura } from "../schemas/rule-blocks/primitives";
 import { applyPatches } from "./patches";
 import { immunitesDEtatRecues } from "./auras";
+import { profilDEtats } from "./etats";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import type { ResolvedFeature } from "./sheet";
 import type { Rng } from "../dice/rng";
@@ -119,5 +120,20 @@ describe("Aura de dévotion et Aura de courage (V4-131)", () => {
     const f = (cle: string): ResolvedFeature => ({ key: cle, label: cle, source: "class:paladin", modifiers: [], ...(modificateurs(cle).auras ? { auras: modificateurs(cle).auras } : {}), ...(modificateurs(cle).patches ? { patches: modificateurs(cle).patches } : {}) });
     const r = applyPatches(["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "paladin-aura-expansion"].map(f));
     expect(r.filter((x) => x.auras?.length).map((x) => x.auras![0]!.radius)).toEqual([9, 9, 9]);
+  });
+});
+
+describe("V4-146 — un état déjà posé ne compte plus sous l'Aura de dévotion ou de courage", () => {
+  it("Charmé ou Effrayé déjà posés n'ont aucun effet pour qui en est immunisé ; les autres états, si", () => {
+    const sans = profilDEtats({ conditions: [{ key: "frightened", sourceId: "dragon" }, { key: "poisoned", sourceId: null }] });
+    const avec = profilDEtats({ conditions: [{ key: "frightened", sourceId: "dragon" }, { key: "poisoned", sourceId: null }], immunites: ["frightened"] });
+    expect(sans.etats).toEqual(["frightened", "poisoned"]);
+    expect(sans.liens).toHaveLength(1);
+    expect(avec.etats).toEqual(["poisoned"]);
+    expect(avec.liens).toHaveLength(0);
+  });
+
+  it("l'immunité lit le nom de l'état comme le reste du moteur (« Effrayé », « Frightened »)", () => {
+    expect(profilDEtats({ conditions: [{ key: "Frightened", sourceId: null }], immunites: ["frightened"] }).etats).toEqual([]);
   });
 });

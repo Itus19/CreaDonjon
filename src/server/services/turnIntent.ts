@@ -225,7 +225,8 @@ async function etatsPourLAttaque(
   const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
   const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
-    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets) }),
+    // V4-146 : un état dont sa fiche l'immunise (sa propre Aura de dévotion) ne compte pas.
+    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets), immunites: params.ctx.sheet.conditionImmunities }),
     cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),

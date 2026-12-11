@@ -346,7 +346,8 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
     const ligne = enCours ? (await listCombatParticipants(supabase, enCours.id)).find((l) => l.entity_id === ctx.entityId) : undefined;
     if (ligne) surLaLigne = await listFeatureEffectsForBearers(supabase, { campaignId: ctx.campaignId, entityIds: [], participantIds: [ligne.id] });
   }
-  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet) });
+  // V4-146 : un état dont la fiche l'immunise (son Aura de dévotion ; celle d'un allié quand la fiche porte ses auras) ne compte pas.
+  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites: ctx.sheet.conditionImmunities });
 }
 
 /** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */
