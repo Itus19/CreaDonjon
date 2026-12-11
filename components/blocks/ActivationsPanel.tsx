@@ -485,7 +485,7 @@ function CarteCapacite(
 
       {geste && geste.couts.length > 0 && (activation.amount || retraits.length > 0) && (
         <p className="border-l-2 border-accent pl-2 text-xs text-ink-soft">
-          {t("coutDuGeste", { montants: geste.couts.map((c) => `${c.montant} ${nomRessource(c.cle)}`).join(", ") })}
+          {t(retraits.length > 0 ? "coutDuGesteAuPlus" : "coutDuGeste", { montants: geste.couts.map((c) => `${c.montant} ${nomRessource(c.cle)}`).join(", ") })}
         </p>
       )}
 

@@ -36,6 +36,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 ## Limites
 
-- Toucher réparateur : les pastilles ne savent pas quels états la cible porte (le choix précède la cible) ; le moteur ne retire ni ne fait payer un état absent, mais le total affiché avant de jouer le compte.
-- L'état déjà posé sous l'aura : en solo, seule la fiche du PJ compte (pas d'allié paladin) ; à la table, les auras des alliés sont lues aux attaques et aux pas vers la peur, pas aux tests ni aux sauvegardes de la fiche.
+- Toucher réparateur : les pastilles ne savent pas quels états la cible porte (le choix précède la cible) ; le moteur ne retire ni ne fait payer un état absent, et le total affiché dit « au plus ».
+- L'état déjà posé sous l'aura : en solo, seule la fiche du PJ compte (pas d'allié paladin) ; à la table, les auras des alliés sont lues aux attaques, aux pas vers la peur, aux tests et aux sauvegardes de la fiche, d'après les jetons posés sur le plan.
 - Restent partielles, avec leur chantier : Perception divine (modèle du monde, V3.1-138), Arme sacrée (« en prenant l'action Attaque », fin quand l'arme n'est plus tenue), Abjuration d'ennemis (« une seule chose par tour », V3.1-136).

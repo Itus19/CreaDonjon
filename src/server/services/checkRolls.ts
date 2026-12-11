@@ -27,11 +27,12 @@ import { insertDiceRoll, type DiceRollVisibility } from "@/src/server/repos/dice
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
-import { combinerTous, demandeUneSource, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
+import { combinerTous, demandeUneSource, immunitesDEtat, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import { receivedAurasFor } from "@/src/server/services/combatAuras";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -337,7 +338,7 @@ async function recordAndBuildOutcome(
  * ici, jamais deux fois. Coût : une lecture de l'état de jeu ; trois de plus
  * seulement s'il porte Charmé, Effrayé ou Empoigné en combat.
  */
-async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionContext): Promise<ProfilDEtats> {
+async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionContext, qui: { callerIsGm: boolean; locale: Locale }): Promise<ProfilDEtats> {
   const state = await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId);
   // Un état à source posé à la main (« par qui ? ») vit sur la ligne de combat : seulement alors, on la relit pour connaître la source.
   let surLaLigne: { payload: unknown }[] = [];
@@ -346,8 +347,11 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
     const ligne = enCours ? (await listCombatParticipants(supabase, enCours.id)).find((l) => l.entity_id === ctx.entityId) : undefined;
     if (ligne) surLaLigne = await listFeatureEffectsForBearers(supabase, { campaignId: ctx.campaignId, entityIds: [], participantIds: [ligne.id] });
   }
-  // V4-146 : un état dont la fiche l'immunise (son Aura de dévotion ; celle d'un allié quand la fiche porte ses auras) ne compte pas.
-  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites: ctx.sheet.conditionImmunities });
+  // V4-146 : un état dont il est immunisé ne compte pas : sa fiche (sa propre Aura de dévotion), et, s'il porte un état en
+  // combat, les auras des PJ posés près de lui (Aura de courage d'un allié), lues comme l'Aura de protection.
+  const recues = ctx.campaignId && state.conditions.length > 0 ? await receivedAurasFor(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, locale: qui.locale, callerIsGm: qui.callerIsGm, self: ctx }) : [];
+  const immunites = [...ctx.sheet.conditionImmunities, ...immunitesDEtat(recues.flatMap((e) => e.modifiers))];
+  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites });
 }
 
 /** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */
@@ -374,7 +378,7 @@ export async function rollAbilityCheck(
 
   // V3.1-46 : le jet de caractéristique de la fiche (Touche-à-tout compris), pas le seul modificateur.
   const chips: Source[] = ctx.sheet.abilityChecks[params.ability].sources;
-  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: params.ability });
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability: params.ability });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
@@ -413,7 +417,7 @@ export async function rollSkillCheck(
 
   const skillResult = ctx.sheet.skills[params.skill];
   const governingAbility = ABILITY_LABELS[SKILL_ABILITIES[params.skill]];
-  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: SKILL_ABILITIES[params.skill] });
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability: SKILL_ABILITIES[params.skill] });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
@@ -460,7 +464,7 @@ export async function rollSavingThrow(
 
   const saveResult = ctx.sheet.savingThrows[params.ability];
   // V4-105 (D9) : ratée d'office (Paralysé contre Force ou Dextérité), ou avec l'avantage, le désavantage des états (Entravé : Dextérité).
-  const profil = await etatsDuPersonnage(supabase, ctx);
+  const profil = await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale });
   const parSesEtats = sauvegardeSelonEtats(profil, params.ability);
   const avantageDesEtats: AdvantageState = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? parSesEtats : "normal";
   const nomsDesEtats = raisonsDeSauvegarde(profil, params.ability);
@@ -501,7 +505,7 @@ export async function rollInitiativeCheck(supabase: TypedClient, params: RollPar
   // L'avantage de la fiche se combine à celui demandé : ils s'annulent s'ils s'opposent, jamais ne s'empilent.
   const initiative = ctx.sheet.initiative;
   // V4-105 (suite) : un test de Dextérité, donc les états qui pèsent sur les tests (Empoisonné) et sur l'Initiative (Neutralisé, Invisible).
-  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx), { ability: "dex", initiative: true });
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability: "dex", initiative: true });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
