@@ -326,3 +326,58 @@ export function ciblesAEnvoyer(dedans: readonly string[], gardees: readonly stri
   if (gardes.length === 0) return { ids: [], valide: false };
   return { ids: gardes, valide: true };
 }
+
+// --- V4-108 (esquisse A) : les zones qui durent, peintes sur le plan ---
+
+/** Une zone qui dure, telle que la route des zones la rend (`ZoneDuPlan` côté serveur). */
+export interface ZoneDurable {
+  id: string;
+  label: string;
+  forme: "cercle" | "carre";
+  /** Rayon d'un cercle, côté d'un carré (mètres). */
+  taille: number;
+  /** Le jeton au centre : la zone le suit, même pendant qu'on le glisse. */
+  ancreId: string;
+  /** Ténèbres ou visibilité nulle : un disque sombre. */
+  opaque: boolean;
+  /** Les jetons que la zone épargne (Esprits gardiens) : un anneau pointillé vert. */
+  epargnes?: string[];
+}
+
+export interface ZonePeinte {
+  id: string;
+  label: string;
+  contour: ContourZone;
+  /** Classes de remplissage et de contour (teinte de la zone). */
+  teinte: string;
+  /** Classe du nom. */
+  texte: string;
+  opaque: boolean;
+  /** Où écrire le nom, en mètres : au-dessus de la forme. */
+  etiquette: Point;
+}
+
+/** Les teintes des zones, une par zone dans l'ordre ; littérales pour Tailwind. */
+const TEINTES: readonly { teinte: string; texte: string }[] = [
+  { teinte: "fill-accent/15 stroke-accent/60", texte: "fill-accent" },
+  { teinte: "fill-link-rule/15 stroke-link-rule/60", texte: "fill-link-rule" },
+  { teinte: "fill-success/15 stroke-success/60", texte: "fill-success" },
+  { teinte: "fill-gm/15 stroke-gm/60", texte: "fill-gm" },
+  { teinte: "fill-players/15 stroke-players/60", texte: "fill-players" },
+];
+const OPAQUE = { teinte: "fill-black/70 stroke-edge-strong", texte: "fill-ink-soft" };
+
+/** Les zones à peindre : leur forme autour de leur jeton central ; une zone dont le jeton n'est pas posé n'est nulle part. */
+export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[]): ZonePeinte[] {
+  const out: ZonePeinte[] = [];
+  zones.forEach((z, i) => {
+    const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
+    if (!centre) return;
+    const contour = contourZone({ shape: z.forme === "carre" ? "cube" : "sphere", size: z.taille, origin: "point" }, centre);
+    if (!contour) return;
+    const couleur = z.opaque ? OPAQUE : TEINTES[i % TEINTES.length];
+    const haut = z.forme === "carre" ? z.taille / 2 : z.taille;
+    out.push({ id: z.id, label: z.label, contour, teinte: couleur.teinte, texte: couleur.texte, opaque: z.opaque, etiquette: { x: centre.x, y: centre.y - haut } });
+  });
+  return out;
+}

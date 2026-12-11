@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Dropdown from "@/components/shared/Dropdown";
+import SeLibererDeZone from "@/components/shell/combat/SeLibererDeZone";
 import SeTenirPret from "@/components/shell/combat/SeTenirPret";
 import { MonsterCard } from "@/components/rules/blockContentRenderer";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
@@ -290,6 +291,8 @@ export default function LigneParticipant({
             )}
             {/* V4-67 (esquisse A) : Se tenir prêt pour ce participant ; le rappel s'affiche sous sa ligne au tour d'un ennemi. */}
             {enCours && <SeTenirPret campaignId={campaignId} combatId={combatId} participantId={p.id} nom={p.label} taille="sm" classeBouton={PETIT_BOUTON} onPrepare={apresJet} />}
+            {/* V4-108 (esquisse A) : se libérer d'une zone qui entrave (la Toile), seulement pour qui y est pris. */}
+            {enCours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} onFait={apresJet} />}
             {actionCommune && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}

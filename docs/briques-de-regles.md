@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -87,13 +87,13 @@
 | D2 | Sauvegarde répétée | `repeat_save` en fin de tour | existe | — | 6 | Immobilisation de personne, Confusion, Goule | — |
 | D3 | Jeton | `token` : une activation accordée au porteur, valeurs figées | existe | — | 1 | Inspiration bardique | — |
 | D4 | Aura de modificateurs | `aura` : rayon, camp, tant que la source n'est pas neutralisée | existe | — | 1 | Aura de dévotion | — |
-| D5 | Zone qui agit | zone qui dure : à l'entrée ou au début du tour d'une créature, dégâts, sauvegarde, état ; fixe, qui suit sa source, ou qu'on déplace | manque | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | V4-108 |
-| D6 | Zone qui change la scène | obscurité (magique ou non), lumière, silence, brouillard, terrain difficile, mur qui bloque ; aujourd'hui la lumière émise seule | partielle | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | V4-108 |
-| D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone attend V4-108 | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
+| D5 | Zone qui agit | `zone` de l'effet qui dure (`zZoneBrick`) : forme ronde ou carrée, ancrée sur le porteur (elle le suit) ou sur l'objet du sort (posée, déplacée par son jeton) ; `hits` à l'entrée (une fois par tour et par créature), au début ou à la fin du tour : sauvegarde au DD figé à la pose, dégâts (moitié sur une réussite), états ; `zones.ts` (V4-108). Murs et lignes : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Mur de feu | — |
+| D6 | Zone qui change la scène | `zone.scene` : visibilité réduite ou nulle, ténèbres (magiques : la vision dans le noir n'y voit pas), terrain difficile, silence ; lue par la perception (`canSee`, sur la ligne de vue) et le décompte des pas (`coutDuPas`) (V4-108). Mur qui bloque et silence appliqué : V4-143 | existe | — | 5 | Toile d'araignée, Esprits gardiens, Ténèbres | — |
+| D7 | Activation répétable tant que l'effet dure | le jeton sans limite d'usages tant que l'effet dure (`token.unlimited`) et l'effet `transfer_effect` (déplacer un effet posé vers une autre cible, `when_bearer: down` si son porteur doit être tombé : `transfererEffet`) (V4-107). Déplacer une zone : son objet de sort (V4-108) | existe | bonus ou Magie | 6 | Arme spirituelle, Marque du chasseur, Image silencieuse | — |
 | D8 | Restrictions d'actions | `restrictions` de l'effet qui dure : ne peut pas agir, réagir, se déplacer, parler, lancer de sort, garder sa concentration ; « une seule chose par tour » | existe | — | 10 | Rage, Technique de la paume, Neutralisé | — |
 | D9 | Jets subis | `rolls` de l'effet qui dure : les jets contre le porteur ont l'avantage ou le désavantage (selon la distance), critique d'office au contact, critique annulé ; ses sauvegardes ratées d'office, de la même forme que `forced_save_failures` | existe | — | 15 | Témérité, Frappe étourdissante, Tactiques défensives | — |
 | D10 | Lien à la source | `source_link` de l'effet qui dure : ne peut s'approcher de la source, ne peut nuire au charmeur, désavantage tant que la source est en vue, désavantage contre une autre cible que la source | existe | — | 6 | Charme-personne, Vampire, Charmé | — |
-| D11 | Effet périodique | dégâts ou soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure | manque | — | 4 | Troll, Vampire, Cube gélatineux | V4-108 |
+| D11 | Effet périodique | `periodic` de l'effet qui dure : dégâts ou soins au début ou à la fin de chaque tour du porteur, figés à la pose, lancés par le serveur à la bascule (V4-108) | existe | — | 4 | Troll, Vampire, Cube gélatineux | — |
 
 ### E — Valeurs et modificateurs permanents
 
@@ -188,13 +188,13 @@
 | D2 | Sauvegarde répétée | existe | 5 | 1 | 6 | — |
 | D3 | Jeton | existe | 1 | 0 | 1 | — |
 | D4 | Aura de modificateurs | existe | 1 | 0 | 1 | — |
-| D5 | Zone qui agit | manque | 4 | 1 | 5 | — |
-| D6 | Zone qui change la scène | partielle | 5 | 0 | 5 | — |
+| D5 | Zone qui agit | existe | 4 | 1 | 5 | — |
+| D6 | Zone qui change la scène | existe | 5 | 0 | 5 | — |
 | D7 | Activation répétable tant que l'effet dure | existe | 3 | 3 | 6 | bonus ou Magie |
 | D8 | Restrictions d'actions | existe | 8 | 2 | 10 | — |
 | D9 | Jets subis | existe | 14 | 1 | 15 | — |
 | D10 | Lien à la source | existe | 5 | 1 | 6 | — |
-| D11 | Effet périodique | manque | 4 | 0 | 4 | — |
+| D11 | Effet périodique | existe | 4 | 0 | 4 | — |
 | E1 | Modificateur permanent | existe | 33 | 6 | 39 | aucune |
 | E2 | Défenses | existe | 16 | 3 | 19 | aucune |
 | E3 | Sens, vitesses, lumière émise | existe | 12 | 4 | 16 | aucune |

@@ -1,0 +1,459 @@
+import { z } from "zod";
+import type { Rng } from "../dice/rng";
+import { evaluate } from "../formula/evaluate";
+import type { FormulaNode } from "../formula/ast";
+import { substituteRefs } from "../formula/inspect";
+import { ZONE_MOMENTS, zEffectArea, zZoneScene, type PeriodicBrick, type ZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { zFormulaNode } from "../schemas/rule-blocks/primitives";
+import { inArea, type AreaSpec, type Point } from "./geometry";
+
+/**
+ * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
+ * fonctions PURES. Aucun dé hors du `Rng` injecté (règle absolue 8), aucune
+ * base : le service lit les effets posés et les positions, et applique ce
+ * qui est rendu.
+ *
+ * À la pose, une zone et un effet de chaque tour se FIGENT avec les nombres
+ * de leur source (le DD de sauvegarde du lanceur, le niveau d'emplacement) :
+ * la zone n'a plus besoin de relire la fiche du lanceur à chaque tour. Les
+ * dés restent des dés, lancés à chaque coup.
+ */
+
+/** Ce que la zone fait à une créature, figé : le DD est un nombre, les dégâts une formule sans référence. */
+export interface CoupFige {
+  when: (typeof ZONE_MOMENTS)[number][];
+  save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
+  damage?: { amount: FormulaNode; damage_type: string };
+  conditions?: string[];
+  /** Les états tombent quand la créature sort de la zone. */
+  while_inside?: boolean;
+  /** Se libérer : une action, un test contre un DD figé. */
+  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
+}
+
+export interface ZoneFigee {
+  area: ZoneBrick["area"];
+  anchor: ZoneBrick["anchor"];
+  affects: ZoneBrick["affects"];
+  self?: boolean;
+  /** Les créatures désignées au lancement (clés de porteur) : la zone touche tout le monde sauf elles. */
+  spared?: string[];
+  hits?: CoupFige[];
+  scene?: NonNullable<ZoneBrick["scene"]>;
+}
+
+export interface PeriodiqueFige {
+  when: PeriodicBrick["when"];
+  kind: PeriodicBrick["kind"];
+  amount: FormulaNode;
+  damage_type?: string;
+}
+
+/** La zone figée telle qu'elle se range dans `payload` (relue par `effectFromRow`). */
+export const zZoneFigee = z.object({
+  area: zEffectArea,
+  anchor: z.enum(["bearer", "spell_object"]),
+  affects: z.enum(["all", "enemies", "allies"]),
+  self: z.boolean().optional(),
+  spared: z.array(z.string().min(1)).max(100).optional(),
+  hits: z
+    .array(
+      z.object({
+        when: z.array(z.enum(ZONE_MOMENTS)).min(1),
+        save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
+        damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
+        conditions: z.array(z.string().min(1)).optional(),
+        while_inside: z.boolean().optional(),
+        escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
+      }),
+    )
+    .optional(),
+  scene: zZoneScene.optional(),
+});
+
+export const zPeriodiqueFige = z.object({
+  when: z.enum(["turn_start", "turn_end"]),
+  kind: z.enum(["damage", "heal"]),
+  amount: zFormulaNode,
+  damage_type: z.string().min(1).optional(),
+});
+
+/** Un nombre de la source : une référence inconnue ou un dé dans un DD est une faute de donnée, levée comme à l'évaluation. */
+const SANS_DE: Rng = {
+  nextInt() {
+    throw new Error("un DD de zone ne lance pas de dé");
+  },
+};
+
+/**
+ * Fige une zone avec les nombres de sa source. Lève sur une référence inconnue
+ * (l'appelant la refuse). `spared` : les créatures désignées au lancement,
+ * gardées seulement si la zone le permet (`spare_chosen`).
+ */
+export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>>, spared?: readonly string[]): ZoneFigee {
+  return {
+    area: zone.area,
+    anchor: zone.anchor,
+    affects: zone.affects,
+    ...(zone.self ? { self: true } : {}),
+    ...(zone.spare_chosen && spared ? { spared: [...new Set(spared)] } : {}),
+    ...(zone.hits && zone.hits.length > 0
+      ? {
+          hits: zone.hits.map((h) => ({
+            when: [...h.when],
+            ...(h.save ? { save: { ability: h.save.ability, dc: evaluate(h.save.dc, refs, SANS_DE, "roll").value, ...(h.save.half_on_success ? { half_on_success: true } : {}) } } : {}),
+            ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
+            ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
+            ...(h.while_inside ? { while_inside: true } : {}),
+            ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
+          })),
+        }
+      : {}),
+    ...(zone.scene ? { scene: { ...zone.scene } } : {}),
+  };
+}
+
+export function figerPeriodiques(list: readonly PeriodicBrick[], refs: Readonly<Record<string, number>>): PeriodiqueFige[] {
+  return list.map((p) => ({ when: p.when, kind: p.kind, amount: substituteRefs(p.amount, refs), ...(p.damage_type ? { damage_type: p.damage_type } : {}) }));
+}
+
+// --- où sont les zones ---
+
+/** Ce qu'il faut d'un effet posé pour en tirer sa zone (structurel : `ActiveDurableEffect` convient). */
+export interface EffetAZone {
+  instanceId: string;
+  label: string;
+  source: string;
+  bearer: string;
+  zone?: ZoneFigee;
+  /** La clé de la règle qui l'a posé : celle de son objet de sort. */
+  ruleKey?: string;
+}
+
+export interface ZonePosee {
+  instanceId: string;
+  label: string;
+  /** Le lanceur : son camp décide des adversaires et des alliés. */
+  source: string;
+  /** Le porteur de l'effet (pour une zone qui suit, le centre). */
+  bearer: string;
+  centre: Point;
+  zone: ZoneFigee;
+  ruleKey?: string;
+}
+
+/**
+ * Les zones posées sur le plan. `centreDe` dit où est chaque zone : la place
+ * du porteur (`bearer`) ou celle de l'objet du sort (`spell_object`) ; `null`
+ * quand ce jeton n'est pas posé, et la zone n'est alors nulle part.
+ */
+export function zonesPosees(effects: readonly EffetAZone[], centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null): ZonePosee[] {
+  const out: ZonePosee[] = [];
+  for (const e of effects) {
+    if (!e.zone) continue;
+    const avecZone = { ...e, zone: e.zone };
+    const centre = centreDe(avecZone);
+    if (!centre) continue;
+    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}) });
+  }
+  return out;
+}
+
+const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.size, ...(z.area.width !== undefined ? { width: z.area.width } : {}) });
+
+/** Le point est-il dans la zone ? Une zone qui dure est ronde ou carrée : la direction n'y entre pas. */
+export function dansLaZone(z: ZonePosee, p: Point): boolean {
+  return inArea(forme(z.zone), z.centre, z.centre, p);
+}
+
+export interface CreatureEnZone {
+  id: string;
+  team: string;
+}
+
+/**
+ * La zone touche-t-elle cette créature ? Le porteur d'une zone qui le suit
+ * (le lanceur au centre des Esprits gardiens) et le lanceur d'une zone posée
+ * ne sont pris que si `self`. Des créatures désignées au lancement
+ * (`spared`) : tout le monde sauf elles. Sinon, `affects` se lit depuis le
+ * camp du lanceur ; `campDe` rend `null` pour un inconnu : la zone ne le
+ * touche pas.
+ */
+export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: string) => string | null): boolean {
+  if (c.id === z.source || c.id === z.bearer) return z.zone.self === true;
+  if (z.zone.spared) return !z.zone.spared.includes(c.id);
+  if (z.zone.affects === "all") return true;
+  const campSource = campDe(z.source);
+  if (campSource === null) return false;
+  const allie = campSource === c.team;
+  return z.zone.affects === "allies" ? allie : !allie;
+}
+
+/** La clé « une fois par tour » d'une zone et d'une créature, pour le compte du tour en cours. */
+export function cleDeZone(instanceId: string, creatureId: string): string {
+  return `zone:${instanceId}:${creatureId}`;
+}
+
+export interface CoupDue {
+  zone: ZonePosee;
+  coup: CoupFige;
+  cle: string;
+}
+
+/** Les points d'un trajet, tous les 0,5 m, bornes comprises. */
+function echantillons(a: Point, b: Point, pas = 0.5): Point[] {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const n = Math.max(1, Math.ceil(d / pas));
+  return Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
+}
+
+/**
+ * Les coups d'entrée : le trajet `avant → apres` entre dans la zone (dehors
+ * au départ, dedans en un point du trajet). Une même zone ne frappe une même
+ * créature qu'une fois par tour : `dejaFrappe` dit ce qui a déjà servi ce tour.
+ */
+export function coupsALEntree(p: {
+  zones: readonly ZonePosee[];
+  creature: CreatureEnZone;
+  avant: Point;
+  apres: Point;
+  campDe: (id: string) => string | null;
+  dejaFrappe: (cle: string) => boolean;
+}): CoupDue[] {
+  const out: CoupDue[] = [];
+  const points = echantillons(p.avant, p.apres);
+  for (const z of p.zones) {
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+    if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
+    if (dansLaZone(z, p.avant) || !points.some((pt) => dansLaZone(z, pt))) continue;
+    const cle = cleDeZone(z.instanceId, p.creature.id);
+    if (p.dejaFrappe(cle)) continue;
+    for (const coup of coups) out.push({ zone: z, coup, cle });
+  }
+  return out;
+}
+
+/**
+ * Une zone qui se DÉPLACE sur une créature (les Esprits gardiens qui avancent
+ * avec leur lanceur : « l'Émanation pénètre dans l'espace » de la créature) :
+ * elle entre dans la zone sans bouger. Mêmes règles que `coupsALEntree`. La
+ * pose d'une zone n'est pas une entrée (la Toile prend au début du tour) :
+ * sans centre d'avant, rien.
+ */
+export function coupsDeLaZoneQuiArrive(p: {
+  zone: ZonePosee;
+  /** Le centre d'avant ; `null` : la zone vient d'être posée, ce qui ne frappe pas. */
+  centreAvant: Point | null;
+  creatures: readonly (CreatureEnZone & { pos: Point | null })[];
+  campDe: (id: string) => string | null;
+  dejaFrappe: (cle: string) => boolean;
+}): CoupDue[] {
+  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+  if (coups.length === 0 || !p.centreAvant) return [];
+  const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
+  const out: CoupDue[] = [];
+  for (const c of p.creatures) {
+    if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
+    if (!dansLaZone(p.zone, c.pos) || dansLaZone(avant, c.pos)) continue;
+    const cle = cleDeZone(p.zone.instanceId, c.id);
+    if (p.dejaFrappe(cle)) continue;
+    for (const coup of coups) out.push({ zone: p.zone, coup, cle });
+  }
+  return out;
+}
+
+/** Les coups du début ou de la fin du tour d'une créature qui est dans la zone. */
+export function coupsDuMoment(p: {
+  zones: readonly ZonePosee[];
+  creature: CreatureEnZone & { pos: Point | null };
+  moment: "turn_start" | "turn_end";
+  campDe: (id: string) => string | null;
+  dejaFrappe: (cle: string) => boolean;
+}): CoupDue[] {
+  const out: CoupDue[] = [];
+  if (!p.creature.pos) return out;
+  for (const z of p.zones) {
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment));
+    if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe) || !dansLaZone(z, p.creature.pos)) continue;
+    // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
+    const cle = cleDeZone(z.instanceId, p.creature.id);
+    if (p.dejaFrappe(cle)) continue;
+    for (const coup of coups) out.push({ zone: z, coup, cle });
+  }
+  return out;
+}
+
+/**
+ * Les états qui tombent quand une créature sort d'une zone : ceux des coups
+ * `while_inside` (Toile d'araignée : Entravé « tant qu'elle est dans la
+ * toile »). Dedans au départ, dehors à l'arrivée. L'appelant ne retire que
+ * ceux que la créature porte.
+ */
+export function etatsQuiTombentEnSortant(p: { zones: readonly ZonePosee[]; avant: Point; apres: Point }): string[] {
+  const out = new Set<string>();
+  for (const z of p.zones) {
+    if (!dansLaZone(z, p.avant) || dansLaZone(z, p.apres)) continue;
+    for (const h of z.zone.hits ?? []) if (h.while_inside) for (const c of h.conditions ?? []) out.add(c);
+  }
+  return [...out];
+}
+
+/**
+ * Quand la zone prend fin : les états `while_inside` qu'elle tenait sur les
+ * créatures qui sont dedans (la Toile disparaît, Entravé tombe). Rend, par
+ * créature, les états à retirer ; l'appelant ne retire que ceux portés.
+ */
+export function etatsQuiTombentALaFin(zone: ZonePosee, creatures: readonly { id: string; pos: Point | null }[]): Map<string, string[]> {
+  const etats = [...new Set((zone.zone.hits ?? []).filter((h) => h.while_inside).flatMap((h) => h.conditions ?? []))];
+  const out = new Map<string, string[]>();
+  if (etats.length === 0) return out;
+  for (const c of creatures) if (c.pos && dansLaZone(zone, c.pos)) out.set(c.id, etats);
+  return out;
+}
+
+/** Une façon de se libérer d'une zone : le test à faire et les états qu'il fait tomber. */
+export interface Liberation {
+  zoneId: string;
+  label: string;
+  ability: NonNullable<CoupFige["escape"]>["ability"];
+  skill?: string;
+  dc: number;
+  conditions: string[];
+}
+
+/**
+ * Les libérations offertes à une créature : les zones où elle est, dont un
+ * coup a posé un état qu'elle porte encore et qui laisse s'en libérer.
+ */
+export function liberationsPossibles(zones: readonly ZonePosee[], creature: { pos: Point | null; conditions: readonly string[] }): Liberation[] {
+  const out: Liberation[] = [];
+  if (!creature.pos) return out;
+  for (const z of zones) {
+    if (!dansLaZone(z, creature.pos)) continue;
+    for (const h of z.zone.hits ?? []) {
+      const portes = (h.conditions ?? []).filter((c) => creature.conditions.includes(c));
+      if (!h.escape || portes.length === 0) continue;
+      out.push({ zoneId: z.instanceId, label: z.label, ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: h.escape.dc, conditions: portes });
+    }
+  }
+  return out;
+}
+
+export interface IssueDuCoup {
+  /** Le total de sauvegarde ; `null` : pas de sauvegarde. */
+  sauvegarde: number | null;
+  reussie: boolean;
+  degats: { amount: number; damage_type: string } | null;
+  /** Les états posés (sur un échec, ou sans sauvegarde). */
+  conditions: string[];
+}
+
+/**
+ * Résout un coup : `totalDeSauvegarde` est le jet déjà lancé par le serveur
+ * (d20 + bonus de la créature, avec ses avantages) ; les dégâts se lancent
+ * ici, avec le `Rng`. Réussite : rien, ou la moitié des dégâts (arrondie à
+ * l'inférieur) si `half_on_success`, et aucun état.
+ */
+export function resoudreCoup(coup: CoupFige, totalDeSauvegarde: number | null, rng: Rng): IssueDuCoup {
+  const sauvegarde = coup.save ? totalDeSauvegarde : null;
+  const reussie = coup.save !== undefined && sauvegarde !== null && sauvegarde >= coup.save.dc;
+  let degats: IssueDuCoup["degats"] = null;
+  if (coup.damage && (!reussie || coup.save?.half_on_success)) {
+    const brut = Math.max(0, evaluate(coup.damage.amount, {}, rng, "roll").value);
+    degats = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.damage.damage_type };
+  }
+  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])] };
+}
+
+// --- l'effet de chaque tour ---
+
+export interface EffetPeriodique {
+  instanceId: string;
+  label: string;
+  bearer: string;
+  periodic?: PeriodiqueFige[];
+}
+
+export interface PeriodiqueDue {
+  instanceId: string;
+  label: string;
+  effet: PeriodiqueFige;
+}
+
+/** Ce que les effets du porteur lui font au début ou à la fin de son tour. */
+export function periodiquesDuMoment(effects: readonly EffetPeriodique[], bearer: string, moment: "turn_start" | "turn_end"): PeriodiqueDue[] {
+  const out: PeriodiqueDue[] = [];
+  for (const e of effects) {
+    if (e.bearer !== bearer) continue;
+    for (const p of e.periodic ?? []) if (p.when === moment) out.push({ instanceId: e.instanceId, label: e.label, effet: p });
+  }
+  return out;
+}
+
+/** Lance un effet de chaque tour : le nombre de dégâts ou de soins (jamais négatif). */
+export function lancerPeriodique(p: PeriodiqueFige, rng: Rng): number {
+  return Math.max(0, evaluate(p.amount, {}, rng, "roll").value);
+}
+
+// --- la scène ---
+
+export interface SceneEnUnPoint {
+  obscured: "light" | "heavy" | null;
+  darkness: "normal" | "magical" | null;
+  difficultTerrain: boolean;
+  silence: boolean;
+}
+
+const SCENE_NEUTRE: SceneEnUnPoint = { obscured: null, darkness: null, difficultTerrain: false, silence: false };
+
+/** La scène en un point : la plus forte de chaque zone qui le couvre (lourd l'emporte sur léger, magique sur normal). */
+export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
+  const s = { ...SCENE_NEUTRE };
+  for (const z of zones) {
+    const sc = z.zone.scene;
+    if (!sc || !dansLaZone(z, p)) continue;
+    if (sc.obscured === "heavy" || (sc.obscured === "light" && s.obscured === null)) s.obscured = sc.obscured;
+    if (sc.darkness === "magical" || (sc.darkness === "normal" && s.darkness === null)) s.darkness = sc.darkness;
+    if (sc.difficult_terrain) s.difficultTerrain = true;
+    if (sc.silence) s.silence = true;
+  }
+  return s;
+}
+
+/**
+ * Ce que coûte un pas : chaque mètre parcouru en terrain difficile en coûte
+ * deux. Le trajet est découpé tous les 0,5 m ; un tronçon compte double si
+ * son milieu est en terrain difficile.
+ */
+export function coutDuPas(zones: readonly ZonePosee[], avant: Point, apres: Point): number {
+  const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
+  if (d === 0) return 0;
+  const difficiles = zones.filter((z) => z.zone.scene?.difficult_terrain);
+  if (difficiles.length === 0) return d;
+  const pts = echantillons(avant, apres);
+  const troncon = d / (pts.length - 1);
+  let cout = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const milieu = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
+    cout += difficiles.some((z) => dansLaZone(z, milieu)) ? troncon * 2 : troncon;
+  }
+  return Math.round(cout * 100) / 100;
+}
+
+/**
+ * Ce que les zones font à la vue entre deux points : la pire scène sur la
+ * ligne de vue (bornes comprises). Une créature dans le brouillard, ou
+ * derrière lui, est voilée de la même façon.
+ */
+export function sceneSurLaVue(zones: readonly ZonePosee[], de: Point, vers: Point): Pick<SceneEnUnPoint, "obscured" | "darkness"> {
+  const scenes = zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness);
+  if (scenes.length === 0) return { obscured: null, darkness: null };
+  let obscured: SceneEnUnPoint["obscured"] = null;
+  let darkness: SceneEnUnPoint["darkness"] = null;
+  for (const pt of echantillons(de, vers)) {
+    const s = sceneEn(scenes, pt);
+    if (s.obscured === "heavy" || (s.obscured === "light" && obscured === null)) obscured = s.obscured;
+    if (s.darkness === "magical" || (s.darkness === "normal" && darkness === null)) darkness = s.darkness;
+  }
+  return { obscured, darkness };
+}

@@ -24,6 +24,7 @@ import {
   vueQuiCadre,
   voileLumiere,
   zoomerAutour,
+  zonesPeintes,
   ZOOM_MAX,
   ZOOM_MIN,
   type JetonPlan,
@@ -297,5 +298,32 @@ describe("V3.1-184 : lumière et discrétion", () => {
       null
     );
     expect(j.discret).toBe("invisible");
+  });
+});
+
+describe("V4-108 — les zones qui durent, peintes (esquisse A)", () => {
+  const zones = [
+    { id: "eg", label: "Esprits gardiens", forme: "cercle" as const, taille: 4.5, ancreId: "ilse", opaque: false },
+    { id: "toile", label: "Toile d'araignée", forme: "carre" as const, taille: 6, ancreId: "objet-toile", opaque: false },
+    { id: "nuit", label: "Ténèbres", forme: "cercle" as const, taille: 4.5, ancreId: "objet-nuit", opaque: true },
+  ];
+
+  it("chaque zone suit son jeton central, avec sa teinte et son nom au-dessus", () => {
+    const peintes = zonesPeintes(zones, [
+      { id: "ilse", pos: { x: 2, y: 3 } },
+      { id: "objet-toile", pos: { x: 10, y: 10 } },
+      { id: "objet-nuit", pos: { x: -5, y: 0 } },
+    ]);
+    expect(peintes.map((z) => z.id)).toEqual(["eg", "toile", "nuit"]);
+    expect(peintes[0]!.contour).toEqual({ type: "cercle", centre: { x: 2, y: 3 }, rayon: 4.5 });
+    expect(peintes[0]!.etiquette).toEqual({ x: 2, y: -1.5 });
+    expect(peintes[1]!.contour).toMatchObject({ type: "polygone" });
+    expect(peintes[1]!.etiquette).toEqual({ x: 10, y: 7 });
+    expect(peintes[0]!.teinte).not.toEqual(peintes[1]!.teinte);
+    expect(peintes[2]!).toMatchObject({ opaque: true, teinte: "fill-black/70 stroke-edge-strong" });
+  });
+
+  it("une zone dont le jeton n'est pas posé n'est nulle part", () => {
+    expect(zonesPeintes(zones, [{ id: "ilse", pos: null }])).toEqual([]);
   });
 });
