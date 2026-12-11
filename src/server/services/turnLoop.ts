@@ -389,7 +389,7 @@ export async function playResumedSoloTurn(
     callerId: string;
     locale: Locale;
     origin: RollOrigin;
-    preset: { natural: number | null; total: number };
+    preset: { natural: number | null; total: number; extras?: { damageType: string; total: number }[] };
     /** Qui a joué une réaction : une par acteur, décomptée de son budget de scène. */
     reactors: readonly string[];
   }

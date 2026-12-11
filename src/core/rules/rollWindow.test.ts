@@ -9,6 +9,7 @@ import {
   cleDesNombres,
   eligibleReactions,
   memeCandidat,
+  partsDesDegats,
   limitKey,
   outcomeOf,
   reactionAvailable,
@@ -626,6 +627,16 @@ describe("V4-146 — Châtiment divin : les dégâts en plus à la touche, doubl
     expect(avec(1, tour)).toEqual([expect.objectContaining({ bonus: true, reaction: false })]);
     expect(avec(null, tour)).toHaveLength(1);
     expect(avec(0, null)).toHaveLength(1);
+  });
+
+  it("le radiant reste à part de la somme de l'arme, et le facteur (½) vaut pour les deux", () => {
+    const apres = applyRollOperations(degats(), [{ actorId: "lia", operations: CHATIMENT.roll_operations!, numbers: { "slot.level": 1 } }], des(7, 7)).roll;
+    expect(apres.total).toBe(22);
+    expect(partsDesDegats(apres)).toEqual({ base: 6, extras: [{ damageType: "radiant", total: 16 }] });
+    const moitie = applyRollOperations(apres, [{ actorId: "x", operations: [{ op: "damage_multiplier", factor: 0.5 }], numbers: {} }], des()).roll;
+    expect(partsDesDegats(moitie)).toEqual({ base: 3, extras: [{ damageType: "radiant", total: 8 }] });
+    expect(moitie.total).toBe(11);
+    expect(partsDesDegats({ damage: null, total: 14 })).toEqual({ base: 14, extras: [] });
   });
 
   it("un candidat par emplacement libre : un choix par niveau, chacun dit l'emplacement qu'il dépense", () => {

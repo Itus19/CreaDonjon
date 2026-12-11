@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import { outcomeOf, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
+import { outcomeOf, partsDesDegats, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
 import { coutDesFrappes, FICHES_DE_FRAPPE, sournoiseSansLesDes, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
 import { rollBonus, usesProficiency, type SkillResult } from "@/src/core/rules/sheet";
@@ -49,7 +49,16 @@ export type SoloRollWindowResult =
   /** Une fenêtre est ouverte : le tour n'est pas joué, la demande reste posée, l'écran attend la réponse. */
   | { kind: "window"; windowId: string }
   /** Personne n'a de choix à faire : le jet continue, éventuellement modifié par les réactions automatiques (Chance). */
-  | { kind: "continue"; natural: number | null; total: number; names: string | null; /** V4-125 : les règles jouées d'office (Attaque sournoise), pour la suite du tour. */ rules?: string[] };
+  | {
+      kind: "continue";
+      natural: number | null;
+      total: number;
+      names: string | null;
+      /** V4-125 : les règles jouées d'office (Attaque sournoise), pour la suite du tour. */
+      rules?: string[];
+      /** V4-146 : les dégâts ajoutés dans leur type (Frappes radieuses), hors de `total`, appliqués à part. */
+      extras?: { damageType: string; total: number }[];
+    };
 
 const ROLL_KIND: Record<PendingRequest["kind"], PendingRollKind> = {
   weapon_attack: "attack",
@@ -209,7 +218,15 @@ export async function soloRollWindow(
   });
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   if (result.automatic.length === 0) return sansReaction;
-  return { kind: "continue", natural: result.roll.natural, total: result.roll.total, names: nomsDesReactions(pool, result.automatic), rules: result.automatic.map((e) => e.ruleKey) };
+  const parts = partsDesDegats(result.roll);
+  return {
+    kind: "continue",
+    natural: result.roll.natural,
+    total: parts.base,
+    names: nomsDesReactions(pool, result.automatic),
+    rules: result.automatic.map((e) => e.ruleKey),
+    ...(parts.extras.length > 0 ? { extras: parts.extras } : {}),
+  };
 }
 
 /**

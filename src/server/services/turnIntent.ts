@@ -1598,7 +1598,7 @@ export async function decideHeroicInspiration(
  */
 export async function resumeIntentRequest(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[] } }
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[]; extras?: { damageType: string; total: number }[] } }
 ): Promise<ResolveIntentOutcome> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const pending = state.pending_request;
@@ -1614,7 +1614,14 @@ async function finishResolution(
   naturalLance: number,
   origin: RollOrigin,
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
-  preset?: { natural: number | null; total: number; /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */ rules?: readonly string[] },
+  preset?: {
+    natural: number | null;
+    total: number;
+    /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */
+    rules?: readonly string[];
+    /** V4-146 : les dégâts ajoutés dans leur type par une réaction (Châtiment divin), appliqués à part. */
+    extras?: { damageType: string; total: number }[];
+  },
   /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
   ctxLu?: CharacterActionContext,
   /**
@@ -1650,10 +1657,12 @@ async function finishResolution(
   // intervenir, RIEN n'est écrit (la demande reste posée, le dé n'est pas
   // relancé) ; la reprise repassera ici avec `preset`.
   let reglesJouees: readonly string[] = preset?.rules ?? [];
+  let degatsTypes: { damageType: string; total: number }[] = [...(preset?.extras ?? [])];
   if (!preset && ctx) {
     const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin });
     if (fenetre.kind === "window") return { window: fenetre.windowId };
     reglesJouees = fenetre.rules ?? [];
+    degatsTypes = [...(fenetre.extras ?? [])];
     if (fenetre.names !== null) {
       natural = fenetre.natural ?? natural;
       total = fenetre.total;
@@ -1826,6 +1835,14 @@ async function finishResolution(
   if (pending.kind === "weapon_damage") {
     await recordDiceRoll(pending.what, null, null, { critical: pending.critical });
     const facts = [`Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
+    // V4-146 : les dégâts ajoutés dans leur type (le radiant du Châtiment divin), appliqués à part pour que la cible y
+    // oppose ses défenses selon ce type.
+    const ajoutsTypes: ResolvedEffect[] = [];
+    for (const x of degatsTypes) {
+      if (x.total <= 0 || !pending.target_id) continue;
+      facts.push(`Dégâts en plus sur ${pending.target_label ?? "la cible"} : ${x.total} (${x.damageType}).`);
+      ajoutsTypes.push({ action: "deal_damage", who: pending.target_id, amount: x.total, damage_type: x.damageType, ...(pending.critical ? { critical: true } : {}) });
+    }
     const intent = {
       text: pending.player_action_text,
       kind: pending.kind,
@@ -1850,7 +1867,7 @@ async function finishResolution(
     const sournoise = reglesJouees.includes(SNEAK_ATTACK);
     const frappes = (pending.cunning_strikes ?? []).length > 0 && sournoise ? { frappes: pending } : {};
     // Sans Attaque sournoise, pas d'Attaque furtive : l'attaque a révélé le Caché.
-    const effets: ResolvedEffect[] = [];
+    const effets: ResolvedEffect[] = [...ajoutsTypes];
     if (!sournoise && (pending.cunning_strikes ?? []).includes("stealth-attack") && pending.combat_ref) {
       const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
       for (const key of (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden")) {

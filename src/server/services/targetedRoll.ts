@@ -93,7 +93,7 @@ import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import type { PendingRoll } from "@/src/core/rules/rollWindow";
+import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -1435,7 +1435,10 @@ export async function resolveTargetedRoll(
         locale: params.locale,
       });
       if (r.kind === "window") return pendingResult(r.windowId, [`Dégâts sur ${target.label} : ${total} — en attente des réactions.`], shown);
-      total = r.roll.total;
+      // V4-146 : une réaction automatique typée (Frappes radieuses) s'applique à part, dans son type.
+      const parts = partsDesDegats(r.roll);
+      total = parts.base;
+      extras = [...extras, ...parts.extras];
     }
     // V4-130 (esquisse B) : le Coup brutal pris au jet et la Frénésie, aux dégâts qui suivent la touche (dés du serveur).
     if (action.kind === "weapon" && ctx) {

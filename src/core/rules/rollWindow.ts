@@ -48,7 +48,16 @@ export interface PendingRoll {
    * `weaponDice` : les dés de l'arme seuls (doublés au critique) et leur somme, quand le jet vient d'une arme
    * à formule simple (`1d8`) ; Sauvagerie martiale les relance. Absent : un sort, une formule composée, un monstre.
    */
-  damage: { base: number; multiplier: number; weaponDice?: { count: number; faces: number; sum: number; min?: number } } | null;
+  damage: {
+    base: number;
+    multiplier: number;
+    weaponDice?: { count: number; faces: number; sum: number; min?: number };
+    /**
+     * V4-146 : les dégâts ajoutés par une réaction dans leur propre type (le radiant du Châtiment divin), gardés à
+     * part de la somme pour que les défenses de la cible les lisent selon leur type. Le facteur s'y applique aussi.
+     */
+    ajouts?: { damageType: string; amount: number }[];
+  } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
   /** V3.1-207 : l'attaque rate quoi qu'en dise le dé (sauvegarde de l'assaillant ratée). */
@@ -386,7 +395,21 @@ function rollDie(faces: number, rng: Rng): number {
 
 function withDamageTotal(roll: PendingRoll): PendingRoll {
   if (!roll.damage) return roll;
-  return { ...roll, total: Math.floor(roll.damage.base * roll.damage.multiplier) };
+  const parts = partsDesDegats(roll);
+  return { ...roll, total: parts.base + parts.extras.reduce((s, x) => s + x.total, 0) };
+}
+
+/**
+ * V4-146 : les dégâts d'un jet, en parts : la somme dans le type du jet, puis chaque ajout typé (Châtiment divin),
+ * chacun multiplié par le facteur (Esquive instinctive : ½) et arrondi à l'inférieur. Sans dégâts : le total seul.
+ */
+export function partsDesDegats(roll: Pick<PendingRoll, "damage" | "total">): { base: number; extras: { damageType: string; total: number }[] } {
+  if (!roll.damage) return { base: roll.total, extras: [] };
+  const m = roll.damage.multiplier;
+  return {
+    base: Math.floor(roll.damage.base * m),
+    extras: (roll.damage.ajouts ?? []).map((x) => ({ damageType: x.damageType, total: Math.floor(x.amount * m) })),
+  };
 }
 
 /** Applique les réponses dans l'ordre donné (auteur, cible, autres : l'appelant ordonne). */
@@ -444,7 +467,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           const auCritique = (f: FormulaNode) => (roll.critical ? doubleDiceCounts(f) : f);
           const vise = op.extra_vs && roll.targetCreatureType ? op.extra_vs.creature_types.includes(roll.targetCreatureType.toLowerCase()) : false;
           const valeur = evaluate(auCritique(op.formula), a.numbers, rng, "roll").value + (vise && op.extra_vs ? evaluate(auCritique(op.extra_vs.formula), a.numbers, rng, "roll").value : 0);
-          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base: roll.damage.base + valeur } });
+          // V4-146 : typés, ils restent à part (le radiant face aux défenses) ; sans type, ils sont du type du jet.
+          roll = withDamageTotal({
+            ...roll,
+            damage: op.damage_type
+              ? { ...roll.damage, ajouts: [...(roll.damage.ajouts ?? []), { damageType: op.damage_type, amount: valeur }] }
+              : { ...roll.damage, base: roll.damage.base + valeur },
+          });
           steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
         }

@@ -70,6 +70,7 @@ const zPendingRoll = z.object({
       base: z.number(),
       multiplier: z.number(),
       weaponDice: z.object({ count: z.number().int().min(1), faces: z.number().int().min(1), sum: z.number().int().min(0), min: z.number().int().min(1).max(100).optional() }).optional(),
+      ajouts: z.array(z.object({ damageType: z.string().min(1).max(30), amount: z.number() })).max(8).optional(),
     })
     .nullable(),
   // V3.1-207 : sauvegardes de l'assaillant (Majesté souveraine) et l'attaque ratée qui en résulte.
