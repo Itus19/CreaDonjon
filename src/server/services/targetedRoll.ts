@@ -85,6 +85,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
+import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
@@ -724,6 +725,8 @@ async function recordMonsterRoll(
     roll: { expression: string; ast: unknown; total: number; trace: AttackRollResult["trace"] };
     who: string;
     what: string;
+    /** V4-159 : un dé au moins vient de la table. */
+    byHand?: boolean;
   }
 ): Promise<void> {
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
@@ -734,7 +737,7 @@ async function recordMonsterRoll(
     ast: params.roll.ast as Json,
     context: {},
     result: params.roll.total,
-    detail: { who: params.who, what: params.what, trace: params.roll.trace } as unknown as Json,
+    detail: { who: params.who, what: params.what, trace: params.roll.trace, ...(params.byHand ? { byHand: true } : {}) } as unknown as Json,
     rolledBy: "gm",
     visibilityLevel: params.secret ? "gm" : "public",
     attribution: {
@@ -982,6 +985,19 @@ export async function resolveTargetedRoll(
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
+  // V4-159 : le dé de la table. Les d20 vont au jet d'attaque, les autres aux dégâts (formule principale) ;
+  // ce qu'un jet demande en plus (Bénédiction, Marque du chasseur, second d20 d'un avantage non prévu), le serveur le lance.
+  const desSaisis = input.tableDice ?? [];
+  const rngAttaque = rngDeLaTable(desSaisis.filter((d) => d.faces === 20), serverRng);
+  const rngDegats = rngDeLaTable(desSaisis.filter((d) => d.faces !== 20), serverRng);
+  /** « 14 (dé de la table) + 7 = 21 » quand le d20 vient de la table ; sinon le total seul. */
+  const totalLu = (a: AttackRollResult): string => {
+    if (rngAttaque.servis().length === 0) return `${a.total}`;
+    const naturel = a.trace[0]?.value ?? 0;
+    const reste = a.total - naturel;
+    return `${naturel} (dé de la table) ${reste < 0 ? "-" : "+"} ${Math.abs(reste)} = ${a.total}`;
+  };
+
   const action = input.action;
   const monsterAction = action.kind === "monster_action" ? (monster?.actions.find((a) => a.name === action.name) ?? null) : null;
 
@@ -1154,6 +1170,7 @@ export async function resolveTargetedRoll(
         ...(barbare?.forcerNormal ? { renonceALAvantage: true } : {}),
         locale: params.locale,
         faits: faitsDuJet,
+        rng: rngAttaque,
       });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
@@ -1162,10 +1179,10 @@ export async function resolveTargetedRoll(
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
-      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, serverRng);
+      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
       label = monsterAction.name;
       shown.push(attack);
-      await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}` });
+      await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}`, byHand: rngAttaque.servis().length > 0 });
     } else {
       return { ok: false, reason: action.kind === "monster_action" ? "no_attack" : "invalid_action" };
     }
@@ -1269,7 +1286,7 @@ export async function resolveTargetedRoll(
     }
     if (attaqueRatee) fait(`${actorName} rate sa sauvegarde : l'attaque rate.`);
     fait(
-      `${actorName} attaque ${target.label} (${label}) : ${attack.total}` +
+      `${actorName} attaque ${target.label} (${label}) : ${totalLu(attack)}` +
         (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
         (attack.isCritical ? " (critique)" : attack.isCriticalFail ? " (échec critique)" : "") +
         ".",
@@ -1404,6 +1421,7 @@ export async function resolveTargetedRoll(
       const rolled = await rollWeaponDamage(supabase, {
         entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
         ...(faitsDegats ? { faits: faitsDegats } : {}),
+        rng: rngDegats,
       });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.damage) return { ok: false, reason: "not_a_weapon" };
@@ -1415,8 +1433,9 @@ export async function resolveTargetedRoll(
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
       for (const part of monsterAction.damage) {
-        const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, serverRng);
-        await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}` });
+        const avant = rngDegats.servis().length;
+        const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);
+        await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}`, byHand: rngDegats.servis().length > avant });
         total += roll.total;
         shown.push(roll);
         damageType ??= part.type;
@@ -1584,6 +1603,8 @@ export async function resolveTargetedRoll(
     }
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
+      // V4-159 : les dés de la formule principale saisis à la table.
+      rngDegats,
       entityId: ctx.entityId,
       campaignId: params.campaignId,
       spellKey: action.spellKey,
@@ -1646,7 +1667,7 @@ export async function resolveTargetedRoll(
     };
 
     if (input.kind === "spell_attack") {
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
@@ -1688,7 +1709,7 @@ export async function resolveTargetedRoll(
       await surcharge(cast);
       metamagieJouee(cast);
       fait(
-        `${actorName} lance ${spellNameAtt} sur ${target.label} : ${rolled.attack.total}` +
+        `${actorName} lance ${spellNameAtt} sur ${target.label} : ${totalLu(rolled.attack)}` +
           (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
           ".",
         attackFactForPlayer({ actor: actorName, target: target.label, label: spellNameAtt, total: rolled.attack.total, verdict: target.ac === null ? null : verdict, critical: rolled.attack.isCritical, criticalFail: rolled.attack.isCriticalFail })
@@ -1895,10 +1916,17 @@ export async function resolveTargetedRoll(
     }
   }
 
+  // V4-159 : le journal distingue un dé saisi à la table d'un dé lancé par l'app ; un dé saisi que le jet n'a pas demandé est dit.
+  // La reprise d'une fenêtre de réaction ne relance rien : ses dés saisis ont été pris au premier passage.
+  const saisisPris = params.preset ? desSaisis : [...rngAttaque.servis(), ...rngDegats.servis()];
+  if (saisisPris.length > 0) fait(`Dé de la table : ${decrireDesSaisis(saisisPris)} ; le reste lancé par l'app.`);
+  const saisisEnTrop = params.preset ? [] : [...rngAttaque.restants(), ...rngDegats.restants()];
+  if (saisisEnTrop.length > 0) fait(`Dé saisi que ce jet n'a pas demandé, ignoré : ${decrireDesSaisis(saisisEnTrop)}.`);
+
   // V3.1-149 : le journal est lisible des joueurs. Un jet du MJ n'y écrit que
   // les phrases des joueurs ; ses chiffres (CA) vont à part, pour le MJ seul.
   // Un jet secret n'y laisse que sa trace.
-  const targeted = { kind: input.kind, actor: input.actor, action, target_id: target.id, target_label: target.label, verdict, amount, critical: critique };
+  const targeted = { kind: input.kind, actor: input.actor, action, target_id: target.id, target_label: target.label, verdict, amount, critical: critique, ...(saisisPris.length > 0 ? { by_hand: true } : {}) };
   const rollPayload = journalPayloads({
     joueur,
     secret: input.secret,

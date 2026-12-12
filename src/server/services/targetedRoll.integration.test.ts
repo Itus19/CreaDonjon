@@ -200,6 +200,39 @@ describe.skipIf(!hasCreds)("cibler : le cœur commun de résolution (integration
     expect(event?.kind).toBe("roll");
   });
 
+  it("V4-159 : le dé de la table — 14 saisi s'ajoute au bonus de la fiche ; 20 est un critique, 1 un échec ; le journal le distingue", async () => {
+    const attaque = (value: number) =>
+      roll({ kind: "attack", actor: { kind: "character", entityId: pc.brunhild }, action: { kind: "weapon", itemId: "i1" }, targetId: p["Gobelin 1"], tableDice: [{ faces: 20, value }] });
+    const quatorze = await attaque(14);
+    if (!quatorze.ok) throw new Error(quatorze.reason);
+    expect(quatorze.dice?.naturalD20).toBe(14);
+    const ligne = quatorze.facts.find((f) => f.includes("(dé de la table)"));
+    expect(ligne).toMatch(/: 14 \(dé de la table\) \+ (\d+) = (\d+) contre CA \d+ — (touché|raté)/);
+    const [, bonus, total] = /\+ (\d+) = (\d+)/.exec(ligne!)!;
+    expect(Number(total)).toBe(14 + Number(bonus));
+    expect(quatorze.facts).toContain("Dé de la table : d20 : 14 ; le reste lancé par l'app.");
+
+    const vingt = await attaque(20);
+    if (!vingt.ok) throw new Error(vingt.reason);
+    expect(vingt.verdict).toBe("hit");
+    expect(vingt.chained?.critical).toBe(true);
+
+    const un = await attaque(1);
+    if (!un.ok) throw new Error(un.reason);
+    expect(un.verdict).toBe("miss");
+    expect(un.chained).toBeNull();
+  }, 120_000);
+
+  it("V4-159 : des dégâts saisis — le d6 de l'épée courte vaut 4, le moteur ajoute le reste", async () => {
+    // Les dégâts saisis : le d6 de l'épée courte vaut 4, le moteur ajoute le reste ; les PV de la cible baissent d'autant.
+    const degats = await roll({ kind: "damage", actor: { kind: "character", entityId: pc.brunhild }, action: { kind: "weapon", itemId: "i1" }, targetId: p["Gobelin 1"], tableDice: [{ faces: 6, value: 4 }] });
+    if (!degats.ok) throw new Error(degats.reason);
+    expect(degats.dice?.trace[0]?.value).toBe(4);
+    expect((await participant(p["Gobelin 1"])).hp_current).toBe(Math.max(0, 7 - degats.amount!));
+    expect(await undoLastCombatAction(gm.client, combatId, gm.id)).toBe(true);
+    expect((await participant(p["Gobelin 1"])).hp_current).toBe(7);
+  }, 60_000);
+
   it("dégâts appliqués, journalisés, et « Annuler » rend l'état d'avant", async () => {
     const result = await roll({ kind: "damage", actor: { kind: "character", entityId: pc.brunhild }, action: { kind: "weapon", itemId: "i1" }, targetId: p["Gobelin 1"] });
     if (!result.ok) throw new Error(result.reason);
