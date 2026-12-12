@@ -135,3 +135,14 @@ describe("Évocation améliorée (Évocateur 10)", () => {
     expect(rollBonus(sheet as never, { roll: "damage", kind: "spell" }).value).toBe(0);
   });
 });
+
+describe("V4-110 — Maître des ombres : invisibilité gratuite dans la lumière faible ou les ténèbres", () => {
+  const ombres = { key: "invisibility", freeCast: { uses: "at_will" as const, refresh: "long_rest" as const, in_lighting: ["dim" as const, "dark" as const] } };
+  const base = { accorde: ombres, utilises: 0, niveauDuSort: 2, niveauEmplacement: 2, emplacementDemande: false, maitrise: 3 };
+  it("dans la pénombre ou le noir : gratuit ; en pleine lumière : il faut un emplacement ; lumière inconnue : gratuit", () => {
+    expect(lancerSansEmplacement({ ...base, lumiere: "dim" }).gratuit).toBe(true);
+    expect(lancerSansEmplacement({ ...base, lumiere: "dark" }).gratuit).toBe(true);
+    expect(lancerSansEmplacement({ ...base, lumiere: "bright" }).gratuit).toBe(false);
+    expect(lancerSansEmplacement(base).gratuit).toBe(true);
+  });
+});

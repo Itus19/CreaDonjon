@@ -499,14 +499,18 @@
     ]
   },
   "eldritch-invocation-one-with-shadows": {
-    "_regle": "V4-136 — Maître des ombres : le sort se lance sans emplacement, à volonté.",
+    "_regle": "V4-136, V4-110 — Maître des ombres : invisibilité sur soi sans emplacement, à volonté, tant que le lanceur se trouve dans une zone de Lumière faible ou de Ténèbres (lue à sa place : case du combat, sinon la scène).",
     "spells": [
       {
         "key": "invisibility",
         "always_prepared": true,
         "free_cast": {
           "uses": "at_will",
-          "refresh": "long_rest"
+          "refresh": "long_rest",
+          "in_lighting": [
+            "dim",
+            "dark"
+          ]
         }
       }
     ]

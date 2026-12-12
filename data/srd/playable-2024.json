@@ -6593,26 +6593,194 @@
       ]
     }
   },
-  "eldritch-invocation-one-with-shadows": {
-    "_regle": "V4-136 — Maître des ombres : le sort sans emplacement est accordé ; la condition de lumière attend V4-110.",
-    "coverage": {
-      "gaps": [
+  "water-breathing": {
+    "_regle": "V4-110 — Respiration aquatique (sort, niveau 3, rituel) : jusqu'à dix créatures consentantes à 9 m respirent sous l'eau pendant 24 heures (capacité de monde `breathe.water`).",
+    "activation": {
+      "activations": [
         {
-          "text": "Tant que vous vous trouvez dans une zone de Lumière faible ou de Ténèbres",
-          "missing": "La lumière de la scène n'est pas lue : le sort est permis partout — chantier de l'éclairage (V4-110).",
-          "brick": "other"
+          "id": "water-breathing",
+          "label": {
+            "fr": "Respiration aquatique",
+            "en": "Water Breathing"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 10
+            },
+            "range": {
+              "value": 9,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "water-breathing"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "water-breathing",
+          "label": {
+            "fr": "Respiration aquatique",
+            "en": "Water Breathing"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "breathe.water",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 24
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
         }
       ]
     }
   },
-  "eldritch-invocation-devils-sight": {
-    "_regle": "V4-136 — Vision du diable : approchée par une vision dans le noir de 36 m.",
-    "coverage": {
-      "gaps": [
+  "feather-fall": {
+    "_regle": "V4-110 — Feuille morte (sort, niveau 1, réaction quand une créature tombe) : jusqu'à cinq créatures à 18 m tombent lentement et ne subissent aucun dégât de chute pendant 1 minute (capacité de monde `fall.slow`).",
+    "activation": {
+      "activations": [
         {
-          "text": "Vision du diable",
-          "missing": "Approchée par une vision dans le noir de 36 m ; voir dans les ténèbres magiques attend l'éclairage (V4-110).",
-          "brick": "other"
+          "id": "feather-fall",
+          "label": {
+            "fr": "Feuille morte",
+            "en": "Feather Fall"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 5
+            },
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "feather-fall"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "feather-fall",
+          "label": {
+            "fr": "Feuille morte",
+            "en": "Feather Fall"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "fall.slow",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        }
+      ]
+    }
+  },
+  "water-walk": {
+    "_regle": "V4-110 — Marche sur l'onde (sort, niveau 3, rituel) : jusqu'à dix créatures consentantes à 9 m marchent sur les liquides comme sur un sol ferme pendant 1 heure (capacité de monde `walk.water`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "water-walk",
+          "label": {
+            "fr": "Marche sur l'onde",
+            "en": "Water Walk"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 10
+            },
+            "range": {
+              "value": 9,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "water-walk"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "water-walk",
+          "label": {
+            "fr": "Marche sur l'onde",
+            "en": "Water Walk"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "walk.water",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
         }
       ]
     }

@@ -35,6 +35,7 @@ import {
 import { exposureHere } from "@/src/core/weather/perceived";
 import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { orderParticipants } from "@/src/server/services/combats";
@@ -635,4 +636,47 @@ export async function abriDeLaCible(
   if (!lu) return null;
   const level = coverBetween(lu.plan, from, to, autres);
   return { level, bonus: coverAcBonus(level) };
+}
+
+/**
+ * V4-120 — Qui la zone du sort d'un personnage couvre sur le plan de l'espace :
+ * les présents posés (positions du combat, sinon de la scène), alliés compris,
+ * et le personnage lui-même s'il se tient dans une zone posée sur un point.
+ * Même règle que les PNJ (`areaTargetsInScene`). `null` quand le lanceur ou la
+ * cible visée n'est pas posé : la liste reste celle que la phrase nomme.
+ *
+ * Rend les identifiants des présents (`participant:…`, `entity:…`), la cible
+ * visée toujours dedans ; le personnage, sous l'identifiant `casterEntityId`.
+ * Coût : la scène, et en combat les lignes des participants. Une fois par sort de zone.
+ */
+export async function ciblesDeZoneDuPj(
+  supabase: TypedClient,
+  params: { campaignId: string; casterEntityId: string; aimId: string; zone: ZoneDeSort; presents: readonly { id: string }[] },
+): Promise<string[] | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene) return null;
+  const at = new Map<string, Point>();
+  let lanceur: Point | null = null;
+  if (scene.activeCombatId) {
+    const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+    for (const r of rows) {
+      if (r.pos_x === null || r.pos_y === null) continue;
+      const pos = { x: Number(r.pos_x), y: Number(r.pos_y) };
+      if (r.entity_id === params.casterEntityId) lanceur = pos;
+      // Une créature à terre (0 PV) n'est plus une cible de la zone.
+      else if (r.hp_current !== 0) at.set(`participant:${r.id}`, pos);
+    }
+  } else {
+    const pos = scene.positions;
+    if (!pos || pos.locationId !== scene.locationId || pos.room !== pieceCourante(scene)) return null;
+    lanceur = pos.at[params.casterEntityId] ?? null;
+    for (const [id, p] of Object.entries(pos.at)) if (id !== params.casterEntityId) at.set(`entity:${id}`, p);
+  }
+  const vise = at.get(params.aimId) ?? null;
+  if (!lanceur || !vise) return null;
+  const autres = params.presents.flatMap((p) => {
+    const pos = at.get(p.id);
+    return pos ? [{ id: p.id, pos, ennemi: true, zone: "engaged" as const }] : [];
+  });
+  return areaTargetsInScene({ zone: params.zone, lanceur: { id: params.casterEntityId, pos: lanceur }, cible: { id: params.aimId, pos: vise }, autres, lanceurDedans: true });
 }

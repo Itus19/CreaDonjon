@@ -1,6 +1,7 @@
 import { ABILITIES, BONUS_ACTION_OPTIONS, PASSIVE_SKILLS, SENSES, SKILLS, SPECIAL_SPEEDS, type Ability, type ModifierOp, type Sense, type Skill, type SpecialSpeed } from "./sheet";
 import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
 import { SRD_CONDITION_KEYS } from "./etats";
+import { WORLD_CAPABILITIES } from "./capacitesDeMonde";
 
 /**
  * Catalogue FERME des cibles qu'un modificateur declare (bloc `modifiers`,
@@ -56,7 +57,9 @@ export type ModifierTargetCategory =
   /** V4-130 (Rage aveugle) : un état qui ne prend pas. */
   | "condition_immunity"
   /** V4-134 : le DD des sauvegardes de sort (Sorcellerie innée : +1). */
-  | "spell_dc";
+  | "spell_dc"
+  /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
+  | "world";
 
 export interface ModifierTargetOption {
   target: string;
@@ -130,6 +133,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "indomitable_might", category: "defense_trait" },
   ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
+  // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).
+  ...WORLD_CAPABILITIES.map((c): ModifierTargetOption => ({ target: c, category: "world" })),
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -164,6 +169,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   skill_str: ["set"],
   condition_immunity: ["set"],
   spell_dc: ["add"],
+  world: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

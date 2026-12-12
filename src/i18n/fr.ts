@@ -457,6 +457,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   skill_str: "Compétence tentée avec la Force",
   condition_immunity: "Immunité à un état",
   spell_dc: "DD des sorts",
+  world: "Capacité de monde",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -508,6 +509,13 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "light.bright": "Lumière vive émise (m)",
   "light.dim": "Lumière faible au-delà (m)",
   "untargetable.divination": "Hors d'atteinte de la divination",
+  "breathe.water": "Respire sous l'eau",
+  "fall.slow": "Tombe lentement : aucune chute ne blesse",
+  "walk.water": "Marche sur l'eau et les liquides",
+  "rest.trance": "Transe : repos long en 4 heures",
+  "hide.behind_larger": "Se cache derrière une créature plus grande",
+  "hearing.none": "N'entend rien",
+  "sight.darkness": "Voit dans les ténèbres, même magiques (m)",
 };
 
 

@@ -1,4 +1,5 @@
 import { distance, type Point } from "./geometry";
+import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 import { sceneSurLaVue, type ZonePosee } from "./zones";
 
 /**
@@ -55,6 +56,8 @@ export interface Perceiver {
   senses: Partial<Record<"darkvision" | "blindsight" | "tremorsense" | "truesight", number>>;
   /** Caché : le total du test de Discrétion qui l'a posé ; `null` ou absent : inconnu (personne ne le trouve). */
   hiddenTotal?: number | null;
+  /** V4-110 (capacité `sight.darkness`, Vision du diable) : voit normalement dans la lumière faible et les ténèbres jusqu'à cette portée (mètres). */
+  seesInDarkness?: number;
 }
 
 export type Sight = "clear" | "obscured" | "unseen";
@@ -92,6 +95,7 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
     return d === null ? true : d <= r + EPS;
   };
   const sansYeux = aPortee("blindsight") || aPortee("tremorsense");
+  const voitDansLeNoir = observer.seesInDarkness !== undefined && observer.seesInDarkness > 0 && (d === null || d <= observer.seesInDarkness + EPS);
 
   if (target.conditions.includes("hidden")) {
     const total = target.hiddenTotal;
@@ -107,11 +111,12 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
   let voile = false;
   if (world.zones && world.zones.length > 0 && observer.pos && target.pos) {
     const sc = sceneSurLaVue(world.zones, observer.pos, target.pos);
-    // Ténèbres magiques : ni la vision dans le noir ni la lumière n'y font rien ; la vision véritable et la perception aveugle, si.
-    if (sc.darkness === "magical") return aPortee("truesight") || sansYeux ? "clear" : "unseen";
+    // Ténèbres magiques : ni la vision dans le noir ni la lumière n'y font rien ; la vision véritable, la perception aveugle
+    // et la Vision du diable (V4-110, « magiques ou non »), si.
+    if (sc.darkness === "magical") return aPortee("truesight") || sansYeux || voitDansLeNoir ? "clear" : "unseen";
     // Ténèbres ordinaires : comme le noir (la vision dans le noir y voit voilé).
     if (sc.darkness === "normal") {
-      if (aPortee("truesight") || sansYeux) return "clear";
+      if (aPortee("truesight") || sansYeux || voitDansLeNoir) return "clear";
       if (!aPortee("darkvision")) return "unseen";
       voile = true;
     }
@@ -123,11 +128,11 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
 
   const lumiere = lightAt(target.pos, world);
   if (lumiere === "dark") {
-    if (aPortee("truesight") || sansYeux) return "clear";
+    if (aPortee("truesight") || sansYeux || voitDansLeNoir) return "clear";
     return aPortee("darkvision") ? "obscured" : "unseen";
   }
   if (voile) return "obscured";
-  if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux ? "clear" : "obscured";
+  if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux || voitDansLeNoir ? "clear" : "obscured";
   return "clear";
 }
 
@@ -202,4 +207,39 @@ export function sensesFromStatBlock(raw: Readonly<Record<string, string>> | stri
     if (sens && portee !== null) senses[sens[1]] = portee;
   }
   return { senses, passivePerception };
+}
+
+/**
+ * V4-110 (capacité `hearing.none`, état Assourdi) — n'entend rien : tout test
+ * qui demande l'ouïe rate d'office, et un bruit ne le réveille pas
+ * (`premierReveil`). L'état Assourdi pose la capacité (`etats.ts`) ; une fiche
+ * dont les états ne sont pas encore relus par `characterSheet()` le dit aussi
+ * par sa liste d'états, d'où les deux entrées.
+ */
+export function estSourd(p: { capacites?: WorldCapabilities | null; etats?: readonly string[] }): boolean {
+  if (aLaCapacite(p.capacites, "hearing.none")) return true;
+  return (p.etats ?? []).some((e) => /^(deafened|assourdie?)$/i.test(e.trim()));
+}
+
+const OUIE = /\b(ecout\w*|entend\w*|ouie|oreille|tend l.oreille|bruits?|sons?|murmur\w*|chuchot\w*|voix|pas qui|qui approche)\b/;
+
+/**
+ * V4-110 — un test de Perception demandé par la phrase du joueur demande-t-il
+ * l'ouïe (« j'écoute à la porte », « je tends l'oreille », « j'entends des
+ * pas ? ») ? Les paroles entre guillemets ne comptent pas.
+ */
+export function testDemandeLOuie(p: { competence: string; texte: string }): boolean {
+  if (p.competence !== "perception") return false;
+  const t = p.texte
+    .replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return OUIE.test(t);
+}
+
+/** La portée de la Vision du diable d'une fiche, pour `Perceiver.seesInDarkness` (absente : pas de capacité). */
+export function porteeDansLeNoir(capacites?: WorldCapabilities | null): number | undefined {
+  const r = capacites?.["sight.darkness"];
+  return r !== undefined && r > 0 ? r : undefined;
 }

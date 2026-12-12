@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciblesDeZone, cleDeSort, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { areaTargetsInScene, cleDeSort, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -100,7 +100,7 @@ describe("sortAReconnaitre — V3.2-147", () => {
   });
 });
 
-describe("ciblesDeZone — V3.2-162", () => {
+describe("areaTargetsInScene — V3.2-162", () => {
   const boule = { shape: "sphere" as const, size: 6, origin: "point" as const };
   const autres = [
     { id: "pj", pos: { x: 10, y: 0 }, ennemi: true, zone: "engaged" as const },
@@ -110,11 +110,11 @@ describe("ciblesDeZone — V3.2-162", () => {
   ];
 
   it("sans zone : la cible seule", () => {
-    expect(ciblesDeZone({ zone: null, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj"]);
+    expect(areaTargetsInScene({ zone: null, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj"]);
   });
 
   it("sur le plan : tous ceux qui sont dans la sphère de 6 m posée sur la cible, alliés du lanceur compris", () => {
-    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj", "ami", "gobelin"]);
+    expect(areaTargetsInScene({ zone: boule, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres })).toEqual(["pj", "ami", "gobelin"]);
   });
 
   it("sur le plan : un cône part du lanceur, vers la cible, sans le prendre", () => {
@@ -124,13 +124,21 @@ describe("ciblesDeZone — V3.2-162", () => {
       { id: "derriere", pos: { x: -3, y: 0 }, ennemi: true, zone: "near" as const },
       { id: "ami", pos: { x: 4, y: 1 }, ennemi: true, zone: "engaged" as const },
     ];
-    expect(ciblesDeZone({ zone: cone, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 3, y: 0 } }, autres: proches })).toEqual(["pj", "ami"]);
+    expect(areaTargetsInScene({ zone: cone, lanceur: { id: "mage", pos: { x: 0, y: 0 } }, cible: { id: "pj", pos: { x: 3, y: 0 } }, autres: proches })).toEqual(["pj", "ami"]);
+  });
+
+  it("V4-120 : le lanceur qui se tient dans sa sphère y est pris, en dernier ; jamais dans son cône", () => {
+    const pres = { zone: boule, lanceur: { id: "mage", pos: { x: 6, y: 0 } }, cible: { id: "pj", pos: { x: 10, y: 0 } }, autres, lanceurDedans: true };
+    expect(areaTargetsInScene(pres)).toEqual(["pj", "ami", "gobelin", "mage"]);
+    expect(areaTargetsInScene({ ...pres, lanceur: { id: "mage", pos: { x: 0, y: 0 } } })).toEqual(["pj", "ami", "gobelin"]);
+    const cone = { shape: "cone" as const, size: 4.5, origin: "self" as const };
+    expect(areaTargetsInScene({ ...pres, zone: cone, lanceur: { id: "mage", pos: { x: 7, y: 0 } } })).not.toContain("mage");
   });
 
   it("sans plan : la cible au contact du personnage entraîne les ennemis du lanceur au contact ; sinon, elle seule", () => {
     const sansPlan = autres.map((o) => ({ ...o, pos: null }));
-    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "pj", pos: null }, autres: sansPlan })).toEqual(["pj", "ami"]);
-    expect(ciblesDeZone({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "loin", pos: null }, autres: sansPlan })).toEqual(["loin"]);
+    expect(areaTargetsInScene({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "pj", pos: null }, autres: sansPlan })).toEqual(["pj", "ami"]);
+    expect(areaTargetsInScene({ zone: boule, lanceur: { id: "mage", pos: null }, cible: { id: "loin", pos: null }, autres: sansPlan })).toEqual(["loin"]);
   });
 });
 

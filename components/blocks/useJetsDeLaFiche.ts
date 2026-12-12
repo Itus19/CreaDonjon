@@ -8,8 +8,10 @@ import type { AdvantageState, AttackRollResult, DamageRollResult } from "@/src/c
 import { degatsProposes, genreCiblableDuLancer, sortieAttaque, sortieDegats, sortieSort, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
+import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
 import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
-import type { PastilleDeJet, PreReglage, SuiteDeJet } from "@/lib/ui/outilDes";
+import type { PastilleDeJet, PreReglage, SortieJet, SuiteDeJet } from "@/lib/ui/outilDes";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 
 /**
  * V3.1-106 : les boutons Attaquer, Dégâts, attaque de sort et lancer de sort de
@@ -70,7 +72,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -85,7 +87,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -214,14 +216,30 @@ export function useJetsDeLaFiche(params: {
       dice: grille.dice,
       modifier: grille.modifier,
       lancer: async () => {
-        const r = await posterActionFiche<{ damage?: DamageRollResult }>(
+        const r = await posterActionFiche<{ damage?: DamageRollResult; annonces?: AnnonceDeDeplacement[] }>(
           entityId,
           "cast-spell",
           { campaignId, spellKey: sort.spellKey, slotLevel: sort.niveauLance, critical: options.critique },
           t("erreurJet")
         );
         apresSort();
-        const sortie = sortieSort(r.damage, { who: sort.nom, what: titre }, t("sortLance"));
+        // V4-147 : Foulée brumeuse (et tout sort qui déplace) : la fenêtre se dit à la table. Les jetons du plan ne se lisent
+        // qu'au toucher de « Choisir sur le plan » (une lecture, seulement sur ce geste).
+        const avecPose = r.annonces?.some((a) => a.pose) === true && campaignId !== null;
+        const chargerJetons = async () => {
+          if (campaignId === null) return null;
+          if (estMj) {
+            const combat = await lireCombatEnCours(campaignId, t("ouvertureImpossible"));
+            return combat ? jetonsDepuisLignes(combat.participants, null) : null;
+          }
+          const combat = await lireCombatEnCoursJoueur(campaignId);
+          return combat ? jetonsDepuisVue(combat.participants) : null;
+        };
+        const sortie: SortieJet = {
+          ...sortieSort(r.damage, { who: sort.nom, what: titre }, t("sortLance")),
+          ...(r.annonces && r.annonces.length > 0 ? { annonces: r.annonces } : {}),
+          ...(avecPose ? { entiteId: entityId, chargerJetons } : {}),
+        };
         const suite = suiteDuSort?.(sort);
         return suite ? { ...sortie, suite } : sortie;
       },
@@ -276,6 +294,7 @@ export function useJetsDeLaFiche(params: {
               formule: sort.formuleDegats,
               touche: false,
               ...metamagie,
+              ...(sort.zone ? { zone: sort.zone } : {}),
             }),
       // V3.1-200 (ADR 0099) : la joueuse cible aussi un sort à sauvegarde ; sa demande s'écrit par un changement signé.
       genre !== null
@@ -288,6 +307,7 @@ export function useJetsDeLaFiche(params: {
               formule: sort.formuleDegats,
               touche: false,
               ...metamagie,
+              ...(sort.zone ? { zone: sort.zone } : {}),
             })
         : null
     );

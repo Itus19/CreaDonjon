@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import type { CharacterActionContext, CiblesDuJeu } from "@/src/server/services/characterActions";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
 /**
@@ -81,7 +81,9 @@ vi.mock("@/src/server/services/soloCombatOpening", () => ({
 }));
 // V4-109 : aucun PNJ ne contre dans ces tests (le Contresort des PNJ a les siens).
 vi.mock("@/src/server/services/contresortPnj", () => ({ contresortDesPnj: async () => contre }));
-vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri }));
+/** V4-120 : ce que la zone couvre sur le plan (identifiants) ; `null` : aucun plan, la phrase décide. */
+let zoneSurLePlan: string[] | null = null;
+vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri, ciblesDeZoneDuPj: async () => zoneSurLePlan }));
 // V4-113 : la poussée et la téléportation d'un sort, simulées ; leur calcul a ses tests dans le noyau.
 let poussees: { cibleId: string; metres: number; sens: string }[] = [];
 let teleports: { porteeM: number; decrit: boolean; compagnonsMax: number }[] = [];
@@ -105,8 +107,57 @@ vi.mock("@/src/server/services/characterActions", () => ({
     appels.push("rollSpellAttack");
     return { attack: { ...attaque, expression: "1d20 + {mod}", trace: [{ text: "d20", value: attaque.total - 5 }] }, recorded: true };
   },
-  castSpell: async (_s: unknown, p: { slotLevel: number; rollDamage?: boolean; free?: boolean; damageType?: string; overchannel?: boolean; freeCastMode?: string; metamagie?: { ids: string[] } }) => {
+  castSpell: async (
+    _s: unknown,
+    p: {
+      spellKey: string;
+      slotLevel: number;
+      rollDamage?: boolean;
+      free?: boolean;
+      damageType?: string;
+      overchannel?: boolean;
+      freeCastMode?: string;
+      metamagie?: { ids: string[] };
+      jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((ids: readonly string[]) => CiblesDuJeu) };
+    }
+  ) => {
     if (p.metamagie) metamagiesDemandees.push(p.metamagie.ids);
+    // V4-120 : les cibles passent par le VRAI exécuteur, sur la charge que `readSpellMechanics` décrit
+    // (Dextérité pour moitié, À terre, sauvegarde répétée) ; le dé de dégâts du mock sert pour toutes.
+    let jeu: { effects: unknown[]; applied: unknown[] } | undefined;
+    if (p.jeu) {
+      const { effectsV1ToV2 } = await import("@/src/core/rules/spellForm");
+      const { runEffectList } = await import("@/src/core/rules/effectList");
+      const { avecLeLanceur } = await vi.importActual<typeof import("@/src/server/services/characterActions")>("@/src/server/services/characterActions");
+      const cibles = typeof p.jeu.cibles === "function" ? p.jeu.cibles(p.metamagie?.ids ?? []) : p.jeu.cibles;
+      // Une attaque de sort (le jeu ne lui passe sa cible que sur une touche) : 1d10 de feu à la touche, rien d'autre.
+      const touche = ["fire-bolt", "chromatic-orb", "rayon-test"].includes(p.spellKey);
+      const charge =
+        p.spellKey === "rayon-test"
+          ? {
+              targets: { kind: "creature" as const },
+              effects: [{ action: "attack" as const, who: "target", reach: "ranged" as const, source: "spell" as const, bonus: { op: "ref" as const, name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage" as const, who: "target", amount: { op: "dice" as const, count: 2, faces: 8 }, damage_type: "poison" }, { action: "apply_condition" as const, who: "target", key: "poisoned" }] }],
+              durable_effects: [],
+              variants: null,
+            }
+          : touche
+        ? effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 1, faces: 10 }, damage_type: "fire", attack: { range: "ranged" } }] })
+        : effectsV1ToV2({ effects: [{ id: "e1", ...(degats ? { formula: { op: "dice", count: 1, faces: 10 }, damage_type: "fire" } : {}), save: { ability: "dex", effect_on_success: "half" }, target: { immune_conditions_block: ["prone"] }, repeat_save: "turn_end" }] });
+      const joue = runEffectList({
+        effects: charge.effects,
+        durableEffects: charge.durable_effects,
+        actorId: p.jeu.casterId,
+        targetIds: cibles.map((c) => c.id),
+        ctx: { actors: avecLeLanceur(cibles, p.jeu.casterId, { spell_save_dc: p.jeu.saveDc ?? 13 }) },
+        originId: "test",
+        currentTurn: null,
+        round: null,
+        rng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 },
+        sharedDice: () => degats?.total ?? 0,
+        ...(touche ? { attackVerdict: { hit: true, critical: false } } : {}),
+      });
+      if (joue.ok) jeu = { effects: joue.effects, applied: joue.applied };
+    }
     appels.push(`castSpell:${p.slotLevel}:${p.rollDamage === false ? "sans-degats" : "degats"}${p.free ? ":gratuit" : ""}${p.overchannel ? ":surcharge" : ""}${p.freeCastMode ? `:${p.freeCastMode}` : ""}`);
     typesDegats.push(p.damageType);
     return {
@@ -119,6 +170,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       ...(gratuitAccorde && p.freeCastMode !== "never" ? { freeCast: true } : {}),
       // V4-134 : le mock paie chaque option demandée un point.
       ...(p.metamagie ? { metamagie: { ids: p.metamagie.ids, points: p.metamagie.ids.length, gratuite: null } } : {}),
+      ...(jeu ? { jeu } : {}),
     };
   },
   itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
@@ -132,7 +184,7 @@ const ctx = {
   entityId: "pj",
   entityName: "Ysolde",
   rulesetId: "rs",
-  spellcastingData: { __v: 1, sources: [], known: ["fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
+  spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
   sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
   activeEffects: [],
   weaponByKey: {},
@@ -142,6 +194,7 @@ const ctx = {
 
 const unEmplacement = [{ level: 1, remaining: 1, pool: "slots" as const }];
 const SORTS: SpellOption[] = [
+  { key: "rayon-test", label: "Rayon nauséeux", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null },
   { key: "fire-bolt", label: "Trait de feu", level: 0, genre: "attack", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "light", label: "Lumière", level: 0, genre: "narrative", concentration: false, slots: [], cost: "action", area: null, durationRounds: null },
   { key: "burning-hands", label: "Mains brûlantes", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: { shape: "cone", size: 4.5, origin: "self" }, durationRounds: null },
@@ -166,6 +219,7 @@ function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel =
 }
 
 beforeEach(() => {
+  zoneSurLePlan = null;
   appels.length = 0;
   poussees = [];
   teleports = [];
@@ -613,6 +667,57 @@ describe("l'ensorceleur complet : la Métamagie par la phrase (V4-134)", () => {
       { id: "participant:g1", label: "Gobelin", passed: false, damage: 7 },
       { id: "participant:g2", label: "Tobias", passed: true, damage: 0 },
     ]);
+  });
+});
+
+describe("la zone lue sur le plan (V4-120)", () => {
+  const alliee: IntentTargetDetail = { id: "participant:a1", label: "Brenna", ac: 15, hpCurrent: 12, source: "combat" };
+  const avecSauvegardes = { ...ctx, sheet: { ...ctx.sheet, savingThrows: { dex: { mod: 2 } } } } as unknown as CharacterActionContext;
+
+  it("Mains brûlantes sur le plan : l'alliée dans le cône est prise sans être nommée ; sans plan, seuls les nommés", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    zoneSurLePlan = ["participant:g1", "participant:a1"];
+    naturels = [2, 3];
+    const r = await castSoloSpell(supabase, { ctx: avecSauvegardes, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "burning-hands", slotLevel: 1, advantage: "normal" }, target: gobelin, targets: [gobelin], presents: [gobelin, gobelin2, alliee] });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([
+      { action: "deal_damage", who: "participant:g1", amount: 7 },
+      { action: "deal_damage", who: "participant:a1", amount: 7 },
+    ]);
+    expect(r.facts).toContain("Mains brûlantes : la zone prend Gobelin et Brenna, d'après le plan.");
+
+    zoneSurLePlan = null;
+    naturels = [2];
+    const sansPlan = await castSoloSpell(supabase, { ctx: avecSauvegardes, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "burning-hands", slotLevel: 1, advantage: "normal" }, target: gobelin, targets: [gobelin], presents: [gobelin, gobelin2, alliee] });
+    if ("error" in sansPlan) throw new Error(sansPlan.error);
+    expect(sansPlan.detail.targets).toBeUndefined();
+    expect(sansPlan.detail.save).toMatchObject({ passed: false });
+  });
+
+  it("le lanceur qui se tient dans sa zone fait sa sauvegarde avec sa fiche, et subit ses dégâts", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    zoneSurLePlan = ["participant:g1", "pj"];
+    // Gobelin : 2 (raté) ; Ysolde : 11 + 2 = 13 contre DD 13, réussi (la moitié).
+    naturels = [2, 11];
+    const r = await castSoloSpell(supabase, { ctx: avecSauvegardes, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "burning-hands", slotLevel: 1, advantage: "normal" }, target: gobelin, presents: [gobelin] });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toContainEqual({ action: "deal_damage", who: "pj", amount: 3 });
+    expect(r.facts).toContain("Ysolde : sauvegarde réussie, 3 dégâts.");
+  });
+});
+
+describe("l'attaque de sort qui touche (V4-120)", () => {
+  it("ce que la fiche impose à la touche s'applique avec les dégâts ; rien sur un raté", async () => {
+    const r = await lancer("rayon-test", gobelin, 1);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toEqual([{ action: "apply_condition", who: "participant:g1", key: "poisoned" }]);
+    expect(r.facts).toContain("Gobelin : Empoisonné (Rayon nauséeux).");
+    expect(r.detail.damage).toMatchObject({ total: 7 });
+
+    attaque = { total: 6, isCritical: false, isCriticalFail: false };
+    const rate = await lancer("rayon-test", gobelin, 1);
+    if ("error" in rate) throw new Error(rate.error);
+    expect(rate.effects).toEqual([]);
   });
 });
 

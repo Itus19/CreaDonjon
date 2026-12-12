@@ -3,6 +3,8 @@ import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } fro
 import { advantagePairFromTrace, type AdvantagePair } from "@/src/core/dice/diceTool";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import type { AdvantageState } from "@/src/core/rules/action";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import type { JetonPlan } from "@/lib/ui/planCombat";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
 
 /**
@@ -155,6 +157,14 @@ export interface SortieJet {
   sauvegardeId?: string;
   /** V3.1-163 (ADR 0075) : une fenêtre de réaction est ouverte sur ce jet ; ni verdict ni total tant qu'elle n'est pas reprise. */
   rollWindowId?: string;
+  /** V4-147 : ce que le jet a fait bouger ; l'outil ouvre la fenêtre de déplacement (rien ne bouge d'office). */
+  annonces?: AnnonceDeDeplacement[];
+  /** V4-147 : le combat du jet ciblé, pour « Placer les jetons » (absent d'un jet de la fiche). */
+  combatId?: string;
+  /** V4-147 : l'entité qui se téléporte (sort lancé depuis la fiche), pour « Choisir sur le plan ». */
+  entiteId?: string;
+  /** V4-147 : lit les jetons du plan au toucher de « Choisir sur le plan » (une lecture, seulement sur ce geste). */
+  chargerJetons?: () => Promise<JetonPlan[] | null>;
 }
 
 /** Un geste proposé après un jet : son libellé, et le jet qu'il lance (même forme qu'un `lancer`). */
@@ -200,7 +210,7 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[] }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[] }) => Promise<SortieJet | null>;
   /**
    * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
    * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.
@@ -215,6 +225,16 @@ export interface PreReglage {
    * liste et « Lancer » attend une cible : `lancer` reçoit son identifiant.
    */
   cibles?: CibleDeJet[];
+  /**
+   * V4-144 (esquisse A) : un sort de zone — « Cibler » liste des cases à cocher. La première cochée appelle
+   * cette fonction, qui rend celles que la zone couvre sur le plan (elle comprise) ; ensuite, à la main.
+   */
+  ciblesMultiples?: (premiere: string) => string[];
+  /**
+   * V4-144 (esquisse A du 11 décembre 2026) : les pastilles qui permettent d'épargner des cibles cochées
+   * (Façonneur de sorts, Sort prudent). L'une d'elles cochée, chaque ligne cochée porte un « Épargné ».
+   */
+  epargnePar?: readonly string[];
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */

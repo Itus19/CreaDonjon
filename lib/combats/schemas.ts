@@ -106,6 +106,10 @@ export const moveParticipantSchema = z
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 
+/** V4-147 (esquisse A) — « Placer les jetons » : la place signée par le serveur à l'annonce d'une poussée. */
+export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).regex(/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/) }).strict();
+export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;
+
 /** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
 export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
@@ -153,6 +157,8 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
 const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
   spared: z.boolean().optional(),
+  // V4-144 : à plusieurs cibles, les créatures cochées que le lanceur protège (Façonneur de sorts, ou Sort prudent payé).
+  protectedIds: z.array(z.string().uuid()).max(30).optional(),
   freeCast: z.enum(["auto", "never", "only"]).optional(),
   // V4-134 : les options de Métamagie de l'ensorceleur (deux au plus, Sorcellerie incarnée), et le type de Sort transmuté.
   metamagic: z.array(z.enum(METAMAGIES.map((m) => m.id) as [MetamagieId, ...MetamagieId[]])).max(2).optional(),
@@ -197,6 +203,8 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
+  /** V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes. */
+  extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
   advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
   /** Dégâts seulement : la demande chaînée d'une attaque critique double les dés. */
   critical: z.boolean().default(false),
@@ -230,6 +238,8 @@ export const playerTargetedRollSchema = z
       z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
     ]),
     targetId: z.string().uuid(),
+    /** V4-144 : les autres cibles cochées d'un sort à sauvegarde. */
+    extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
     advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
     damageToken: z.string().min(1).max(2000).optional(),
   })

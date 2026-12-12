@@ -167,6 +167,10 @@
     "historiqueSansCampagne": "This world has no campaign yet.",
     "jetSecret": "secret",
     "ciblerChoisir": "Choose the target",
+    "ciblerZone": "Area spell: tick the creatures caught. The first one ticks those the area covers on the map.",
+    "epargne": "Spared",
+    "ciblesN": "{n} targets",
+    "lancerSur": "Cast on {n, plural, one {# target} other {# targets}}",
     "ciblerAucune": "No participant to target.",
     "ciblerIndisponible": "This roll has no target",
     "titreAttaque": "{nom} · Attack",
@@ -4619,6 +4623,13 @@
     "present": "Present",
     "tombe": "{nom} (fell in {annee})",
     "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
+  },
+  "fenetreDeplacement": {
+    "sansPlan": "No token on the map: place yours by hand.",
+    "compris": "Got it",
+    "placerLesJetons": "Place the tokens",
+    "choisirSurLePlan": "Choose on the map",
+    "erreur": "The movement could not be applied."
   },
   "pret": {
     "bouton": "Ready…",

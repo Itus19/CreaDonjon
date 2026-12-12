@@ -1,4 +1,5 @@
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { CibleResultat } from "@/lib/ui/activationFiche";
 
 /**
@@ -41,6 +42,8 @@ export interface ReponseActivation {
   used: Record<string, number>;
   /** V3.1-166 : le budget du tour est dépassé ; un avertissement, jamais un blocage (ADR 0029). */
   overBudget?: boolean;
+  /** V4-147 : ce que l'activation a fait bouger ; la table l'annonce, rien ne bouge d'office. */
+  annonces?: AnnonceDeDeplacement[];
 }
 
 /** V4-108 : l'événement de la fenêtre qui dit qu'un effet vient d'être posé ; le plan relit alors ses zones (`useZonesDurables`). */

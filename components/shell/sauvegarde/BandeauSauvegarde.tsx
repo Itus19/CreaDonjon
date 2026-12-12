@@ -7,6 +7,8 @@ import { useSauvegardes } from "@/components/shell/SauvegardesProvider";
 import { DECOMPTE_VALIDATION_S } from "@/lib/ui/combatJoueur";
 import { issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde } from "@/lib/ui/sauvegardes";
 import { repondreSauvegarde, type ReponseSauvegarde } from "@/lib/ui/sauvegardesApi";
+import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import SaisieVraiDe from "./SaisieVraiDe";
 
 type Phase = "choix" | "saisie" | "envoi" | "verdict";
@@ -29,15 +31,32 @@ export default function BandeauSauvegarde({ campaignId, worldSlug }: { campaignI
   const horsMj = !pathname.startsWith(`/m/${worldSlug}/mj`);
   const [retenue, setRetenue] = useState<{ demande: DemandeSauvegarde; issue: IssueSauvegarde; changes: string[]; enAttenteReactions: boolean } | null>(null);
 
+  // V4-147 : ce que la réponse a fait bouger s'annonce à la table ; la fenêtre vit ici, car la réponse se démonte une fois répondue.
+  const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null } | null>(null);
+
   const courante = aRepondre[0];
   if (!campaignId || !horsMj) return null;
+  const fenetre = annonces && (
+    <FenetreDeplacement annonces={annonces.liste} campaignId={campaignId} combatId={annonces.combatId} onFermer={() => setAnnonces(null)} />
+  );
   // Le verdict reste affiché même si le signal temps réel a déjà retiré la demande.
-  if (retenue) return <div hidden={masque}><CadreVerdict retenue={retenue} onFini={() => setRetenue(null)} /></div>;
-  if (!courante) return null;
+  if (retenue) return <><div hidden={masque}><CadreVerdict retenue={retenue} onFini={() => setRetenue(null)} /></div>{fenetre}</>;
+  if (!courante) return fenetre || null;
   return (
-    <div hidden={masque}>
-      <Reponse key={courante.id} campaignId={campaignId} demande={courante} onRepondue={(issue, changes, enAttenteReactions) => setRetenue({ demande: courante, issue, changes, enAttenteReactions })} />
-    </div>
+    <>
+      <div hidden={masque}>
+        <Reponse
+          key={courante.id}
+          campaignId={campaignId}
+          demande={courante}
+          onRepondue={(issue, changes, enAttenteReactions, liste) => {
+            setRetenue({ demande: courante, issue, changes, enAttenteReactions });
+            if (liste && liste.length > 0) setAnnonces({ liste, combatId: courante.combat_id });
+          }}
+        />
+      </div>
+      {fenetre}
+    </>
   );
 }
 
@@ -60,7 +79,7 @@ function Reponse({
 }: {
   campaignId: string;
   demande: DemandeSauvegarde;
-  onRepondue: (issue: IssueSauvegarde, changes: string[], enAttenteReactions: boolean) => void;
+  onRepondue: (issue: IssueSauvegarde, changes: string[], enAttenteReactions: boolean, annonces?: AnnonceDeDeplacement[]) => void;
 }) {
   const t = useTranslations("sauvegardes");
   const { laisserAuMj } = useSauvegardes();
@@ -80,7 +99,7 @@ function Reponse({
       return;
     }
     const reponse: ReponseSauvegarde = res.reponse;
-    onRepondue(issueDepuisReponse(reponse, demande.dc), reponse.changes, !!reponse.rollWindowId);
+    onRepondue(issueDepuisReponse(reponse, demande.dc), reponse.changes, !!reponse.rollWindowId, reponse.annonces);
   }
 
   const occupe = phase === "envoi";

@@ -25,6 +25,8 @@ const zChoiceId = z.string().regex(/^[a-z0-9_-]+$/, "Identifiant en minuscules, 
 export const zFreeCast = z.object({
   uses: z.union([z.number().int().positive(), z.literal("proficiency"), z.literal("at_will")]),
   refresh: z.enum(["short_rest", "long_rest"]),
+  /** V4-110 (Maître des ombres) : gratuit seulement dans cette lumière, à la place du lanceur. */
+  in_lighting: z.array(z.enum(["bright", "dim", "dark"])).min(1).optional(),
 });
 export type FreeCast = z.infer<typeof zFreeCast>;
 

@@ -168,6 +168,10 @@
     "historiqueSansCampagne": "Ce monde n'a pas encore de campagne.",
     "jetSecret": "secret",
     "ciblerChoisir": "Choisir la cible",
+    "ciblerZone": "Sort de zone : coche les créatures prises. La première entraîne celles que la zone couvre sur le plan.",
+    "epargne": "Épargné",
+    "ciblesN": "{n} cibles",
+    "lancerSur": "Lancer sur {n, plural, one {# cible} other {# cibles}}",
     "ciblerAucune": "Aucun participant à viser.",
     "ciblerIndisponible": "Ce jet n'a pas de cible",
     "titreAttaque": "{nom} · Attaque",
@@ -4619,6 +4623,13 @@
     "present": "Présent",
     "tombe": "{nom} (tombé en {annee})",
     "approximation": "Frontières approchées : chaque terre prend le maître de sa ville la plus proche à cette date. Une croix marque une ville en ruine."
+  },
+  "fenetreDeplacement": {
+    "sansPlan": "Aucun jeton sur le plan : pose le tien à la main.",
+    "compris": "Compris",
+    "placerLesJetons": "Placer les jetons",
+    "choisirSurLePlan": "Choisir sur le plan",
+    "erreur": "Le déplacement n'a pas pu être appliqué."
   },
   "pret": {
     "bouton": "Se tenir prêt…",

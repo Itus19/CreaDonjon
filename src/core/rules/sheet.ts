@@ -13,6 +13,7 @@
  * directement motive par ce critere — pas une extension gratuite.
  */
 
+import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
 import { conditionVaut, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
@@ -488,6 +489,8 @@ export interface DerivedSheet {
   conditionImmunities: string[];
   /** V4-130 : la catégorie d'armure portée (la Rage finit en armure lourde). */
   armorWorn: "none" | "light" | "medium" | "heavy";
+  /** V4-110 (E12) : les capacités de monde (respirer sous l'eau, Transe…), chacune lue par un seul module (`capacitesDeMonde.ts`). */
+  worldCapabilities: WorldCapabilities;
 }
 
 export interface DamageDefenses {
@@ -1103,6 +1106,8 @@ export function characterSheet(
   const concentrationAdvantage = drapeau("concentration_advantage");
   const indomitableMight = drapeau("indomitable_might");
   const conditionImmunities = defensesDe("immune_condition.");
+  // V4-110 : les capacités de monde, des étiquettes fermées (un drapeau, ou une portée pour la vue).
+  const worldCapabilities = capacitesDesModificateurs(allModifiers);
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
@@ -1170,7 +1175,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie,
+    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
     prerequisiteFacts,
   };
 }

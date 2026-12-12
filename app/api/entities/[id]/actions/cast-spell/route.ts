@@ -3,6 +3,10 @@ import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { castSpellSchema } from "@/lib/characterActions/schemas";
 import { castSpell } from "@/src/server/services/characterActions";
+import { annonceDeTeleportation } from "@/src/server/services/teleportationTable";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { isWorldAdmin } from "@/src/server/services/permissions";
+import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import type { Locale } from "@/src/i18n/request";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -27,10 +31,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     critical: body.critical,
     actorUserId: userId,
     locale,
+    // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
+    lireLumiere: (ctx) => lumiereDuLanceurEnPlace(supabase, { campaignId: body.campaignId ?? null, ctx, locale }),
   });
 
   if ("error" in result) {
     return NextResponse.json({ error: ERROR_MESSAGES[result.error] }, { status: 400 });
+  }
+  // V4-147 (esquisse A) : un sort de téléportation s'annonce à la table ; jeton sur le plan, la pose est signée.
+  if (result.teleport && body.campaignId) {
+    const campaign = await getCampaign(supabase, body.campaignId);
+    const callerIsGm = campaign ? await isWorldAdmin(supabase, { worldId: campaign.worldId, userId }) : false;
+    const tp = result.teleport;
+    const annonce = await annonceDeTeleportation(supabase, { campaignId: body.campaignId, entityId, entityName: tp.lanceur, cause: tp.nom, porteeM: tp.range_m, decrit: tp.to === "described", compagnons: tp.companions, callerIsGm });
+    return NextResponse.json({ ...result, ...(annonce ? { annonces: [annonce] } : {}) }, { status: 200 });
   }
   return NextResponse.json(result, { status: 200 });
 }
