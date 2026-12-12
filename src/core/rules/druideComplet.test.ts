@@ -9,7 +9,9 @@ import { initiativeUtile } from "./reactionsAuxEvenements";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import { instantiateDurableEffect, expireEffects } from "./durableEffects";
 import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
-import { archidruide, porteeDuSortMineur } from "./druide";
+import { archidruide, EFFETS_QUI_TOMBENT_SI_NEUTRALISE, formeSauvageInterrompue, porteeDuSortMineur } from "./druide";
+import { clesDesTypesDeDegats } from "./npcRolls";
+import { degatsSelonLesDefenses } from "./turn";
 import { ageDuCorps, tirerLesMorts } from "./annees";
 import { figerZone, modificateursDesZones, zonesPosees } from "./zones";
 import { ABRI_PARTIEL, abriDesModificateurs } from "./abri";
@@ -231,5 +233,27 @@ describe("Sanctuaire de dame Nature (Cercle de la Terre 14)", () => {
   it("sans terrain choisi, seul l'abri reste", () => {
     const fige = figerZone(effet.zone!, {}, undefined, (t) => resolveChoiceTarget(t, {}));
     expect(fige.modifiers).toEqual([{ target: "cover", op: "max", value: 2 }]);
+  });
+});
+
+describe("Les deux dernières limites (troisième « Compléter d'abord »)", () => {
+  it("le Sanctuaire tombe comme la Forme sauvage quand le druide est Neutralisé", () => {
+    expect(EFFETS_QUI_TOMBENT_SI_NEUTRALISE.map((e) => [e.ruleKey, e.effectId])).toEqual([
+      ["druid-wild-shape", "wild-shape-form"],
+      ["land-natures-sanctuary", "natures-sanctuary"],
+    ]);
+    expect(bloc("land-natures-sanctuary").durable_effects[0]!.id).toBe("natures-sanctuary");
+    expect(formeSauvageInterrompue({ conditions: ["stunned"] })).toBe(true);
+  });
+
+  it("en solo, les dégâts d'un PNJ suivent les défenses du personnage : un seul type joue la règle", () => {
+    const defenses = { resist: ["fire"], vulnerable: [], immune: ["poison"] };
+    expect(clesDesTypesDeDegats("de feu")).toEqual(["fire"]);
+    expect(clesDesTypesDeDegats("tranchants et de feu")).toEqual(["slashing", "fire"]);
+    expect(clesDesTypesDeDegats("")).toEqual([]);
+    expect(degatsSelonLesDefenses(9, ["fire"], defenses)).toEqual({ amount: 4, reason: "resist" });
+    expect(degatsSelonLesDefenses(9, ["poison"], defenses)).toEqual({ amount: 0, reason: "immune" });
+    expect(degatsSelonLesDefenses(9, ["slashing", "fire"], defenses)).toEqual({ amount: 9, reason: null });
+    expect(degatsSelonLesDefenses(9, [], defenses)).toEqual({ amount: 9, reason: null });
   });
 });

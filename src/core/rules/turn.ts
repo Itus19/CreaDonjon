@@ -86,6 +86,24 @@ export function adjustDamage(
   return { amount, reason: null };
 }
 
+/**
+ * V4-167 — des dégâts d'un seul total, peut-être de plusieurs types, contre les
+ * défenses d'une cible. Un seul type : la règle (`adjustDamage`). Plusieurs :
+ * le total n'est pas réparti par type, rien ne change (le MJ tranche) — sauf
+ * une immunité à tous les types, qui ne laisse rien.
+ */
+export function degatsSelonLesDefenses(
+  amount: number,
+  types: readonly string[],
+  defenses: TurnActor["defenses"] | undefined,
+): { amount: number; reason: "resist" | "vulnerable" | "immune" | null } {
+  const uniques = [...new Set(types.map((t) => t.toLowerCase()))];
+  if (!defenses || uniques.length === 0) return { amount, reason: null };
+  if (uniques.length === 1) return adjustDamage(amount, uniques[0], defenses);
+  if (uniques.every((t) => defenses.immune.includes(t))) return { amount: 0, reason: "immune" };
+  return { amount, reason: null };
+}
+
 /** Les treize types de dégâts, et leurs noms du SRD français. */
 const TYPES_DE_DEGATS: Record<string, string> = {
   acid: "acid", acide: "acid",

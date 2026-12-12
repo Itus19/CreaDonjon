@@ -289,6 +289,22 @@ export const DAMAGE_TYPE_LABELS_FR: Record<string, string> = {
 };
 
 /**
+ * V4-167 — les clés des types de dégâts d'un libellé du journal (« tranchants
+ * et de feu », le texte que garde une pause du tour des PNJ). Un mot inconnu
+ * est laissé de côté ; une clé déjà anglaise passe telle quelle.
+ */
+export function clesDesTypesDeDegats(libelles: string | null | undefined): string[] {
+  if (!libelles) return [];
+  const inverse = new Map(Object.entries(DAMAGE_TYPE_LABELS_FR).map(([cle, libelle]) => [libelle.toLowerCase(), cle]));
+  const cles = libelles
+    .split(/ et |, /)
+    .map((mot) => mot.trim().toLowerCase())
+    .map((mot) => inverse.get(mot) ?? (mot in DAMAGE_TYPE_LABELS_FR ? mot : null))
+    .filter((cle): cle is string => cle !== null);
+  return [...new Set(cles)];
+}
+
+/**
  * ADR 0121, point 5 — La tactique fixe du tour d'un PNJ : frapper un ennemi
  * qu'il peut atteindre, la personne qui joue d'abord (c'est l'histoire qu'on
  * raconte), avec l'attaque qui fait le plus de dégâts en moyenne. Au contact

@@ -150,6 +150,14 @@ export function formeSauvageInterrompue(p: { conditions: readonly string[]; mort
 }
 
 /** La clé de choix des formes connues du druide (réponses : des clés de fiches de bête). */
+/** V4-167 — les effets du druide qui tombent quand il est Neutralisé (ou sous un état qui l'implique), à 0 PV ou mort : la Forme sauvage, le Sanctuaire de dame Nature. */
+export const SANCTUAIRE = "land-natures-sanctuary";
+export const EFFET_SANCTUAIRE = "natures-sanctuary";
+export const EFFETS_QUI_TOMBENT_SI_NEUTRALISE: readonly { ruleKey: string; effectId: string; fin: string }[] = [
+  { ruleKey: FORME_SAUVAGE, effectId: EFFET_FORME_SAUVAGE, fin: "reprend sa forme : la Forme sauvage prend fin" },
+  { ruleKey: SANCTUAIRE, effectId: EFFET_SANCTUAIRE, fin: "ne tient plus son Sanctuaire de dame Nature : les végétaux spectraux disparaissent" },
+];
+
 export const CHOIX_FORMES_CONNUES = "druid-wild-shape.known-forms";
 
 /**
