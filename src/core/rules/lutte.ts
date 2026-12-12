@@ -1,7 +1,7 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { premiereTournure } from "./actionsCommunes";
 import type { ButDeCombat } from "./combatMinds";
-import { profilDEtats, nePeutRienFaire } from "./etats";
+import { profilDEtats, nePeutRienFaire, type DefinitionsDEtats } from "./etats";
 import { TAILLES, type Taille } from "./tailles";
 
 /**
@@ -128,9 +128,9 @@ export function vitesseEnTrainant(vitesse: number, tailleSoi: Taille, tailleTrai
  * Neutralisé, ou la prise n'est plus à son contact (poussée, téléportée).
  * `auContact` : `null` quand on ne sait pas (sans plan, entre deux PNJ).
  */
-export function empoignadeRompue(p: { sourcePv: number; sourceEtats: readonly string[]; auContact: boolean | null }): boolean {
+export function empoignadeRompue(p: { sourcePv: number; sourceEtats: readonly string[]; auContact: boolean | null; definitions?: DefinitionsDEtats }): boolean {
   if (p.sourcePv <= 0) return true;
-  if (nePeutRienFaire(profilDEtats({ conditions: p.sourceEtats.map((key) => ({ key, sourceId: null })) }))) return true;
+  if (nePeutRienFaire(profilDEtats({ conditions: p.sourceEtats.map((key) => ({ key, sourceId: null })), ...(p.definitions ? { definitions: p.definitions } : {}) }))) return true;
   return p.auContact === false;
 }
 

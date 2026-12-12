@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { marquerReglesEcrites } from "@/src/server/repos/epoqueDesRegles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 
@@ -91,6 +92,7 @@ export async function insertCampaign(
 export async function updateCampaignRuleset(supabase: TypedClient, params: { campaignId: string; rulesetId: string }): Promise<void> {
   const { error } = await supabase.from("campaigns").update({ ruleset_id: params.rulesetId }).eq("id", params.campaignId);
   if (error) throw new Error(error.message);
+  marquerReglesEcrites();
 }
 
 /** Renommage depuis l'ecran de choix de monde (V2-M1, retour utilisateur : distinguer plusieurs copies d'un meme monde) — ne touche ni au nom du monde ni a son slug, seul `campaigns.name` change. */

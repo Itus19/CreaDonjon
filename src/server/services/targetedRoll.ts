@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
@@ -30,7 +31,7 @@ import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type Atta
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
-import { critiqueSelonEtats, estAuContact, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
@@ -121,9 +122,6 @@ import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques
 
 type TypedClient = SupabaseClient<Database>;
 
-/** V4-105 (D10) : les états du SRD dont l'effet dépend de leur source. */
-const ETATS_LIES_A_LA_SOURCE = new Set(["charmed", "frightened", "grappled"]);
-const nomDEtat = (key: string) => SRD_CONDITION_EFFECTS[key]?.label.fr ?? key;
 
 /**
  * V3.1-105 (ADR 0042) — le cœur commun de résolution.
@@ -469,7 +467,8 @@ export async function applyResolvedEffects(
   // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit ; celle d'un PNJ (sa ligne, V4-65), le MJ seul.
   for (const c of applied.changes) {
     if (c.kind !== "condition" || !c.added) continue;
-    if (!rompLaConcentration(profilDEtats({ conditions: [{ key: c.key, sourceId: null }] }))) continue;
+    const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+    if (!rompLaConcentration(profilDEtats({ conditions: [{ key: c.key, sourceId: null }], definitions }))) continue;
     const ligne = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who) : undefined;
     const entite = ligne ? ligne.entity_id : c.who;
     // Un PNJ ou un monstre (V4-65 : sa concentration vit sur sa ligne) : le MJ l'écrit, jamais une joueuse (ADR 0041).
@@ -477,14 +476,14 @@ export async function applyResolvedEffects(
       const sur = concentrationDeLaLigne(ligne);
       if (!sur || params.signedWrites) continue;
       await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { concentration: null }, actorUserId: params.callerId, note: "Concentration rompue" });
-      hintsRompues.push(`${ligne.label} perd sa concentration sur ${sur} (${nomDEtat(c.key)}).`);
+      hintsRompues.push(`${ligne.label} perd sa concentration sur ${sur} (${nomDEtat(c.key, definitions)}).`);
       continue;
     }
     if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
     if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) continue;
     try {
       const rompue = await breakConcentration(supabase, { entityId: entite, campaignId: params.campaignId, actorUserId: params.callerId });
-      if (rompue.broken) hintsRompues.push(`${names[c.who] ?? entite} perd sa concentration (${nomDEtat(c.key)}).`);
+      if (rompue.broken) hintsRompues.push(`${names[c.who] ?? entite} perd sa concentration (${nomDEtat(c.key, definitions)}).`);
     } catch (err) {
       console.error("Concentration non rompue après un état", entite, err);
     }
@@ -1032,7 +1031,9 @@ export async function resolveTargetedRoll(
     // V3.1-199, V4-105 (D10) : les liens à la source de l'assaillant (Charmé, Effrayé, Empoigné) demandent la source de
     // l'état ; lue seulement s'il en porte un (aucune lecture de plus sinon), et pour le MJ (les effets d'un monstre lui sont réservés).
     const cles = [targetKey, ...(target.entity_id ? [target.entity_id] : [])];
-    const lies = etats(attaquant).filter((c) => ETATS_LIES_A_LA_SOURCE.has(c));
+    // V4-124 : les états du ruleset (leur fiche) ; lié à sa source (D10) : la fiche porte un lien (Charmé, Effrayé, Empoigné, ou un état maison).
+    const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+    const lies = etats(attaquant).filter((c) => definitions[cleDansLesDefinitions(c, definitions)]?.source_link !== undefined);
     const effetsAttaquant =
       attaquant && !joueur && lies.length > 0
         ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
@@ -1050,9 +1051,9 @@ export async function resolveTargetedRoll(
     const immunites = await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: params.locale, participants: tousParticipants, pcEntityIds, lignes: [attaquant, target], ...(ctx ? { loaded: [ctx] } : {}) });
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
-      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [] }),
+      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [], definitions }),
       // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], definitions, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
@@ -1071,13 +1072,14 @@ export async function resolveTargetedRoll(
     const alliesDeLAssaillant = attaquant ? tousParticipants.filter((p) => p.id !== attaquant.id && p.id !== target.id && p.is_ally === attaquant.is_ally && (p.hp_current ?? 1) > 0) : [];
     const faitsDuJet: FaitsDuJet = {
       situations: [
-        ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) }))) ? (["ally_adjacent_to_target"] as const) : []),
+        ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
         ...(enPleinSoleil(combat.lighting) ? (["in_sunlight"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),
+      definitions,
     };
     // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
     const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;
@@ -1857,7 +1859,7 @@ export async function resolveTargetedRoll(
         let issueImposee: "fail" | "disadvantage" | null = (await issuesImposeesParLeLanceur([target])).get(target.id) ?? null;
         // V4-105 (D9) : les états de la cible changent sa sauvegarde (Paralysé, Étourdi : Force et Dextérité ratées d'office ;
         // Entravé : désavantage en Dextérité). L'échec l'emporte ; un avantage et un désavantage s'annulent.
-        const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })) }), ability as Ability) : null;
+        const parSesEtats = ability in ABILITY_LABELS ? sauvegardeSelonEtats(profilDEtats({ conditions: (Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : []).map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, params.campaignId) }), ability as Ability) : null;
         if (parSesEtats === "fail") issueImposee = "fail";
         else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
         // V4-134 — Sort intensifié : la cible a le désavantage à sa sauvegarde.

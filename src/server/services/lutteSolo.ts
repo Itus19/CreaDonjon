@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
@@ -135,11 +136,13 @@ export async function jouerLutteSolo(
   const neuf = !suiteDuTour(lu.budget, lu.stamp);
   const sansCout = (fait: string): LutteJouee => ({ geste: { budget: lu.budget, over: false, neuf, lu }, fait });
   const { ctx } = params;
-  const profilPj = etatsDeLaLigne(pj);
+  // V4-124 : les états du ruleset de la partie (leur fiche).
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const profilPj = etatsDeLaLigne(pj, undefined, definitions);
   /** Payer le geste ; un état qui l'interdit : rien ne se paie, le journal le dit (`turnLoop`). */
   const payer = async (kind: "attack" | "action"): Promise<{ budget: TurnBudget; over: boolean; interdit?: string }> => {
     const interdit = interditParEtats(profilPj, kind, lu.budget);
-    if (interdit) return { budget: lu.budget, over: true, interdit: nomDeLInterdit(interdit) };
+    if (interdit) return { budget: lu.budget, over: true, interdit: nomDeLInterdit(interdit, definitions) };
     const r = depenserGeste(lu.budget, { kind }, ctx.sheet.attacksPerAction);
     await updateCombatParticipant(supabase, pj.id, { turnUsage: { ...lu.usage, budget: r.budget } as unknown as Json });
     return r;
@@ -152,7 +155,7 @@ export async function jouerLutteSolo(
     case "stand": {
       const vitesse = feetToPlanMetres(ctx.sheet.speed.value);
       const immobile = interditParEtats(profilPj, "movement", lu.budget);
-      if (immobile) return sansCout(`${qui} ne peut pas se relever : sa Vitesse est de 0 (${nomDeLInterdit(immobile)}).`);
+      if (immobile) return sansCout(`${qui} ne peut pas se relever : sa Vitesse est de 0 (${nomDeLInterdit(immobile, definitions)}).`);
       const cout = coutPourSeRelever(vitesse);
       const reste = vitesse + (lu.budget.extraMovement ?? 0) - (lu.budget.moved ?? 0);
       if (reste + 1e-6 < cout) return sansCout(`${qui} n'a plus assez de mouvement pour se relever ce tour-ci (il faut la moitié de sa Vitesse).`);
@@ -256,7 +259,7 @@ async function jouerEmpoignadeOuPoussee(
 
   const dd = ddDeLutte({ forMod: ctx.sheet.abilities.str.mod, maitrise: ctx.sheet.proficiencyBonus });
   const etatsCible = etatsDe(cible);
-  const profilCible = profilDEtats({ conditions: etatsCible.map((key) => ({ key: cleDEtat(key), sourceId: null })) });
+  const profilCible = profilDEtats({ conditions: etatsCible.map((key) => ({ key: cleDEtat(key), sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsCible);
   const bonus = (a: Ability) => (fiche ? modificateurJetPnj(fiche, { kind: "save", key: a, label: a }) : 0);
   const choix = meilleurJet((["str", "dex"] as const).map((a) => ({ cle: a, bonus: bonus(a), issue: issues[a] ?? null })));

@@ -12,13 +12,14 @@ import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBo
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { attackVerdict } from "@/src/core/rules/targeting";
-import { cleDEtat, combinerTous, critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
+import { cleDansLesDefinitions, combinerTous, critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import type { Locale } from "@/src/i18n/request";
@@ -217,7 +218,9 @@ async function etatsPourLAttaque(
   const lignes = await listCombatParticipants(supabase, ligneCible.combat_id);
   const lignePj = lignes.find((p) => p.entity_id === params.entityId);
   const cles = (row: { conditions: unknown } | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
-  const liees = cles(lignePj).map(cleDEtat).some((c) => c === "charmed" || c === "frightened" || c === "grappled");
+  // V4-124 : les états du ruleset (leur fiche) ; un état lié à sa source est celui dont la fiche porte un lien (D10).
+  const definitions = await definitionsDEtatsDuRuleset(supabase, params.ctx.rulesetId);
+  const liees = cles(lignePj).some((c) => definitions[cleDansLesDefinitions(c, definitions)]?.source_link !== undefined);
   const effets =
     liees && lignePj && params.ctx.campaignId
       ? await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [params.entityId], participantIds: [lignePj.id] })
@@ -227,8 +230,8 @@ async function etatsPourLAttaque(
   const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
     // V4-146 : un état dont sa fiche l'immunise (sa propre Aura de dévotion) ne compte pas.
-    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets), immunites: params.ctx.sheet.conditionImmunities }),
-    cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
+    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets), immunites: params.ctx.sheet.conditionImmunities, definitions }),
+    cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })), definitions }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
@@ -239,9 +242,10 @@ async function etatsPourLAttaque(
   const posDe = (row: CombatParticipantRow) => (row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
   const allies = lignes.filter((p) => p.id !== lignePj.id && p.id !== ligneCible.id && p.is_ally === lignePj.is_ally && (p.hp_current ?? 1) > 0);
   const enSituation = jetEnSituation(params.ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], {
-    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) }))) ? ["ally_adjacent_to_target"] : [],
+    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? ["ally_adjacent_to_target"] : [],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
+    definitions,
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };

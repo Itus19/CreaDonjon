@@ -10,6 +10,11 @@ import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
  * d'un PNJ, et que les places gagnées s'écrivent.
  */
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 // V4-70 : le début du tour du personnage a ses propres lectures, hors de ce que ces tests simulent.
 vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));

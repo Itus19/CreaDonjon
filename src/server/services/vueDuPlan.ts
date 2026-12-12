@@ -210,7 +210,7 @@ async function deplacerEnCombatAuToucher(
   if (!visee) return { ok: false, reason: "no_place" };
   const fiche = await resolveCharacterActionContext(supabase, ctx.pcId, params.campaignId, "fr");
   const vitesse = fiche ? feetToPlanMetres(fiche.sheet.speed.value) : 9;
-  const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, taille: fiche?.sheet.size.value, pcId: ctx.pcId });
+  const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, taille: fiche?.sheet.size.value, pcId: ctx.pcId, campaignId: params.campaignId });
   if (!pas) return { ok: false, reason: "no_place" };
   if (pas.metres === 0) return pas.reste <= 0 ? { ok: false, reason: "no_movement" } : { ok: false, reason: "no_place" };
   // V4-68 : ceux qu'il traîne ont bougé avec lui.

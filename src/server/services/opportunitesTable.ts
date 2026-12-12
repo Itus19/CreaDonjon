@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -101,10 +102,11 @@ export async function proposerOpportunitesALaTable(
   const allie = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pjs.has(p.entity_id));
   const stamp = turnStamp(combat.round, combat.turn_index);
   const offres: { ligne: CombatParticipantRow; usage: TurnUsage }[] = [];
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   for (const p of lignes) {
     if (p.id === partant.id || estObjetDeSort(p) || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
     // V4-130 : stupéfiée par un Coup brutal, pas d'attaque d'opportunité.
-    if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p)) !== null || opportuniteInterdite(conditionsDe(p))) continue;
+    if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p), [], definitions) !== null || opportuniteInterdite(conditionsDe(p))) continue;
     const usage = usageDe(p);
     if (!reactionLibreCeRound(usage, combat.round)) continue;
     const ou = { x: Number(p.pos_x), y: Number(p.pos_y) };

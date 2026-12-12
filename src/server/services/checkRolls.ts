@@ -1,6 +1,7 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -339,10 +340,10 @@ async function recordAndBuildOutcome(
  * seulement s'il porte Charmé, Effrayé ou Empoigné en combat.
  */
 async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionContext, qui: { callerIsGm: boolean; locale: Locale }): Promise<ProfilDEtats> {
-  const state = await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId);
+  const [state, definitions] = await Promise.all([getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId), definitionsDEtatsDuRuleset(supabase, ctx.rulesetId)]);
   // Un état à source posé à la main (« par qui ? ») vit sur la ligne de combat : seulement alors, on la relit pour connaître la source.
   let surLaLigne: { payload: unknown }[] = [];
-  if (ctx.campaignId && state.conditions.some(demandeUneSource)) {
+  if (ctx.campaignId && state.conditions.some((c) => demandeUneSource(c, definitions))) {
     const enCours = (await listCombatsForCampaign(supabase, ctx.campaignId)).find((c) => c.status === "running");
     const ligne = enCours ? (await listCombatParticipants(supabase, enCours.id)).find((l) => l.entity_id === ctx.entityId) : undefined;
     if (ligne) surLaLigne = await listFeatureEffectsForBearers(supabase, { campaignId: ctx.campaignId, entityIds: [], participantIds: [ligne.id] });
@@ -351,7 +352,7 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
   // combat, les auras des PJ posés près de lui (Aura de courage d'un allié), lues comme l'Aura de protection.
   const recues = ctx.campaignId && state.conditions.length > 0 ? await receivedAurasFor(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, locale: qui.locale, callerIsGm: qui.callerIsGm, self: ctx }) : [];
   const immunites = [...ctx.sheet.conditionImmunities, ...immunitesDEtat(recues.flatMap((e) => e.modifiers))];
-  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites });
+  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites, definitions });
 }
 
 /** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */

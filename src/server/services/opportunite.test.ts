@@ -61,6 +61,11 @@ const effets: unknown[] = [];
 const patchs: { participantId: string; patch: unknown }[] = [];
 let scene: Record<string, unknown> = {};
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c", status: "running", round: 2, turn_index: 0 }),
