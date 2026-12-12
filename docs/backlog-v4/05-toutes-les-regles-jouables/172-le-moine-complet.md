@@ -37,10 +37,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **À faire.** En solo, la phrase choisit (« je donne un déluge de coups au garde », « je le renverse », « je dévie le coup ») ; à la table, **esquisses d'abord** pour chaque geste nouveau, et le choix de l'auteur.
 
 **Critères d'acceptation**
-- [ ] Le relevé régénéré donne le moine à 26 / 26, ou nomme chaque morceau sorti en ticket.
-- [ ] Un moine de la Paume de niveau 20 joue un combat solo complet : frappes à mains nues au dé d'Arts martiaux et à la Dextérité, Déluge de coups et Technique de la Paume, Frappe étourdissante, Déviation d'assaut, Métabolisme surnaturel à l'Initiative, Défense supérieure, Paume vibratoire.
-- [ ] À la table, la frappe à mains nues se propose, et le moine joue Déluge de coups et Frappe étourdissante selon l'esquisse choisie.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé régénéré donne le moine à 26 / 26, ou nomme chaque morceau sorti en ticket.
+- [x] Un moine de la Paume de niveau 20 joue un combat solo complet : frappes à mains nues au dé d'Arts martiaux et à la Dextérité, Déluge de coups et Technique de la Paume, Frappe étourdissante, Déviation d'assaut, Métabolisme surnaturel à l'Initiative, Défense supérieure, Paume vibratoire.
+- [x] À la table, la frappe à mains nues se propose, et le moine joue Déluge de coups et Frappe étourdissante selon l'esquisse choisie.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-66 (Esquiver, se Désengager, Foncer), V4-68 (Lutte et Bousculade), V4-109 (réactions et recharge à l'Initiative), V4-110 (chute et capacités de monde), V4-113 (pousser).
 
@@ -51,6 +51,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Solo, par la phrase** (`moineSolo.ts`) : « déluge de coups », « un second coup » (action Bonus), « je l'étourdis », « je le renverse / repousse / le fais hésiter » (sur une frappe du Déluge), « paume vibratoire » ; Patience défensive, Porté par le vent (avec ou sans Credo), Plénitude physique, « je fais éclater les vibrations ». Le Déluge s'ouvre par la fiche (action Bonus, 1 point) puis se compte dans `turn_usage.once`.
 - **Déviation d'assaut / Parade énergétique** : la fenêtre des dégâts (solo et table) porte le type (`PendingRoll.damageType`) ; ramenés à 0, le renvoi joue d'office sur l'assaillant (1 point, JS de Dextérité, même type).
 - **Métabolisme surnaturel, Credo parachevé** : à l'Initiative (V4-109). **Défense supérieure** : tombe sous Neutralisé comme la Forme sauvage. **Autosubsistance** : les déclencheurs de fin de tour du personnage jouent en solo et à la table (seulement s'il porte un état).
+- **À la table** (esquisses 1A, 2A, 3A choisies par l'auteur le 12 décembre) : rangée « Mains nues » dans l'outil Initiative et carte « Mains nues » sur la fiche ; pastilles « Action Bonus » et « Déluge de coups » au jet (`monkStrike`, payées par `MoineALaTable` injecté depuis les routes, compteur `moine:deluge`) ; techniques cochées aux dégâts (`monkTechniques`, la Paume seulement sur une frappe du Déluge) ; rangée « Paume vibratoire · cible » chez le moine, Achever ▸ (son attaque) ou Laisser (route `actions/quivering-palm`).
 
 ## Limites
 
@@ -59,3 +60,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Foulée preste ne vérifie pas qu'une autre action Bonus vient d'être prise ; Chute ralentie ne dépense pas la Réaction.
 - Le renvoi de Déviation ne vérifie ni la portée (1,50 m ou 18 m) ni l'Abri total ; il vise toujours l'assaillant. Le type des dégâts manque à la reprise d'une fenêtre ouverte par un Bouclier (le filtre propose alors la Déviation).
 - L'éditeur de règles ne relit pas encore `damage_types` d'une réaction existante.
+- À la table, la rangée « Mains nues » ne s'offre qu'au moine : la frappe à mains nues d'une autre créature (1 + Force) reste un jet à la main.

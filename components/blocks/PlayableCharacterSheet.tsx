@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
+import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
 import { FONT_OF_MAGIC, SORCERY_POINTS } from "@/src/core/rules/ensorceleur";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
@@ -283,6 +284,7 @@ export default function PlayableCharacterSheet({
   const tApres = useTranslations("fiche.activation.apresSort");
   const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
+  const pastillesDuMoine = usePastillesDuMoine(character.classes);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
@@ -290,6 +292,7 @@ export default function PlayableCharacterSheet({
     apresSort: reloadRemote,
     barbare: pastillesDuBarbare,
     ensorceleur: pastillesDeLEnsorceleur,
+    moine: pastillesDuMoine,
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,
@@ -856,6 +859,8 @@ export default function PlayableCharacterSheet({
                 onAttack={(_item, arme) => jets.attaquerArme(arme, advantage)}
                 onDamage={(_item, versatile, arme) => jets.degatsArme(arme, versatile)}
                 onExtraAttack={(_item, arme) => jets.attaquerArme(arme, advantage, { enPlus: true })}
+                mainsNues={pastillesDuMoine.mainsNues && sheet.martialArtsDie !== undefined ? { de: sheet.martialArtsDie, renforcee: sheet.empoweredStrikes === true } : null}
+                onUnarmed={(arme, quoi) => (quoi === "attaque" ? jets.attaquerArme(arme, advantage) : jets.degatsArme(arme, false))}
                 spellcasting={spellcasting}
                 preparedSpells={preparedSpells}
                 spellSlots={sheet.spellcasting?.slots ?? {}}

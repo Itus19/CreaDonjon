@@ -36,8 +36,10 @@ export function useJetsDeLaFiche(params: {
   barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
   /** V4-134 (esquisses 1A et 2A) : la Métamagie au lancer d'un sort ciblé, et la relance de Sort ciblé après un raté. */
   ensorceleur?: { pour: (genre: GenreJetCible) => PastilleDeJet[] };
+  /** V4-172 (esquisses 1A et 2A) : la frappe du moine au jet à mains nues, ses techniques aux dégâts qui suivent la touche. */
+  moine?: { frappe: PastilleDeJet[]; techniques: PastilleDeJet[] };
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, moine } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -72,7 +74,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -87,7 +89,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -156,6 +158,13 @@ export function useJetsDeLaFiche(params: {
     const action = { kind: "weapon" as const, itemId: arme.itemId, ...(enPlus ? { extra: "light" as const } : {}) };
     // V4-130 : la Témérité et le Coup brutal au jet ciblé ; pas sur l'attaque en plus d'une arme Légère.
     const pastillesDArme = barbare && !enPlus && barbare.attaque.length > 0 ? { pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal } : {};
+    // V4-172 : à mains nues, la frappe d'action Bonus ou du Déluge se coche au jet ; les techniques suivent la touche.
+    const pastillesMoine = moine && !enPlus
+      ? {
+          ...(arme.itemId === "unarmed" && moine.frappe.length > 0 ? { pastilles: [...(barbare?.attaque ?? []), ...moine.frappe] } : {}),
+          ...(moine.techniques.length > 0 ? { pastillesDuMoine: moine.techniques } : {}),
+        }
+      : {};
     void ouvrir(
       () => attaqueArmeSimple(arme, advantage, enPlus),
       (combat, campagne) =>
@@ -169,6 +178,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...pastillesDArme,
+          ...pastillesMoine,
         }),
       (combat, campagne) =>
         cibleeJoueur(combat, campagne, arme.nom, {
@@ -181,6 +191,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...pastillesDArme,
+          ...pastillesMoine,
         })
     );
   }

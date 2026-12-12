@@ -12,6 +12,7 @@ import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
 import { itemLabel, itemRef } from "./inventoryItem";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
+import { frappeDuMoine } from "@/src/core/rules/moine";
 import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
@@ -252,6 +253,8 @@ export default function ActionsTab({
   onAttack,
   onDamage,
   onExtraAttack,
+  mainsNues = null,
+  onUnarmed,
   spellcasting,
   preparedSpells,
   spellSlots,
@@ -291,6 +294,9 @@ export default function ActionsTab({
   onDamage: (item: InventoryItem, versatile: boolean, arme: ArmeFiche) => void;
   /** Propriété Légère : l'attaque en plus (action Bonus) avec une arme Légère, quand deux sont en main. Absent : pas de bouton. */
   onExtraAttack?: (item: InventoryItem, arme: ArmeFiche) => void;
+  /** V4-172 (esquisse 1A) : le dé d'Arts martiaux du moine ; présent, une carte « Mains nues » précède les armes. */
+  mainsNues?: { de: number; renforcee: boolean } | null;
+  onUnarmed?: (arme: ArmeFiche, quoi: "attaque" | "degats") => void;
   spellcasting: SpellcastingBlockData | undefined;
   preparedSpells: PreparedSpellView[];
   spellSlots: Record<string, number>;
@@ -315,6 +321,7 @@ export default function ActionsTab({
   /** V3.1-131 : ressources calculées, capacités jouables et effets du personnage. `null` tant que la fiche calculée n'est pas arrivée. */
   activations?: ActivationsPanelProps | null;
 }) {
+  const tMoine = useTranslations("initiative");
   const cantripSpells = preparedSpells.filter((s) => s.level === 0);
   const leveledSpells = preparedSpells.filter((s) => s.level > 0);
   const preparedSpellKeys = preparedSpells.map((s) => (s.ref.kind === "rule" ? s.ref.key : null)).filter((k): k is string => k !== null);
@@ -364,6 +371,20 @@ export default function ActionsTab({
       {activations && <ActivationsPanel {...activations} />}
 
       <Egaliseur groupes={groupes} onGeste={geste} desactive={busy} emplacementsDesactives={emplacementsDesactives} />
+
+      {mainsNues && onUnarmed && (() => {
+        // V4-172 : la frappe à mains nues du moine, une arme sans objet (ADR 0167) ; la frappe d'action Bonus et le Déluge se cochent dans l'outil de dés.
+        const arme = armeFiche({ itemId: "unarmed", nom: tMoine("mainsNues"), weapon: frappeDuMoine(mainsNues.de, mainsNues.renforcee), strMod, dexMod, proficiencyBonus });
+        return (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-edge bg-panel p-3">
+            <span className="text-sm font-semibold text-ink">{arme.nom}</span>
+            <div className="flex flex-wrap gap-1.5">
+              <ActionButton label="Attaquer" resolvedFormula={withModifier("1d20", arme.modificateurAttaque)} detailFormula={tMoine("mainsNuesDetail")} busy={busy} primary onClick={() => onUnarmed(arme, "attaque")} />
+              <ActionButton label="Dégâts" resolvedFormula={arme.formuleDegats} detailFormula={arme.formuleDegats} busy={busy} onClick={() => onUnarmed(arme, "degats")} />
+            </div>
+          </div>
+        );
+      })()}
 
       {equippedWeapons.length === 0 && <p className="text-sm text-ink-muted">Aucune arme équipée.</p>}
       {/* L'attaque en plus de la propriété Légère se fait avec une AUTRE arme Légère : il en faut deux en main. */}
