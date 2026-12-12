@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 import InitiativeTracker from "@/components/shell/InitiativeTracker";
+import InterrupteurPlan from "./InterrupteurPlan";
 import FilMele from "./FilMele";
 import SaisieMjDistance from "./SaisieMjDistance";
 import { useVueMj } from "./VueMjDistance";
@@ -13,11 +14,12 @@ import { useVueMj } from "./VueMjDistance";
  * combat arrivent avec la page, le fil de la table est celui que le contexte du
  * jeu à distance tient déjà à jour.
  */
-export default function BatailleMjDistance(props: Omit<ComponentProps<typeof InitiativeTracker>, "rendreLeFil" | "enPause">) {
+export default function BatailleMjDistance({ planMontreAuDepart, ...props }: Omit<ComponentProps<typeof InitiativeTracker>, "rendreLeFil" | "enPause" | "barrePlan"> & { planMontreAuDepart: boolean }) {
   const vue = useVueMj();
   return (
     <InitiativeTracker
       {...props}
+      barrePlan={<InterrupteurPlan campaignId={props.campaignId} montreAuDepart={planMontreAuDepart} />}
       enPause={vue !== "bataille"}
       rendreLeFil={({ entrees, erreur, cartes }) => <FilMele estMj entrees={entrees} erreur={erreur} cartes={cartes} saisie={<SaisieMjDistance />} />}
     />

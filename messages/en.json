@@ -2887,6 +2887,9 @@
     "budgetAttaquesSur": "{restantes} / {total} attacks left",
     "budgetDepasse": "The turn budget is exceeded. The GM decides.",
     "ecran": {
+      "planLibelle": "Map",
+      "planReplier": "Collapse the map",
+      "planAfficher": "Show the map",
       "aria": "Combat screen",
       "ordreAria": "Turn order",
       "tourDe": "{nom}'s turn",
@@ -4549,6 +4552,12 @@
     }
   },
   "distance": {
+    "planMontre": {
+      "libelle": "Show the map to players",
+      "montre": "Players can see the map.",
+      "cache": "The map stays hidden from players.",
+      "erreur": "Could not change the map display."
+    },
     "nav": "Remote",
     "navMj": "Remote play",
     "aLaMain": "by hand",

@@ -67,6 +67,7 @@ export default function InitiativeTracker({
   etatsASource,
   rendreLeFil,
   enPause,
+  barrePlan,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -81,6 +82,8 @@ export default function InitiativeTracker({
   rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
   /** V4-165 : l'écran est masqué par la vue « Récit » : le fil du combat ne se relit pas. */
   enPause?: boolean;
+  /** V4-174 : une barre au-dessus du plan de l'écran de bataille (l'interrupteur « Montrer le plan », à distance). */
+  barrePlan?: ReactNode;
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
@@ -684,6 +687,7 @@ export default function InitiativeTracker({
           corrections={corrections}
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
+          {...(barrePlan ? { barrePlan } : {})}
           nombreEnAttente={nbReponses}
           enAttente={
             <div className="flex flex-col gap-3">
