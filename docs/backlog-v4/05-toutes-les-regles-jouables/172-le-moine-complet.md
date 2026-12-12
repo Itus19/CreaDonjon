@@ -43,3 +43,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-66 (Esquiver, se Désengager, Foncer), V4-68 (Lutte et Bousculade), V4-109 (réactions et recharge à l'Initiative), V4-110 (chute et capacités de monde), V4-113 (pousser).
+
+## Ce qui a été fait
+
+- **La frappe à mains nues est une arme** (ADR 0167) : `martial_arts.die` sur la fiche (sans armure ni bouclier), `frappeDuMoine` dans `armeDuPersonnage("unarmed")`, propriété `martial-arts` lue comme Finesse ; une arme de Moine prend le dé d'Arts martiaux s'il fait mieux ; Frappes renforcées (force). Attaques lestes : Lutte et Bousculade à la Dextérité (`modDeLutte`).
+- **Fiches** (`data/srd`) : les 26 aptitudes du moine et du Credo de la Paume ont un bloc jouable ; nouvelles cibles `martial_arts.die`, `empowered_strikes`, `jump.double`, `speed_halved` ; capacités de monde `fall.reduce` (Chute ralentie) et `sustenance.none` (Autosubsistance) ; brique de réaction `reduce_damage` et filtre `trigger.damage_types` (éditeur de règles compris).
+- **Solo, par la phrase** (`moineSolo.ts`) : « déluge de coups », « un second coup » (action Bonus), « je l'étourdis », « je le renverse / repousse / le fais hésiter » (sur une frappe du Déluge), « paume vibratoire » ; Patience défensive, Porté par le vent (avec ou sans Credo), Plénitude physique, « je fais éclater les vibrations ». Le Déluge s'ouvre par la fiche (action Bonus, 1 point) puis se compte dans `turn_usage.once`.
+- **Déviation d'assaut / Parade énergétique** : la fenêtre des dégâts (solo et table) porte le type (`PendingRoll.damageType`) ; ramenés à 0, le renvoi joue d'office sur l'assaillant (1 point, JS de Dextérité, même type).
+- **Métabolisme surnaturel, Credo parachevé** : à l'Initiative (V4-109). **Défense supérieure** : tombe sous Neutralisé comme la Forme sauvage. **Autosubsistance** : les déclencheurs de fin de tour du personnage jouent en solo et à la table (seulement s'il porte un état).
+
+## Limites
+
+- Hésitation (« pas d'attaque d'opportunité jusqu'à son tour ») retire la Réaction de la cible ; Titubant (Frappe étourdissante réussie) finit aux premiers dégâts subis, pas à la première attaque reçue.
+- Porté par le vent avec Credo accru : « Emporte quelqu'un » est une marque, le jeton de la créature emportée se déplace à la main à la table.
+- Foulée preste ne vérifie pas qu'une autre action Bonus vient d'être prise ; Chute ralentie ne dépense pas la Réaction.
+- Le renvoi de Déviation ne vérifie ni la portée (1,50 m ou 18 m) ni l'Abri total ; il vise toujours l'assaillant. Le type des dégâts manque à la reprise d'une fenêtre ouverte par un Bouclier (le filtre propose alors la Déviation).
+- L'éditeur de règles ne relit pas encore `damage_types` d'une réaction existante.

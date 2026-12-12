@@ -452,7 +452,7 @@ describe("réactions à un jet (V3.1-161)", () => {
   });
 
   it("ne propose que les opérations et les moments qui ont un sens sur le jet visé", () => {
-    expect(operationsPermises("damage").sort()).toEqual(["add_damage", "add_die", "damage_multiplier", "reroll_weapon_dice"]);
+    expect(operationsPermises("damage").sort()).toEqual(["add_damage", "add_die", "damage_multiplier", "reduce_damage", "reroll_weapon_dice"]);
     expect(operationsPermises("save")).not.toContain("ac_bonus");
     expect(operationsPermises("attack")).toContain("ac_bonus");
     expect(momentsPermis("damage")).toEqual(["rolled"]);
