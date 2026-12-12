@@ -138,7 +138,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-138](backlog-v4/05-toutes-les-regles-jouables/138-le-familier-qui-attaque-et-la-page-des-noms.md) | ☐ | Opus | sans | Le Pacte de la chaîne et du grimoire au combat : le familier qui attaque, Présent des sauveurs, Perception transférée | V4-136, V4-122 |
 | [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
 | [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☑ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
-| [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
+| [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) — absorbé par V4-173 | V4-107 |
 | [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
 | [V4-146](backlog-v4/05-toutes-les-regles-jouables/146-le-paladin-complet.md) | ☑ | Opus | sans | Le paladin complet, niveaux 1 à 20, Serment de dévotion compris | V4-131, V4-133 |
 | [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☐ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
@@ -166,6 +166,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☐ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |
 | [V4-169](backlog-v4/05-toutes-les-regles-jouables/169-combler-les-limites-des-jets-a-la-table.md) | ☐ | Opus | sans | Combler les limites laissées par les jets à la table (V4-152, V4-159, V4-160, V4-162) | V4-152, V4-162 |
+| [V4-173](backlog-v4/05-toutes-les-regles-jouables/173-le-rodeur-complet.md) | ☐ | Opus | sans | Le rôdeur complet, niveaux 1 à 20, Chasseur compris (absorbe V4-141) | V4-107, V4-109, V4-133 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

@@ -1,5 +1,7 @@
 # ☐ V4-141 — Le test actif qui vise une créature : chercher, pister · `M` · sans modèle IA · Modèle conseillé : Opus
 
+> **Absorbé par [V4-173](173-le-rodeur-complet.md)** (12 décembre) : ses critères y sont repris.
+
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
 **Objectif.** Ce que V4-107 (10 décembre) a laissé de la Marque du chasseur. La rôdeuse a l'Avantage aux tests de Sagesse (Perception ou Survie) pour trouver sa proie. Le moteur le lit sur la Perception passive contre la proie cachée (+5, `passiveEnSituation`), mais un test actif ne vise personne : à la table, un test de compétence part sans cible, et le solo choisit la compétence d'après la phrase sans dire qui est cherché. Une fois le ticket fait, un test actif de Perception (chercher une créature cachée) ou de Survie (pister) peut viser une créature, et les modificateurs en situation de la fiche (`target_bears_effect`, marques) y jouent comme sur une attaque.
