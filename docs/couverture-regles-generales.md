@@ -68,9 +68,9 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts` | V4-80 |
 | Faim et soif | Jouée | `survival.ts` (V3.2-106) | — |
 | Montures et véhicules en voyage | Jouée | `src/core/voyage` (ADR 0139) | — |
-| Train de vie (dépenses par jour) | Rien | le logement suit la richesse du lieu, rien n'est prélevé | **V4-97** |
-| Personnes à gages | Rien | | **V4-97** |
-| Sorts payants | Rien | | **V4-97** |
+| Train de vie (dépenses par jour) | Jouée | `trainDeVie.ts` : réglage de la partie, dû jour par jour, réglé toutes les sept nuits, la nuit d'auberge déduite, une bourse courte fait vivre au palier payable ; le palier vécu va au récit (V4-97) | — |
+| Personnes à gages | Jouée | `gages.ts` : engager un présent dont le métier convient (2 po qualifié, 2 pa sinon), payé chaque soir, parti si impayé ou hostile, suit le personnage ; l'effet mécanique de sa tâche reste à faire (V4-89 pour l'aide à fabriquer) | V4-97 |
+| Sorts payants | Jouée | `sortsPayants.ts` : prix de la table plus composantes, selon village, bourgade ou ville ; le sort se lance par l'exécuteur unique (V4-97) | — |
 | Objets magiques : harmonisation, charges, « à l'aube », parchemin, objet intelligent | Rien (0 %) | | V4-59 |
 | Identifier un objet magique | Rien | | **V4-95** |
 | Fabriquer : objets ordinaires, potions de guérison, parchemins, objets magiques | Rien | | **V4-89** |
