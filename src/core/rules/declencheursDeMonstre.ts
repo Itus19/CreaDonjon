@@ -1,0 +1,266 @@
+import type { Ability } from "./abilities";
+import type { Rng } from "../dice/rng";
+import { rollDice } from "../dice/roll";
+import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
+import { TAILLES, tailleDe, type Taille } from "./tailles";
+
+/**
+ * V4-142 — les actions de monstres à déclencheur que la fiche de créature
+ * (ADR 0160) laissait « décrites » : l'empoignade à la touche sous condition
+ * de taille, engloutir (ver pourpre, béhir, remorhaz, tarasque) et se
+ * fractionner (pouding noir, gelée ocre).
+ *
+ * Module PUR : il lit le texte de l'action (anglais du SRD 2024, ou sa
+ * traduction officielle française), dit quand la règle joue et ce qu'elle
+ * fait ; le tour solo des PNJ (`soloNpcTurns.ts`) la joue, les dés venant du
+ * serveur (règle 8).
+ */
+
+// ---------------------------------------------------------------------------
+// L'empoignade à la touche
+// ---------------------------------------------------------------------------
+
+export interface PriseALaTouche {
+  /** La plus grande taille empoignée (« Large or smaller ») ; `null` : sans condition de taille. */
+  tailleMax: Taille | null;
+  /** Le DD d'évasion écrit sur la fiche. */
+  dd: number;
+  /** « and it has the Restrained condition until the grapple ends » : Entravé tant que dure la prise. */
+  entrave: boolean;
+}
+
+/** La marque d'une cible Entravée par la prise elle-même : quand la prise cesse, l'entrave tombe avec elle. */
+export const MARQUE_ENTRAVE_PAR_PRISE = "entrave_par_prise";
+
+const PRISE_EN = /(?:If the target is an? (\w+) or smaller creature, it|The target) has the Grappled condition \(escape DC (\d+)\)([^.]*)\./i;
+const PRISE_FR = /(?:Si la cible est une créature de taille (\S+) ou inférieure, elle|La cible) subit l[’'‘]état Agrippé \(évasion DD (\d+)\)([^.]*)\./i;
+const ENTRAVE_DANS_LA_PHRASE = /Restrained condition until the grapple ends|état Entravé tant qu/i;
+const ENTRAVE_PHRASE_SUIVANTE = /^\s*(?:While Grappled, the target has the Restrained condition|Tant qu[’']elle est Agrippée, la cible subit l[’']état Entravé)/i;
+
+/**
+ * La prise que pose une attaque qui touche (« If the target is a Large or
+ * smaller creature, it has the Grappled condition (escape DC 19), and it has
+ * the Restrained condition until the grapple ends. »). `null` : la touche
+ * n'empoigne pas. Le nombre de membres (« from one of two claws ») n'est pas
+ * suivi : une prise par créature.
+ */
+export function priseALaTouche(text: string): PriseALaTouche | null {
+  const touche = text.split(/Hit:|Touché\s*:/i).slice(1).join(" ");
+  if (!touche) return null;
+  const m = PRISE_EN.exec(touche) ?? PRISE_FR.exec(touche);
+  if (!m) return null;
+  const apres = touche.slice((m.index ?? 0) + m[0].length);
+  return {
+    tailleMax: m[1] ? tailleDe(m[1]) : null,
+    dd: Number(m[2]),
+    entrave: ENTRAVE_DANS_LA_PHRASE.test(m[3] ?? "") || ENTRAVE_PHRASE_SUIVANTE.test(apres),
+  };
+}
+
+/** Le DD d'évasion d'une fiche (« escape DC 19 », « évasion DD 19 ») : le plus haut que ses actions écrivent ; `null` : aucun. */
+export function ddDEvasion(actions: readonly { name?: string; text: string }[]): number | null {
+  const dds = actions.flatMap((a) => [...a.text.matchAll(/(?:escape DC|évasion DD) (\d+)/gi)].map((m) => Number(m[1])));
+  return dds.length > 0 ? Math.max(...dds) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Engloutir
+// ---------------------------------------------------------------------------
+
+export interface ProfilDEngloutissement {
+  nom: string;
+  /** La sauvegarde de la créature agrippée (Force pour le ver, Dextérité pour le béhir). */
+  ability: Ability;
+  dd: number;
+  tailleMax: Taille;
+  /** Combien de créatures englouties à la fois. */
+  max: number;
+  /** Ce que subit chaque engloutie au début de chacun des tours de la créature. */
+  degats: NpcDamage[];
+  /** Les dégâts subis en un tour depuis l'intérieur qui la font régurgiter (sur une sauvegarde ratée). */
+  seuil: number;
+  /** Le DD de sa sauvegarde de Constitution pour garder ce qu'elle a englouti. */
+  ddRegurgiter: number;
+}
+
+const CARACS: Readonly<Record<string, Ability>> = {
+  strength: "str",
+  dexterity: "dex",
+  constitution: "con",
+  intelligence: "int",
+  wisdom: "wis",
+  charisma: "cha",
+  force: "str",
+  dextérité: "dex",
+  sagesse: "wis",
+  charisme: "cha",
+};
+const NOMBRES: Readonly<Record<string, number>> = { one: 1, une: 1, un: 1, two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6 };
+const EST_ENGLOUTIR = /\bswallow|\bengloutiss|\bengloutie?\b/i;
+
+/**
+ * L'action bonus qui engloutit une créature agrippée, lue dans son texte ;
+ * `null` : la fiche n'en a pas. Seulement l'action bonus à sauvegarde du SRD
+ * 2024 (ver pourpre, béhir, remorhaz, tarasque) : celle de la grenouille et
+ * du crapaud géants (une action, sans sauvegarde) et celle du kraken (des
+ * dégâts d'abord) restent décrites.
+ */
+export function engloutissementDe(actions: readonly ActionDeFiche[]): ProfilDEngloutissement | null {
+  for (const a of actions) {
+    if (a.play?.cost !== "bonus" || !(a.id === "swallow" || EST_ENGLOUTIR.test(a.name))) continue;
+    const t = a.text;
+    const sauvegarde = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+)/i.exec(t) ?? /JS (Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)\s*:\s*DD (\d+)/i.exec(t);
+    const taille = /one (\w+) or smaller creature/i.exec(t) ?? /créature de taille (\S+) ou inférieure/i.exec(t);
+    const regurgiter = /(\d+) damage or more[^.]*?DC (\d+) Constitution/i.exec(t) ?? /(\d+) dégâts ou plus[^.]*?Constitution DD (\d+)/i.exec(t);
+    if (!sauvegarde || !taille || !regurgiter) continue;
+    const tailleMax = tailleDe(taille[1]!);
+    const ability = CARACS[sauvegarde[1]!.toLowerCase()];
+    if (!tailleMax || !ability) continue;
+    const combien = /up to (\w+) creatures|only (\w+) creature|maximum de (\w+) créatures|qu[’']une (seule) créature/i.exec(t);
+    const mot = combien ? (combien[1] ?? combien[2] ?? combien[3] ?? (combien[4] ? "une" : "")) : "";
+    // Les dégâts de chaque début de tour : la phrase qui les dit (« at the start of each », « au début de chacun »).
+    const phrase = t.split(/(?<=\.)\s+/).find((p) => /start of each|au début de chacun/i.test(p)) ?? "";
+    const degats: NpcDamage[] = [];
+    for (const m of phrase.matchAll(/\((\d+)d(\d+)\)\s+([A-Za-z]+) damage/gi)) degats.push({ count: Number(m[1]), faces: Number(m[2]), bonus: 0, type: m[3]!.toLowerCase() });
+    for (const m of phrase.matchAll(/\((\d+)d(\d+)\)\s+dégâts\s+((?:de |d['’])?[a-zà-ÿ]+)/gi)) {
+      const type = typeDeDegatsFr(m[3]!);
+      if (type) degats.push({ count: Number(m[1]), faces: Number(m[2]), bonus: 0, type });
+    }
+    return {
+      nom: a.name,
+      ability,
+      dd: Number(sauvegarde[2]),
+      tailleMax,
+      max: NOMBRES[mot.toLowerCase()] ?? 1,
+      degats,
+      seuil: Number(regurgiter[1]),
+      ddRegurgiter: Number(regurgiter[2]),
+    };
+  }
+  return null;
+}
+
+const PREFIXE_ENGLOUTI = "englouti_par:";
+
+/**
+ * La clé, dans les usages de la créature (`resources_used`), des PV qu'elle avait à la fin du passage des PNJ
+ * pendant qu'elle garde le personnage englouti : la fin du tour du personnage y lit les dégâts portés de l'intérieur.
+ */
+export const MARQUE_PV_ENGLOUTISSEMENT = "engloutissement:pv";
+
+/** Les états d'une créature engloutie par la ligne `sourceId` : Aveuglée, Entravée, et la marque qui dit par qui (l'abri total). */
+export function etatsDeLEngloutie(sourceId: string): string[] {
+  return ["blinded", "restrained", `${PREFIXE_ENGLOUTI}${sourceId}`];
+}
+
+/** La ligne qui a englouti celle qui porte ces états ; `null` : elle n'est pas engloutie. */
+export function engloutiPar(conditions: readonly string[]): string | null {
+  const m = conditions.find((c) => c.startsWith(PREFIXE_ENGLOUTI));
+  return m ? m.slice(PREFIXE_ENGLOUTI.length) : null;
+}
+
+/** Ce que la sortie (régurgitée, ou le monstre mort) lève de ses états : l'aveuglement, l'entrave et les marques. */
+export function etatsLevesParLaRegurgitation(conditions: readonly string[]): string[] {
+  return conditions.filter((c) => c === "blinded" || c === "restrained" || c === MARQUE_ENTRAVE_PAR_PRISE || c.startsWith(PREFIXE_ENGLOUTI));
+}
+
+/**
+ * L'abri total de l'engloutissement : une créature engloutie ne peut être visée que par celle qui l'a
+ * engloutie, et ne vise qu'elle. `true` : l'attaque ou l'effet ne passe pas.
+ */
+export function abriTotalDEngloutissement(attaquant: { id: string; conditions: readonly string[] }, cible: { id: string; conditions: readonly string[] }): boolean {
+  const dedansA = engloutiPar(attaquant.conditions);
+  const dedansC = engloutiPar(cible.conditions);
+  if (dedansA !== null && dedansA !== cible.id) return true;
+  return dedansC !== null && dedansC !== attaquant.id;
+}
+
+/** A-t-elle subi, ce tour, assez de dégâts depuis l'intérieur pour devoir tenter de garder ses proies ? */
+export function doitRegurgiter(p: { pvAvant: number; pvApres: number; seuil: number }): boolean {
+  return p.pvAvant - p.pvApres >= p.seuil;
+}
+
+/** Les dés de dégâts lancés par le générateur donné (le serveur), un montant par type. */
+export function lancerLesDegats(degats: readonly NpcDamage[], rng: Rng): { type: string; montant: number }[] {
+  return degats.map((d) => ({ type: d.type, montant: (d.count > 0 ? rollDice(d.count, d.faces, rng).total : 0) + d.bonus }));
+}
+
+// ---------------------------------------------------------------------------
+// Se fractionner
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeDivision {
+  nom: string;
+  /** « has 10+ Hit Points » */
+  pvMin: number;
+  /** Les tailles où elle se divise encore (« Large or Medium »). */
+  tailles: Taille[];
+  /** Les types de dégâts qui la divisent (« Lightning or Slashing »). */
+  types: string[];
+  /** « it becomes Bloodied » : passer en péril la divise aussi. */
+  enPeril: boolean;
+}
+
+const TYPES_FR: Readonly<Record<string, string>> = { foudre: "lightning", tranchants: "slashing", tranchant: "slashing", feu: "fire", froid: "cold", acide: "acid" };
+
+/** La réaction qui la fractionne (« splits into two new … »), lue dans son texte ; `null` : aucune. */
+export function divisionDe(reactions: readonly ActionDeFiche[]): ProfilDeDivision | null {
+  for (const a of reactions) {
+    const t = a.text;
+    const en = /While the \w+ is (\w+) or (\w+) and has (\d+)\+ Hit Points, it (becomes Bloodied or )?is subjected to (\w+) or (\w+) damage\.\s*Response: [^.]*splits into two/i.exec(t);
+    if (en) {
+      return {
+        nom: a.name,
+        pvMin: Number(en[3]),
+        tailles: [tailleDe(en[1]!), tailleDe(en[2]!)].filter((x): x is Taille => x !== null),
+        types: [en[5]!.toLowerCase(), en[6]!.toLowerCase()],
+        enPeril: en[4] !== undefined,
+      };
+    }
+    const fr = /de taille (\S+) ou (\S+) et dispose d[’']au moins (\d+) points de vie, (?:il|elle) se retrouve (En péril ou )?subit des dégâts de (\S+) ou (\S+)\.\s*Conséquences : [^.]*(?:scinde|divise) en deux/i.exec(t);
+    if (fr) {
+      return {
+        nom: a.name,
+        pvMin: Number(fr[3]),
+        tailles: [tailleDe(fr[1]!), tailleDe(fr[2]!)].filter((x): x is Taille => x !== null),
+        types: [fr[5]!, fr[6]!].map((m) => TYPES_FR[m.toLowerCase()] ?? m.toLowerCase()),
+        enPeril: fr[4] !== undefined,
+      };
+    }
+  }
+  return null;
+}
+
+const PREFIXE_TAILLE = "taille:";
+
+/** La marque de taille d'une créature née d'une division (« taille:medium »). */
+export function marqueDeTaille(taille: Taille): string {
+  return `${PREFIXE_TAILLE}${taille}`;
+}
+
+/** La taille d'une ligne : sa marque (une créature née d'une division), sinon celle de sa fiche. */
+export function tailleDeLaLigne(conditions: readonly string[], tailleDeFiche: string | null | undefined): Taille | null {
+  const m = conditions.find((c) => c.startsWith(PREFIXE_TAILLE));
+  const lue = m ? (TAILLES as readonly string[]).find((t) => t === m.slice(PREFIXE_TAILLE.length)) : undefined;
+  return (lue as Taille | undefined) ?? tailleDe(tailleDeFiche);
+}
+
+/** Se divise-t-elle ? Assez grande, assez de PV, et en péril (si la fiche le dit) ou touchée par l'un de ses types. */
+export function divisionDeclenchee(p: ProfilDeDivision, etat: { taille: Taille | null; pv: number; pvMax: number; subis: readonly string[] }): boolean {
+  if (!etat.taille || !p.tailles.includes(etat.taille) || etat.pv < p.pvMin) return false;
+  return (p.enPeril && etat.pv * 2 <= etat.pvMax) || etat.subis.some((t) => p.types.includes(t.toLowerCase()));
+}
+
+/** Chacune des deux nouvelles créatures : la moitié des PV (arrondie en dessous), une taille de moins. */
+export function diviser(p: { pv: number; taille: Taille }): { pv: number; taille: Taille } {
+  return { pv: Math.floor(p.pv / 2), taille: TAILLES[Math.max(0, TAILLES.indexOf(p.taille) - 1)]! };
+}
+
+// ---------------------------------------------------------------------------
+// Le relevé de couverture
+// ---------------------------------------------------------------------------
+
+/** Une action que ce module joue (engloutir, se fractionner) : le relevé ne la compte plus « décrite ». */
+export function actionADeclencheur(a: ActionDeFiche): boolean {
+  return engloutissementDe([a]) !== null || divisionDe([a]) !== null;
+}

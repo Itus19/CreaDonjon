@@ -38,6 +38,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -991,6 +992,9 @@ export async function resolveTargetedRoll(
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
     const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
+    const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";

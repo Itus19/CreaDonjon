@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import {
+  MARQUE_ENTRAVE_PAR_PRISE,
+  actionADeclencheur,
+  abriTotalDEngloutissement,
+  ddDEvasion,
+  diviser,
+  divisionDe,
+  divisionDeclenchee,
+  doitRegurgiter,
+  engloutiPar,
+  engloutissementDe,
+  etatsDeLEngloutie,
+  etatsLevesParLaRegurgitation,
+  lancerLesDegats,
+  priseALaTouche,
+  tailleDeLaLigne,
+} from "./declencheursDeMonstre";
+
+const MORSURE_VER =
+  "Melee Attack Roll: +14, reach 10 ft. Hit: 22 (3d8 + 9) Piercing damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 19), and it has the Restrained condition until the grapple ends.";
+const MORSURE_VER_FR =
+  "Corps à corps : +14, allonge 3 m. Touché : 22 (3d8 + 9) dégâts perforants. Si la cible est une créature de taille G ou inférieure, elle subit l’état Agrippé (évasion DD 19), ainsi que l’état Entravé tant qu’elle est Agrippée.";
+const ENGLOUTIR_VER =
+  "Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the worm (it can have up to three creatures swallowed at a time). Failure: The target is swallowed by the worm, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the worm, and takes 17 (5d6) Acid damage at the start of each of the worm's turns. If the worm takes 30 damage or more on a single turn from a creature inside it, the worm must succeed on a DC 21 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the worm and has the Prone condition. If the worm dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone.";
+const ENGLOUTIR_BEHIR_FR =
+  "JS Dextérité : DD 18, une créature de taille G ou inférieure Agrippée par le béhir (celui-ci ne peut contenir qu’une seule créature engloutie). Échec : le béhir engloutit la cible, qui n’est plus Agrippée. La créature engloutie subit les états Aveuglé et Entravé, bénéficie d’un Abri total contre les attaques et effets émanant de l’extérieur du béhir et subit 21 (6d6) dégâts d’acide au début de chacun des tours du monstre. Si le béhir subit 30 dégâts ou plus lors d’un même tour de la part de la créature engloutie, il doit réussir un jet de sauvegarde de Constitution DD 14 à la fin du tour concerné sous peine de régurgiter la créature, qui se retrouve avec l’état À terre dans un espace situé dans un rayon de 3 m du monstre.";
+const ENGLOUTIR_REMORHAZ =
+  "Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the remorhaz (it can have up to two creatures swallowed at a time). Failure: The target is swallowed by the remorhaz, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, it has Total Cover against attacks and other effects outside the remorhaz, and it takes 10 (3d6) Acid damage plus 10 (3d6) Fire damage at the start of each of the remorhaz's turns. If the remorhaz takes 30 damage or more on a single turn from a creature inside it, the remorhaz must succeed on a DC 15 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures.";
+const DIVISION =
+  "Trigger: While the pudding is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The pudding splits into two new Black Puddings. Each new pudding is one size smaller than the original pudding and acts on its Initiative. The original pudding's Hit Points are divided evenly between the new puddings (round down).";
+const DIVISION_FR =
+  "Déclencheur : alors que le pouding est de taille G ou M et dispose d’au moins 10 points de vie, il se retrouve En péril ou subit des dégâts de foudre ou tranchants. Conséquences : le pouding se scinde en deux nouveaux poudings noirs. Chaque nouveau pouding présente une catégorie de taille de moins que le pouding dont il est issu et agit au même rang d’Initiative.";
+
+const bonus = (name: string, text: string, id?: string) => ({ name, text, ...(id ? { id } : {}), play: { cost: "bonus" as const } });
+
+describe("V4-142 — l'empoignade à la touche, sous condition de taille", () => {
+  it("lit la taille, le DD d'évasion et l'entrave tant que dure la prise (anglais, français)", () => {
+    expect(priseALaTouche(MORSURE_VER)).toEqual({ tailleMax: "large", dd: 19, entrave: true });
+    expect(priseALaTouche(MORSURE_VER_FR)).toEqual({ tailleMax: "large", dd: 19, entrave: true });
+  });
+  it("sans entrave, ou entravé par la phrase suivante (crocodile)", () => {
+    expect(priseALaTouche("Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Slashing damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13).")).toEqual({ tailleMax: "large", dd: 13, entrave: false });
+    expect(
+      priseALaTouche("Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Piercing damage. If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12). While Grappled, the target has the Restrained condition.")
+    ).toEqual({ tailleMax: "medium", dd: 12, entrave: true });
+  });
+  it("sans condition de taille (« The target has the Grappled condition … from one of ten tentacles »)", () => {
+    expect(priseALaTouche("Melee Attack Roll: +17, reach 30 ft. Hit: 24 (4d6 + 10) Bludgeoning damage. The target has the Grappled condition (escape DC 20) from one of ten tentacles, and it has the Restrained condition until the grapple ends.")).toEqual({
+      tailleMax: null,
+      dd: 20,
+      entrave: true,
+    });
+  });
+  it("rien quand la touche n'empoigne pas", () => {
+    expect(priseALaTouche("Melee Attack Roll: +14, reach 10 ft. Hit: 16 (2d6 + 9) Piercing damage plus 35 (10d6) Poison damage.")).toBeNull();
+  });
+  it("le DD d'évasion d'une fiche : le plus haut de ses actions", () => {
+    expect(ddDEvasion([{ name: "Bite", text: MORSURE_VER }, { name: "Tail", text: "Hit: 3 (1d6) Bludgeoning damage." }])).toBe(19);
+    expect(ddDEvasion([{ name: "Morsure", text: MORSURE_VER_FR }])).toBe(19);
+    expect(ddDEvasion([{ name: "Tail", text: "Hit: 3 (1d6) Bludgeoning damage." }])).toBeNull();
+  });
+});
+
+describe("V4-142 — engloutir (ver pourpre, béhir, remorhaz, tarasque)", () => {
+  it("lit l'action bonus du ver pourpre", () => {
+    expect(engloutissementDe([bonus("Swallow", ENGLOUTIR_VER, "swallow")])).toEqual({
+      nom: "Swallow",
+      ability: "str",
+      dd: 19,
+      tailleMax: "large",
+      max: 3,
+      degats: [{ count: 5, faces: 6, bonus: 0, type: "acid" }],
+      seuil: 30,
+      ddRegurgiter: 21,
+    });
+  });
+  it("lit la traduction française du béhir (une seule créature, Dextérité)", () => {
+    expect(engloutissementDe([bonus("Engloutissement", ENGLOUTIR_BEHIR_FR, "swallow")])).toMatchObject({ ability: "dex", dd: 18, tailleMax: "large", max: 1, degats: [{ count: 6, faces: 6, bonus: 0, type: "acid" }], seuil: 30, ddRegurgiter: 14 });
+  });
+  it("deux types de dégâts (remorhaz)", () => {
+    expect(engloutissementDe([bonus("Swallow", ENGLOUTIR_REMORHAZ)])?.degats).toEqual([
+      { count: 3, faces: 6, bonus: 0, type: "acid" },
+      { count: 3, faces: 6, bonus: 0, type: "fire" },
+    ]);
+  });
+  it("seulement en action bonus : l'action de la grenouille géante n'en est pas une", () => {
+    expect(engloutissementDe([{ name: "Swallow", text: ENGLOUTIR_VER, play: { cost: "action" } }])).toBeNull();
+    expect(engloutissementDe([{ name: "Bite", text: MORSURE_VER, play: { cost: "bonus" } }])).toBeNull();
+  });
+  it("les états de l'engloutie, sa marque, et ce que la régurgitation lève", () => {
+    const etats = etatsDeLEngloutie("ligne-ver");
+    expect(etats).toEqual(["blinded", "restrained", "englouti_par:ligne-ver"]);
+    expect(engloutiPar(["prone", ...etats])).toBe("ligne-ver");
+    expect(engloutiPar(["prone"])).toBeNull();
+    expect(etatsLevesParLaRegurgitation(["poisoned", ...etats, MARQUE_ENTRAVE_PAR_PRISE])).toEqual(["blinded", "restrained", "englouti_par:ligne-ver", MARQUE_ENTRAVE_PAR_PRISE]);
+  });
+  it("l'abri total : l'engloutie ne vise que le ver, et seul le ver l'atteint", () => {
+    const dedans = { id: "pj", conditions: etatsDeLEngloutie("ver") };
+    const ver = { id: "ver", conditions: [] };
+    const dehors = { id: "gobelin", conditions: [] };
+    expect(abriTotalDEngloutissement(dedans, ver)).toBe(false);
+    expect(abriTotalDEngloutissement(ver, dedans)).toBe(false);
+    expect(abriTotalDEngloutissement(dedans, dehors)).toBe(true);
+    expect(abriTotalDEngloutissement(dehors, dedans)).toBe(true);
+    expect(abriTotalDEngloutissement(dehors, ver)).toBe(false);
+  });
+  it("régurgiter : 30 dégâts ou plus depuis l'intérieur dans le tour", () => {
+    expect(doitRegurgiter({ pvAvant: 200, pvApres: 170, seuil: 30 })).toBe(true);
+    expect(doitRegurgiter({ pvAvant: 200, pvApres: 171, seuil: 30 })).toBe(false);
+  });
+  it("les dés de l'acide, lancés par le générateur donné", () => {
+    const rng = { nextInt: () => 2 }; // chaque dé fait 3
+    expect(lancerLesDegats([{ count: 5, faces: 6, bonus: 0, type: "acid" }, { count: 1, faces: 6, bonus: 1, type: "fire" }], rng)).toEqual([
+      { type: "acid", montant: 15 },
+      { type: "fire", montant: 4 },
+    ]);
+  });
+});
+
+describe("V4-142 — se fractionner (pouding noir, gelée ocre)", () => {
+  const reaction = (text: string) => ({ name: "Split", text, id: "split", play: { cost: "reaction" as const } });
+  it("lit le déclencheur, anglais et français", () => {
+    expect(divisionDe([reaction(DIVISION)])).toEqual({ nom: "Split", pvMin: 10, tailles: ["large", "medium"], types: ["lightning", "slashing"], enPeril: true });
+    expect(divisionDe([{ ...reaction(DIVISION_FR), name: "Division" }])).toEqual({ nom: "Division", pvMin: 10, tailles: ["large", "medium"], types: ["lightning", "slashing"], enPeril: true });
+    expect(divisionDe([{ name: "Parry", text: "Trigger: hit. Response: +2 AC." }])).toBeNull();
+  });
+  const profil = divisionDe([reaction(DIVISION)])!;
+  it("se déclenche en péril, ou sous la foudre ou le tranchant, assez grand et assez vif", () => {
+    expect(divisionDeclenchee(profil, { taille: "large", pv: 34, pvMax: 68, subis: [] })).toBe(true);
+    expect(divisionDeclenchee(profil, { taille: "large", pv: 60, pvMax: 68, subis: ["slashing"] })).toBe(true);
+    expect(divisionDeclenchee(profil, { taille: "large", pv: 60, pvMax: 68, subis: ["fire"] })).toBe(false);
+    expect(divisionDeclenchee(profil, { taille: "small", pv: 30, pvMax: 68, subis: ["slashing"] })).toBe(false);
+    expect(divisionDeclenchee(profil, { taille: "medium", pv: 9, pvMax: 30, subis: ["slashing"] })).toBe(false);
+  });
+  it("deux nouvelles créatures, chacune la moitié des PV (arrondie en dessous), d'une taille de moins", () => {
+    expect(diviser({ pv: 41, taille: "large" })).toEqual({ pv: 20, taille: "medium" });
+    expect(diviser({ pv: 20, taille: "medium" })).toEqual({ pv: 10, taille: "small" });
+  });
+  it("la taille d'une ligne : sa marque, sinon celle de sa fiche", () => {
+    expect(tailleDeLaLigne(["taille:medium"], "Large")).toBe("medium");
+    expect(tailleDeLaLigne([], "Large")).toBe("large");
+  });
+});
+
+describe("V4-142 — le relevé de couverture", () => {
+  it("engloutir et se fractionner sont jouées", () => {
+    expect(actionADeclencheur({ name: "Swallow", text: ENGLOUTIR_VER, play: { cost: "bonus" } })).toBe(true);
+    expect(actionADeclencheur({ name: "Split", text: DIVISION, play: { cost: "reaction" } })).toBe(true);
+    expect(actionADeclencheur({ name: "Shape-Shift", text: "The imp shape-shifts.", play: { cost: "action" } })).toBe(false);
+  });
+});

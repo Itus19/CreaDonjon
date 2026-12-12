@@ -1,0 +1,203 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+
+/**
+ * V4-142 — les actions de monstres à déclencheur au tour solo des PNJ (sans
+ * plan, par zones ; la base est simulée) : le ver pourpre empoigne de sa
+ * Morsure, engloutit sa proie en action bonus, la ronge au début de son tour,
+ * la régurgite sous 30 dégâts venus de l'intérieur, la libère mort ; le
+ * pouding noir tranché se fractionne, et la nouvelle créature joue aussitôt.
+ */
+
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
+vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
+
+type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; resources_used?: Record<string, number>; turn_usage?: unknown; source_kind?: string; rule_key?: null; combat_id?: string };
+let lignes: Ligne[] = [];
+let zone: "engaged" | "near" = "engaged";
+let but: "arreter" | "survivre" | "vaincre" = "vaincre";
+const inseres: Ligne[] = [];
+const ecrits: { id: string; patch: Record<string, unknown> }[] = [];
+let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
+const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
+const effetsRetires: string[] = [];
+let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
+
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => ({
+    activeCombatId: "c1",
+    locationId: "cour",
+    present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone })),
+    time: { day: 1, hour: 12, minute: 0 },
+    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+  }),
+  putSceneState: async () => undefined,
+}));
+vi.mock("@/src/server/services/soloRollWindow", () => ({
+  fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
+  fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => ({ kind: "continue", degats: p.degats, names: null }),
+  fenetreSurTestDePnj: async (_s: unknown, p: { total: number; dc: number }) => ({ kind: "continue", reussi: p.total >= p.dc, names: null }),
+  fenetreSurSauvegardeDuPj: async (_s: unknown, p: { total: number; dc: number }) => ({ kind: "continue", reussi: p.total >= p.dc, names: null }),
+}));
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
+  listCombatParticipants: async () => lignes,
+  updateCombat: async () => undefined,
+  updateCombatParticipant: async (_s: unknown, id: string, patch: Record<string, unknown>) => {
+    ecrits.push({ id, patch });
+    const l = [...lignes, ...inseres].find((x) => x.id === id)!;
+    return { ...l, ...(patch.hpCurrent !== undefined ? { hp_current: patch.hpCurrent } : {}), ...(patch.hpMax !== undefined ? { hp_max: patch.hpMax } : {}), ...(patch.conditions ? { conditions: patch.conditions } : {}), ...(patch.initiative !== undefined ? { initiative: patch.initiative } : {}) };
+  },
+  insertCombatParticipant: async (_s: unknown, p: { entityId: string; label: string; hpMax: number; hpCurrent: number; isAlly: boolean; displayOrder: number; ac: number }) => {
+    const l: Ligne = { id: `p-nee-${inseres.length + 1}`, entity_id: p.entityId, label: p.label, is_ally: p.isAlly, initiative: 0, display_order: p.displayOrder, hp_current: p.hpCurrent, hp_max: p.hpMax, ac: p.ac, conditions: [], pos_x: null, pos_y: null };
+    inseres.push(l);
+    return l;
+  },
+}));
+const VER_MORSURE =
+  "Melee Attack Roll: +14, reach 10 ft. Hit: 22 (3d8 + 9) Piercing damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 19), and it has the Restrained condition until the grapple ends.";
+const VER_ENGLOUTIR =
+  "Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the worm (it can have up to three creatures swallowed at a time). Failure: The target is swallowed by the worm, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the worm, and takes 17 (5d6) Acid damage at the start of each of the worm's turns. If the worm takes 30 damage or more on a single turn from a creature inside it, the worm must succeed on a DC 21 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the worm and has the Prone condition.";
+const DIVISION =
+  "Trigger: While the pudding is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The pudding splits into two new Black Puddings. Each new pudding is one size smaller than the original pudding and acts on its Initiative. The original pudding's Hit Points are divided evenly between the new puddings (round down).";
+const FICHES: Record<string, unknown> = {
+  ver: {
+    __v: 1, size: "Gargantuan", creature_type: "Monstrosity", ac: { value: 18 }, hp: { value: 247 }, speed: "15 m",
+    abilities: { str: 28, dex: 7, con: 22, int: 1, wis: 8, cha: 4 }, traits: [],
+    actions: [{ name: "Bite", text: VER_MORSURE }, { name: "Swallow", id: "swallow", text: VER_ENGLOUTIR, play: { cost: "bonus" } }],
+    reactions: [], legendary_actions: [],
+  },
+  pouding: {
+    __v: 1, size: "Large", creature_type: "Ooze", ac: { value: 7 }, hp: { value: 68 }, speed: "6 m",
+    abilities: { str: 16, dex: 5, con: 16, int: 1, wis: 6, cha: 1 }, traits: [],
+    actions: [{ name: "Dissolving Pseudopod", text: "Melee Attack Roll: +5, reach 10 ft. Hit: 17 (4d6 + 3) Acid damage." }],
+    reactions: [{ name: "Split", id: "split", text: DIVISION, play: { cost: "reaction" } }], legendary_actions: [],
+  },
+};
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
+  updateBlockWithVersionCheck: async () => true,
+}));
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => null }));
+vi.mock("@/src/server/services/combats", () => ({
+  orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
+  endCombat: async () => undefined,
+  patchCombatParticipant: async () => undefined,
+  journalCombatEvent: async () => undefined,
+}));
+vi.mock("@/src/server/services/targetedRoll", () => ({
+  applyResolvedEffects: async (_s: unknown, p: { effects: typeof effetsAppliques }) => {
+    effetsAppliques = p.effects;
+    return { changes: [] };
+  },
+}));
+/** La fiche du personnage : Force +0, maîtrise +2 (DD de lutte 10), sauvegardes à +0. */
+vi.mock("@/src/server/services/characterActions", () => ({
+  resolveCharacterActionContext: async () => ({
+    sheet: {
+      size: { value: "medium", sources: [] },
+      proficiencyBonus: 2,
+      abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      features: [],
+      savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+    },
+  }),
+}));
+vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
+vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => effetsEnBase,
+  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown }) => {
+    effetsPoses.push(p);
+  },
+  deleteFeatureEffect: async (_s: unknown, id: string) => {
+    effetsRetires.push(id);
+  },
+}));
+vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
+vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
+vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
+/** Un dé qui fait toujours 10. */
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+
+const { jouerTourDesPnj } = await import("./soloNpcTurns");
+const supabase = {} as SupabaseClient<Database>;
+
+const pj = (conditions: string[] = []): Ligne => ({ id: "p-pj", entity_id: "pj", label: "Ysolde", is_ally: true, initiative: 20, display_order: 0, hp_current: 60, hp_max: 60, ac: 13, conditions, pos_x: null, pos_y: null });
+const ver = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-ver", entity_id: "ver", label: "le ver pourpre", is_ally: false, initiative: 10, display_order: 1, hp_current: 247, hp_max: 247, ac: 18, conditions: [], pos_x: null, pos_y: null, ...p });
+const pouding = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-pouding", entity_id: "pouding", label: "le pouding", is_ally: false, initiative: 10, display_order: 1, hp_current: 40, hp_max: 68, ac: 7, conditions: [], pos_x: null, pos_y: null, source_kind: "entity", combat_id: "c1", ...p });
+
+beforeEach(() => {
+  zone = "engaged";
+  but = "vaincre";
+  effetsEnBase = [];
+  effetsPoses.length = 0;
+  effetsRetires.length = 0;
+  effetsAppliques = [];
+  inseres.length = 0;
+  ecrits.length = 0;
+});
+
+describe("V4-142 — le ver pourpre avale sa proie empoignée", () => {
+  it("sa Morsure empoigne et entrave (source gardée), puis il engloutit en action bonus sur une sauvegarde ratée", async () => {
+    lignes = [pj(), ver()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Ysolde est empoigné par le ver pourpre (évasion DD 19), et entravé tant que dure la prise.");
+    // Le dé fait 10, Force +0 : 10 contre DD 19.
+    expect(faits).toContain("le ver pourpre engloutit Ysolde (Swallow, action bonus ; sauvegarde de Force : 10 (dé : 10) contre DD 19)");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "englouti_par:p-ver" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "blinded" });
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "grappled" });
+    // Englouti, il n'est plus empoigné : aucune prise à écrire.
+    expect(effetsPoses).toHaveLength(0);
+  });
+
+  it("au début de son tour, ses sucs rongent l'engloutie ; à l'abri total, il ne l'attaque pas", async () => {
+    lignes = [pj(["blinded", "restrained", "englouti_par:p-ver"]), ver({ resources_used: { "engloutissement:pv": 247 } })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    // Le dé simulé fait toujours 10 : 5 × 10.
+    expect(faits).toContain("Ysolde, englouti par le ver pourpre, subit 50 dégâts d'acide.");
+    expect(faits).not.toContain("attaque Ysolde");
+  });
+
+  it("30 dégâts portés de l'intérieur : sauvegarde de Constitution ratée, il régurgite le personnage à terre", async () => {
+    lignes = [pj(["blinded", "restrained", "englouti_par:p-ver"]), ver({ hp_current: 200, resources_used: { "engloutissement:pv": 247 } })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    // Constitution 22 (+6) : 10 + 6 = 16 contre DD 21.
+    expect(faits).toContain("le ver pourpre, blessé de l'intérieur, rate sa sauvegarde de Constitution : 16 (dé : 10) contre DD 21 : il régurgite Ysolde, à terre près de lui.");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "englouti_par:p-ver" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
+  });
+
+  it("mort, il libère ce qu'il avait englouti", async () => {
+    lignes = [pj(["blinded", "restrained", "englouti_par:p-ver"]), ver({ hp_current: 0 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Ysolde s'extrait du cadavre de le ver pourpre, à terre.");
+  });
+});
+
+describe("V4-142 — le pouding noir tranché se fractionne", () => {
+  it("deux créatures de la moitié des PV, d'une taille de moins, et la nouvelle joue à son rang", async () => {
+    lignes = [pj(), pouding({ conditions: ["subi:slashing"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le pouding se divise (Split, réaction) : deux créatures de 20 PV chacune");
+    expect(inseres).toHaveLength(1);
+    expect(inseres[0]).toMatchObject({ label: "le pouding 2", hp_current: 20, hp_max: 20, entity_id: "pouding" });
+    expect(ecrits).toContainEqual({ id: "p-pouding", patch: expect.objectContaining({ hpCurrent: 20, hpMax: 20, conditions: ["subi:slashing", "taille:medium"] }) });
+    expect(faits).toContain("le pouding 2 attaque Ysolde");
+  });
+
+  it("le feu ne le divise pas", async () => {
+    lignes = [pj(), pouding({ conditions: ["subi:fire"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("se divise");
+    expect(inseres).toHaveLength(0);
+  });
+});

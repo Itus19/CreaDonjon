@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 6 | 5 | 1 | 12 | 50 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 96 | 238 | 0 | 334 | 29 % |
+| Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 524 | 301 | 665 | 1490 | 35 % |
+| **Ensemble** | 525 | 300 | 665 | 1490 | 35 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 104 |
+| `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 26 |
 
@@ -74,7 +74,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 104
+### `monster_action` (Action de monstre) — 98
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
@@ -93,8 +93,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Archimage (`archmage`) : Misty Step (3/Day)
 - Archimage (`archmage`) : Protective Magic (3/Day)
 - Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
-- Béhir (`behir`) : Swallow
-- Pouding noir (`black-pudding`) : Split
 - Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
 - Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
 - Diable des chaînes (`chain-devil`) : Unnerving Gaze
@@ -135,7 +133,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
 - Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
 - Horriflamme (destrier noir) (`nightmare`) : Ethereal Stride
-- Gelée ocre (`ochre-jelly`) : Split
 - Pieuvre (`octopus`) : Ink Cloud (1/Day)
 - Oni (`oni`) : Shape-Shift
 - Oni (`oni`) : Invisibility
@@ -144,10 +141,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Araignée de phase (`phase-spider`) : Ethereal Jaunt
 - Planétar (`planetar`) : Divine Aid (2/Day)
 - Prêtre (`priest`) : Divine Aid (3/Day)
-- Ver pourpre (`purple-worm`) : Swallow
 - Quasit (`quasit`) : Scare (1/Day)
 - Quasit (`quasit`) : Shape-Shift
-- Remorhaz (`remorhaz`) : Swallow
 - Rukh (`roc`) : Swoop (Recharge 5-6)
 - Enlaceur (`roper`) : Reel
 - Oxydeur (`rust-monster`) : Antennae
@@ -162,7 +157,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Esprit follet (`sprite`) : Heart Sight
 - Géant des pierres (`stone-giant`) : Deflect Missile (Recharge 5-6)
 - Succube (`succubus`) : Shape-Shift
-- Tarasque (`tarrasque`) : Swallow
 - Sylvanien (`treant`) : Animate Trees (1/Day)
 - Licorne (`unicorn`) : Unicorn's Blessing (3/Day)
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
