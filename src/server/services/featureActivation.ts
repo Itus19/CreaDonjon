@@ -31,6 +31,7 @@ import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -203,7 +204,9 @@ export async function activateFeature(
   if (!ctx) return { ok: false, reason: "not_found" };
   // Une règle ne se joue que si le personnage la possède : jamais par sa seule clé. Un sort : connu, ou accordé par une aptitude.
   // Un sort lancé par un effet gratuit (`cast_spell`) n'a pas à être connu : c'est l'aptitude qui l'accorde.
-  if (params.spell && !params.spell.free) {
+  const possede = ctx.sheet.features.some((f) => f.key === params.ruleKey);
+  // V4-137 : une aptitude possédée qui dépense un emplacement (Frappe occulte) passe le niveau par `spell` ; elle n'a pas à être un sort connu.
+  if (params.spell && !params.spell.free && !possede) {
     const connu =
       (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === params.ruleKey) || ctx.sheet.grantedSpells.some((g) => g.key === params.ruleKey);
     if (!connu) return { ok: false, reason: "spell_not_known" };
@@ -221,7 +224,6 @@ export async function activateFeature(
     jetons = grantedActivations(effetsDuPorteur, params.entityId);
     return jetons;
   };
-  const possede = ctx.sheet.features.some((f) => f.key === params.ruleKey);
   if (!params.spell && !possede) {
     // Une règle absente de la fiche ne se joue que par un jeton actif qui en accorde CETTE activation.
     const accordees = await lireJetons();
@@ -280,7 +282,7 @@ export async function activateFeature(
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
   }
   // Fougue : « une fois par tour » au clic. Une réaction jouée par sa fenêtre (`skipBudget`) a déjà été comptée par elle.
-  const cleLimite = activation.limit && !params.skipBudget ? limitKey(params.ruleKey, activation.id) : undefined;
+  const cleLimite = activation.limit && !params.skipBudget ? limitKey(params.ruleKey, activation.limit.group ?? activation.id) : undefined;
   if (cleLimite && activation.limit) {
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
@@ -439,6 +441,9 @@ export async function activateFeature(
     const r = sheet.resources.find((x) => x.key === m[1]);
     actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
   }
+  // V4-137 (Buveuse de vie) : la clé réservée `hit_die` dépense un dé de vie, le plus gros qui reste ; les formules lisent ses faces.
+  const deDeVie = activation.cost.resources.some((r) => r.key === CLE_DE_DE_VIE) ? deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice }) : null;
+  if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
@@ -489,7 +494,7 @@ export async function activateFeature(
         ? [params.entityId]
         : cibles.map((id) => `participant:${id}`),
     ctx: sceneCtx,
-    resources: sheet.resources,
+    resources: deDeVie ? [...sheet.resources, { key: CLE_DE_DE_VIE, max: deDeVie.restants }] : sheet.resources,
     used: state.resources,
     // Le budget d'action de la table n'est pas tenu en base : le moteur ne le paie pas ici (la boucle du solo le tient).
     budget: null,
@@ -630,11 +635,11 @@ export async function activateFeature(
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
   // V4-133 — Mémoire magique : 1d4 du serveur pour un emplacement du 1er au 4e niveau ; égal au niveau, il n'est pas dépensé.
-  const souvenir = params.spell && !params.spell.free && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
+  const souvenir = params.spell && !params.spell.free && !possede && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
   if (params.spell && !params.spell.free && activation.cost.slot && niveau > 0 && !souvenir?.gratuit) {
     const used = state.spell_slots_used[String(niveau)] ?? 0;
     const pact = sheet.spellcasting?.pactSlots;
-    if (used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
+    if (!activation.cost.slot.pact && used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
     else if (pact && pact.slotLevel === niveau && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
     else return { ok: false, reason: "no_slot_available" };
   }
@@ -652,6 +657,10 @@ export async function activateFeature(
 
   // V3.1-183 : regagner des utilisations (Rage persistante) — sur le compteur de celui qui active.
   const usesApres: Record<string, number> = { ...plan.plan.used };
+  // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
+  const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
+  delete usesApres[CLE_DE_DE_VIE];
+  const desDeVieApres = deDeVieDepense ? { hit_dice: { ...ctx.hitDiceTotals, ...state.hit_dice, [deDeVieDepense.cle]: ({ ...ctx.hitDiceTotals, ...state.hit_dice }[deDeVieDepense.cle] ?? 1) - 1 } } : {};
   let regain = false;
   // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
   let pactePatch: { pact_slots_used?: number } = {};
@@ -691,7 +700,7 @@ export async function activateFeature(
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch },
+      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",

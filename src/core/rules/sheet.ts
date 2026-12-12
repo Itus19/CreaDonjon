@@ -469,6 +469,8 @@ export interface DerivedSheet {
   situationalModifiers: Modifier[];
   /** V3.1-164 (ADR 0076) : attaques par action Attaque (cible `attacks_per_action`, Attaque supplémentaire), 1 par défaut. */
   attacksPerAction: number;
+  /** V4-137 (Lame assoiffée, Lame dévorante ; cible `attacks_per_action.pact`) : les attaques de l'action Attaque avec l'arme de pacte seulement ; 0 sans. */
+  pactAttacksPerAction: number;
   /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Ruse). */
   bonusActionOptions: BonusActionOption[];
   /** V3.1-168 (ADR 0077) : types de dégâts résistés, doublés, ignorés — appliqués d'office par le moteur à tout dégât typé. */
@@ -1130,6 +1132,8 @@ export function characterSheet(
   const immuneSpells = defensesDe("immune.spell.");
   // V3.1-164 (ADR 0076) : le plus grand nombre d'attaques l'emporte (Attaque supplémentaire, puis au niveau 11).
   const attacksPerAction = Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  // V4-137 : avec l'arme de pacte seulement (Lame assoiffée : 2, Lame dévorante : 3).
+  const pactAttacksPerAction = Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
   // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
@@ -1213,7 +1217,7 @@ export function characterSheet(
 
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
     prerequisiteFacts,
   };

@@ -1,5 +1,6 @@
 import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
+import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
@@ -563,7 +564,7 @@ async function lancerLesDegatsAPart(
  * sauvage, une attaque de la bête (`forme:<action>`). Sous forme, les armes du
  * sac ne se tiennent plus : seules celles de la bête répondent.
  */
-export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage"> & Partial<Pick<CharacterActionContext, "activeEffects">>, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
   if (ctx.formeSauvage) {
     const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
@@ -573,7 +574,8 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   const ref = itemRef(item);
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
   if (!weapon) return { error: "not_a_weapon" };
-  return { label: itemLabel(item, ctx.ruleNameByKey), weapon };
+  // V4-137 : l'arme de pacte porte `pact` (le Charisme, Frappe occulte) et le type de dégâts choisi.
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id)) };
 }
 
 
@@ -606,7 +608,7 @@ export async function rollWeaponAttack(
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
 
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
@@ -673,7 +675,7 @@ export async function rollWeaponDamage(
   const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const modCarac = ctx.sheet.abilities[ability].mod;
   const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.

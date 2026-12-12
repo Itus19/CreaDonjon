@@ -1,5 +1,6 @@
 import "server-only";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
+import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -218,15 +219,22 @@ export async function gatherReactors(
       for (const a of f.activation!.activations) {
         if (a.trigger?.on !== "roll") continue;
         if (!activationUnlocked(f.activation!, a.id, effetsActifs, f.key)) continue;
-        pool.candidates.push({
-          actorId: pc.entity_id,
-          ruleKey: f.key,
-          activation: a,
-          resources: ctx.sheet.resources,
-          used: state.resources,
-          usage: usage.success ? usage.data : EMPTY_TURN_USAGE,
-          ownTurnIndex: p ? Math.max(0, ordre.findIndex((o) => o.id === p.id)) : null,
-        });
+        // V4-137 (Frappe occulte) : une aptitude qui dépense un emplacement est proposée à chaque niveau libre
+        // (de pacte seulement avec `slot.pact`), comme un sort ; ses formules lisent `slot.level`.
+        const niveaux = a.cost.slot ? (a.cost.slot.pact ? freePactSlot(ctx, state, a.cost.slot.level) : freeSlotLevels(ctx, state, a.cost.slot.level)) : [0];
+        for (const libre of niveaux) {
+          if (libre > 0) numbersByRule[cleDesNombres(f.key, libre)] = { ...numbersByRule[f.key], "slot.level": libre };
+          pool.candidates.push({
+            actorId: pc.entity_id,
+            ruleKey: f.key,
+            activation: a,
+            resources: ressourcesDe(ctx, state, a),
+            used: state.resources,
+            usage: usage.success ? usage.data : EMPTY_TURN_USAGE,
+            ownTurnIndex: p ? Math.max(0, ordre.findIndex((o) => o.id === p.id)) : null,
+            ...(libre > 0 ? { slotLevel: libre } : {}),
+          });
+        }
       }
     }
     // V3.1-163 (ADR 0101) : une réaction qu'un jeton accorde, d'une règle absente de la fiche ; ses formules lisent `token.*`.
@@ -578,6 +586,19 @@ function freeSlotLevels(ctx: CharacterActionContext, state: { spell_slots_used: 
 }
 
 /** Le plus petit emplacement libre d'au moins `base` (ordinaire, puis la réserve de pacte) ; `null` s'il n'y en a plus. */
+/** V4-137 (Buveuse de vie) : un coût en dé de vie se paie tant qu'il en reste un (clé réservée, hors des ressources de la fiche). */
+function ressourcesDe(ctx: CharacterActionContext, state: { hit_dice: Record<string, number> }, a: Activation): { key: string; max: number }[] {
+  if (!a.cost.resources.some((r) => r.key === CLE_DE_DE_VIE)) return ctx.sheet.resources;
+  const de = deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice });
+  return [...ctx.sheet.resources, { key: CLE_DE_DE_VIE, max: de?.restants ?? 0 }];
+}
+
+/** V4-137 : le niveau des emplacements de pacte s'il en reste un (et qu'il atteint `base`), sinon rien. */
+function freePactSlot(ctx: CharacterActionContext, state: { pact_slots_used: number }, base: number): number[] {
+  const pact = ctx.sheet.spellcasting?.pactSlots;
+  return pact && pact.slotLevel >= Math.max(1, base) && state.pact_slots_used < pact.count ? [pact.slotLevel] : [];
+}
+
 function lowestFreeSlot(ctx: CharacterActionContext, state: { spell_slots_used: Record<string, number>; pact_slots_used: number }, base: number): number | null {
   for (let n = base; n <= 9; n++) {
     if ((state.spell_slots_used[String(n)] ?? 0) < (ctx.sheet.spellcasting?.slots[n] ?? 0)) return n;

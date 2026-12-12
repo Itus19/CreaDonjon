@@ -199,24 +199,26 @@ export function lightExtraDamageMod(abilityMod: number, addsAbility: boolean): n
 /**
  * Caracteristique utilisee pour une attaque d'arme (regle standard) : Dex
  * pour une arme a distance, le meilleur de Force/Dex si `finesse`, Force
- * sinon.
+ * sinon. V4-137 : l'arme de pacte (propriété `pact`) peut prendre le Charisme
+ * à la place, quand il vaut mieux.
  */
 export function weaponAttackAbilityMod(
   properties: readonly string[],
   isRanged: boolean,
   strMod: number,
   dexMod: number,
+  chaMod?: number,
 ): number {
-  if (isRanged) return dexMod;
-  if (properties.includes("finesse")) return Math.max(strMod, dexMod);
-  return strMod;
+  const ability = weaponAttackAbility(properties, isRanged, strMod, dexMod, chaMod);
+  return ability === "cha" ? chaMod! : ability === "dex" ? dexMod : strMod;
 }
 
 /** V3.1-156 : la caractéristique de l'attaque d'arme (même règle que `weaponAttackAbilityMod`) — `damage.weapon.str` (la Rage) en dépend. */
-export function weaponAttackAbility(properties: readonly string[], isRanged: boolean, strMod: number, dexMod: number): "str" | "dex" {
-  if (isRanged) return "dex";
-  if (properties.includes("finesse")) return dexMod > strMod ? "dex" : "str";
-  return "str";
+export function weaponAttackAbility(properties: readonly string[], isRanged: boolean, strMod: number, dexMod: number, chaMod?: number): "str" | "dex" | "cha" {
+  const ordinaire: "str" | "dex" = isRanged ? "dex" : properties.includes("finesse") ? (dexMod > strMod ? "dex" : "str") : "str";
+  // V4-137 (Pacte de la lame) : « vous pouvez utiliser votre modificateur de Charisme à la place ».
+  if (chaMod !== undefined && properties.includes("pact") && chaMod > (ordinaire === "dex" ? dexMod : strMod)) return "cha";
+  return ordinaire;
 }
 
 /** V3.1-156 : l'avantage choisi au jet et celui que donne la fiche s'annulent s'ils s'opposent, jamais ne s'empilent. */

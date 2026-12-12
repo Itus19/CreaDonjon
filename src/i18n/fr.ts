@@ -482,6 +482,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   death_save: "Jets contre la mort",
   "death_save.crit_range": "Jet contre la mort : vaut un 20 à partir de",
   attacks_per_action: "Attaques par action Attaque",
+  "attacks_per_action.pact": "Attaques par action Attaque avec l'arme de pacte",
   "action_as_bonus.dash": "Foncer en action bonus",
   "action_as_bonus.disengage": "Se désengager en action bonus",
   "action_as_bonus.hide": "Se cacher en action bonus",

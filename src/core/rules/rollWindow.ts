@@ -357,7 +357,7 @@ export function eligibleReactions(p: {
     // V4-146 : une réaction qui coûte l'action Bonus (Châtiment divin) ne se propose plus quand elle est dépensée ce tour.
     const bonus = c.activation.cost.action === "bonus";
     if (bonus && p.stamp !== null && c.usage.budget && budgetForTurn(c.usage.budget, p.stamp).bonus <= 0) continue;
-    const key = c.activation.limit ? limitKey(c.ruleKey, c.activation.id) : null;
+    const key = c.activation.limit ? limitKey(c.ruleKey, c.activation.limit.group ?? c.activation.id) : null;
     if (key && c.activation.limit && !limitAllows(c.usage, key, c.activation.limit.per, p.stamp)) continue;
     if (!canPay(c, numbers, p.rng)) continue;
     seen.add(id);
