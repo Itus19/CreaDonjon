@@ -26,7 +26,10 @@ import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, fin
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
-import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit, survieActive } from "@/src/server/services/survival";
+import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit } from "@/src/server/services/survival";
+import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
@@ -246,6 +249,13 @@ function rubriqueAchetee(trade: unknown): PriceListGroup | null {
   const t = trade as { direction?: unknown; status?: unknown; group?: unknown };
   if (t.direction !== "buy" || t.status === "short") return null;
   return PRICE_LIST_GROUPS.find((g) => g === t.group) ?? null;
+}
+
+/** V4-97 — le prix d'une nuit à l'auberge payée ce tour (retirée du train de vie du jour), 0 sinon. */
+function logementAchete(trade: unknown): number {
+  if (typeof trade !== "object" || trade === null) return 0;
+  const t = trade as { direction?: unknown; status?: unknown; group?: unknown; price_cp?: unknown };
+  return t.direction === "buy" && t.status === "settled" && t.group === "lodging" && typeof t.price_cp === "number" ? t.price_cp : 0;
 }
 
 /**
@@ -755,6 +765,8 @@ async function applyResolvedTurn(
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
+  // V4-97 : ce que le train de vie et les gages ont réglé ce tour.
+  let faitsDeLaVie: string[] = [];
   // V4-110 : le souffle sous l'eau de ce tour (Épuisement gagné ou retiré, et ses phrases).
   let souffle: ReturnType<typeof souffleSousLEau> | null = null;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
@@ -840,7 +852,9 @@ async function applyResolvedTurn(
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
-      if (await survieActive(supabase, params.campaignId)) {
+      // V4-97 : les réglages lus une fois pour la survie et le train de vie.
+      const reglagesDuTour = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
+      if (reglagesDuTour.solo_hunger_thirst) {
         const avant = await repasDuTour(supabase, {
           etat: scene.survival?.[params.entityId],
           jour: scene.time.day,
@@ -920,6 +934,23 @@ async function applyResolvedTurn(
         const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
+      }
+      // V4-97 — le train de vie (s'il est réglé) et les gages des personnes engagées, à chaque minuit passé.
+      try {
+        const comptes = await comptesDeLaVie(supabase, {
+          scene,
+          jourAvant: heureAvant.day,
+          palier: reglagesDuTour.solo_lifestyle,
+          logementCp: logementAchete(record.detail.trade),
+          entityId: params.entityId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+        });
+        scene = comptes.scene;
+        faitsDeLaVie = comptes.faits;
+      } catch (e) {
+        // Le tour passe d'abord : le prochain minuit rattrapera les comptes.
+        console.error("Train de vie et gages non comptés", e);
       }
       // V4-110 — sous l'eau, le souffle se dépense au temps du tour (6 secondes en combat), puis la suffocation épuise.
       souffle = souffleSousLEau({
@@ -1253,7 +1284,7 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

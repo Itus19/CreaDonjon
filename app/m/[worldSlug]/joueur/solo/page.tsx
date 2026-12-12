@@ -75,7 +75,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // V3.2-275 : la fiche se calcule une fois ; la barre d'intention la reçoit (V3.2-274) et la colonne de droite aussi.
   const ctx = await resolveCharacterActionContext(supabase, entityId, campaign.id, locale);
   const data = ctx
-    ? await buildIntentBarData(supabase, { entityId, campaignId: campaign.id, world: { id: world.id, slug: world.slug }, locale, ctx })
+    ? await buildIntentBarData(supabase, { entityId, campaignId: campaign.id, world: { id: world.id, slug: world.slug }, locale, callerId: user.id, ctx })
     : null;
   marque("barre d'intention (contexte du personnage)");
 
