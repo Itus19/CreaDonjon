@@ -684,6 +684,16 @@ async function moveTurn(
         console.error("Fin de Rage au tour impossible", sortant.id, err);
       }
     }
+    // V4-157 (ADR 0164) : une Forme sauvage tombe sous un état qui neutralise, à 0 PV, ou à la mort.
+    const druides = participants.filter((p) => p.entity_id && !p.summoned_by);
+    if (druides.length > 0) {
+      try {
+        const { formesSauvagesInterrompues } = await import("@/src/server/services/formeSauvageAuTour");
+        await formesSauvagesInterrompues(supabase, { campaignId: combat.campaign_id, entityIds: [...new Set(druides.map((p) => p.entity_id!))], callerId: params.actorUserId, callerIsGm: true, noms: new Map(druides.map((p) => [p.entity_id!, p.label])) });
+      } catch (err) {
+        console.error("Fin de Forme sauvage au tour impossible", err);
+      }
+    }
   }
 
   // V3.1-130 (ADR 0060 §3) : les effets qui durent suivent la bascule — fin du

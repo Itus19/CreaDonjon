@@ -14,6 +14,7 @@ import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
 import { zActivationBlockData, type Activation, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { avecLaFormeChoisie, CHOIX_FORMES_CONNUES, formeConnue, formeSauvagePermise, natureDeForme } from "@/src/core/rules/druide";
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -286,7 +287,22 @@ export async function activateFeature(
 
   // V4-122 : la forme choisie (Appel de familier) : une forme listée, ou une créature que sa fiche admet
   // (« une autre bête de FP 0 ») ; la liste d'effets convoque alors celle-là. Sans choix : la forme par défaut.
-  if (params.creature !== undefined) {
+  // V4-157 (ADR 0164) : la forme de la Forme sauvage, une Bête permise à ce niveau de Druide (FP, vol), parmi les formes connues.
+  const transformeEnBete = params.creature !== undefined && choixDesEffets(effectNodes) === null && effectNodes.some((e) => e.action === "transform");
+  if (params.creature !== undefined && transformeEnBete) {
+    const fiche = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.creature);
+    const stat = zStatBlockBlockData.safeParse(fiche?.blocksByType.get("stat_block"));
+    const niveau = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "druid")?.level ?? 0;
+    const connues = (ctx.characterData.choices[CHOIX_FORMES_CONNUES] as string[] | undefined) ?? [];
+    if (!stat.success) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
+    const permise = formeSauvagePermise(natureDeForme(stat.data), niveau);
+    if (!permise.ok || !formeConnue(connues, params.creature, niveau)) return { ok: false, reason: "creature_not_allowed", detail: permise.ok ? "unknown_form" : permise.reason };
+    const cle = params.creature;
+    const choisie: Activation = variant
+      ? { ...activation, variants: (activation.variants ?? []).map((v) => (v.id === variant.id ? { ...v, effects: avecLaFormeChoisie(v.effects, cle) } : v)) }
+      : { ...activation, effects: avecLaFormeChoisie(activation.effects, cle) };
+    block = { ...block, activations: block.activations.map((a) => (a.id === activation.id ? choisie : a)) };
+  } else if (params.creature !== undefined) {
     const choix = choixDesEffets(effectNodes);
     if (!choix) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
     let nature: NatureDeCreature | null = null;

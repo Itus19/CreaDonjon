@@ -3626,7 +3626,7 @@
     }
   },
   "druid-wild-shape": {
-    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; la forme d'une Bête connue (profil superposé : CA, vitesse, FOR, DEX, CON et attaques de la bête) et autant de PV temporaires que le niveau de Druide ; fin au choix (action Bonus) ou à l'expiration.",
+    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; une Bête permise (FP 1/4, 1/2 au niveau 4, 1 au niveau 8 ; vol au niveau 8), parmi les formes connues. V4-157 (ADR 0164) : l'effet garde la forme (`payload.form`) et la fiche en pose le profil (CA, vitesses, FOR, DEX, CON, sens, meilleurs bonus de compétence ; `druide.ts`) ; autant de PV temporaires que le niveau de Druide ; la moitié du niveau de Druide en heures ; fin au choix (action Bonus), à 0 PV, à la mort, sous un état qui neutralise ; pas de sort sous forme sauf Sorts de bête.",
     "resources": {
       "resources": [
         {
@@ -3798,12 +3798,47 @@
           "modifiers": [],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_formula": {
+              "op": "max",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 1
+                },
+                {
+                  "op": "floor",
+                  "args": [
+                    {
+                      "op": "div",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "class.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
           },
           "concentration": false,
           "ends_on": [
             {
               "event": "dismissed"
+            },
+            {
+              "event": "drops_to_zero",
+              "subject": "bearer"
+            },
+            {
+              "event": "dies",
+              "subject": "bearer"
             }
           ],
           "token": null,
@@ -3812,23 +3847,7 @@
       ]
     },
     "coverage": {
-      "gaps": [
-        {
-          "text": "Vous connaissez quatre formes de Bête pour cette aptitude",
-          "missing": "Les formes connues ne se choisissent pas encore sur la fiche : l'activation propose les quatre formes recommandées (araignée, cheval de selle, loup, rat). Une autre forme se pose par le MJ.",
-          "brick": "choice"
-        },
-        {
-          "text": "autant d’heures que la moitié de votre niveau de Druide",
-          "missing": "La durée est comptée 1 heure (juste aux niveaux 2 et 3) : une durée en formule n'existe pas encore. Au-delà, on met fin à la forme à la main.",
-          "brick": "duration"
-        },
-        {
-          "text": "subissez l’état Neutralisé ou mourez",
-          "missing": "La fin à l'état Neutralisé ou à la mort n'est pas jouée : le MJ retire la forme.",
-          "brick": "ending_event"
-        }
-      ]
+      "gaps": []
     }
   },
   "druid-wild-companion": {

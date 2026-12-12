@@ -1,4 +1,7 @@
 import "server-only";
+import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
+import { SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
+import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
@@ -211,6 +214,8 @@ export interface CharacterActionContext {
   openChoices: OpenChoice[];
   /** V3.1-119 : les mêmes choix résolus avec d'AUTRES réponses, pour valider une réponse avant de l'écrire. */
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
+  /** V4-157 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
+  formeSauvage: FormePortee | null;
 }
 
 /**
@@ -394,6 +399,8 @@ export async function resolveCharacterActionContext(
     if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
     return e ? [e] : [];
   });
+  // V4-157 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
+  const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const sheet = characterSheet(
     build,
     // V3.1-115 : plafond de caracteristique et charge lus dans les regles du ruleset.
@@ -404,7 +411,7 @@ export async function resolveCharacterActionContext(
       proficiencyKeys: assembled.proficiencies.map((p) => p.key),
     },
     equippedItems,
-    [...activeEffectsForSheet(activeEffects, entityId), ...(options?.receivedAuras ?? [])],
+    [...activeEffectsForSheet(activeEffects, entityId), ...(formeSauvage ? [effetDuProfil(formeSauvage)] : []), ...(options?.receivedAuras ?? [])],
     carriedWeight
   );
 
@@ -439,6 +446,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     activeEffects,
+    formeSauvage,
   };
 }
 
@@ -829,7 +837,7 @@ export async function castSpell(
      */
     jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
@@ -845,6 +853,15 @@ export async function castSpell(
   const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
+  // V4-157 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
+  // Un sort lancé par l'effet d'une aptitude (`free`) n'est pas « lancé par le druide » sous forme : il passe.
+  if (ctx.formeSauvage && !params.free) {
+    const permis = sortPermisSousForme({
+      sortsDeBete: ctx.sheet.features.some((f) => f.key === SORTS_DE_BETE),
+      materielCouteux: casting?.success ? composanteCouteuse(casting.data.material) !== null : false,
+    });
+    if (!permis.ok) return { error: permis.reason };
+  }
   // V4-129 : un sort accordé avec un lancer gratuit (Maîtrise des sorts, Sorts de prédilection), à son niveau.
   // Une lecture de l'état de jeu de plus, seulement pour un sort qui a un lancer gratuit.
   const accorde = ctx.sheet.grantedSpells.find((g) => g.key === params.spellKey && g.freeCast);

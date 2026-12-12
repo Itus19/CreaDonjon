@@ -594,6 +594,9 @@ export type TargetedRollErrorReason =
   | "no_free_cast"
   /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
+  /** V4-157 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
+  | "wild_shape_no_spell"
+  | "wild_shape_costly_material"
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"

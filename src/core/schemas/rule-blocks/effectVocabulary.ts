@@ -111,6 +111,11 @@ export const zEffectDuration = z.union([
      * par `slot.level` remplace `amount`, dans la même unité.
      */
     amount_by_slot: z.array(z.object({ from_level: z.number().int().min(1).max(9), amount: z.number().positive() })).min(1).max(9).optional(),
+    /**
+     * V4-157 — la durée en formule, avec les nombres de la source (Forme sauvage : la moitié du niveau
+     * de Druide, en heures) ; `amount` reste la valeur lue sans source (fiche, relevé).
+     */
+    amount_formula: zFormulaNode.optional(),
   }),
   z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
   z.object({ unit: z.literal("until_rest") }),
