@@ -6,10 +6,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Maquette validée par l'auteur le 12 décembre 2026** : `/mnt/project-files/poser-les-jetons/maquette-ecran-de-bataille.html` (à ouvrir avant de coder ; elle fait foi pour la disposition, pas pour les chiffres, qui y sont simulés).
 
+**Disposition amendée le 12 décembre 2026 (choix C de l'auteur)** : `/mnt/project-files/poser-les-jetons/esquisses-bataille-a-distance.html`, esquisse C. Elle l'emporte sur la maquette pour la tablette et l'ordinateur ; la maquette fait foi pour tout le reste.
+
 **À faire.**
-- Téléphone, à son tour : ordre du tour, plan, une poignée à glisser entre le plan et la fiche (bornes : ni l'un ni l'autre ne disparaît, rien sous la barre du bas ; position retenue sur l'appareil), puis le volet de combat (V4-157).
+- Téléphone, à son tour : ordre du tour, plan, une poignée à glisser entre le plan et la fiche (bornes : ni l'un ni l'autre ne disparaît, rien sous la barre du bas ; position retenue sur l'appareil), puis le volet de combat (V4-157). Sous la poignée, la zone est écrite à onglets (« Combat » pour le volet, « Zones », « Règles ») pour que V4-165 y ajoute l'onglet « Fil » du jeu à distance sans la refaire.
 - Téléphone, hors de son tour : le plan en grand en haut, une ligne compacte (bouclier, anneau de PV), puis l'historique des actions visibles de la table ; un bouton « Ma fiche ».
-- Tablette en paysage et ordinateur : les trois colonnes de l'écran du MJ, sans ce qui lui est réservé (tour suivant, ajout de créature, menace, obstacles, « En attente », PV chiffrés des autres) ; le volet est toujours sa propre fiche. En portrait : la disposition du téléphone.
+- Tablette en paysage et ordinateur : les trois colonnes de l'écran du MJ dans sa disposition amendée (au centre le plan, la poignée, puis la zone à onglets « Ce qui vient de se passer », Zones et effets, Règles), sans ce qui lui est réservé (tour suivant, ajout de créature, menace, obstacles, « En attente », PV chiffrés des autres) ; le volet est toujours sa propre fiche. En portrait : la disposition du téléphone.
 - Plan : elle ne déplace que son jeton (RLS existante), dans la limite de son mouvement ; pincer pour zoomer, glisser le fond pour déplacer.
 - Barre du bas (`BarreFlottante`, `PlayerShell`) gardée telle quelle ; pendant un combat l'entrée « Perso » s'appelle « Combat » et porte une pastille.
 - « C'est ton tour » : si elle est ailleurs dans l'app quand son tour arrive, une fenêtre la ramène (« Aller au combat », « Dans un instant »), sur le signal temps réel existant, sans sondage.
