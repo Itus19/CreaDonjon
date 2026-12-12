@@ -130,9 +130,10 @@ function HautDuVolet({
   );
 }
 
-function capsule(tour: TourDuVolet | null) {
+function capsule(tour: TourDuVolet | null, vitesseDeLaFiche?: number) {
+  // La vitesse connue après un pas (Ralenti compris) prime ; sinon celle de la fiche calculée.
   return tour
-    ? { capsule: capsuleDuTour({ budget: tour.budget, combat: tour.combat, rang: tour.rang, vitesseMetres: tour.vitesseMetres }), reactionDepensee: tour.reactionDepensee ?? false }
+    ? { capsule: capsuleDuTour({ budget: tour.budget, combat: tour.combat, rang: tour.rang, vitesseMetres: tour.vitesseMetres > 0 ? tour.vitesseMetres : (vitesseDeLaFiche ?? 0) }), reactionDepensee: tour.reactionDepensee ?? false }
     : null;
 }
 
@@ -166,7 +167,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, onCorrections }: { 
         onRetirer: (nom) => void contexte.ecrire("conditions", { remove: nom }),
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
       }}
-      tour={capsule(tour)}
+      tour={capsule(tour, contexte.vitesseMetres)}
     />
   );
 }

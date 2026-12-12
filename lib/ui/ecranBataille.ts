@@ -2,7 +2,7 @@ import type { FilItem } from "@/lib/solo/types";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { etatsDe, fractionsAnneau, libellePv, type FractionsAnneau } from "./initiative";
-import type { ZoneDurable } from "./planCombat";
+import type { DureeDeZone, ZoneDurable } from "./planCombat";
 
 /**
  * V4-158 — la logique pure de l'écran de bataille du MJ : quand passer aux
@@ -104,16 +104,31 @@ export interface LigneEffet {
   genre: "zone" | "aura" | "etat";
   titre: string;
   detail: string;
+  /** Ce qui reste de la zone ; vide pour une aura, un état, ou une zone sans durée rendue. */
+  duree: PartieDuree[];
 }
 
-/** Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'est pas rendue par les routes de lecture actuelles. */
+export type PartieDuree = { cle: "tours"; nombre: number } | { cle: "finDeTour"; nom: string } | { cle: "concentration" } | { cle: "repos" };
+
+/** Les morceaux de durée à dire (les mots viennent de `messages/`). Rien quand la durée n'est pas chiffrée. */
+export function partiesDeDuree(d: DureeDeZone | undefined, nomDe: (participantId: string) => string): PartieDuree[] {
+  if (!d) return [];
+  const out: PartieDuree[] = [];
+  if (d.tours !== null) out.push({ cle: "tours", nombre: d.tours });
+  if (d.finDeTourDe !== null) out.push({ cle: "finDeTour", nom: nomDe(d.finDeTourDe) });
+  if (d.concentration) out.push({ cle: "concentration" });
+  if (d.repos) out.push({ cle: "repos" });
+  return out;
+}
+
+/** Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'existe que pour les zones (les états et les auras n'en ont pas dans la lecture). */
 export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: readonly CombatParticipantRow[]; porteursDAura: readonly string[] }): LigneEffet[] {
   const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
   const out: LigneEffet[] = [];
-  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m` });
-  for (const id of p.porteursDAura) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "" });
+  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: partiesDeDuree(z.duree, nom) });
+  for (const id of p.porteursDAura) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "", duree: [] });
   for (const x of p.participants) {
-    for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label });
+    for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }
   return out;
 }
