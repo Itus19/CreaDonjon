@@ -1,5 +1,5 @@
 import "server-only";
-import { concentrationApresReponse } from "@/src/server/services/concentrationDesPnj";
+import { concentrationApresReponse, demandesDeConcentrationDesPj } from "@/src/server/services/concentrationDesPnj";
 import { z } from "zod";
 import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
 import { defensesEnSituation } from "@/src/core/rules/situation";
@@ -395,7 +395,24 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
-    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+    // V4-168 : ses dégâts touchent sa concentration ; la sauvegarde de Constitution lui est demandée par un changement signé.
+    const perte = outcome.applied.changes.find((c) => c.kind === "hp" && c.who === request.target_entity_id);
+    const degatsSubis = perte && perte.kind === "hp" ? perte.from.current + perte.from.temp - (perte.to.current + perte.to.temp) : 0;
+    const concentrationTouchee =
+      degatsSubis > 0 && perte?.kind === "hp" && request.combat_id && request.target_kind === "participant" && !concentrationDemandee
+        ? await demandesDeConcentrationDesPj(supabase, {
+            campaignId: request.campaign_id,
+            combatId: request.combat_id,
+            callerId: params.callerId,
+            originRollId: saveEvent.id,
+            participants: [{ id: request.target_id, entity_id: request.target_entity_id, label: ctx.entityName }],
+            coups: [{ participantId: request.target_id, degats: degatsSubis, aTerre: perte.to.current <= 0 }],
+            joueuses: new Map([[request.target_entity_id, request.target_user_id]]),
+            locale: params.locale,
+            callerIsGm: false,
+          })
+        : [];
+    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration()), ...concentrationTouchee], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.

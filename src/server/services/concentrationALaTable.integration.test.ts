@@ -12,6 +12,7 @@ const { resolveCharacterActionContext } = await import("./characterActions");
 const { getEntityRuntimeState } = await import("./runtimeState");
 const { putRuntimeState } = await import("../repos/runtimeState");
 const { concentrationSaveDc } = await import("@/src/core/rules/spellCast");
+const { insertSaveRequest } = await import("../repos/saveRequests");
 
 /**
  * V4-168 — la concentration d'un PJ touché à la table, contre la vraie base : le MJ touche Lia (PJ de la
@@ -107,7 +108,7 @@ describe.skipIf(!hasCreds)("concentration d'un PJ touché à la table (V4-168, i
     const [d] = await demandes();
     expect(d).toMatchObject({ ability: "con", dc: concentrationSaveDc(degats), target_user_id: joueuse.id });
     expect((d!.effect as { concentration?: { label: string } }).concentration).toEqual({ label: "Bénédiction" });
-    expect(r.facts.some((f) => f.includes("sauvegarde de Constitution DD"))).toBe(true);
+    expect(r.hints.some((f) => f.includes("sauvegarde de Constitution DD"))).toBe(true);
     // La joueuse répond avec un 1 : ratée, la concentration tombe.
     const reponse = await answerSaveRequest(client(joueuse), { campaignId, requestId: d!.id, callerId: joueuse.id, locale: "fr", input: { mode: "die", natural: 1, modifierIncluded: false } });
     expect(reponse).toMatchObject({ ok: true, passed: false });
@@ -131,6 +132,35 @@ describe.skipIf(!hasCreds)("concentration d'un PJ touché à la table (V4-168, i
     const r = await frapper([3, 3]);
     if (!r.ok) throw new Error(r.reason);
     expect(await demandes()).toHaveLength(0);
+    expect(await concentration()).toBeNull();
+  }, 120000);
+
+  /** Une sauvegarde de Dextérité qui fait 8 dégâts ratée, 4 réussie (un souffle de monstre), demandée par le MJ. */
+  const souffle = () =>
+    insertSaveRequest(client(gm), {
+      campaignId, combatId, originRollId: null, targetKind: "participant", targetId: lignes.Lia!, targetEntityId: lia, targetUserId: joueuse.id,
+      label: "Souffle", ability: "dex", dc: 30, effect: { on_fail: { damage: 8, conditions: [] }, on_success: { damage: 4, conditions: [] } } as unknown as Json,
+    });
+
+  it("complément : la joueuse rate la sauvegarde d'un souffle ; ses dégâts demandent la sauvegarde de concentration (changement signé)", async () => {
+    await remettre(liaMax);
+    const demande = await souffle();
+    const r = await answerSaveRequest(client(joueuse), { campaignId, requestId: demande.id, callerId: joueuse.id, locale: "fr", input: { mode: "die", natural: 1, modifierIncluded: false } });
+    expect(r).toMatchObject({ ok: true, passed: false });
+    const [d] = await demandes();
+    expect(d).toMatchObject({ ability: "con", dc: 10, target_user_id: joueuse.id });
+    expect((d!.effect as { concentration?: { label: string } }).concentration).toEqual({ label: "Bénédiction" });
+    await answerSaveRequest(client(joueuse), { campaignId, requestId: d!.id, callerId: joueuse.id, locale: "fr", input: { mode: "die", natural: 20, modifierIncluded: false } });
+    expect((await concentration())?.label).toBe("Bénédiction");
+  }, 120000);
+
+  it("complément : le MJ répond pour elle au souffle ; la sauvegarde de concentration est demandée aussi", async () => {
+    await remettre(liaMax);
+    const demande = await souffle();
+    expect(await answerSaveRequest(client(gm), { campaignId, requestId: demande.id, callerId: gm.id, locale: "fr", input: { mode: "die", natural: 1, modifierIncluded: false } })).toMatchObject({ ok: true, passed: false });
+    const [d] = await demandes();
+    expect(d).toMatchObject({ ability: "con", dc: 10 });
+    expect(await answerSaveRequest(client(gm), { campaignId, requestId: d!.id, callerId: gm.id, locale: "fr", input: { mode: "die", natural: 1, modifierIncluded: false } })).toMatchObject({ ok: true, passed: false });
     expect(await concentration()).toBeNull();
   }, 120000);
 });

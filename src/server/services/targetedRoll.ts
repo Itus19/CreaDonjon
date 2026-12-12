@@ -528,6 +528,35 @@ export async function applyResolvedEffects(
       ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
       : { mj: [], publiques: [] };
 
+  // V4-168 : à la table (journal du MJ, ou geste signé d'une joueuse), un PJ concentré qui perd des PV reçoit sa
+  // sauvegarde de Constitution, une par coup, par la fenêtre des deux côtés ; tombé à 0 PV, sa concentration tombe
+  // sans jet. Le solo et l'attaque d'opportunité lancent ce jet par le serveur (`jetsDeConcentration`).
+  // Coût (QUOTAS) : rien sans PJ touché.
+  if (params.combatId && (params.gmJournal || params.signedWrites)) {
+    const coupsSurPj = applied.changes.flatMap((c) => {
+      if (c.kind !== "hp" || !c.who.startsWith("participant:")) return [];
+      const id = c.who.slice("participant:".length);
+      const ligne = participants.find((p) => p.id === id);
+      const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
+    });
+    if (coupsSurPj.length > 0) {
+      hintsRompues.push(
+        ...(await demandesDeConcentrationDesPj(supabase, {
+          campaignId: params.campaignId,
+          combatId: params.combatId,
+          callerId: params.callerId,
+          originRollId: params.fromEventId,
+          participants,
+          coups: coupsSurPj,
+          joueuses: new Map((await listCampaignCharacters(supabase, params.campaignId)).map((c) => [c.entity_id, c.user_id])),
+          locale: "fr",
+          callerIsGm: !params.signedWrites,
+        }))
+      );
+    }
+  }
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -2237,33 +2266,6 @@ export async function resolveTargetedRoll(
       : {}),
   });
 
-  // V4-168 : un PJ concentré que le MJ touche reçoit sa sauvegarde de Constitution, une par coup, par la fenêtre
-  // des deux côtés ; tombé à 0 PV, sa concentration tombe sans jet. Une joueuse ne crée pas de demande (RLS).
-  if (!joueur) {
-    // Les lignes touchées : la cible, et celles d'un sort de zone ; leur nom et leur entité ne changent pas au coup.
-    const participantsALaFin = [target, ...(ciblesDeZone ?? []).filter((c) => c.id !== target.id)];
-    const coupsSurPj = outcome.applied.changes.flatMap((c) => {
-      if (c.kind !== "hp" || !c.who.startsWith("participant:")) return [];
-      const id = c.who.slice("participant:".length);
-      const ligne = participantsALaFin.find((p) => p.id === id);
-      const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
-      return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
-    });
-    if (coupsSurPj.length > 0) {
-      facts.push(
-        ...(await demandesDeConcentrationDesPj(supabase, {
-          campaignId: params.campaignId,
-          combatId: combat.id,
-          callerId: params.callerId,
-          originRollId: rollEvent.id,
-          participants: participantsALaFin,
-          coups: coupsSurPj,
-          joueuses: new Map(campaignCharacters.map((c) => [c.entity_id, c.user_id])),
-          locale: params.locale,
-        }))
-      );
-    }
-  }
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
     const gestes: TriggerEvent[] = input.kind === "spell_save" || input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];

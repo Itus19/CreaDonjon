@@ -15,6 +15,8 @@ import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
 import { demandeDeConcentration } from "@/src/core/rules/saveRequest";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
+import { applySignedEngineChange } from "@/src/server/services/engineSigning";
+import { randomUUID } from "node:crypto";
 import type { Json } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
@@ -172,10 +174,12 @@ export async function demandesDeConcentrationDesPj(
     combatId: string;
     callerId: string;
     originRollId: string | null;
-    participants: readonly CombatParticipantRow[];
+    participants: readonly Pick<CombatParticipantRow, "id" | "entity_id" | "label">[];
     coups: readonly { participantId: string; degats: number; aTerre: boolean }[];
     joueuses: ReadonlyMap<string, string | null>;
     locale: Locale;
+    /** Le MJ écrit la demande ; une joueuse (sa réponse, son geste) la fait écrire par un changement signé (ADR 0099). */
+    callerIsGm: boolean;
   }
 ): Promise<string[]> {
   const faits: string[] = [];
@@ -201,6 +205,15 @@ export async function demandesDeConcentrationDesPj(
     if (!ctx) throw new Error(`Fiche introuvable pour la demande de concentration : ${entityId}`);
     for (const degats of coups.degats) {
       const d = demandeDeConcentration({ cible: ligne.label, tenu: concentration.label, degats, avantage: ctx.sheet.concentrationAdvantage === true });
+      if (!params.callerIsGm) {
+        // La base déduit la fiche de la cible et le compte qui répond de la ligne nommée ; la joueuse n'écrit jamais la demande.
+        await applySignedEngineChange(supabase, {
+          campaignId: params.campaignId,
+          changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: params.combatId, target_id: ligne.id, label: d.label, ability: d.ability, dc: d.dc, effect: d.effect as unknown as Record<string, unknown>, origin_roll_id: params.originRollId } }],
+        });
+        faits.push(`${ligne.label} est touché pendant sa concentration sur ${concentration.label} : sauvegarde de Constitution DD ${d.dc} demandée.`);
+        continue;
+      }
       await insertSaveRequest(supabase, {
         campaignId: params.campaignId,
         combatId: params.combatId,
