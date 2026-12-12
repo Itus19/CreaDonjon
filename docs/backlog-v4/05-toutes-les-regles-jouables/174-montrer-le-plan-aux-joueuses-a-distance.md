@@ -1,4 +1,4 @@
-# ☐ V4-174 — Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse · `M` · sans modèle IA · Modèle conseillé : Sonnet (réglage : Opus)
+# ☑ V4-174 — Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse · `M` · sans modèle IA · Modèle conseillé : Sonnet (réglage : Opus)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,11 +14,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Interrupteur coupé : une joueuse à distance ne reçoit aucune position (testé côté serveur).
-- [ ] Interrupteur allumé : elle voit le plan, et peut le replier ; son choix est retenu sur son appareil.
-- [ ] À la table, rien ne change.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Interrupteur coupé : une joueuse à distance ne reçoit aucune position (testé côté serveur).
+- [x] Interrupteur allumé : elle voit le plan, et peut le replier ; son choix est retenu sur son appareil.
+- [x] À la table, rien ne change.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-165.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026, esquisses A1 + B1 choisies par l'auteur).
+- Réglage `table_settings.remote_plan_shown` (coupé par défaut, aucune migration) ; `planVisibleAuxJoueuses` : caché seulement quand la partie est « à distance » et que le MJ n'a pas montré le plan. En « les deux » et à la table, le plan reste visible.
+- Barrière serveur (règle 5) : `getPlayerCombatView` retire les positions, `lireZonesDuPlan` rend aucune zone, tant que le plan est caché.
+- Route `PUT /api/campaigns/{id}/plan-aux-joueuses` (MJ seul) : écrit le réglage et touche le combat en cours pour que les joueuses relisent leur vue.
+- Interrupteur « Montrer le plan aux joueuses » dans la barre au-dessus du plan de la vue Bataille du MJ à distance ; bouton « Plan ▾ / ▴ » chez la joueuse, repli retenu sur l'appareil.
+- Limites : l'interrupteur n'existe que sur l'écran de bataille large du MJ (le MJ sur petit écran garde la liste) ; le déplacement d'un jeton par une joueuse reste accepté plan caché ; pas de test avec deux vrais comptes.

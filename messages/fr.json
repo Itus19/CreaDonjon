@@ -2892,6 +2892,9 @@
     "budgetAttaquesSur": "{restantes} / {total} attaques restantes",
     "budgetDepasse": "Le budget du tour est dépassé. Le MJ tranche.",
     "ecran": {
+      "planLibelle": "Plan",
+      "planReplier": "Replier le plan",
+      "planAfficher": "Afficher le plan",
       "aria": "Écran de combat",
       "ordreAria": "Ordre du tour",
       "tourDe": "Tour de {nom}",
@@ -4553,6 +4556,12 @@
     }
   },
   "distance": {
+    "planMontre": {
+      "libelle": "Montrer le plan aux joueuses",
+      "montre": "Les joueuses voient le plan.",
+      "cache": "Le plan reste caché aux joueuses.",
+      "erreur": "Impossible de changer l'affichage du plan."
+    },
     "nav": "À distance",
     "navMj": "Jeu à distance",
     "aLaMain": "à la main",

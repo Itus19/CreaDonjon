@@ -36,6 +36,7 @@ import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
 import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
 import PlanCombat from "./PlanCombat";
+import { usePlanReplie } from "@/components/shared/usePlanReplie";
 import ResumeDeMonPerso from "./ResumeDeMonPerso";
 import VoletDeCombat from "./VoletDeCombat";
 import ZoneAOnglets from "./ZoneAOnglets";
@@ -126,6 +127,10 @@ export default function EcranDeCombatJoueuse({
   const bornes = colonnes ? BORNES_JOUEUSE_TABLETTE : voletEnOnglet ? BORNES_JOUEUSE_TOUR : BORNES_JOUEUSE_REPOS;
   const cle = colonnes ? CLES_POIGNEE_JOUEUSE.tablette : voletEnOnglet ? CLES_POIGNEE_JOUEUSE.tour : CLES_POIGNEE_JOUEUSE.repos;
   const [fraction, definirFraction] = usePositionPoignee(cle, bornes.defaut, bornes.min, bornes.max);
+  // V4-174 : le MJ peut ne pas montrer le plan (à distance) ; chaque joueuse peut aussi le replier chez elle, choix retenu sur l'appareil.
+  const planMontre = combat.planVisible !== false;
+  const [replie, definirReplie] = usePlanReplie(`creadonjon:plan-replie:${campaignId}`);
+  const planAffiche = planMontre && !replie;
 
   const cleZones = `${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`;
   const zones = useZonesDurables(campaignId, combat.id, cleZones);
@@ -164,6 +169,19 @@ export default function EcranDeCombatJoueuse({
     />
   );
 
+  /** V4-174 (esquisse B1) : « Plan ▾ » replie, « Plan ▴ » rouvre ; absent quand le MJ ne montre pas le plan. */
+  const basculePlan = planMontre ? (
+    <button
+      type="button"
+      onClick={() => definirReplie(!replie)}
+      aria-expanded={!replie}
+      aria-label={replie ? t("planAfficher") : t("planReplier")}
+      data-testid="bascule-plan"
+      className="mx-auto my-1 flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-edge bg-panel px-3 text-xs text-ink-soft transition-colors hover:bg-panel-raised"
+    >
+      {t("planLibelle")} <span aria-hidden>{replie ? "▴" : "▾"}</span>
+    </button>
+  ) : null;
   const volet: ReactNode = moi ? (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <GestesDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moi={moi} onFait={onRelire} />
@@ -209,8 +227,21 @@ export default function EcranDeCombatJoueuse({
   const poignee = (
     <PoigneeVerticale conteneur={centre} fraction={fraction} min={bornes.min} max={bornes.max} onChange={definirFraction} etiquette={tb("poignee")} />
   );
+  /** Le plan, sa poignée et le bouton de repli : rien du tout quand il est caché ou replié. */
+  const hautDeLEcran = planAffiche ? (
+    <>
+      <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
+        {plan}
+      </section>
+      {basculePlan}
+      {poignee}
+    </>
+  ) : (
+    basculePlan
+  );
+
   const zoneDuBas = (combatTel: ReactNode | undefined, tete?: ReactNode) => (
-    <div className="flex min-h-0 flex-col gap-2" style={{ flex: `${1 - fraction} 1 0` }}>
+    <div className="flex min-h-0 flex-col gap-2" style={{ flex: planAffiche ? `${1 - fraction} 1 0` : "1 1 0" }}>
       {tete}
       <div className="min-h-0 flex-1">
         <ZoneAOnglets
@@ -242,10 +273,7 @@ export default function EcranDeCombatJoueuse({
             <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => participants.find((p) => p.id === id)?.side === "ally"} onSelection={setSelectionId} />
           </aside>
           <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
-            <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
-              {plan}
-            </section>
-            {poignee}
+            {hautDeLEcran}
             {zoneDuBas(undefined)}
           </div>
           <aside className={`min-h-0 overflow-hidden ${PANNEAU}`} aria-label={t("maFicheTitre")}>
@@ -256,10 +284,7 @@ export default function EcranDeCombatJoueuse({
         <>
           <OrdreDuTourBande participants={participants} moiId={moiId} />
           <div ref={centre} className="flex min-h-0 flex-1 flex-col">
-            <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
-              {plan}
-            </section>
-            {poignee}
+            {hautDeLEcran}
             {voletEnOnglet
               ? zoneDuBas(volet, ligneDernierMessage)
               : zoneDuBas(undefined, moi ? <ResumeDeMonPerso moi={moi} ca={reperes?.ca ?? null} onOuvrirFiche={() => setFicheOuverte(true)} /> : null)}
