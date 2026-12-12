@@ -6,11 +6,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Maquette validée par l'auteur le 12 décembre 2026** : `/mnt/project-files/poser-les-jetons/maquette-ecran-de-bataille.html` (à ouvrir avant de coder ; elle fait foi pour la disposition, pas pour les chiffres, qui y sont simulés).
 
+**Disposition amendée le 12 décembre 2026 (choix C de l'auteur)** : `/mnt/project-files/poser-les-jetons/esquisses-bataille-a-distance.html`, esquisse C. Elle l'emporte sur la maquette pour la place de la bande du bas ; la maquette fait foi pour tout le reste.
+
 **À faire.**
 - Refonte de `InitiativeTracker` en trois colonnes sur grand écran : ordre du tour (PJ compris), plan, volet de la créature sélectionnée (V4-157) ; sous 1024 px, la bascule Liste / Plan actuelle reste.
 - Ordre du tour compact : rang, jeton entouré de l'anneau de PV (`AnneauPv`, arc bleu des PV temporaires), nom, CA, premier état, PV chiffrés. Cliquer une ligne ou un jeton sélectionne la créature des deux côtés.
 - Barre du haut : nom du combat, round, « Précédent » et « Au suivant » (créature suivante, pas round suivant), lumière, « + Créature », menace, suspendre, terminer.
-- Bande du bas à onglets : Journal (jets et effets du combat, corrections « à la main » marquées), Zones et effets (zones qui durent, auras, états, avec leur durée), En attente (réactions et sauvegardes demandées), Règles (recherche d'une règle ou d'un état).
+- Colonne du centre en deux parties, **le plan puis la zone à onglets, séparées par une poignée à glisser** (la même que sur le téléphone, V4-163 : bornes pour que ni l'une ni l'autre ne disparaisse, position retenue sur l'appareil). La zone à onglets n'a que la largeur du plan ; l'ordre du tour et le volet prennent toute la hauteur de l'écran.
+- Zone à onglets : Journal (jets et effets du combat, corrections « à la main » marquées), Zones et effets (zones qui durent, auras, états, avec leur durée), En attente (réactions et sauvegardes demandées), Règles (recherche d'une règle ou d'un état). Le premier onglet est écrit pour devenir le « Fil » du jeu à distance (V4-165) : une liste d'entrées datées dans l'ordre, avec une place prévue en bas pour une saisie ; à la table il s'appelle « Journal » et n'a pas de saisie.
 - Aucun sondage nouveau : les lectures suivent les signaux existants (`useCombatTempsReel`, `cle` de `PlanAvecZones`). Dire ce que chaque onglet charge (QUOTAS).
 - Mettre à jour `docs/ARCHITECTURE.md` si une frontière bouge, et `docs/FLUX.md`.
 
@@ -19,6 +22,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Critères d'acceptation**
 - [ ] Un combat de quatre PJ et deux monstres se mène du premier au dernier tour sans quitter l'écran.
 - [ ] Sélectionner un PJ ou un monstre ouvre son volet ; ses boutons jouent les règles.
+- [ ] La poignée agrandit le plan ou la zone à onglets et s'arrête à ses bornes ; sa position est retenue.
 - [ ] Le journal montre les jets, les effets et les corrections à la main.
 - [ ] Sous 1024 px, l'écran actuel (Liste / Plan) fonctionne comme avant.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
