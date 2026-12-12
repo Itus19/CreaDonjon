@@ -1,5 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import type { DeSaisi } from "@/src/core/dice/deLaTable";
+import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -133,7 +135,7 @@ export type RefusOpportuniteTable = "not_found" | "forbidden" | "plus_en_attente
  */
 export async function repondreOpportuniteALaTable(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; userId: string; reactorId: string; moverId: string; frapper: boolean; locale: Locale }
+  params: { campaignId: string; combatId: string; userId: string; reactorId: string; moverId: string; frapper: boolean; locale: Locale; /** V4-162 */ tableDice?: readonly DeSaisi[] }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusOpportuniteTable }> {
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
@@ -197,7 +199,7 @@ export async function repondreOpportuniteALaTable(
         degats = touche !== false ? jet.degats : 0;
       }
     } else if (attaquant.entity_id) {
-      const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac } });
+      const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
       faits = [coup.phrase];
       degats = coup.degats;
     } else {
@@ -222,6 +224,8 @@ export async function repondreOpportuniteALaTable(
       faits.push(...changes);
     }
   }
+  // V4-162 : la réponse d'une joueuse saisie par le MJ se dit au journal.
+  if (callerIsGm && (await reponseDUnePersonne(supabase, params.campaignId, attaquant))) faits = [...faits, "Réponse saisie par le MJ."];
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: attaquant.id,

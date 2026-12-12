@@ -1,4 +1,6 @@
 import "server-only";
+import type { DeSaisi } from "@/src/core/dice/deLaTable";
+import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { z } from "zod";
@@ -35,7 +37,7 @@ export type RefusReactionTable = "not_found" | "forbidden" | "plus_en_attente";
  */
 export async function repondreReactionALaTable(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string; reagir: boolean; locale: Locale }
+  params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string; reagir: boolean; locale: Locale; /** V4-162 */ tableDice?: readonly DeSaisi[] }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
@@ -71,7 +73,7 @@ export async function repondreReactionALaTable(
   if (!params.reagir) {
     faits = [`${reacteur.label} ne rend pas le coup à ${source.label}.`];
   } else {
-    const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac } });
+    const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
     faits = [`Représailles : ${coup.phrase}`];
     degats = coup.degats;
     apres = retirerOffreDeReaction(usage, offre, stamp);
@@ -93,6 +95,8 @@ export async function repondreReactionALaTable(
     });
     faits.push(...changes);
   }
+  // V4-162 : la réponse d'une joueuse saisie par le MJ se dit au journal.
+  if (callerIsGm && (await reponseDUnePersonne(supabase, params.campaignId, reacteur))) faits = [...faits, "Réponse saisie par le MJ."];
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: reacteur.id,
@@ -138,7 +142,7 @@ async function repondreContresort(
     lu.input.actor.kind === "character" &&
     lu.input.actor.entityId === p.lanceur.entity_id &&
     lu.input.action.kind === "spell" &&
-    (lu.input.kind === "spell_attack" || lu.input.kind === "spell_save" || lu.input.kind === "heal");
+    (lu.input.kind === "spell_attack" || lu.input.kind === "spell_save" || lu.input.kind === "heal" || lu.input.kind === "spell_effect");
 
   // Toutes les offres de Contresort sur ce sort tombent, et le sort suspendu quitte la ligne du lanceur.
   const offre = { regle: CONTRESORT, sourceId: p.lanceur.id };

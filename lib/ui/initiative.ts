@@ -240,7 +240,7 @@ export function estUneArme(blocs: readonly BlocDeRegle[] | undefined): boolean {
   return blocs?.some((b) => b.blockType === "weapon") ?? false;
 }
 
-export type GenreSort = "spell_attack" | "spell_save" | "heal";
+export type GenreSort = "spell_attack" | "spell_save" | "heal" | "spell_effect";
 
 /**
  * Quel jet ciblé un sort sait faire, d'après son premier effet : un jet
@@ -259,6 +259,8 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   if (genre === "attack") return { genre: "spell_attack", niveau };
   if (genre === "save") return { genre: "spell_save", niveau };
   if (genre === "heal") return { genre: "heal", niveau };
+  // V4-151 : un mot de pouvoir (selon les PV de la cible) se prononce, sans jet du lanceur.
+  if (genre === "threshold") return { genre: "spell_effect", niveau };
   return { genre: null, niveau };
 }
 
@@ -454,7 +456,7 @@ export function validationMjRequise(acteur: TargetedRollInput["actor"], cible: {
 export function sortieDepuisJetCible(
   reponse: ReponseJetCible,
   kind: GenreJetCible,
-  contexte: { acteur: string; cible: string; libelle: (cle: "touche" | "rate" | "attaque" | "degats" | "sauvegarde" | "soin" | "attenteReactions", cible: string) => string }
+  contexte: { acteur: string; cible: string; libelle: (cle: "touche" | "rate" | "attaque" | "degats" | "sauvegarde" | "soin" | "prononce" | "attenteReactions", cible: string) => string }
 ): SortieJet {
   const { acteur, cible, libelle } = contexte;
   // V3.1-161 : une fenêtre de réaction est ouverte ; ni verdict ni total, la suite viendra à la reprise.
@@ -482,6 +484,9 @@ export function sortieDepuisJetCible(
     what = effetDesChanges(reponse.changes) ?? libelle("degats", cible);
   } else if (kind === "spell_save") {
     what = libelle("sauvegarde", cible);
+  } else if (kind === "spell_effect") {
+    // V4-151 : un mot de pouvoir — l'effet sur la cible (« Gobelin : 7 → 0 PV »), sinon le mot prononcé (Étourdi).
+    what = effetDesChanges(reponse.changes) ?? libelle("prononce", cible);
   } else {
     what = effetDesChanges(reponse.changes) ?? libelle("soin", cible);
   }

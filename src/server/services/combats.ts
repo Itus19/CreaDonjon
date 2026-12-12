@@ -179,6 +179,8 @@ interface CombatEventPayload {
   triggers?: unknown;
   /** V4-65 : « ↶ Annuler » rend aussi le compte de tour d'avant (une réaction dépensée, une offre retirée). */
   restore_turn_usage?: true;
+  /** V4-160 : une correction à la main du MJ (aucune règle jouée) ; le journal la marque. */
+  by_hand?: true;
 }
 
 /**
@@ -199,6 +201,8 @@ export async function journalCombatEvent(
     actor?: "gm" | "player";
     /** V4-65 : l'annulation rend le compte de tour de `before` (seulement pour ce qui le change exprès). */
     restoreTurnUsage?: boolean;
+    /** V4-160 : une correction à la main. */
+    byHand?: boolean;
   }
 ): Promise<void> {
   if (!combat.session_id) return;
@@ -212,6 +216,7 @@ export async function journalCombatEvent(
     note: params.note,
     ...(params.triggers ? { triggers: params.triggers } : {}),
     ...(params.restoreTurnUsage ? { restore_turn_usage: true as const } : {}),
+    ...(params.byHand ? { by_hand: true as const } : {}),
   };
   await insertSessionEvent(supabase, {
     sessionId: combat.session_id,
@@ -851,7 +856,7 @@ async function porteursValides(supabase: TypedClient, ligne: CombatParticipantRo
  */
 export async function patchCombatParticipant(
   supabase: TypedClient,
-  params: { participantId: string; patch: ParticipantPatchInput; actorUserId: string; note: string }
+  params: { participantId: string; patch: ParticipantPatchInput; actorUserId: string; note: string; /** V4-160 */ byHand?: boolean }
 ): Promise<CombatParticipantRow | null> {
   const participant = await getCombatParticipantById(supabase, params.participantId);
   if (!participant) return null;
@@ -929,6 +934,7 @@ export async function patchCombatParticipant(
     after: deathBefore && params.patch.deathSaves ? { ...updated, death_saves: params.patch.deathSaves } : updated,
     note: params.note,
     actorUserId: params.actorUserId,
+    ...(params.byHand ? { byHand: true } : {}),
   });
 
   return updated;
@@ -979,6 +985,8 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
       ...(before.resources_used !== undefined ? { resourcesUsed: before.resources_used } : {}),
       // V3.1-169 : un déplacement sur le plan se défait aussi ; un journal d'avant les positions n'y touche pas.
       ...(before.pos_x !== undefined ? { position: before.pos_x !== null && before.pos_y !== null ? { x: Number(before.pos_x), y: Number(before.pos_y) } : null } : {}),
+      // V4-160 : une CA corrigée à la main se défait aussi ; un journal d'avant n'y touche pas.
+      ...(before.ac !== undefined ? { ac: before.ac } : {}),
       // V4-65 : une réaction rendue (attaque d'opportunité annulée).
       ...(last.payload.restore_turn_usage && before.turn_usage !== undefined ? { turnUsage: before.turn_usage } : {}),
     });

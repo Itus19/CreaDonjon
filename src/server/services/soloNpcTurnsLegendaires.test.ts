@@ -32,7 +32,10 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
   }),
   putSceneState: async () => undefined,
 }));
-vi.mock("@/src/server/services/soloRollWindow", () => ({ fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }) }));
+vi.mock("@/src/server/services/soloRollWindow", () => ({
+  fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
+  fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => ({ kind: "continue", degats: p.degats, names: null }),
+}));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 2 }),
   listCombatParticipants: async () => lignes,

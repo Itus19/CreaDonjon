@@ -6,6 +6,7 @@ import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
 import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
+import type { ActiveDurableEffect } from "./durableEffects";
 
 /**
  * V3.2-161 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
@@ -203,8 +204,10 @@ export interface SortJouable {
   utilises: number;
   /** La moyenne de ses dégâts au niveau où le PNJ le lance ; 0 sans dégâts. */
   moyenne: number;
-  /** Il impose un état (Immobilisation de personne) : pas encore joué par le moteur pour un PNJ. */
+  /** Il impose un état (Immobilisation de personne). */
   impose: boolean;
+  /** V4-154 : les états qu'il impose (clés SRD) ; absents d'un sort qui impose, il n'est pas joué. */
+  etats?: string[];
   /** V3.2-162 — combien d'ennemis du PNJ il toucherait (une zone) ; 1 par défaut. */
   touches?: number;
   /** V3.2-164 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
@@ -216,7 +219,8 @@ export interface SortJouable {
  * sort de dégâts le plus fort qui lui reste quand il frappe plus fort que sa
  * meilleure arme à portée (`moyenneArme`, `null` sans arme utilisable). Un
  * sort à volonté ne remplace pas une arme ; qui veut survivre ne gaspille
- * pas ses sorts. Un sort sans dégâts ou qui impose un état n'est pas joué.
+ * pas ses sorts. Un sort sans dégâts n'est pas joué ; V4-154 : un sort qui
+ * impose un état que la cible ne porte pas passe d'abord.
  * V3.2-162 : un sort de zone vaut ses dégâts fois les ennemis qu'il prend.
  * V3.2-164 (choix de l'auteur) : chaque allié pris retire autant qu'un ennemi
  * en rapporte ; un sort qui ne vaut rien ou moins n'est pas joué. Un PNJ peut
@@ -225,10 +229,21 @@ export interface SortJouable {
 /** Ce que vaut un sort ce tour : ses dégâts moyens fois (ennemis touchés − alliés touchés). */
 const valeur = (s: SortJouable) => s.moyenne * (Math.max(1, s.touches ?? 1) - (s.allies ?? 0));
 
-export function sortDuTour(p: { sorts: readonly SortJouable[]; moyenneArme: number | null; but?: ButDeCombat }): string | null {
+export function sortDuTour(p: {
+  sorts: readonly SortJouable[];
+  moyenneArme: number | null;
+  but?: ButDeCombat;
+  /** V4-154 : les états que porte déjà la cible visée ; un sort qui en impose un autre passe d'abord. */
+  etatsDeLaCible?: readonly string[];
+}): string | null {
   if (p.but === "survivre") return null;
+  const disponible = (s: SortJouable) => (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages);
+  // V4-154 : comme une capacité qui pose un état seul (`soloNpcTurns`, V4-104) : d'abord, tant que la cible ne le porte pas.
+  const etatNeuf = (s: SortJouable) => s.impose && (s.etats?.length ?? 0) > 0 && p.etatsDeLaCible !== undefined && !s.etats!.every((e) => p.etatsDeLaCible!.includes(e));
+  const prioritaire = p.sorts.filter((s) => disponible(s) && etatNeuf(s) && Math.max(1, s.touches ?? 1) > (s.allies ?? 0)).sort((a, b) => valeur(b) - valeur(a))[0];
+  if (prioritaire) return prioritaire.key;
   const jouables = p.sorts
-    .filter((s) => valeur(s) > 0 && !s.impose && (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages))
+    .filter((s) => valeur(s) > 0 && (!s.impose || (s.etats?.length ?? 0) > 0) && disponible(s))
     .sort((a, b) => valeur(b) - valeur(a));
   const choisi = jouables[0];
   if (!choisi) return null;
@@ -341,4 +356,40 @@ export function epargnerAllies(p: { cibles: readonly string[]; allies: ReadonlyS
 /** V3.2-164 — la fiche porte le trait « Sculpter les sorts » (nom anglais du SRD ou français). */
 export function sculpteLesSorts(traits: readonly { name: string }[] | undefined): boolean {
   return (traits ?? []).some((t) => /^(sculpt spells|sculpter les sorts)$/i.test(t.name.trim()));
+}
+
+/**
+ * V4-127, V4-154 — l'effet qui tient l'état qu'un sort de PNJ impose à une cible qui a raté : tenu par la
+ * concentration du lanceur (rompue, il tombe) et, si le sort le dit, refait à la fin des tours de la cible.
+ * Le même à la table (`monstresALaTable`) et en solo. `porteur` : l'entité d'un PJ, ou `participant:<ligne>`.
+ */
+export function effetDEtatsDuSort(p: {
+  sortKey: string;
+  nom: string;
+  porteur: string;
+  lanceurId: string;
+  etats: readonly string[];
+  concentration: boolean;
+  repete: { ability: Ability; dc: number } | null;
+  round: number | null;
+}): ActiveDurableEffect {
+  return {
+    instanceId: `cast:${p.sortKey}:${p.porteur}`,
+    effectId: p.sortKey,
+    activationId: `cast:${p.sortKey}`,
+    label: p.nom,
+    bearer: p.porteur,
+    source: `participant:${p.lanceurId}`,
+    conditions: [...p.etats],
+    modifiers: [],
+    concentration: p.concentration,
+    endsOn: [],
+    remainingRounds: null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: p.round,
+    ...(p.repete ? { repeatSave: p.repete } : {}),
+  };
 }

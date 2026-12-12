@@ -50,7 +50,7 @@ vi.mock("@/src/server/repos/combats", () => ({
   },
 }));
 vi.mock("@/src/server/repos/campaigns", () => ({
-  listCampaignCharacters: async () => [{ entity_id: "kaelis", is_pc: true }],
+  listCampaignCharacters: async () => [{ entity_id: "kaelis", is_pc: true, user_id: "joueuse" }],
   getClaimedCharacterEntityId: async () => "kaelis",
 }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => ids.filter((i) => i === "gob").map((entity_id) => ({ entity_id, data: GOBELIN })) }));
@@ -68,7 +68,8 @@ vi.mock("@/src/server/services/engineSigning", () => ({
     signes.push(...p.changes);
   },
 }));
-vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({ jetAuPassageDuPj: async () => ({ phrase: "Kaëlis frappe le gobelin au passage (attaque d'opportunité) avec Épée longue : 17 (dé : 12) contre CA 15 — touché. Dégâts : 8.", degats: 8 }) }));
+const desRecus: unknown[] = [];
+vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({ jetAuPassageDuPj: async (_s: unknown, p: { tableDice?: unknown }) => (desRecus.push(p.tableDice), { phrase: "Kaëlis frappe le gobelin au passage (attaque d'opportunité) avec Épée longue : 17 (dé : 12) contre CA 15 — touché. Dégâts : 8.", degats: 8 }) }));
 vi.mock("@/src/server/services/targetedRoll", () => ({
   applyResolvedEffects: async (_s: unknown, p: { effects: unknown[] }) => {
     effets.push(...p.effects);
@@ -158,6 +159,14 @@ describe("V4-65 (table) — la réponse", () => {
     expect(r.ok && r.faits[0]).toMatch(/^Kaëlis frappe le gobelin au passage/);
     expect(signes).toEqual([{ kind: "turn_usage", id: "lk", turn_usage: { reaction_at: "2:0", once: {} } }]);
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lg", amount: 8 }]);
+  });
+
+  it("V4-162 : le MJ répond pour la joueuse avec le dé de la table : le dé passe au jet, le journal le dit", async () => {
+    lignes = [kaelis({ turn_usage: { reaction_at: null, once: { "opportunite:lg": "2:0" } } }), gobelin()];
+    desRecus.length = 0;
+    const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lk", moverId: "lg", frapper: true, locale: "fr", tableDice: [{ faces: 20, value: 12 }] });
+    expect(desRecus).toEqual([[{ faces: 20, value: 12 }]]);
+    expect(r.ok && r.faits.at(-1)).toBe("Réponse saisie par le MJ.");
   });
 
   it("laisser partir : l'offre tombe, la réaction reste", async () => {

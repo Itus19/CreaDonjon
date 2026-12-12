@@ -964,6 +964,52 @@
       }
     ]
   },
+  "bard-expertise": {
+    "_regle": "V4-145 — Expertise (barde, niveaux 2 et 9) : l'expertise dans deux competences deja maitrisees, puis deux autres au niveau 9 de barde.",
+    "grants": [
+      {
+        "id": "skills",
+        "label": {
+          "fr": "Expertise",
+          "en": "Expertise"
+        },
+        "count": 2,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      },
+      {
+        "id": "skills-9",
+        "label": {
+          "fr": "Expertise (niveau 9)",
+          "en": "Expertise (level 9)"
+        },
+        "count": 2,
+        "at_level": 9,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      }
+    ]
+  },
+  "lore-bonus-proficiencies": {
+    "_regle": "V4-145 — Maitrises supplementaires (College du Savoir, niveau 3) : la maitrise de trois competences au choix.",
+    "grants": [
+      {
+        "id": "skills",
+        "label": {
+          "fr": "Maîtrises supplémentaires",
+          "en": "Bonus Proficiencies"
+        },
+        "count": 3,
+        "from": {
+          "kind": "skill"
+        }
+      }
+    ]
+  },
   "lore-magical-discoveries": {
     "_regle": "Magical Discoveries (college-of-lore) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
     "grants": [

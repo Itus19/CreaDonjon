@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
 import { defensesEnSituation } from "@/src/core/rules/situation";
 import { lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
@@ -6,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { effectsForSaveOutcome, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -27,7 +28,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { journalCombatEvent } from "@/src/server/services/combats";
-import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
+import { interveneOnRoll, nomsDesReactions, selfReactorPool, zReactionDAllie } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
@@ -35,6 +36,7 @@ import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages } from "@/src/server/services/ecrireUsages";
+import { rngDeLaTable } from "@/src/core/dice/deLaTable";
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
 
 type TypedClient = SupabaseClient<Database>;
@@ -197,10 +199,19 @@ export async function answerSaveRequest(
   } else if (params.input.mode === "roll") {
     // V3.1-191 : une règle de la lanceuse impose le désavantage (Embuscade magique), figé dans la demande.
     // V4-106 (E6) : et l'avantage de ses règles contre cette source (Résistance à la magie) ; les deux s'annulent.
-    const roll = resolveCheckRoll({ modifier: bonus, advantage: combinerTous(effect.data.roll_mode === "disadvantage" ? "disadvantage" : "normal", situation.avantage), bonusDice: dice }, serverRng);
+    const roll = resolveCheckRoll({ modifier: bonus, advantage: combinerTous(effect.data.roll_mode ?? "normal", situation.avantage), bonusDice: dice }, serverRng);
     natural = roll.trace[0]?.value ?? null;
     total = roll.total;
     expression = roll.expression;
+    ast = roll.ast;
+    trace = roll.trace as unknown as Json;
+  } else if (!params.input.modifierIncluded && dice.length > 0) {
+    // V4-162 (V4-159) : le dé de la table saisi seul ; les dés de bonus de la cible (Bénédiction) sont lancés par le serveur.
+    // L'avantage se joue à la table (deux vrais dés, le bon gardé) : le d20 saisi est celui qui compte.
+    const roll = resolveCheckRoll({ modifier: bonus, advantage: "normal", bonusDice: dice }, rngDeLaTable([{ faces: 20, value: params.input.natural }], serverRng));
+    natural = params.input.natural;
+    total = roll.total;
+    expression = `${roll.expression} (d20 de la table : ${natural})`;
     ast = roll.ast;
     trace = roll.trace as unknown as Json;
   } else {
@@ -222,16 +233,21 @@ export async function answerSaveRequest(
       loaded: ctx,
       locale: params.locale,
     });
+    const alliesSiRate = z.array(zReactionDAllie).catch([]).parse(effect.data.allies ?? []);
     const r = await interveneOnRoll(supabase, {
         callerIsGm: false,
       campaignId: request.campaign_id,
       combat,
-      roll: { kind: "save", roller: request.target_entity_id, target: null, natural, total, critRange: 20, ac: null, dc: request.dc, acBonus: 0, damage: null },
+      // V4-145 : les états que l'échec impose (Contre-charme ne joue que contre Charmé ou Effrayé).
+      roll: { kind: "save", roller: request.target_entity_id, target: null, natural, total, critRange: 20, ac: null, dc: request.dc, acBonus: 0, damage: null, conditions: etatsEnJeuDeLaDemande(effect.data) },
       pool,
-      label: `${request.label} : ${total}`,
+      // V4-153 : le nom de la cible, pour l'allié qui lit le bandeau.
+      label: alliesSiRate.length > 0 ? `${ctx.entityName} — ${request.label} : ${total}` : `${request.label} : ${total}`,
       resume: { requestId: request.id, input: params.input },
       origin: "save_request",
       locale: params.locale,
+      // V4-153 (esquisse A) : les réactions des alliés notées par le MJ à la demande (Contre-charme), si elle est ratée.
+      alliesSiRate,
     });
     if (r.kind === "window") return { ok: true, passed: false, natural, total, changes: [], hints: ["En attente des réactions."], ignored: [], rollWindowId: r.windowId };
     if (r.automatic.length > 0) {
@@ -244,7 +260,12 @@ export async function answerSaveRequest(
   // La réponse, d'abord : la fonction refuse un autre compte, une demande
   // déjà répondue ou annulée — rien d'autre n'est écrit avant.
   const answered = await answerSaveRequestRow(supabase, { requestId: request.id, natural, total });
-  if (!answered) return { ok: false, reason: "refused" };
+  if (!answered) {
+    // V4-162 : deux réponses en même temps (la joueuse et le MJ) ; la fonction n'en garde qu'une. L'autre lit
+    // « déjà sa réponse », pas un refus de droit.
+    const relue = await getSaveRequestById(supabase, request.id);
+    return { ok: false, reason: relue && relue.status !== "pending" ? "not_pending" : "refused" };
+  }
   let passed = total >= request.dc;
   // V4-115 (F3, esquisse A) : ratée, le monstre emploie sa Résistance légendaire s'il lui en reste ; d'office, annulable.
   if (!passed && cibleParticipant && (legendaire ?? 0) > 0) {
@@ -287,7 +308,8 @@ export async function answerSaveRequest(
     payload: {
       __v: 1,
       save_request: { id: request.id, origin_roll_id: request.origin_roll_id, label: request.label, ability: request.ability, dc: request.dc, natural, total, passed },
-      facts: [`${request.label} : ${total} — ${passed ? "réussie" : "ratée"}.`],
+      // V4-162 : la réponse d'un PJ saisie par le MJ (elle joue sans l'application, ou il répond pour elle) se dit au journal.
+      facts: [`${request.label} : ${total} — ${passed ? "réussie" : "ratée"}${!answeringAsTarget && request.target_user_id !== null ? " (réponse saisie par le MJ)" : ""}.`],
     } as unknown as Json,
   });
 

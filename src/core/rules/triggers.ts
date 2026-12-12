@@ -176,9 +176,20 @@ export type EffectNode =
   | { action: "attack"; who: string; reach: AttackReach; source: AttackSource; bonus: FormulaNode; on_hit?: EffectNode[]; on_miss?: EffectNode[] }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
-  | { action: "remove_condition"; who: string; key: string }
+  /** V4-151 : `reaction` — la cible n'en sort qu'en dépensant sa Réaction (Mot de pouvoir guérisseur et À terre), si elle l'a encore. */
+  | { action: "remove_condition"; who: string; key: string; reaction?: true }
   | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string }
-  | { action: "heal"; who: string; amount: FormulaNode }
+  /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
+  | { action: "heal"; who: string; amount: FormulaNode; full?: boolean }
+  /**
+   * V4-151 (brique « selon les points de vie de la cible ») — `who` à `max`
+   * points de vie ou moins : `on_under`, sinon `on_over` (Mot de pouvoir
+   * mortel 100, étourdissant 150). Les PV se lisent dans les nombres de `who`
+   * (`hp.current`) ; inconnus, aucune branche : on ne les invente pas.
+   */
+  | { action: "hp_threshold"; who: string; max: FormulaNode; on_under?: EffectNode[]; on_over?: EffectNode[] }
+  /** V4-151 — `who` meurt, sans jet ni dégâts typés (Mot de pouvoir mortel) : se résout en dégâts mortels (PJ : mort sur le coup). */
+  | { action: "kill"; who: string }
   /** ADR 0095 (V3.1-204) — des PV temporaires : on garde le plus grand des deux, jamais la somme. */
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
@@ -297,7 +308,8 @@ export type ResolvedEffect =
     }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
-  | { action: "remove_condition"; who: string; key: string }
+  /** V4-151 : `reaction` — la cible n'en sort qu'en dépensant sa Réaction (Mot de pouvoir guérisseur et À terre), si elle l'a encore. */
+  | { action: "remove_condition"; who: string; key: string; reaction?: true }
   | {
       action: "deal_damage";
       who: string;
@@ -309,7 +321,11 @@ export type ResolvedEffect =
       ignore_resistance?: readonly string[];
       /** V4-109 (A10) : la chute à 0 PV déjà tranchée par l'appelant (le tour des PNJ) ; le tour la suit sans trancher deux fois. */
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
+      /** V4-151 : une mort (Mot de pouvoir mortel), pas des dégâts — le montant vide les PV et passe le maximum. */
+      lethal?: true;
     }
+  /** V4-151 : le seuil lu ; `hp` et `under` valent `null` quand les PV de la cible sont inconnus (aucune branche suivie). */
+  | { action: "hp_threshold"; who: string; max: number; hp: number | null; under: boolean | null }
   | { action: "heal"; who: string; amount: number }
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
@@ -416,14 +432,22 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     }),
     z.object({ action: z.literal("apply_modifier"), who: z.string().min(1), modifier: zModifier }),
     z.object({ action: z.literal("apply_condition"), who: z.string().min(1), key: z.string().min(1) }),
-    z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1) }),
+    z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1), reaction: z.literal(true).optional() }),
     z.object({
       action: z.literal("deal_damage"),
       who: z.string().min(1),
       amount: zFormulaNode,
       damage_type: z.string().min(1).optional(),
     }),
-    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode }),
+    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional() }),
+    z.object({
+      action: z.literal("hp_threshold"),
+      who: z.string().min(1),
+      max: zFormulaNode,
+      on_under: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+      on_over: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+    }),
+    z.object({ action: z.literal("kill"), who: z.string().min(1) }),
     z.object({ action: z.literal("temp_hp"), who: z.string().min(1), amount: zFormulaNode }),
     z.object({
       action: z.literal("spend_resource"),
@@ -676,6 +700,7 @@ export function portEffet(acteur: Pick<TriggerActorState, "marks">, key: string,
 export function effectBranches(e: EffectNode): readonly (readonly EffectNode[])[] {
   if (e.action === "saving_throw") return [e.on_fail ?? [], e.on_pass ?? []];
   if (e.action === "attack") return [e.on_hit ?? [], e.on_miss ?? []];
+  if (e.action === "hp_threshold") return [e.on_under ?? [], e.on_over ?? []];
   return [];
 }
 
@@ -687,6 +712,8 @@ function critEffects(effects: readonly EffectNode[]): EffectNode[] {
         return { ...e, amount: doubleDiceCounts(e.amount) };
       case "saving_throw":
         return { ...e, ...(e.on_fail ? { on_fail: critEffects(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: critEffects(e.on_pass) } : {}) };
+      case "hp_threshold":
+        return { ...e, ...(e.on_under ? { on_under: critEffects(e.on_under) } : {}), ...(e.on_over ? { on_over: critEffects(e.on_over) } : {}) };
       default:
         return e;
     }
@@ -788,8 +815,28 @@ function resolveEffect(
         },
         branch: [],
       };
-    case "heal":
-      return { resolved: { action: "heal", who: effect.who, amount: evalNumber(effect.amount, ctx, fired, rng) }, branch: [] };
+    case "heal": {
+      // V4-151 : « tous ses points de vie » — le manque de la cible, lu dans ses nombres ; inconnu, la formule écrite.
+      const n = actor(ctx, effect.who).numbers;
+      const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : null;
+      return { resolved: { action: "heal", who: effect.who, amount: manque ?? evalNumber(effect.amount, ctx, fired, rng) }, branch: [] };
+    }
+    case "hp_threshold": {
+      const max = evalNumber(effect.max, ctx, fired, rng);
+      const hp = actor(ctx, effect.who).numbers["hp.current"];
+      if (hp === undefined) return { resolved: { action: "hp_threshold", who: effect.who, max, hp: null, under: null }, branch: [] };
+      const under = hp <= max;
+      return { resolved: { action: "hp_threshold", who: effect.who, max, hp, under }, branch: under ? (effect.on_under ?? []) : (effect.on_over ?? []) };
+    }
+    case "kill": {
+      // Mourir n'est pas subir des dégâts : rien d'un type, donc ni Résistance ni Immunité. Le montant vide les PV
+      // temporaires et les PV, et passe le maximum : un PJ meurt sur le coup (dégâts massifs), un monstre tombe à 0.
+      const n = actor(ctx, effect.who).numbers;
+      if (n["hp.current"] === undefined || n["hp.max"] === undefined) {
+        return { resolved: { action: "narrate_hint", text: "La cible meurt (ses points de vie sont inconnus du moteur : à la table de l'appliquer)." }, branch: [] };
+      }
+      return { resolved: { action: "deal_damage", who: effect.who, amount: n["hp.current"] + (n["hp.temp"] ?? 0) + n["hp.max"], lethal: true }, branch: [] };
+    }
     case "temp_hp":
       return { resolved: { action: "temp_hp", who: effect.who, amount: Math.max(0, evalNumber(effect.amount, ctx, fired, rng)) }, branch: [] };
     case "spend_resource":

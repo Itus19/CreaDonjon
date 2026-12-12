@@ -646,7 +646,8 @@ export function operationsPermises(jet: JetReaction): GenreOperation[] {
 /** Les moments qui ont un sens sur le jet visé : « touché » ne se dit que d'une attaque, un jet de dégâts n'a que « quand il est lancé ». */
 export function momentsPermis(jet: JetReaction): MomentReaction[] {
   if (jet === "damage") return ["rolled"];
-  return REACTION_MOMENTS.filter((m) => (m !== "hit" && m !== "critical") || jet === "attack");
+  // V4-145 : une attaque réussie se dit « touché » ; « réussi » est pour les sauvegardes, les tests et le d20.
+  return REACTION_MOMENTS.filter((m) => ((m !== "hit" && m !== "critical") || jet === "attack") && (m !== "succeeded" || jet !== "attack"));
 }
 
 export function nouveauDeclencheur(): BrouillonDeclencheur {
@@ -976,12 +977,16 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "deal_damage":
       return { ...base, who: e.who, type: "deal_damage", montant: formatFormulaNode(e.amount), typeDegats: e.damage_type ?? "" };
     case "heal":
+      // V4-151 : « tous ses points de vie » n'a pas de champ dans le formulaire ; conservé tel quel.
+      if (e.full) return { ...base, who: e.who, type: "opaque", effet: e };
       return { ...base, who: e.who, type: "heal", montant: formatFormulaNode(e.amount) };
     case "temp_hp":
       return { ...base, who: e.who, type: "temp_hp", montant: formatFormulaNode(e.amount) };
     case "apply_condition":
       return { ...base, who: e.who, type: "apply_condition", cle: e.key };
     case "remove_condition":
+      // V4-151 : « en dépensant sa Réaction » n'a pas de champ dans le formulaire ; conservé tel quel.
+      if (e.reaction) return { ...base, who: e.who, type: "opaque", effet: e };
       return { ...base, who: e.who, type: "remove_condition", cle: e.key };
     case "apply_modifier": {
       // Un `apply_modifier` déjà enregistré se relit comme un effet qui dure d'une minute : cible, effet, valeur et libellé sont gardés.
@@ -1002,6 +1007,10 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     }
     case "grant_budget":
       return { ...base, who: e.who, type: "grant_budget", kind: e.kind, montant: formatFormulaNode(e.amount) };
+    case "hp_threshold":
+    case "kill":
+      // V4-151 : le seuil de points de vie et la mort ne se saisissent pas encore dans le formulaire (V4-63) ; conservés tels quels.
+      return { ...base, who: e.who, type: "opaque", effet: e };
     case "move":
       // V4-113 (C11) : le déplacement forcé ne se saisit pas encore dans le formulaire (V4-63) ; conservé tel quel.
       if ("forced" in e) return { ...base, who: e.who, type: "opaque", effet: e };

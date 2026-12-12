@@ -13,7 +13,7 @@ import FicheSort from "../characterCreator/FicheSort";
 import { SPELLBOOK_CLASSES, spellbookKeys, spellbookSize } from "@/src/core/rules/spellbook";
 import { zSubclassSpellcastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { subclassSpellBudget } from "@/src/core/rules/subclassSpellcasting";
-import { budgetDeSortsDeClasse, type ClassSpellBudget } from "@/src/core/rules/budgetSorts";
+import { budgetDeSortsDeClasse, listesDuBudget, type ClassSpellBudget } from "@/src/core/rules/budgetSorts";
 
 function findBlock<T>(blocks: RuleEntryBlockData[] | undefined, blockType: string): T | null {
   const found = blocks?.find((b) => b.blockType === blockType);
@@ -114,7 +114,8 @@ export default function SpellSelectionStep({
 
     const pool = spellEntries.filter((e) => {
       const { classes, level } = spellClassesAndLevel(blocksByKey[e.key]);
-      if (!classes.includes(budget.spellList)) return false;
+      // V4-145 : Secrets magiques ouvrent d'autres listes aux sorts préparés, pas aux sorts mineurs.
+      if (!(kind === "cantrip" ? [budget.spellList] : listesDuBudget(budget)).some((l) => classes.includes(l))) return false;
       return kind === "cantrip" ? level === 0 : level !== null && level >= 1 && level <= budget.maxSpellLevel;
     });
     const cap = kind === "cantrip" ? budget.cantripsAllowed : budget.spellsAllowed;
@@ -178,7 +179,7 @@ export default function SpellSelectionStep({
         });
         const spellPool = spellEntries.filter((e) => {
           const { classes, level } = spellClassesAndLevel(blocksByKey[e.key]);
-          return classes.includes(budget.spellList) && level !== null && level >= 1 && level <= budget.maxSpellLevel;
+          return listesDuBudget(budget).some((l) => classes.includes(l)) && level !== null && level >= 1 && level <= budget.maxSpellLevel;
         });
         const knownCantrips = spellcasting.known.filter((k) => cantripPool.some((p) => p.key === ruleKeyOf(k.ref))).map((k) => ruleKeyOf(k.ref) ?? "");
         const knownSpells = spellcasting.known.filter((k) => spellPool.some((p) => p.key === ruleKeyOf(k.ref))).map((k) => ruleKeyOf(k.ref) ?? "");

@@ -69,9 +69,22 @@ describe("sortDuTour — V3.2-161", () => {
     expect(sortDuTour({ sorts: [boule], moyenneArme: null })).toBe("fireball");
   });
 
-  it("un sort sans dégâts, ou qui impose un état, n'est pas encore joué par le moteur", () => {
+  it("un sort sans dégâts n'est pas joué ; un sort qui impose un état sans dire lequel non plus", () => {
     expect(sortDuTour({ sorts: [immobiliser, { ...boule, moyenne: 0 }], moyenneArme: null })).toBeNull();
     expect(sortDuTour({ sorts: [{ ...boule, impose: true }], moyenneArme: null })).toBeNull();
+  });
+
+  it("V4-154 : un sort qui impose un état que la cible ne porte pas passe d'abord, comme une capacité ; porté, il ne vaut que ses dégâts", () => {
+    const tenir = { ...immobiliser, etats: ["paralyzed"] };
+    expect(sortDuTour({ sorts: [boule, tenir], moyenneArme: 16.5, etatsDeLaCible: [] })).toBe("hold-person");
+    expect(sortDuTour({ sorts: [boule, tenir], moyenneArme: 16.5, etatsDeLaCible: ["paralyzed"] })).toBe("fireball");
+    // Usé, ou qui prend plus d'alliés que d'ennemis : non.
+    expect(sortDuTour({ sorts: [{ ...tenir, utilises: 1 }], moyenneArme: 5, etatsDeLaCible: [] })).toBeNull();
+    expect(sortDuTour({ sorts: [{ ...tenir, touches: 1, allies: 1 }], moyenneArme: 5, etatsDeLaCible: [] })).toBeNull();
+    // Des dégâts et un état (Rayon empoisonné) : l'état déjà porté, le sort vaut ses dégâts.
+    const rayon: SortJouable = { key: "ray-of-sickness", usages: 2, utilises: 0, moyenne: 9, impose: true, etats: ["poisoned"] };
+    expect(sortDuTour({ sorts: [rayon], moyenneArme: 5, etatsDeLaCible: ["poisoned"] })).toBe("ray-of-sickness");
+    expect(sortDuTour({ sorts: [rayon], moyenneArme: 12, etatsDeLaCible: ["poisoned"] })).toBeNull();
   });
 
   it("qui veut survivre ne gaspille pas ses sorts ; un sort à volonté ne passe que sans arme", () => {

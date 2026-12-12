@@ -239,7 +239,7 @@ describe("le moteur applique les briques : l'attaque, la sauvegarde, l'effet qui
     const etourdi = profilDEtats({ conditions: [{ key: "stunned", sourceId: null }] });
     const issue = sauvegardeSelonEtats(etourdi, "dex");
     const jet = resoudreAttaquePnj(toile!, 10, des(15, 3, 20), { dex: 5 }, "normal", { saveOutcomes: issue ? { dex: issue } : {} });
-    expect(jet.sauvegardes).toEqual([{ ability: "dex", dc: 11, total: 0, passed: false }]);
+    expect(jet.sauvegardes).toEqual([{ ability: "dex", dc: 11, total: 0, roll: 0, automatic: true, passed: false }]);
   });
 
   it("un effet qui dure garde ses briques, de la pose à la ligne stockée et retour", () => {

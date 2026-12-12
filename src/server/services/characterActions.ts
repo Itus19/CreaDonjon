@@ -105,6 +105,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
+import type { Rng } from "@/src/core/dice/rng";
 import { jouerLaDerniereCharge, rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffects";
@@ -594,6 +595,8 @@ export async function rollWeaponAttack(
     adjust?: (ctx: CharacterActionContext, attack: AttackRollResult, critRange: number) => Promise<AttackRollResult>;
     /** V4-106 (E7) : les faits du jet ciblé (allié au contact de la cible, états de la cible), pour ses modificateurs en situation. */
     faits?: FaitsDuJet;
+    /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
+    rng?: Rng;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -621,7 +624,7 @@ export async function rollWeaponAttack(
       bonusDice: extra.dice,
       critRange: extra.critRange,
     },
-    serverRng
+    params.rng ?? serverRng
   );
   const attack = params.adjust && params.campaignId ? await params.adjust(ctx, lance, extra.critRange) : lance;
 
@@ -658,6 +661,8 @@ export async function rollWeaponDamage(
     lightExtra?: boolean;
     /** V4-107 (B5) : les faits du jet ciblé (les marques posées sur la cible), pour ses modificateurs en situation (Marque du chasseur). */
     faits?: FaitsDuJet;
+    /** V4-159 : les dés de l'arme saisis à la table (`rngDeLaTable`) ; les dés à part (Marque du chasseur) restent au serveur. */
+    rng?: Rng;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -678,7 +683,7 @@ export async function rollWeaponDamage(
   // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
   const des = separerDesTypes(extra.dice, weapon.damageType ?? undefined);
 
-  const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: des.avecLeJet, critical: params.critical, dieMin: extra.dieMin }, serverRng);
+  const damage = resolveDamageRoll({ formula, abilityMod, bonus: extra.value, bonusDice: des.avecLeJet, critical: params.critical, dieMin: extra.dieMin }, params.rng ?? serverRng);
 
   await recordRoll(supabase, params.campaignId, {
     expression: damage.expression,
@@ -757,6 +762,8 @@ export async function rollSpellAttack(
      * connu, et le bonus fixe de l'objet (Parchemin : selon le niveau) remplace celui du personnage. Jamais lu d'une route.
      */
     depuisObjet?: { attackBonus?: number };
+    /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
+    rng?: Rng;
   }
 ): Promise<{ attack: AttackRollResult; recorded: boolean } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -778,7 +785,7 @@ export async function rollSpellAttack(
       bonusDice: extra.dice,
       critRange: extra.critRange,
     },
-    serverRng
+    params.rng ?? serverRng
   );
 
   await recordRoll(supabase, params.campaignId, {
@@ -856,6 +863,8 @@ export async function castSpell(
      * aptitude ou d'un objet qui l'emporte sur celui du personnage. Absent : les dés seuls (la table).
      */
     jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
+    /** V4-159 : les dés de la formule principale saisis à la table (`rngDeLaTable`) ; le reste se lance au serveur. */
+    rngDegats?: Rng;
   }
 ): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -940,7 +949,8 @@ export async function castSpell(
     const transmute = metamagie?.damageType ?? params.damageType;
     const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
-    if (charge && baseFormula && (params.rollDamage !== false || params.jeu)) {
+    // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
+    if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
       // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
       const school = casting?.success ? casting.data.school : undefined;
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
@@ -979,13 +989,13 @@ export async function castSpell(
         let principal: DamageRollResult;
         // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
         if (metamagie?.ids.includes("empowered") && !maximum) {
-          const enregistre = rngEnregistreur(serverRng);
+          const enregistre = rngEnregistreur(params.rngDegats ?? serverRng);
           const premier = resolveDamageRoll(entreeDegats, enregistre);
           const relancer = relancesRenforcees(enregistre.des, ctx.sheet.abilities.cha.mod);
           principal = relancer.length > 0 ? resolveDamageRoll(entreeDegats, rngRejoue(enregistre.des, new Set(relancer), serverRng)) : premier;
           metamagie.relances = relancer.length;
         } else {
-          principal = resolveDamageRoll(entreeDegats, serverRng);
+          principal = resolveDamageRoll(entreeDegats, params.rngDegats ?? serverRng);
         }
         damage = principal;
         aEnregistrer.push({ roll: principal, bonus: extra.value });
@@ -1193,7 +1203,7 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -1208,6 +1218,9 @@ export async function readSpellMechanics(
     repeatSave: summary.repeatSave,
     // V4-113 (C11) : la cible poussée ou attirée sur un échec (Vague tonnante).
     ...(summary.push ? { push: summary.push } : {}),
+    // V4-151 : le genre (un mot de pouvoir) et le soin de tous les points de vie.
+    genre: summary.genre,
+    ...(summary.healFull ? { healFull: true } : {}),
     // V4-129 : le niveau et l'école (Sort mineur appuyé, Façonneur de sorts).
     ...spellLevelAndSchool(resolved.blocksByType.get("spell_casting")),
   };
