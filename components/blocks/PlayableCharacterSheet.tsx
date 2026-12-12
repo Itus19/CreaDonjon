@@ -1,5 +1,6 @@
 "use client";
 
+import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
@@ -862,7 +863,7 @@ export default function PlayableCharacterSheet({
                 spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
                 spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
                 spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
-                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort(sort)}
+                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}
                 onCastAttack={(_spellKey, sort) => jets.attaquerSort(sort, advantage)}
                 resources={resources}
                 resourcesUsed={runtimeState?.resources ?? {}}

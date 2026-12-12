@@ -4,6 +4,7 @@ import type { Ability } from "./abilities";
 import { runEffectList } from "./effectList";
 import { degatsDeFormule, formuleDeDegats, typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import type { ZoneDeSort } from "./npcSpells";
+import { degatsAvecDerobade } from "./roublard";
 import { feetToMeters } from "./spellForm";
 import type { EffectNode } from "./triggers";
 import type { FormulaNode } from "../formula/ast";
@@ -164,6 +165,10 @@ export function effetsDeSauvegarde(a: NpcSaveAction, degats: number): EffectNode
 
 export interface IssueDeSauvegarde {
   id: string;
+  /** V4-153 : le d20 gardé (0 quand l'échec est d'office), pour la fenêtre de réaction du personnage. */
+  roll: number;
+  /** V4-153 : ratée d'office par un état (Paralysé), sans dé : aucune réaction n'y change rien. */
+  automatic?: true;
   total: number;
   passed: boolean;
   degats: number;
@@ -214,6 +219,8 @@ export function resoudreSauvegardePnj(
     const jet = r.effects.find((e) => e.action === "saving_throw" && e.who === c.id);
     return {
       id: c.id,
+      roll: jet?.action === "saving_throw" ? jet.roll : 0,
+      ...(jet?.action === "saving_throw" && jet.automatic ? { automatic: true as const } : {}),
       total: jet?.action === "saving_throw" ? jet.total : 0,
       passed: jet?.action === "saving_throw" ? jet.passed : false,
       degats: r.effects.reduce((s, e) => s + (e.action === "deal_damage" && e.who === c.id ? e.amount : 0), 0),
@@ -221,4 +228,22 @@ export function resoudreSauvegardePnj(
     };
   });
   return { degatsLances, issues };
+}
+
+/**
+ * V4-153 — l'issue d'une cible quand une réaction a changé sa sauvegarde
+ * après coup (Contre-charme, Indomptable) : les dégâts déjà lancés pour toute
+ * la zone (`degatsLances`, on ne relance rien) et l'état d'un échec, refaits
+ * pour `passed`. `derobade` : Esquive totale, avec les états de la cible.
+ */
+export function issueDeSauvegardeRefaite(
+  a: NpcSaveAction,
+  degatsLances: number,
+  passed: boolean,
+  derobade?: { conditions: readonly string[] },
+): { degats: number; etats: string[] } {
+  const degats = a.failDamage
+    ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, dex: a.ability === "dex", evasion: derobade !== undefined, conditions: derobade?.conditions ?? [] })
+    : 0;
+  return { degats, etats: !passed && a.failCondition ? [a.failCondition] : [] };
 }

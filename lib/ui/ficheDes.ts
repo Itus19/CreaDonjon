@@ -67,6 +67,8 @@ export interface SortFiche {
   ecole: string | null;
   /** V4-144 : la zone du sort (`spell_casting.area`) ; présente, le lancer ciblé coche plusieurs créatures. */
   zone?: ZoneDeSort | null;
+  /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */
+  ciblesMax?: number;
 }
 
 // ---- ce que le serveur a rendu -------------------------------------------------
@@ -130,6 +132,7 @@ export function degatsProposes(attack: { isCriticalFail: boolean }): boolean {
 }
 
 /** Les sorts qui se ciblent avec « Cibler » : l'attaque (dégâts compris), la sauvegarde de la cible, le soin. */
-export function genreCiblableDuLancer(genre: GenreSort | null): "spell_save" | "heal" | null {
-  return genre === "spell_save" || genre === "heal" ? genre : null;
+export function genreCiblableDuLancer(genre: GenreSort | null): "spell_save" | "heal" | "spell_effect" | null {
+  // V4-151 : un mot de pouvoir aussi (« Prononcer »), sans jet du lanceur.
+  return genre === "spell_save" || genre === "heal" || genre === "spell_effect" ? genre : null;
 }

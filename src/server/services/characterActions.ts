@@ -949,7 +949,8 @@ export async function castSpell(
     const transmute = metamagie?.damageType ?? params.damageType;
     const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
-    if (charge && baseFormula && (params.rollDamage !== false || params.jeu)) {
+    // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
+    if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
       // V4-129 (Évocation améliorée) : l'école du sort, pour `damage.spell.school.<école>`.
       const school = casting?.success ? casting.data.school : undefined;
       // V3.2-117 : le « MOD » d'un soin du SRD est le modificateur de la caractéristique d'incantation.
@@ -1202,7 +1203,7 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -1217,6 +1218,9 @@ export async function readSpellMechanics(
     repeatSave: summary.repeatSave,
     // V4-113 (C11) : la cible poussée ou attirée sur un échec (Vague tonnante).
     ...(summary.push ? { push: summary.push } : {}),
+    // V4-151 : le genre (un mot de pouvoir) et le soin de tous les points de vie.
+    genre: summary.genre,
+    ...(summary.healFull ? { healFull: true } : {}),
     // V4-129 : le niveau et l'école (Sort mineur appuyé, Façonneur de sorts).
     ...spellLevelAndSchool(resolved.blocksByType.get("spell_casting")),
   };

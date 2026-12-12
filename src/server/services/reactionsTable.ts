@@ -142,7 +142,7 @@ async function repondreContresort(
     lu.input.actor.kind === "character" &&
     lu.input.actor.entityId === p.lanceur.entity_id &&
     lu.input.action.kind === "spell" &&
-    (lu.input.kind === "spell_attack" || lu.input.kind === "spell_save" || lu.input.kind === "heal");
+    (lu.input.kind === "spell_attack" || lu.input.kind === "spell_save" || lu.input.kind === "heal" || lu.input.kind === "spell_effect");
 
   // Toutes les offres de Contresort sur ce sort tombent, et le sort suspendu quitte la ligne du lanceur.
   const offre = { regle: CONTRESORT, sourceId: p.lanceur.id };

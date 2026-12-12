@@ -46,7 +46,18 @@ vi.mock("@/src/server/repos/combats", () => ({
   },
 }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("dragonne") ? [{ entity_id: "dragonne", data: DRAGONNE }] : []) }));
-vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "camp", world_id: "w" }), listCampaignCharacters: async () => [{ entity_id: "kaelis", is_pc: true }] }));
+vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "camp", world_id: "w" }), listCampaignCharacters: async () => [{ entity_id: "kaelis", is_pc: true, user_id: joueuse }] }));
+/** V4-154 : les demandes de sauvegarde faites aux PJ joués par une personne, et les réactions d'alliés notées. */
+let joueuse: string | null = null;
+const demandes: { targetId: string; targetUserId: string | null; label: string; ability: string; dc: number; effect: Record<string, unknown> }[] = [];
+let alliesNotes: unknown[] = [];
+vi.mock("@/src/server/repos/saveRequests", () => ({
+  insertSaveRequest: async (_s: unknown, p: (typeof demandes)[number]) => {
+    demandes.push(p);
+    return { id: "sr" };
+  },
+}));
+vi.mock("@/src/server/services/rollWindows", () => ({ reactionsDesAllies: async () => alliesNotes }));
 vi.mock("@/src/server/services/combats", () => ({
   checkCombatAccess: async () => "ok",
   getParticipantCharacteristics: async () => ({ kind: "none" }),
@@ -102,7 +113,13 @@ vi.mock("@/src/server/services/npcSpellCasting", () => ({
         },
       ],
     ]),
-  resoudreSortDePnj: (p: { cibles: { id: string }[] }) => ({ faits: ["La dragonne lance Boule de feu."], degats: new Map(p.cibles.map((c) => [c.id, 20])), niveau: 3, ratees: p.cibles.map((c) => c.id) }),
+  resoudreSortDePnj: (p: { cibles: { id: string; demandee?: true }[] }) => ({
+    faits: ["La dragonne lance Boule de feu."],
+    degats: new Map(p.cibles.filter((c) => !c.demandee).map((c) => [c.id, 20])),
+    niveau: 3,
+    ratees: p.cibles.filter((c) => !c.demandee).map((c) => c.id),
+    figes: Object.fromEntries(p.cibles.filter((c) => c.demandee).map((c) => [c.id, 20])),
+  }),
 }));
 
 const { lancerPourUnMonstre, repondreContresortDuPj, SORT_DE_MONSTRE_EN_ATTENTE } = await import("./monstresALaTable");
@@ -122,6 +139,9 @@ beforeEach(() => {
   effets.length = 0;
   contreurs = [];
   annule = false;
+  joueuse = null;
+  demandes.length = 0;
+  alliesNotes = [];
 });
 
 describe("V4-127 — un monstre lance par le moteur, à la table", () => {
@@ -221,5 +241,48 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     des = [{ count: 1, faces: 4, label: "Bénédiction", source: "bless" }];
     const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Fire Breath (Recharge 5–6)" }, cibleIds: ["pj"] });
     expect(r.ok && r.faits.some((f) => /^pj ajoute [1-4] à sa sauvegarde \(Bénédiction\)\.$/.test(f))).toBe(true);
+  });
+});
+
+describe("V4-154 — la sauvegarde qu'un monstre impose à un PJ joué par une personne lui est demandée", () => {
+  it("le Souffle : le PJ reçoit sa demande (dégâts figés, moitié sur une réussite), rien ne lui est appliqué ; le garde fait la sienne aussitôt", async () => {
+    joueuse = "u-kaelis";
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Fire Breath (Recharge 5–6)" }, cibleIds: ["pj", "garde"] });
+    expect(r.ok).toBe(true);
+    expect(demandes).toHaveLength(1);
+    const d = demandes[0]!;
+    expect(d).toMatchObject({ targetId: "pj", targetUserId: "u-kaelis", ability: "dex", dc: 17 });
+    const surEchec = (d.effect.on_fail as { damage: number; damage_type: string }).damage;
+    expect(surEchec).toBeGreaterThan(0);
+    expect(d.effect.on_success).toEqual({ damage: Math.floor(surEchec / 2), damage_type: "fire", conditions: [] });
+    expect(effets.flat().filter((e) => e.action === "deal_damage").map((e) => e.who)).toEqual(["participant:garde"]);
+    if (!r.ok) return;
+    expect(r.faits.join(" ")).toContain("demandée à pj");
+  });
+
+  it("le PJ que le MJ joue (sans personne) : le serveur lance pour lui, comme avant", async () => {
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Fire Breath (Recharge 5–6)" }, cibleIds: ["pj"] });
+    expect(r.ok).toBe(true);
+    expect(demandes).toEqual([]);
+  });
+
+  it("un sort qui impose un état : la demande porte l'état, l'effet qui le tient et le Contre-charme d'un allié noté par le MJ", async () => {
+    joueuse = "u-kaelis";
+    impose = true;
+    alliesNotes = [{ choice: { kind: "ally" }, view: { label: "Contre-charme" } }];
+    lignes[1] = ligne({ id: "pj", entity_id: "kaelis", is_ally: true });
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    expect(r.ok).toBe(true);
+    expect(demandes).toHaveLength(1);
+    expect(demandes[0]!.effect).toMatchObject({
+      on_fail: { damage: 20, damage_type: "fire", conditions: ["restrained"] },
+      on_success: { damage: 10, conditions: [] },
+      source: { spell: true, conditions: ["restrained"] },
+      allies: alliesNotes,
+    });
+    expect(demandes[0]!.effect.hold).toMatchObject({ source_key: "fireball" });
+    // Ni dégâts ni état posés sur le PJ avant sa réponse.
+    expect(effets.flat().filter((e) => "who" in e && e.who === "participant:pj")).toEqual([]);
+    expect(effetsDurables).toEqual([]);
   });
 });
