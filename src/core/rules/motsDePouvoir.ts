@@ -16,6 +16,11 @@ export function ciblesDuMot(p: { features: readonly string[]; spellKey: string }
   return p.features.includes(VERBE_DE_LA_CREATION) && MOTS_DU_VERBE.includes(p.spellKey) ? 2 : 1;
 }
 
+/** Le Verbe de la création, lu sur les classes d'une fiche (écran de la table) : barde de niveau 20. */
+export function aLeVerbeParSesClasses(classes: readonly { class: { kind: string; key?: string }; level: number }[]): boolean {
+  return classes.some((c) => c.class.kind === "rule" && c.class.key === "bard" && c.level >= 20);
+}
+
 /**
  * La seconde cible est-elle assez près de la première ? `distanceM` : la
  * distance lue sur le plan, `null` sans plan ni positions — la table (ou la

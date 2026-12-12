@@ -1,5 +1,6 @@
 "use client";
 
+import { aLeVerbeParSesClasses, ciblesDuMot, VERBE_DE_LA_CREATION } from "@/src/core/rules/motsDePouvoir";
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
@@ -62,6 +63,8 @@ interface OuvrirJet {
   relanceCiblee?: string;
   /** V4-144 : la zone d'un sort à sauvegarde ; « Cibler » coche alors plusieurs créatures. */
   zone?: ZoneDeSort | null;
+  /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */
+  ciblesMax?: number;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -102,6 +105,7 @@ function useOuvrirJet(params: {
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
+        ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
       })
     );
   };
@@ -261,7 +265,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   function lancerDepuisObjet(c: ChoixDeLancer) {
     const nom = nomDe({ kind: "rule", key: c.spellKey });
     const action = { kind: "spell" as const, spellKey: c.spellKey, slotLevel: c.niveau, itemSpell: c.itemSpell };
-    const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : t("soin");
+    const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : c.genre === "spell_effect" ? t("prononcer") : t("soin");
     ouvrir({ nom, titre: `${nom} · ${libelle}`, kind: c.genre, action, formule: null, touche: c.genre === "spell_attack", zone: zoneDuSort(blocsDeRegle[c.spellKey]) });
   }
 
@@ -299,6 +303,8 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           ...(genre !== null ? ensorceleur.pour(genre) : []),
         ];
         const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;
+        // V4-151 (esquisse A) : le Verbe de la création coche une seconde cible pour les deux mots de pouvoir qu'il nomme.
+        const ciblesMax = ciblesDuMot({ features: aLeVerbeParSesClasses(classes) ? [VERBE_DE_LA_CREATION] : [], spellKey: s.cle });
         const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
@@ -328,8 +334,13 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
               </>
             )}
             {genre === "heal" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false, ciblesMax })} className={BOUTON_JET}>
                 {t("soin")} ▸
+              </button>
+            )}
+            {genre === "spell_effect" && (
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax })} className={BOUTON_JET}>
+                {t("prononcer")} ▸
               </button>
             )}
           </Rangee>
@@ -344,7 +355,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           <Rangee key={o.inventoryId} nom={nom} detail={detail}>
             {o.choix.length === 1 && seul ? (
               <button type="button" disabled={!contexte.enCours} title={indice ?? seul.cout} onClick={() => lancerDepuisObjet(seul)} className={BOUTON_JET}>
-                {seul.genre === "spell_attack" ? t("touche") : seul.genre === "spell_save" ? t("sauvegarde") : t("soin")} ▸
+                {seul.genre === "spell_attack" ? t("touche") : seul.genre === "spell_save" ? t("sauvegarde") : seul.genre === "spell_effect" ? t("prononcer") : t("soin")} ▸
               </button>
             ) : (
               <Dropdown

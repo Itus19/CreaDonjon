@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
-import { ciblesDuMot, secondeCibleAPortee, VERBE_DE_LA_CREATION } from "./motsDePouvoir";
+import { aLeVerbeParSesClasses, ciblesDuMot, secondeCibleAPortee, VERBE_DE_LA_CREATION } from "./motsDePouvoir";
 import { spellNeedsTarget, spellSummary } from "./spellCast";
 import type { Rng } from "../dice/rng";
 import { runEffectList } from "./effectList";
@@ -204,6 +204,11 @@ describe("V4-151 — les fiches des trois mots et le Verbe de la création", () 
     expect(secondeCibleAPortee(4.5)).toBe(false);
     const r = runEffectList({ ...base, effects: mortel.effects, durableEffects: mortel.durable_effects, targetIds: ["gob1", "gob2"].slice(0, n), rng: faces(...Array(12).fill(1)), sharedDice: true });
     expect(r.ok && r.effects.flatMap((e) => (e.action === "deal_damage" && e.lethal ? [e.who] : []))).toEqual(["gob1", "gob2"]);
+  });
+
+  it("l'écran de la table lit le Verbe sur les classes : barde de niveau 20", () => {
+    expect(aLeVerbeParSesClasses([{ class: { kind: "rule", key: "bard" }, level: 20 }])).toBe(true);
+    expect(aLeVerbeParSesClasses([{ class: { kind: "rule", key: "bard" }, level: 19 }])).toBe(false);
   });
 
   it("sans le Verbe, ou pour un autre mot, une seule cible", () => {
