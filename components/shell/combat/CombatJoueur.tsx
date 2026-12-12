@@ -20,6 +20,7 @@ import { budgetAffiche } from "@/lib/ui/budgetTour";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import InvitationInitiative from "./InvitationInitiative";
 import { useCombatJoueur } from "./useCombatJoueur";
+import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import PlanAvecZones from "./PlanAvecZones";
 import OffreOpportunite from "./OffreOpportunite";
@@ -50,6 +51,7 @@ export default function CombatJoueur({
   entityId,
   vueInitiale,
   attaquesParAction = null,
+  savoirDuChasseur = false,
   children,
 }: {
   campaignId: string;
@@ -58,6 +60,8 @@ export default function CombatJoueur({
   vueInitiale: VueCombatJoueur;
   /** V3.1-166 : les attaques par action de la fiche, tirées de la fiche que la page calcule déjà (promesse, ADR 0056). */
   attaquesParAction?: Promise<number | null> | null;
+  /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur ; les lignes des proies marquées disent alors ce qu'on en sait. */
+  savoirDuChasseur?: boolean;
   children: React.ReactNode;
 }) {
   const { vue, relire } = useCombatJoueur(campaignId, vueInitiale);
@@ -74,7 +78,7 @@ export default function CombatJoueur({
       {vue.kind === "ok" && afficheInvitation && (
         <InvitationInitiative campaignId={campaignId} combatId={vue.combat.id} onValidation={ouvrir} onTermine={fermer} onEnvoyee={reliree} />
       )}
-      {vue.kind === "ok" && modeCombat(vue) && <ModeCombat campaignId={campaignId} combat={vue.combat} participants={vue.participants} entityId={entityId} attaquesParAction={attaquesParAction} onApresAction={reliree} />}
+      {vue.kind === "ok" && modeCombat(vue) && <ModeCombat campaignId={campaignId} combat={vue.combat} participants={vue.participants} entityId={entityId} attaquesParAction={attaquesParAction} savoirDuChasseur={savoirDuChasseur} onApresAction={reliree} />}
       {children}
     </div>
   );
@@ -86,6 +90,7 @@ function ModeCombat({
   participants,
   entityId,
   attaquesParAction,
+  savoirDuChasseur,
   onApresAction,
 }: {
   campaignId: string;
@@ -93,12 +98,14 @@ function ModeCombat({
   participants: PlayerCombatParticipant[];
   entityId: string;
   attaquesParAction: Promise<number | null> | null;
+  savoirDuChasseur: boolean;
   /** V4-66 : relire la vue après une action commune (le budget et les états viennent du serveur). */
   onApresAction: () => void;
 }) {
   const t = useTranslations("combatJoueur");
   const moi = monParticipant(participants, entityId);
   const moiId = moi?.id ?? null;
+  const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
   const [discretion, setDiscretion] = useState<ReponseSeCacher | null>(null);
   const [erreurCacher, setErreurCacher] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -146,7 +153,7 @@ function ModeCombat({
     : undefined;
   return (
     <section className="@container flex flex-col gap-3" data-testid="combat-joueur">
-      <OrdreDuTour combat={combat} participants={participants} moiId={moiId} />
+      <OrdreDuTour combat={combat} participants={participants} moiId={moiId} savoir={savoir} />
       <div className={`${CARTE} p-3`}>
         <h2 className="mb-2 font-chrome text-sm font-semibold text-ink">{t("planTitre")}</h2>
         <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`} jetons={jetonsDepuisVue(participants)} lumiere={combat.lighting} deplacables={(id) => id === moiId || participants.some((p) => p.id === id && p.mine)} onDeplacer={deplacer} moiId={moiId} opaquesParDessus />
@@ -230,7 +237,7 @@ function ModeCombat({
   );
 }
 
-function OrdreDuTour({ combat, participants, moiId }: { combat: InfosCombatJoueur; participants: PlayerCombatParticipant[]; moiId: string | null }) {
+function OrdreDuTour({ combat, participants, moiId, savoir }: { combat: InfosCombatJoueur; participants: PlayerCombatParticipant[]; moiId: string | null; savoir: Readonly<Record<string, string>> }) {
   const t = useTranslations("combatJoueur");
   return (
     <div className={`${CARTE} p-3`}>
@@ -240,14 +247,14 @@ function OrdreDuTour({ combat, participants, moiId }: { combat: InfosCombatJoueu
       </div>
       <ol className="flex flex-col gap-1">
         {participants.map((p) => (
-          <LigneParticipant key={p.id} participant={p} moi={p.id === moiId} participants={participants} />
+          <LigneParticipant key={p.id} participant={p} moi={p.id === moiId} participants={participants} savoir={savoir[p.id]} />
         ))}
       </ol>
     </div>
   );
 }
 
-function LigneParticipant({ participant: p, moi, participants }: { participant: PlayerCombatParticipant; moi: boolean; participants: readonly PlayerCombatParticipant[] }) {
+function LigneParticipant({ participant: p, moi, participants, savoir }: { participant: PlayerCombatParticipant; moi: boolean; participants: readonly PlayerCombatParticipant[]; savoir?: string }) {
   const t = useTranslations("combatJoueur");
   const cleEtat = cleBlessure(p.wound);
   // V4-146 (esquisse A) : les auras dites par le MJ, sans plan ; lecture seule.
@@ -278,6 +285,12 @@ function LigneParticipant({ participant: p, moi, participants }: { participant: 
         <span className="shrink-0 font-mech text-xs text-ink">{t("pv", { courant: p.hp.current ?? "—", max: p.hp.max ?? "—" })}</span>
       ) : (
         cleEtat && <span className={`shrink-0 text-xs ${p.wound === "down" ? "text-danger" : "text-ink-soft"}`}>{t(cleEtat)}</span>
+      )}
+      {/* V4-173 (esquisse 4A) : le Savoir du chasseur, en petite étiquette sous le nom de la proie. */}
+      {savoir && (
+        <span className="w-full pl-[3.75rem]">
+          <span className="rounded-full border border-edge bg-panel-raised px-1.5 py-px text-xs text-ink-soft">{savoir}</span>
+        </span>
       )}
       {(p.conditions.length > 0 || auras.length > 0) && (
         <span className="flex w-full flex-wrap gap-1 pl-[3.75rem]">

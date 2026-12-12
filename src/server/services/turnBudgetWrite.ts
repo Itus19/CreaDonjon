@@ -11,6 +11,7 @@ import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targeting";
 import { distance } from "@/src/core/rules/geometry";
+import { briseurDeHordesPermis, depenserBriseurDeHordes } from "@/src/core/rules/rodeur";
 import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -67,8 +68,14 @@ export async function spendTurnBudgetFor(
     callerId?: string;
     /** Les effets que ce geste vient de poser, gardés (`clé/effet`). */
     epargner?: readonly string[];
+    /**
+     * V4-173 : une attaque d'arme contre `cible` (l'id de sa ligne), retenue comme cible initiale d'un Briseur de
+     * hordes ; `demande` : cette attaque EST le Briseur de hordes (esquisse 2A), gratuite si la règle le permet.
+     * `distanceDe` : de la ligne d'une cible initiale à celle-ci, en mètres (`null` sans plan).
+     */
+    horde?: { cible: string; demande: boolean; aLOption: boolean; distanceDe: (initiale: string) => number | null };
   },
-): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
+): Promise<({ over: boolean; budget: TurnBudget; hordeBreaker?: boolean } & Interdit) | null> {
   const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.kind === "magic" ? [ONCE_MAGIE] : [])];
   return updateTurnBudgetFor(
     supabase,
@@ -80,7 +87,13 @@ export async function spendTurnBudgetFor(
       let budget = initial;
       for (const g of params.grants ?? []) budget = grantTurnBudget(budget, g);
       if (params.light === "extra") return spendLightExtraAttack(budget);
-      return spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      const h = params.horde;
+      if (h?.demande) {
+        const permis = briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: budget.derniereCible ? h.distanceDe(budget.derniereCible) : null });
+        if (permis) return { budget: depenserBriseurDeHordes(budget, h.cible), over: false, hordeBreaker: true };
+      }
+      const r = spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      return h ? { ...r, budget: { ...r.budget, derniereCible: h.cible }, ...(h.demande ? { hordeBreaker: false } : {}) } : r;
     },
     params.limitKey,
     aDater.length > 0 ? (once, stampDeSonTour) => daterDuTour(once, aDater, stampDeSonTour) : undefined,

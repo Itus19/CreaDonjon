@@ -131,7 +131,9 @@ export function playedByEngineCode(key: string): boolean {
  *   demi-lanceur comme toute classe lanceuse ; le d10 de la Marque du chasseur
  *   (`has_feature` figé par la fiche) ; la force de la Marque portée aussi à une
  *   autre créature à 9 m de la proie, une fois par tour (`secondeProie`,
- *   `rodeur.ts`), au solo et à la table.
+ *   `rodeur.ts`), au solo et à la table ; **Savoir du chasseur** (Chasseur 3) :
+ *   les défenses de la proie marquée, rendues à la seule rôdeuse tant que la
+ *   Marque tient (`savoirDuChasseurALaTable`).
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -161,6 +163,7 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "ranger-spellcasting",
   "ranger-foe-slayer",
   "hunter-superior-hunters-prey",
+  "hunter-hunters-lore",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

@@ -108,6 +108,23 @@ export async function lireVueCombat(campaignId: string): Promise<VueCombatJoueur
   return { kind: "ok", combat: corps.combat, participants: corps.participants };
 }
 
+/**
+ * V4-173 (Savoir du chasseur, esquisse 4A) : ce que le PJ de la joueuse sait des créatures qui portent sa Marque,
+ * par ligne du combat. Le serveur n'envoie rien sans l'aptitude ni sans proie marquée. Un échec se dit dans la
+ * console et laisse l'écran sans étiquette (le combat se joue sans).
+ */
+export async function lireSavoirDuChasseur(campaignId: string): Promise<Record<string, string>> {
+  try {
+    const res = await fetch(`/api/campaigns/${campaignId}/combats/active/savoir-du-chasseur`);
+    if (!res.ok) throw new Error(`savoir-du-chasseur : ${res.status}`);
+    const corps = (await res.json()) as { savoir?: Record<string, string> };
+    return corps.savoir ?? {};
+  } catch (e) {
+    console.error("Savoir du chasseur non lu", e);
+    return {};
+  }
+}
+
 export type EnvoiInitiative = { mode: "roll" } | { mode: "die"; natural: number; modifierIncluded: boolean };
 
 export class ErreurInitiative extends Error {}

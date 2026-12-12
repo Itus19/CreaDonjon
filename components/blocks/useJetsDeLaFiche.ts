@@ -6,6 +6,7 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import type { AdvantageState, AttackRollResult, DamageRollResult } from "@/src/core/rules/action";
 import { degatsProposes, genreCiblableDuLancer, sortieAttaque, sortieDegats, sortieSort, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
+import { lireSavoirDuChasseur } from "@/lib/ui/combatJoueur";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
 import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
@@ -36,12 +37,16 @@ export function useJetsDeLaFiche(params: {
   barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
   /** V4-134 (esquisses 1A et 2A) : la Métamagie au lancer d'un sort ciblé, et la relance de Sort ciblé après un raté. */
   ensorceleur?: { pour: (genre: GenreJetCible) => PastilleDeJet[] };
+  /** V4-173 (esquisses 2A, 3A, 4A) : le rôdeur Chasseur ; `savoir` : la fiche porte le Savoir du chasseur (lu au toucher, pour la joueuse). */
+  rodeur?: { rodeur: ParametresJetCible["rodeur"]; savoir: boolean };
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
   const occupe = useRef(false);
+  /** V4-173 (esquisse 4A) : le Savoir du chasseur lu au toucher du bouton, pour les cibles de ce jet. */
+  const savoirLu = useRef<Record<string, string>>({});
 
   /**
    * Ouvre l'outil : le préréglage ciblé si un combat est en cours, sinon le simple jet.
@@ -62,6 +67,8 @@ export function useJetsDeLaFiche(params: {
           preReglage = combat ? cibler(combat, campaignId) : null;
         } else if (!estMj && ciblerJoueur) {
           const combat = await lireCombatEnCoursJoueur(campaignId);
+          // Les deux lectures sont au toucher d'un geste ; le Savoir ne se lit que si la fiche le porte, et qu'un combat tourne.
+          savoirLu.current = combat && rodeur?.savoir ? await lireSavoirDuChasseur(campaignId) : {};
           preReglage = combat ? ciblerJoueur(combat, campaignId) : null;
         }
       }
@@ -72,13 +79,14 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
       nomActeur: nom,
       participants: [],
       joueur: combat.participants,
+      savoir: savoirLu.current,
       campaignId: campagne,
       combatId: combat.combatId,
       textes,
@@ -87,7 +95,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -155,6 +163,7 @@ export function useJetsDeLaFiche(params: {
     const titre = t("titreAttaque", { nom: arme.nom });
     const action = { kind: "weapon" as const, itemId: arme.itemId, ...(enPlus ? { extra: "light" as const } : {}) };
     // V4-130 : la Témérité et le Coup brutal au jet ciblé ; pas sur l'attaque en plus d'une arme Légère.
+    const pastillesRodeur = rodeur?.rodeur && !enPlus ? { rodeur: rodeur.rodeur } : {};
     const pastillesDArme = barbare && !enPlus && barbare.attaque.length > 0 ? { pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal } : {};
     void ouvrir(
       () => attaqueArmeSimple(arme, advantage, enPlus),
@@ -169,6 +178,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...pastillesDArme,
+          ...pastillesRodeur,
         }),
       (combat, campagne) =>
         cibleeJoueur(combat, campagne, arme.nom, {
@@ -181,6 +191,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...pastillesDArme,
+          ...pastillesRodeur,
         })
     );
   }

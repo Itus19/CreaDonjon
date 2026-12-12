@@ -1,4 +1,4 @@
-# ☐ V4-173 — Le rôdeur complet, niveaux 1 à 20, Chasseur compris · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-173 — Le rôdeur complet, niveaux 1 à 20, Chasseur compris · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -26,9 +26,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **À faire.** En solo, la phrase choisit (« je piste le loup que j'ai marqué », « je disparais dans les fourrés », « je frappe aussi le gobelin d'à côté ») ; à la table, **esquisses d'abord** pour chaque geste nouveau (créature cherchée, Briseur de hordes, Proie supérieure, Savoir du chasseur), et le choix de l'auteur.
 
 **Critères d'acceptation**
-- [ ] Le relevé régénéré donne le rôdeur à 22 / 22, ou nomme chaque morceau sorti en ticket ; la lacune de la Marque du chasseur disparaît.
-- [ ] Un rôdeur Chasseur de niveau 20 joue un combat solo complet : Marque gratuite (Ennemi juré), Avantage et d10 contre la proie, Pourfendeur de colosses ou Briseur de hordes, Proie supérieure, Voile de la nature, Défense supérieure, Concentration tenue sous les coups.
-- [ ] En solo, « je piste le loup que j'ai marqué » donne un test de Survie avec l'Avantage ; à la table, une rôdeuse qui cherche sa proie fait son test de Perception avec l'Avantage, selon l'esquisse choisie, et contre une autre créature, sans.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé régénéré donne le rôdeur à 22 / 22, ou nomme chaque morceau sorti en ticket ; la lacune de la Marque du chasseur disparaît.
+- [x] Un rôdeur Chasseur de niveau 20 joue un combat solo complet : Marque gratuite (Ennemi juré), Avantage et d10 contre la proie, Pourfendeur de colosses ou Briseur de hordes, Proie supérieure, Voile de la nature, Défense supérieure, Concentration tenue sous les coups.
+- [x] En solo, « je piste le loup que j'ai marqué » donne un test de Survie avec l'Avantage ; à la table, une rôdeuse qui cherche sa proie fait son test de Perception avec l'Avantage, selon l'esquisse choisie, et contre une autre créature, sans.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-107 (Marque, cibles filtrées), V4-109 (réactions aux événements), V4-133 (Faveur épique). À la table, la Concentration d'un PJ touché attend V4-168.
+
+**Ce qui a été fait** (12 décembre 2026, esquisses A A A A choisies par l'auteur).
+- Noyau (`rodeur.ts`, tests `rodeurComplet.test.ts`) : condition `has_feature` figée par la fiche (Tueur implacable : d10 au lieu du d6, un PNJ garde le d6) ; `free_cast.uses` lu dans une colonne de la classe (Ennemi juré) ; déclencheur de dégâts `target_wounded` (Pourfendeur de colosses) ; Briseur de hordes (`briseurDeHordesPermis`, compte du tour `derniereCible` / `hordeBreaker`) ; marque `defense_multi` (Défense contre les attaques multiples, tombe à la fin du tour de l'assaillant) ; Proie supérieure (`cibleDeLaProieSuperieure`) ; Savoir du chasseur (`savoirDuChasseur`) ; `concentration_kept.hunters-mark` (Chasseur implacable) ; drapeaux `opportunity_attacks_against.disadvantage` (Échapper à la horde) et `short_rest.exhaustion` (Infatigable).
+- Données : Infatigable, Voile de la nature, Arpenteur, Sens sauvages, Chasseur précis, Explorateur hors pair, Expertise, Style de combat (dont Guerrier druidique), Proie du chasseur, Défense du chasseur supérieure (une variante par type de dégâts). La lacune de la Marque du chasseur (test actif visé) est levée.
+- Solo : phrases « je me fonds dans les fourrés », « je puise dans mes forces », « je piste ma proie » (`rodeurSolo.ts`) ; Chasseur précis sur l'attaque ; dés de la Marque lancés et appliqués à part en force ; Briseur de hordes gratuit sur l'attaque en trop ; Proie supérieure ; Défense contre les attaques multiples au tour des PNJ ; Cauchemar de la horde sur les attaques d'opportunité ; Chasseur implacable sur la Concentration.
+- Table : outil de dés « Qui cherchez-vous ? » (Perception ou Survie visée, l'Avantage contre la proie, un Caché trouvé n'est plus Caché) ; rangée Briseur de hordes sous le résultat d'attaque ; rangée Proie supérieure aux dégâts ; étiquette Savoir du chasseur sur la ligne de la proie et dans la liste des cibles (route `combats/active/savoir-du-chasseur`, rendue à la seule rôdeuse).
+
+**Limites.**
+- Défense du chasseur supérieure : seulement contre les dégâts d'une attaque ; la personne qui joue choisit le type.
+- Chasseur précis à la table : les attaques d'arme seulement (pas les attaques de sort).
+- La Concentration d'un PJ touché à la table attend V4-168 (Chasseur implacable y jouera alors).
+- L'outil des dégâts attend « Lancer » quand il propose des pastilles (Proie supérieure, effets du Coup brutal) : un appui de plus, mais les effets du Coup brutal partent enfin.

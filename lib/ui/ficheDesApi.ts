@@ -1,5 +1,6 @@
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { ErreurLancer } from "@/lib/ui/outilDes";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { lireCombat, listerCombats } from "@/lib/ui/initiativeApi";
 
@@ -71,4 +72,18 @@ export async function lireCombatEnCoursJoueur(campaignId: string): Promise<Comba
     console.error("Combat en cours non lu (joueuse)", e);
     return null;
   }
+}
+
+/**
+ * V4-173 (esquisse 1A) : les créatures qu'un test de Perception ou de Survie peut chercher, lues AU TOUCHER du
+ * test de la fiche (comme les cibles d'une attaque) : la vue du MJ ou celle de la joueuse. Liste vide hors
+ * initiative en cours ; le test reste alors un simple test. Son propre personnage n'y figure pas.
+ */
+export async function lireCiblesDeRecherche(campaignId: string, estMj: boolean, entityId: string, parDefaut: string): Promise<CibleDeJet[]> {
+  if (estMj) {
+    const combat = await lireCombatEnCours(campaignId, parDefaut);
+    return (combat?.participants ?? []).filter((p) => !estObjetDeSort(p) && p.entity_id !== entityId).map((p) => ({ id: p.id, label: p.label }));
+  }
+  const combat = await lireCombatEnCoursJoueur(campaignId);
+  return (combat?.participants ?? []).filter((p) => p.spellObject !== true && p.entityId !== entityId).map((p) => ({ id: p.id, label: p.label }));
 }

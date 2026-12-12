@@ -1,6 +1,9 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
+import { perceptionConditions } from "@/src/core/rules/perception";
+import { DD_SE_CACHER } from "@/src/core/rules/cache";
+import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -84,6 +87,8 @@ export interface RollOutcome {
   triggers?: FiredForRoll;
   /** V3.1-163 (ADR 0075) : une fenêtre de réaction s'est ouverte sur ce jet ; rien n'est encore enregistré, la suite viendra à sa reprise. */
   rollWindowId?: string;
+  /** V4-173 : la créature Cachée qu'un test de Perception visé a trouvée. */
+  revealed?: string;
 }
 
 /** V3.1-163 : ce qu'il faut pour rejouer un jet de la fiche à la reprise d'une fenêtre. */
@@ -488,6 +493,27 @@ export async function rollSkillCheck(
         }),
     },
   });
+  // V4-173 (esquisse 1A) : un test de Perception réussi contre une créature Cachée la trouve (règles 2024 : Chercher
+  // contre le total de son Se cacher, DD 15 à défaut). Écrit directement par le MJ, par un changement signé pour un joueur.
+  if (params.skill === "perception" && params.cible?.startsWith("participant:") && params.campaignId && !roll.rollWindowId) {
+    const ligne = await getCombatParticipantById(supabase, params.cible.slice("participant:".length));
+    const caches = (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden");
+    if (ligne && caches.length > 0 && roll.total >= (ligne.stealth_total ?? DD_SE_CACHER)) {
+      await applyResolvedEffects(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        actor: null,
+        scene: null,
+        spend: null,
+        effects: caches.map((key) => ({ action: "remove_condition" as const, who: `participant:${ligne.id}`, key })),
+        note: `${check.entity.name} trouve ${ligne.label}`,
+        fromEventId: null,
+        combatId: ligne.combat_id,
+        ...(isAdmin ? {} : { signedWrites: { ownEntityIds: new Set([ctx.entityId]) } }),
+      });
+      return { ok: true, roll: { ...roll, revealed: ligne.label } };
+    }
+  }
   return { ok: true, roll };
 }
 

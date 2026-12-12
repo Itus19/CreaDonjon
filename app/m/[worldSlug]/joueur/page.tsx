@@ -12,6 +12,8 @@ import type { Locale } from "@/src/i18n/request";
 import { getPlayerCombatView } from "@/src/server/services/playerCombatView";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import CombatJoueur from "@/components/shell/combat/CombatJoueur";
+import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { choixDuRodeur } from "@/lib/ui/rodeurALaTable";
 import { VUE_AUCUN_COMBAT, type VueCombatJoueur } from "@/lib/ui/combatJoueur";
 import ChooseCharacterScreen from "./ChooseCharacterScreen";
 import { listerPersonnagesTires } from "@/src/server/services/personnagesTires";
@@ -105,6 +107,9 @@ export default async function JoueurPersonnagePage({
     ? null
     : await getCartePersonnage(supabase, { entityId, entityName: entity.name, rulesetId: campaign.rulesetId, worldId: world.id, userId: user.id, locale: locale as Locale });
   const t = await getTranslations("choixPersonnage");
+  // V4-173 (esquisse 4A) : le Savoir du chasseur ne se lit que pour une fiche de Chasseur de niveau 3 ou plus.
+  const fiche = zCharacterBlockData.safeParse(blocks.find((b) => b.blockType === "character")?.data);
+  const savoirDuChasseur = fiche.success && choixDuRodeur({ classes: fiche.data.classes, choices: fiche.data.choices }).savoir;
   const ficheAvecPage = lancerFicheAvecPage(supabase, {
     worldId: world.id,
     entityId,
@@ -138,7 +143,7 @@ export default async function JoueurPersonnagePage({
           {t("reclame", { prenom: entity.name.split(" ")[0] })}
         </p>
       )}
-      <CombatJoueur campaignId={campaign.id} entityId={entityId} vueInitiale={vueInitiale} attaquesParAction={attaquesParAction}>
+      <CombatJoueur campaignId={campaign.id} entityId={entityId} vueInitiale={vueInitiale} attaquesParAction={attaquesParAction} savoirDuChasseur={savoirDuChasseur}>
         <ParticipantCharacterSheet
           worldSlug={worldSlug}
           campaignId={campaign.id}

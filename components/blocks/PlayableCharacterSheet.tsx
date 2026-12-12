@@ -4,6 +4,7 @@ import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { FONT_OF_MAGIC, SORCERY_POINTS } from "@/src/core/rules/ensorceleur";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
@@ -283,6 +284,7 @@ export default function PlayableCharacterSheet({
   const tApres = useTranslations("fiche.activation.apresSort");
   const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
+  const pastillesDuRodeur = usePastillesDuRodeur(character.classes, character.choices);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
@@ -290,6 +292,7 @@ export default function PlayableCharacterSheet({
     apresSort: reloadRemote,
     barbare: pastillesDuBarbare,
     ensorceleur: pastillesDeLEnsorceleur,
+    rodeur: pastillesDuRodeur,
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,

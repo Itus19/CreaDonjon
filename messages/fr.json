@@ -179,6 +179,11 @@
     "titreDegats": "{nom} · Dégâts",
     "titreLancer": "{nom} · Lancer",
     "sortLance": "Sort lancé, sans dégâts à montrer.",
+    "chercherTitre": "Qui cherchez-vous ?",
+    "chercherPersonne": "Personne en particulier",
+    "revelee": "{nom} est trouvé, il n'est plus Caché.",
+    "briseurTitre": "Briseur de hordes · une fois par tour",
+    "proieTitre": "Proie supérieure",
     "ouvertureImpossible": "L'outil de dés n'a pas pu s'ouvrir."
   },
   "monde": {

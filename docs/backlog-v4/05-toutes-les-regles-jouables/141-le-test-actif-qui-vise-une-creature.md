@@ -1,4 +1,4 @@
-# ☐ V4-141 — Le test actif qui vise une créature : chercher, pister · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-141 — Le test actif qui vise une créature : chercher, pister · `M` · sans modèle IA · Modèle conseillé : Opus
 
 > **Absorbé par [V4-173](173-le-rodeur-complet.md)** (12 décembre) : ses critères y sont repris.
 

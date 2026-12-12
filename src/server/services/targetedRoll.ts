@@ -68,7 +68,7 @@ import {
 } from "@/src/server/services/engineSigning";
 import { canonicalJson } from "@/src/core/rules/engineChange";
 import { randomUUID } from "node:crypto";
-import { DEFENSE_MULTIATTAQUE, MARQUE_DU_CHASSEUR, poserDefenseMultiattaque, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
+import { BRISEUR_DE_HORDES, DEFENSE_MULTIATTAQUE, MARQUE_DU_CHASSEUR, poserDefenseMultiattaque, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import { secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, type TacticalMastery } from "@/src/core/rules/weaponMastery";
 import { rollDice } from "@/src/core/dice/roll";
@@ -1236,9 +1236,27 @@ export async function resolveTargetedRoll(
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
         ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
+        ...(action.kind === "weapon" && ctx && !enPlus
+          ? {
+              horde: {
+                cible: target.id,
+                demande: action.hordeBreaker === true,
+                aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES),
+                distanceDe: (initiale: string) => {
+                  const avant = tousParticipants.find((p) => p.id === initiale);
+                  return avant && avant.pos_x !== null && avant.pos_y !== null && target.pos_x !== null && target.pos_y !== null
+                    ? Math.hypot(Number(avant.pos_x) - Number(target.pos_x), Number(avant.pos_y) - Number(target.pos_y))
+                    : null;
+                },
+              },
+            }
+          : {}),
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
+      if (budget?.hordeBreaker === true) hintsBefore.push(`Briseur de hordes : cette attaque contre ${target.label} ne coûte rien au tour.`);
+      else if (budget?.hordeBreaker === false) hintsBefore.push(`Briseur de hordes refusé (une fois par tour, après une attaque d'arme, contre une autre créature à 1,5 m de la première) : l'attaque se paie comme une autre. Le MJ tranche.`);
       if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);
       else if (budget?.over) {
         hintsBefore.push(

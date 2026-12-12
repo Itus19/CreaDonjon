@@ -269,3 +269,64 @@ describe("preReglageCible — prononcer un mot de pouvoir (V4-151, esquisse A)",
     expect(corps).toMatchObject({ kind: "spell_effect", targetId: "g1", extraTargetIds: ["g2"] });
   });
 });
+
+describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)", () => {
+  const rodeur = { briseur: true, proieSuperieure: true, briseurTitre: "Briseur de hordes · une fois par tour", proieTitre: "Proie supérieure" };
+  const vue = [
+    { id: "gob1", label: "Gobelin 1", side: "enemy", wound: null, hp: null, position: { x: 0, y: 0 } },
+    { id: "gob2", label: "Gobelin 2", side: "enemy", wound: null, hp: null, position: { x: 1.5, y: 0 } },
+    { id: "hob", label: "Hobgobelin", side: "enemy", wound: null, hp: null, position: { x: 6, y: 0 } },
+    { id: "loin", label: "Loup", side: "enemy", wound: null, hp: null, position: { x: 30, y: 0 } },
+    { id: "ilyane", label: "Ilyane", side: "ally", wound: null, hp: { current: 20, max: 20, temp: 0 }, position: { x: -1, y: 0 } },
+  ] as unknown as PlayerCombatParticipant[];
+  const acteur = { kind: "character", entityId: "e" } as const;
+  const arc = { kind: "weapon", itemId: "arc" } as const;
+  const rodeuse = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur, nomActeur: "Ilyane", action: arc, participants: [], joueur: vue, rodeur, ...extra });
+  const touche = {
+    ...reponseTouche("gob1"),
+    chained: { kind: "damage", actor: acteur, action: arc, targetId: "gob1", critical: false, token: "jeton" },
+  };
+
+  it("Briseur de hordes : une pastille par adversaire à 1,5 m, qui ouvre la même arme avec hordeBreaker", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse()).lancer?.("gob1", { avantage: "normal" });
+    expect(sortie?.ouvertures?.titre).toBe("Briseur de hordes · une fois par tour");
+    expect(sortie?.ouvertures?.choix.map((c) => c.cibleId)).toEqual(["gob2"]);
+
+    const fetchSimule = reponduPar(touche);
+    await sortie?.ouvertures?.choix[0]?.preReglage.lancer?.("gob2", { avantage: "normal" });
+    const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ targetId: "gob2", action: { kind: "weapon", itemId: "arc", hordeBreaker: true } });
+  });
+
+  it("l'attaque du Briseur de hordes n'en propose pas une autre", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse({ action: { ...arc, hordeBreaker: true } })).lancer?.("gob1", { avantage: "normal" });
+    expect(sortie?.ouvertures).toBeUndefined();
+  });
+
+  it("sans l'option, rien n'est proposé", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse({ rodeur: undefined })).lancer?.("gob1", { avantage: "normal" });
+    expect(sortie?.ouvertures).toBeUndefined();
+  });
+
+  it("Proie supérieure : les dégâts proposent les adversaires à 9 m, la pastille choisie part sur l'action d'arme", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse()).lancer?.("gob1", { avantage: "normal" });
+    const pastilles = sortie?.suite?.preReglage?.pastilles;
+    expect(pastilles?.map((p) => p.id)).toEqual(["proie:gob2", "proie:hob"]);
+    expect(pastilles?.[0]).toMatchObject({ groupe: "proie", titreGroupe: "Proie supérieure" });
+
+    const fetchSimule = reponduPar({ ...touche, verdict: null, chained: null });
+    await sortie?.suite?.lancer(["proie:hob"]);
+    const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { kind: "weapon", itemId: "arc", proieSuperieure: "hob" } });
+  });
+
+  it("Savoir du chasseur : une étiquette dans la liste des cibles de la joueuse", () => {
+    const cibles = preReglageCible(rodeuse({ savoir: { gob1: "Résiste : froid" } })).cibles;
+    expect(cibles?.find((c) => c.id === "gob1")?.savoir).toBe("Résiste : froid");
+    expect(cibles?.find((c) => c.id === "gob2")).not.toHaveProperty("savoir");
+  });
+});
