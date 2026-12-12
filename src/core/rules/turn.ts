@@ -6,6 +6,7 @@ import type { ResolvedEffect, TriggerZone } from "./triggers";
 import { applyDamageToHp, grantTempHp } from "./tempHp";
 import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSaves";
 import { decisionDeChute, type OpResterA1 } from "./reactionsAuxEvenements";
+import { marqueDeDegats } from "./legendaires";
 
 /**
  * V3-B2 — Appliquer ce que le moteur PROPOSE.
@@ -60,6 +61,11 @@ export interface TurnActor {
    * (Acharnement, Robustesse de mort-vivant), avec les dés déjà lancés par le serveur, un par sauvegarde
    * possible. Une ressource ne paie qu'une fois dans le même lot d'effets.
    */
+  /**
+   * V4-115 (F5) : une créature (ligne de combat qui n'est pas un PJ) se souvient des types de dégâts subis depuis
+   * le début de son dernier tour : une marque `subi:<type>` dans ses états (`legendaires.ts`), qu'une Régénération lit.
+   */
+  memoireDesDegats?: boolean;
   chuteAZero?: { label: string; /** Son nom, pour le fait. */ nom: string; op: OpResterA1; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number; ressource?: { key: string; disponible: boolean }; sauvegarde?: { bonus: number; d20s: number[] } };
 }
 
@@ -240,6 +246,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
             ? { ...actor, hp: { ...updated.hp, current: Math.min(chute.pv ?? 1, updated.hp.max) }, chuteAZero: suite }
             : { ...updated, chuteAZero: suite };
           changes.push({ kind: "drop_to_zero", who: effect.who, stayed: decision.reste, text: decision.fait, depense: decision.depense });
+        }
+        // V4-115 (F5) : le type des dégâts subis reste en mémoire jusqu'au début de son prochain tour.
+        if (effect.action === "deal_damage" && actor.memoireDesDegats && effect.damage_type && ajuste.amount > 0) {
+          const marque = marqueDeDegats(effect.damage_type);
+          if (!updated.conditions.includes(marque)) updated = { ...updated, conditions: [...updated.conditions, marque] };
         }
         const to = updated.hp;
         const note =

@@ -1,3 +1,4 @@
+import { libelleDeMarqueDeDegats } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
@@ -195,6 +196,8 @@ export function conditionLabel(condition: string): string {
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (parseAideMarker(condition)) return "Aidé";
+  const subi = libelleDeMarqueDeDegats(condition);
+  if (subi) return subi;
   const brutale = nomDeMarqueDeCoupBrutal(condition);
   if (brutale) return brutale;
   const m = parseMasteryMarker(condition);

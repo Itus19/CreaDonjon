@@ -267,7 +267,19 @@ export type EffectNode =
 
 /** Ce que l'evaluateur RESTITUE : le meme effet, formules deja resolues en nombres. L'appelant applique, il ne calcule plus. */
 export type ResolvedEffect =
-  | { action: "saving_throw"; who: string; ability: string; dc: number; roll: number; total: number; passed: boolean; /** V4-105 (D9) : ratée d'office par un état (Paralysé : Force, Dextérité), sans dé. */ automatic?: boolean }
+  | {
+      action: "saving_throw";
+      who: string;
+      ability: string;
+      dc: number;
+      roll: number;
+      total: number;
+      passed: boolean;
+      /** V4-105 (D9) : ratée d'office par un état (Paralysé : Force, Dextérité), sans dé. */
+      automatic?: boolean;
+      /** V4-115 (F3) : ratée, puis réussie par une Résistance légendaire de la cible, que l'appelant décompte. */
+      legendary_resistance?: true;
+    }
   /** `by` : l'attaquant ; `ac` et `hit` valent `null` quand la CA de la cible est inconnue (on ne l'invente pas). */
   | {
       action: "attack";
@@ -501,6 +513,11 @@ export interface TriggerActorState {
   evasion?: boolean;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
   marks?: readonly { effect: string; source: string }[];
+  /**
+   * V4-115 (F3) : les Résistances légendaires qui lui restent aujourd'hui. Une sauvegarde ratée devient une
+   * réussite tant qu'il en reste (la règle des PNJ : il l'emploie toujours) ; le résolu le dit, l'appelant décompte.
+   */
+  legendaryResistance?: number;
 }
 
 export interface TriggerContext {
@@ -690,6 +707,8 @@ function resolveEffect(
   ctx: TriggerContext,
   fired: FiredEvent,
   rng: Rng,
+  /** V4-115 : les Résistances légendaires déjà employées dans ce lot, par porteur. */
+  resistances: Map<string, number> = new Map(),
 ): { resolved: ResolvedEffect; branch: EffectNode[] } {
   switch (effect.action) {
     case "saving_throw": {
@@ -698,7 +717,20 @@ function resolveEffect(
       const porteur = actor(ctx, effect.who);
       const issue = porteur.saveOutcomes?.[effect.ability];
       // V4-105 (D9) : ratée d'office, sans dé (Paralysé, Étourdi, Inconscient : Force et Dextérité).
+      // V4-115 (F3) : ratée, une Résistance légendaire qui reste la change en réussite.
+      const resiste = (): boolean => {
+        const employees = resistances.get(effect.who) ?? 0;
+        if ((porteur.legendaryResistance ?? 0) <= employees) return false;
+        resistances.set(effect.who, employees + 1);
+        return true;
+      };
       if (issue === "fail") {
+        if (resiste()) {
+          return {
+            resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll: 0, total: 0, passed: true, automatic: true, legendary_resistance: true },
+            branch: brancheAvecDerobade(effect, true, porteur),
+          };
+        }
         return {
           resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll: 0, total: 0, passed: false, automatic: true },
           branch: effect.on_fail ?? [],
@@ -710,9 +742,11 @@ function resolveEffect(
       let desBonus = 0;
       for (const d of porteur.saveDice?.[effect.ability] ?? []) for (let i = 0; i < d.count; i++) desBonus += rng.nextInt(d.faces) + 1;
       const total = roll + bonus + desBonus;
-      const passed = total >= dc;
+      const rate = total < dc;
+      const legendaire = rate && resiste();
+      const passed = !rate || legendaire;
       return {
-        resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed },
+        resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed, ...(legendaire ? { legendary_resistance: true as const } : {}) },
         // V4-125 : Esquive totale change la branche d'une sauvegarde de Dextérité pour moitié.
         branch: brancheAvecDerobade(effect, passed, porteur),
       };
@@ -823,8 +857,9 @@ export function resolveEffectList(effects: readonly EffectNode[], ctx: TriggerCo
   // ADR 0095 (V3.1-204) : le résultat d'un dé lancé se relit dans les effets qui suivent (`event.last_roll`) —
   // « le double du nombre obtenu sur le dé ». Le dé est lancé une fois, par le générateur injecté (règle 8).
   let courant = fired;
+  const resistances = new Map<string, number>();
   while (pending.length > 0) {
-    const { resolved, branch } = resolveEffect(pending.shift()!, ctx, courant, rng);
+    const { resolved, branch } = resolveEffect(pending.shift()!, ctx, courant, rng, resistances);
     out.push(resolved);
     if (resolved.action === "roll") courant = { ...courant, data: { ...(courant.data ?? {}), "event.last_roll": resolved.value } };
     pending.unshift(...branch);
