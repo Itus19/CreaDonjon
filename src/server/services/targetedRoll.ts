@@ -9,7 +9,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -2237,6 +2237,33 @@ export async function resolveTargetedRoll(
       : {}),
   });
 
+  // V4-168 : un PJ concentré que le MJ touche reçoit sa sauvegarde de Constitution, une par coup, par la fenêtre
+  // des deux côtés ; tombé à 0 PV, sa concentration tombe sans jet. Une joueuse ne crée pas de demande (RLS).
+  if (!joueur) {
+    // Les lignes touchées : la cible, et celles d'un sort de zone ; leur nom et leur entité ne changent pas au coup.
+    const participantsALaFin = [target, ...(ciblesDeZone ?? []).filter((c) => c.id !== target.id)];
+    const coupsSurPj = outcome.applied.changes.flatMap((c) => {
+      if (c.kind !== "hp" || !c.who.startsWith("participant:")) return [];
+      const id = c.who.slice("participant:".length);
+      const ligne = participantsALaFin.find((p) => p.id === id);
+      const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
+    });
+    if (coupsSurPj.length > 0) {
+      facts.push(
+        ...(await demandesDeConcentrationDesPj(supabase, {
+          campaignId: params.campaignId,
+          combatId: combat.id,
+          callerId: params.callerId,
+          originRollId: rollEvent.id,
+          participants: participantsALaFin,
+          coups: coupsSurPj,
+          joueuses: new Map(campaignCharacters.map((c) => [c.entity_id, c.user_id])),
+          locale: params.locale,
+        }))
+      );
+    }
+  }
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
     const gestes: TriggerEvent[] = input.kind === "spell_save" || input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];

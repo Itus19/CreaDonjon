@@ -1,4 +1,5 @@
 import "server-only";
+import { concentrationApresReponse } from "@/src/server/services/concentrationDesPnj";
 import { z } from "zod";
 import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
 import { defensesEnSituation } from "@/src/core/rules/situation";
@@ -329,6 +330,21 @@ export async function answerSaveRequest(
     if (passed || !effect.data.hold || request.target_kind !== "participant") return;
     await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
   };
+  // V4-168 : la sauvegarde de concentration d'un PJ touché à la table ; ratée, sa concentration tombe.
+  const concentrationDemandee = effect.data.concentration;
+  const apresConcentration = async (): Promise<string[]> =>
+    concentrationDemandee && request.target_entity_id
+      ? [
+          await concentrationApresReponse(supabase, {
+            campaignId: request.campaign_id,
+            callerId: params.callerId,
+            entityId: request.target_entity_id,
+            cible: ctx?.entityName ?? cibleParticipant?.label ?? request.label,
+            tenu: concentrationDemandee.label,
+            passed,
+          }),
+        ]
+      : [];
   if (answeringAsTarget && ctx && request.target_entity_id) {
     // V3.1-38 : l'état de jeu recopie lui-même PV et états vers la ligne de
     // combat (déclencheur `sync_combat_participants_from_runtime_state`). Les
@@ -379,7 +395,7 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
-    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
@@ -405,7 +421,7 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
-  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }
 
 /** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */

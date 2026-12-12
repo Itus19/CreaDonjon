@@ -13,6 +13,9 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
+import { demandeDeConcentration } from "@/src/core/rules/saveRequest";
+import { insertSaveRequest } from "@/src/server/repos/saveRequests";
+import type { Json } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -152,3 +155,83 @@ export async function jetsDeConcentration(
   return faits;
 }
 
+
+/**
+ * V4-168 — à la table, un PJ concentré que le MJ touche ne fait pas son jet par le serveur : une sauvegarde de
+ * Constitution lui est demandée, une par coup (`demandeDeConcentration`), par la fenêtre des deux côtés (V4-162) ;
+ * c'est sa réponse qui rompt ou garde la concentration (`concentrationApresReponse`). Tombé à 0 PV, elle tombe sans jet.
+ * Le MJ seul crée une demande (RLS de `save_requests`).
+ *
+ * Coût (docs/QUOTAS.md) : rien sans PJ touché ; sinon l'état de jeu de chaque PJ touché, puis, s'il se concentre,
+ * sa fiche (l'avantage) et une demande par coup.
+ */
+export async function demandesDeConcentrationDesPj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    combatId: string;
+    callerId: string;
+    originRollId: string | null;
+    participants: readonly CombatParticipantRow[];
+    coups: readonly { participantId: string; degats: number; aTerre: boolean }[];
+    joueuses: ReadonlyMap<string, string | null>;
+    locale: Locale;
+  }
+): Promise<string[]> {
+  const faits: string[] = [];
+  const parLigne = new Map<string, { degats: number[]; aTerre: boolean }>();
+  for (const c of params.coups) {
+    const l = parLigne.get(c.participantId) ?? { degats: [], aTerre: false };
+    l.degats.push(c.degats);
+    l.aTerre ||= c.aTerre;
+    parLigne.set(c.participantId, l);
+  }
+  for (const [participantId, coups] of parLigne) {
+    const ligne = params.participants.find((p) => p.id === participantId);
+    if (!ligne?.entity_id) continue;
+    const entityId = ligne.entity_id;
+    const concentration = (await getEntityRuntimeState(supabase, entityId, params.campaignId)).concentration;
+    if (!concentration) continue;
+    if (coups.aTerre) {
+      await breakConcentration(supabase, { entityId, campaignId: params.campaignId, actorUserId: params.callerId });
+      faits.push(`${ligne.label} tombe à 0 PV : sa concentration sur ${concentration.label} est rompue.`);
+      continue;
+    }
+    const ctx = await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale);
+    if (!ctx) throw new Error(`Fiche introuvable pour la demande de concentration : ${entityId}`);
+    for (const degats of coups.degats) {
+      const d = demandeDeConcentration({ cible: ligne.label, tenu: concentration.label, degats, avantage: ctx.sheet.concentrationAdvantage === true });
+      await insertSaveRequest(supabase, {
+        campaignId: params.campaignId,
+        combatId: params.combatId,
+        originRollId: params.originRollId,
+        targetKind: "participant",
+        targetId: ligne.id,
+        targetEntityId: entityId,
+        targetUserId: params.joueuses.get(entityId) ?? null,
+        label: d.label,
+        ability: d.ability,
+        dc: d.dc,
+        effect: d.effect as unknown as Json,
+      });
+      faits.push(`${ligne.label} est touché pendant sa concentration sur ${concentration.label} : sauvegarde de Constitution DD ${d.dc} demandée.`);
+    }
+  }
+  return faits;
+}
+
+/**
+ * V4-168 — la réponse à une demande de concentration : ratée, la concentration tombe par le point unique
+ * (`breakConcentration`, qui retire les effets qu'elle tenait) ; réussie, elle tient. Une concentration déjà
+ * finie entre-temps (rompue, remplacée) n'est pas touchée.
+ */
+export async function concentrationApresReponse(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; entityId: string; cible: string; tenu: string; passed: boolean }
+): Promise<string> {
+  if (params.passed) return `${params.cible} garde sa concentration sur ${params.tenu}.`;
+  const actuelle = (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).concentration;
+  if (!actuelle || actuelle.label !== params.tenu) return `${params.cible} ne se concentrait plus sur ${params.tenu}.`;
+  await breakConcentration(supabase, { entityId: params.entityId, campaignId: params.campaignId, actorUserId: params.callerId });
+  return `${params.cible} perd sa concentration sur ${params.tenu}.`;
+}
