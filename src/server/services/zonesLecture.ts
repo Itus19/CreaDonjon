@@ -97,9 +97,17 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
  * touchent : le clerc ne se ralentit pas dans ses Esprits gardiens) ; la
  * distance, sans zone.
  */
-export function coutDuPasPour(scene: ScèneDesZones, ligne: CombatParticipantRow, pcEntityIds: ReadonlySet<string>, avant: Point, apres: Point): number {
+export function coutDuPasPour(
+  scene: ScèneDesZones,
+  ligne: CombatParticipantRow,
+  pcEntityIds: ReadonlySet<string>,
+  avant: Point,
+  apres: Point,
+  /** V4-161 : le terrain difficile peint par le MJ (`terrainDifficilePeint`). */
+  terrainPeint?: (p: Point) => boolean,
+): number {
   const creature = { id: porteurDeLaLigne(ligne, pcEntityIds), team: campDeLaLigne(ligne, pcEntityIds) };
-  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres);
+  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres, terrainPeint);
 }
 
 

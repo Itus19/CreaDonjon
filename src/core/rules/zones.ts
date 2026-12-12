@@ -428,17 +428,23 @@ export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
  * deux. Le trajet est découpé tous les 0,5 m ; un tronçon compte double si
  * son milieu est en terrain difficile.
  */
-export function coutDuPas(zones: readonly ZonePosee[], avant: Point, apres: Point): number {
+export function coutDuPas(
+  zones: readonly ZonePosee[],
+  avant: Point,
+  apres: Point,
+  /** V4-161 : un autre terrain difficile que les zones (les cases peintes par le MJ, `surTerrainDifficile`). */
+  autreTerrain?: (p: Point) => boolean,
+): number {
   const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
   if (d === 0) return 0;
   const difficiles = zones.filter((z) => z.zone.scene?.difficult_terrain);
-  if (difficiles.length === 0) return d;
+  if (difficiles.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
   for (let i = 1; i < pts.length; i++) {
     const milieu = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
-    cout += difficiles.some((z) => dansLaZone(z, milieu)) ? troncon * 2 : troncon;
+    cout += difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) ? troncon * 2 : troncon;
   }
   return Math.round(cout * 100) / 100;
 }
