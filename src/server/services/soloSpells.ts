@@ -165,7 +165,7 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
   const fc = ctx.sheet.grantedSpells.find((g) => g.key === key && g.freeCast)?.freeCast;
   if (!fc || level < 1) return {};
   if (fc.uses === "at_will") return { freeCast: "at_will" };
-  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key)] ?? 0);
+  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key, fc)] ?? 0);
   return reste > 0 ? { freeCast: reste } : {};
 }
 
@@ -188,6 +188,9 @@ export type SpellRefusal =
   | "hands_not_free"
   | "mouth_not_free"
   | "costly_component_missing"
+  /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
+  | "wild_shape_no_spell"
+  | "wild_shape_costly_material"
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
   | ItemCastRefusal;
@@ -316,7 +319,7 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material"): SpellErrorReason {
   // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
   if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;

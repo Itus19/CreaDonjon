@@ -33,6 +33,8 @@ import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
+import RangeeFormesSauvages from "./RangeeFormesSauvages";
+import { FORME_SAUVAGE } from "@/src/core/rules/druide";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
@@ -252,6 +254,10 @@ function CarteCapacite(
   const choixDeForme = choixDesEffets(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
   const [formes, setFormes] = useState<{ forms: { key: string; name: string }[]; others: { key: string; name: string }[] } | "chargement" | null>(null);
   const [forme, setForme] = useState<string | null>(null);
+  // V4-167 (esquisse 1A) : la Forme sauvage prend la forme connue allumée ; ses variantes ne servent que sans forme connue.
+  const formeSauvage = p.ruleKey === FORME_SAUVAGE && campaignId !== null;
+  const [formeConnue, setFormeConnue] = useState<string | null>(null);
+  const [nbConnues, setNbConnues] = useState(0);
   // V4-108 (esquisse A) : une zone qui épargne des créatures désignées (Esprits gardiens) ouvre, au toucher, la liste du combat, alliés cochés.
   const epargnable = zoneEpargnable(bloc, variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
   const [epargne, setEpargne] = useState<{ liste: Epargnable[]; cochees: string[] } | "lecture" | null>(null);
@@ -329,6 +335,7 @@ function CarteCapacite(
           ...(area ? { area } : {}),
           ...(destination ? { destination } : {}),
           ...(choixDeForme && forme ? { creature: forme } : {}),
+          ...(formeSauvage && formeConnue ? { creature: formeConnue } : {}),
           ...(geste && activation.amount ? { amount: quantiteEffective } : {}),
           ...(geste && retraits.length > 0 ? { retraits } : {}),
           ...(epargnees ? { sparedParticipantIds: epargnees } : {}),
@@ -463,7 +470,20 @@ function CarteCapacite(
 
       {reaction && <p className="text-xs text-accent">{t("reaction")}</p>}
 
-      {variantes.length > 1 && (
+      {formeSauvage && campaignId !== null && (
+        <RangeeFormesSauvages
+          entityId={p.entityId}
+          campaignId={campaignId}
+          choisie={formeConnue}
+          onChoisir={setFormeConnue}
+          onConnues={(cles) => {
+            setNbConnues(cles.length);
+            setFormeConnue((avant) => (avant !== null && cles.includes(avant) ? avant : (cles[0] ?? null)));
+          }}
+        />
+      )}
+
+      {variantes.length > 1 && !(formeSauvage && nbConnues > 0) && (
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("variante", { nom: nomCapacite })}>
           {variantes.map((v) => (
             <button
