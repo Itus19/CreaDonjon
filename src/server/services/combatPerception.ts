@@ -6,7 +6,7 @@ import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, type LightSource, type Lighting, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -38,7 +38,8 @@ const conditionsOf = (p: CombatParticipantRow) =>
   perceptionConditions(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
 
 export function lightingOf(combat: Pick<CombatRow, "lighting">): Lighting {
-  return combat.lighting === "dim" || combat.lighting === "dark" ? combat.lighting : "bright";
+  // V4-146 : le plein soleil est une lumière vive pour la vue.
+  return lumierePourLaVue(combat.lighting);
 }
 
 /** Le cas courant : rien ne gêne la vue, aucune fiche à lire. */
@@ -264,7 +265,7 @@ export async function attackSightFor(
  */
 export async function setCombatLighting(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; lighting: Lighting; actorUserId: string; locale: Locale },
+  params: { campaignId: string; combatId: string; lighting: LumiereDuCombat; actorUserId: string; locale: Locale },
 ): Promise<CombatRow | null> {
   const avant = await getCombatById(supabase, params.combatId);
   if (!avant || avant.campaign_id !== params.campaignId) return null;

@@ -240,16 +240,18 @@ function OrdreDuTour({ combat, participants, moiId }: { combat: InfosCombatJoueu
       </div>
       <ol className="flex flex-col gap-1">
         {participants.map((p) => (
-          <LigneParticipant key={p.id} participant={p} moi={p.id === moiId} />
+          <LigneParticipant key={p.id} participant={p} moi={p.id === moiId} participants={participants} />
         ))}
       </ol>
     </div>
   );
 }
 
-function LigneParticipant({ participant: p, moi }: { participant: PlayerCombatParticipant; moi: boolean }) {
+function LigneParticipant({ participant: p, moi, participants }: { participant: PlayerCombatParticipant; moi: boolean; participants: readonly PlayerCombatParticipant[] }) {
   const t = useTranslations("combatJoueur");
   const cleEtat = cleBlessure(p.wound);
+  // V4-146 (esquisse A) : les auras dites par le MJ, sans plan ; lecture seule.
+  const auras = (p.dansLAuraDe ?? []).map((id) => participants.find((q) => q.id === id)?.label).filter((n): n is string => !!n);
   return (
     <li
       aria-current={p.isCurrent ? "step" : undefined}
@@ -277,11 +279,16 @@ function LigneParticipant({ participant: p, moi }: { participant: PlayerCombatPa
       ) : (
         cleEtat && <span className={`shrink-0 text-xs ${p.wound === "down" ? "text-danger" : "text-ink-soft"}`}>{t(cleEtat)}</span>
       )}
-      {p.conditions.length > 0 && (
+      {(p.conditions.length > 0 || auras.length > 0) && (
         <span className="flex w-full flex-wrap gap-1 pl-[3.75rem]">
           {p.conditions.map((c) => (
             <span key={c} className="rounded-full border border-edge bg-panel-raised px-1.5 py-px text-xs text-ink-soft">
               {conditionLabel(c)}
+            </span>
+          ))}
+          {auras.map((nom) => (
+            <span key={nom} className="rounded-full border border-accent/60 px-1.5 py-px text-xs text-accent">
+              {t("dansLAuraDe", { nom })}
             </span>
           ))}
         </span>

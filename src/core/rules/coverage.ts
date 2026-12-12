@@ -112,6 +112,9 @@ export function playedByEngineCode(key: string): boolean {
  *   **Maître de l'occulte** (Occultiste 20), V4-136 : la Rouerie magique rend
  *   tous les emplacements de pacte (activation `cunning-master` de
  *   `warlock-magical-cunning`, réservée par `has_feature`).
+ * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
+ *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
+ *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -132,6 +135,7 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "sorcerer-arcane-apotheosis",
   "warlock-pact-magic",
   "warlock-eldritch-master",
+  "paladin-spellcasting",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

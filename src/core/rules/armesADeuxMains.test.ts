@@ -31,6 +31,9 @@ describe("la prise à deux mains d'une arme de corps à corps", () => {
 
   it("une arme Polyvalente seulement quand on la tient à deux mains", () => {
     expect(weaponRollProperties(arme(["versatile"]))).not.toContain("melee-two-handed");
+    // V4-146 : une arme de corps à corps porte « melee », une arme à distance non.
+    expect(weaponRollProperties(arme(["versatile"]))).toContain("melee");
+    expect(weaponRollProperties(arme(["ammunition", "heavy", "two-handed"], true))).not.toContain("melee");
     expect(weaponRollProperties(arme(["versatile"]), { twoHanded: true })).toContain("melee-two-handed");
     expect(weaponRollProperties(arme(["finesse", "light"]), { twoHanded: true })).not.toContain("melee-two-handed");
   });

@@ -34,6 +34,7 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { fireTriggersForCombatTurn } from "@/src/server/services/combatTriggers";
 import { getEntityById } from "@/src/server/repos/entities";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { porteUneAura } from "@/src/core/rules/auras";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { putRuntimeState } from "@/src/server/repos/runtimeState";
 import { nextEventSeq, insertSessionEvent } from "@/src/server/repos/sessions";
@@ -807,6 +808,16 @@ export interface ParticipantPatchInput {
   deathSaves?: { success: number; fail: number };
   /** V3.1-129 : usages consommés de l'instance (capacité à recharge dépensée = 1), remplacés en entier. */
   resourcesUsed?: Record<string, number>;
+  /** V4-146 (esquisse A) : « Dans l'aura de… », les lignes porteuses d'aura dites par le MJ (remplacées en entier). */
+  inAuraOf?: string[];
+}
+
+/** V4-146 (esquisse A) : les porteurs d'aura dits par le MJ, gardés s'ils sont des lignes alliées (PJ ou alliée) du même combat. */
+async function porteursValides(supabase: TypedClient, ligne: CombatParticipantRow, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const lignes = await listCombatParticipants(supabase, ligne.combat_id);
+  const allies = new Set(lignes.filter((l) => l.id !== ligne.id && (l.is_ally || l.source_kind === "entity")).map((l) => l.id));
+  return [...new Set(ids)].filter((id) => allies.has(id));
 }
 
 /**
@@ -843,6 +854,8 @@ export async function patchCombatParticipant(
     conditions: params.patch.conditions as unknown as Json | undefined,
     concentration: params.patch.concentration === undefined ? undefined : ((params.patch.concentration ?? null) as unknown as Json),
     resourcesUsed: params.patch.resourcesUsed as unknown as Json | undefined,
+    // V4-146 : seules des lignes PJ ou alliées de ce combat, jamais elle-même (le reste est ignoré).
+    inAuraOf: params.patch.inAuraOf === undefined ? undefined : await porteursValides(supabase, participant, params.patch.inAuraOf),
   };
   // V3.1-105 : un coup sur un PJ déjà à 0 PV ne change que ses jets contre la
   // mort (état de jeu) — la ligne de combat n'a alors rien à écrire, et une
@@ -1001,14 +1014,22 @@ export async function listConditionNames(supabase: TypedClient, rulesetId: strin
 export interface CombatDetail {
   combat: CombatRow;
   participants: CombatParticipantRow[];
+  /** V4-146 (esquisse A) : les lignes de PJ qui portent une aura, pour la pastille « Dans l'aura de… » des alliés sans jeton. */
+  porteursDAura: string[];
 }
 
-/** Combat + ses participants tries par initiative — forme consommee directement par la page/route de detail. */
+/**
+ * Combat + ses participants tries par initiative — forme consommee directement par la page/route de detail.
+ * V4-146 : plus les porteurs d'aura, lus sur les blocs de personnage des lignes de PJ (une requête de plus, seulement s'il y a des PJ).
+ */
 export async function getCombatDetail(supabase: TypedClient, combatId: string): Promise<CombatDetail | null> {
   const combat = await getCombatById(supabase, combatId);
   if (!combat) return null;
   const participants = orderParticipants(await listCombatParticipants(supabase, combatId));
-  return { combat, participants };
+  const entites = [...new Set(participants.filter((p) => p.source_kind === "entity" && p.entity_id !== null).map((p) => p.entity_id!))];
+  const porteuses = new Set((await listBlocksByTypeForEntities(supabase, entites, "character")).filter((b) => porteUneAura(b.data)).map((b) => b.entity_id));
+  const porteursDAura = participants.filter((p) => p.entity_id !== null && porteuses.has(p.entity_id)).map((p) => p.id);
+  return { combat, participants, porteursDAura };
 }
 
 export { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign };

@@ -505,18 +505,6 @@
       ]
     }
   },
-  "paladin-aura-of-protection": {
-    "_regle": "Aura de protection : le bonus du paladin et l'aura de 3 m (allies, eteinte quand il est Neutralise) sont dans modifiers-2024.json (V3.1-171). Les auras ne se lisent qu'aux jets de sauvegarde, sur le plan.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous-même et vos alliés dans l’aura recevez un bonus aux jets de sauvegarde égal à votre modificateur de Charisme",
-          "missing": "Joué : le bonus du paladin, et celui des alliés posés sur le plan à 3 m (9 m avec Aura étendue) quand ils sauvegardent. Le bonus ne s'affiche pas sur la fiche d'un allié (calculé au jet).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "bard-bardic-inspiration": {
     "_regle": "Inspiration bardique : usages = mod. CHA (minimum 1), au repos long ; action Bonus, une autre creature a 18 m recoit un de (taille selon le niveau du barde, figee a la pose) ; une fois dans l'heure, sur un Test d20 rate, elle l'ajoute (ADR 0101).",
     "resources": {
@@ -1616,7 +1604,7 @@
     }
   },
   "devotion-sacred-weapon": {
-    "_regle": "Arme sacree (Devotion 3) : en prenant l'action Attaque, Conduit divin, 10 minutes : + mod. CHA (min. 1) aux attaques avec l'arme. V3.1-167.",
+    "_regle": "Arme sacree (Devotion 3) : en prenant l'action Attaque, Conduit divin, 10 minutes : + mod. CHA (min. 1) aux attaques avec l'arme imprégnée, lumière. V4-146 (esquisse A) : pastille « Arme sacrée » de l'outil d'attaque (table, fiche) ou phrase en solo ; l'effet est lié à l'arme de l'attaque et tombe quand elle quitte la main.",
     "activation": {
       "activations": [
         {
@@ -1674,6 +1662,9 @@
                     "name": "ability.cha"
                   }
                 ]
+              },
+              "when": {
+                "this_item": true
               }
             },
             {
@@ -1704,20 +1695,6 @@
             }
           ],
           "token": null
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Lorsque vous entreprenez l’action Attaque",
-          "missing": "« En prenant l'action Attaque » n'est pas vérifié : l'activation ne coûte rien et se joue au moment voulu.",
-          "brick": "timing"
-        },
-        {
-          "text": "L’effet cesse également si vous cessez de porter l’arme.",
-          "missing": "La fin quand l'arme n'est plus portée attend une condition d'équipement sur un effet qui dure : on met fin à l'effet à la main. La lumière émise, elle, est jouée (V3.1-185).",
-          "brick": "equipment_condition"
         }
       ]
     }
@@ -7188,6 +7165,348 @@
         {
           "text": "Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur",
           "missing": "La dissipation des lumières magiques se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "divine-smite": {
+    "_regle": "Châtiment divin (sort de paladin, niveau 1, V4-146) : action Bonus juste après avoir touché avec une arme de corps à corps ou à mains nues ; 2d8 radiants de plus, +1d8 par niveau d'emplacement au-delà du 1er, +1d8 contre un Fiélon ou un Mort-vivant ; doublés au critique. Proposé dans la fenêtre des dégâts (solo et table), au plus petit emplacement libre.",
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-smite",
+          "label": {
+            "fr": "Châtiment divin",
+            "en": "Divine Smite"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 1
+                    },
+                    {
+                      "op": "ref",
+                      "name": "slot.level"
+                    }
+                  ]
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant",
+              "extra_vs": {
+                "creature_types": [
+                  "fiend",
+                  "undead"
+                ],
+                "formula": {
+                  "op": "dice",
+                  "count": {
+                    "op": "num",
+                    "value": 1
+                  },
+                  "faces": {
+                    "op": "num",
+                    "value": 8
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "paladin-paladins-smite": {
+    "_regle": "Châtiment du paladin (Paladin 2, V4-146) : Châtiment divin toujours préparé (granted-spells-2024.json) ; lancé une fois sans emplacement par repos long, comme au niveau 1 (2d8, +1d8 contre un Fiélon ou un Mort-vivant), proposé dans la fenêtre des dégâts à côté du lancer par emplacement.",
+    "resources": {
+      "resources": [
+        {
+          "key": "paladins-smite",
+          "label": {
+            "fr": "Châtiment du paladin",
+            "en": "Paladin's Smite"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez en outre lancer ce sort sans dépenser d’emplacement de sort"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-smite-free",
+          "label": {
+            "fr": "Châtiment divin (sans emplacement)",
+            "en": "Divine Smite (no slot)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "paladins-smite",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 2
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant",
+              "extra_vs": {
+                "creature_types": [
+                  "fiend",
+                  "undead"
+                ],
+                "formula": {
+                  "op": "dice",
+                  "count": {
+                    "op": "num",
+                    "value": 1
+                  },
+                  "faces": {
+                    "op": "num",
+                    "value": 8
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "paladin-radiant-strikes": {
+    "_regle": "Frappes radiantes (Paladin 11, V4-146) : chaque attaque au corps à corps à l'arme ou à mains nues qui touche inflige 1d8 radiants de plus, d'office (doublé au critique).",
+    "activation": {
+      "activations": [
+        {
+          "id": "radiant-strikes",
+          "label": {
+            "fr": "Frappes radiantes",
+            "en": "Radiant Strikes"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled",
+            "automatic": true
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              },
+              "damage_type": "radiant"
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "devotion-holy-nimbus": {
+    "_regle": "Nimbe sacré (Dévotion 20, V4-146) : action Bonus, 10 minutes ou jusqu'à ce qu'on y mette fin ; une fois par repos long, ou regagné en dépensant un emplacement de niveau 5 (`regain` slot). Joué : l'effet qui dure et sa Lumière vive (3 m). Attendent V4-149 : les dégâts radiants au début du tour d'un ennemi dans l'aura, la lumière du soleil, le Périmètre sacré.",
+    "resources": {
+      "resources": [
+        {
+          "key": "holy-nimbus",
+          "label": {
+            "fr": "Nimbe sacré",
+            "en": "Holy Nimbus"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau",
+          "regain": {
+            "kind": "slot",
+            "min_level": 5
+          }
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "holy-nimbus",
+          "label": {
+            "fr": "Nimbe sacré",
+            "en": "Holy Nimbus"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "holy-nimbus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "holy-nimbus"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, votre Aura de protection est"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "holy-nimbus",
+          "label": {
+            "fr": "Nimbe sacré",
+            "en": "Holy Nimbus"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "light.bright",
+              "op": "max",
+              "value": 3
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Chaque fois qu’un ennemi débute son tour dans l’aura",
+          "missing": "Les dégâts radiants (Charisme + bonus de maîtrise) au début du tour d'un ennemi dans l'aura attendent une émanation qui suit son porteur et frappe à chaque tour (V4-108, puis V4-149).",
+          "brick": "area_damage"
+        },
+        {
+          "text": "L’aura est inondée d’une Lumière vive qui est la lumière du soleil",
+          "missing": "La Lumière vive est jouée (3 m) ; « la lumière du soleil » (Sensibilité au soleil des créatures dans l'aura) et le rayon de 9 m avec Aura étendue attendent V4-149.",
+          "brick": "other"
+        },
+        {
+          "text": "Vous bénéficiez de l’Avantage à tout jet de sauvegarde que vous contraint d’effectuer un Fiélon ou un Mort-vivant",
+          "missing": "Le type de la créature qui impose la sauvegarde n'est pas une situation de sauvegarde (E6) : V4-149.",
+          "brick": "target_filter"
+        }
+      ]
+    }
+  },
+  "devotion-smite-of-protection": {
+    "_regle": "Châtiment de protection (Dévotion 15, V4-146) : l'Abri partiel dans l'aura jusqu'au début du tour suivant, quand on lance Châtiment divin. L'abri n'existe pas encore dans le moteur : V4-152.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous-même et vos alliés bénéficiez d’un Abri partiel dans votre Aura de protection",
+          "missing": "L'abri (+2 à la CA et aux sauvegardes de Dextérité) n'est lu nulle part : il attend la brique de l'abri (V4-152), puis l'aura qu'il pose au Châtiment divin.",
           "brick": "other"
         }
       ]

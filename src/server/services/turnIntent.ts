@@ -82,6 +82,7 @@ import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
+import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { estSourd, perceptionConditions, testDemandeLOuie } from "@/src/core/rules/perception";
@@ -225,7 +226,8 @@ async function etatsPourLAttaque(
   const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
   const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
-    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets) }),
+    // V4-146 : un état dont sa fiche l'immunise (sa propre Aura de dévotion) ne compte pas.
+    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets), immunites: params.ctx.sheet.conditionImmunities }),
     cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })) }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
@@ -1261,15 +1263,26 @@ export async function proposeIntentRequest(
   }
 ): Promise<ProposeIntentOutcome> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  let ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
   const choice = params.choice;
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
 
+  // V4-146 (esquisse A) : la phrase prend l'Arme sacrée avec l'attaque ; posée, la fiche est relue pour que son bonus compte dès ce jet.
+  const armeSacree =
+    choice.kind === "weapon_attack" && target
+      ? await armeSacreeALaPose(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, itemId: choice.actionId })
+      : null;
+  if (armeSacree?.relire) {
+    const relu = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+    if (relu) ctx = relu;
+  }
+
   const basis = buildPendingBasis(ctx, choice);
   if ("error" in basis) return basis;
+  if (armeSacree) basis.what = `${basis.what} (${armeSacree.note})`;
 
   // V3.2-24 (ADR 0113) : le palier du classement devient un DD, ici, par le
   // moteur ; et si le pire jet l'atteint, aucun dé ne se pose.
@@ -1619,7 +1632,7 @@ export async function decideHeroicInspiration(
  */
 export async function resumeIntentRequest(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[] } }
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; origin: RollOrigin; preset: { natural: number | null; total: number; rules?: readonly string[]; extras?: { damageType: string; total: number }[] } }
 ): Promise<ResolveIntentOutcome> {
   const state = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
   const pending = state.pending_request;
@@ -1635,7 +1648,14 @@ async function finishResolution(
   naturalLance: number,
   origin: RollOrigin,
   /** V3.1-216 : le jet DÉJÀ arrêté et modifié par les réactions, à la reprise d'une fenêtre — aucun dé n'est relancé ici. */
-  preset?: { natural: number | null; total: number; /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */ rules?: readonly string[] },
+  preset?: {
+    natural: number | null;
+    total: number;
+    /** V4-125 : les règles jouées par la fenêtre (Attaque sournoise). */
+    rules?: readonly string[];
+    /** V4-146 : les dégâts ajoutés dans leur type par une réaction (Châtiment divin), appliqués à part. */
+    extras?: { damageType: string; total: number }[];
+  },
   /** V3.2-274 : la fiche déjà lue par l'appelant (dé de dégâts tiré au clic). */
   ctxLu?: CharacterActionContext,
   /**
@@ -1671,10 +1691,12 @@ async function finishResolution(
   // intervenir, RIEN n'est écrit (la demande reste posée, le dé n'est pas
   // relancé) ; la reprise repassera ici avec `preset`.
   let reglesJouees: readonly string[] = preset?.rules ?? [];
+  let degatsTypes: { damageType: string; total: number }[] = [...(preset?.extras ?? [])];
   if (!preset && ctx) {
     const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin });
     if (fenetre.kind === "window") return { window: fenetre.windowId };
     reglesJouees = fenetre.rules ?? [];
+    degatsTypes = [...(fenetre.extras ?? [])];
     if (fenetre.names !== null) {
       natural = fenetre.natural ?? natural;
       total = fenetre.total;
@@ -1847,6 +1869,14 @@ async function finishResolution(
   if (pending.kind === "weapon_damage") {
     await recordDiceRoll(pending.what, null, null, { critical: pending.critical });
     const facts = [`Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
+    // V4-146 : les dégâts ajoutés dans leur type (le radiant du Châtiment divin), appliqués à part pour que la cible y
+    // oppose ses défenses selon ce type.
+    const ajoutsTypes: ResolvedEffect[] = [];
+    for (const x of degatsTypes) {
+      if (x.total <= 0 || !pending.target_id) continue;
+      facts.push(`Dégâts en plus sur ${pending.target_label ?? "la cible"} : ${x.total} (${x.damageType}).`);
+      ajoutsTypes.push({ action: "deal_damage", who: pending.target_id, amount: x.total, damage_type: x.damageType, ...(pending.critical ? { critical: true } : {}) });
+    }
     const intent = {
       text: pending.player_action_text,
       kind: pending.kind,
@@ -1871,7 +1901,7 @@ async function finishResolution(
     const sournoise = reglesJouees.includes(SNEAK_ATTACK);
     const frappes = (pending.cunning_strikes ?? []).length > 0 && sournoise ? { frappes: pending } : {};
     // Sans Attaque sournoise, pas d'Attaque furtive : l'attaque a révélé le Caché.
-    const effets: ResolvedEffect[] = [];
+    const effets: ResolvedEffect[] = [...ajoutsTypes];
     if (!sournoise && (pending.cunning_strikes ?? []).includes("stealth-attack") && pending.combat_ref) {
       const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
       for (const key of (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden")) {

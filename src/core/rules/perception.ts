@@ -15,6 +15,23 @@ import { sceneSurLaVue, type ZonePosee } from "./zones";
 
 export type Lighting = "bright" | "dim" | "dark";
 
+/**
+ * V4-146 : la lumière choisie pour un combat de table. Le plein soleil (`sunlight`) est une lumière vive pour la vue,
+ * et en plus du soleil pour les règles qui le lisent (Sensibilité au soleil, Nimbe sacré).
+ */
+export type LumiereDuCombat = Lighting | "sunlight";
+export const LUMIERES_DU_COMBAT = ["sunlight", "bright", "dim", "dark"] as const satisfies readonly LumiereDuCombat[];
+
+/** La lumière pour la vue : le plein soleil y est une lumière vive ; une valeur inconnue aussi. */
+export function lumierePourLaVue(lumiere: string | null | undefined): Lighting {
+  return lumiere === "dim" || lumiere === "dark" ? lumiere : "bright";
+}
+
+/** Le combat est-il en plein soleil ? Seule la pastille « Plein soleil » le dit. */
+export function enPleinSoleil(lumiere: string | null | undefined): boolean {
+  return lumiere === "sunlight";
+}
+
 /** Une source de lumière : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà. */
 export interface LightSource {
   pos: Point;

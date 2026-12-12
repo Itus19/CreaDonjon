@@ -50,6 +50,18 @@ export function estUnPj(p: CombatParticipantRow): boolean {
   return p.source_kind === "entity";
 }
 
+/**
+ * V4-146 (esquisse A) — les porteurs d'aura dont le MJ peut dire cette ligne « dans l'aura » à la main :
+ * sur un allié (PJ ou allié), chaque autre porteur, quand l'un des deux n'a pas de jeton sur le plan
+ * (posés tous deux, la distance mesurée l'emporte). Un porteur déjà allumé reste montré, pour l'éteindre.
+ */
+export function aurasADire(p: CombatParticipantRow, participants: readonly CombatParticipantRow[], porteurs: readonly string[]): CombatParticipantRow[] {
+  if (!p.is_ally && !estUnPj(p)) return [];
+  const pose = (q: CombatParticipantRow) => q.pos_x !== null && q.pos_y !== null;
+  const allumees = p.in_aura_of ?? [];
+  return participants.filter((q) => q.id !== p.id && porteurs.includes(q.id) && (!pose(p) || !pose(q) || allumees.includes(q.id)));
+}
+
 /** Les joueuses dont le PJ n'a pas encore de score. */
 export function joueusesEnAttente(participants: readonly CombatParticipantRow[]): CombatParticipantRow[] {
   return participants.filter((p) => estUnPj(p) && p.initiative === null);
@@ -292,6 +304,12 @@ export function choixDuBarbare(p: { classes: readonly { class: { kind: string; k
   };
 }
 type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
+
+/** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
+export function armeSacreeOfferte(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): boolean {
+  const paladin = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "paladin");
+  return !!paladin && paladin.level >= 3 && paladin.subclass?.kind === "rule" && paladin.subclass.key === "oath-of-devotion";
+}
 
 /**
  * V4-129 — les sorts que le magicien lance sans emplacement, d'après les réponses de sa fiche : la

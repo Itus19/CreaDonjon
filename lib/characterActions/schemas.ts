@@ -279,8 +279,10 @@ export const activateFeatureSchema = z.object({
       castOption: z.object({ ruleKey: z.string().min(1).max(200), optionId: z.string().min(1).max(100) }).optional(),
     })
     .optional(),
-  /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains) ; le serveur la borne par l'activation. */
-  amount: z.number().int().min(1).max(1000).optional(),
+  /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains) ; le serveur la borne par l'activation (0 seulement avec des états retirés). */
+  amount: z.number().int().min(0).max(1000).optional(),
+  /** V4-146 : les états que le geste retire aussi (Toucher réparateur) ; le serveur les vérifie contre l'activation. */
+  retraits: z.array(z.string().min(1).max(40)).max(12).optional(),
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la vérifie contre le sort et la fiche de la créature. */
   creature: z.string().min(1).max(200).optional(),
   /** V3.1-169 (ADR 0077) : une zone posée sur le plan (mètres) — son point, et vers où vise un cône ou une ligne. */

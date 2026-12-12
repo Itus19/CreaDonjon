@@ -6,6 +6,7 @@ import { getCombatById, getCombatParticipantById, listCombatParticipants, listPl
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
+import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
@@ -159,7 +160,14 @@ export async function moveParticipant(
       // Une joueuse ne lit pas `combat_participants` : sa vue filtrée suffit (ses états, les places qu'elle voit).
       const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : ((await listPlayerCombatViewRows(supabase, combat.id)) ?? []);
       const porteur = lignes.find((l) => l.id === params.participantId);
-      if (porteur) peur = await approcheDeSaPeur(supabase, { campaignId: params.campaignId, lignes, porteur, avant: before, apres: params.position });
+      // V4-146 : l'Aura de courage d'un paladin proche ; les fiches ne se lisent que du côté du MJ (lignes entières).
+      const immunites = async () => {
+        if (!callerIsGm) return [];
+        const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+        const pleines = lignes as CombatParticipantRow[];
+        return (await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: "fr", participants: pleines, pcEntityIds: pcs, lignes: [pleines.find((l) => l.id === params.participantId)] }))[params.participantId] ?? [];
+      };
+      if (porteur) peur = await approcheDeSaPeur(supabase, { campaignId: params.campaignId, lignes, porteur, avant: before, apres: params.position, immunites });
     } catch (e) {
       console.error("Lecture de la peur impossible après un déplacement", params.participantId, e);
     }

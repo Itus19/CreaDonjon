@@ -107,7 +107,9 @@ export type ActivateFeatureFailure =
   /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
   | "innate_uses_left"
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
-  | "effect_not_movable";
+  | "effect_not_movable"
+  /** V4-146 : l'arme à imprégner (Arme sacrée) n'est pas une arme de corps à corps tenue. */
+  | "weapon_not_held";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -164,6 +166,10 @@ export async function activateFeature(
     skipBudget?: boolean;
     /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains), bornée par l'activation. */
     amount?: number;
+    /** V4-146 : les états que le geste retire aussi à la cible (Toucher réparateur), vérifiés par le noyau. */
+    retraits?: readonly string[];
+    /** V4-146 : l'arme de corps à corps tenue à laquelle l'effet posé sur soi est lié (Arme sacrée) ; il tombe quand elle quitte la main. */
+    armeLiee?: string;
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /**
@@ -462,11 +468,19 @@ export async function activateFeature(
     locale: params.locale,
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
+    ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),
     profiles,
     // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
     ...(epargnees ? { spared: epargnees } : {}),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+  // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
+  if (params.armeLiee !== undefined) {
+    const objet = ctx.inventoryData?.items.find((i) => i.id === params.armeLiee) as { equipped?: boolean; ref?: { kind: string; key?: string } } | undefined;
+    const arme = objet?.ref?.kind === "rule" && objet.ref.key ? ctx.weaponByKey[objet.ref.key] : undefined;
+    if (!objet || objet.equipped !== true || !arme || arme.isRanged) return { ok: false, reason: "weapon_not_held", detail: params.armeLiee };
+    for (const effet of plan.plan.applied) if (effet.bearer === params.entityId) effet.item = `item:${params.armeLiee}`;
+  }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
   const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);

@@ -5,7 +5,6 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { immunitesDEtat } from "@/src/core/rules/etats";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
@@ -21,7 +20,7 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
-import { perceptionConditions } from "@/src/core/rules/perception";
+import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -34,6 +33,7 @@ import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSa
 import { critiqueSelonEtats, estAuContact, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -104,7 +104,16 @@ import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import type { PendingRoll } from "@/src/core/rules/rollWindow";
+import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { ARME_SACREE } from "@/src/core/rules/armeSacree";
+import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
+
+/** V4-146 : pourquoi l'Arme sacrée n'a pas pris, dit au journal du jet. */
+const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
+  not_enough_resource: "plus de Conduit divin",
+  weapon_not_held: "il faut une arme de corps à corps tenue",
+  feature_not_owned: "sa fiche ne le permet pas",
+};
 import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -314,23 +323,20 @@ export async function applyResolvedEffects(
   for (const [who, d] of Object.entries(params.defenses ?? {})) {
     if (actors[who] && d) actors[who] = { ...actors[who], defenses: d };
   }
-  // V4-130 (Rage aveugle) : un état posé à un PJ qui en est immunisé par un effet qu'il porte ne prend pas.
-  // Lu seulement quand un état vise un PJ (une lecture de ses effets).
-  const entiteDuPj = (who: string): string | null => {
-    if (params.actor && who === params.actor.entityId) return who;
-    const p = who.startsWith("participant:") ? participants.find((x) => `participant:${x.id}` === who) : undefined;
-    return p?.entity_id && pcEntityIds.has(p.entity_id) ? p.entity_id : null;
-  };
-  const visesParUnEtat = [...new Set(params.effects.flatMap((e) => (e.action === "apply_condition" ? [e.who] : [])))].filter((who) => entiteDuPj(who) !== null);
+  // V4-130 (Rage aveugle), V4-131 (Aura de dévotion, Aura de courage) : un état posé à une créature qui en est
+  // immunisée — par sa fiche de PJ, un effet qu'elle porte ou l'aura d'un PJ proche — ne prend pas.
+  // Lu seulement quand un effet pose un état.
+  const visesParUnEtat = [...new Set(params.effects.flatMap((e) => (e.action === "apply_condition" ? [e.who] : [])))].filter((who) => actors[who]);
   if (visesParUnEtat.length > 0) {
-    const entites = [...new Set(visesParUnEtat.map((who) => entiteDuPj(who)!))];
-    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: entites, participantIds: [] });
-    for (const who of visesParUnEtat) {
-      const entite = entiteDuPj(who)!;
-      const modificateurs = lignes.filter((r) => r.entity_id === entite).flatMap((r) => (Array.isArray(r.modifiers) ? (r.modifiers as { target?: unknown }[]) : []));
-      const immunites = immunitesDEtat(modificateurs.flatMap((m) => (typeof m.target === "string" ? [{ target: m.target }] : [])));
-      if (immunites.length > 0 && actors[who]) actors[who] = { ...actors[who], conditionImmunities: immunites };
-    }
+    const cibles = visesParUnEtat.map((who): CibleDUnEtat => {
+      const participant = who.startsWith("participant:")
+        ? (participants.find((x) => `participant:${x.id}` === who) ?? null)
+        : (participants.find((x) => x.entity_id === who) ?? null);
+      const pcEntityId = params.actor && who === params.actor.entityId ? who : participant?.entity_id && pcEntityIds.has(participant.entity_id) ? participant.entity_id : null;
+      return { who, participant, pcEntityId };
+    });
+    const immunites = await immunitesDEtatDesCibles(supabase, { campaignId: params.campaignId, locale: "fr", participants, pcEntityIds, cibles });
+    for (const [who, liste] of Object.entries(immunites)) actors[who] = { ...actors[who], conditionImmunities: liste };
   }
 
   if (params.actor && params.spend !== null) {
@@ -748,6 +754,11 @@ async function recordMonsterRoll(
  * V4-107 (B3) : sa taille, ses PV et ses états de la ligne de combat, pour le
  * filtre commun (`filtreDeCible`). La tête reste inconnue : aucune fiche ne la dit.
  */
+/** V4-146 : une réaction du réservoir ajoute-t-elle des dégâts selon le type de la cible (Châtiment divin) ? */
+export function reactionSelonLeType(candidates: readonly { activation: { roll_operations?: readonly { op: string; extra_vs?: unknown }[] } }[]): boolean {
+  return candidates.some((c) => (c.activation.roll_operations ?? []).some((o) => o.op === "add_damage" && o.extra_vs !== undefined));
+}
+
 export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale }): Promise<TargetProfile> {
   const t = params.target;
   const ligne = {
@@ -858,6 +869,8 @@ export async function resolveTargetedRoll(
     contresortTranche?: boolean;
     /** V4-130 : l'activation de la Témérité demandée dans l'outil de dés (`temeriteParLaFiche`), fournie par la route : ce service ne peut importer les activations (cycle). */
     activerTemerite?: ActiverTemerite;
+    /** V4-146 : l'Arme sacrée demandée dans l'outil de dés (`armeSacreeParLaFiche`), fournie par la route pour la même raison. */
+    activerArmeSacree?: ActiverArmeSacree;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1033,11 +1046,13 @@ export async function resolveTargetedRoll(
             return e ? [briquesDeLEffet(e)] : [];
           })
       : [];
+    // V4-146 : un état déjà posé dont un PJ ou un allié est immunisé (Aura de dévotion, de courage) ne compte pas.
+    const immunites = await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: params.locale, participants: tousParticipants, pcEntityIds, lignes: [attaquant, target], ...(ctx ? { loaded: [ctx] } : {}) });
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
-      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null }),
+      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [] }),
       // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
@@ -1058,6 +1073,8 @@ export async function resolveTargetedRoll(
       situations: [
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) }))) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
+        // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
+        ...(enPleinSoleil(combat.lighting) ? (["in_sunlight"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),
@@ -1117,6 +1134,16 @@ export async function resolveTargetedRoll(
             })
           : null;
       if (barbare) hintsBefore.push(...barbare.notes.map((n) => `${n}.`));
+      // V4-146 (esquisse A) : l'Arme sacrée prise avec l'attaque, liée à cette arme ; son bonus vaut déjà pour ce jet
+      // (la fiche est relue par `rollWeaponAttack`). Déjà imprégnée : rien n'est redépensé.
+      if (action.sacred && params.activerArmeSacree) {
+        const deja = ctx.activeEffects.some((e) => e.item === `item:${action.itemId}` && e.ruleKey === ARME_SACREE);
+        if (deja) hintsBefore.push("Arme sacrée : l'arme est déjà imprégnée.");
+        else {
+          const r = await params.activerArmeSacree(action.itemId);
+          hintsBefore.push(r.ok ? "Arme sacrée : l'arme est imprégnée pour 10 minutes." : `Arme sacrée impossible (${RAISON_ARME_SACREE[r.reason] ?? r.reason}).`);
+        }
+      }
       const rolled = await rollWeaponAttack(supabase, {
         entityId: ctx.entityId,
         campaignId: params.campaignId,
@@ -1412,7 +1439,7 @@ export async function resolveTargetedRoll(
     }
     // V3.1-160 (ADR 0075) : les dégâts sont lancés, rien n'est écrit — quelqu'un peut-il réagir ?
     if (!params.preset) {
-      const roll: PendingRoll = {
+      let roll: PendingRoll = {
         kind: "damage",
         roller: ctx ? ctx.entityId : `participant:${actorParticipant?.id ?? ""}`,
         target: targetReactKey,
@@ -1425,8 +1452,13 @@ export async function resolveTargetedRoll(
         damage: { base: total, multiplier: 1, ...(weaponDice ? { weaponDice } : {}) },
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
+        ...(critique ? { critical: true } : {}),
       };
       const pool = await reactorPool();
+      // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
+      if (reactionSelonLeType(pool.candidates)) {
+        roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).creatureType };
+      }
       // V4-125 (esquisse A) : un roublard qui frappe à l'arme voit ses options de Frappe malicieuse avec son Attaque sournoise.
       const regles = ctx?.sheet.features.map((f) => f.key) ?? [];
       const frappes =
@@ -1454,7 +1486,10 @@ export async function resolveTargetedRoll(
         locale: params.locale,
       });
       if (r.kind === "window") return pendingResult(r.windowId, [`Dégâts sur ${target.label} : ${total} — en attente des réactions.`], shown);
-      total = r.roll.total;
+      // V4-146 : une réaction automatique typée (Frappes radieuses) s'applique à part, dans son type.
+      const parts = partsDesDegats(r.roll);
+      total = parts.base;
+      extras = [...extras, ...parts.extras];
     }
     // V4-130 (esquisse B) : le Coup brutal pris au jet et la Frénésie, aux dégâts qui suivent la touche (dés du serveur).
     if (action.kind === "weapon" && ctx) {

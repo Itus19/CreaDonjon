@@ -7,6 +7,8 @@ import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/tra
 import { listBlocksByTypeForEntities, listBlocksForEntity } from "@/src/server/repos/blocks";
 import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { objetsQuiQuittentLaMain } from "@/src/core/rules/durableEffects";
+import { deleteEffectsBoundToItems } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -30,6 +32,8 @@ export interface InventoryActionOutcome {
 const EMPTY_INVENTORY: InventoryBlockData = { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
 
 interface LoadedInventory {
+  /** V4-146 : la fiche qui porte le sac (les effets liés à ses objets). */
+  entityId: string;
   id: string;
   version: number;
   display: Json;
@@ -43,6 +47,7 @@ async function loadInventory(supabase: TypedClient, entityId: string): Promise<L
   const row = (await listBlocksForEntity(supabase, entityId)).find((b) => b.block_type === "inventory");
   if (!row) return null;
   return {
+    entityId,
     id: row.id,
     version: row.version,
     display: row.display,
@@ -68,6 +73,15 @@ async function writeInventory(
     changedBy: actorUserId,
   });
   if (!result.ok) return { error: result.reason === "forbidden" ? "forbidden" : result.reason === "conflict" ? "conflict" : "not_found" };
+  // V4-146 : un effet lié à une arme (Arme sacrée) tombe quand elle quitte la main ; l'inventaire est déjà écrit.
+  const laches = objetsQuiQuittentLaMain(current.data.items, next.items);
+  if (laches.length > 0) {
+    try {
+      await deleteEffectsBoundToItems(supabase, { entityId: current.entityId, itemRefs: laches });
+    } catch (e) {
+      console.error("Effets liés aux objets lâchés non retirés", current.entityId, laches, e);
+    }
+  }
   return { block: { id: result.block.id, version: result.block.version, data: next } };
 }
 
@@ -112,6 +126,7 @@ async function createInventory(supabase: TypedClient, entityId: string, actorUse
   });
   if (!created.ok) return { error: created.reason === "forbidden" ? "forbidden" : "conflict" };
   return {
+    entityId,
     id: created.block.id,
     version: created.block.version,
     display: created.block.display as unknown as Json,
