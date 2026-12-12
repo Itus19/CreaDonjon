@@ -241,6 +241,8 @@ export interface SceneState {
     ca: number;
     phrase: string;
     types: string;
+    /** V4-167 : les parts typées des dégâts du coup, pour les défenses du personnage à la reprise. */
+    parts?: { type: string; amount: number }[];
     parBouclier?: boolean;
     /** V4-150 : le coup a porté ; la fenêtre attend la réaction du personnage aux dégâts (`degats`), pas à l'attaque. */
     surLesDegats?: true;
@@ -517,6 +519,7 @@ export const zSceneState = z.object({
       ca: z.number().int(),
       phrase: z.string().max(400),
       types: z.string().max(120),
+      parts: z.array(z.object({ type: z.string().max(30), amount: z.number().int().min(0) })).max(8).optional(),
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
       degagement: z.literal(true).optional(),

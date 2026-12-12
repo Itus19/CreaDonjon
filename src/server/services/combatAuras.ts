@@ -11,6 +11,7 @@ import { resolveCharacterActionContext, type CharacterActionContext } from "@/sr
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import type { Locale } from "@/src/i18n/request";
+import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -75,7 +76,9 @@ export async function receivedAurasFor(
   });
   if (params.self) sources.push(...sourcesOf(params.self, cible, teamOf(cible)));
 
-  return enEffets(aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible), declared: declareesDe(cible) }, sources }));
+  // V4-167 : ce que donnent les zones où il se tient (Sanctuaire de dame Nature), lu comme une aura.
+  const zones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: participants, pcEntityIds: pcs, cible, callerIsGm: params.callerIsGm });
+  return [...enEffets(aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible), declared: declareesDe(cible) }, sources })), ...zones];
 }
 
 /** Les auras reçues, en effets de couche 7 pour `resolveCharacterActionContext`. */
@@ -98,12 +101,16 @@ function enEffets(recues: ReturnType<typeof aurasCovering>): ActiveEffect[] {
  */
 export async function ficheAvecSesPropresAuras(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; ligne: CombatParticipantRow; campaignId: string; locale: Locale },
+  params: { ctx: CharacterActionContext; ligne: CombatParticipantRow; campaignId: string; locale: Locale; /** V4-167 : les lignes du combat, pour les zones (déjà lues par le tour des PNJ). */ lignes?: readonly CombatParticipantRow[] },
 ): Promise<CharacterActionContext> {
   const { ctx, ligne } = params;
   const recues = aurasCovering({ target: { id: ligne.id, pos: posOf(ligne), team: "pj", declared: declareesDe(ligne) }, sources: sourcesOf(ctx, ligne, "pj") });
-  if (recues.length === 0) return ctx;
-  return (await resolveCharacterActionContext(supabase, ctx.entityId, params.campaignId, params.locale, { receivedAuras: enEffets(recues) })) ?? ctx;
+  // V4-167 : et ce que donnent les zones où il se tient (Sanctuaire de dame Nature) ; rien sans objet de sort sur le plan.
+  const zones = params.lignes
+    ? await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: params.lignes, pcEntityIds: new Set([ctx.entityId]), cible: ligne, callerIsGm: true })
+    : [];
+  if (recues.length === 0 && zones.length === 0) return ctx;
+  return (await resolveCharacterActionContext(supabase, ctx.entityId, params.campaignId, params.locale, { receivedAuras: [...enEffets(recues), ...zones] })) ?? ctx;
 }
 
 /**
@@ -225,13 +232,19 @@ export async function abriRecuDesAuras(
     pcEntityIds: ReadonlySet<string>;
     cible: CombatParticipantRow;
     loaded?: readonly CharacterActionContext[];
+    /** V4-167 : la lecture des effets du combat (zones) est signée chez une joueuse. Absent : MJ (le solo). */
+    callerIsGm?: boolean;
   },
 ): Promise<{ bonus: number; source: string | null }> {
   const pos = posOf(params.cible);
+  // V4-167 : l'abri d'une zone où se tient la cible (Sanctuaire de dame Nature), au plus fort avec celui des auras.
+  const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: params.participants, pcEntityIds: params.pcEntityIds, cible: params.cible, callerIsGm: params.callerIsGm ?? true });
+  const abriDeZone = abriDesModificateurs(deZones.flatMap((z) => z.modifiers));
+  const sourceDeZone = abriDeZone > 0 ? (deZones.find((z) => abriDesModificateurs(z.modifiers) === abriDeZone)?.label ?? null) : null;
   const allumes = params.participants.filter(
     (p) => p.entity_id !== null && params.pcEntityIds.has(p.entity_id) && conditionsOf(p).some((c) => ALLUMENT_UN_ABRI.includes(c)) && (p.id === params.cible.id || aPortee(p, params.cible, pos)),
   );
-  if (allumes.length === 0) return { bonus: 0, source: null };
+  if (allumes.length === 0) return { bonus: abriDeZone, source: sourceDeZone };
   const teamOf = (p: CombatParticipantRow) => (p.is_ally || (p.entity_id !== null && params.pcEntityIds.has(p.entity_id)) ? "pj" : "adv");
   const sources: AuraSource[] = [];
   for (const p of allumes) {
@@ -240,5 +253,6 @@ export async function abriRecuDesAuras(
   }
   const recues = aurasCovering({ target: { id: params.cible.id, pos, team: teamOf(params.cible), declared: declareesDe(params.cible) }, sources });
   const bonus = abriDesModificateurs(recues.flatMap((r) => r.modifiers));
+  if (abriDeZone > bonus) return { bonus: abriDeZone, source: sourceDeZone };
   return { bonus, source: bonus > 0 ? (recues.find((r) => abriDesModificateurs(r.modifiers) === bonus)?.label ?? null) : null };
 }

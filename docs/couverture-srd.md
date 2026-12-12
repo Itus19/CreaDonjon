@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 217 | 27 | 147 | 391 | 55 % |
+| Aptitudes et dons | 221 | 25 | 145 | 391 | 57 % |
 | Sorts | 99 | 4 | 236 | 339 | 29 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 5 | 6 | 1 | 12 | 42 % |
+| Sous-classes | 6 | 5 | 1 | 12 | 50 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 519 | 304 | 667 | 1490 | 35 % |
+| **Ensemble** | 524 | 301 | 665 | 1490 | 35 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 28 |
+| `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
 
@@ -523,13 +523,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 28
+### `other` (Autre) — 26
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
-- Archidruide (`druid-archdruid`) : Votre corps ne vieillit que d’un an par décennie.
 - Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
 - Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
 - Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
@@ -540,7 +539,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
-- Aval de la terre (`land-lands-aid`) : Chaque créature que vous choisissez dans la Sphère
 - Pacte de la lame (`pact-of-the-blade`) : vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts
 - Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
@@ -556,14 +554,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 30
+### Aptitudes non jouables, niveaux 1 à 5 — 29
 
 - niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
 - niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
 - niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
-- niveau 3 : Aval de la terre (`land-lands-aid`), partielle
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
 - niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
@@ -816,23 +813,23 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 24 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 14 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 3 | 0 | 0 | – |
 | 2 | 2 | 0 | 0 | – |
-| 3 | 2 | 1 | 0 | Aval de la terre (circle-of-the-land) |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 1 | 0 | 0 | – |
 | 6 | 1 | 0 | 0 | – |
 | 7 | 1 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
-| 14 | 0 | 0 | 1 | Sanctuaire de dame Nature (circle-of-the-land) |
-| 15 | 0 | 0 | 1 | Fureur élémentaire améliorée |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 1 | 0 | Archidruide |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|

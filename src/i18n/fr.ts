@@ -462,6 +462,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   skill_str: "Compétence tentée avec la Force",
   condition_immunity: "Immunité à un état",
   spell_dc: "DD des sorts",
+  spell_range: "Portée des sorts mineurs (m)",
   world: "Capacité de monde",
 };
 

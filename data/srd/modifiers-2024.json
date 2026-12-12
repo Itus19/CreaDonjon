@@ -1332,5 +1332,15 @@
         "value": 1
       }
     ]
+  },
+  "druid-improved-elemental-fury": {
+    "_regle": "Fureur élémentaire améliorée (Druide 15, V4-167) : les Attaques primitives à 2d8 sont jouées par l'activation de `druid-elemental-fury` ; la portée des sorts mineurs d'au moins 3 m augmente de 90 m (`porteeDuSortMineur`).",
+    "modifiers": [
+      {
+        "target": "spell_range.cantrip",
+        "op": "add",
+        "value": 90
+      }
+    ]
   }
 }

@@ -38,6 +38,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -818,11 +819,26 @@ export async function targetProfileFor(supabase: TypedClient, params: { target: 
  */
 export async function targetDamageDefenses(
   supabase: TypedClient,
-  params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale; lireLignes?: () => Promise<readonly CombatParticipantRow[]> },
+  params: {
+    target: CombatParticipantRow;
+    isPc: boolean;
+    campaignId: string;
+    worldId: string;
+    locale: Locale;
+    lireLignes?: () => Promise<readonly CombatParticipantRow[]>;
+    /** V4-167 : lire aussi les Résistances que donnent les zones où se tient le PJ (Sanctuaire de dame Nature) ; avec `lireLignes`. */
+    zones?: { pcEntityIds: ReadonlySet<string>; callerIsGm: boolean };
+  },
 ): Promise<TurnActor["defenses"]> {
   if (params.target.entity_id && params.isPc) {
-    const ctx = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
-    if (!ctx) return undefined;
+    const brut = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
+    if (!brut) return undefined;
+    // V4-167 : rien de plus sans objet de sort sur le plan (le cas courant) ; sinon la fiche relue avec ce que la zone donne.
+    const deZones =
+      params.zones && params.lireLignes
+        ? await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm })
+        : [];
+    const ctx = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale, { receivedAuras: deZones })) ?? brut) : brut;
     // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière à sa place sur le plan ; le combat n'est lu que si la fiche en porte une.
     if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
       const combat = await getCombatById(supabase, params.target.combat_id);
@@ -958,7 +974,7 @@ export async function resolveTargetedRoll(
   let abriLu: Promise<{ bonus: number; source: string | null }> | null = null;
   const abriDeLaCible = (lus?: readonly CombatParticipantRow[]) =>
     (abriLu ??= (async () =>
-      abriRecuDesAuras(supabase, { campaignId: params.campaignId, locale: params.locale, participants: lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, cible: target }))());
+      abriRecuDesAuras(supabase, { campaignId: params.campaignId, locale: params.locale, participants: lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, cible: target, callerIsGm: !joueur }))());
   /**
    * V4-152, V4-161 : la CA de la cible avec son abri — le plus fort de celui du plan (cases peintes, créatures
    * debout sur la ligne) et de celui d'une aura ; ou celui que le MJ impose (`input.cover`), noté au journal.
@@ -2193,7 +2209,7 @@ export async function resolveTargetedRoll(
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
   const degatTypeSurCible = effects.some((e) => e.action === "deal_damage" && e.who === targetKey && e.damage_type);
   const defensesCible = degatTypeSurCible
-    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) })
+    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } })
     : undefined;
 
   // V4-144 : un sort de zone touche plusieurs cibles ; chacune avec ses défenses aux dégâts typés.
@@ -2201,7 +2217,7 @@ export async function resolveTargetedRoll(
   for (const c of ciblesDeZone ?? []) {
     const cle = `participant:${c.id}`;
     if (cle === targetKey || !effects.some((e) => e.action === "deal_damage" && e.who === cle && e.damage_type)) continue;
-    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) });
+    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } });
   }
 
   const outcome = await applyResolvedEffects(supabase, {
