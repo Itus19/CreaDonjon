@@ -110,7 +110,8 @@ describe.skipIf(!hasCreds)("le quotidien du SRD jouable (V3.1-133, integration, 
   it("la couverture se lit sur les fiches officielles, sans variante", async () => {
     const etat = async (k: string) => (await getRuleEntryForWorld(client(gm), worldId, k, "fr"))?.coverage?.state;
     expect(await etat("fighter-second-wind")).toBe("playable");
-    expect(await etat("fighter-action-surge")).toBe("partial");
+    // V4-169 : jouable depuis le guerrier complet (V4-70), relevé du 12 décembre.
+    expect(await etat("fighter-action-surge")).toBe("playable");
     expect(await etat("paladin-abjure-foes")).toBe("partial");
     expect(await etat("paladin-channel-divinity")).toBe("partial");
   });

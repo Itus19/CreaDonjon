@@ -118,6 +118,7 @@ describe.skipIf(!hasCreds)("les réactions du SRD (V3.1-162, integration, base r
     expect(repris.amount).toBe(Math.floor((w!.view as { total: number }).total / 2));
   });
 
+  // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
   it("Attaque sournoise : sur ses dégâts, + 3d6 au choix, une fois par tour ; le second jet du tour n'ouvre plus rien", async () => {
     const degats = () =>
       resolveTargetedRoll(client(gm), {
@@ -141,12 +142,13 @@ describe.skipIf(!hasCreds)("les réactions du SRD (V3.1-162, integration, base r
     const second = await degats();
     if (!second.ok) throw new Error(second.reason);
     expect(second.rollWindowId).toBeNull();
-  });
+  }, 120000);
 
-  it("la couverture se lit : Esquive instinctive et Attaque sournoise partielles (perception, conditions), Inflexible et Coup de chance jouables", async () => {
+  // V4-169 : Esquive instinctive et Attaque sournoise jouables depuis le roublard complet (V4-125), relevé du 12 décembre.
+  it("la couverture se lit : Esquive instinctive, Attaque sournoise, Inflexible et Coup de chance jouables", async () => {
     const etat = async (k: string) => (await getRuleEntryForWorld(client(gm), worldId, k, "fr"))?.coverage?.state;
-    expect(await etat("rogue-uncanny-dodge")).toBe("partial");
-    expect(await etat("rogue-sneak-attack")).toBe("partial");
+    expect(await etat("rogue-uncanny-dodge")).toBe("playable");
+    expect(await etat("rogue-sneak-attack")).toBe("playable");
     expect(await etat("fighter-indomitable")).toBe("playable");
     expect(await etat("rogue-stroke-of-luck")).toBe("playable");
   });

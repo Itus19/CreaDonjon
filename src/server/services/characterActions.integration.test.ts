@@ -383,6 +383,7 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
     await takeLongRest(admin, { entityId, campaignId, actorUserId: ownerId, locale: "fr" });
   });
 
+  // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
   it("V3.1-114 — égaliseur : emplacements et réserve de pacte dépensés ou rendus à la main, bornés", async () => {
     const lanceur = async (slug: string, classKey: string) => {
       const { data, error } = await admin
@@ -440,7 +441,7 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
     expect(apres.spell_slots_used).toEqual({});
     await takeLongRest(admin, { entityId: occultiste, campaignId, actorUserId: ownerId, locale: "fr" });
     expect((await etat(occultiste)).state.pact_slots_used).toBe(0);
-  });
+  }, 120000);
 
   it("V3.1-119 — Cercle de la Terre : un repos long rouvre le terrain, la réponse le change et la liste de sorts suit", async () => {
     const { data: srd52, error: srdError } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).limit(1).single();
@@ -494,7 +495,8 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
 
     await takeLongRest(admin, { entityId: druide.id, campaignId: camp.id, actorUserId: ownerId, locale: "fr" });
     const etatApres = async () => (await getOrInitializeRuntimeState(admin, (await contexte())!, { persist: true })).state;
-    expect((await etatApres()).choices_to_refresh).toEqual([cleTerrain]);
+    // V4-167 : le repos long rouvre aussi les formes connues de la Forme sauvage (« remplacer une forme connue »).
+    expect([...(await etatApres()).choices_to_refresh].sort()).toEqual([cleTerrain, "druid-wild-shape.known-forms"].sort());
 
     // Une réponse hors des options est refusée, rien ne change.
     expect(await refreshCharacterChoice(admin, { ...base, key: cleTerrain, values: ["volcanic"] })).toEqual({ error: "invalid_answer" });
@@ -505,11 +507,12 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
     const apres = await sorts();
     expect(apres).toContain("ray-of-frost");
     expect(apres).not.toContain("burning-hands");
-    expect((await etatApres()).choices_to_refresh).toEqual([]);
+    // Le terrain quitte la liste ; les formes connues, pas répondues ici, y restent (V4-167).
+    expect((await etatApres()).choices_to_refresh).toEqual(["druid-wild-shape.known-forms"]);
 
     // Un repos court ne rouvre pas un choix « repos long ».
     await takeShortRest(admin, { ...base, hitDiceSpent: {} });
-    expect((await etatApres()).choices_to_refresh).toEqual([]);
+    expect((await etatApres()).choices_to_refresh).toEqual(["druid-wild-shape.known-forms"]);
     } finally {
       await admin.from("worlds").delete().eq("id", monde.id);
     }
