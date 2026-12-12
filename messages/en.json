@@ -73,6 +73,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Char.",
+    "combat": "Combat",
     "edition": "Edit",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2630,6 +2631,8 @@
     "onglets": {
       "aria": "Bottom area",
       "journal": "Log",
+      "combat": "Combat",
+      "journalJoueuse": "What just happened",
       "zonesEtEffets": "Zones and effects",
       "enAttente": "Waiting",
       "regles": "Rules"
@@ -2876,7 +2879,29 @@
     "budgetReste": "Left: {action} action, {bonus} bonus action",
     "budgetAttaques": "{restantes} attack(s) left",
     "budgetAttaquesSur": "{restantes} / {total} attacks left",
-    "budgetDepasse": "The turn budget is exceeded. The GM decides."
+    "budgetDepasse": "The turn budget is exceeded. The GM decides.",
+    "ecran": {
+      "aria": "Combat screen",
+      "ordreAria": "Turn order",
+      "tourDe": "{nom}'s turn",
+      "aToi": "yours",
+      "maFiche": "My sheet",
+      "maFicheTitre": "My combat sheet",
+      "resumeAria": "Your character",
+      "ca": "AC",
+      "caTitre": "Armor class",
+      "pv": "{courant}/{max} HP",
+      "pvInconnus": "HP not entered",
+      "historiqueErreur": "The history could not be read.",
+      "reactionsAria": "Answers to give",
+      "gestesAria": "Your other moves"
+    },
+    "tonTour": {
+      "titre": "It's your turn",
+      "message": "Your character is acting now in the combat.",
+      "aller": "Go to the combat",
+      "plusTard": "In a moment"
+    }
   },
   "reactions": {
     "titreBandeau": "Reaction available",

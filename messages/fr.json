@@ -74,6 +74,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Perso.",
+    "combat": "Combat",
     "edition": "Édition",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2631,6 +2632,8 @@
     "onglets": {
       "aria": "Zone du bas",
       "journal": "Journal",
+      "combat": "Combat",
+      "journalJoueuse": "Ce qui vient de se passer",
       "zonesEtEffets": "Zones et effets",
       "enAttente": "En attente",
       "regles": "Règles"
@@ -2881,7 +2884,29 @@
     "budgetReste": "Reste : {action} action, {bonus} action bonus",
     "budgetAttaques": "{restantes} attaque(s) restante(s)",
     "budgetAttaquesSur": "{restantes} / {total} attaques restantes",
-    "budgetDepasse": "Le budget du tour est dépassé. Le MJ tranche."
+    "budgetDepasse": "Le budget du tour est dépassé. Le MJ tranche.",
+    "ecran": {
+      "aria": "Écran de combat",
+      "ordreAria": "Ordre du tour",
+      "tourDe": "Tour de {nom}",
+      "aToi": "à toi",
+      "maFiche": "Ma fiche",
+      "maFicheTitre": "Ma fiche de combat",
+      "resumeAria": "Ton personnage",
+      "ca": "CA",
+      "caTitre": "Classe d'armure",
+      "pv": "{courant}/{max} PV",
+      "pvInconnus": "PV non saisis",
+      "historiqueErreur": "L'historique n'a pas pu être lu.",
+      "reactionsAria": "Réponses à donner",
+      "gestesAria": "Tes autres gestes"
+    },
+    "tonTour": {
+      "titre": "C'est ton tour",
+      "message": "Ton personnage joue maintenant dans le combat.",
+      "aller": "Aller au combat",
+      "plusTard": "Dans un instant"
+    }
   },
   "reactions": {
     "titreBandeau": "Réaction possible",

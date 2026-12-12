@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import PlayerRulesSidebar from "@/components/rules/PlayerRulesSidebar";
 import type { LigneEffet, PartieDuree } from "@/lib/ui/ecranBataille";
+import { ongletsDeLaZone, ongletValide, type OngletBataille } from "@/lib/ui/ecranJoueuse";
 
 /**
  * V4-158 — la zone à onglets sous le plan : Journal, Zones et effets, En
@@ -13,9 +14,15 @@ import type { LigneEffet, PartieDuree } from "@/lib/ui/ecranBataille";
  * partage, « En attente » du combat déjà lu ; seul l'onglet Règles monte l'outil
  * de recherche des règles, qui lit la liste du monde à sa première ouverture
  * (cache partagé), jamais avant.
+ *
+ * V4-163 — le même composant sert l'écran des joueuses (`mode="joueuse"`) : pas
+ * d'onglet « En attente » ; le journal s'y appelle « Ce qui vient de se passer » ;
+ * avec `combat` (téléphone, à son tour), l'onglet « Combat » porte le volet de sa
+ * fiche, gardé monté quand on change d'onglet. La liste des onglets vient de
+ * `ongletsDeLaZone` : V4-165 y ajoutera « Fil » à un seul endroit.
  */
 
-export type OngletBataille = "journal" | "zones" | "attente" | "regles";
+export type { OngletBataille };
 
 const PREFIXE = "bataille-onglets";
 
@@ -25,37 +32,53 @@ export default function ZoneAOnglets({
   journal,
   effets,
   enAttente,
-  nombreEnAttente,
+  nombreEnAttente = 0,
   worldSlug,
+  mode = "mj",
+  combat,
 }: {
   onglet: OngletBataille;
   onChangerOnglet: (o: OngletBataille) => void;
   journal: ReactNode;
   effets: readonly LigneEffet[];
-  enAttente: ReactNode;
-  nombreEnAttente: number;
+  /** Le MJ seulement. */
+  enAttente?: ReactNode;
+  nombreEnAttente?: number;
   worldSlug: string;
+  mode?: "mj" | "joueuse";
+  /** V4-163 : le volet de sa fiche (téléphone, à son tour). Absent : pas d'onglet « Combat ». */
+  combat?: ReactNode;
 }) {
   const t = useTranslations("bataille");
+  const liste = ongletsDeLaZone({ mode, avecCombat: combat !== undefined });
+  const actif = ongletValide(onglet, liste);
+  const libelles: Record<OngletBataille, string> = {
+    combat: t("onglets.combat"),
+    journal: mode === "joueuse" ? t("onglets.journalJoueuse") : t("onglets.journal"),
+    zones: `${t("onglets.zonesEtEffets")}${effets.length > 0 ? ` · ${effets.length}` : ""}`,
+    attente: `${t("onglets.enAttente")}${nombreEnAttente > 0 ? ` · ${nombreEnAttente}` : ""}`,
+    regles: t("onglets.regles"),
+  };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]">
       <Tabs
-        value={onglet}
+        value={actif}
         onChange={onChangerOnglet}
         idPrefix={PREFIXE}
         aria-label={t("onglets.aria")}
-        items={[
-          { value: "journal", label: t("onglets.journal") },
-          { value: "zones", label: `${t("onglets.zonesEtEffets")}${effets.length > 0 ? ` · ${effets.length}` : ""}` },
-          { value: "attente", label: `${t("onglets.enAttente")}${nombreEnAttente > 0 ? ` · ${nombreEnAttente}` : ""}` },
-          { value: "regles", label: t("onglets.regles") },
-        ]}
+        items={liste.map((value) => ({ value, label: libelles[value] }))}
       />
-      <TabPanel idPrefix={PREFIXE} value={onglet} className="min-h-0 flex-1 overflow-y-auto">
-        {onglet === "journal" && journal}
-        {onglet === "zones" && <ZonesEtEffets lignes={effets} />}
-        {onglet === "attente" && (nombreEnAttente === 0 ? <p className="px-1 py-2 text-xs italic text-ink-muted">{t("attente.vide")}</p> : enAttente)}
-        {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} sommaire />}
+      <TabPanel idPrefix={PREFIXE} value={actif} className="min-h-0 flex-1 overflow-y-auto">
+        {/* Le volet reste monté sous un autre onglet : sa fiche ne se relit pas à chaque va-et-vient. */}
+        {combat !== undefined && (
+          <div hidden={actif !== "combat"} className="h-full min-h-0">
+            {combat}
+          </div>
+        )}
+        {actif === "journal" && journal}
+        {actif === "zones" && <ZonesEtEffets lignes={effets} />}
+        {actif === "attente" && (nombreEnAttente === 0 ? <p className="px-1 py-2 text-xs italic text-ink-muted">{t("attente.vide")}</p> : enAttente)}
+        {actif === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} sommaire />}
       </TabPanel>
     </div>
   );

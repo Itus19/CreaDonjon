@@ -150,7 +150,7 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
  * mouvement restant (barre et « 7,5 / 10,5 m »). Le budget vient du serveur,
  * déjà lu par l'appelant : la capsule ne charge rien.
  */
-export function CapsuleDuTour({ tour, reactionDepensee }: { tour: CapsuleTour; reactionDepensee: boolean }) {
+export function CapsuleDuTour({ tour, reactionDepensee }: { tour: CapsuleTour; reactionDepensee: boolean | undefined }) {
   const t = useTranslations("voletCombat");
   const locale = useLocale();
   const point = (libelle: string, disponible: boolean) => (
@@ -165,7 +165,7 @@ export function CapsuleDuTour({ tour, reactionDepensee }: { tour: CapsuleTour; r
       {point(t("action"), tour.action)}
       {tour.attaques > 0 && <span className="rounded-full border border-accent px-2 text-accent">{t("attaques", { n: tour.attaques })}</span>}
       {point(t("bonus"), tour.bonus)}
-      {point(t("reaction"), !reactionDepensee)}
+      {reactionDepensee !== undefined && point(t("reaction"), !reactionDepensee)}
       <span className="flex-1" />
       <span role="img" aria-label={t("mouvement")} className="h-1.5 w-12 overflow-hidden rounded-full bg-panel">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${tour.fraction}%` }} />

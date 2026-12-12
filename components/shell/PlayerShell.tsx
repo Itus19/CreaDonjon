@@ -11,6 +11,10 @@ import NextSessionBadge, { type ProchaineSession } from "./scheduling/NextSessio
 import { adresseVue, vueDepuisAdresse, type VueSolo } from "@/lib/ui/solo";
 import SousEntreeDevoir, { type DevoirRail } from "./sessionJournal/SousEntreeDevoir";
 import { FournisseurEmplacementRailJeu } from "@/components/solo/RailJeu";
+import { useCombatJoueuse } from "./combat/FournisseurCombatJoueuse";
+import FenetreTonTour from "./combat/FenetreTonTour";
+import { statutPourLaBarre } from "@/lib/ui/ecranJoueuse";
+import { VUE_AUCUN_COMBAT } from "@/lib/ui/combatJoueur";
 
 interface Destination {
   href: string;
@@ -97,6 +101,9 @@ export default function PlayerShell({
   const base = `/m/${worldSlug}/joueur`;
   const { unreadCount } = useChatUnread();
   const { replie, basculer } = useRailReplie();
+  // V4-163 : pendant un combat où elle a un jeton, l'entrée « Perso » de la barre devient « Combat » (vue partagée, rien de relu).
+  const combat = useCombatJoueuse();
+  const { enCombat, monTour } = statutPourLaBarre(combat?.vue ?? VUE_AUCUN_COMBAT, combat?.entityId ?? null);
   // Un devoir à rendre se signale sur « Édition » même rail replié ou au téléphone.
   const badgeEdition = devoir?.mention === "a_rendre" ? 1 : undefined;
   // ADR 0120 (V3.2-55) : sur la page solo, le rail devient le rail de jeu ; la page remplit cet emplacement par un portail (`RailJeu`).
@@ -133,7 +140,7 @@ export default function PlayerShell({
 
   // Barre flottante du telephone : six des destinations d'au-dessus, libelles courts.
   const libellesBarre: Record<string, string> = {
-    user: t("perso"),
+    user: enCombat ? t("combat") : t("perso"),
     card: t("edition"),
     notes: t("notes"),
     map: t("wiki"),
@@ -154,7 +161,9 @@ export default function PlayerShell({
         libelle: libellesBarre[icon] ?? d.label,
         icone: <Icon name={icon} />,
         actif: d.match(pathname),
-        badge: icon === "chat" ? unreadCount : icon === "card" ? badgeEdition : undefined,
+        // Combat en cours : un « 1 » à son tour, sinon un simple point.
+        badge: icon === "chat" ? unreadCount : icon === "card" ? badgeEdition : icon === "user" && monTour ? 1 : undefined,
+        pastille: icon === "user" && enCombat,
         // V3.1-30 : Wiki ouvre son accueil du telephone (`?accueil=1` evite la
         // redirection vers la derniere entree du Livre de sessions).
         href: icon === "map" ? `${d.href}?accueil=1` : d.href,
@@ -330,7 +339,7 @@ export default function PlayerShell({
       <div className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${RESERVE_BARRE}`}>
         {/* Telephone : « Prochaine session » n'a plus sa place dans la barre ;
             il se range en tete de la page Perso, l'ecran d'accueil du joueur. */}
-        {pathname === base && prochaineSession && (
+        {pathname === base && prochaineSession && !enCombat && (
           <div className="mb-3 flex md:hidden">
             <NextSessionBadge worldSlug={worldSlug} prochaineSession={prochaineSession} />
           </div>
@@ -338,6 +347,8 @@ export default function PlayerShell({
         <FournisseurEmplacementRailJeu value={railDeJeu ? emplacementJeu : null}>{children}</FournisseurEmplacementRailJeu>
       </div>
       <BarreFlottante entrees={surSolo ? entreesSolo : entreesBarre} libelle={t("barreJoueur")} />
+      {/* V4-163 : UNE seule fenêtre « C'est ton tour », ici, pour toute la coquille. */}
+      <FenetreTonTour base={base} />
     </div>
   );
 }

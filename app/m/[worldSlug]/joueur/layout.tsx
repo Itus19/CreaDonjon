@@ -6,7 +6,10 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { countUnansweredRequests, getNextSession } from "@/src/server/services/scheduling";
 import PlayerShell from "@/components/shell/PlayerShell";
 import { getMyOpenDevoir } from "@/src/server/services/sessionJournal";
-import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { getCampaignTableSettingsRaw, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getPlayerCombatView } from "@/src/server/services/playerCombatView";
+import { FournisseurCombatJoueuse } from "@/components/shell/combat/FournisseurCombatJoueuse";
+import { VUE_AUCUN_COMBAT } from "@/lib/ui/combatJoueur";
 import { parseTableSettings, showsRemotePlay } from "@/src/core/campaigns/tableSettings";
 
 /**
@@ -42,7 +45,9 @@ export default async function JoueurLayout({
   // V3.1-190 : le nombre de demandes qui attendent ma réponse (la pastille),
   // dans la même vague — quatre lectures légères quel que soit le nombre de
   // demandes (`countUnansweredRequests`).
-  const [humanGm, nextSession, demandesEnAttente, devoir, estAdmin, reglages, campagnes] = await Promise.all([
+  // V4-163 : le combat en cours et la fiche réclamée partent dans la même vague ; la coquille s'en sert
+  // (entrée « Combat » de la barre, fenêtre « C'est ton tour »), et la page Personnage ne les relit plus.
+  const [humanGm, nextSession, demandesEnAttente, devoir, estAdmin, reglages, campagnes, entiteReclamee, vueCombat] = await Promise.all([
     campaignId ? hasHumanGm(supabase, campaignId) : Promise.resolve(false),
     campaignId ? getNextSession(supabase, campaignId) : Promise.resolve(null),
     campaignId ? countUnansweredRequests(supabase, campaignId, user.id) : Promise.resolve(0),
@@ -53,13 +58,22 @@ export default async function JoueurLayout({
     campaignId ? getCampaignTableSettingsRaw(supabase, campaignId) : Promise.resolve(undefined),
     // V3.2-205 : une partie solo a sa propre coquille hors du jeu. `listCampaigns` est mis en cache par requête (les pages la relisent).
     listCampaigns(supabase, world.id),
+    campaignId ? getClaimedCharacterEntityId(supabase, { campaignId, userId: user.id }) : Promise.resolve(null),
+    campaignId ? getPlayerCombatView(supabase, campaignId) : Promise.resolve(null),
   ]);
   const solo = campagnes.find((c) => c.id === campaignId)?.mode === "solo";
   const prochaineSession = campaignId ? { date: nextSession?.scheduled_date ?? null, demandesEnAttente } : null;
 
-  return (
+  const coquille = (
     <PlayerShell worldSlug={worldSlug} worldName={world.name} hasHumanGm={humanGm} solo={solo} jeuADistance={reglages !== undefined && showsRemotePlay(parseTableSettings(reglages))} estAdminDuMonde={estAdmin} prochaineSession={prochaineSession} devoir={devoir}>
       {children}
     </PlayerShell>
+  );
+  // Une partie solo a sa propre coquille et son propre combat : pas de fournisseur.
+  if (!campaignId || solo) return coquille;
+  return (
+    <FournisseurCombatJoueuse campaignId={campaignId} entityId={entiteReclamee} vueInitiale={vueCombat?.kind === "ok" ? vueCombat : VUE_AUCUN_COMBAT}>
+      {coquille}
+    </FournisseurCombatJoueuse>
   );
 }
