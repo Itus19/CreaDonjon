@@ -9291,7 +9291,7 @@
     }
   },
   "hunter-superior-hunters-defense": {
-    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit les dégâts d'une attaque, la Résistance à ce type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; une variante par type de dégâts.",
+    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit des dégâts, la Résistance à leur type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; la variante du type subi se joue d'office (`damage_type`, `varianteSelonLesDegats`).",
     "activation": {
       "activations": [
         {
@@ -9315,19 +9315,14 @@
                 "fr": "Acide",
                 "en": "Acid"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-acid"
                 }
-              ]
+              ],
+              "damage_type": "acid"
             },
             {
               "id": "bludgeoning",
@@ -9335,19 +9330,14 @@
                 "fr": "Contondant",
                 "en": "Bludgeoning"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-bludgeoning"
                 }
-              ]
+              ],
+              "damage_type": "bludgeoning"
             },
             {
               "id": "cold",
@@ -9355,19 +9345,14 @@
                 "fr": "Froid",
                 "en": "Cold"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-cold"
                 }
-              ]
+              ],
+              "damage_type": "cold"
             },
             {
               "id": "fire",
@@ -9375,19 +9360,14 @@
                 "fr": "Feu",
                 "en": "Fire"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-fire"
                 }
-              ]
+              ],
+              "damage_type": "fire"
             },
             {
               "id": "force",
@@ -9395,19 +9375,14 @@
                 "fr": "Force",
                 "en": "Force"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-force"
                 }
-              ]
+              ],
+              "damage_type": "force"
             },
             {
               "id": "lightning",
@@ -9415,19 +9390,14 @@
                 "fr": "Foudre",
                 "en": "Lightning"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-lightning"
                 }
-              ]
+              ],
+              "damage_type": "lightning"
             },
             {
               "id": "necrotic",
@@ -9435,19 +9405,14 @@
                 "fr": "Nécrotique",
                 "en": "Necrotic"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-necrotic"
                 }
-              ]
+              ],
+              "damage_type": "necrotic"
             },
             {
               "id": "piercing",
@@ -9455,19 +9420,14 @@
                 "fr": "Perforant",
                 "en": "Piercing"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-piercing"
                 }
-              ]
+              ],
+              "damage_type": "piercing"
             },
             {
               "id": "poison",
@@ -9475,19 +9435,14 @@
                 "fr": "Poison",
                 "en": "Poison"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-poison"
                 }
-              ]
+              ],
+              "damage_type": "poison"
             },
             {
               "id": "psychic",
@@ -9495,19 +9450,14 @@
                 "fr": "Psychique",
                 "en": "Psychic"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-psychic"
                 }
-              ]
+              ],
+              "damage_type": "psychic"
             },
             {
               "id": "radiant",
@@ -9515,19 +9465,14 @@
                 "fr": "Radiant",
                 "en": "Radiant"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-radiant"
                 }
-              ]
+              ],
+              "damage_type": "radiant"
             },
             {
               "id": "slashing",
@@ -9535,19 +9480,14 @@
                 "fr": "Tranchant",
                 "en": "Slashing"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-slashing"
                 }
-              ]
+              ],
+              "damage_type": "slashing"
             },
             {
               "id": "thunder",
@@ -9555,19 +9495,14 @@
                 "fr": "Tonnerre",
                 "en": "Thunder"
               },
-              "roll_operations": [
-                {
-                  "op": "damage_multiplier",
-                  "factor": 0.5
-                }
-              ],
               "effects": [
                 {
                   "action": "apply_effect",
                   "who": "self",
                   "effect": "superior-hunters-defense-thunder"
                 }
-              ]
+              ],
+              "damage_type": "thunder"
             }
           ],
           "trigger": {
@@ -9578,7 +9513,13 @@
           },
           "passages": {
             "cost": "Quand vous subissez des dégâts, vous pouvez jouer votre Réaction pour vous octroyer la Résistance aux éventuels autres dégâts du même type jusqu’à la fin de ce tour."
-          }
+          },
+          "roll_operations": [
+            {
+              "op": "damage_multiplier",
+              "factor": 0.5
+            }
+          ]
         }
       ],
       "durable_effects": [

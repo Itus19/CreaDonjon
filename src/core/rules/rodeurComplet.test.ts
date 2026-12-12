@@ -6,7 +6,7 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zModifier, type Modifier } from "../schemas/rule-blocks/primitives";
 import { resolveChoices, type ChoiceSource } from "./choices";
 import { conditionVaut, figerAptitudes, jetEnSituation } from "./situation";
-import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
+import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, varianteSelonLesDegats, type PendingRoll } from "./rollWindow";
 import { instantiateDurableEffect } from "./durableEffects";
 import { advantageFromMarkers, expiredMasteryMarkers } from "./weaponMastery";
 import { EMPTY_TURN_BUDGET } from "./turnBudget";
@@ -236,8 +236,13 @@ describe("le Chasseur", () => {
     expect(feu.modifiers).toEqual([{ target: "resist.fire", op: "add", value: 1 }]);
     const pose = instantiateDurableEffect(feu, { activationId: "shd", bearer: "ilyane", source: "ilyane", locale: "fr", round: 2, currentTurn: "ogre" });
     expect(pose.untilTurnEnd).toEqual({ actor: "ogre", left: 1 });
-    const r = applyRollOperations(degats({ total: 14, damage: { base: 14, multiplier: 1 } }), [{ actorId: "ilyane", operations: a.variants![3]!.roll_operations ?? [], numbers: {} }], des());
+    const r = applyRollOperations(degats({ total: 14, damage: { base: 14, multiplier: 1 } }), [{ actorId: "ilyane", operations: a.roll_operations ?? [], numbers: {} }], des());
     expect(r.roll.total).toBe(7);
+    // La variante se choisit d'après le type des dégâts, quel qu'en soit l'auteur.
+    expect(varianteSelonLesDegats(a, "fire")).toBe("fire");
+    expect(varianteSelonLesDegats(a, "Slashing")).toBe("slashing");
+    expect(varianteSelonLesDegats(a, undefined)).toBeNull();
+    expect(varianteSelonLesDegats(a, "inconnu")).toBeNull();
   });
 
   it("Savoir du chasseur : ce que la rôdeuse sait de sa proie", () => {

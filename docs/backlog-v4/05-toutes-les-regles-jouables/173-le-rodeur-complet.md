@@ -40,7 +40,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Table : outil de dés « Qui cherchez-vous ? » (Perception ou Survie visée, l'Avantage contre la proie, un Caché trouvé n'est plus Caché) ; rangée Briseur de hordes sous le résultat d'attaque ; rangée Proie supérieure aux dégâts ; étiquette Savoir du chasseur sur la ligne de la proie et dans la liste des cibles (route `combats/active/savoir-du-chasseur`, rendue à la seule rôdeuse).
 
 **Limites.**
-- Défense du chasseur supérieure : seulement contre les dégâts d'une attaque ; la personne qui joue choisit le type.
-- Chasseur précis à la table : les attaques d'arme seulement (pas les attaques de sort).
+- Défense du chasseur supérieure : la résistance se choisit d'office d'après le type des dégâts (`damage_type` des variantes, `varianteSelonLesDegats`), à la table comme en solo, sur tout jet de dégâts qui ouvre une fenêtre (attaque d'un PJ ou d'un monstre, coup d'un PNJ en solo). Les dégâts sans fenêtre (sort à sauvegarde, zone) ne l'offrent pas encore.
+- Chasseur précis : compte aussi pour les attaques de sort, à la table et en solo.
 - La Concentration d'un PJ touché à la table attend V4-168 (Chasseur implacable y jouera alors).
 - L'outil des dégâts attend « Lancer » quand il propose des pastilles (Proie supérieure, effets du Coup brutal) : un appui de plus, mais les effets du Coup brutal partent enfin.

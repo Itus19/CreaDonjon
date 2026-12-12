@@ -1605,6 +1605,8 @@ export async function resolveTargetedRoll(
         ...(critique ? { critical: true } : {}),
         // V4-173 (Pourfendeur de colosses) : la cible est-elle déjà blessée ?
         ...(target.hp_current !== null && target.hp_max !== null ? { targetWounded: target.hp_current < target.hp_max } : {}),
+        // V4-173 (Défense du chasseur supérieure) : la résistance se choisit d'après le type des dégâts.
+        ...(damageType ? { damageType } : {}),
       };
       const pool = await reactorPool();
       // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
@@ -1819,7 +1821,9 @@ export async function resolveTargetedRoll(
       // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
       const caDuSort = await caAvecAbri();
       if (caDuSort === "total") return { ok: false, reason: "total_cover" };
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+      // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
+      const faitsAttaqueDeSort = await faitsDesMarques();
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(faitsAttaqueDeSort ? { faits: faitsAttaqueDeSort } : {}), ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;

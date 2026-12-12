@@ -86,6 +86,8 @@ export interface PendingRoll {
   targetCreatureType?: string | null;
   /** V4-173 (Pourfendeur de colosses) : la cible est sous son maximum de PV ; absent : inconnu (on ne refuse pas). */
   targetWounded?: boolean;
+  /** V4-173 (Défense du chasseur supérieure) : le type principal des dégâts, quand le jet le sait ; il choisit la variante d'une réaction selon le type. */
+  damageType?: string;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -346,6 +348,9 @@ export function eligibleReactions(p: {
     if (t.edge && p.roll.edge === false) continue;
     // V4-173 : Pourfendeur de colosses, seulement contre une cible déjà blessée.
     if (t.target_wounded && p.roll.targetWounded === false) continue;
+    // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
+    const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
+    if (parType.length > 0 && p.roll.damageType !== undefined && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
@@ -575,4 +580,15 @@ export function wouldChangeOutcome(roll: PendingRoll, operations: readonly RollO
   // Une formule qui ne s'évalue pas : le moteur ne sait pas, il ne devine pas.
   if (after instanceof Error || after === null) return null;
   return after !== before;
+}
+
+/**
+ * V4-173 — la variante d'une activation choisie d'office par le type des dégâts
+ * (Défense du chasseur supérieure : la Résistance au type subi). `null` : aucune
+ * variante pour ce type, ou une activation sans variante selon le type.
+ */
+export function varianteSelonLesDegats(activation: { variants?: readonly { id: string; damage_type?: string }[] | null }, type: string | undefined): string | null {
+  if (!type) return null;
+  const t = type.toLowerCase();
+  return activation.variants?.find((v) => v.damage_type?.toLowerCase() === t)?.id ?? null;
 }

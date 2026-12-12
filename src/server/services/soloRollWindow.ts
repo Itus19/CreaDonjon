@@ -334,6 +334,8 @@ export async function fenetreSurDegatsDePnj(
     pnjParticipantId: string;
     label: string;
     degats: number;
+    /** V4-173 : le type principal des dégâts (Défense du chasseur supérieure choisit sa résistance d'après lui). */
+    type?: string;
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
   const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
@@ -355,6 +357,7 @@ export async function fenetreSurDegatsDePnj(
     dc: null,
     acBonus: 0,
     damage: { base: params.degats, multiplier: 1 },
+    ...(params.type ? { damageType: params.type } : {}),
   };
   const result = await interveneOnRoll(supabase, {
     callerIsGm,

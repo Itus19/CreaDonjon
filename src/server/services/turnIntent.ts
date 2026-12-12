@@ -76,7 +76,7 @@ import {
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
-import { secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
 import { cleDUsage } from "@/src/core/rules/npcSpells";
@@ -276,23 +276,6 @@ async function etatsPourLAttaque(
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
-}
-
-/**
- * V4-173 — les marques que le personnage a posées sur la cible d'une attaque
- * solo qui touche (la Marque du chasseur), pour les dés de dégâts en situation.
- * Rien n'est lu sans règle de sa fiche qui demande une marque, ni hors combat.
- * Coût : la ligne de la cible, les lignes du combat, ses effets.
- */
-async function marquesDeLaCibleSolo(supabase: TypedClient, p: { ctx: CharacterActionContext; targetId: string | null }): Promise<FaitsDuJet | undefined> {
-  if (!p.targetId?.startsWith("participant:") || !p.ctx.campaignId || !lisLesMarques(p.ctx.sheet.situationalModifiers)) return undefined;
-  const cible = await getCombatParticipantById(supabase, p.targetId.slice("participant:".length));
-  if (!cible) return undefined;
-  const lignes = await listCombatParticipants(supabase, cible.combat_id);
-  const pcIds = new Set([p.ctx.entityId]);
-  const effets = await effetsDuCombat(supabase, { campaignId: p.ctx.campaignId, combatId: cible.combat_id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
-  const { marques, situations } = marquesSurLaCible(effets, cible, p.ctx.entityId, pcIds);
-  return { marques, situations, cible: Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [] };
 }
 
 /**

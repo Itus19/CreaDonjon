@@ -8,7 +8,10 @@ import { perceptionConditions } from "@/src/core/rules/perception";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { activationLimitAllows, daterPourLeTour } from "@/src/server/services/turnBudgetWrite";
-import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatParticipantById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { lisLesMarques, type FaitsDuJet } from "@/src/core/rules/situation";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
 
 /**
  * V4-173 — le rôdeur en combat, partagé par la table et le solo : ce que lisent
@@ -70,4 +73,22 @@ export async function secondeProie(
   const ligne = choisie ? (p.lignes.find((l) => l.id === choisie) ?? null) : null;
   if (ligne) await daterPourLeTour(supabase, { campaignId: p.campaignId, actor: acteur, cles: [CLE_PROIE_SUPERIEURE], callerIsGm: p.callerIsGm });
   return ligne;
+}
+
+/**
+ * V4-173 — les marques que le personnage a posées sur la cible d'une attaque
+ * solo (la Marque du chasseur), pour ses modificateurs en situation (Chasseur
+ * précis à l'attaque, dés de la Marque aux dégâts).
+ * Rien n'est lu sans règle de sa fiche qui demande une marque, ni hors combat.
+ * Coût : la ligne de la cible, les lignes du combat, ses effets.
+ */
+export async function marquesDeLaCibleSolo(supabase: TypedClient, p: { ctx: CharacterActionContext; targetId: string | null }): Promise<FaitsDuJet | undefined> {
+  if (!p.targetId?.startsWith("participant:") || !p.ctx.campaignId || !lisLesMarques(p.ctx.sheet.situationalModifiers)) return undefined;
+  const cible = await getCombatParticipantById(supabase, p.targetId.slice("participant:".length));
+  if (!cible) return undefined;
+  const lignes = await listCombatParticipants(supabase, cible.combat_id);
+  const pcIds = new Set([p.ctx.entityId]);
+  const effets = await effetsDuCombat(supabase, { campaignId: p.ctx.campaignId, combatId: cible.combat_id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+  const { marques, situations } = marquesSurLaCible(effets, cible, p.ctx.entityId, pcIds);
+  return { marques, situations, cible: Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [] };
 }

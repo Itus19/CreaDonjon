@@ -764,6 +764,8 @@ export async function rollSpellAttack(
     depuisObjet?: { attackBonus?: number };
     /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
     rng?: Rng;
+    /** V4-173 : les faits du jet ciblé (les marques posées sur la cible : Chasseur précis), pour ses modificateurs en situation. */
+    faits?: FaitsDuJet;
   }
 ): Promise<{ attack: AttackRollResult; recorded: boolean } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -774,7 +776,7 @@ export async function rollSpellAttack(
   const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
   if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell" });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell", ...(params.faits ? { faits: params.faits } : {}) });
   const attack = resolveAttackRoll(
     {
       abilityMod: bonusDeBase,

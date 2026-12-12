@@ -321,6 +321,8 @@ const zActivationVariant = zEffectVariant.extend({
   cost: zActivationCost.optional(),
   /** V3.1-159 : absent, celles de l'activation. */
   roll_operations: z.array(zRollOperation).optional(),
+  /** V4-173 : la variante jouée d'office en réaction à des dégâts de ce type (Défense du chasseur supérieure). */
+  damage_type: z.string().min(1).max(40).optional(),
 });
 
 export const zRemovableConditions = z.object({

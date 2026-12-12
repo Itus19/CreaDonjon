@@ -219,6 +219,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       ruleKey: c.ruleKey,
       activationId: c.activationId,
       variantId: null,
+      // V4-173 : une réaction aux dégâts subis joue la variante de leur type (Défense du chasseur supérieure).
+      ...(state.roll.damageType ? { typeDesDegats: state.roll.damageType } : {}),
       targetParticipantIds: [],
       callerId: params.callerId,
       callerIsGm: authorIsGm,
