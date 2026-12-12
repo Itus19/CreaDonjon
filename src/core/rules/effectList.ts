@@ -114,6 +114,8 @@ export function runEffectList(p: {
   attackVerdict?: AttackVerdict;
   /** V4-108 : les créatures que le lanceur désigne pour qu'une zone les épargne (Esprits gardiens), en clés de porteur. */
   spared?: readonly string[];
+  /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur (Sanctuaire de dame Nature). */
+  resoudreCible?: (target: string) => string | null;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -145,7 +147,7 @@ export function runEffectList(p: {
       let zone: ReturnType<typeof figerZone> | undefined;
       let periodic: ReturnType<typeof figerPeriodiques> | undefined;
       try {
-        zone = def.zone ? figerZone(def.zone, refs, p.spared) : undefined;
+        zone = def.zone ? figerZone(def.zone, refs, p.spared, p.resoudreCible) : undefined;
         periodic = def.periodic ? figerPeriodiques(def.periodic, refs) : undefined;
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));

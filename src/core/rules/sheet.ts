@@ -493,6 +493,8 @@ export interface DerivedSheet {
   jump: { ability: "str" | "dex"; long: number; high: number };
   /** V4-125 : le nombre d'objets magiques harmonisés à la fois (3 ; Utilisation d'objets magiques : 4, cible `attunement_slots`). */
   attunementSlots: number;
+  /** V4-167 (Fureur élémentaire améliorée, cible `spell_range.cantrip`) : les mètres ajoutés à la portée d'un sort mineur d'au moins 3 m (`porteeDuSortMineur`). */
+  cantripRangeBonusM: number;
   /** V4-130 (Sens du danger, cible `danger_sense`) : l'avantage aux sauvegardes de Dextérité, sauf Neutralisé (`sensDuDangerJoue`). */
   dangerSense: boolean;
   /** V4-136 (Esprit occulte, cible `concentration_advantage`) : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration. */
@@ -1141,6 +1143,7 @@ export function characterSheet(
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
+  const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
   const prerequisiteFacts: PrerequisiteFacts = {
@@ -1207,7 +1210,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, cover, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
+    evasion, elusive, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
     prerequisiteFacts,
   };
 }

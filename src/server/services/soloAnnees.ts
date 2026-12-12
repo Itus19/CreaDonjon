@@ -15,6 +15,7 @@ import {
   type PersonneDuMonde,
 } from "@/src/core/rules/annees";
 import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
 import { givenName } from "@/src/core/worldgen/history/lineages";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
@@ -94,7 +95,10 @@ export async function laisserPasserLesAnnees(
     .map((id) => {
       const data = ficheDe.get(id)?.data ?? null;
       const espece = (data as { species?: { kind?: string; key?: string } | null } | null)?.species;
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null, ...(petrifies.has(id) ? { petrifie: true } : {}) };
+      // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
+      const classes = (data as { classes?: unknown } | null)?.classes;
+      const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
     });
 
   // 1. Les morts.
@@ -205,4 +209,11 @@ async function faireVivreLeMonde(
       return { entrees: r.entrees, successions: r.successions };
     },
   });
+}
+
+/** Une ligne de `classes` d'une fiche (bloc `character`), lue sans confiance : une forme inattendue est ignorée. */
+function estUneClasse(c: unknown): c is { class: { kind: string; key?: string }; level: number } {
+  if (typeof c !== "object" || c === null) return false;
+  const ligne = c as { class?: unknown; level?: unknown };
+  return typeof ligne.level === "number" && typeof ligne.class === "object" && ligne.class !== null && typeof (ligne.class as { kind?: unknown }).kind === "string";
 }
