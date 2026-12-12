@@ -211,6 +211,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
       expect(await importGameSave(client(), { userId: owner.id, raw: await exporter() })).toMatchObject({ status: "identiques" });
     });
 
+    // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
     it("deux versions qui ont avancé chacune de leur côté : rien ne change, l'app demandera", async (ctx) => {
       if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
@@ -222,7 +223,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
       // V3.2-240 : l'écran dit les deux dates ; celle d'ici est le dernier événement de la partie.
       expect((verdict as { ici: { date: string | null } }).ici.date).not.toBeNull();
       expect(sansDate(await exporter())).toEqual(sansDate(iciApres));
-    });
+    }, 120000);
 
     it("garder le fichier (V3.2-240) : le choix de la personne l'emporte sur la divergence", async (ctx) => {
       if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
@@ -236,6 +237,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
       expect(relu.tables.session_events.some((e) => (e.payload as { text?: string }).text === "Perdu.")).toBe(false);
     });
 
+    // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
     it("garder les deux (V3.2-240) : le fichier devient une seconde partie, l'originale ne bouge pas", async (ctx) => {
       if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");
       const ici = await exporter();
@@ -251,7 +253,7 @@ describe.skipIf(!hasCreds)("enregistrer une partie solo dans un fichier (integra
       } finally {
         await admin.from("worlds").delete().eq("id", neuve.save.header.worldId);
       }
-    });
+    }, 120000);
 
     it("un fichier plus récent remplace la partie", async (ctx) => {
       if (!fonctionPresente) ctx.skip("la fonction import_game_save manque en base (migration non appliquée)");

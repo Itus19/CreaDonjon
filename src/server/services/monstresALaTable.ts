@@ -33,7 +33,7 @@ import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
-import { ecrireComptes } from "@/src/server/services/opportunitesTable";
+import { ecrireComptes, prendreOffre } from "@/src/server/services/opportunitesTable";
 import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { effectToRow } from "@/src/core/rules/durableEffects";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -727,7 +727,13 @@ export async function repondreContresortDuPj(
   }
   const { [SORT_DE_MONSTRE_EN_ATTENTE]: _retire, ...reste } = usageLanceur.once;
   void _retire;
-  ecrits.push({ id: p.lanceur.id, usage: { ...usageLanceur, once: reste } });
+  // V4-169 (ADR 0168) : le sort suspendu se prend d'abord, en une fois dans la base ; une seconde réponse (la joueuse et le MJ au même instant) est refusée.
+  if (usageLanceur.once[SORT_DE_MONSTRE_EN_ATTENTE] !== undefined) {
+    const pris = await prendreOffre(supabase, { campaignId: p.campaignId, id: p.lanceur.id, cle: SORT_DE_MONSTRE_EN_ATTENTE, usage: { ...usageLanceur, once: reste } });
+    if (!pris) return { ok: false, reason: "plus_en_attente" };
+  } else {
+    ecrits.push({ id: p.lanceur.id, usage: { ...usageLanceur, once: reste } });
+  }
   await ecrireComptes(supabase, { campaignId: p.campaignId, callerIsGm: p.callerIsGm, lignes: ecrits });
   if (!lu || lu.stamp !== stamp) return { ok: false, reason: "plus_en_attente" };
 

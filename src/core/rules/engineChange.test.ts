@@ -23,6 +23,14 @@ describe("le changement signé du moteur (V3.1-104, ADR 0041)", () => {
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...change.changes[0], hp: -1 }] }).success).toBe(false);
     expect(zEngineChange.safeParse({ ...change, changes: [] }).success).toBe(false);
   });
+
+  it("V4-169 : un compte de tour peut dire la clé d'offre qu'il prend (texte non vide, 300 au plus)", () => {
+    const compte = { kind: "turn_usage", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", turn_usage: { reaction_at: "2:0", once: {} } };
+    expect(zEngineChange.safeParse({ ...change, changes: [compte] }).success).toBe(true);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "opportunite:7c9e6679-7425-40de-944b-e07fc1f90ae7" }] }).success).toBe(true);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "" }] }).success).toBe(false);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "x".repeat(301) }] }).success).toBe(false);
+  });
 });
 
 describe("la demande de lecture signée (V3.1-107, ADR 0069)", () => {

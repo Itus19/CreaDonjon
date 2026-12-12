@@ -68,6 +68,8 @@ const zTurnUsageChange = z
           .optional(),
       })
       .strict(),
+    // V4-169 (ADR 0168, migration `20261212130000`) : la clé d'offre que ce changement prend ; écrit seulement si la ligne la porte encore.
+    expect_once: z.string().min(1).max(300).optional(),
   })
   .strict();
 

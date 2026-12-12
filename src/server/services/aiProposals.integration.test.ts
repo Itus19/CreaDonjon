@@ -21,13 +21,18 @@ const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY);
 describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, base reelle)", () => {
   let admin: SupabaseClient;
   let userId: string;
+  // V4-169 : les services passent par le compte de l'auteur du monde, comme dans l'app ; `insert_entity_revision`
+  // refuse le client service-role, qui n'a pas d'identité (« réservé aux membres du monde de la fiche »).
+  let proprio: SupabaseClient;
   let worldId: string;
   let entityId: string;
   let blockId: string;
 
   beforeAll(async () => {
     admin = createSupabaseClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
-    userId = (await getReusableTestAccount(admin, "owner")).id;
+    const compte = await getReusableTestAccount(admin, "owner");
+    userId = compte.id;
+    proprio = compte.client as SupabaseClient;
 
     const { data: world, error: worldError } = await admin
       .from("worlds")
@@ -45,7 +50,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
     if (entityError || !entity) throw new Error(entityError?.message ?? "creation entite echouee");
     entityId = entity.id;
 
-    const created = await createBlock(admin, {
+    const created = await createBlock(proprio, {
       entityId,
       blockType: "text",
       label: "Description",
@@ -66,7 +71,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   });
 
   it("applique une proposition pending : le segment est ecrit et une revision changeSource=ai est creee", async () => {
-    const proposal = await insertAiProposal(admin, {
+    const proposal = await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "update_block",
@@ -75,7 +80,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
       status: "pending",
     });
 
-    const outcome = await applyAiProposal(admin, { proposalId: proposal.id, userId });
+    const outcome = await applyAiProposal(proprio, { proposalId: proposal.id, userId });
     expect(outcome).toEqual({ ok: true });
 
     const { data: block } = await admin.from("blocks").select("data").eq("id", blockId).single();
@@ -85,7 +90,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
     const { data: updatedProposal } = await admin.from("ai_proposals").select("*").eq("id", proposal.id).single();
     expect(updatedProposal).toMatchObject({ status: "applied", reviewed_by: userId });
 
-    const revisions = await listRevisions(admin, entityId);
+    const revisions = await listRevisions(proprio, entityId);
     expect(revisions.some((r) => r.change_source === "ai")).toBe(true);
   });
 
@@ -100,7 +105,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   it("une proposition laissee en attente ne touche pas le bloc", async () => {
     const { data: avant } = await admin.from("blocks").select("data, version").eq("id", blockId).single();
 
-    await insertAiProposal(admin, {
+    await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "update_block",
@@ -118,7 +123,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   it("rejette une proposition pending sans jamais toucher au bloc", async () => {
     const { data: blockBefore } = await admin.from("blocks").select("data, version").eq("id", blockId).single();
 
-    const proposal = await insertAiProposal(admin, {
+    const proposal = await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "update_block",
@@ -127,7 +132,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
       status: "pending",
     });
 
-    const outcome = await rejectAiProposal(admin, { proposalId: proposal.id, userId });
+    const outcome = await rejectAiProposal(proprio, { proposalId: proposal.id, userId });
     expect(outcome).toEqual({ ok: true });
 
     const { data: blockAfter } = await admin.from("blocks").select("data, version").eq("id", blockId).single();
@@ -139,7 +144,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   });
 
   it("V3-C5 — 'modifier' : le texte edite remplace le texte propose, jamais les deux", async () => {
-    const proposal = await insertAiProposal(admin, {
+    const proposal = await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "update_block",
@@ -148,7 +153,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
       status: "pending",
     });
 
-    const outcome = await applyAiProposal(admin, { proposalId: proposal.id, userId, overrideText: "Texte reecrit par l'auteur avant d'accepter." });
+    const outcome = await applyAiProposal(proprio, { proposalId: proposal.id, userId, overrideText: "Texte reecrit par l'auteur avant d'accepter." });
     expect(outcome).toEqual({ ok: true });
 
     const { data: block } = await admin.from("blocks").select("data").eq("id", blockId).single();
@@ -158,7 +163,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   });
 
   it("V3-C3 — accepte auto_applied a l'ecriture (colonne reelle, pas simulee)", async () => {
-    const proposal = await insertAiProposal(admin, {
+    const proposal = await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "create_entity",
@@ -174,7 +179,7 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
   });
 
   it("refuse d'appliquer deux fois la meme proposition", async () => {
-    const proposal = await insertAiProposal(admin, {
+    const proposal = await insertAiProposal(proprio, {
       worldId,
       campaignId: null,
       kind: "update_block",
@@ -183,10 +188,10 @@ describe.skipIf(!hasCreds)("applyAiProposal / rejectAiProposal (integration, bas
       status: "pending",
     });
 
-    const first = await applyAiProposal(admin, { proposalId: proposal.id, userId });
+    const first = await applyAiProposal(proprio, { proposalId: proposal.id, userId });
     expect(first).toEqual({ ok: true });
 
-    const second = await applyAiProposal(admin, { proposalId: proposal.id, userId });
+    const second = await applyAiProposal(proprio, { proposalId: proposal.id, userId });
     expect(second).toEqual({ ok: false, reason: "not_pending" });
   });
 });
