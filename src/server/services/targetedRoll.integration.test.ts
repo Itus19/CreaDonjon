@@ -7,6 +7,7 @@ import { getOrOpenSessionForCampaign } from "./sessions";
 import { playTurn } from "./turnLoop";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
 import { getEntityRuntimeState } from "./runtimeState";
+import { corrigerALaMain } from "./correctionsALaMain";
 import { putRuntimeState } from "../repos/runtimeState";
 import type { TargetedRollInput } from "@/lib/combats/schemas";
 import type { Json } from "@/src/types/database";
@@ -230,6 +231,56 @@ describe.skipIf(!hasCreds)("cibler : le cœur commun de résolution (integration
     expect(degats.dice?.trace[0]?.value).toBe(4);
     expect((await participant(p["Gobelin 1"])).hp_current).toBe(Math.max(0, 7 - degats.amount!));
     expect(await undoLastCombatAction(gm.client, combatId, gm.id)).toBe(true);
+    expect((await participant(p["Gobelin 1"])).hp_current).toBe(7);
+  }, 60_000);
+
+  it("V4-160 : une CA corrigée de +2 change le verdict d'une attaque ; « Annuler » la rend", async () => {
+    const attaque = (value: number) =>
+      roll({ kind: "attack", actor: { kind: "character", entityId: pc.brunhild }, action: { kind: "weapon", itemId: "i1" }, targetId: p["Gobelin 1"], tableDice: [{ faces: 20, value }] });
+    // Le bonus de Brunhild, lu sur une attaque : le d20 qui donne tout juste 15 (la CA du gobelin) touche.
+    const lu = await attaque(10);
+    if (!lu.ok) throw new Error(lu.reason);
+    const bonus = Number(/\+ (\d+) =/.exec(lu.facts.find((f) => f.includes("(dé de la table)"))!)![1]);
+    const juste = 15 - bonus;
+    expect(await attaque(juste)).toMatchObject({ verdict: "hit" });
+    const corrige = await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p["Gobelin 1"], correction: { kind: "ac", value: 17 }, actorUserId: gm.id });
+    expect(corrige).toEqual({ ok: true, note: "À la main : CA de Gobelin 1 pour ce combat, 15 → 17." });
+    expect(await attaque(juste)).toMatchObject({ verdict: "miss" });
+    const { data: journal } = await admin.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", "combat");
+    expect(journal?.some((e) => {
+      const payload = e.payload as { by_hand?: boolean; note?: string };
+      return payload.by_hand === true && payload.note === "À la main : CA de Gobelin 1 pour ce combat, 15 → 17.";
+    })).toBe(true);
+    expect(await undoLastCombatAction(gm.client, combatId, gm.id)).toBe(true);
+    const { data: ligne } = await admin.from("combat_participants").select("ac").eq("id", p["Gobelin 1"]).single();
+    expect(ligne?.ac).toBe(15);
+  }, 120_000);
+
+  it("V4-160 : baisser les PV d'un PJ concentré à la main ne lance aucun jet de concentration ; rendre l'action la rouvre", async () => {
+    const etat = await getEntityRuntimeState(admin, pc.mirelle, campaignId);
+    await putRuntimeState(admin, { entityId: pc.mirelle, campaignId, state: { ...etat, hp: { current: 9, temp: 0 }, concentration: { spell_key: "bless", label: "Bénédiction" } } as unknown as Json });
+    const r = await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p.Mirelle, correction: { kind: "hp", value: 3 }, actorUserId: gm.id });
+    expect(r).toEqual({ ok: true, note: "À la main : PV de Mirelle, 9 → 3." });
+    const apres = await getEntityRuntimeState(admin, pc.mirelle, campaignId);
+    expect(apres.hp.current).toBe(3);
+    expect(apres.concentration?.label).toBe("Bénédiction");
+    expect(await undoLastCombatAction(gm.client, combatId, gm.id)).toBe(true);
+    expect((await getEntityRuntimeState(admin, pc.mirelle, campaignId)).hp.current).toBe(9);
+
+    // Brunhild a attaqué ce tour : son action Attaque est ouverte ; rendre l'action la remet à neuf.
+    const rendu = await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p.Brunhild, correction: { kind: "restore", what: "action" }, actorUserId: gm.id });
+    expect(rendu).toEqual({ ok: true, note: "À la main : Brunhild retrouve son action." });
+    const { data: ligne } = await admin.from("combat_participants").select("turn_usage").eq("id", p.Brunhild).single();
+    expect((ligne?.turn_usage as { budget?: { action: number; attacks: number } }).budget).toMatchObject({ action: 1, attacks: 0 });
+
+    // Un gobelin n'a pas d'inspiration.
+    expect(await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p["Gobelin 2"], correction: { kind: "inspiration", value: 1 }, actorUserId: gm.id })).toEqual({ ok: false, reason: "not_a_character" });
+  }, 120_000);
+
+  it("V4-160 : une joueuse ne corrige pas une ligne de combat (RLS) ; sa fiche passe par Règles actives", async () => {
+    const joueuse = await getReusableTestAccount(admin, "player");
+    await admin.from("campaign_members").insert({ campaign_id: campaignId, user_id: joueuse.id, role: "player" });
+    expect(await corrigerALaMain(joueuse.client, { campaignId, combatId, participantId: p["Gobelin 1"], correction: { kind: "hp", value: 0 }, actorUserId: joueuse.id })).toEqual({ ok: false, reason: "not_found" });
     expect((await participant(p["Gobelin 1"])).hp_current).toBe(7);
   }, 60_000);
 
