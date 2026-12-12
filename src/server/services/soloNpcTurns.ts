@@ -187,6 +187,12 @@ export async function jouerTourDesPnj(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
     for (const j of jets) finDuTourDuPj.push(j.passed ? `${ligneDuPj.label} se libère de ${j.label} (sauvegarde réussie).` : `${ligneDuPj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
     if (jets.some((j) => j.passed)) lignes = await listCombatParticipants(supabase, combat.id);
+    // V4-172 (Autosubsistance) : les déclencheurs de la fin de son tour (un état retiré).
+    const retires = await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", moment: "turn_end" });
+    if (retires.length > 0) {
+      finDuTourDuPj.push(...retires);
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
   }
 
   // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
