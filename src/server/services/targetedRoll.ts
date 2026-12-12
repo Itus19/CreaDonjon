@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
@@ -622,6 +623,8 @@ export type TargetedRollErrorReason =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-171 : l'Intervention divine refusée. */
+  | RefusIntervention
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
@@ -2021,6 +2024,12 @@ export async function resolveTargetedRoll(
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);
       effects.push({ action: "heal", who: targetKey, amount });
+      // V4-171 (Guérisseur béni) : soigner une autre créature par un emplacement soigne aussi le clerc.
+      if (cast.guerisseurBeni && ctx && target.entity_id !== ctx.entityId && amount > 0) {
+        const ligne = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId);
+        effects.push({ action: "heal", who: ligne ? `participant:${ligne.id}` : ctx.entityId, amount: cast.guerisseurBeni });
+        fait(`Guérisseur béni : ${actorName} regagne ${cast.guerisseurBeni} PV.`);
+      }
     }
   }
 

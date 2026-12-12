@@ -10,6 +10,7 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { INTERVENTION_DIVINE, interventionDemandee, type RefusIntervention } from "@/src/core/rules/clerc";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -197,6 +198,8 @@ export type SpellRefusal =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-171 : l'Intervention divine refusée. */
+  | RefusIntervention
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
   | ItemCastRefusal;
@@ -331,7 +334,7 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material" | RefusIntervention): SpellErrorReason {
   // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
   if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;
@@ -393,7 +396,9 @@ export async function castSoloSpell(
   const castable = spell !== undefined && (objet !== null || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null;
+  // V4-171 : « intervention divine » dans la phrase — le sort part à son niveau sans emplacement ; `castSpell` vérifie le droit.
+  const intervention = interventionDemandee(params.text ?? "") && ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && objet === null && params.dejaPaye !== true;
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null || intervention;
   const mode = granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
@@ -406,12 +411,12 @@ export async function castSoloSpell(
       });
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
-  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
+  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
   const veutEmplacement = emplacementDemande(params.text ?? "");
   const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
-  if (!rituel && params.dejaPaye !== true && objet === null && !gratuitPossible) {
+  if (!rituel && !intervention && params.dejaPaye !== true && objet === null && !gratuitPossible) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -437,7 +442,8 @@ export async function castSoloSpell(
   // V4-59 : un sort lancé depuis un objet n'en demande aucune (règles 2024).
   // V4-134 (Compagnon draconique) : Convocation de dragon sans composante matérielle.
   const compagnon = spell.key === "summon-dragon" && ctx.sheet.features.some((f) => f.key === "draconic-sorcery-dragon-companion");
-  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !(compagnon && c === "M"));
+  // V4-171 : l'Intervention divine se passe de composante matérielle.
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M"));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
@@ -580,6 +586,7 @@ export async function castSoloSpell(
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
+    ...(intervention ? { interventionDivine: true } : {}),
     // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues (seulement si le lancer gratuit en dépend).
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
@@ -1012,10 +1019,18 @@ export async function castSoloSpell(
     }
   }
 
+  // V4-171 (Guérisseur béni) : soigner autrui par un emplacement soigne aussi le clerc.
+  if (cast.guerisseurBeni && effects.some((e) => e.action === "heal" && e.who !== ctx.entityId && e.amount > 0)) {
+    effects.push({ action: "heal", who: ctx.entityId, amount: cast.guerisseurBeni });
+    facts.push(`Guérisseur béni : ${who} regagne ${cast.guerisseurBeni} PV.`);
+  }
+  if (cast.interventionDivine) facts.push(`${who} invoque une intervention divine : ${spell.label} part sans emplacement ni composante matérielle.${cast.interventionDivine.souhait ? " Après un Souhait, il faudra 2d4 repos longs avant la prochaine." : ""}`);
   facts.push(...faitsDeMetamagie(cast.metamagie, spell.label, subtil));
   // V4-134 (Sort accéléré) : le sort ne prend plus que l'action Bonus du tour.
   if (cast.metamagie?.ids.includes("quickened")) (detail.spell as Record<string, unknown>).cost = "bonus";
-  if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
+  if (cast.interventionDivine) {
+    // Rien de plus à dire : l'emplacement n'a pas été dépensé.
+  } else if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
   else if (cast.spellRecall?.gratuit) facts.push(cast.spellRecall.fait);
   else if (slotLevel > 0 && !rituel) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).

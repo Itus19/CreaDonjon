@@ -27,4 +27,10 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   item_spell_missing: { status: 400, error: "Cet objet ne porte pas ce sort." },
   spell_not_on_class_list: { status: 400, error: "Ce sort n'est sur la liste d'aucune de tes classes : le parchemin reste illisible." },
   item_no_charges: { status: 409, error: "L'objet n'a plus assez de charges." },
+  // V4-171 : l'Intervention divine.
+  not_cleric_spell: { status: 409, error: "L'Intervention divine ne lance qu'un sort de la liste du Clerc." },
+  level_too_high: { status: 409, error: "L'Intervention divine lance un sort du 5e niveau ou moins (Souhait seulement au niveau 20)." },
+  reaction_spell: { status: 409, error: "L'Intervention divine ne lance pas un sort dont l'incantation est une réaction." },
+  intervention_spent: { status: 409, error: "Intervention divine déjà employée : un repos long la rend (plusieurs après Souhait)." },
+  no_divine_intervention: { status: 409, error: "Ce personnage n'a pas l'Intervention divine (Clerc 10)." },
 };
