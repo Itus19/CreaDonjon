@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   creaturesDansLeurAntre,
+  lieuEtParents,
   type ProfilLegendaire,
   CLE_BUDGET_LEGENDAIRE,
   CLE_RESISTANCE_LEGENDAIRE,
@@ -282,11 +283,17 @@ describe("creaturesDansLeurAntre", () => {
       { source: "liche", target: "grotte" },
       { source: "garde", target: "grotte" },
     ];
-    expect(creaturesDansLeurAntre({ profils, liens, lieuId: "grotte" })).toEqual(["dragon"]);
+    expect(creaturesDansLeurAntre({ profils, liens, lieuIds: ["grotte"] })).toEqual(["dragon"]);
   });
   it("hors de son lieu, ou sans lieu, personne", () => {
     const profils = new Map([["dragon", antre]]);
-    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "ailleurs" }], lieuId: "grotte" })).toEqual([]);
-    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "grotte" }], lieuId: null })).toEqual([]);
+    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "ailleurs" }], lieuIds: ["grotte"] })).toEqual([]);
+    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "grotte" }], lieuIds: [] })).toEqual([]);
+  });
+  it("liée à un lieu parent (le donjon dont la salle fait partie) : dans son antre", () => {
+    const profils = new Map<string, ProfilLegendaire | null>([["dragon", antre]]);
+    const lieux = lieuEtParents("salle", new Map([["salle", "donjon"], ["donjon", "montagne"], ["montagne", "salle"]]));
+    expect(lieux).toEqual(["salle", "donjon", "montagne"]);
+    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "donjon" }], lieuIds: lieux })).toEqual(["dragon"]);
   });
 });

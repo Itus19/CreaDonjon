@@ -18,9 +18,9 @@ import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
-import { listRelationsOfTypeFromSources } from "@/src/server/repos/relations";
+import { listRelationsOfTypesFromSources } from "@/src/server/repos/relations";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { creaturesDansLeurAntre, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
+import { creaturesDansLeurAntre, lieuEtParents, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -216,9 +216,10 @@ export async function ouvrirCombatSolo(
 /**
  * V4-115 (antre en solo, esquisse A) — le moteur décide qui est dans son antre : une créature dont la fiche
  * change dans son antre (« 4/Day in Lair », budget d'antre) et que le wiki lie au lieu du combat par
- * « situé dans » ou « possède ». Sa ligne reçoit la marque `dans_son_antre` ; budget et Résistances la lisent.
+ * « situé dans » ou « possède », ou à l'un de ses lieux parents (« fait partie de »). Sa ligne reçoit la marque `dans_son_antre` ; budget et Résistances la lisent.
  *
- * Coût : une lecture des fiches des PNJ entrés ; deux lectures de liens seulement si l'une a un antre ;
+ * Coût : une lecture des fiches des PNJ entrés ; seulement si l'une a un antre, une lecture de ses liens et
+ * une par niveau de lieu parent (huit au plus) ;
  * une écriture par créature dans son antre. Une fois par combat.
  */
 async function poserLesAntres(
@@ -235,12 +236,19 @@ async function poserLesAntres(
   }
   const candidats = [...profils].filter(([, profil]) => profil?.antre).map(([id]) => id);
   if (candidats.length === 0) return [];
-  const [situes, possedes] = await Promise.all([
-    listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "located_in", sourceIds: candidats }),
-    listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "owns", sourceIds: candidats }),
-  ]);
-  const liens = [...situes, ...possedes].map((r) => ({ source: r.source_entity_id, target: r.target_entity_id }));
-  const dedans = creaturesDansLeurAntre({ profils, liens, lieuId: p.lieuId });
+  const lus = await listRelationsOfTypesFromSources(supabase, { worldId: p.worldId, relationTypes: ["located_in", "owns"], sourceIds: candidats });
+  const liens = lus.map((r) => ({ source: r.source_entity_id, target: r.target_entity_id }));
+  // Les lieux parents, un niveau par lecture, tant qu'un lien de créature vise un lieu encore inconnu.
+  const cibles = new Set(liens.map((l) => l.target));
+  const parents = new Map<string, string>();
+  let courant: string | undefined = p.lieuId;
+  for (let i = 0; i < 8 && courant && !cibles.has(courant); i++) {
+    const [haut] = await listRelationsOfTypesFromSources(supabase, { worldId: p.worldId, relationTypes: ["part_of"], sourceIds: [courant] });
+    if (!haut || parents.has(haut.target_entity_id) || haut.target_entity_id === p.lieuId) break;
+    parents.set(courant, haut.target_entity_id);
+    courant = haut.target_entity_id;
+  }
+  const dedans = creaturesDansLeurAntre({ profils, liens, lieuIds: lieuEtParents(p.lieuId, parents) });
   const out: { label: string; budget: number }[] = [];
   for (const id of dedans) {
     const e = p.entres.find((x) => x.id === id);

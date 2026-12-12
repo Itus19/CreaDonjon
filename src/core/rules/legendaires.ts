@@ -84,16 +84,31 @@ export function dansSonAntre(conditions: unknown): boolean {
 
 /**
  * V4-115 (antre en solo, esquisse A) : les créatures entrées au combat qui sont dans leur antre — celles qui ont
- * une différence d'antre et que le wiki lie au lieu du combat (« situé dans » ou « possède »). Le moteur décide.
+ * une différence d'antre et que le wiki lie (« situé dans » ou « possède ») au lieu du combat ou à l'un de ses
+ * lieux parents (`lieuIds` : le lieu puis ses parents). Le moteur décide.
  */
 export function creaturesDansLeurAntre(p: {
   profils: ReadonlyMap<string, ProfilLegendaire | null>;
   liens: readonly { source: string; target: string }[];
-  lieuId: string | null;
+  lieuIds: readonly string[];
 }): string[] {
-  if (!p.lieuId) return [];
-  const liees = new Set(p.liens.filter((l) => l.target === p.lieuId).map((l) => l.source));
+  if (p.lieuIds.length === 0) return [];
+  const lieux = new Set(p.lieuIds);
+  const liees = new Set(p.liens.filter((l) => lieux.has(l.target)).map((l) => l.source));
   return [...p.profils].flatMap(([id, profil]) => (profil?.antre && liees.has(id) ? [id] : []));
+}
+
+/** Le lieu du combat puis ses parents (`part_of`), du plus proche au plus lointain, sans boucle. */
+export function lieuEtParents(lieuId: string, parents: ReadonlyMap<string, string>, profondeur = 8): string[] {
+  const out = [lieuId];
+  let courant = lieuId;
+  for (let i = 0; i < profondeur; i++) {
+    const parent = parents.get(courant);
+    if (!parent || out.includes(parent)) break;
+    out.push(parent);
+    courant = parent;
+  }
+  return out;
 }
 
 /**
