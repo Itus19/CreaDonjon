@@ -21,8 +21,12 @@ import {
   FRAPPE_ETOURDISSANTE,
   PAUME_VIBRATOIRE,
   TECHNIQUE_DE_LA_PAUME,
+  MARQUE_HESITATION,
+  marqueDOuverture,
 } from "@/src/core/rules/moine";
-import { getCombatParticipantById } from "@/src/server/repos/combats";
+import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
+import { patchCombatParticipant } from "@/src/server/services/combats";
+import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { deDArtsMartiaux, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { activateFeature } from "@/src/server/services/featureActivation";
@@ -171,8 +175,39 @@ export async function jouerTechniquesDuMoine(
       continue;
     }
     faits.push(`${a.nom} : ${r.changes.length > 0 ? r.changes.join(" ") : "jouée"}`);
+    // Frappe étourdissante sauvegardée : l'avantage au prochain jet contre la cible ; Hésitation : pas d'attaque d'opportunité.
+    const issue = r.targets.find((x) => x.participantId === cible);
+    if (t === "stunning" && issue?.saved === true) await poserMarqueDuMoine(supabase, { cible, moine: p.ctx.entityId, marque: "ouverture", callerIsGm, callerId: p.callerId, campaignId: p.campaignId });
+    if (t === "addle" && issue?.saved !== true) await poserMarqueDuMoine(supabase, { cible, moine: p.ctx.entityId, marque: "hesite", callerIsGm, callerId: p.callerId, campaignId: p.campaignId });
   }
   return faits;
+}
+
+/**
+ * Pose une marque du moine sur la ligne de la cible (`marqueDOuverture`,
+ * `MARQUE_HESITATION`) : lue par toute attaque et par les offres d'attaque
+ * d'opportunité, éteinte au changement de tour (`expiredMasteryMarkers`). Le
+ * MJ écrit la ligne ; une joueuse, par un changement signé.
+ */
+async function poserMarqueDuMoine(
+  supabase: TypedClient,
+  p: { cible: string; moine: string; marque: "ouverture" | "hesite"; callerIsGm: boolean; callerId: string; campaignId: string },
+): Promise<void> {
+  const ligne = await getCombatParticipantById(supabase, p.cible);
+  if (!ligne) return;
+  let cle = MARQUE_HESITATION;
+  if (p.marque === "ouverture") {
+    const lignes = await listCombatParticipants(supabase, ligne.combat_id);
+    const sienne = lignes.find((l) => l.entity_id === p.moine);
+    if (!sienne) return;
+    cle = marqueDOuverture(sienne.id);
+  }
+  const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+  if (etats.includes(cle)) return;
+  const avec = [...etats, cle];
+  const note = `${ligne.label} : ${p.marque === "ouverture" ? "ébranlé (Frappe étourdissante)" : "hésitant (Technique de la Paume)"}`;
+  if (p.callerIsGm) await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { conditions: avec }, actorUserId: p.callerId, note });
+  else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "participant", id: ligne.id, conditions: avec }] });
 }
 
 /**

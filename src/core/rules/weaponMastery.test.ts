@@ -159,3 +159,17 @@ describe("Attaques avisées (Guerrier 13) et Botte tactique (Guerrier 9), V4-70"
     expect(effectiveMastery({ weaponMastery: null, mastered: true, override: "push", tacticalMaster: true })).toBeNull();
   });
 });
+
+describe("marques du moine (V4-172)", () => {
+  it("une cible ébranlée donne l'avantage à tout attaquant, une fois", () => {
+    const r = advantageFromMarkers({ attackerSource: "allie", attackerConditions: [], targetConditions: ["moine:ouverture:m1"], chosen: "normal" });
+    expect(r.advantage).toBe("advantage");
+    expect(r.removeFromTarget).toEqual(["moine:ouverture:m1"]);
+  });
+  it("les marques s'éteignent au bon tour et se nomment", () => {
+    expect(expiredMasteryMarkers(["moine:ouverture:m1", "moine:hesite"], { startingSource: "m1", endingSource: null, round: 2, bearer: "c" })).toEqual(["moine:ouverture:m1"]);
+    expect(expiredMasteryMarkers(["moine:hesite"], { startingSource: "c", endingSource: null, round: 2, bearer: "c" })).toEqual(["moine:hesite"]);
+    expect(conditionLabel("moine:hesite")).toBe("Hésitant");
+    expect(conditionLabel("moine:ouverture:m1")).toBe("Ébranlé");
+  });
+});

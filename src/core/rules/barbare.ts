@@ -1,6 +1,7 @@
 import type { ResolvedEffect } from "./triggers";
 import { estNeutralise } from "./roublard";
 import { COUPS_BRUTAUX } from "../schemas/brutalStrikes";
+import { MARQUE_HESITATION } from "./moine";
 
 /**
  * V4-130 — le barbare complet (SRD 5.2.1), en fonctions PURES : ce que le
@@ -241,9 +242,9 @@ export function vitesseAuJarret(vitesseMetres: number, conditions: readonly stri
   return conditions.some((c) => lireMarqueDeCoupBrutal(c)?.kind === "hamstring") ? Math.max(0, vitesseMetres - COUP_AU_JARRET_METRES) : vitesseMetres;
 }
 
-/** Coup stupéfiant : la cible ne peut pas faire d'attaque d'opportunité. */
+/** Coup stupéfiant (et V4-172, l'Hésitation de la Technique de la Paume) : la cible ne peut pas faire d'attaque d'opportunité. */
 export function opportuniteInterdite(conditions: readonly string[]): boolean {
-  return conditions.some((c) => lireMarqueDeCoupBrutal(c)?.kind === "stagger");
+  return conditions.some((c) => lireMarqueDeCoupBrutal(c)?.kind === "stagger" || c === MARQUE_HESITATION);
 }
 
 /** Coup stupéfiant : la prochaine sauvegarde a le désavantage ; la marque à retirer, s'il y en a une. */

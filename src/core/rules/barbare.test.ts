@@ -204,3 +204,9 @@ describe("V4-130 — Rage aveugle : immunisé contre Charmé et Effrayé", () =>
     expect(r.state.actors.b!.conditions).toEqual(["prone"]);
   });
 });
+
+describe("opportuniteInterdite — Hésitation du moine (V4-172)", () => {
+  it("une cible hésitante ne frappe pas en opportunité", () => {
+    expect(opportuniteInterdite(["moine:hesite"])).toBe(true);
+  });
+});

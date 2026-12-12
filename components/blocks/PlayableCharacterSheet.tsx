@@ -859,7 +859,7 @@ export default function PlayableCharacterSheet({
                 onAttack={(_item, arme) => jets.attaquerArme(arme, advantage)}
                 onDamage={(_item, versatile, arme) => jets.degatsArme(arme, versatile)}
                 onExtraAttack={(_item, arme) => jets.attaquerArme(arme, advantage, { enPlus: true })}
-                mainsNues={pastillesDuMoine.mainsNues && sheet.martialArtsDie !== undefined ? { de: sheet.martialArtsDie, renforcee: sheet.empoweredStrikes === true } : null}
+                mainsNues={{ de: sheet.martialArtsDie ?? null, renforcee: sheet.empoweredStrikes === true }}
                 onUnarmed={(arme, quoi) => (quoi === "attaque" ? jets.attaquerArme(arme, advantage) : jets.degatsArme(arme, false))}
                 spellcasting={spellcasting}
                 preparedSpells={preparedSpells}

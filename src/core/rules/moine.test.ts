@@ -11,6 +11,11 @@ import {
   TECHNIQUE_DE_LA_PAUME,
   estArmeDeMoine,
   frappeDuMoine,
+  frappeSansArtsMartiaux,
+  marqueDOuverture,
+  marquesDuMoineEteintes,
+  MARQUE_HESITATION,
+  sourceDOuverture,
   frappesDuDeluge,
   frappesRestantes,
   frapperDuDeluge,
@@ -149,5 +154,23 @@ describe("gesteLibreDuMoine", () => {
     expect(gesteLibreDuMoine("plénitude physique", toutes)?.activation).toBe("wholeness-of-body");
     expect(gesteLibreDuMoine("patience défensive", [])).toBeNull();
     expect(gesteLibreDuMoine("je respire", toutes)).toBeNull();
+  });
+});
+
+describe("frappeSansArtsMartiaux (V4-172, limite comblée)", () => {
+  it("1 contondant sans dé, à la Force", () => {
+    const w = frappeSansArtsMartiaux();
+    expect(w).toMatchObject({ damageDice: "1", damageType: "bludgeoning", isRanged: false });
+    expect(w.properties).not.toContain("martial-arts");
+  });
+});
+
+describe("marques du moine (V4-172, limites comblées)", () => {
+  it("l'ouverture s'éteint au début du tour du moine, l'hésitation au début du tour de son porteur", () => {
+    const etats = [marqueDOuverture("m1"), MARQUE_HESITATION, "prone"];
+    expect(marquesDuMoineEteintes(etats, { startingSource: "m1", bearer: "c1" })).toEqual([marqueDOuverture("m1")]);
+    expect(marquesDuMoineEteintes(etats, { startingSource: "c1", bearer: "c1" })).toEqual([MARQUE_HESITATION]);
+    expect(marquesDuMoineEteintes(etats, { startingSource: "x", bearer: "c1" })).toEqual([]);
+    expect(sourceDOuverture(marqueDOuverture("m1"))).toBe("m1");
   });
 });

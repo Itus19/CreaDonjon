@@ -10428,21 +10428,8 @@
             "amount": 1
           },
           "concentration": false,
-          "ends_on": [
-            {
-              "event": "damage_taken",
-              "subject": "bearer"
-            }
-          ],
+          "ends_on": [],
           "token": null,
-          "rolls": {
-            "attacks_against": [
-              {
-                "roll": "advantage",
-                "range": "any"
-              }
-            ]
-          },
           "passage": "la Vitesse de la cible est réduite de moitié jusqu’au début de votre tour suivant et le prochain jet d’attaque contre la cible dans cet intervalle a l’Avantage"
         }
       ]
@@ -10760,9 +10747,6 @@
           "concentration": false,
           "ends_on": [],
           "token": null,
-          "restrictions": [
-            "no_reaction"
-          ],
           "passage": "La cible ne peut pas effectuer d’attaque d’Opportunité jusqu’au début de son tour suivant."
         }
       ]

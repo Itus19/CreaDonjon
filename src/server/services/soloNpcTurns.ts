@@ -1,5 +1,5 @@
 import "server-only";
-import { modDeLutte } from "@/src/core/rules/moine";
+import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -1596,7 +1596,8 @@ export async function jouerTourDesPnj(
       if (pnj.entity_id && legendairesDe.has(pnj.entity_id) && budgetEntame(utilisesL)) usagesApres.set(pnj.id, rendreLeBudgetLegendaire(utilisesL));
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
-    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER) retirerMarque(pnj, key);
+    // V4-172 : son Hésitation (Technique de la Paume) aussi.
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION) retirerMarque(pnj, key);
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {

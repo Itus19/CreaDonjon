@@ -2564,6 +2564,7 @@
     "temerite": "Reckless Attack",
     "mainsNues": "Unarmed",
     "mainsNuesDetail": "Martial Arts",
+    "mainsNuesCommun": "1 + Strength",
     "delugeRestant": "Flurry {n} / {total}",
     "frappeBonus": "Bonus Action",
     "frappeBonusDetail": "Martial Arts: one Unarmed Strike as a Bonus Action",

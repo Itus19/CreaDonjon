@@ -89,6 +89,14 @@ export function frappeDuMoine(de: number, renforcee: boolean): WeaponData {
   };
 }
 
+/**
+ * La frappe à mains nues de toute créature, hors Arts martiaux (SRD 5.2) : 1 + Force contondants, sans dé
+ * (la formule « 1 », le modificateur de Force ajouté comme pour toute arme ; un critique ne double rien).
+ */
+export function frappeSansArtsMartiaux(): WeaponData {
+  return { damageDice: "1", damageType: "bludgeoning", versatileDamageDice: null, properties: [PROPRIETE_MAINS_NUES], isRanged: false, masteryKey: null };
+}
+
 /** Les Arts martiaux ne valent que si le moine ne tient que des armes de Moine (rien, ou seulement elles). */
 export function artsMartiauxPermis(armesTenues: readonly Pick<WeaponData, "isRanged" | "category" | "properties">[]): boolean {
   return armesTenues.every(estArmeDeMoine);
@@ -248,4 +256,38 @@ export function gesteLibreDuMoine(texte: string, aptitudes: readonly string[]): 
   if (aptitudes.includes(CREDO) && /port[ée]e?\s+par\s+le\s+vent/i.test(texte))
     return { regle: CREDO, activation: avecCredo ? "step-of-the-wind-focus" : "step-of-the-wind", nom: avecCredo ? "Porté par le vent (1 point de Credo)" : "Porté par le vent" };
   return null;
+}
+
+// --- Marques posées sur la ligne de la cible (limites comblées, V4-172) -------------------------
+
+/**
+ * Frappe étourdissante sauvegardée : « le prochain jet d'attaque contre la cible
+ * a l'Avantage » jusqu'au début du prochain tour du moine. Une marque sur la
+ * ligne de la cible, `moine:ouverture:<ligne du moine>`, lue à toute attaque
+ * (solo et table, la cible PNJ comme PJ) par `advantageFromMarkers`, consommée
+ * par la première attaque, éteinte au début du tour du moine.
+ */
+export function marqueDOuverture(sourceLigne: string): string {
+  return `moine:ouverture:${sourceLigne}`;
+}
+
+export function sourceDOuverture(condition: string): string | null {
+  const m = /^moine:ouverture:(.+)$/.exec(condition);
+  return m ? m[1]! : null;
+}
+
+/**
+ * Hésitation (Technique de la Paume) : « pas d'attaque d'Opportunité jusqu'au
+ * début de son tour suivant ». Une marque sur la ligne de la cible, éteinte au
+ * début de SON tour ; sa Réaction reste libre pour tout le reste.
+ */
+export const MARQUE_HESITATION = "moine:hesite";
+
+/** Les marques du moine qui tombent à ce changement de tour : l'ouverture au début du tour du moine, l'hésitation au début du tour de son porteur. */
+export function marquesDuMoineEteintes(conditions: readonly string[], p: { startingSource: string | null; bearer?: string }): string[] {
+  return conditions.filter((c) => {
+    if (c === MARQUE_HESITATION) return p.bearer !== undefined && p.bearer === p.startingSource;
+    const source = sourceDOuverture(c);
+    return source !== null && source === p.startingSource;
+  });
 }

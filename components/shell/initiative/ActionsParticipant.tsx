@@ -263,6 +263,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const barbare = usePastillesDuBarbare(classes);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
   const moine = usePastillesDuMoine(classes);
+  // Toute créature à fiche de personnage frappe à mains nues (1 + Force hors moine, ADR 0167).
+  const mainsNues = moine.mainsNues || personnage.success;
   // Le Déluge déjà ouvert ce tour : ce qui reste, montré sur la rangée (la frappe suivante y est déjà prise).
   const delugeRestant = contexte.sonTour && contexte.tour ? frappesRestantes(turnUsageOf(contexte.acteur.turn_usage).once, contexte.tour) : 0;
   const delugeTotal = frappesDuDeluge(classes.some((c) => c.class.kind === "rule" && c.class.key === "monk" && c.level >= 10) ? [CREDO_ACCRU] : []);
@@ -355,7 +357,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
   const pnjEmpoigne =
     blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (!forme && !moine.mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (!forme && !mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
@@ -393,11 +395,11 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         );
       })}
       {groupes && armes.length > 0 && <TitreGroupe>{t("groupeArmes")}</TitreGroupe>}
-      {!forme && moine.mainsNues && (() => {
+      {!forme && mainsNues && (() => {
         // V4-172 (esquisse 1A) : une seule rangée ; le Déluge ouvert, la frappe suivante est déjà une frappe du Déluge.
         const nom = t("mainsNues");
         const action = { kind: "weapon" as const, itemId: "unarmed", ...(delugeRestant > 0 ? { monkStrike: "flurry" as const } : {}) };
-        const detail = delugeRestant > 0 ? t("delugeRestant", { n: delugeTotal - delugeRestant + 1, total: delugeTotal }) : t("mainsNuesDetail");
+        const detail = delugeRestant > 0 ? t("delugeRestant", { n: delugeTotal - delugeRestant + 1, total: delugeTotal }) : moine.mainsNues ? t("mainsNuesDetail") : t("mainsNuesCommun");
         return (
           <Rangee nom={nom} detail={detail}>
             <button
