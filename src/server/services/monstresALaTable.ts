@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { z } from "zod";
@@ -218,7 +219,7 @@ async function jouer(
   const bonusDe = async (c: CombatParticipantRow, a: Ability, source?: SourceDeSauvegarde): Promise<number> => {
     const duWiki = c.entity_id ? fichesDuWiki.get(c.entity_id) : undefined;
     if (duWiki) {
-      if (source) situations.set(`${c.id}|${a}`, jetEnSituation(modificateursDesTraits(duWiki.traits), ["save", `save.${a}`], faitsDeSauvegarde(source, etatsDe(c))).avantage);
+      if (source) situations.set(`${c.id}|${a}`, jetEnSituation(modificateursDesTraits(duWiki.traits), ["save", `save.${a}`], faitsDeSauvegarde(source, etatsDe(c), await definitionsDEtatsDeLaCampagne(supabase, p.campaignId))).avantage);
       return duWiki.saving_throws?.[a] ?? abilityModifier(duWiki.abilities[a]);
     }
     const lu = await targetSaveBonus(supabase, { target: c, isPc: estPj(c), ability: a, campaignId: p.campaignId, worldId: campagne.world_id, locale: p.locale, ...(source ? { source } : {}) });
@@ -445,6 +446,7 @@ async function jouer(
         key: cleDEtat(key),
         sourceId: null,
       })),
+      definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId),
     });
     const esquive = sauvegardesAvecAvantage(etatsDe(c));
     ciblesDuSort.push({

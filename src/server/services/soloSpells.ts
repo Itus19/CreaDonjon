@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,7 +14,7 @@ import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, 
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
-import { profilDEtats, sauvegardeSelonEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { nomDEtat, profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
@@ -167,7 +168,7 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
   const fc = ctx.sheet.grantedSpells.find((g) => g.key === key && g.freeCast)?.freeCast;
   if (!fc || level < 1) return {};
   if (fc.uses === "at_will") return { freeCast: "at_will" };
-  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key)] ?? 0);
+  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key, fc)] ?? 0);
   return reste > 0 ? { freeCast: reste } : {};
 }
 
@@ -190,6 +191,9 @@ export type SpellRefusal =
   | "hands_not_free"
   | "mouth_not_free"
   | "costly_component_missing"
+  /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
+  | "wild_shape_no_spell"
+  | "wild_shape_costly_material"
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
   | ItemCastRefusal;
@@ -225,9 +229,12 @@ async function saveBonusOf(
   }
   // V4-105 (D9) : les états de sa ligne de combat (Paralysé : Force et Dextérité ratées d'office ; Entravé : désavantage en Dextérité).
   const etats = participant && Array.isArray(participant.conditions) ? participant.conditions.filter((c): c is string => typeof c === "string") : [];
-  const selonEtats = etats.length > 0 ? sauvegardeSelonEtats(profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) }), params.ability) : null;
+  const selonEtats =
+    etats.length > 0
+      ? sauvegardeSelonEtats(profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, params.campaignId) }), params.ability)
+      : null;
   // V4-106 (E6) : ses règles contre cette source — les traits de sa fiche (Résistance à la magie), ou la fiche du PJ.
-  const faits = faitsDeSauvegarde(params.source, etats);
+  const faits = faitsDeSauvegarde(params.source, etats, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId));
   if (entityId) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [entityId], "statblock");
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
@@ -321,7 +328,7 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material"): SpellErrorReason {
   // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
   if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;
@@ -648,7 +655,10 @@ export async function castSoloSpell(
       // V4-115 (F3) : la Résistance légendaire employée, décomptée sur sa ligne (le personnage solo administre son monde).
       facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
       for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
-      if (etats.length > 0) facts.push(`${target.label} : ${[...new Set(etats)].map((k) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k).join(", ")} (${spell.label}).`);
+      if (etats.length > 0) {
+        const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+        facts.push(`${target.label} : ${[...new Set(etats)].map((k) => nomDEtat(k, definitions)).join(", ")} (${spell.label}).`);
+      }
       const repete = (cast.jeu?.applied ?? []).find((a) => a.repeatSave)?.repeatSave;
       if (spell.concentration && etats.length > 0 && params.campaignId) {
         await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [...new Set(etats)], bearers: [target.id], round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? "con", dc: repete.dc } : null });

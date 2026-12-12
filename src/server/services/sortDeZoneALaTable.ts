@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 
@@ -189,7 +190,7 @@ export async function jouerSortDeZoneALaTable(
   });
   for (const c of pjs) {
     if (protegees.has(c.id)) continue;
-    const parEtats = avecLImposee(sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })) }), p.ability), p.issuesImposees?.get(c.id));
+    const parEtats = avecLImposee(sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) }), p.ability), p.issuesImposees?.get(c.id));
     const intensifie = intensifiee === `participant:${c.id}`;
     const issue = intensifie ? avecDesavantage(parEtats) : parEtats;
     if (issue === "fail") {
@@ -244,7 +245,7 @@ export async function lireSauvegarde(
     faits.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
   }
   if (lu.hint) faits.push(lu.hint);
-  const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) });
+  const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const parEtats = sauvegardeSelonEtats(profil, p.ability) ?? (sauvegardesAvecAvantage(etats).includes(p.ability) ? "advantage" : null);
   return { bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage), faits, ...(lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) };
 }

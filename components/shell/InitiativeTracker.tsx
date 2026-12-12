@@ -57,6 +57,7 @@ export default function InitiativeTracker({
   pcOptions,
   monsters,
   conditions,
+  etatsASource,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -65,6 +66,8 @@ export default function InitiativeTracker({
   pcOptions: { id: string; name: string }[];
   monsters: MonstreInitiative[];
   conditions: string[];
+  /** V4-124 : les états qui demandent leur source (« par qui ? »), d'après leur fiche. */
+  etatsASource?: readonly string[];
 }) {
   const t = useTranslations("initiative");
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
@@ -619,6 +622,7 @@ export default function InitiativeTracker({
                   actionCommune={actionsCommunes[p.id]}
                   onActionCommune={(action, allie) => void agir(p, action, allie)}
                   etatsDisponibles={conditions}
+                  etatsASource={etatsASource}
                   details={details[p.id]}
                   onBasculer={() => basculer(p)}
                   onModifier={(correctif, note) => modifier(p, correctif, note)}

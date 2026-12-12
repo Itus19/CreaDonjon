@@ -327,6 +327,10 @@ export const TRADE_VERBS_FR: TradeVerb[] = [
   { direction: "give", terms: ["donne", "donner", "donnes", "offre", "offrir", "offres"] },
   // V3.2-11 : régler l'ardoise. Ces verbes ne visent QUE l'ardoise ; « payer » (achat) la vise aussi.
   { direction: "settle", terms: ["regle", "regler", "regles", "solde", "solder", "rembourse", "rembourser"] },
+  // V4-97 : les personnes à gages et les sorts payants.
+  { direction: "hire", terms: ["engage", "engager", "engages", "embauche", "embaucher", "embauches", "recrute", "recruter", "loue les services", "louer les services", "a mon service", "a gages"] },
+  { direction: "dismiss", terms: ["congedie", "congedier", "congedies", "renvoie", "renvoyer", "licencie", "licencier"] },
+  { direction: "spell_service", terms: ["contre paiement", "moyennant", "faire lancer", "fais lancer"] },
 ];
 
 /** V3.2-11 — ce qu'on écrit pour désigner l'ardoise d'un lieu. */

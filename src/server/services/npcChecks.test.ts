@@ -24,6 +24,13 @@ const statblock = {
   legendary_actions: [],
 };
 
+// V4-124 : `variante` simule une table dont la fiche d'un état change son effet.
+let variante: Record<string, unknown> | null = null;
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  const lire = async () => ({ ...SRD_CONDITION_EFFECTS, ...(variante ?? {}) });
+  return { definitionsDEtatsDeLaCampagne: lire, definitionsDEtatsDuRuleset: lire };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async () => (fiche ? [{ entity_id: "mabelle", data: fiche }] : []) }));
@@ -53,6 +60,7 @@ const supabase = {} as SupabaseClient<Database>;
 const tonneau = { worldId: "w", sessionId: "s", npcId: "mabelle", action: "soulever" as const, tier: "moyen" as const, callerId: "u" };
 
 beforeEach(() => {
+  variante = null;
   admin = true;
   fiche = statblock;
   journal.length = 0;
@@ -119,6 +127,25 @@ describe("jouerJetDePnj — V4-105, les états du PNJ", () => {
     de = 20;
     expect(await jouerJetDePnj(supabase, { ...tonneau, action: "echapper", campaignId: "c" })).toContain("échec");
     expect(await jouerJetDePnj(supabase, { ...tonneau, action: "echapper" })).toContain("réussite");
+  });
+});
+
+describe("V4-124 — en solo, l'état suit sa fiche dans le ruleset de la partie", () => {
+  it("une variante où Empoisonné ne gêne que la Constitution : Mabelle soulève sans désavantage", async () => {
+    const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+    variante = { poisoned: { ...SRD_CONDITION_EFFECTS.poisoned!, modifiers: [{ target: "check.con", op: "disadvantage" }] } };
+    etatsDuPnj = ["poisoned"];
+    des = [18, 5];
+    expect(await jouerJetDePnj(supabase, { ...tonneau, campaignId: "c" })).toContain("réussite");
+  });
+
+  it("un état maison écrit sur sa fiche (Maudit : sauvegardes de Dextérité ratées) se joue sans code", async () => {
+    variante = {
+      maudit: { id: "maudit", label: { fr: "Maudit" }, conditions: [], modifiers: [], rolls: { saves: [{ abilities: ["dex"], outcome: "fail" }] }, duration: { unit: "permanent" }, concentration: false, ends_on: [], token: null },
+    };
+    etatsDuPnj = ["Maudit"];
+    de = 20;
+    expect(await jouerJetDePnj(supabase, { ...tonneau, action: "echapper", campaignId: "c" })).toContain("échec");
   });
 });
 

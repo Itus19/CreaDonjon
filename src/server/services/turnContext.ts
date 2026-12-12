@@ -33,6 +33,8 @@ import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
 import type { SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
+import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
+import { phrasesDesGages } from "@/src/core/rules/gages";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
@@ -998,7 +1000,15 @@ export async function buildSoloTurnContext(
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
-  const joueurSurvie = player && survie && scene ? { ...player, state: [player.state, phraseSurvie(jaugesDeSurvie(survie, scene.time.hour))].filter(Boolean).join(" ; ") } : player;
+  // V4-97 : le train de vie vécu (il se voit à la mise) et les personnes à gages présentes, dits comme un état du personnage.
+  const vie = scene?.trainDeVie?.[params.playerEntityId];
+  const presentsDuTour = new Set((scene?.present ?? []).map((p) => p.entityId));
+  const etatsEnPlus = [
+    survie && scene ? phraseSurvie(jaugesDeSurvie(survie, scene.time.hour)) : null,
+    vie ? phraseTrainDeVie(vie) : null,
+    ...phrasesDesGages(scene?.gages?.[params.playerEntityId] ?? [], presentsDuTour),
+  ].filter((x): x is string => x !== null);
+  const joueurSurvie = player && etatsEnPlus.length > 0 ? { ...player, state: [player.state, ...etatsEnPlus].filter(Boolean).join(" ; ") } : player;
   // V3.2-170 : ce que la rue montre de lui dans cette ville, et si elle peut lui donner un surnom. Best-effort : sans elle, le tour continue.
   const rueDit =
     joueurSurvie && scene

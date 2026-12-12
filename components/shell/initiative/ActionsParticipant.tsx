@@ -1,7 +1,9 @@
 "use client";
 
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { posterActionFiche } from "@/lib/ui/ficheDesApi";
+import type { VueFormeSauvage } from "@/src/server/services/formesSauvagesALaTable";
 import { useTranslations } from "next-intl";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
@@ -252,6 +254,40 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
     return fiche.success ? lancablesDeMonstre(fiche.data.actions, contexte.acteur.resources_used) : [];
   }, [blocs, contexte.acteur.resources_used]);
 
+  // V4-167 (esquisse 2A) : un druide sous Forme sauvage — lu une fois au dépliage, seulement pour une fiche qui a des niveaux de Druide.
+  const druide = classes.some((c) => c.class.kind === "rule" && c.class.key === "druid");
+  const entityId = contexte.acteur.entity_id;
+  const [forme, setForme] = useState<VueFormeSauvage["enForme"]>(null);
+  const [relecture, setRelecture] = useState(0);
+  // Relu quand le compte du tour change (une transformation se paie dessus), jamais à chaque rafraîchissement de la liste.
+  const compteDuTour = JSON.stringify(contexte.acteur.turn_usage ?? null);
+  useEffect(() => {
+    if (!druide || !entityId) return;
+    let annule = false;
+    posterActionFiche<VueFormeSauvage>(entityId, "wild-shape", { geste: "lire", campaignId: contexte.campaignId }, t("erreurActions"))
+      .then((v) => {
+        if (!annule) setForme(v.enForme);
+      })
+      // Sans droit sur la fiche (la fiche d'une autre personne), pas de bandeau : les armes restent.
+      .catch((e: unknown) => {
+        console.warn("Forme sauvage non lue (pas de droit sur la fiche ?)", e);
+        if (!annule) setForme(null);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [druide, entityId, contexte.campaignId, compteDuTour, relecture, t]);
+  async function redevenir() {
+    if (!entityId) return;
+    try {
+      await posterActionFiche(entityId, "wild-shape", { geste: "redevenir", campaignId: contexte.campaignId }, t("erreurActions"));
+    } catch (e) {
+      console.error("Retour à sa forme impossible", e);
+    }
+    setRelecture((n) => n + 1);
+    contexte.apresJet();
+  }
+
   const objets = useMemo(
     () =>
       inventaire.success
@@ -290,8 +326,10 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
     return puce?.found ? puce.name : ref.kind === "rule" ? ref.key : ref.id;
   };
 
-  const armes = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
-  if (armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  const armesDuSac = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
+  // V4-167 (esquisse 2A) : sous Forme sauvage, les attaques de la bête remplacent les armes.
+  const armes = forme ? [] : armesDuSac;
+  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
@@ -305,6 +343,28 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      {forme && (
+        <li className="flex flex-wrap items-center gap-2 rounded-xl border border-success/60 bg-success/10 px-2.5 py-1.5 text-sm text-ink">
+          <span className="flex-1">{t("sousForme", { nom: forme.name.toLowerCase() })}</span>
+          <button type="button" onClick={() => void redevenir()} className={BOUTON_JET}>
+            {t("redevenir")}
+          </button>
+        </li>
+      )}
+      {forme && forme.armes.length > 0 && <TitreGroupe>{t("attaquesDeLaBete")}</TitreGroupe>}
+      {forme?.armes.map((a) => {
+        const action = { kind: "weapon" as const, itemId: a.id };
+        return (
+          <Rangee key={a.id} nom={a.label}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true })} className={BOUTON_JET}>
+              {t("touche")} ▸
+            </button>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
+              {t("degats")} ▸
+            </button>
+          </Rangee>
+        );
+      })}
       {groupes && armes.length > 0 && <TitreGroupe>{t("groupeArmes")}</TitreGroupe>}
       {armes.map((o) => {
         const nom = nomDe(o.ref);

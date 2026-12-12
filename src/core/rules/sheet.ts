@@ -205,6 +205,17 @@ export interface ResolvedFeature {
   auras?: Aura[];
   /** V3.1-168 : les retouches que cette règle apporte à d'autres (Aura étendue). */
   patches?: Patch[];
+  /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
+  option?: string;
+}
+
+/**
+ * V4-167 — les clés qu'une condition `has_feature` reconnaît : celle de chaque
+ * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
+ * avec Attaques primitives » : `choice:druid-elemental-fury.fury=primal-strike`).
+ */
+export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option">[]): string[] {
+  return features.flatMap((f) => (f.option ? [f.key, `${f.key}=${f.option}`] : [f.key]));
 }
 
 /** Un sort accordé par une aptitude, sur la fiche calculée (V3.1-116). DD et attaque se calculent avec SA caractéristique, pas celle de la classe. */
@@ -690,13 +701,20 @@ function scaleByLevel(m: Modifier, totalLevel: number): Modifier {
 type Refs = Record<string, number>;
 
 /** V3.1-155 (ADR 0074) : `…{choice:<clé>}` prend la réponse du personnage ; sans réponse, la cible ne vise rien. */
-function resolveChoiceTarget(target: string, choices: CharacterBuild["choices"]): string | null {
-  const m = /\{choice:([^}]+)\}/.exec(target);
+export function resolveChoiceTarget(target: string, choices: CharacterBuild["choices"]): string | null {
+  const m = /\{choice:([^}|]+)(?:\|([^}]+))?\}/.exec(target);
   if (!m) return target;
   // Une réponse est une clé, ou une liste de clés (même lecture que `asKeyList`, choices.ts) : la première compte.
-  const brut = choices?.[m[1]];
+  const brut = choices?.[m[1]!];
   const v = Array.isArray(brut) ? brut.find((x): x is string => typeof x === "string") : brut;
-  return typeof v === "string" && v !== "" ? target.replace(m[0], v.toLowerCase()) : null;
+  if (typeof v !== "string" || v === "") return null;
+  // V4-167 (Protégé de dame Nature) : `{choice:<clé>|arid=fire,polar=cold}` traduit la réponse ; une réponse absente de la table ne donne rien.
+  if (m[2] !== undefined) {
+    const table = new Map(m[2].split(",").map((paire) => paire.split("=").map((x) => x.trim()) as [string, string]));
+    const traduit = table.get(v.toLowerCase());
+    return traduit ? target.replace(m[0], traduit) : null;
+  }
+  return target.replace(m[0], v.toLowerCase());
 }
 
 function evalSide(side: number | FormulaNode, refs: Refs): number {
@@ -766,7 +784,7 @@ export type RollQuery = (
       /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[];
       /** V4-130 : la caractéristique de l'attaque (`attack.weapon.str`, Témérité : l'avantage aux attaques basées sur la Force). */ ability?: Ability;
     }
-  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string }
+  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string; /** V4-167 : un sort mineur (`damage.spell.cantrip`, Incantation surpuissante). */ cantrip?: boolean }
 ) & {
   /** V4-106 (E7) : les faits du jet (allié au contact de la cible, états de la cible…) ; absents, aucun modificateur en situation ne joue. */
   faits?: FaitsDuJet;
@@ -795,7 +813,7 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
   const targets =
     q.roll === "attack"
       ? ["attack", `attack.${q.kind}`, ...(q.ability ? [`attack.${q.kind}.${q.ability}`] : [])]
-      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : [])];
+      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : []), ...(q.cantrip ? [`damage.${q.kind}.cantrip`] : [])];
   // V4-106 (E7) : un modificateur en situation entre au jet quand les faits du jet la remplissent.
   const enSituation = q.faits ? (sheet.situationalModifiers ?? []).filter((m) => m.if && conditionVaut(m.if, q.faits!)) : [];
   const matched = [...sheet.rollModifiers, ...enSituation]
@@ -842,6 +860,8 @@ export function characterSheet(
   activeEffects: ActiveEffect[],
   /** Poids total porte (§ encombrement) — 0 par defaut, aucun appelant existant n'est affecte. */
   carriedWeight = 0,
+  /** V4-97 : la Force cumulée des porteurs à gages, qui prennent leur part de la charge. */
+  forceDesPorteurs = 0,
 ): DerivedSheet {
   const totalLevel = build.classes.reduce((sum, c) => sum + c.level, 0);
   const proficiencyBonus = proficiencyBonusForLevel(totalLevel);
@@ -932,7 +952,7 @@ export function characterSheet(
   // plutot que d'etre precalcule avec le reste — n'affecte jamais ability.*,
   // ac, ni hp.max, seulement savingThrows/skills/speed ci-dessous.
   const encumbrance: EncumbranceResult = ruleset.characterRules
-    ? computeEncumbrance(abilities.str.score, carriedWeight, ruleset.characterRules.encumbrance)
+    ? computeEncumbrance(abilities.str.score, carriedWeight, ruleset.characterRules.encumbrance, forceDesPorteurs)
     : { carried: carriedWeight, capacity: 0, tier: "none", speedPenalty: 0, disadvantageAbilities: [] };
   allModifiers.push(...encumbranceModifiers(encumbrance, "encumbrance", "Encombrement"));
 
@@ -1157,13 +1177,15 @@ export function characterSheet(
   ];
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
-      .filter((s) => s.atLevel <= (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel))
-      .map((s) => ({
+      .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
+      .filter(({ s, niveau }) => s.atLevel <= niveau)
+      .map(({ s, niveau }) => ({
         key: s.key,
         featureKey: f.key,
         label: f.label,
         alwaysPrepared: s.alwaysPrepared,
-        ...(s.freeCast ? { freeCast: s.freeCast } : {}),
+        // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
+        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? { freeCast: s.freeCast } : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
           : {}),

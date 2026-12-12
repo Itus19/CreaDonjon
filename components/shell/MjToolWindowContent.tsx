@@ -108,6 +108,7 @@ export default function MjToolWindowContent({ worldSlug, data }: { worldSlug: st
               pcOptions={data.pcOptions}
               monsters={data.monsters}
               conditions={data.conditions}
+              etatsASource={data.etatsASource}
             />
           ) : (
             <p className="text-sm italic text-ink-muted">{tInitiative("aucuneCampagne")}</p>

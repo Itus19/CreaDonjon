@@ -1912,6 +1912,7 @@
       "presentsAria": "People present",
       "sansFiche": "no sheet",
       "inconnu": "unknown",
+      "aGages": "hired",
       "zones": {
         "engaged": "engaged",
         "near": "near",
@@ -2372,6 +2373,9 @@
   },
   "initiative": {
     "groupeArmes": "Weapons",
+    "sousForme": "In {nom} form",
+    "redevenir": "Revert to normal form",
+    "attaquesDeLaBete": "Beast attacks",
     "groupeSorts": "Spells",
     "lancer": "Cast",
     "lancerSur": "Cast on {n, plural, one {# target} other {# targets}}",
@@ -2880,6 +2884,14 @@
       "apresSort": {"libelle": "Right after: {action} ({aptitude})", "passer": "Skip", "passe": "Skipped: nothing is used.", "utilisee": "Used.", "erreur": "The use could not be played."},
       "forme": "Form",
       "choisirForme": "Choose the form",
+      "formesConnues": "Known forms · {n} / {max} · CR {fp} or lower{vol, select, oui {} other {, no flying}}",
+      "ajouterForme": "+ Add a form",
+      "choisirBete": "Choose a beast",
+      "retirerForme": "Remove {nom}",
+      "retraitApresRepos": "A known form can be swapped after a long rest.",
+      "aucuneFormeConnue": "No known form yet: any allowed Beast can be taken when transforming.",
+      "aucuneBete": "No other allowed Beast in this world.",
+      "chargementFormes": "Reading forms…",
       "choixForme": "Form of {nom}",
       "autreForme": "Another CR 0 beast",
       "reaction": "Reaction: offered during the roll",
@@ -4589,7 +4601,11 @@
       "faimAide": "SRD rules: eat and drink every day, or exhaustion rises.",
       "routes": "Road events",
       "routesAide": "The world sets each road's danger; this setting multiplies it. Also applies to nights outdoors.",
-      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" }
+      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" },
+      "trainDeVie": "Lifestyle",
+      "trainDeVieAide": "A day's price is paid every seven nights; a night paid at the inn is deducted. People see it in how you dress.",
+      "trainDeVieAideOff": "Nothing is deducted: you only pay for what you buy.",
+      "trainDeVieNiveaux": {"off": "Off", "mendiant": "Wretched", "miserable": "Squalid", "pauvre": "Poor", "modeste": "Modest", "confortable": "Comfortable", "riche": "Wealthy", "aristocratique": "Aristocratic"}
     },
     "magie": {
       "titre": "Magic",

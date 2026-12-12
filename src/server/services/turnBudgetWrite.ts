@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
@@ -9,7 +10,7 @@ import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/cor
 import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targeting";
-import { interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS, type BriquesDEffet } from "@/src/core/rules/etats";
+import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
@@ -26,14 +27,15 @@ export function daterDuTour(once: TurnUsage["once"], cles: readonly string[], st
 /** Ce que les états d'une ligne interdisent (V4-105, D8) : le nom de l'état, en clair ; « un effet » pour un effet qui dure. */
 export type Interdit = { interdit?: string };
 
-export function etatsDeLaLigne(row: CombatParticipantRow, effets?: readonly BriquesDEffet[]) {
+/** V4-124 : `definitions`, les états du ruleset (leur fiche, `definitionsDEtats.ts`) ; le SRD sans elles. */
+export function etatsDeLaLigne(row: CombatParticipantRow, effets?: readonly BriquesDEffet[], definitions?: DefinitionsDEtats) {
   const cles = Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : [];
-  return profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })), ...(effets ? { effets } : {}) });
+  return profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })), ...(effets ? { effets } : {}), ...(definitions ? { definitions } : {}) });
 }
 
-/** Le nom d'une origine d'interdit, pour le journal. */
-export function nomDeLInterdit(origine: string): string {
-  return SRD_CONDITION_EFFECTS[origine]?.label.fr ?? (origine === "effect" ? "un effet" : origine);
+/** Le nom d'une origine d'interdit, pour le journal (V4-124 : d'après les définitions du profil qui l'a rendue). */
+export function nomDeLInterdit(origine: string, definitions?: DefinitionsDEtats): string {
+  return origine === "effect" ? "un effet" : nomDEtat(origine, definitions);
 }
 
 /**
@@ -73,7 +75,7 @@ export async function spendTurnBudgetFor(
     (initial, ctx) => {
       // V4-105 (D8) : un état interdit ce geste (Neutralisé : ni action, ni action Bonus). Rien n'est dépensé ; signalé, le MJ tranche.
       const interdit = interditParEtats(ctx.profil, params.light === "extra" ? "bonus" : params.kind, initial);
-      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
       let budget = initial;
       for (const g of params.grants ?? []) budget = grantTurnBudget(budget, g);
       if (params.light === "extra") return spendLightExtraAttack(budget);
@@ -98,7 +100,7 @@ export async function jouerActionCommunePour(
   const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
     enBonus = enActionBonus(initial, params.action, params.enBonusPermis);
     const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
-    if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
+    if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
     const joue = jouerActionCommune(initial, params.action, { ...params, compterGeste: false });
     return { budget: joue.budget, over: joue.over };
   });
@@ -119,7 +121,7 @@ export async function preparerPour(
     params,
     (initial, ctx) => {
       const interdit = interditParEtats(ctx.profil, "action", initial);
-      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit) };
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
       return spendTurnBudget(initial, "action", params.attacksPerAction);
     },
     undefined,
@@ -210,7 +212,7 @@ export async function spendMovementFor(
     if (interdit) {
       const spent = spendMovement(budget, params.metres, 0);
       moved = spent.moved;
-      return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit) };
+      return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
     }
     const spent = spendMovement(budget, params.metres, params.speedMetres);
     moved = spent.moved;
@@ -286,7 +288,8 @@ async function updateTurnBudgetFor(
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const ownStamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex);
   const budget = budgetForTurn(usage.budget, ownStamp);
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets), row, once: usage.once, ownStamp });
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp });
   if (!spent) return null;
   const stamp = turnStamp(combat.round, combat.turn_index);
   const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
@@ -335,8 +338,9 @@ export async function depenserGesteSolo(
   if (!lu) return null;
   const neuf = !suiteDuTour(lu.budget, lu.stamp);
   // V4-105 (D8) : un geste que ses états interdisent ne se paie pas ; l'appelant le dit au journal.
-  const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
-  if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) };
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets, definitions), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
+  if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit, definitions) };
   const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
   const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;

@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { DODGE_MARKER, enActionBonus, jouerActionCommune, lireActionCommune, nomAideDans, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -87,8 +88,9 @@ export async function jouerActionCommuneSolo(
 
   // V4-105 (D8) : un état qui interdit l'action (ou l'action bonus) : rien ne se paie, le journal le dit (`turnLoop`).
   const enBonusVise = enActionBonus(lu.budget, lue.action, params.enBonusPermis);
-  const interdit = interditParEtats(etatsDeLaLigne(pj), enBonusVise ? "bonus" : "action", lu.budget);
-  if (interdit) return { geste: { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit) }, fait: `${qui} ne peut pas prendre l'action ${NOM_FR[lue.action]}.`, aide: null };
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const interdit = interditParEtats(etatsDeLaLigne(pj, undefined, definitions), enBonusVise ? "bonus" : "action", lu.budget);
+  if (interdit) return { geste: { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit, definitions) }, fait: `${qui} ne peut pas prendre l'action ${NOM_FR[lue.action]}.`, aide: null };
   const r = jouerActionCommune(lu.budget, lue.action, params);
   const etats = Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : [];
   const esquive = lue.action === "dodge" && !etats.includes(DODGE_MARKER);

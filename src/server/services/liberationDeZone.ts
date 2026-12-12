@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
@@ -101,7 +102,7 @@ export async function seLibererDeLaZone(
       skills: Object.fromEntries((stat?.skills ?? []).map((s) => [s.name, s.bonus])),
     };
     const mod = skill ? modificateurJetPnj(fiche, { kind: "skill", key: skill, label: nomJet }) : Math.floor((fiche.abilities[liberation.ability] - 10) / 2);
-    const issue = testSelonEtats(etatsDeLaLigne(ligne), { ability: liberation.ability }).avantage;
+    const issue = testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage;
     const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue);
     reussi = jet.reussi;
     detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;

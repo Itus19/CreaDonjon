@@ -16,6 +16,13 @@ const VARIANTE_2014 = {
 };
 
 describe("computeEncumbrance", () => {
+  it("V4-97 : un porteur à gages (FOR 12) ajoute sa capacité et prend sa part avant les paliers", () => {
+    // Sans lui, 120 lb sur FOR 10 : lourdement encombré. Il en porte jusqu'à 180 : plus rien sur le dos.
+    expect(computeEncumbrance(10, 120, VARIANTE_2014).tier).toBe("heavily_encumbered");
+    expect(computeEncumbrance(10, 120, VARIANTE_2014, 12)).toEqual({ carried: 120, capacity: 330, tier: "none", speedPenalty: 0, disadvantageAbilities: [] });
+    expect(computeEncumbrance(10, 240, VARIANTE_2014, 12).tier).toBe("encumbered");
+  });
+
   it("sous le seuil : aucun encombrement", () => {
     const result = computeEncumbrance(14, 50, VARIANTE_2014);
     expect(result).toEqual({ carried: 50, capacity: 210, tier: "none", speedPenalty: 0, disadvantageAbilities: [] });

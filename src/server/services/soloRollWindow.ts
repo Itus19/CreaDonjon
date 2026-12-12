@@ -12,7 +12,7 @@ import type { TriggerZone } from "@/src/core/rules/triggers";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { armeDuPersonnage, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { reactionSelonLeType, targetProfileFor } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants } from "@/src/server/repos/combats";
@@ -83,12 +83,18 @@ function reactorKey(targetId: string | null): string | null {
  */
 function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natural: number): { weaponDice?: { count: number; faces: number; sum: number; min?: number } } {
   if (pending.kind !== "weapon_damage") return {};
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
   if (!weapon) return {};
   const des = weaponDiceForRoll(weapon.damageDice, pending.die_max, natural);
   return des ? { weaponDice: { ...des, ...(pending.die_min ? { min: pending.die_min } : {}) } } : {};
+}
+
+function proprietesDeLArme(ctx: CharacterActionContext, pending: PendingRequest): { weaponProperties?: string[] } {
+  if (pending.kind !== "weapon_attack" && pending.kind !== "weapon_damage") return {};
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  return "error" in tenue || !tenue.weapon ? {} : { weaponProperties: weaponRollProperties(tenue.weapon) };
 }
 
 /**
@@ -98,10 +104,10 @@ function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natu
  */
 export function soloCritRange(ctx: CharacterActionContext, pending: PendingRequest): number {
   if (pending.kind !== "weapon_attack") return 20;
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}), ...(item ? { item: `item:${item.id}` } : {}) }).critRange;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
+  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}), ...(weapon ? { item: `item:${pending.action_id}` } : {}) }).critRange;
 }
 
 /**
@@ -112,9 +118,9 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
  */
 export function attaqueAuCorpsACorps(ctx: CharacterActionContext | null | undefined, pending: PendingRequest): boolean {
   if (pending.kind !== "weapon_attack" || !ctx) return true;
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
   return !weapon?.isRanged;
 }
 
@@ -196,6 +202,8 @@ export async function soloRollWindow(
     acBonus: 0,
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
+    // V4-167 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
+    ...proprietesDeLArme(params.ctx, params.pending),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
     ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };

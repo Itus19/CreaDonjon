@@ -5,10 +5,13 @@ import { useTranslations } from "next-intl";
 import {
   VUE_DEPART,
   apercuZone,
+  CASE_M,
   arrondiPose,
+  caseLibre,
+  casesEntre,
+  casesRestantes,
   contourZone,
   deplacerVue,
-  distanceAffichee,
   echelleBarre,
   ecranVersMetres,
   etapesZone,
@@ -120,7 +123,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [cibleToucher, setCibleToucher] = useState<string | null>(null);
   const [survol, setSurvol] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [mouvement, setMouvement] = useState<{ nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
+  const [mouvement, setMouvement] = useState<{ id: string; nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
 
   // Les gestes lisent la vue et les jetons les plus récents sans se réabonner : copies tenues à jour après chaque rendu.
   const vueRef = useRef(vue);
@@ -136,6 +139,17 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     return { ...j, pos: glisse?.id === j.id ? glisse.pos : base };
   });
   const { poses, reserve } = repartir(affiches);
+
+  // Le mouvement lu vaut pour le tour d'une créature : il s'efface quand la main passe à une autre.
+  const actifId = affiches.find((j) => j.actif)?.id ?? null;
+  const [actifVu, setActifVu] = useState(actifId);
+  if (actifVu !== actifId) {
+    setActifVu(actifId);
+    setMouvement(null);
+  }
+
+  // Les cases prises par les autres jetons : un jeton glissé ou posé ne se superpose à aucun.
+  const casesPrises = (sauf: string): Point[] => affiches.flatMap((j) => (j.pos && j.id !== sauf ? [j.pos] : []));
 
   // ---- le cadre : mesuré, jamais supposé ----
 
@@ -194,12 +208,18 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     setSurcharges((s) => ({ ...s, [id]: { base: jeton.pos, pos: position } }));
     try {
       const mv = resumeMouvement(await onDeplacer(id, position));
-      setMouvement(mv ? { nom: jeton.label, ...mv } : null);
+      setMouvement(mv ? { id, nom: jeton.label, ...mv } : null);
     } catch (e) {
       // Refus ou réseau : le jeton revient où il était, et la raison s'affiche telle que la route l'a donnée.
       setSurcharges((s) => Object.fromEntries(Object.entries(s).filter(([cle]) => cle !== id)));
       setErreur(e instanceof Error ? e.message : t("erreurDeplacement"));
     }
+  }
+
+  // « Tout ranger » : chaque jeton retourne à « À poser », l'un après l'autre (une requête par jeton, comme un retrait à la main).
+  async function toutRanger() {
+    for (const j of poses) if (deplacables(j.id)) await poser(j.id, null);
+    setChoisi(null);
   }
 
   function toucherJeton(id: string) {
@@ -263,7 +283,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       const bouge = g.bouge || Math.hypot(p.x - g.depart.x, p.y - g.depart.y) > SEUIL_GLISSE;
       if (bouge) {
         const sous = ecranVersMetres(p, vueRef.current, cadreRef.current);
-        setGlisse({ id: g.id, pos: { x: sous.x + g.decalage.x, y: sous.y + g.decalage.y } });
+        setGlisse({ id: g.id, pos: caseLibre({ x: sous.x + g.decalage.x, y: sous.y + g.decalage.y }, casesPrises(g.id)) });
         geste.current = { ...g, bouge: true };
       }
     } else if (g.type === "pan" && g.pointeur === e.pointerId) {
@@ -312,7 +332,17 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const jetonChoisi = choisi ? affiches.find((j) => j.id === choisi) : undefined;
   const autreId = survol ?? cibleToucher;
   const autre = autreId && autreId !== choisi ? affiches.find((j) => j.id === autreId) : undefined;
-  const mesure = jetonChoisi?.pos && autre?.pos ? { de: jetonChoisi, vers: autre, metres: distanceAffichee(jetonChoisi.pos, autre.pos) } : null;
+  const mesure = jetonChoisi?.pos && autre?.pos ? { de: jetonChoisi, vers: autre, ...casesEntre(jetonChoisi.pos, autre.pos) } : null;
+
+  // V4-155 : pendant qu'on glisse le jeton dont c'est le tour, les cases qu'il lui reste (le mouvement vient de la dernière réponse du serveur).
+  const jetonGlisse = glisse ? affiches.find((j) => j.id === glisse.id) : undefined;
+  const depart = glisse ? jetons.find((j) => j.id === glisse.id)?.pos ?? null : null;
+  const restant =
+    glisse && jetonGlisse?.actif && depart && mouvement?.id === glisse.id
+      ? casesRestantes(mouvement.vitesse, mouvement.deplace, casesEntre(depart, glisse.pos).cases)
+      : null;
+  const grille = metresVersEcran({ x: 0, y: 0 }, vue, cadre);
+  const casePx = CASE_M * k;
 
   const apercu = zone ? apercuZone({ zone: zone.zone, jetons: affiches, point: zone.point, aim: zone.aim }) : null;
   const dedans = new Set(apercu?.etat === "ok" ? apercu.ids : []);
@@ -362,6 +392,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         >
           {t("recentrer")}
         </button>
+        {retirable && onDeplacer && !zone && poses.some((j) => deplacables(j.id)) && (
+          <button type="button" className={BOUTON_PETIT} onClick={() => void toutRanger()}>
+            {t("toutRanger")}
+          </button>
+        )}
         {peutRetirer && jetonChoisi && (
           <button type="button" className={`${BOUTON_PETIT} border-danger text-danger`} onClick={() => void poser(jetonChoisi.id, null)}>
             {t("retirerDuPlan", { nom: jetonChoisi.label })}
@@ -379,6 +414,16 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       >
         {voile && <div className={`pointer-events-none absolute inset-0 ${voile}`} data-testid="plan-voile" aria-hidden="true" />}
         <svg width={cadre.largeur} height={cadre.hauteur} className="absolute inset-0" role="img" aria-label={t("planTitre")}>
+          {casePx >= 8 && (
+            <>
+              <defs>
+                <pattern id="plan-grille" x={grille.x} y={grille.y} width={casePx} height={casePx} patternUnits="userSpaceOnUse">
+                  <path d={`M ${casePx} 0 L 0 0 L 0 ${casePx}`} className="fill-none stroke-edge" strokeWidth={1} />
+                </pattern>
+              </defs>
+              <rect width={cadre.largeur} height={cadre.hauteur} fill="url(#plan-grille)" pointerEvents="none" data-testid="plan-grille" />
+            </>
+          )}
           {dessous.map(peindre)}
           {contour?.type === "cercle" && (
             <circle cx={ecran(contour.centre).x} cy={ecran(contour.centre).y} r={contour.rayon * k} className="fill-accent/15 stroke-accent" strokeWidth={2} />
@@ -447,6 +492,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 <text textAnchor="middle" dominantBaseline="central" className={`${c.texte} pointer-events-none text-xs font-semibold`}>
                   {initiales(j.label)}
                 </text>
+                {enGlisse && restant !== null && (
+                  <text y={-RAYON_JETON - 10} textAnchor="middle" className={`pointer-events-none text-xs font-semibold ${restant < 0 ? "fill-danger" : "fill-ink"}`} data-testid="plan-restant">
+                    {restant < 0 ? t("casesAuDela", { n: -restant }) : t("casesRestantes", { n: restant })}
+                  </text>
+                )}
                 <text y={RAYON_JETON + 13} textAnchor="middle" className="pointer-events-none fill-ink text-xs">
                   {j.label}
                 </text>
@@ -466,7 +516,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               strokeWidth={4}
               stroke="var(--color-panel-sunken, transparent)"
             >
-              {t("metres", { n: mesure.metres })}
+              {t("casesEtMetres", { cases: mesure.cases, n: mesure.metres })}
             </text>
           )}
         </svg>
@@ -486,7 +536,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       <div className="flex flex-col gap-1 text-xs" aria-live="polite">
         {mesure ? (
           <p className="text-ink" data-testid="plan-distance">
-            {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, n: mesure.metres })}
+            {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, cases: mesure.cases, n: mesure.metres })}
           </p>
         ) : (
           <p className="text-ink-muted">{t("aide")}</p>
@@ -520,7 +570,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                   key={j.id}
                   type="button"
                   className={BOUTON_PETIT}
-                  onClick={() => void poser(j.id, arrondiPose(vue.centre))}
+                  onClick={() => void poser(j.id, caseLibre(vue.centre, casesPrises(j.id)))}
                   aria-label={t("poserAuCentre", { nom: j.label })}
                 >
                   {j.label}

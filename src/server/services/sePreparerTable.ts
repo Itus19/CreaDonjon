@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -129,7 +130,7 @@ export async function declencherALaTable(
   const sonTour = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === tient.id)));
   const pret = pretOuvert(usage.once, sonTour);
   const conditions = Array.isArray(tient.conditions) ? tient.conditions.filter((c): c is string => typeof c === "string") : [];
-  if (!pret || !reactionLibreCeRound(usage, combat.round) || (tient.hp_current ?? 1) <= 0 || empecheDAgir(conditions) !== null) return { ok: false, reason: "plus_en_attente" };
+  if (!pret || !reactionLibreCeRound(usage, combat.round) || (tient.hp_current ?? 1) <= 0 || empecheDAgir(conditions, [], await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) !== null) return { ok: false, reason: "plus_en_attente" };
 
   const faits: string[] = [];
   let degats = 0;

@@ -48,7 +48,7 @@ export type CoverageFacts =
   | { category: "feature" | "spell" | "magic_item" | "weapon" | "armor" | "class"; blockTypes: readonly string[]; gaps: readonly RawGap[] }
   | { category: "species" | "subclass"; parts: readonly CoverageResult[] }
   | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean; /** V4-60 : le moteur la joue (briques, texte lu, incantation). */ played?: boolean }[]; traits: readonly { name: string }[] }
-  | { category: "condition"; key: string }
+  | { category: "condition"; key: string; /** V4-124 : la fiche porte ses briques (`condition_effects.effect`) : un état maison est alors joué. */ briques?: boolean }
   | { category: "out_of_scope" };
 
 /**
@@ -115,6 +115,10 @@ export function playedByEngineCode(key: string): boolean {
  * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
  *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
  *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
+ * - **Incantation du druide** et **Incantation animale**, V4-167 : la Sagesse,
+ *   les sorts préparés comme toute classe lanceuse ; sous Forme sauvage, un sort
+ *   ne part qu'avec Incantation animale et sans composante coûteuse
+ *   (`sortPermisSousForme`, `druide.ts`), au solo et à la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -136,6 +140,8 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "warlock-pact-magic",
   "warlock-eldritch-master",
   "paladin-spellcasting",
+  "druid-spellcasting",
+  "druid-beast-spells",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
@@ -166,7 +172,7 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
     case "condition": {
       if (ENGINE_CONDITIONS.includes(f.key)) return { state: "playable", gaps: [] };
       // V4-105 : un état écrit en briques est joué ; ce qui en reste à jouer est une lacune.
-      if (!SRD_CONDITION_EFFECTS[f.key]) return { state: "unevaluated", gaps: [] };
+      if (!SRD_CONDITION_EFFECTS[f.key]) return { state: f.briques ? "playable" : "unevaluated", gaps: [] };
       const gaps = (ECARTS_DES_ETATS[f.key] ?? []).map((text) => ({ brick: "other" as const, text }));
       return { state: gaps.length > 0 ? "partial" : "playable", gaps };
     }

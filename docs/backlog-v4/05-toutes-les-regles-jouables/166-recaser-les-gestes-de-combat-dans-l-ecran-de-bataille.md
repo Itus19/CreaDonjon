@@ -1,0 +1,66 @@
+# ☐ V4-166 — Recaser chaque geste de combat déjà codé dans l'écran de bataille · `M` · sans modèle IA · Modèle conseillé : Opus (relevé : Haiku ; lignes directrices : Fable)
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Demandé par l'auteur le 12 décembre 2026. Les tickets « toutes les règles jouables » ont ajouté, un par un, des fenêtres, bandeaux, pastilles et rangées à l'outil Initiative et à l'écran des joueuses (réactions, sauvegardes, concentration, zones, déplacement forcé, Se tenir prêt…). Le nouvel écran de bataille (V4-157, V4-158, V4-162, V4-163) change leur place. Aucun de ces gestes ne doit se perdre, ni rester à l'ancien endroit, ni s'afficher en double.
+
+**Maquette validée** : `/mnt/project-files/poser-les-jetons/maquette-ecran-de-bataille.html`.
+
+**À faire, en deux temps.**
+
+1. **Avant de coder V4-158** : compléter le relevé ci-dessous d'après le code (un geste par ligne : le composant, qui le voit, où il va). Tout geste sans place évidente se montre à l'auteur en esquisse.
+2. **Après V4-158 et V4-163** : rejouer chaque ligne à l'écran (comptes de test, `docs/TESTS.md`), côté MJ et côté joueuse, et cocher. Un écart devient un correctif dans ce ticket, ou un ticket nommé.
+
+**Règle de placement** (décidée avec l'auteur) :
+- Ce qu'on **demande** à quelqu'un (réaction, sauvegarde, concentration, choix d'une cible, placement) arrive en **fenêtre** : feuille du bas chez la joueuse, bandeau doré + fenêtre chez le MJ, et ligne dans l'onglet « En attente ». La première réponse ferme l'autre (V4-162).
+- Ce qu'on **peut faire** à son tour est un **bouton du volet** (onglet Actions, Sac ou Magie), avec son « i » (V4-164).
+- Ce qui **dure** (zone, aura, état, concentration, marque) se lit sur le **plan** et dans l'onglet « Zones et effets » ; un état est une pastille de la capsule des états.
+- Ce qui **s'est passé** va au **journal** (MJ) et à l'historique (joueuses, vue filtrée).
+
+**Relevé** (premier temps fait le 12 décembre 2026 d'après le code de `master` 018f266 ; « les deux » = importé chez le MJ et chez la joueuse) :
+
+| Geste | Composant(s) aujourd'hui | Qui le voit | Forme aujourd'hui | Dans l'écran de bataille | Rejoué MJ / joueuse |
+|---|---|---|---|---|---|
+| Jet d'initiative, invitation | `InvitationInitiative` (via `CombatJoueur`), gestes de `BandeauCombat` | joueuse ; MJ | bouton dans l'écran joueuse ; bandeau MJ | Fenêtre chez la joueuse ; ligne « En attente » + saisie par le MJ (V4-159) | ☐ / ☐ |
+| Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☐ / ☐ |
+| Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☐ / ☐ |
+| Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
+| Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☐ / ☐ |
+| Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☐ / — |
+| Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-168 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
+| Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☐ / ☐ |
+| À terre à 0 PV, jets contre la mort | `BlocMourant` (fiche de la joueuse via `RangeeChiffree`, `OutilTable` côté MJ), route `actions/death-save` | les deux | bloc dans la fiche | Bloc en tête du volet à son tour (le PJ lance lui-même, ce n'est pas une demande) ; dé de la table (V4-159) ; état « À terre » en pastille | ☐ / ☐ |
+| Se tenir prêt | `SeTenirPret` (`CombatJoueur`, `LigneParticipant`) | les deux | bouton à menu | Bouton d'action de base du volet | ☐ / ☐ |
+| Rappel du déclencheur préparé | `RappelPret` (`InitiativeTracker`) | MJ seulement | rangée sous la ligne | Fenêtre des deux côtés (c'est une demande) + « En attente » | ☐ / ☐ |
+| Actions communes (Esquiver, Foncer, Se désengager, Aider, Se cacher) | `CombatJoueur` (routes `common-action`, `hide`), menu « Action… » de `LigneParticipant` | les deux | rangée de boutons ; menu MJ | Actions de base expliquées du volet (V4-157) | ☐ / ☐ |
+| Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☐ / ☐ |
+| Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☐ / — |
+| Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☐ / — |
+| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☐ / ☐ |
+| Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☐ / ☐ |
+| Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☐ / ☐ |
+| Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☐ / ☐ |
+| Déplacer son jeton | `PlanCombat` (route `position`) | les deux | plan | Plan central ; la joueuse ne bouge que le sien | ☐ / ☐ |
+| Créature convoquée ou pilotée | `CreaturePilotee` (`CombatJoueur`, route `participants/[id]/creature`) | joueuse | bouton et rangées | Une ligne de l'ordre du tour ; son volet à la sélection | ☐ / ☐ |
+| États posés à la main, « par qui ? » | `LigneParticipant` | MJ | menu de la ligne | Capsule des états du volet (« + », ×) | ☐ / ☐ |
+| PV, PV temporaires, retrait d'un participant | `LigneParticipant` (PATCH et DELETE `participants/[id]`) | MJ | champs de la ligne | Flèches ▲▼ et « ··· » du volet (V4-160) | ☐ / — |
+| Caractéristiques d'un participant | `ActionsParticipant` (route `characteristics`) | MJ | rangée dépliée | Volet de la créature | ☐ / — |
+| Ajouter un participant | `FormulaireAjout` | MJ | formulaire | « + Créature » de la barre du haut | ☐ / — |
+| Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☐ / — |
+| Liste des combats | `ListeCombats` | MJ | liste | Inchangée, avant d'entrer dans un combat | ☐ / — |
+| Anneau de PV, origine du combattant | `AnneauPv`, `IconeGenre` | MJ | pastille | Ordre du tour (les deux, sans PV chiffrés des adversaires chez la joueuse) | ☐ / ☐ |
+| Pastilles de classe (Rage, Métamagie, Frappe malicieuse…) | `usePastillesDuBarbare`, `usePastillesDeLEnsorceleur`, `OutilDes` | les deux | pastilles de l'outil de dés | Inchangées dans l'outil de dés ; ressources dans l'`Egaliseur` | ☐ / ☐ |
+| Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☐ / ☐ |
+| Relance d'Inspiration héroïque | `OutilDes` (route `actions/heroic-reroll`) | les deux | bouton de l'outil de dés | Inchangée dans l'outil de dés | ☐ / ☐ |
+
+Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce premier temps. Un seul écart de fond, le jet de concentration d'un PJ à la table, nommé en ticket (V4-168).
+
+**Critères d'acceptation**
+- [ ] Le relevé couvre chaque composant de `components/shell/combat`, `initiative`, `reaction`, `sauvegarde` et les poses de `components/blocks`.
+- [ ] Chaque ligne est rejouée côté MJ et côté joueuse dans le nouvel écran ; aucune fenêtre n'apparaît en double, aucune ne manque.
+- [ ] Une demande faite à un PJ se répond des deux côtés ; un monstre ne demande rien à personne.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-158, V4-162, V4-163 (le relevé se fait avant, le contrôle après).
+
+**Ce qui a été fait** (à remplir à la clôture).

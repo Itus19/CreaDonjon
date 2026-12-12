@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -65,7 +66,7 @@ export async function targetSaveBonus(
 ): Promise<{ bonus: number; hint: string | null; dice: BonusDie[]; situation: SituationDeSauvegarde; /** V4-115 (F3) : ses Résistances légendaires restantes (un monstre qui a le trait). */ legendaire?: number }> {
   const ability = params.ability.toLowerCase();
   const etats = Array.isArray(params.target.conditions) ? params.target.conditions.filter((c): c is string => typeof c === "string") : [];
-  const faits = params.source ? faitsDeSauvegarde(params.source, etats) : null;
+  const faits = params.source ? faitsDeSauvegarde(params.source, etats, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) : null;
   if (params.target.entity_id && params.isPc) {
     const brute = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
     // V3.1-169 (ADR 0077) : les auras reçues sur le plan (Aura de protection) comptent pour la sauvegarde.

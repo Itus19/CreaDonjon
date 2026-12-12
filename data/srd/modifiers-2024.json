@@ -1287,5 +1287,20 @@
         }
       }
     ]
+  },
+  "land-natures-ward": {
+    "_regle": "Protégé de dame Nature (Cercle de la Terre 10, V4-167) : immunité à l'état Empoisonné ; Résistance selon le terrain choisi (aride feu, polaire froid, tempéré foudre, tropical poison).",
+    "modifiers": [
+      {
+        "target": "immune_condition.poisoned",
+        "op": "set",
+        "value": 1
+      },
+      {
+        "target": "resist.{choice:land-circle-of-the-land-spells.land|arid=fire,polar=cold,temperate=lightning,tropical=poison}",
+        "op": "add",
+        "value": 1
+      }
+    ]
   }
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
@@ -87,7 +88,7 @@ async function jouerLesCoups(
     if (du.coup.save) {
       const ability = du.coup.save.ability;
       const lu = await targetSaveBonus(supabase, { target: ligne, isPc: estPj, ability, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", source: { sort: true, etats: du.coup.conditions ?? [] } });
-      const issue = issueAvecSituation(sauvegardeSelonEtats(etatsDeLaLigne(ligne), ability as Ability), lu.situation.avantage);
+      const issue = issueAvecSituation(sauvegardeSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId)), ability as Ability), lu.situation.avantage);
       const d1 = serverRng.nextInt(20) + 1;
       const d2 = issue === "advantage" || issue === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
       const de = issue === "advantage" ? Math.max(d1, d2) : issue === "disadvantage" ? Math.min(d1, d2) : d1;

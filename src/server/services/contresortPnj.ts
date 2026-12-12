@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { distance } from "@/src/core/rules/geometry";
@@ -86,6 +87,7 @@ export async function contreursPossibles(
   }
   const zones = new Map((scene?.present ?? []).map((x) => [x.entityId, x.zone]));
   const contreurs: ContreurPossible[] = [];
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
   for (const e of ennemis) {
     const incantation = fiches.get(e.id);
     const sort = incantation?.sorts.find((s) => s.key === CONTRESORT);
@@ -97,7 +99,7 @@ export async function contreursPossibles(
       ? distance({ x: Number(e.pos_x), y: Number(e.pos_y) }, { x: Number(lanceur.pos_x), y: Number(lanceur.pos_y) })
       : distanceDeZone((zones.get(e.entity_id ?? "") as "engaged" | "near" | "far" | undefined) ?? null);
     const contre = pnjContreLeSort({
-      peutAgir: peutReagir(e, scene),
+      peutAgir: peutReagir(e, scene, definitions),
       reactionLibre: reactionLibreCeRound(usageDe(e), combat.round),
       usagesRestants: sort.usages === null ? null : sort.usages - deja,
       niveauDuSort: p.niveauDuSort,

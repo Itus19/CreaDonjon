@@ -128,6 +128,7 @@ vi.mock("@/src/server/services/survival", () => ({
   repasDuTour: vi.fn(),
   repasEcrit: () => null,
   survieActive: vi.fn(async () => false),
+  reglagesDeVie: vi.fn(async () => ({ survie: false, trainDeVie: null })),
 }));
 vi.mock("@/src/server/services/pickpocket", () => ({ volsDuTour: vi.fn(async (_s: unknown, p: { scene: SceneState }) => ({ scene: p.scene, faits: [] })) }));
 vi.mock("@/src/server/services/scenePlan", () => ({

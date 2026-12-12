@@ -8,6 +8,11 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 let effets: { id: string; source_key: string | null; payload: unknown }[] = [];
 const poses: { bearer: unknown; sourceKey: string; payload: unknown }[] = [];
 const retires: string[] = [];
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/activeEffects", () => ({
   listFeatureEffectsForBearers: async () => effets,

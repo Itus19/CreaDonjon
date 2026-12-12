@@ -237,9 +237,9 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
   }
 
   /** Une réponse sans effet (caractéristique, type de dégâts, langue) ne produit pas d'aptitude vide. */
-  function pushFeature(key: string, label: string, scope: Scope, modifiers: Modifier[], spells: FeatureSpell[], always = false) {
+  function pushFeature(key: string, label: string, scope: Scope, modifiers: Modifier[], spells: FeatureSpell[], always = false, option?: string) {
     if (!always && modifiers.length === 0 && spells.length === 0) return;
-    result.features.push({ key, label, source: scope.source.key, modifiers, ...(spells.length > 0 ? { spells } : {}) });
+    result.features.push({ key, label, source: scope.source.key, modifiers, ...(spells.length > 0 ? { spells } : {}), ...(option ? { option } : {}) });
   }
 
   /** La caractéristique d'incantation déclarée dans une liste de choix : elle vaut pour tout ce que la liste accorde, quel que soit l'ordre. */
@@ -380,7 +380,10 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
             optionLabel,
             here,
             resolveDeclaredModifiers(option.modifiers ?? [], scope.source.key, optionLabel, scope.source.layer),
-            featureSpells(option.spells ?? [], spellcastingAbility(option.grants ?? [], `${key}.${option.id}`, level) ?? ability, classKey)
+            featureSpells(option.spells ?? [], spellcastingAbility(option.grants ?? [], `${key}.${option.id}`, level) ?? ability, classKey),
+            // V4-167 : l'option retenue figure toujours, même sans effet chiffré (Frappe primitive), pour `has_feature`.
+            true,
+            option.id
           );
           if (option.grants) walk(option.grants, { ...here, prefix: `${key}.${option.id}`, atLevel: open.atLevel });
           break;

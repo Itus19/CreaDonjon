@@ -4,6 +4,13 @@ import type { Database } from "@/src/types/database";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { CiblesDuJeu } from "@/src/server/services/characterActions";
 
+// V4-124 : `variante` simule une table dont la fiche d'un état change son effet.
+let variante: Record<string, unknown> | null = null;
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  const lire = async () => ({ ...SRD_CONDITION_EFFECTS, ...(variante ?? {}) });
+  return { definitionsDEtatsDeLaCampagne: lire, definitionsDEtatsDuRuleset: lire };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
 
@@ -80,6 +87,7 @@ const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; facon
   });
 
 beforeEach(() => {
+  variante = null;
   naturels = [];
   tenir = false;
   demandeLeSort = {};
@@ -128,6 +136,15 @@ describe("jouerSortDeZoneALaTable (V4-144)", () => {
     if (!r.ok) throw new Error("refus");
     expect(r.demandes).toEqual([]);
     expect(r.effects).toEqual([{ action: "deal_damage", who: "participant:brann", amount: 28 }]);
+  });
+
+  it("V4-124 — à la table, l'état suit sa fiche : une variante où Paralysé ne fait plus rater la Dextérité laisse Brann sauvegarder", async () => {
+    const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+    variante = { paralyzed: { ...SRD_CONDITION_EFFECTS.paralyzed!, rolls: { saves: [{ abilities: ["str"], outcome: "fail" }] } } };
+    const r = await jouer([ligne("brann", "Brann", { entity_id: "e-brann", conditions: ["paralyzed"] })]);
+    if (!r.ok) throw new Error("refus");
+    expect(r.demandes).toHaveLength(1);
+    expect(r.effects).toEqual([]);
   });
 
   it("Sort intensifié : la première cible cochée sauvegarde avec le désavantage (un PJ : sa demande le dit)", async () => {

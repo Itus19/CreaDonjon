@@ -1,4 +1,4 @@
-# ☐ V4-97 — Train de vie, personnes à gages et sorts payants · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-97 — Train de vie, personnes à gages et sorts payants · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -18,13 +18,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Dix jours en ville avec un train de vie modeste coûtent dix fois le prix par jour de la table (test).
-- [ ] Une personne à gages qualifiée coûte 2 po par jour et compte comme aide maîtrisant son outil dans V4-89, si ce ticket est fait (test).
-- [ ] Un sort de niveau 3 n'est pas offert dans un village ; dans une ville, il coûte le prix de la table plus ses composantes (tests).
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Dix jours en ville avec un train de vie modeste coûtent dix fois le prix par jour de la table (test).
+- [x] Une personne à gages qualifiée coûte 2 po par jour (test). V4-89 n'est pas fait : l'aide à la fabrication se branchera avec lui.
+- [x] Un sort de niveau 3 n'est pas offert dans un village ; dans une ville, il coûte le prix de la table plus ses composantes (tests).
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** Rien. V4-85 pourra faire varier ces prix selon le lieu.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026, ADR 0165, esquisse A choisie par l'auteur).
+- Données : `data/srd/services-2024.json` (paliers, gages, sorts payants, seuils village/bourgade/ville), lues par `servicesSrd.ts`.
+- Noyau : `trainDeVie.ts` (dû jour par jour, règlement à la septième nuit, nuit d'auberge déduite, palier payable si la bourse est courte), `gages.ts` (tâche selon l'archétype de vie, tarif, refus et départ), `sortsPayants.ts` (taille du lieu, prix plus composantes, qui vend ses sorts) ; trois directions d'échange dans `tradeIntent.ts`.
+- Serveur : `comptesDeLaVie` à chaque minuit passé (un seul prélèvement), `servicesDuLieu` pour la barre et le règlement, `executeService` (engager, congédier, payer un sort joué par `lancerUnSortPaye`), les personnes à gages suivent le personnage, le récit reçoit le palier vécu et les personnes à gages présentes.
+- Écran : réglage « Train de vie » (Réglages et Nouvelle partie), puces Engager, Congédier, Sort payant, cerne doré « à gages » dans les Présents.
+- Complété à la demande de l'auteur : le porteur prend sa part de la charge, la garde veille la nuit, le guide donne l'avantage à la Survie de la route, les usages par jour d'un lanceur se comptent hors combat.
+- Reste : l'aide à fabriquer d'un artisan à gages, avec V4-89.
