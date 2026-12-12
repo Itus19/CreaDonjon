@@ -1,4 +1,4 @@
-# ☐ V4-131 — L'immunité à un état donnée par une règle, le plein soleil à la table · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-131 — L'immunité à un état donnée par une règle, le plein soleil à la table · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
