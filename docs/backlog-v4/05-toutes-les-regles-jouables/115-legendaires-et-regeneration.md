@@ -1,4 +1,4 @@
-# ☐ V4-115 — Créatures légendaires et régénération · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-115 — Créatures légendaires et régénération · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -14,12 +14,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lister les monstres du SRD à Résistance légendaire et à Régénération.
 
 **Critères d'acceptation**
-- [ ] Un dragon adulte joue ses actions légendaires entre les tours des autres, et change une sauvegarde ratée en réussite trois fois par jour.
-- [ ] Un troll ne régénère pas au début de son tour s'il a subi des dégâts de feu ou d'acide depuis.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] Un dragon adulte joue ses actions légendaires entre les tours des autres, et change une sauvegarde ratée en réussite trois fois par jour.
+- [x] Un troll ne régénère pas au début de son tour s'il a subi des dégâts de feu ou d'acide depuis.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
 - [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-104, V4-108, V4-109. Prépare V4-60 (créatures).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (PR 337, ADR 0164, sans migration).
+- **Noyau** (`src/core/rules/legendaires.ts`, 21 tests sur le Dragon rouge adulte, la Liche, le Troll, le Vampire) : budget d'actions légendaires dans `resources_used` (`legendary-actions`, coût lu en briques ou dans le nom, verrou « pas avant son prochain tour »), choix d'un PNJ (attaque, puis sauvegarde, puis sort de son incantation) ; Résistance légendaire décidée par `resolveEffect` (`legendaryResistance` de la cible, `legendary_resistance` sur la sauvegarde) ; F5 : marque `subi:<type>` posée par `applyEffects` sur une créature à mémoire des dégâts, `unless_damaged_by` de la brique périodique ; Régénération lue dans le trait (marque `regeneration_a_zero` à la chute, qui garde le troll dans l'initiative).
+- **Solo** : actions légendaires après le tour de chaque autre créature (attaque citée avec déplacement, sauvegarde, sort de l'incantation), régénération et budget rendus au début de son tour, Résistance légendaire des sorts du personnage ; un coup typé d'une créature sur une autre qui régénère pose sa marque.
+- **Table** (esquisse A choisie par l'auteur) : pastilles « Légendaire » et « Résistance » sur la ligne dépliée une fois, rangées « Légendaire » jouables hors de son tour (sauvegarde et sort par le moteur, budget payé dans la même écriture ; attaque par l'outil de dés ; geste au récit), tout au journal ; Résistance légendaire d'office sur les sauvegardes demandées, les sorts de zone, la sauvegarde à la touche, les zones qui durent et les jets répétés (écriture signée au nom d'une joueuse).
+- **Limites** : les pastilles apparaissent après le premier dépliage de la ligne (une lecture par ligne au chargement est interdite, CABLAGE C4) ; « dans l'antre » (budget et Résistances plus hauts) n'est pas lu ; l'action légendaire « Fiery Rays » compte l'usage du sort comme l'incantation le dit.
