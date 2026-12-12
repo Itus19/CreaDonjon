@@ -885,7 +885,7 @@ export async function castSpell(
   const gratuit = runtimeAvant
     ? lancerSansEmplacement({
         accorde,
-        utilises: runtimeAvant.resources[freeCastKey(params.spellKey)] ?? 0,
+        utilises: runtimeAvant.resources[freeCastKey(params.spellKey, accorde?.freeCast)] ?? 0,
         niveauDuSort,
         niveauEmplacement: params.slotLevel,
         emplacementDemande: params.freeCastMode === "never",
@@ -1238,6 +1238,8 @@ export interface RestOutcome {
 const SHORT_REST_MINUTES = 60;
 /** V3.2-218 : la ressource que déclare Restauration magique (`data/srd/playable-2024.json`). */
 const ARCANE_RECOVERY_RESOURCE = "arcane-recovery";
+/** V4-157 : la ressource de Ressourcement (playable-2024.json, `land-natural-recovery`). */
+const NATURAL_RECOVERY_RESOURCE = "natural-recovery-slots";
 const LONG_REST_MINUTES = 8 * 60;
 
 async function advanceSceneClockForRest(supabase: TypedClient, campaignId: string | null, minutes: number, callerId: string): Promise<void> {
@@ -1384,18 +1386,26 @@ export async function takeShortRest(
     ],
   };
   // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
+  // V4-157 — Ressourcement (Cercle de la Terre) : la même règle, au niveau de Druide, avec sa propre ressource.
   let slotsRecovered: Record<string, number> | undefined;
-  const restauration = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === ARCANE_RECOVERY_RESOURCE) : undefined;
-  const niveauMagicien = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard")?.level ?? 0;
-  if (restauration && niveauMagicien > 0 && (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) < restauration.max) {
-    const rendus = arcaneRecoverySlots({ used: state.spell_slots_used, wizardLevel: niveauMagicien });
-    if (Object.keys(rendus).length > 0) {
-      slotsRecovered = rendus;
-      const utilises = { ...state.spell_slots_used };
-      for (const [niveau, n] of Object.entries(rendus)) utilises[niveau] = Math.max(0, (utilises[niveau] ?? 0) - n);
-      basePatch.spell_slots_used = utilises;
-      basePatch.resources = { ...basePatch.resources, [ARCANE_RECOVERY_RESOURCE]: (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) + 1 };
+  for (const { ressource, classe } of [
+    { ressource: ARCANE_RECOVERY_RESOURCE, classe: "wizard" },
+    { ressource: NATURAL_RECOVERY_RESOURCE, classe: "druid" },
+  ]) {
+    const restauration = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === ressource) : undefined;
+    const niveauDeClasse = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === classe)?.level ?? 0;
+    if (!restauration || niveauDeClasse === 0 || (basePatch.resources?.[ressource] ?? 0) >= restauration.max) continue;
+    const dejaUtilises = basePatch.spell_slots_used ?? state.spell_slots_used;
+    const rendus = arcaneRecoverySlots({ used: dejaUtilises, wizardLevel: niveauDeClasse });
+    if (Object.keys(rendus).length === 0) continue;
+    slotsRecovered = { ...slotsRecovered };
+    const utilises = { ...dejaUtilises };
+    for (const [niveau, n] of Object.entries(rendus)) {
+      utilises[niveau] = Math.max(0, (utilises[niveau] ?? 0) - n);
+      slotsRecovered[niveau] = (slotsRecovered[niveau] ?? 0) + n;
     }
+    basePatch.spell_slots_used = utilises;
+    basePatch.resources = { ...basePatch.resources, [ressource]: (basePatch.resources?.[ressource] ?? 0) + 1 };
   }
   // V4-134 — Restauration ensorcelée : des points de sorcellerie dépensés, une fois par repos long (même drapeau d'office que le solo).
   let pointsRestaures = 0;
@@ -1413,7 +1423,7 @@ export async function takeShortRest(
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, Restauration magique (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,

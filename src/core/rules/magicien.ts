@@ -96,13 +96,15 @@ export function contrecoupSurcharge(usagesAvant: number, niveauEmplacement: numb
 
 /** La clé d'un usage gratuit dans `runtime_state.resources` (Sorts de prédilection, Initié à la magie…). */
 export const FREE_CAST_PREFIX = "free-cast:";
-export function freeCastKey(spellKey: string): string {
-  return `${FREE_CAST_PREFIX}${spellKey}`;
+export function freeCastKey(spellKey: string, freeCast?: Pick<FreeCast, "pool">): string {
+  // V4-157 : un compteur partagé (Ressourcement) porte le nom de sa réserve, pas celui du sort.
+  return `${FREE_CAST_PREFIX}${freeCast?.pool ?? spellKey}`;
 }
 
-/** Les usages gratuits que le repos recharge ; l'à-volonté (Maîtrise des sorts) n'en compte aucun. */
+/** Les usages gratuits que le repos recharge ; l'à-volonté (Maîtrise des sorts) n'en compte aucun. Une réserve partagée ne compte qu'une fois. */
 export function freeCastTrackers(accordes: readonly { key: string; freeCast?: FreeCast }[]): { key: string; recharge: "short_rest" | "long_rest" }[] {
-  return accordes.flatMap((g) => (g.freeCast && g.freeCast.uses !== "at_will" ? [{ key: freeCastKey(g.key), recharge: g.freeCast.refresh }] : []));
+  const out = accordes.flatMap((g) => (g.freeCast && g.freeCast.uses !== "at_will" ? [{ key: freeCastKey(g.key, g.freeCast), recharge: g.freeCast.refresh }] : []));
+  return out.filter((t, i) => out.findIndex((x) => x.key === t.key) === i);
 }
 
 /** La phrase demande-t-elle de dépenser un emplacement plutôt que l'usage gratuit ? */
@@ -133,5 +135,5 @@ export function lancerSansEmplacement(p: {
   if (fc.uses === "at_will") return { gratuit: true, ressource: null };
   if (p.emplacementDemande) return { gratuit: false, ressource: null };
   const max = fc.uses === "proficiency" ? p.maitrise : fc.uses;
-  return p.utilises < max ? { gratuit: true, ressource: freeCastKey(p.accorde.key) } : { gratuit: false, ressource: null };
+  return p.utilises < max ? { gratuit: true, ressource: freeCastKey(p.accorde.key, fc) } : { gratuit: false, ressource: null };
 }

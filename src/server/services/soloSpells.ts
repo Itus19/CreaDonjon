@@ -164,7 +164,7 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
   const fc = ctx.sheet.grantedSpells.find((g) => g.key === key && g.freeCast)?.freeCast;
   if (!fc || level < 1) return {};
   if (fc.uses === "at_will") return { freeCast: "at_will" };
-  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key)] ?? 0);
+  const reste = (fc.uses === "proficiency" ? ctx.sheet.proficiencyBonus : fc.uses) - (resources[freeCastKey(key, fc)] ?? 0);
   return reste > 0 ? { freeCast: reste } : {};
 }
 

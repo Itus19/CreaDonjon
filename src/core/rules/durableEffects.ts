@@ -38,7 +38,8 @@ export interface ActiveDurableEffect {
   remainingRounds: number | null;
   /** Fin de tour : de qui, et combien de fins de tour avant de partir. */
   untilTurnEnd: { actor: string; left: number } | null;
-  untilRest: boolean;
+  /** Jusqu'au prochain repos ; `"long"` (V4-157, Compagnon sauvage) : seulement un repos long. */
+  untilRest: boolean | "long";
   /** Jeton : l'activation accordée et les usages restants. */
   tokenGrants: string | null;
   tokenUsesLeft: number;
@@ -135,7 +136,7 @@ export function instantiateDurableEffect(
     endsOn: [...def.ends_on],
     remainingRounds,
     untilTurnEnd,
-    untilRest: d.unit === "until_rest",
+    untilRest: d.unit === "until_rest" ? (d.rest === "long" ? "long" : true) : false,
     tokenGrants: def.token?.grants ?? null,
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
@@ -204,7 +205,7 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
       return { next: e };
     case "time":
     case "rest": {
-      if (ev.kind === "rest" && e.untilRest) return { reason: "rest" };
+      if (ev.kind === "rest" && e.untilRest && (e.untilRest !== "long" || ev.rest === "long")) return { reason: "rest" };
       const minutes = ev.kind === "time" ? ev.minutes : MINUTES_DE_REPOS[ev.rest];
       if (e.remainingRounds === null) return { next: e };
       const n = decompte(e, minutes * ROUNDS_PAR_MINUTE);
@@ -393,7 +394,7 @@ export function desEnSituationDuPorteur(
 export const zStoredEffectDuration = z.object({
   remainingRounds: z.number().nonnegative().nullable(),
   untilTurnEnd: z.object({ actor: z.string().min(1), left: z.number().int().positive() }).nullable(),
-  untilRest: z.boolean(),
+  untilRest: z.union([z.boolean(), z.literal("long")]),
 });
 
 export const zStoredEffectPayload = z.object({

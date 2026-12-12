@@ -118,7 +118,8 @@ export const zEffectDuration = z.union([
     amount_formula: zFormulaNode.optional(),
   }),
   z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
-  z.object({ unit: z.literal("until_rest") }),
+  /** V4-157 : `rest: "long"`, seulement un repos long (Compagnon sauvage) ; absent : tout repos. */
+  z.object({ unit: z.literal("until_rest"), rest: z.literal("long").optional() }),
   z.object({ unit: z.literal("permanent") }),
 ]);
 export type DurableEffectDuration = z.infer<typeof zEffectDuration>;

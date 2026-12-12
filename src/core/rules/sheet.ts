@@ -212,7 +212,7 @@ export interface ResolvedFeature {
 /**
  * V4-157 — les clés qu'une condition `has_feature` reconnaît : celle de chaque
  * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
- * avec Frappe primitive » : `choice:druid-elemental-fury.fury=primal-strike`).
+ * avec Attaques primitives » : `choice:druid-elemental-fury.fury=primal-strike`).
  */
 export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option">[]): string[] {
   return features.flatMap((f) => (f.option ? [f.key, `${f.key}=${f.option}`] : [f.key]));
@@ -701,13 +701,20 @@ function scaleByLevel(m: Modifier, totalLevel: number): Modifier {
 type Refs = Record<string, number>;
 
 /** V3.1-155 (ADR 0074) : `…{choice:<clé>}` prend la réponse du personnage ; sans réponse, la cible ne vise rien. */
-function resolveChoiceTarget(target: string, choices: CharacterBuild["choices"]): string | null {
-  const m = /\{choice:([^}]+)\}/.exec(target);
+export function resolveChoiceTarget(target: string, choices: CharacterBuild["choices"]): string | null {
+  const m = /\{choice:([^}|]+)(?:\|([^}]+))?\}/.exec(target);
   if (!m) return target;
   // Une réponse est une clé, ou une liste de clés (même lecture que `asKeyList`, choices.ts) : la première compte.
-  const brut = choices?.[m[1]];
+  const brut = choices?.[m[1]!];
   const v = Array.isArray(brut) ? brut.find((x): x is string => typeof x === "string") : brut;
-  return typeof v === "string" && v !== "" ? target.replace(m[0], v.toLowerCase()) : null;
+  if (typeof v !== "string" || v === "") return null;
+  // V4-157 (Protégé de dame Nature) : `{choice:<clé>|arid=fire,polar=cold}` traduit la réponse ; une réponse absente de la table ne donne rien.
+  if (m[2] !== undefined) {
+    const table = new Map(m[2].split(",").map((paire) => paire.split("=").map((x) => x.trim()) as [string, string]));
+    const traduit = table.get(v.toLowerCase());
+    return traduit ? target.replace(m[0], traduit) : null;
+  }
+  return target.replace(m[0], v.toLowerCase());
 }
 
 function evalSide(side: number | FormulaNode, refs: Refs): number {
@@ -1168,13 +1175,15 @@ export function characterSheet(
   ];
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
-      .filter((s) => s.atLevel <= (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel))
-      .map((s) => ({
+      .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
+      .filter(({ s, niveau }) => s.atLevel <= niveau)
+      .map(({ s, niveau }) => ({
         key: s.key,
         featureKey: f.key,
         label: f.label,
         alwaysPrepared: s.alwaysPrepared,
-        ...(s.freeCast ? { freeCast: s.freeCast } : {}),
+        // V4-157 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
+        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? { freeCast: s.freeCast } : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
           : {}),

@@ -429,6 +429,11 @@ export async function activateFeature(
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
+  // V4-157 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
+  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.left"/g)) {
+    const r = sheet.resources.find((x) => x.key === m[1]);
+    actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
+  }
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };

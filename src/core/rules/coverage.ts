@@ -115,6 +115,10 @@ export function playedByEngineCode(key: string): boolean {
  * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
  *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
  *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
+ * - **Incantation du druide** et **Incantation animale**, V4-157 : la Sagesse,
+ *   les sorts préparés comme toute classe lanceuse ; sous Forme sauvage, un sort
+ *   ne part qu'avec Incantation animale et sans composante coûteuse
+ *   (`sortPermisSousForme`, `druide.ts`), au solo et à la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -136,6 +140,8 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "warlock-pact-magic",
   "warlock-eldritch-master",
   "paladin-spellcasting",
+  "druid-spellcasting",
+  "druid-beast-spells",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
