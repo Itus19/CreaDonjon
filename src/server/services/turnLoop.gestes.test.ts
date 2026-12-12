@@ -58,6 +58,7 @@ const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveInte
 });
 
 vi.mock("@/src/server/services/characterActions", () => ({
+  armeDuPersonnage: () => ({ error: "item_not_found" }),
   resolveCharacterActionContext: vi.fn(async () => {
     compteur.appels += 1;
     return fiche;

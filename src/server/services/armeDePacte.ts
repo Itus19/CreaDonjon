@@ -128,7 +128,8 @@ export async function pacteDeLaLameSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; enCombat: boolean },
 ): Promise<PacteJoue | null> {
-  if (!p.ctx.sheet.features.some((f) => f.key === PACTE_DE_LA_LAME)) return null;
+  // La phrase d'abord : rien à lire pour toute autre phrase.
+  if (!/pacte/i.test(p.text) || !p.ctx.sheet.features.some((f) => f.key === PACTE_DE_LA_LAME)) return null;
   const sac = (p.ctx.inventoryData?.items ?? []).flatMap((i) => {
     if (!("ref" in i) || i.ref.kind !== "rule") return [];
     const key = i.ref.key;
