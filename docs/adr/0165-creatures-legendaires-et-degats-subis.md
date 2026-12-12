@@ -1,6 +1,6 @@
-# ADR 0164 — Les créatures légendaires et la mémoire des dégâts subis
+# ADR 0165 — Les créatures légendaires et la mémoire des dégâts subis
 
-**Statut** : proposée (V4-115, 12 décembre 2026)
+**Statut** : acceptée (V4-115, 12 décembre 2026 ; écran de la table : esquisse A choisie par l'auteur)
 
 ## Contexte
 
