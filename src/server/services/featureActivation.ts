@@ -178,6 +178,8 @@ export async function activateFeature(
     retraits?: readonly string[];
     /** V4-146 : l'arme de corps à corps tenue à laquelle l'effet posé sur soi est lié (Arme sacrée) ; il tombe quand elle quitte la main. */
     armeLiee?: string;
+    /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
+    enchainee?: true;
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /**
@@ -260,6 +262,8 @@ export async function activateFeature(
   }
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
+  // V4-137 : une activation enchaînée (`follow_up`, À terre de la Frappe occulte) ne se joue qu'après celle qui l'enchaîne.
+  if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
   // seulement tant qu'un effet actif de cette règle en porte le jeton. La fiche la cache ; le serveur tranche.
   const accordeeParJeton = block.durable_effects.some((d) => d.token?.grants === found.id);

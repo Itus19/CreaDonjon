@@ -172,6 +172,11 @@ describe("activationsVisibles", () => {
   it("la cache quand le jeton est épuisé", () => {
     expect(activationsVisibles(bloc, [effet({ tokenGrants: "extra", tokenUsesLeft: 0 })], "x").map((a) => a.id)).toEqual(["abjure"]);
   });
+
+  it("V4-137 : cache l'activation qu'une autre enchaîne (`follow_up`, À terre de la Frappe occulte)", () => {
+    const enchaine = { ...bloc, activations: [{ ...bloc.activations[0]!, follow_up: "suite" }, { ...bloc.activations[0]!, id: "suite" }] };
+    expect(activationsVisibles(enchaine, [], "x").map((a) => a.id)).toEqual(["abjure"]);
+  });
 });
 
 describe("ressources", () => {

@@ -350,6 +350,12 @@ export const zActivation = z.object({
   trigger: zActivationTrigger.optional(),
   /** V3.1-159 : ce que la réaction fait au jet en cours. */
   roll_operations: z.array(zRollOperation).optional(),
+  /**
+   * V4-137 (Frappe occulte : À terre) : une réaction jouée enchaîne cette autre
+   * activation de la même règle, sur la cible du jet, sans coût de plus. Son filtre
+   * de cible (« TG ou moins ») peut la refuser : la réaction reste jouée.
+   */
+  follow_up: z.string().min(1).optional(),
   /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
   event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */

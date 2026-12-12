@@ -132,7 +132,10 @@ export function resumeActivation(
 export function activationsVisibles(bloc: ActivationBlockData, effets: readonly ActiveDurableEffect[], ruleKey: string): Activation[] {
   // V3.1-197 : la règle est celle du noyau, partagée avec le serveur ; le jeton doit venir de la même règle.
   // V4-146 (esquisse A) : l'Arme sacrée se prend dans l'outil d'attaque, plus par une carte à part.
-  return bloc.activations.filter((a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION));
+  // V4-137 : une activation enchaînée par une autre (`follow_up`) n'a pas de carte : elle suit la réaction.
+  return bloc.activations.filter(
+    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !bloc.activations.some((b) => b.follow_up === a.id),
+  );
 }
 
 // --- ressources ------------------------------------------------------------

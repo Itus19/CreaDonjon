@@ -7010,7 +7010,7 @@
     }
   },
   "eldritch-invocation-eldritch-smite": {
-    "_regle": "V4-137 — Frappe occulte : une fois par tour, aux dégâts d'une touche de l'arme de pacte, un emplacement de Magie de pacte (`cost.slot.pact`) pour (1 + niveau)d8 de force. Proposée à la fenêtre des dégâts à chaque niveau libre de pacte.",
+    "_regle": "V4-137 — Frappe occulte : une fois par tour, aux dégâts d'une touche de l'arme de pacte, un emplacement de Magie de pacte (`cost.slot.pact`) pour (1 + niveau)d8 de force, proposée à chaque niveau libre de pacte ; puis À terre sur la cible du jet si elle est TG ou moins (`follow_up` eldritch-smite-prone, filtre `max_size`).",
     "activation": {
       "activations": [
         {
@@ -7068,19 +7068,36 @@
             "wielding": [
               "pact"
             ]
-          }
+          },
+          "follow_up": "eldritch-smite-prone"
+        },
+        {
+          "id": "eldritch-smite-prone",
+          "label": {
+            "fr": "Frappe occulte : À terre",
+            "en": "Eldritch Smite: Prone"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "filter": {
+              "max_size": "huge"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "target",
+              "key": "prone"
+            }
+          ],
+          "variants": null
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "faire subir l’état À terre à la cible si celle-ci est de taille TG ou inférieure",
-          "missing": "À terre : la fenêtre des dégâts ne vise pas la cible du jet ; le MJ pose l'état (table), le récit le dit (solo).",
-          "brick": "other"
-        }
-      ]
     }
   },
   "eldritch-invocation-lifedrinker": {

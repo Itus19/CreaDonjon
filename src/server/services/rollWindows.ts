@@ -121,6 +121,8 @@ const zWindowChoice = z.object({
   refundIfFailed: z.boolean().optional(),
   /** V4-125 (esquisse A) : les options de Frappe malicieuse offertes avec cette Attaque sournoise ; le choix est revérifié contre elles. */
   cunning: zVueDeFrappe.optional(),
+  /** V4-137 : l'activation enchaînée sur la cible du jet (`follow_up`, Frappe occulte : À terre). */
+  suite: z.string().min(1).max(100).optional(),
   /**
    * V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ. Son joueur la joue lui-même,
    * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
@@ -419,6 +421,7 @@ export async function interveneOnRoll(
     ...(e.slotLevel ? { spellSlot: e.slotLevel } : {}),
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
+    ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
   }));
   stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {

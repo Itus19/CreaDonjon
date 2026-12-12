@@ -200,6 +200,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const avantRemboursable = new Map<string, Record<string, number>>();
   // V4-146 : une seule réaction par action Bonus et par personnage dans une fenêtre (Châtiment divin gratuit OU par emplacement).
   const bonusPaye = new Set<string>();
+  /** V4-137 : ce que les activations enchaînées ont fait (À terre), ajouté au résultat de la table. */
+  const suites: string[] = [];
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
     // V4-153 : jouée par le joueur de l'allié en répondant ; il ne reste que ses opérations sur le jet.
@@ -229,6 +231,25 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot } } : {}),
     });
     if (!played.ok) continue;
+    // V4-137 : l'activation enchaînée, sur la cible du jet (une créature du combat) ; un refus de son filtre ne défait rien.
+    const cibleDuJet = state.roll.target?.startsWith("participant:") ? state.roll.target.slice("participant:".length) : null;
+    if (c.suite && cibleDuJet) {
+      const suite = await activateFeature(supabase, {
+        entityId: c.actorId,
+        campaignId: params.campaignId,
+        ruleKey: c.ruleKey,
+        activationId: c.suite,
+        variantId: null,
+        targetParticipantIds: [cibleDuJet],
+        callerId: params.callerId,
+        callerIsGm: authorIsGm,
+        locale: params.locale,
+        skipBudget: true,
+        enchainee: true,
+      });
+      if (suite.ok) suites.push(...suite.changes);
+      else if (suite.reason !== "target_filtered") console.error("Suite de la réaction non jouée", c.ruleKey, c.suite, suite.reason);
+    }
     // V4-125 : les Frappes malicieuses cochées avec l'Attaque sournoise : leurs dés sortent avant le jet, leurs effets après.
     const choisies = c.cunning
       ? await lireFrappesChoisies(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, vue: c.cunning, callerIsGm: authorIsGm })
@@ -382,6 +403,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
             },
           },
   });
+  if (result.ok) result.changes.push(...suites);
   // V4-125 : les Frappes malicieuses, une fois les dégâts écrits.
   if (result.ok) {
     for (const f of frappes) {
