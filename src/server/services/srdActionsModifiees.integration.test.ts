@@ -83,11 +83,14 @@ describe.skipIf(!hasCreds)("les actions modifiées du SRD (V3.1-167, integration
     expect(arme?.activation?.activations[0]?.cost.resources[0]?.key).toBe("channel-divinity");
   });
 
-  it("la couverture se lit : l'armure « Bouclier » n'a reçu aucune brique, le sort est « Partielle »", async () => {
+  // V4-169 : relu sur le relevé du 12 décembre (docs/couverture-srd.md) ; le sort Bouclier (V4-150), Arme sacrée (V4-146)
+  // et la Métamagie (V4-134) sont devenus jouables. Abjuration d'ennemis garde une lacune.
+  it("la couverture se lit : Bouclier, Arme sacrée et Métamagie jouables, Abjuration d'ennemis partielle", async () => {
     const etat = async (k: string) => (await getRuleEntryForWorld(client(), worldId, k, "fr"))?.coverage?.state;
-    expect(await etat("shield-spell")).toBe("partial");
-    expect(await etat("shield")).not.toBe("partial");
-    expect(await etat("devotion-sacred-weapon")).toBe("partial");
-    expect(await etat("sorcerer-metamagic")).toBe("partial");
+    expect(await etat("shield-spell")).toBe("playable");
+    // V4-169 : l’ancienne fiche « shield » du SRD 2014 a quitté la base au réimport ; la clé ne désigne plus que l’armure, sans couverture.
+    expect(await etat("devotion-sacred-weapon")).toBe("playable");
+    expect(await etat("sorcerer-metamagic")).toBe("playable");
+    expect(await etat("paladin-abjure-foes")).toBe("partial");
   });
 });

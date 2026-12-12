@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
-import { allongeDuPnj, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
+import { allongeDuPnj, cleDOpportunite, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
 import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, moyenneDegats, npcAttacks, resoudreAttaquePnj, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { EMPTY_TURN_USAGE, outcomeOf, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
@@ -52,6 +52,23 @@ export async function ecrireComptes(supabase: TypedClient, p: { campaignId: stri
     return;
   }
   await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: p.lignes.map((l) => ({ kind: "turn_usage" as const, id: l.id, turn_usage: l.usage })) });
+}
+
+/**
+ * V4-169 (ADR 0168) — prend une offre : écrit le compte de tour seulement si la ligne porte encore la clé
+ * de l'offre, par la fonction des changements signés (le MJ comme une joueuse, pour que la condition et
+ * l'écriture se fassent en une fois dans la base). `false` : une autre réponse l'a prise avant.
+ *
+ * Coût : un appel à la base, avant tout jet.
+ */
+export async function prendreOffre(supabase: TypedClient, p: { campaignId: string; id: string; cle: string; usage: TurnUsage }): Promise<boolean> {
+  try {
+    await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "turn_usage" as const, id: p.id, turn_usage: p.usage, expect_once: p.cle }] });
+    return true;
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("offre déjà prise")) return false;
+    throw e;
+  }
 }
 
 /** Ses actions écrites : le bloc de stats de sa fiche du wiki, ou la fiche de monstre du ruleset ; rien pour un personnage ou une saisie à la main. */
@@ -159,13 +176,16 @@ export async function repondreOpportuniteALaTable(
 
   let faits: string[];
   let degats = 0;
-  let apres = retirerOffre(usage, partant.id);
+  // Lu avant de prendre l'offre : sans attaque au contact ni fiche, rien à frapper, l'offre reste.
+  const actions = params.frapper ? await actionsDe(supabase, attaquant, params.campaignId, params.locale) : null;
+  const attaque = actions ? meilleureAuContact(actions) : null;
+  if (params.frapper && !attaque && !attaquant.entity_id) return { ok: false, reason: "plus_en_attente" };
+  // V4-169 (ADR 0168) : l'offre se prend avant tout jet, en une fois dans la base ; la seconde réponse reçoit « plus en attente ».
+  const apres = retirerOffre(usage, partant.id, params.frapper ? stamp : undefined);
+  if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: attaquant.id, cle: cleDOpportunite(partant.id), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
   if (!params.frapper) {
     faits = [`${attaquant.label} laisse partir ${partant.label}.`];
-    await ecrireComptes(supabase, { campaignId: params.campaignId, callerIsGm, lignes: [{ id: attaquant.id, usage: apres }] });
   } else {
-    const actions = await actionsDe(supabase, attaquant, params.campaignId, params.locale);
-    const attaque = actions ? meilleureAuContact(actions) : null;
     if (attaque) {
       // V4-173 (Cauchemar de la horde) : un rôdeur Chasseur qui l'a choisi impose le Désavantage.
       // La fiche n'est lue que pour un PJ qui part.
@@ -209,8 +229,6 @@ export async function repondreOpportuniteALaTable(
     } else {
       return { ok: false, reason: "plus_en_attente" };
     }
-    apres = retirerOffre(usage, partant.id, stamp);
-    await ecrireComptes(supabase, { campaignId: params.campaignId, callerIsGm, lignes: [{ id: attaquant.id, usage: apres }] });
     if (degats > 0) {
       const { changes } = await applyResolvedEffects(supabase, {
         campaignId: params.campaignId,

@@ -90,6 +90,17 @@ export interface PersonneDuMonde {
   espece: string | null;
   /** V4-110 : pétrifiée (état Pétrifié) : elle ne vieillit pas, ne meurt pas de l'âge et n'a pas d'enfant. */
   petrifie?: boolean;
+  /** V4-167 (Archidruide) : le corps ne vieillit que d'un an par décennie. */
+  vieillitLentement?: boolean;
+}
+
+/**
+ * L'âge du corps après `mois` d'absence : un an par an, ou un an par
+ * décennie pour l'Archidruide (« votre corps ne vieillit que d'un an par
+ * décennie », SRD 5.2.1). L'âge au calendrier, lui, suit la date de naissance.
+ */
+export function ageDuCorps(age: number, mois: number, lent = false): number {
+  return age + mois / 12 / (lent ? 10 : 1);
 }
 
 /**
@@ -107,7 +118,7 @@ export function tirerLesMorts(p: { personnes: readonly PersonneDuMonde[]; mois: 
     const facteur = facteurDEspece(personne.espece);
     for (let debut = 0; debut < p.mois; debut += 12) {
       const duree = Math.min(12, p.mois - debut);
-      const age = personne.age === null ? null : (personne.age + debut / 12) / facteur;
+      const age = personne.age === null ? null : ageDuCorps(personne.age, debut, personne.vieillitLentement) / facteur;
       const chance = 1 - Math.pow(1 - risqueAnnuel(age), duree / 12);
       if (rng.nextInt(1_000_000) < chance * 1_000_000) {
         morts.push({ id: personne.id, moisDeLaMort: debut + 1 + rng.nextInt(duree), age: personne.age ?? 0 });
@@ -253,7 +264,7 @@ export function tirerLesNaissances(p: {
     let libreDes = 0;
     for (let debut = 0; debut < fin && enfants < 2; debut += 12) {
       const duree = Math.min(12, fin - debut);
-      const plusJeune = Math.min((a.age + debut / 12) / facteurDEspece(a.espece), (b.age + debut / 12) / facteurDEspece(b.espece));
+      const plusJeune = Math.min(ageDuCorps(a.age, debut, a.vieillitLentement) / facteurDEspece(a.espece), ageDuCorps(b.age, debut, b.vieillitLentement) / facteurDEspece(b.espece));
       if (plusJeune < 18 || plusJeune > 42 || debut < libreDes) continue;
       if (rng.nextInt(1_000_000) >= (duree / 12 / 5) * 1_000_000) continue;
       const mois = debut + 1 + rng.nextInt(duree);

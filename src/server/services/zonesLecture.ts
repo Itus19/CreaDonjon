@@ -4,7 +4,8 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, liberationsPossibles, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, liberationsPossibles, modificateursDesZones, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 
@@ -97,9 +98,17 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
  * touchent : le clerc ne se ralentit pas dans ses Esprits gardiens) ; la
  * distance, sans zone.
  */
-export function coutDuPasPour(scene: ScèneDesZones, ligne: CombatParticipantRow, pcEntityIds: ReadonlySet<string>, avant: Point, apres: Point): number {
+export function coutDuPasPour(
+  scene: ScèneDesZones,
+  ligne: CombatParticipantRow,
+  pcEntityIds: ReadonlySet<string>,
+  avant: Point,
+  apres: Point,
+  /** V4-161 : le terrain difficile peint par le MJ (`terrainDifficilePeint`). */
+  terrainPeint?: (p: Point) => boolean,
+): number {
   const creature = { id: porteurDeLaLigne(ligne, pcEntityIds), team: campDeLaLigne(ligne, pcEntityIds) };
-  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres);
+  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres, terrainPeint);
 }
 
 
@@ -178,4 +187,28 @@ export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: read
     });
   }
   return out;
+}
+
+/**
+ * V4-167 (Sanctuaire de dame Nature) — ce que les zones posées donnent à cette
+ * ligne là où elle se tient (Abri partiel, Résistance), en effets de couche 7
+ * comme les auras reçues. Recalculé à chaque jet, jamais stocké (règle 16).
+ *
+ * Coût (QUOTAS) : rien sans objet de sort sur le plan (le cas courant) ; sinon
+ * une lecture des effets du combat. Les zones qui donnent quelque chose sont
+ * posées sur leur objet de sort.
+ */
+export async function effetsDesZonesPour(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; callerIsGm: boolean },
+): Promise<ActiveEffect[]> {
+  const pos = posOf(p.cible);
+  if (!pos || !p.lignes.some(estObjetDeSort)) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.cible.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  const creature = { id: porteurDeLaLigne(p.cible, p.pcEntityIds), team: campDeLaLigne(p.cible, p.pcEntityIds), pos };
+  return modificateursDesZones(scene.zones, creature, scene.campDe).map((z) => ({
+    key: z.key,
+    label: z.label,
+    modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
+  }));
 }

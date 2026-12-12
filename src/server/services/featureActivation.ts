@@ -1,4 +1,5 @@
 import "server-only";
+import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
@@ -14,7 +15,7 @@ import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
 import { zActivationBlockData, type Activation, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { avecLaFormeChoisie, CHOIX_FORMES_CONNUES, formeConnue, formeSauvagePermise, natureDeForme } from "@/src/core/rules/druide";
+import { avecLaFormeChoisie, CHOIX_FORMES_CONNUES, formeConnue, formeSauvagePermise, natureDeForme, porteeDuSortMineur } from "@/src/core/rules/druide";
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -41,7 +42,7 @@ import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForE
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
-import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
+import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
@@ -351,7 +352,9 @@ export async function activateFeature(
   // V3.1-169 (ADR 0077) : le plan. Une zone calcule ses cibles ; une portée se vérifie quand les deux sont posés.
   const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
   const lanceur = participants.find((p) => p.entity_id === params.entityId);
-  const portee = activation.targets.range?.value;
+  // V4-167 (Fureur élémentaire améliorée) : un sort mineur (sans emplacement) d'au moins 3 m porte plus loin.
+  const porteeDeBase = activation.targets.range?.value;
+  const portee = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
@@ -367,7 +370,9 @@ export async function activateFeature(
       others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
     if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
-    if (params.callerIsGm && params.targetParticipantIds.length > 0) {
+    // V4-167 (Aval de la terre) : « les créatures que vous choisissez dans la zone » : la joueuse aussi garde celles qu'elle veut.
+    const choisies = params.callerIsGm || activation.targets.area.chosen === true;
+    if (choisies && params.targetParticipantIds.length > 0) {
       const hors = params.targetParticipantIds.find((id) => !zone.ids.includes(id));
       if (hors) return { ok: false, reason: "target_out_of_area", detail: hors };
     } else {
@@ -498,6 +503,8 @@ export async function activateFeature(
     profiles,
     // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
     ...(epargnees ? { spared: epargnees } : {}),
+    // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
+    resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
@@ -694,6 +701,13 @@ export async function activateFeature(
 
   // 2. Les effets immédiats, et les états que posent les effets qui durent.
   const etats: ResolvedEffect[] = plan.plan.applied.flatMap((a) => a.conditions.map((key) => ({ action: "apply_condition" as const, who: a.bearer, key })));
+  // V4-152 : Châtiment divin d'un paladin de la Dévotion 15 pose la marque du Châtiment de protection,
+  // qui allume son aura d'abri jusqu'au début de son tour suivant (en combat seulement).
+  // Châtiment divin vise son lanceur : le combat n'a pas été lu plus haut, on le lit ici, seulement pour ce cas.
+  const marquePossible = marqueApresActivation({ ruleKey: params.ruleKey, features: sheet.features.map((f) => f.key) });
+  const enCombat = marquePossible !== null && (combatId !== null || (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running");
+  const marque = enCombat ? marquePossible : null;
+  if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,

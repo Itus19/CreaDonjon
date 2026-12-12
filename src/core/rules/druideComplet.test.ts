@@ -9,6 +9,13 @@ import { initiativeUtile } from "./reactionsAuxEvenements";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import { instantiateDurableEffect, expireEffects } from "./durableEffects";
 import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
+import { archidruide, EFFETS_QUI_TOMBENT_SI_NEUTRALISE, formeSauvageInterrompue, porteeDuSortMineur } from "./druide";
+import { clesDesTypesDeDegats, resoudreAttaquePnj } from "./npcRolls";
+import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "./turn";
+import { ageDuCorps, tirerLesMorts } from "./annees";
+import { figerZone, modificateursDesZones, zonesPosees } from "./zones";
+import { ABRI_PARTIEL, abriDesModificateurs } from "./abri";
+import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import type { Rng } from "../dice/rng";
 
@@ -153,5 +160,127 @@ describe("Cercle de la Terre", () => {
     expect(lancer(0)).toEqual({ gratuit: true, ressource: "free-cast:natural-recovery" });
     expect(lancer(1).gratuit).toBe(false);
     expect(ressources("land-natural-recovery")[0]).toMatchObject({ key: "natural-recovery-slots", recharge: "long_rest" });
+  });
+});
+
+describe("Les trois aptitudes partielles comblées (Compléter d'abord, 12 décembre)", () => {
+  it("Aval de la terre : seules les créatures choisies dans la Sphère sont visées (la zone le dit)", () => {
+    const [aide] = bloc("land-lands-aid").activations;
+    expect(aide!.targets).toMatchObject({ kind: "area", area: { shape: "sphere", chosen: true } });
+    expect((PLAYABLE["land-lands-aid"] as { coverage?: unknown }).coverage).toBeUndefined();
+  });
+
+  it("Fureur élémentaire améliorée : +90 m aux sorts mineurs d'une portée de 3 m ou plus", () => {
+    const mods = (validateBlockData("modifiers", { modifiers: MODIFIERS["druid-improved-elemental-fury"]!.modifiers }) as { modifiers: { target: string; op: string; value: number }[] }).modifiers;
+    expect(mods).toEqual([{ target: "spell_range.cantrip", op: "add", value: 90 }]);
+    expect(porteeDuSortMineur(18, 90)).toBe(108);
+    expect(porteeDuSortMineur(36, 90)).toBe(126);
+    expect(porteeDuSortMineur(3, 90)).toBe(93);
+    // Contact (1,50 m) ou personnelle : rien ne change.
+    expect(porteeDuSortMineur(1.5, 90)).toBe(1.5);
+    expect(porteeDuSortMineur(18, 0)).toBe(18);
+    expect(PLAYABLE["druid-improved-elemental-fury"]).toBeUndefined();
+  });
+
+  it("Archidruide : le corps ne vieillit que d'un an par décennie, au niveau 20 de druide", () => {
+    expect(archidruide([{ class: { kind: "rule", key: "druid" }, level: 20 }])).toBe(true);
+    expect(archidruide([{ class: { kind: "rule", key: "druid" }, level: 19 }, { class: { kind: "rule", key: "fighter" }, level: 1 }])).toBe(false);
+    expect(archidruide([])).toBe(false);
+    expect(ageDuCorps(60, 120)).toBe(70);
+    expect(ageDuCorps(60, 120, true)).toBe(61);
+    expect((PLAYABLE["druid-archdruid"] as { coverage?: unknown }).coverage).toBeUndefined();
+  });
+
+  it("Archidruide : vingt ans d'absence ne vieillissent le corps que de deux ans", () => {
+    // De 80 à 100 ans, le risque passe de 11 % à 40 % par an ; un corps qui ne prend que deux ans reste à 11 %.
+    const personnes = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, age: 80, espece: "human" }));
+    const morts = tirerLesMorts({ personnes, mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
+    const mortsLentes = tirerLesMorts({ personnes: personnes.map((x) => ({ ...x, vieillitLentement: true })), mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
+    expect(mortsLentes).toBeLessThan(morts);
+  });
+});
+
+describe("Sanctuaire de dame Nature (Cercle de la Terre 14)", () => {
+  const b = bloc("land-natures-sanctuary");
+  const effet = b.durable_effects[0]!;
+
+  it("action Magie et une Forme sauvage : le Cube de 4,50 m est l'objet du sort, 1 minute, déplacé par une action Bonus", () => {
+    const [pose, deplacer] = b.activations;
+    expect(pose!.cost).toEqual({ action: "magic", resources: [{ key: "wild-shape", amount: { op: "num", value: 1 } }] });
+    expect(pose!.effects[0]).toMatchObject({ action: "summon", creature: "land-natures-sanctuary", replaces: true });
+    expect(effet.zone).toMatchObject({ area: { shape: "cube", size: 4.5 }, anchor: "spell_object", affects: "allies", self: true });
+    expect(effet.duration).toEqual({ unit: "minute", amount: 1 });
+    expect(effet.token).toMatchObject({ unlimited: true, grants: deplacer!.id });
+    expect(deplacer!.cost.action).toBe("bonus");
+    expect(DEPLACEMENT_DES_OBJETS_DE_SORT["land-natures-sanctuary"]).toEqual({ placement: 36, parTour: 18 });
+  });
+
+  it("dedans, le druide et ses alliés ont un Abri partiel et la Résistance du terrain choisi ; un ennemi, ou un allié dehors, rien", () => {
+    const fige = figerZone(effet.zone!, {}, undefined, (t) => resolveChoiceTarget(t, { "land-circle-of-the-land-spells.land": ["arid"] }));
+    expect(fige.modifiers).toEqual([
+      { target: "cover", op: "max", value: 2 },
+      { target: "resist.fire", op: "add", value: 1 },
+    ]);
+    const zones = zonesPosees([{ instanceId: "s1", label: "Sanctuaire", source: "druide", bearer: "druide", zone: fige, ruleKey: "land-natures-sanctuary" }], () => ({ x: 10, y: 10 }));
+    const camp = (id: string) => (id === "gobelin" ? "adversaires" : "allies");
+    const allie = modificateursDesZones(zones, { id: "barde", team: "allies", pos: { x: 11, y: 10 } }, camp);
+    expect(allie).toHaveLength(1);
+    expect(abriDesModificateurs(allie[0]!.modifiers)).toBe(ABRI_PARTIEL);
+    expect(modificateursDesZones(zones, { id: "druide", team: "allies", pos: { x: 10, y: 11 } }, camp)).toHaveLength(1);
+    expect(modificateursDesZones(zones, { id: "gobelin", team: "adversaires", pos: { x: 10, y: 10 } }, camp)).toHaveLength(0);
+    expect(modificateursDesZones(zones, { id: "barde", team: "allies", pos: { x: 20, y: 10 } }, camp)).toHaveLength(0);
+    expect(modificateursDesZones(zones, { id: "barde", team: "allies", pos: null }, camp)).toHaveLength(0);
+  });
+
+  it("sans terrain choisi, seul l'abri reste", () => {
+    const fige = figerZone(effet.zone!, {}, undefined, (t) => resolveChoiceTarget(t, {}));
+    expect(fige.modifiers).toEqual([{ target: "cover", op: "max", value: 2 }]);
+  });
+});
+
+describe("Les deux dernières limites (troisième « Compléter d'abord »)", () => {
+  it("le Sanctuaire tombe comme la Forme sauvage quand le druide est Neutralisé", () => {
+    expect(EFFETS_QUI_TOMBENT_SI_NEUTRALISE.map((e) => [e.ruleKey, e.effectId])).toEqual([
+      ["druid-wild-shape", "wild-shape-form"],
+      ["land-natures-sanctuary", "natures-sanctuary"],
+    ]);
+    expect(bloc("land-natures-sanctuary").durable_effects[0]!.id).toBe("natures-sanctuary");
+    expect(formeSauvageInterrompue({ conditions: ["stunned"] })).toBe(true);
+  });
+
+  it("en solo, les dégâts d'un PNJ suivent les défenses du personnage : un seul type joue la règle", () => {
+    const defenses = { resist: ["fire"], vulnerable: [], immune: ["poison"] };
+    expect(clesDesTypesDeDegats("de feu")).toEqual(["fire"]);
+    expect(clesDesTypesDeDegats("tranchants et de feu")).toEqual(["slashing", "fire"]);
+    expect(clesDesTypesDeDegats("")).toEqual([]);
+    expect(degatsSelonLesDefenses(9, ["fire"], defenses)).toEqual({ amount: 4, reason: "resist" });
+    expect(degatsSelonLesDefenses(9, ["poison"], defenses)).toEqual({ amount: 0, reason: "immune" });
+    expect(degatsSelonLesDefenses(9, ["slashing", "fire"], defenses)).toEqual({ amount: 9, reason: null });
+    expect(degatsSelonLesDefenses(9, [], defenses)).toEqual({ amount: 9, reason: null });
+  });
+});
+
+describe("Les dégâts de plusieurs types, répartis (quatrième « Compléter d'abord »)", () => {
+  const defenses = { resist: ["fire"], vulnerable: [], immune: [] };
+
+  it("chaque part suit sa défense : une épée de 7 tranchants et 6 de feu fait 7 + 3", () => {
+    expect(degatsParPartsSelonLesDefenses(13, [{ type: "slashing", amount: 7 }, { type: "fire", amount: 6 }], defenses)).toEqual({ amount: 10, reasons: [{ type: "fire", reason: "resist" }] });
+  });
+
+  it("un total changé par une réaction se répartit au prorata avant les défenses", () => {
+    // 13 ramenés à 9 : 7 → 4, 6 → 4, le reste (1) à la plus grosse part ; le feu (4) passe à 2.
+    expect(degatsParPartsSelonLesDefenses(9, [{ type: "slashing", amount: 7 }, { type: "fire", amount: 6 }], defenses)).toEqual({ amount: 7, reasons: [{ type: "fire", reason: "resist" }] });
+  });
+
+  it("sans défense ni part, le total reste", () => {
+    expect(degatsParPartsSelonLesDefenses(13, [{ type: "slashing", amount: 7 }], undefined)).toEqual({ amount: 13, reasons: [] });
+    expect(degatsParPartsSelonLesDefenses(13, [], defenses)).toEqual({ amount: 13, reasons: [] });
+  });
+
+  it("le jet d'attaque d'un PNJ garde ses parts typées", () => {
+    const attaque: Parameters<typeof resoudreAttaquePnj>[0] = { name: "Épée de flamme", attackBonus: 20, melee: true, ranged: false, damage: [{ count: 1, faces: 8, bonus: 0, type: "slashing" }, { count: 1, faces: 6, bonus: 0, type: "fire" }] };
+    const jet = resoudreAttaquePnj(attaque, 10, { nextInt: () => 9 });
+    expect(jet.parts.map((p) => p.type)).toEqual(["slashing", "fire"]);
+    expect(jet.parts.reduce((s, p) => s + p.amount, 0)).toBe(jet.degats);
   });
 });

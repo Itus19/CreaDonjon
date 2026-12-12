@@ -14,6 +14,8 @@ export interface InfosCombatJoueur {
   round: number;
   turnIndex: number;
   updatedAt: string;
+  /** V4-163 : le début du combat ; l'historique des joueuses ne remonte pas plus haut. Absent : tout le fil. */
+  createdAt?: string;
   /** V3.1-184 : la lumière ambiante du combat, réglée par le MJ (pas un secret : elle se voit). */
   lighting?: string;
 }

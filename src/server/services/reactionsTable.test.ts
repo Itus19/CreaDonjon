@@ -41,7 +41,17 @@ vi.mock("@/src/server/repos/combats", () => ({
 }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getClaimedCharacterEntityId: async () => KAELIS }));
 vi.mock("@/src/server/services/combats", () => ({ checkCombatAccess: async () => "ok", journalCombatEvent: async () => undefined }));
-vi.mock("@/src/server/services/engineSigning", () => ({ readCombatParticipantsSigned: async () => lignes, applySignedEngineChange: async () => undefined }));
+/** V4-169 : les comptes pris par l'écriture conditionnelle ; `dejaPrise` : une autre réponse a pris l'offre avant. */
+const signes: unknown[] = [];
+let dejaPrise = false;
+vi.mock("@/src/server/services/engineSigning", () => ({
+  readCombatParticipantsSigned: async () => lignes,
+  applySignedEngineChange: async (_s: unknown, p: { changes: unknown[] }) => {
+    if (dejaPrise) throw new Error("Changement du moteur refusé : offre déjà prise");
+    signes.push(...p.changes);
+  },
+}));
+vi.mock("@/src/server/services/reponseSaisieParLeMj", () => ({ reponseDUnePersonne: async () => false }));
 vi.mock("@/src/server/services/contresortPnj", () => ({
   composantesDuSort: async () => ["V", "S"],
   contreursPossibles: async () => ({ combat, contreurs: lignes.filter((l) => l.id === "mage").map((l) => ({ ligne: l, dd: 15, usages: null, deja: 0, utilises: {} })) }),
@@ -61,7 +71,8 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
     return { ok: true, facts: ["Kaëlis lance Boule de feu."], changes: [] };
   },
 }));
-vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({ jetAuPassageDuPj: async () => ({ phrase: "", degats: 0 }) }));
+const jets: unknown[] = [];
+vi.mock("@/src/server/services/jetDuPjEnReaction", () => ({ jetAuPassageDuPj: async (_s: unknown, p: unknown) => (jets.push(p), { phrase: "Kaëlis frappe l'orc : 18 — touché. Dégâts : 7.", degats: 0 }) }));
 vi.mock("@/src/server/services/reactionsDuPj", () => ({ reactionsDuPj: async () => [] }));
 
 const { suspendrePourContresort } = await import("./reactionsTableOffre");
@@ -119,5 +130,30 @@ describe("V4-109 — Contresort à la table : le sort attend le MJ", () => {
     await repondre(false);
     expect(await repondre(false)).toEqual({ ok: false, reason: "plus_en_attente" });
     expect(rejoues).toHaveLength(1);
+  });
+});
+
+describe("V4-169 — une seule réponse à une offre de Représailles", () => {
+  const offerte = () => [ligne({ id: "pj", entity_id: KAELIS, is_ally: true, turn_usage: { reaction_at: null, once: { "reaction:berserker-retaliation:orc": "2:0" } } }), ligne({ id: "orc" })];
+  const rendre = () => repondreReactionALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "pj", sourceId: "orc", regle: "berserker-retaliation", reagir: true, locale: "fr" });
+  beforeEach(() => {
+    signes.length = 0;
+    jets.length = 0;
+    dejaPrise = false;
+  });
+
+  it("la première réponse prend l'offre avant le jet : réaction datée, offre retirée, sous condition", async () => {
+    lignes = offerte();
+    const r = await rendre();
+    expect(r.ok).toBe(true);
+    expect(signes).toEqual([{ kind: "turn_usage", id: "pj", turn_usage: { reaction_at: "2:0", once: {} }, expect_once: "reaction:berserker-retaliation:orc" }]);
+    expect(jets).toHaveLength(1);
+  });
+
+  it("la seconde (la joueuse et le MJ au même instant) est refusée, sans jet", async () => {
+    lignes = offerte();
+    dejaPrise = true;
+    expect(await rendre()).toEqual({ ok: false, reason: "plus_en_attente" });
+    expect(jets).toEqual([]);
   });
 });

@@ -53,6 +53,8 @@ export function aurasCovering(p: {
     if (!mesuree && !declarees.has(s.id)) continue;
     s.auras.forEach((a, i) => {
       if ((a.unless_conditions ?? []).some((c) => s.conditions.includes(c))) return;
+      // V4-152 : une aura allumée par un état de sa source (la marque du Châtiment de protection).
+      if (a.while_conditions && !a.while_conditions.some((c) => s.conditions.includes(c))) return;
       if (soi ? !a.self : mesuree && distance(s.pos!, p.target.pos!) > a.radius + 1e-9) return;
       if (!soi) {
         const allie = s.team === p.target.team;

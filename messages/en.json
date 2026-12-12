@@ -73,6 +73,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Char.",
+    "combat": "Combat",
     "edition": "Edit",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2636,6 +2637,9 @@
     "onglets": {
       "aria": "Bottom area",
       "journal": "Log",
+      "combat": "Combat",
+      "journalJoueuse": "What just happened",
+      "fil": "Thread",
       "zonesEtEffets": "Zones and effects",
       "enAttente": "Waiting",
       "regles": "Rules"
@@ -2737,6 +2741,11 @@
   "voletCombat": {
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
+    "finirConfirmeTitre": "End the turn?",
+    "finirConfirmeMessage": "Still left: {reste}. End the turn anyway?",
+    "finirConfirmeOui": "End turn",
+    "finirConfirmeNon": "Keep playing",
+    "finirReste": {"action": "an action", "attaques": "attacks", "bonus": "a bonus action", "mouvement": "movement"},
     "ca": "AC",
     "pv": "HP",
     "pvTemp": "+{n} temp.",
@@ -2882,7 +2891,30 @@
     "budgetReste": "Left: {action} action, {bonus} bonus action",
     "budgetAttaques": "{restantes} attack(s) left",
     "budgetAttaquesSur": "{restantes} / {total} attacks left",
-    "budgetDepasse": "The turn budget is exceeded. The GM decides."
+    "budgetDepasse": "The turn budget is exceeded. The GM decides.",
+    "ecran": {
+      "aria": "Combat screen",
+      "ordreAria": "Turn order",
+      "tourDe": "{nom}'s turn",
+      "aToi": "yours",
+      "maFiche": "My sheet",
+      "maFicheTitre": "My combat sheet",
+      "resumeAria": "Your character",
+      "ca": "AC",
+      "caTitre": "Armor class",
+      "pv": "{courant}/{max} HP",
+      "pvInconnus": "HP not entered",
+      "historiqueErreur": "The history could not be read.",
+      "reactionsAria": "Answers to give",
+      "dernierMessageOuvrir": "Last message: open the thread",
+      "gestesAria": "Your other moves"
+    },
+    "tonTour": {
+      "titre": "It's your turn",
+      "message": "Your character is acting now in the combat.",
+      "aller": "Go to the combat",
+      "plusTard": "In a moment"
+    }
   },
   "reactions": {
     "titreBandeau": "Reaction available",
@@ -4529,6 +4561,13 @@
     "aQui": "To whom",
     "annuler": "Cancel",
     "attendLeMj": "{nom} is waiting",
+    "attendNoms": "Waiting for: {noms}",
+    "cartesEnAttente": "Requests without an answer",
+    "vuesBataille": {
+      "aria": "View of the remote screen",
+      "recit": "Story",
+      "bataille": "Battle"
+    },
     "attendreReponse": "Wait for an answer from",
     "aucunJetEnCours": "No roll pending.",
     "aucunJoueur": "No player in this campaign.",

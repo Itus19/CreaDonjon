@@ -1,4 +1,4 @@
-# ☐ V4-165 — La vue Bataille dans le jeu à distance · `M` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
+# ☑ V4-165 — La vue Bataille dans le jeu à distance · `M` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -21,12 +21,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] À distance, le MJ ouvre la vue Bataille et y mène un combat ; le fil est sous le plan, la poignée règle sa hauteur, la saisie envoie un message à la table ou à une seule joueuse.
-- [ ] Une sauvegarde demandée à une joueuse absente reste en carte dans le fil jusqu'à sa réponse ou celle du MJ.
-- [ ] Sur téléphone, la saisie n'apparaît que dans l'onglet « Fil » ; un message reçu pendant qu'elle regarde sa fiche s'annonce sur la ligne « dernier message ».
-- [ ] Une joueuse à distance voit le plan si le MJ l'a montré.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] À distance, le MJ ouvre la vue Bataille et y mène un combat ; le fil est sous le plan, la poignée règle sa hauteur, la saisie envoie un message à la table ou à une seule joueuse.
+- [x] Une sauvegarde demandée à une joueuse absente reste en carte dans le fil jusqu'à sa réponse ou celle du MJ.
+- [x] Sur téléphone, la saisie n'apparaît que dans l'onglet « Fil » ; un message reçu pendant qu'elle regarde sa fiche s'annonce sur la ligne « dernier message ».
+- [ ] Une joueuse à distance voit le plan si le MJ l'a montré. (Le réglage « Montrer le plan » n'existe pas dans le code : à décider, voir « Ce qui a été fait ».)
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-158, V4-163.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026). Bascule « Récit » / « Bataille » du MJ (`VueMjDistance`, `BatailleMjDistance`) : l'écran de bataille de V4-158 avec le fil mêlé sous le plan (`FilMele`, `lib/ui/filMele.ts`) et la saisie du MJ en dernière ligne de l'onglet « Fil » ; téléphone des joueuses : onglets Combat, Fil, Zones, Règles, ligne « dernier message », non-lus ; pastille « Attend : … ». Le fil ne charge rien de plus (vue du jeu à distance déjà en mémoire + `/fil?apres=` déjà lu par le Journal, seulement onglet ouvert). Secrets : les deux sources passent par la RLS `session_events_select`, aucune autorisation changée. **Non fait / ouvert** : « Montrer le plan » n'existe pas dans le code ni dans les docs (AD-E8 introuvable) : réglage et stockage à décider ; la bascule se décide au chargement de la page (un combat lancé en cours de séance demande un rechargement) ; sous 1 024 px le MJ garde la liste, le fil sans événements du combat ; les offres de réaction de la joueuse restent au-dessus de l'écran ; la joueuse n'a ni bouclier ni vitesse connus avant son premier pas sur `/joueur/distance`. Rendu à vérifier à l'écran.

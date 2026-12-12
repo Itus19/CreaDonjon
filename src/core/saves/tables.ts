@@ -127,7 +127,7 @@ export const GAME_SAVE_TABLES = [
   // Rangée ici parce qu'elle cite le journal ; elle appartient au monde (la psyché d'une entité).
   { name: "personality_events", part: "world", columns: ["id", "entity_id", "deltas", "summary", "origin", "is_public", "occurred_at_ingame", "session_event_id", "created_at"] },
   { name: "scene_states", part: "game", columns: ["campaign_id", "state", "updated_at", "updated_by"], userColumns: ["updated_by"] },
-  { name: "combats", part: "game", columns: ["id", "campaign_id", "session_id", "name", "status", "round", "turn_index", "lighting", "created_at", "updated_at"] },
+  { name: "combats", part: "game", columns: ["id", "campaign_id", "session_id", "name", "status", "round", "turn_index", "lighting", "obstacles", "created_at", "updated_at"] },
   {
     name: "combat_participants",
     part: "game",

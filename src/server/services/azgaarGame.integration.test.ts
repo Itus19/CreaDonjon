@@ -38,6 +38,7 @@ describe.skipIf(!hasCreds)("partir d'une carte importée (integration, base reel
     }
   });
 
+  // V4-169 : contre la base hébergée, ce test prend environ 90 s (mesuré le 12 décembre) ; il a sa propre limite.
   it("une partie importée a sa graine et démarre dans l'une de ses villes ; une autre carte ne la voit pas", async () => {
     const client = gm.client as SupabaseClient<Database>;
     const carte = azgaarFileToWorldExport(petiteCarte()).data;
@@ -64,5 +65,5 @@ describe.skipIf(!hasCreds)("partir d'une carte importée (integration, base reel
     const idsA = new Set((villes ?? []).map((v) => v.id));
     expect((fichesB ?? []).length).toBeGreaterThan(0);
     expect((fichesB ?? []).some((f) => idsA.has(f.id))).toBe(false);
-  });
+  }, 180000);
 });

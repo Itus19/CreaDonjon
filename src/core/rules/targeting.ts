@@ -114,6 +114,8 @@ export function objetDeSortDe<T extends { id: string; summoned_by: string | null
  */
 export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement: number; parTour: number }>> = {
   "spiritual-weapon": { placement: 18, parTour: 6 },
+  // V4-167 : le Cube du Sanctuaire de dame Nature, posé à 36 m, déplacé de 18 m par une action Bonus.
+  "land-natures-sanctuary": { placement: 36, parTour: 18 },
 };
 
 /** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */

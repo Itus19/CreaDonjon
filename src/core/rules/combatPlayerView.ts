@@ -44,6 +44,8 @@ export interface PlayerCombatRow {
   spellObject?: boolean;
   /** V4-146 (esquisse A) : les lignes dans l'aura desquelles le MJ a dit cet allié, sans plan ; absent : aucune. */
   dansLAuraDe?: string[];
+  /** V4-163 : le tour (« round:rang ») où la réaction de cet allié est dépensée ; `null` : jamais ; absent : la vue ne le dit pas (avant la migration). */
+  reactionAt?: string | null;
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {
