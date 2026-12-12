@@ -106,7 +106,7 @@ export default function VoletDeLaSelection({
           apresGeste={apresGeste}
         >
           {!estPj && (
-            <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste }} />
+            <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste, sonTour: actif }} />
           )}
         </VoletDeCombat>
       </div>

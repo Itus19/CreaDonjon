@@ -112,6 +112,13 @@ export function playedByEngineCode(key: string): boolean {
  *   **Maître de l'occulte** (Occultiste 20), V4-136 : la Rouerie magique rend
  *   tous les emplacements de pacte (activation `cunning-master` de
  *   `warlock-magical-cunning`, réservée par `has_feature`).
+ * - **Incantation du barde** et **Secrets magiques** (Barde 10), V4-145 : les
+ *   emplacements, le DD et l'attaque au Charisme comme toute classe lanceuse ;
+ *   dès le niveau 10, les sorts préparés se choisissent aussi dans les listes du
+ *   clerc, du druide et du magicien (`listesDesSecretsMagiques`, `budgetSorts.ts`).
+ * - **Verbe de la création** (Barde 20), V4-151 : les deux mots de pouvoir
+ *   toujours préparés, et une seconde cible à 3 m de la première
+ *   (`ciblesDuMot`, `motsDePouvoir.ts`), au solo et à la table.
  * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
  *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
  *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
@@ -139,6 +146,9 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "sorcerer-arcane-apotheosis",
   "warlock-pact-magic",
   "warlock-eldritch-master",
+  "bard-spellcasting",
+  "bard-magical-secrets",
+  "bard-words-of-creation",
   "paladin-spellcasting",
   "druid-spellcasting",
   "druid-beast-spells",

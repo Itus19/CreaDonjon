@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { effectsV1ToV2 } from "@/src/core/rules/spellForm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncantationPnj } from "@/src/core/rules/npcSpells";
@@ -8,7 +9,7 @@ let des: number[] = [];
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max, des.shift() ?? 1) - 1 } }));
 
-const { resoudreSortDePnj, sortsJouables } = await import("./npcSpellCasting");
+const { lancerUnSoinTotal, resoudreSortDePnj, sortsJouables } = await import("./npcSpellCasting");
 type Mecanique = Parameters<typeof resoudreSortDePnj>[0]["mecanique"];
 
 const mage: IncantationPnj = {
@@ -50,7 +51,7 @@ describe("sortsJouables — V3.2-161", () => {
     expect(sortsJouables(mage, mecaniques, { "spell:fireball": 1 }, () => ({ ennemis: 3, allies: 0 }))).toEqual([
       { key: "light", usages: null, utilises: 0, moyenne: 0, impose: false },
       { key: "fireball", usages: 2, utilises: 1, moyenne: 31.5, impose: false, touches: 3 },
-      { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true },
+      { key: "hold-person", usages: 1, utilises: 0, moyenne: 0, impose: true, etats: [] },
     ]);
   });
 });
@@ -162,5 +163,70 @@ describe("resoudreSortDePnj — V4-120, l'attaque de sort par l'exécuteur", () 
     const lance = resoudreSortDePnj({ lanceur: "Le mage", cibles: [{ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0 }], incantation: lanceurDeTraits, mecanique: traitDeFeu, niveauLance: null, nomVu: null, modIncantation: 3 });
     expect(lance.degats.size).toBe(0);
     expect(lance.ratees).toEqual([]);
+  });
+});
+
+describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
+
+  const donnees = JSON.parse(readFileSync("data/srd/spell-effects-2024.json", "utf8")) as Record<string, { payload?: Mecanique["effets"] }>;
+  const mot = (key: string, nom: string, niveau: number): Mecanique => ({
+    key,
+    nom,
+    niveau,
+    genre: "threshold",
+    sauvegarde: null,
+    typeDegats: undefined,
+    impose: key === "power-word-stun",
+    effets: donnees[key]!.payload,
+    scaling: undefined,
+    zone: null,
+  });
+  const mortel = mot("power-word-kill", "Mot de pouvoir mortel", 9);
+  const etourdissant = mot("power-word-stun", "Mot de pouvoir étourdissant", 8);
+  const liche: IncantationPnj = { caracteristique: "int", dd: 20, bonusAttaque: null, sorts: [{ key: "power-word-kill", nom: "Power Word Kill", usages: 1, niveauLance: null }, { key: "power-word-stun", nom: "Power Word Stun", usages: 1, niveauLance: null }] };
+  const ysolde = (current: number) => ({ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2, pv: { current, max: 120, temp: 0 } });
+
+  it("jouables : Mortel vaut ses 12d12 au-dessus du seuil (le PNJ ignore les PV) ; Étourdissant impose Étourdi", () => {
+    const m = new Map([["power-word-kill", mortel], ["power-word-stun", etourdissant]]);
+    expect(sortsJouables(liche, m, {})).toEqual([
+      { key: "power-word-kill", usages: 1, utilises: 0, moyenne: 78, impose: false },
+      { key: "power-word-stun", usages: 1, utilises: 0, moyenne: 0, impose: true, etats: ["stunned"] },
+    ]);
+  });
+
+  it("Mortel sur une cible à 100 PV ou moins : morte sur le coup, des dégâts qui passent son maximum", () => {
+    const lance = resoudreSortDePnj({ lanceur: "La liche", cibles: [ysolde(40)], incantation: liche, mecanique: mortel, niveauLance: null, nomVu: "Mot de pouvoir mortel", modIncantation: 5 });
+    expect(lance.faits[0]).toContain("Ysolde meurt");
+    expect(lance.degats.get("pj")).toBe(160);
+    expect(lance.motDePouvoir?.degats[0]).toMatchObject({ who: "pj", lethal: true });
+  });
+
+  it("Mortel au-dessus de 100 PV : 12d12 psychiques", () => {
+    des = Array(12).fill(6);
+    const lance = resoudreSortDePnj({ lanceur: "La liche", cibles: [{ ...ysolde(110), pv: { current: 110, max: 120, temp: 0 } }], incantation: liche, mecanique: mortel, niveauLance: null, nomVu: null, modIncantation: 5 });
+    expect(lance.degats.get("pj")).toBe(72);
+    expect(lance.faits[0]).toContain("un sort");
+  });
+
+  it("Étourdissant à 150 PV ou moins : Étourdi tenu, sauvegarde de Constitution au DD de la fiche", () => {
+    const lance = resoudreSortDePnj({ lanceur: "Le glabrezu", cibles: [ysolde(90)], incantation: { ...liche, dd: 16 }, mecanique: etourdissant, niveauLance: null, nomVu: null, modIncantation: 4 });
+    expect(lance.ratees).toEqual(["pj"]);
+    expect(lance.motDePouvoir?.tenus[0]).toMatchObject({ bearer: "pj", conditions: ["stunned"], repeatSave: { ability: "con", dc: 16 } });
+    expect(lance.degats.size).toBe(0);
+  });
+
+  it("PV inconnus : rien n'est tranché", () => {
+    const lance = resoudreSortDePnj({ lanceur: "La liche", cibles: [{ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 }], incantation: liche, mecanique: mortel, niveauLance: null, nomVu: null, modIncantation: 5 });
+    expect(lance.faits[0]).toContain("points de vie inconnus");
+    expect(lance.degats.size).toBe(0);
+  });
+
+  it("Mot de pouvoir guérisseur : tous les PV rendus, les cinq états levés et À terre marqué « par sa Réaction »", () => {
+    const guerisseur: Mecanique = { ...mortel, key: "power-word-heal", nom: "Mot de pouvoir guérisseur", genre: "heal", impose: false, effets: donnees["power-word-heal"]!.payload };
+    const r = lancerUnSoinTotal(guerisseur, 9, { id: "participant:g1", pv: { current: 0, max: 85, temp: 0 } });
+    expect(r?.soin).toBe(85);
+    expect(r?.leves).toHaveLength(6);
+    expect(r?.leves.find((e) => e.key === "prone")).toMatchObject({ reaction: true });
+    expect(lancerUnSoinTotal(mortel, 9, { id: "x", pv: { current: 1, max: 2, temp: 0 } })).toBeNull();
   });
 });
