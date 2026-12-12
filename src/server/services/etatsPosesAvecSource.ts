@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { CLE_ETAT_POSE, cleDEtat, demandeUneSource } from "@/src/core/rules/etats";
@@ -42,7 +43,7 @@ export async function synchroniserEtatsPoses(
     // Retiré de la ligne, ou reposé avec une autre source : l'ancien effet part.
     if (!portes.has(cle) || (p.pose && cleDEtat(p.pose.etat) === cle)) await deleteFeatureEffect(supabase, e.id);
   }
-  if (!p.pose || !p.pose.sourceId || !demandeUneSource(p.pose.etat)) return { source: null };
+  if (!p.pose || !p.pose.sourceId || !demandeUneSource(p.pose.etat, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId))) return { source: null };
   const brut = etatsDe(p.ligne).find((c) => cleDEtat(c) === cleDEtat(p.pose!.etat));
   const source = p.lignes.find((l) => l.id === p.pose!.sourceId && l.id !== p.ligne.id);
   if (!brut || !source) return { source: null };

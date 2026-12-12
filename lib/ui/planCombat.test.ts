@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   VUE_DEPART,
   apercuZone,
+  CASE_M,
   arrondiDemi,
+  casesEntre,
+  casesRestantes,
+  caseLibre,
+  centreDeCase,
   arrondiPose,
   ciblesAEnvoyer,
   contourZone,
@@ -325,5 +330,39 @@ describe("V4-108 — les zones qui durent, peintes (esquisse A)", () => {
 
   it("une zone dont le jeton n'est pas posé n'est nulle part", () => {
     expect(zonesPeintes(zones, [{ id: "ilse", pos: null }])).toEqual([]);
+  });
+});
+
+describe("la grille de 1,50 m (V4-155)", () => {
+  it("une case fait 1,5 m et un jeton s'aimante au centre de sa case", () => {
+    expect(CASE_M).toBe(1.5);
+    expect(centreDeCase({ x: 0, y: 0 })).toEqual({ x: 0.75, y: 0.75 });
+    expect(centreDeCase({ x: 1.49, y: 1.5 })).toEqual({ x: 0.75, y: 2.25 });
+    expect(centreDeCase({ x: -0.1, y: -1.6 })).toEqual({ x: -0.75, y: -2.25 });
+  });
+
+  it("la diagonale compte une case (règles 2024)", () => {
+    const a = centreDeCase({ x: 0, y: 0 });
+    expect(casesEntre(a, centreDeCase({ x: 3, y: 0 }))).toEqual({ cases: 2, metres: 3 });
+    expect(casesEntre(a, centreDeCase({ x: 3, y: 3 }))).toEqual({ cases: 2, metres: 3 });
+    expect(casesEntre(a, centreDeCase({ x: 1.6, y: 4.6 }))).toEqual({ cases: 3, metres: 4.5 });
+    expect(casesEntre(a, a)).toEqual({ cases: 0, metres: 0 });
+  });
+
+  it("une case déjà occupée cède la plus proche libre, chaque jeton a sa case", () => {
+    const c = centreDeCase({ x: 0, y: 0 });
+    expect(caseLibre(c, [])).toEqual(c);
+    const voisine = caseLibre(c, [c]);
+    expect(voisine).not.toEqual(c);
+    expect(casesEntre(c, voisine).cases).toBe(1);
+    const huit = [...Array.from({ length: 9 }, (_, i) => centreDeCase({ x: c.x + ((i % 3) - 1) * 1.5, y: c.y + (Math.floor(i / 3) - 1) * 1.5 }))];
+    expect(casesEntre(c, caseLibre(c, huit)).cases).toBe(2);
+  });
+
+  it("les cases restantes du mouvement se lisent pendant le glissé", () => {
+    expect(casesRestantes(9, 0, 0)).toBe(6);
+    expect(casesRestantes(9, 3, 1)).toBe(3);
+    expect(casesRestantes(9, 0, 8)).toBe(-2);
+    expect(casesRestantes(9, 9, 0)).toBe(0);
   });
 });

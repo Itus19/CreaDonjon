@@ -14,13 +14,15 @@ import {
   type RecitSettings,
 } from "@/src/core/campaigns/recit";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
+import { PALIERS_DE_VIE, SERVICES_SRD } from "@/src/core/rules/servicesSrd";
+import { formatCpFr } from "@/src/i18n/fr";
 import { ROAD_DANGERS } from "@/src/core/voyage/imprevus";
 import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
 >;
 
 /**
@@ -116,6 +118,15 @@ export default function ReglagesPartie({
           onChange={() => onChange({ solo_hunger_thirst: !valeurs.solo_hunger_thirst })}
           titre={t("jeu.faim")}
           aide={t("jeu.faimAide")}
+        />
+        {/* V4-97 (esquisse A) — le train de vie du SRD, désactivé par défaut ; le prix d'un jour dans l'aide. */}
+        <Choix
+          libelle={t("jeu.trainDeVie")}
+          options={(["off", ...PALIERS_DE_VIE] as const).map((p) => ({ valeur: p, texte: t(`jeu.trainDeVieNiveaux.${p}`) }))}
+          actuelle={valeurs.solo_lifestyle ?? "off"}
+          aide={valeurs.solo_lifestyle ? `${SERVICES_SRD.trainDeVieCp[valeurs.solo_lifestyle] === 0 ? "Gratuit" : `${formatCpFr(SERVICES_SRD.trainDeVieCp[valeurs.solo_lifestyle])} par jour`}. ${t("jeu.trainDeVieAide")}` : t("jeu.trainDeVieAideOff")}
+          occupe={occupe}
+          onChange={(p) => onChange({ solo_lifestyle: p === "off" ? null : p })}
         />
         {/* V3.2-230 (ADR 0139) — le monde donne le danger de chaque route, ce réglage le multiplie. */}
         <Choix

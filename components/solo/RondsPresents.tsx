@@ -57,6 +57,7 @@ interface Rond {
   perception: PerceptionPercue | null;
   esquisse: boolean;
   inconnu: boolean;
+  aGages: boolean;
 }
 
 function initiales(nom: string): string {
@@ -141,8 +142,8 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
   const { deplierMonde, interlocuteur } = useSoloContexte();
 
   const ronds: Rond[] = [
-    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false, inconnu: p.inconnu === true })),
-    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true, inconnu: s.inconnu })),
+    ...present.map((p) => ({ id: p.entityId, nom: p.name, zone: p.zone, perception: p.perception ?? null, esquisse: false, inconnu: p.inconnu === true, aGages: p.aGages === true })),
+    ...sketches.map((s) => ({ id: s.id, nom: s.name, zone: s.zone, perception: null, esquisse: true, inconnu: s.inconnu, aGages: false })),
   ];
 
   // Un changement de deux crans ou plus pulse une fois (specs/psyche-pnj.md §5). La perception
@@ -172,7 +173,7 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
         const separateur = i > 0 && ronds.some((r) => ORDRE_ZONES.indexOf(r.zone) < i);
         return groupe.map((r, j) => {
           const perception = libellePerception(r.perception);
-          const libelle = [r.nom, r.inconnu ? t("inconnu") : null, perception, ZONE_LABELS[r.zone], r.esquisse ? t("sansFiche") : null].filter(Boolean).join(" · ");
+          const libelle = [r.nom, r.aGages ? t("aGages") : null, r.inconnu ? t("inconnu") : null, perception, ZONE_LABELS[r.zone], r.esquisse ? t("sansFiche") : null].filter(Boolean).join(" · ");
           const parle = interlocuteur !== null && cle(interlocuteur) === cle(r.nom);
           return (
             <li key={r.id} className={`flex flex-col items-center ${separateur && j === 0 ? "border-t border-edge pt-2" : ""}`}>
@@ -183,10 +184,14 @@ export default function RondsPresents({ present, sketches }: { present: SceneVie
                 title={libelle}
                 className={`rounded-full transition-opacity hover:opacity-100 motion-reduce:transition-none ${r.zone === "far" ? "opacity-60" : ""} ${
                   parle ? "bg-accent/15 ring-2 ring-accent/30" : ""
-                } ${pulses.has(r.id) ? "motion-safe:animate-[pulse_1s_ease-in-out_1]" : ""}`}
+                } ${pulses.has(r.id) ? "motion-safe:animate-[pulse_1s_ease-in-out_1]" : ""} ${
+                  // V4-97 (esquisse A) : la marque dorée d'une personne engagée à gages ; « à gages » dans son libellé.
+                  r.aGages ? "outline outline-2 outline-offset-1 outline-accent" : ""
+                }`}
               >
                 <AvatarPresent nom={r.nom} perception={r.perception} esquisse={r.esquisse} inconnu={r.inconnu} />
               </button>
+
             </li>
           );
         });

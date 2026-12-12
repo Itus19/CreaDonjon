@@ -1913,6 +1913,7 @@
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
       "inconnu": "inconnu·e",
+      "aGages": "à gages",
       "zones": {
         "engaged": "au contact",
         "near": "proche",
@@ -2589,8 +2590,12 @@
     "retirerDuPlan": "Retirer {nom} du plan",
     "metres": "{n, number} m",
     "planVide": "Aucun jeton n'est posé. Pose-les depuis « À poser ».",
-    "aide": "Touche un jeton pour le choisir, puis un autre pour lire la distance. Glisse un jeton pour le déplacer.",
-    "distanceEntre": "{de} – {vers} : {n, number} m",
+    "aide": "Chaque case fait 1,50 m. Touche un jeton pour le choisir, puis un autre pour lire la distance. Glisse un jeton pour le déplacer : il se pose au centre d'une case.",
+    "casesEtMetres": "{cases, plural, one {# case} other {# cases}} · {n, number} m",
+    "distanceEntre": "{de} – {vers} : {cases, plural, one {# case} other {# cases}} · {n, number} m",
+    "casesRestantes": "{n, plural, =0 {Plus de mouvement} one {# case restante} other {# cases restantes}}",
+    "casesAuDela": "{n, plural, one {# case de trop} other {# cases de trop}}",
+    "toutRanger": "Tout ranger",
     "mouvementTour": "{nom} : {deplace, number} m sur {vitesse, number} m ce tour-ci.",
     "mouvementDepasse": "Au-delà de la vitesse : le MJ tranche.",
     "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
@@ -4591,7 +4596,11 @@
       "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte.",
       "routes": "Imprévus sur la route",
       "routesAide": "Le monde donne le danger de chaque route ; ce réglage le multiplie. Vaut aussi pour les nuits dehors.",
-      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" }
+      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" },
+      "trainDeVie": "Train de vie",
+      "trainDeVieAide": "Le prix d'un jour se règle toutes les sept nuits ; la nuit payée à l'auberge est déduite. Les gens le voient à ta mise.",
+      "trainDeVieAideOff": "Rien n'est prélevé : tu paies seulement ce que tu achètes.",
+      "trainDeVieNiveaux": {"off": "Désactivé", "mendiant": "Mendiant", "miserable": "Misérable", "pauvre": "Pauvre", "modeste": "Modeste", "confortable": "Confortable", "riche": "Riche", "aristocratique": "Aristocratique"}
     },
     "magie": {
       "titre": "Magie",

@@ -3,6 +3,7 @@ import { zPlayStyle, type PlayStyle } from "../remote/feed";
 import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
 import { DEFAULT_ROAD_DANGER, ROAD_DANGERS, type RoadDanger } from "../voyage/imprevus";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
+import { PALIERS_DE_VIE, type PalierDeVie } from "../rules/servicesSrd";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
 /**
@@ -63,6 +64,8 @@ export interface CampaignTableSettings {
    * 7 décembre). Mains et bouche libres sont toujours vérifiées.
    */
   solo_costly_components: boolean;
+  /** V4-97 — le train de vie du personnage (SRD), payé toutes les sept nuits ; `null` : rien n'est compté. Coupé par défaut, comme la faim et la soif. */
+  solo_lifestyle: PalierDeVie | null;
   /** V3.2-113 — combien d'intrigues tournent dans chaque ville (specs/intrigues.md §7). Ordinaire par défaut. */
   solo_intrigue_density: IntrigueDensity;
   /** V3.2-113 — à quel point le monde tourne autour du personnage ; ne touche jamais aux dés. Remarquable par défaut. */
@@ -105,6 +108,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   solo_permadeath: false,
   solo_hunger_thirst: false,
   solo_costly_components: false,
+  solo_lifestyle: null,
   solo_road_danger: DEFAULT_ROAD_DANGER,
   solo_intrigue_density: DEFAULT_INTRIGUE_DENSITY,
   solo_destiny: DEFAULT_DESTINY,
@@ -137,6 +141,8 @@ export const zCampaignTableSettings = z
     solo_hunger_thirst: z.boolean().optional(),
     /** V3.2-222 : les composantes coûteuses, réglables en cours de partie. */
     solo_costly_components: z.boolean().optional(),
+    /** V4-97 : le train de vie, réglable en cours de partie ; `null` le coupe. */
+    solo_lifestyle: z.enum(PALIERS_DE_VIE).nullable().optional(),
     /** V3.2-113 : densité d'intrigues et destinée, réglables en cours de partie ; valent pour l'avenir. */
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).optional(),
     solo_road_danger: z.enum(ROAD_DANGERS).optional(),
@@ -168,6 +174,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     solo_permadeath: source.solo_permadeath === true,
     solo_hunger_thirst: source.solo_hunger_thirst === true,
     solo_costly_components: source.solo_costly_components === true,
+    solo_lifestyle: z.enum(PALIERS_DE_VIE).safeParse(source.solo_lifestyle).data ?? null,
     solo_intrigue_density: z.enum(INTRIGUE_DENSITIES).safeParse(source.solo_intrigue_density).data ?? DEFAULT_INTRIGUE_DENSITY,
     solo_road_danger: z.enum(ROAD_DANGERS).safeParse(source.solo_road_danger).data ?? DEFAULT_ROAD_DANGER,
     solo_destiny: z.enum(DESTINIES).safeParse(source.solo_destiny).data ?? DEFAULT_DESTINY,
@@ -205,6 +212,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_permadeath: patch.solo_permadeath ?? current.solo_permadeath,
     solo_hunger_thirst: patch.solo_hunger_thirst ?? current.solo_hunger_thirst,
     solo_costly_components: patch.solo_costly_components ?? current.solo_costly_components,
+    solo_lifestyle: patch.solo_lifestyle !== undefined ? patch.solo_lifestyle : current.solo_lifestyle,
     solo_intrigue_density: patch.solo_intrigue_density ?? current.solo_intrigue_density,
     solo_road_danger: patch.solo_road_danger ?? current.solo_road_danger,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,

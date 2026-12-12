@@ -40,12 +40,14 @@ export function premierReveil(p: {
   tirer: (fin: GameTime) => EvenementDeNuit | null;
   /** V4-110 (`hearing.none`, Assourdi) : aucun bruit ne le réveille ; une attaque (réveil `null`) le réveille toujours. */
   sourd?: boolean;
+  /** V4-97 : une garde à gages veille ; un bruit sans danger ne réveille pas le personnage (une attaque, si). */
+  veille?: boolean;
 }): NuitCoupee | null {
   for (let dormies = 60; dormies <= p.minutes; dormies += 60) {
     const fin = advanceTime(p.debut, dormies);
     const ev = p.tirer(fin);
     if (!ev) continue;
-    if (ev.reveil !== null && (p.sourd || p.perceptionPassive < ev.reveil)) continue;
+    if (ev.reveil !== null && (p.sourd || p.veille || p.perceptionPassive < ev.reveil)) continue;
     return { minutesDormies: dormies, evenement: ev, reveil: fin };
   }
   return null;

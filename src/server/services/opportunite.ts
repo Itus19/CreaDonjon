@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -36,12 +37,13 @@ type TypedClient = SupabaseClient<Database>;
 // V4-109 : la réaction d'un participant vit dans `reactionDuParticipant.ts` (sans cycle d'import) ; ré-exportée ici.
 export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
+import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
 
 /** V4-130 : une créature stupéfiée par un Coup brutal ne fait pas d'attaque d'opportunité. */
-function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1]): boolean {
+function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1], definitions: DefinitionsDEtats): boolean {
   const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
-  return peutReagir(p, scene) && !opportuniteInterdite(etats);
+  return peutReagir(p, scene, definitions) && !opportuniteInterdite(etats);
 }
 
 /** La meilleure attaque au contact d'une fiche allégée (celle que `tactiqueDuPnj` prendrait). */
@@ -105,12 +107,13 @@ export async function opportunitesContreLePj(
     const apres = params.depart.apres.get(p.entity_id!);
     return avant !== undefined && apres !== undefined && sortDuContact(avant, apres);
   };
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const ids = attaquantsDOpportunite({
     desengage: budget.disengaged === true,
     menaces: ennemis.flatMap((p) => {
       const fiche = fiches.get(p.entity_id!);
       if (!fiche) return [];
-      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionLibreCeRound(usageDe(p), combat.round), peutAgir: peutFrapperEnOpportunite(p, scene), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
+      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionLibreCeRound(usageDe(p), combat.round), peutAgir: peutFrapperEnOpportunite(p, scene, definitions), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
     }),
   });
   if (ids.length === 0) return [];
@@ -144,13 +147,14 @@ export async function pretsContreLePj(
     const lu = zStatblockBlockData.safeParse(b.data);
     if (lu.success) fiches.set(b.entity_id, lu.data);
   }
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const ids = candidats.flatMap((p) => {
     const fiche = fiches.get(p.entity_id!);
     const ou = params.at[p.id];
     if (!fiche || !ou) return [];
     const allonge = allongeDuPnj(fiche.actions);
     const entre = distance(params.avant, ou) > allonge + 0.01 && distance(params.apres, ou) <= allonge + 0.01;
-    const libre = peutFrapperEnOpportunite(p, params.scene) && reactionLibreCeRound(usageDe(p), combat.round) && meilleureAuContact(fiche) !== null;
+    const libre = peutFrapperEnOpportunite(p, params.scene, definitions) && reactionLibreCeRound(usageDe(p), combat.round) && meilleureAuContact(fiche) !== null;
     return entre && libre ? [p.id] : [];
   });
   if (ids.length === 0) return { faits: [], declenches: [] };
@@ -193,13 +197,14 @@ async function porterLesCoups(
   };
   if (dejaPorte !== null && dejaPorte > 0) blesser(dejaPorte);
   // V4-66 : le personnage qui esquive (Esquiver, puis il recule) subit les attaques au désavantage.
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, base.campaignId);
   const esquive = esquiveActive(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   for (const [i, id] of ids.entries()) {
     if (pv <= 0) break;
     const p = lignes.find((l) => l.id === id);
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
-    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
+    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
     const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, esquive ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
@@ -335,7 +340,7 @@ export async function paradeDuPnj(
     if (!paradeRetourneLeCoup({ total: params.total, naturel: params.naturel, critRange: params.critRange, ca: params.ca, bonus: BONUS_DE_BOUCLIER })) return null;
     return { fait: `Le Bouclier de ${cible.label} tient encore (+${BONUS_DE_BOUCLIER} à la CA, ${params.ca + BONUS_DE_BOUCLIER}) : le coup est arrêté.`, ca: params.ca + BONUS_DE_BOUCLIER };
   }
-  if (!peutReagir(cible, scene) || !reactionLibreCeRound(usageDe(cible), combat.round)) return null;
+  if (!peutReagir(cible, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(cible), combat.round)) return null;
   const bloc = (await listBlocksByTypeForEntities(supabase, [cible.entity_id], "statblock"))[0];
   const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
   if (!fiche?.success) return null;

@@ -61,6 +61,8 @@ export type MjToolWindowData =
       pcOptions: { id: string; name: string }[];
       monsters: MonstreInitiative[];
       conditions: string[];
+      /** V4-124 : les états qui demandent leur source, d'après leur fiche. */
+      etatsASource: string[];
     }
   | { tool: "creation-personnage"; worldId: string }
   | { tool: "calendrier"; calendar: CalendarConfigInput }

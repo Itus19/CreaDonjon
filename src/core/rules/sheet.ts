@@ -860,6 +860,8 @@ export function characterSheet(
   activeEffects: ActiveEffect[],
   /** Poids total porte (§ encombrement) — 0 par defaut, aucun appelant existant n'est affecte. */
   carriedWeight = 0,
+  /** V4-97 : la Force cumulée des porteurs à gages, qui prennent leur part de la charge. */
+  forceDesPorteurs = 0,
 ): DerivedSheet {
   const totalLevel = build.classes.reduce((sum, c) => sum + c.level, 0);
   const proficiencyBonus = proficiencyBonusForLevel(totalLevel);
@@ -950,7 +952,7 @@ export function characterSheet(
   // plutot que d'etre precalcule avec le reste — n'affecte jamais ability.*,
   // ac, ni hp.max, seulement savingThrows/skills/speed ci-dessous.
   const encumbrance: EncumbranceResult = ruleset.characterRules
-    ? computeEncumbrance(abilities.str.score, carriedWeight, ruleset.characterRules.encumbrance)
+    ? computeEncumbrance(abilities.str.score, carriedWeight, ruleset.characterRules.encumbrance, forceDesPorteurs)
     : { carried: carriedWeight, capacity: 0, tier: "none", speedPenalty: 0, disadvantageAbilities: [] };
   allModifiers.push(...encumbranceModifiers(encumbrance, "encumbrance", "Encombrement"));
 

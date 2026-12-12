@@ -182,6 +182,8 @@ export interface SceneView {
     etat?: EtatVisible;
     /** V3.2-268 (ADR 0144) : le personnage ignore son nom ; `name` est ce qu'on voit de lui. Absent hors du solo. */
     inconnu?: boolean;
+    /** V4-97 : une personne à gages du personnage. Absent sinon. */
+    aGages?: true;
   }[];
   /** V3-C2 — les personnages incidents de la scene : un nom et un trait tires au generateur, jamais une fiche. */
   sketches: {

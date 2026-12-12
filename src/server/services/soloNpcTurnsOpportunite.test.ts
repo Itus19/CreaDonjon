@@ -9,6 +9,11 @@ import type { Database } from "@/src/types/database";
  * simulée ; le moral se joue pour de vrai (dé fixé à 10, modificateur −5).
  */
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 
 type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; turn_usage: unknown };

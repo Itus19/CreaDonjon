@@ -9,6 +9,11 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
  * qui connaît Contresort est repérée. Base simulée.
  */
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 
 const ligne = (p: Partial<CombatParticipantRow> & { id: string }): CombatParticipantRow =>
