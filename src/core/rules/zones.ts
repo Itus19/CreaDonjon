@@ -40,6 +40,15 @@ export interface ZoneFigee {
   spared?: string[];
   hits?: CoupFige[];
   scene?: NonNullable<ZoneBrick["scene"]>;
+  /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
+  modifiers?: ModificateurDeZone[];
+}
+
+/** Un modificateur qu'une zone donne, figé à la pose. */
+export interface ModificateurDeZone {
+  target: string;
+  op: "add" | "set" | "min" | "max" | "advantage" | "disadvantage";
+  value?: number;
 }
 
 export interface PeriodiqueFige {
@@ -69,6 +78,10 @@ export const zZoneFigee = z.object({
     )
     .optional(),
   scene: zZoneScene.optional(),
+  modifiers: z
+    .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
+    .max(20)
+    .optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -90,7 +103,20 @@ const SANS_DE: Rng = {
  * (l'appelant la refuse). `spared` : les créatures désignées au lancement,
  * gardées seulement si la zone le permet (`spare_chosen`).
  */
-export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>>, spared?: readonly string[]): ZoneFigee {
+export function figerZone(
+  zone: ZoneBrick,
+  refs: Readonly<Record<string, number>>,
+  spared?: readonly string[],
+  /** V4-167 : la cible d'un modificateur `{choice:…}` selon les choix du lanceur ; `null` : rien à donner. Absent : la cible telle quelle. */
+  resoudreCible?: (target: string) => string | null,
+): ZoneFigee {
+  const modifiers = (zone.modifiers ?? []).flatMap((m): ModificateurDeZone[] => {
+    const target = resoudreCible ? resoudreCible(m.target) : m.target;
+    if (target === null || target.includes("{choice:")) return [];
+    if (m.op !== "add" && m.op !== "set" && m.op !== "min" && m.op !== "max" && m.op !== "advantage" && m.op !== "disadvantage") return [];
+    const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
+    return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
+  });
   return {
     area: zone.area,
     anchor: zone.anchor,
@@ -110,7 +136,26 @@ export function figerZone(zone: ZoneBrick, refs: Readonly<Record<string, number>
         }
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
+    ...(modifiers.length > 0 ? { modifiers } : {}),
   };
+}
+
+/**
+ * V4-167 — ce que les zones posées donnent à une créature là où elle se tient
+ * (Sanctuaire de dame Nature : Abri partiel, Résistance), une entrée par zone
+ * qui la touche. Lu comme une aura reçue : recalculé à chaque jet, jamais
+ * stocké (règle 16). Sans position, rien.
+ */
+export function modificateursDesZones(
+  zones: readonly ZonePosee[],
+  creature: CreatureEnZone & { pos: Point | null },
+  campDe: (id: string) => string | null,
+): { key: string; label: string; modifiers: ModificateurDeZone[] }[] {
+  if (!creature.pos) return [];
+  const pos = creature.pos;
+  return zones
+    .filter((z) => (z.zone.modifiers ?? []).length > 0 && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
+    .map((z) => ({ key: `zone:${z.instanceId}`, label: z.label, modifiers: z.zone.modifiers ?? [] }));
 }
 
 export function figerPeriodiques(list: readonly PeriodicBrick[], refs: Readonly<Record<string, number>>): PeriodiqueFige[] {

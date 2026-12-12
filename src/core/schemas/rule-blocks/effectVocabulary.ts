@@ -254,9 +254,16 @@ export const zZoneBrick = z
     spare_chosen: z.boolean().optional(),
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
+    /**
+     * V4-167 (Sanctuaire de dame Nature) : ce que la zone donne à chaque
+     * créature qu'elle touche, tant qu'elle s'y trouve (Abri partiel,
+     * Résistance), comme une aura. Une cible `{choice:…}` se résout avec les
+     * choix du lanceur au moment de la pose.
+     */
+    modifiers: z.array(zModifier).optional(),
   })
   .refine((z0) => z0.area.shape !== "cone" && z0.area.shape !== "line", { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation." })
-  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined, { message: "Une zone qui dure agit, ou change la scène." });
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
 /** D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure. */

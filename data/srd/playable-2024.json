@@ -8904,5 +8904,120 @@
         }
       ]
     }
+  },
+  "land-natures-sanctuary": {
+    "_regle": "Sanctuaire de dame Nature (Cercle de la Terre 14, V4-167) : action Magie, une utilisation de Forme sauvage ; un Cube de 4,50 m posé au sol à 36 m (l'objet du sort sur le plan), 1 minute ; le druide et ses alliés dedans ont un Abri partiel (cible `cover`, lue à la CA et aux sauvegardes de Dextérité), et la Résistance de Protégé de dame Nature selon le terrain choisi ; par une action Bonus, le Cube se déplace de 18 m (DEPLACEMENT_DES_OBJETS_DE_SORT). Il tombe à la mort du druide ; à l'état Neutralisé, le MJ le retire.",
+    "activation": {
+      "activations": [
+        {
+          "id": "natures-sanctuary",
+          "label": {
+            "fr": "Sanctuaire de dame Nature",
+            "en": "Nature's Sanctuary"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "wild-shape",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "land-natures-sanctuary",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "natures-sanctuary"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez dépenser une utilisation de Forme sauvage pour faire apparaître au sol des plantes grimpantes et arbres spectraux dans un Cube de 4,50 m, dans un rayon de 36 m de vous."
+          }
+        },
+        {
+          "id": "move-natures-sanctuary",
+          "label": {
+            "fr": "Déplacer le Sanctuaire",
+            "en": "Move the Sanctuary"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez déplacer au sol le Cube d’un maximum de 18 m"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "natures-sanctuary",
+          "label": {
+            "fr": "Sanctuaire de dame Nature",
+            "en": "Nature's Sanctuary"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dies",
+              "subject": "bearer"
+            }
+          ],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "move-natures-sanctuary"
+          },
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 4.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "allies",
+            "self": true,
+            "modifiers": [
+              {
+                "target": "cover",
+                "op": "max",
+                "value": 2
+              },
+              {
+                "target": "resist.{choice:land-circle-of-the-land-spells.land|arid=fire,polar=cold,temperate=lightning,tropical=poison}",
+                "op": "add",
+                "value": 1
+              }
+            ]
+          },
+          "passage": "Vous et vos alliés bénéficiez d’un Abri partiel dans la zone et vos alliés reçoivent la Résistance que vous octroie actuellement Protégé de dame Nature tant qu’ils restent dans la zone."
+        }
+      ]
+    }
   }
 }

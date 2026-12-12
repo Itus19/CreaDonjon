@@ -11,6 +11,9 @@ import { instantiateDurableEffect, expireEffects } from "./durableEffects";
 import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
 import { archidruide, porteeDuSortMineur } from "./druide";
 import { ageDuCorps, tirerLesMorts } from "./annees";
+import { figerZone, modificateursDesZones, zonesPosees } from "./zones";
+import { ABRI_PARTIEL, abriDesModificateurs } from "./abri";
+import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import type { Rng } from "../dice/rng";
 
@@ -190,5 +193,43 @@ describe("Les trois aptitudes partielles comblées (Compléter d'abord, 12 déce
     const morts = tirerLesMorts({ personnes, mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
     const mortsLentes = tirerLesMorts({ personnes: personnes.map((x) => ({ ...x, vieillitLentement: true })), mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
     expect(mortsLentes).toBeLessThan(morts);
+  });
+});
+
+describe("Sanctuaire de dame Nature (Cercle de la Terre 14)", () => {
+  const b = bloc("land-natures-sanctuary");
+  const effet = b.durable_effects[0]!;
+
+  it("action Magie et une Forme sauvage : le Cube de 4,50 m est l'objet du sort, 1 minute, déplacé par une action Bonus", () => {
+    const [pose, deplacer] = b.activations;
+    expect(pose!.cost).toEqual({ action: "magic", resources: [{ key: "wild-shape", amount: { op: "num", value: 1 } }] });
+    expect(pose!.effects[0]).toMatchObject({ action: "summon", creature: "land-natures-sanctuary", replaces: true });
+    expect(effet.zone).toMatchObject({ area: { shape: "cube", size: 4.5 }, anchor: "spell_object", affects: "allies", self: true });
+    expect(effet.duration).toEqual({ unit: "minute", amount: 1 });
+    expect(effet.token).toMatchObject({ unlimited: true, grants: deplacer!.id });
+    expect(deplacer!.cost.action).toBe("bonus");
+    expect(DEPLACEMENT_DES_OBJETS_DE_SORT["land-natures-sanctuary"]).toEqual({ placement: 36, parTour: 18 });
+  });
+
+  it("dedans, le druide et ses alliés ont un Abri partiel et la Résistance du terrain choisi ; un ennemi, ou un allié dehors, rien", () => {
+    const fige = figerZone(effet.zone!, {}, undefined, (t) => resolveChoiceTarget(t, { "land-circle-of-the-land-spells.land": ["arid"] }));
+    expect(fige.modifiers).toEqual([
+      { target: "cover", op: "max", value: 2 },
+      { target: "resist.fire", op: "add", value: 1 },
+    ]);
+    const zones = zonesPosees([{ instanceId: "s1", label: "Sanctuaire", source: "druide", bearer: "druide", zone: fige, ruleKey: "land-natures-sanctuary" }], () => ({ x: 10, y: 10 }));
+    const camp = (id: string) => (id === "gobelin" ? "adversaires" : "allies");
+    const allie = modificateursDesZones(zones, { id: "barde", team: "allies", pos: { x: 11, y: 10 } }, camp);
+    expect(allie).toHaveLength(1);
+    expect(abriDesModificateurs(allie[0]!.modifiers)).toBe(ABRI_PARTIEL);
+    expect(modificateursDesZones(zones, { id: "druide", team: "allies", pos: { x: 10, y: 11 } }, camp)).toHaveLength(1);
+    expect(modificateursDesZones(zones, { id: "gobelin", team: "adversaires", pos: { x: 10, y: 10 } }, camp)).toHaveLength(0);
+    expect(modificateursDesZones(zones, { id: "barde", team: "allies", pos: { x: 20, y: 10 } }, camp)).toHaveLength(0);
+    expect(modificateursDesZones(zones, { id: "barde", team: "allies", pos: null }, camp)).toHaveLength(0);
+  });
+
+  it("sans terrain choisi, seul l'abri reste", () => {
+    const fige = figerZone(effet.zone!, {}, undefined, (t) => resolveChoiceTarget(t, {}));
+    expect(fige.modifiers).toEqual([{ target: "cover", op: "max", value: 2 }]);
   });
 });

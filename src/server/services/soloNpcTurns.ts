@@ -756,7 +756,7 @@ export async function jouerTourDesPnj(
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
       // V4-169 : ses propres auras (Aura de protection) comptent à ses sauvegardes ; sa fiche n'est relue qu'une fois, et seulement si l'une le couvre.
-      if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr" });
+      if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr", lignes });
       // V4-152 : l'abri reçu d'une aura (Châtiment de protection) compte aussi aux sauvegardes de Dextérité.
       const abri = ability === "dex" ? (await abriDeLaLigne(ligne)).bonus : 0;
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
@@ -1811,7 +1811,7 @@ export async function jouerTourDesPnj(
           if (ligne.id === pj.id && pj.entity_id) {
             ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
             // V4-169 : ses propres auras (Aura de protection) comptent aussi contre un sort.
-            if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr" });
+            if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr", lignes });
             const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
             bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
           } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {

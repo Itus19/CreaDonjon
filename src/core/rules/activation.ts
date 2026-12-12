@@ -172,6 +172,8 @@ export function planActivation(p: {
   retraits?: readonly string[];
   /** V4-108 : les créatures que la zone posée épargne (Esprits gardiens), désignées au lancement. */
   spared?: readonly string[];
+  /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
+  resoudreCible?: (target: string) => string | null;
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -288,6 +290,7 @@ export function planActivation(p: {
       rng: p.rng,
       ...(p.locale !== undefined ? { locale: p.locale } : {}),
       ...(p.spared ? { spared: p.spared } : {}),
+      ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;
