@@ -73,6 +73,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Char.",
+    "combat": "Combat",
     "edition": "Edit",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2396,6 +2397,19 @@
     "recharge": "recharge 5-6 · ready",
     "rechargeVide": "recharge 5-6 · spent",
     "erreurLancer": "The cast could not be sent. Try again.",
+    "legendaire": "Legendary",
+    "resistanceLegendaire": "Resistance",
+    "pastillesDe": "{quoi}: {reste} of {max}",
+    "legendaireCout": "Legendary · {cout}",
+    "legendaireVerrouillee": "already used since its turn",
+    "legendaireSonTour": "Not during its own turn",
+    "legendaireGeste": "the engine doesn't play it: describe its effect",
+    "legendaireJouee": "{nom} takes a legendary action: {action}.",
+    "antre": "Lair",
+    "antreAide": "In its lair, the creature has more legendary actions or Legendary Resistances.",
+    "dansSonAntre": "{nom} is in its lair.",
+    "horsDeSonAntre": "{nom} is no longer in its lair.",
+    "legendaireAttaque": "{nom} attack",
     "degager": "Escape",
     "tenter": "Try",
     "empoignePar": "Grappled by {nom}",
@@ -2595,6 +2609,70 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "bataille": {
+    "aria": "Battle screen",
+    "ordreDuTour": "Turn order",
+    "creatureSelectionnee": "Selected creature",
+    "selectionner": "Select {nom}",
+    "tourEnCours": "current turn",
+    "caCourt": "AC {n}",
+    "etatsEnPlus": "+{n}",
+    "horsDeCombat": "out of the fight",
+    "aucunParticipant": "No participant: add some with \"+ Creature\".",
+    "barre": {
+      "precedent": "Previous",
+      "auSuivant": "Next",
+      "tourDe": "{nom}'s turn",
+      "creature": "Creature",
+      "suspendre": "Suspend",
+      "menace": "Threat: {restant} / {total} XP"
+    },
+    "poignee": "Resize the plan and the tabbed area",
+    "onglets": {
+      "aria": "Bottom area",
+      "journal": "Log",
+      "combat": "Combat",
+      "journalJoueuse": "What just happened",
+      "zonesEtEffets": "Zones and effects",
+      "enAttente": "Waiting",
+      "regles": "Rules"
+    },
+    "journal": {
+      "vide": "Nothing yet: the rolls and effects of the fight will appear here.",
+      "erreur": "The log could not be read.",
+      "marqueMain": "by hand",
+      "marqueJet": "roll",
+      "marqueEffet": "effect",
+      "total": "total {n}",
+      "note": "The hand corrections listed here are the ones made from this screen since it was opened.",
+      "saisie": "Feed input"
+    },
+    "effets": {
+      "vide": "No zone, no aura, no condition right now.",
+      "zone": "Zone",
+      "aura": "Aura",
+      "etat": "Condition",
+      "auraPortee": "carried by this character",
+      "note": "The remaining duration is only given for zones; conditions and auras have none in the reading.",
+      "duree": {
+        "tours": "{nombre, plural, one {# round} other {# rounds}}",
+        "finDeTour": "until the end of {nom}'s turn",
+        "concentration": "concentration",
+        "repos": "until a rest"
+      }
+    },
+    "attente": {
+      "vide": "Nobody is awaited: no reaction, no saving throw.",
+      "reactions": "Reactions and opportunity attacks",
+      "sauvegardes": "Saving throws requested",
+      "prets": "Readied actions"
+    },
+    "volet": {
+      "aucun": "Pick a creature in the turn order or on the plan.",
+      "gestes": "GM tools",
+      "gestesAide": "Corrections, condition with a source, rename, reroll initiative, remove from the fight, full sheet."
+    }
+  },
   "planCombat": {
     "cache": "hidden",
     "invisible": "invisible",
@@ -2653,6 +2731,104 @@
     "laisser": "Not this time",
     "erreur": "The answer could not be sent. Try again."
   },
+  "voletCombat": {
+    "aria": "Combat panel for {nom}",
+    "finir": "End turn",
+    "finirConfirmeTitre": "End the turn?",
+    "finirConfirmeMessage": "Still left: {reste}. End the turn anyway?",
+    "finirConfirmeOui": "End turn",
+    "finirConfirmeNon": "Keep playing",
+    "finirReste": {"action": "an action", "attaques": "attacks", "bonus": "a bonus action", "mouvement": "movement"},
+    "ca": "AC",
+    "pv": "HP",
+    "pvTemp": "+{n} temp.",
+    "epuisement": "Exhaustion",
+    "inspiration": "Inspiration",
+    "pvTitre": "{pv} hit points out of {max}",
+    "plus": "Increase: {jauge}",
+    "moins": "Decrease: {jauge}",
+    "corrections": "Rare corrections",
+    "correctionsTitre": "Rare corrections (combat AC, temporary HP)",
+    "tourAria": "What is left of the turn",
+    "action": "Action",
+    "bonus": "Bonus",
+    "reaction": "Reaction",
+    "attaques": "{n, plural, one {# attack} other {# attacks}}",
+    "depensee": "spent",
+    "mouvement": "Movement left",
+    "etats": "Conditions",
+    "aucun": "none",
+    "retirerEtat": "Remove the {nom} condition",
+    "ajouterEtat": "Add a condition",
+    "aucunEtatAPoser": "No other condition to add.",
+    "actionsDeBase": "Basic actions",
+    "aider": "Help…",
+    "aiderQui": "Help: {nom}",
+    "fiche": "{nom}'s sheet",
+    "monstreActions": "This creature's attacks and abilities are shown by the screen that mounts the panel.",
+    "erreurGeste": "The change could not be saved.",
+    "erreurActionCommune": "The action could not be played.",
+    "erreurCacher": "Hide could not be played.",
+    "actionJouee": "{nom}: played.",
+    "actionHorsBudget": "{nom}: played, but the turn's action was already spent.",
+    "actionInterdite": "{nom}: not possible, {etat}.",
+    "discretion": "Hide: Stealth check {total}.",
+    "noteVolet": "Combat panel",
+    "base": {
+      "attack": {
+        "nom": "Attack",
+        "texte": "An attack with a weapon or unarmed: pick it from the attacks above."
+      },
+      "dodge": {
+        "nom": "Dodge",
+        "texte": "Until the start of your next turn, attacks against you have disadvantage and you have advantage on Dexterity saves."
+      },
+      "dash": {
+        "nom": "Dash",
+        "texte": "Your Speed is added to your movement for this turn."
+      },
+      "disengage": {
+        "nom": "Disengage",
+        "texte": "Your movement this turn does not provoke opportunity attacks."
+      },
+      "help": {
+        "nom": "Help",
+        "texte": "Give an ally advantage on their next check, or on their next attack against a target near you."
+      },
+      "hide": {
+        "nom": "Hide",
+        "texte": "A Stealth check, rolled by the server, to slip out of sight."
+      },
+      "ready": {
+        "nom": "Ready",
+        "texte": "Prepare an action or a move for a circumstance you choose; you carry it out with your reaction."
+      },
+      "grapple": {
+        "nom": "Grapple",
+        "texte": "An unarmed attack: the target resists with a Strength or Dexterity save, or is grappled."
+      },
+      "shove": {
+        "nom": "Shove",
+        "texte": "An unarmed attack to knock the target prone or push it 5 ft away."
+      },
+      "search": {
+        "nom": "Search",
+        "texte": "A Wisdom check (Perception, Insight, Medicine, Survival or Animal Handling) to spot what escapes you."
+      },
+      "study": {
+        "nom": "Study",
+        "texte": "An Intelligence check (Arcana, History, Investigation, Nature or Religion) to learn something."
+      },
+      "influence": {
+        "nom": "Influence",
+        "texte": "A Charisma check (Persuasion, Deception, Intimidation or Performance) to sway a creature."
+      },
+      "utilize": {
+        "nom": "Utilize",
+        "texte": "Use an object that takes an action; items in the bag are played from the Bag tab."
+      }
+    }
+  },
   "combatJoueur": {
     "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone} (DC {dd})",
@@ -2708,7 +2884,29 @@
     "budgetReste": "Left: {action} action, {bonus} bonus action",
     "budgetAttaques": "{restantes} attack(s) left",
     "budgetAttaquesSur": "{restantes} / {total} attacks left",
-    "budgetDepasse": "The turn budget is exceeded. The GM decides."
+    "budgetDepasse": "The turn budget is exceeded. The GM decides.",
+    "ecran": {
+      "aria": "Combat screen",
+      "ordreAria": "Turn order",
+      "tourDe": "{nom}'s turn",
+      "aToi": "yours",
+      "maFiche": "My sheet",
+      "maFicheTitre": "My combat sheet",
+      "resumeAria": "Your character",
+      "ca": "AC",
+      "caTitre": "Armor class",
+      "pv": "{courant}/{max} HP",
+      "pvInconnus": "HP not entered",
+      "historiqueErreur": "The history could not be read.",
+      "reactionsAria": "Answers to give",
+      "gestesAria": "Your other moves"
+    },
+    "tonTour": {
+      "titre": "It's your turn",
+      "message": "Your character is acting now in the combat.",
+      "aller": "Go to the combat",
+      "plusTard": "In a moment"
+    }
   },
   "reactions": {
     "titreBandeau": "Reaction available",
@@ -4693,5 +4891,31 @@
       "sort": "{cible} triggers it: {nom} releases the spell"
     },
     "pasEncore": "Not yet"
+  },
+  "ficheCourte": {
+    "info": "Read the rule: {nom}",
+    "glyphe": "i",
+    "chargement": "Reading the rule...",
+    "introuvable": "Rule sheet not found or no longer visible.",
+    "sansTexte": "This sheet has no text to read.",
+    "lancer": "Cast",
+    "ficheDuWiki": "Wiki page",
+    "fenetreFlottante": "Open in a floating window",
+    "fermer": "Close",
+    "titreMontee": "Higher levels",
+    "montee": {
+      "slot_level": "Slot level {n}",
+      "character_level": "Level {n}",
+      "uses": "{n} use(s)",
+      "custom": "Step {n}"
+    },
+    "pastille": {
+      "cout": "Cost",
+      "portee": "Range",
+      "duree": "Duration",
+      "composantes": "Components",
+      "concentration": "Concentration",
+      "rituel": "Ritual"
+    }
   }
 }

@@ -10,6 +10,8 @@ export async function lancerPourMonstre(
     acteurId: string;
     quoi: { kind: "sort"; cle: string } | { kind: "sauvegarde"; nom: string };
     cibleIds: string[];
+    /** V4-115 : le nom de l'action légendaire qui porte ce lancer. */
+    legendaire?: string;
   },
   parDefaut: string,
 ): Promise<string[]> {

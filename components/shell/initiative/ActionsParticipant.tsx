@@ -14,6 +14,8 @@ import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { estIncantation } from "@/src/core/rules/npcSpells";
 import RangeesLancer from "./RangeesLancer";
+import RangeesLegendaires from "./RangeesLegendaires";
+import { legendairesDeLaLigne, type AttaqueLegendaire, type LegendairesDeLaLigne } from "@/lib/ui/legendairesALaTable";
 import RangeeDegager from "./RangeeDegager";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -35,6 +37,32 @@ export type DetailsParticipant =
   | { kind: "monstre"; caracteristiques: ParticipantCharacteristics; actions: ActionAffichee[]; /** V4-127 : les actions écrites, pour ce que le moteur lance. */ ecrites: { name: string; text: string }[] }
   | { kind: "personnage"; blocs: BlocEntiteLu[] }
   | { kind: "aucun" };
+
+/**
+ * V4-115 (F3, esquisse A) : ce que la ligne d'une créature montre de légendaire (budget, Résistances,
+ * actions), lu dans sa fiche dépliée et les usages de sa ligne ; `null` pour une créature ordinaire.
+ */
+export function legendairesDesDetails(details: DetailsParticipant | "chargement" | "erreur" | undefined, resourcesUsed: unknown, conditions?: unknown): LegendairesDeLaLigne | null {
+  if (details === undefined || details === "chargement" || details === "erreur") return null;
+  if (details.kind === "monstre") {
+    const c = details.caracteristiques;
+    if (c.kind !== "monster") return null;
+    return legendairesDeLaLigne({
+      actions: (c.actions?.actions ?? []).map(actionDeFiche),
+      legendaires: (c.legendaryActions?.actions ?? []).map(actionDeFiche),
+      uses: c.legendaryActions?.uses,
+      traits: (c.traits?.traits ?? []).map((x) => ({ name: x.name, text: x.description, ...(x.id ? { id: x.id } : {}), ...(x.usage ? { usage: x.usage } : {}) })),
+      resourcesUsed,
+      conditions,
+    });
+  }
+  if (details.kind === "personnage") {
+    const fiche = zStatblockBlockData.safeParse(details.blocs.find((b) => b.blockType === "statblock")?.data);
+    if (!fiche.success) return null;
+    return legendairesDeLaLigne({ actions: fiche.data.actions, legendaires: fiche.data.legendary_actions, traits: fiche.data.traits, resourcesUsed, conditions });
+  }
+  return null;
+}
 
 export function detailsDepuisCaracteristiques(c: ParticipantCharacteristics): DetailsParticipant {
   if (c.kind !== "monster") return { kind: "aucun" };
@@ -122,6 +150,8 @@ interface Contexte {
   /** Le combat est commencé : les jets ciblés n'existent que pendant le combat. */
   enCours: boolean;
   apresJet: () => void;
+  /** V4-115 : c'est le tour de ce participant (ses actions légendaires attendent). */
+  sonTour: boolean;
 }
 
 /** Toutes les actions d'un participant, deux boutons « touche » puis « dégâts » (ou la sauvegarde). */
@@ -129,8 +159,9 @@ export default function ActionsParticipant({ details, contexte }: { details: Det
   const t = useTranslations("initiative");
   if (details === undefined || details === "chargement") return <p className="text-xs text-ink-muted">{t("chargement")}</p>;
   if (details === "erreur") return <p className="text-xs text-danger">{t("erreurActions")}</p>;
-  if (details.kind === "monstre") return <ActionsMonstre actions={details.actions} ecrites={details.ecrites} contexte={contexte} />;
-  if (details.kind === "personnage") return <ActionsPersonnage blocs={details.blocs} contexte={contexte} />;
+  const legendaires = legendairesDesDetails(details, contexte.acteur.resources_used, contexte.acteur.conditions);
+  if (details.kind === "monstre") return <ActionsMonstre actions={details.actions} ecrites={details.ecrites} legendaires={legendaires} contexte={contexte} />;
+  if (details.kind === "personnage") return <ActionsPersonnage blocs={details.blocs} legendaires={legendaires} contexte={contexte} />;
   return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
 }
 
@@ -146,17 +177,28 @@ function Rangee({ nom, detail, children }: { nom: string; detail?: string; child
   );
 }
 
-function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffichee[]; ecrites: { name: string; text: string }[]; contexte: Contexte }) {
+/** V4-115 : l'attaque d'une action légendaire, dans l'outil de dés comme les autres attaques du monstre. */
+function useOuvrirAttaqueLegendaire(contexte: Contexte): (a: AttaqueLegendaire) => void {
   const t = useTranslations("initiative");
   const ouvrir = useOuvrirJet(contexte);
+  return (a) => ouvrir({ nom: a.nom, titre: `${a.nom} · ${t("touche")}`, kind: "attack", action: { kind: "monster_action", name: a.nom }, formule: a.degats, modifier: a.touche, touche: true });
+}
+
+function ActionsMonstre({ actions, ecrites, legendaires, contexte }: { actions: ActionAffichee[]; ecrites: { name: string; text: string }[]; legendaires: LegendairesDeLaLigne | null; contexte: Contexte }) {
+  const t = useTranslations("initiative");
+  const ouvrir = useOuvrirJet(contexte);
+  const ouvrirAttaque = useOuvrirAttaqueLegendaire(contexte);
   const indice = contexte.enCours ? undefined : t("jetsApresDebut");
+  // V4-115 (esquisse A) : les actions légendaires ont leurs rangées à part ; elles quittent la liste des actions.
+  const noms = useMemo(() => new Set(legendaires?.actions.map((a) => a.nom) ?? []), [legendaires]);
+  const ordinaires = useMemo(() => ecrites.filter((a) => !noms.has(a.name)), [ecrites, noms]);
   // V4-127 (esquisse A) : l'incantation et les actions à sauvegarde deviennent des rangées « Lancer ▸ ».
-  const lancables = useMemo(() => lancablesDeMonstre(ecrites, contexte.acteur.resources_used), [ecrites, contexte.acteur.resources_used]);
+  const lancables = useMemo(() => lancablesDeMonstre(ordinaires, contexte.acteur.resources_used), [ordinaires, contexte.acteur.resources_used]);
   const remplacees = new Set(lancables.filter((l) => l.kind === "sauvegarde").map((l) => l.cle));
-  const autres = actions.filter((a) => !remplacees.has(a.nom) && !(estIncantation(a.nom) && lancables.some((l) => l.kind === "sort")));
+  const autres = actions.filter((a) => !noms.has(a.nom) && !remplacees.has(a.nom) && !(estIncantation(a.nom) && lancables.some((l) => l.kind === "sort")));
   // V4-156 (esquisse A) : un monstre empoigné a toujours sa rangée « Se dégager ▸ ».
   const empoigne = Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (autres.length === 0 && lancables.length === 0 && !empoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (autres.length === 0 && lancables.length === 0 && !empoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
@@ -187,6 +229,7 @@ function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffiche
           )}
         </Rangee>
       ))}
+      {legendaires && <RangeesLegendaires legendaires={legendaires} contexte={contexte} ouvrirAttaque={ouvrirAttaque} />}
     </ul>
   );
 }
@@ -195,8 +238,9 @@ function TitreGroupe({ children }: { children: React.ReactNode }) {
   return <li className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{children}</li>;
 }
 
-function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; contexte: Contexte }) {
+function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntiteLu[]; legendaires: LegendairesDeLaLigne | null; contexte: Contexte }) {
   const t = useTranslations("initiative");
+  const ouvrirAttaque = useOuvrirAttaqueLegendaire(contexte);
   const to = useTranslations("regles.objet");
   const ouvrir = useOuvrirJet(contexte);
   const indice = contexte.enCours ? undefined : t("jetsApresDebut");
@@ -215,7 +259,8 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
   const lancables = useMemo(() => {
     const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.blockType === "statblock")?.data);
-    return fiche.success ? lancablesDeMonstre([...fiche.data.actions, ...fiche.data.legendary_actions], contexte.acteur.resources_used) : [];
+    // V4-115 : ses actions légendaires ont leurs rangées à part (`RangeesLegendaires`).
+    return fiche.success ? lancablesDeMonstre(fiche.data.actions, contexte.acteur.resources_used) : [];
   }, [blocs, contexte.acteur.resources_used]);
 
   // V4-167 (esquisse 2A) : un druide sous Forme sauvage — lu une fois au dépliage, seulement pour une fiche qui a des niveaux de Druide.
@@ -296,7 +341,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
   const pnjEmpoigne =
     blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
@@ -433,6 +478,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           </Rangee>
         );
       })}
+      {legendaires && <RangeesLegendaires legendaires={legendaires} contexte={contexte} ouvrirAttaque={ouvrirAttaque} />}
     </ul>
   );
 }

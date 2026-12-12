@@ -74,6 +74,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Perso.",
+    "combat": "Combat",
     "edition": "Édition",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2397,6 +2398,19 @@
     "recharge": "recharge 5-6 · prête",
     "rechargeVide": "recharge 5-6 · à recharger",
     "erreurLancer": "Le lancer n'a pas pu partir. Réessaie.",
+    "legendaire": "Légendaire",
+    "resistanceLegendaire": "Résistance",
+    "pastillesDe": "{quoi} : {reste} sur {max}",
+    "legendaireCout": "Légendaire · {cout}",
+    "legendaireVerrouillee": "déjà jouée depuis son tour",
+    "legendaireSonTour": "Pas pendant son propre tour",
+    "legendaireGeste": "le moteur ne la joue pas : dis-en l'effet",
+    "legendaireJouee": "{nom} joue une action légendaire : {action}.",
+    "antre": "Antre",
+    "antreAide": "Dans son antre, la créature a plus d'actions légendaires ou de Résistances légendaires.",
+    "dansSonAntre": "{nom} est dans son antre.",
+    "horsDeSonAntre": "{nom} n'est plus dans son antre.",
+    "legendaireAttaque": "attaque de {nom}",
     "degager": "Se dégager",
     "tenter": "Tenter",
     "empoignePar": "Empoigné par {nom}",
@@ -2596,6 +2610,70 @@
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
   },
+  "bataille": {
+    "aria": "Écran de bataille",
+    "ordreDuTour": "Ordre du tour",
+    "creatureSelectionnee": "Créature sélectionnée",
+    "selectionner": "Sélectionner {nom}",
+    "tourEnCours": "tour en cours",
+    "caCourt": "CA {n}",
+    "etatsEnPlus": "+{n}",
+    "horsDeCombat": "hors de combat",
+    "aucunParticipant": "Aucun participant : ajoutez-en avec « + Créature ».",
+    "barre": {
+      "precedent": "Précédent",
+      "auSuivant": "Au suivant",
+      "tourDe": "Tour de {nom}",
+      "creature": "Créature",
+      "suspendre": "Suspendre",
+      "menace": "Menace : {restant} / {total} XP"
+    },
+    "poignee": "Agrandir le plan ou la zone à onglets",
+    "onglets": {
+      "aria": "Zone du bas",
+      "journal": "Journal",
+      "combat": "Combat",
+      "journalJoueuse": "Ce qui vient de se passer",
+      "zonesEtEffets": "Zones et effets",
+      "enAttente": "En attente",
+      "regles": "Règles"
+    },
+    "journal": {
+      "vide": "Rien encore : les jets et les effets du combat apparaîtront ici.",
+      "erreur": "Le journal n'a pas pu être lu.",
+      "marqueMain": "à la main",
+      "marqueJet": "jet",
+      "marqueEffet": "effet",
+      "total": "total {n}",
+      "note": "Les corrections à la main listées ici sont celles faites depuis cet écran, depuis son ouverture.",
+      "saisie": "Saisie du fil"
+    },
+    "effets": {
+      "vide": "Aucune zone, aucune aura, aucun état en ce moment.",
+      "zone": "Zone",
+      "aura": "Aura",
+      "etat": "État",
+      "auraPortee": "portée par ce personnage",
+      "note": "La durée restante n'est donnée que pour les zones ; les états et les auras n'en ont pas dans la lecture.",
+      "duree": {
+        "tours": "{nombre, plural, one {# tour} other {# tours}}",
+        "finDeTour": "jusqu'à la fin du tour de {nom}",
+        "concentration": "concentration",
+        "repos": "jusqu'au repos"
+      }
+    },
+    "attente": {
+      "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",
+      "reactions": "Réactions et attaques d'opportunité",
+      "sauvegardes": "Sauvegardes demandées",
+      "prets": "Actions préparées"
+    },
+    "volet": {
+      "aucun": "Choisissez une créature dans l'ordre du tour ou sur le plan.",
+      "gestes": "Gestes du MJ",
+      "gestesAide": "Corrections, état avec source, renommer, relancer l'initiative, retirer du combat, fiche complète."
+    }
+  },
   "planCombat": {
     "cache": "caché",
     "invisible": "invisible",
@@ -2658,6 +2736,104 @@
     "laisser": "Pas cette fois",
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
+  "voletCombat": {
+    "aria": "Volet de combat de {nom}",
+    "finir": "Finir le tour",
+    "finirConfirmeTitre": "Finir le tour ?",
+    "finirConfirmeMessage": "Il reste : {reste}. Finir quand même le tour ?",
+    "finirConfirmeOui": "Finir le tour",
+    "finirConfirmeNon": "Reprendre le tour",
+    "finirReste": {"action": "une action", "attaques": "des attaques", "bonus": "une action bonus", "mouvement": "du mouvement"},
+    "ca": "CA",
+    "pv": "PV",
+    "pvTemp": "+{n} temp.",
+    "epuisement": "Épuisement",
+    "inspiration": "Inspiration",
+    "pvTitre": "{pv} points de vie sur {max}",
+    "plus": "Augmenter : {jauge}",
+    "moins": "Diminuer : {jauge}",
+    "corrections": "Corrections rares",
+    "correctionsTitre": "Corrections rares (CA du combat, PV temporaires)",
+    "tourAria": "Ce qui reste du tour",
+    "action": "Action",
+    "bonus": "Bonus",
+    "reaction": "Réaction",
+    "attaques": "{n, plural, one {# attaque} other {# attaques}}",
+    "depensee": "dépensée",
+    "mouvement": "Mouvement restant",
+    "etats": "États",
+    "aucun": "aucun",
+    "retirerEtat": "Retirer l'état {nom}",
+    "ajouterEtat": "Ajouter un état",
+    "aucunEtatAPoser": "Aucun autre état à poser.",
+    "actionsDeBase": "Actions de base",
+    "aider": "Aider…",
+    "aiderQui": "Aider : {nom}",
+    "fiche": "Fiche de {nom}",
+    "monstreActions": "Les attaques et capacités de cette créature s'affichent à l'écran qui monte le volet.",
+    "erreurGeste": "Le geste n'a pas pu être enregistré.",
+    "erreurActionCommune": "L'action n'a pas pu être jouée.",
+    "erreurCacher": "Se cacher n'a pas pu être joué.",
+    "actionJouee": "{nom} : jouée.",
+    "actionHorsBudget": "{nom} : jouée, mais l'action du tour était déjà prise.",
+    "actionInterdite": "{nom} : impossible, {etat}.",
+    "discretion": "Se cacher : test de Discrétion {total}.",
+    "noteVolet": "Volet de combat",
+    "base": {
+      "attack": {
+        "nom": "Attaquer",
+        "texte": "Une attaque avec une arme ou à mains nues : choisis-la dans les attaques ci-dessus."
+      },
+      "dodge": {
+        "nom": "Esquiver",
+        "texte": "Jusqu'au début de ton prochain tour, les attaques contre toi sont désavantagées et tu as l'avantage aux sauvegardes de Dextérité."
+      },
+      "dash": {
+        "nom": "Foncer",
+        "texte": "Ta vitesse s'ajoute à ton mouvement pour ce tour."
+      },
+      "disengage": {
+        "nom": "Se désengager",
+        "texte": "Tes déplacements de ce tour ne provoquent pas d'attaque d'opportunité."
+      },
+      "help": {
+        "nom": "Aider",
+        "texte": "Donne l'avantage au prochain test d'une alliée ou d'un allié, ou à sa prochaine attaque contre une cible proche de toi."
+      },
+      "hide": {
+        "nom": "Se cacher",
+        "texte": "Un test de Discrétion, lancé par le serveur, pour te soustraire aux regards."
+      },
+      "ready": {
+        "nom": "Se tenir prêt",
+        "texte": "Prépare une action ou un déplacement pour une circonstance que tu choisis ; tu l'exécutes avec ta réaction."
+      },
+      "grapple": {
+        "nom": "Empoigner",
+        "texte": "Une attaque à mains nues : la cible résiste par une sauvegarde de Force ou de Dextérité, sinon elle est agrippée."
+      },
+      "shove": {
+        "nom": "Bousculer",
+        "texte": "Une attaque à mains nues pour renverser la cible ou la repousser de 1,5 m."
+      },
+      "search": {
+        "nom": "Chercher",
+        "texte": "Un test de Sagesse (Perception, Intuition, Médecine, Survie ou Dressage) pour repérer ce qui t'échappe."
+      },
+      "study": {
+        "nom": "Étudier",
+        "texte": "Un test d'Intelligence (Arcanes, Histoire, Investigation, Nature ou Religion) pour t'informer."
+      },
+      "influence": {
+        "nom": "Influencer",
+        "texte": "Un test de Charisme (Persuasion, Tromperie, Intimidation ou Représentation) pour infléchir une créature."
+      },
+      "utilize": {
+        "nom": "Utiliser un objet",
+        "texte": "Utilise un objet qui demande une action ; ceux du sac se jouent depuis l'onglet Sac."
+      }
+    }
+  },
   "combatJoueur": {
     "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone} (DD {dd})",
@@ -2713,7 +2889,29 @@
     "budgetReste": "Reste : {action} action, {bonus} action bonus",
     "budgetAttaques": "{restantes} attaque(s) restante(s)",
     "budgetAttaquesSur": "{restantes} / {total} attaques restantes",
-    "budgetDepasse": "Le budget du tour est dépassé. Le MJ tranche."
+    "budgetDepasse": "Le budget du tour est dépassé. Le MJ tranche.",
+    "ecran": {
+      "aria": "Écran de combat",
+      "ordreAria": "Ordre du tour",
+      "tourDe": "Tour de {nom}",
+      "aToi": "à toi",
+      "maFiche": "Ma fiche",
+      "maFicheTitre": "Ma fiche de combat",
+      "resumeAria": "Ton personnage",
+      "ca": "CA",
+      "caTitre": "Classe d'armure",
+      "pv": "{courant}/{max} PV",
+      "pvInconnus": "PV non saisis",
+      "historiqueErreur": "L'historique n'a pas pu être lu.",
+      "reactionsAria": "Réponses à donner",
+      "gestesAria": "Tes autres gestes"
+    },
+    "tonTour": {
+      "titre": "C'est ton tour",
+      "message": "Ton personnage joue maintenant dans le combat.",
+      "aller": "Aller au combat",
+      "plusTard": "Dans un instant"
+    }
   },
   "reactions": {
     "titreBandeau": "Réaction possible",
@@ -4697,5 +4895,31 @@
       "sort": "{cible} déclenche : {nom} libère son sort"
     },
     "pasEncore": "Pas encore"
+  },
+  "ficheCourte": {
+    "info": "Lire la règle : {nom}",
+    "glyphe": "i",
+    "chargement": "Lecture de la règle...",
+    "introuvable": "Fiche de règle introuvable ou plus visible.",
+    "sansTexte": "Cette fiche n'a pas de texte à lire.",
+    "lancer": "Lancer",
+    "ficheDuWiki": "Fiche du wiki",
+    "fenetreFlottante": "Ouvrir en fenêtre flottante",
+    "fermer": "Fermer",
+    "titreMontee": "Montée en niveau",
+    "montee": {
+      "slot_level": "Emplacement de niveau {n}",
+      "character_level": "Niveau {n}",
+      "uses": "{n} utilisation(s)",
+      "custom": "Palier {n}"
+    },
+    "pastille": {
+      "cout": "Coût",
+      "portee": "Portée",
+      "duree": "Durée",
+      "composantes": "Composantes",
+      "concentration": "Concentration",
+      "rituel": "Rituel"
+    }
   }
 }

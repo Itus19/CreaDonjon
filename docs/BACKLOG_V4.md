@@ -112,7 +112,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper | — |
 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter | — |
 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table | — |
-| [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération | — |
+| [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☑ | Opus | sans | Créatures légendaires et régénération | — |
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
 | [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
@@ -153,15 +153,16 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-154](backlog-v4/05-toutes-les-regles-jouables/154-les-reactions-sur-les-autres-jets-de-pnj.md) | ☑ | Opus | sans | Réagir aux sauvegardes des coups et sorts de PNJ en solo, et aux jets de monstres à la table | V4-153, V4-120 |
 | [V4-155](backlog-v4/05-toutes-les-regles-jouables/155-poser-vite-les-jetons-a-la-table.md) | ☑ | Sonnet | sans | Poser vite les jetons du combat à la table, sur une grille de 1,50 m | V3 |
 | [V4-156](backlog-v4/05-toutes-les-regles-jouables/156-les-tests-de-monstre-a-la-table.md) | ☑ | Opus | sans | Lancer par le moteur les tests d'un monstre à la table, et y offrir les réactions des PJ | V4-154, V4-68 |
-| [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☐ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
-| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☐ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
+| [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☑ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
+| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☑ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
 | [V4-159](backlog-v4/05-toutes-les-regles-jouables/159-le-de-de-la-table.md) | ☐ | Opus | sans | Le dé de la table : saisir le dé seul, l'app applique les règles | V4-158 |
 | [V4-160](backlog-v4/05-toutes-les-regles-jouables/160-corriger-a-la-main.md) | ☐ | Opus | sans | Corriger à la main en combat : PV, épuisement, inspiration, CA, tour | V4-157 |
 | [V4-161](backlog-v4/05-toutes-les-regles-jouables/161-obstacles-et-abris-sur-le-plan.md) | ☐ | Opus | sans | Obstacles et abris sur le plan du combat | V4-152, V4-155 |
 | [V4-162](backlog-v4/05-toutes-les-regles-jouables/162-les-fenetres-de-reaction-des-deux-cotes.md) | ☐ | Opus | sans | Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ | V4-158, V4-159 |
-| [V4-163](backlog-v4/05-toutes-les-regles-jouables/163-l-ecran-de-combat-des-joueuses.md) | ☐ | Sonnet | sans | L'écran de combat des joueuses : téléphone, tablette, ordinateur | V4-155, V4-157, V4-162 |
-| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☐ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
+| [V4-163](backlog-v4/05-toutes-les-regles-jouables/163-l-ecran-de-combat-des-joueuses.md) | ☑ | Sonnet | sans | L'écran de combat des joueuses : téléphone, tablette, ordinateur | V4-155, V4-157, V4-162 |
+| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☑ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
 | [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☐ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
+| [V4-170](backlog-v4/05-toutes-les-regles-jouables/170-finir-son-tour-a-la-table.md) | ☐ | Opus | sans | Finir son tour depuis son téléphone, à la table | V4-163 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☐ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

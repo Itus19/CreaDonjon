@@ -557,6 +557,8 @@ export interface Lancable {
   zone: ZoneDeSort | null;
   /** V4-139 : un sort lancé par une action bonus ou une réaction de la fiche (Foulée brumeuse, Magie protectrice). */
   cout?: "bonus" | "reaction";
+  /** V4-115 (F3, esquisse A) : une action légendaire, jouée hors de son tour ; son coût part du budget du round. */
+  legendaire?: { nom: string; cout: number; possible: boolean; verrouillee: boolean };
 }
 
 /**

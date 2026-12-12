@@ -22,6 +22,8 @@ export interface EntreeBarre {
   icone: React.ReactNode;
   actif: boolean;
   badge?: number;
+  /** V4-163 : un simple point (sans chiffre) : « il se passe quelque chose ici », le combat en cours. */
+  pastille?: boolean;
   href?: string;
   onClick?: (e: React.MouseEvent) => void;
   /** Le bouton ouvre une feuille du bas (lecteurs d'ecran). */
@@ -37,6 +39,7 @@ function Entree({ entree }: { entree: EntreeBarre }) {
       {entree.actif && <span className="absolute left-1/2 top-px h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />}
       <span className="relative mt-[3px] block h-5 w-5 shrink-0">
         {entree.icone}
+        {entree.pastille && !entree.badge && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border border-panel bg-accent" aria-hidden="true" />}
         {!!entree.badge && entree.badge > 0 && (
           <span className="absolute -right-2 -top-1.5 rounded-full bg-accent px-1 text-xs font-semibold leading-tight text-accent-ink">
             {entree.badge}

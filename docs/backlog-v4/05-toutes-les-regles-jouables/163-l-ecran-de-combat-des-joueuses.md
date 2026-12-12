@@ -1,4 +1,4 @@
-# ☐ V4-163 — L'écran de combat des joueuses : téléphone, tablette, ordinateur · `L` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
+# ☑ V4-163 — L'écran de combat des joueuses : téléphone, tablette, ordinateur · `L` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,13 +20,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Sur un téléphone de 390 px, la poignée agrandit le plan ou la fiche et s'arrête à ses bornes.
-- [ ] Hors de son tour, l'historique remplace la fiche ; à son tour, le volet revient.
-- [ ] Depuis le wiki, l'arrivée de son tour ouvre la fenêtre et « Aller au combat » y mène.
-- [ ] Sur tablette en paysage, les trois colonnes s'affichent sans bouton réservé au MJ.
-- [ ] Elle ne peut pas déplacer le jeton de quelqu'un d'autre.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [~] Sur un téléphone de 390 px, la poignée agrandit le plan ou la fiche et s'arrête à ses bornes.
+- [~] Hors de son tour, l'historique remplace la fiche ; à son tour, le volet revient.
+- [~] Depuis le wiki, l'arrivée de son tour ouvre la fenêtre et « Aller au combat » y mène.
+- [~] Sur tablette en paysage, les trois colonnes s'affichent sans bouton réservé au MJ.
+- [x] Elle ne peut pas déplacer le jeton de quelqu'un d'autre.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-155, V4-157, V4-162.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026). `EcranDeCombatJoueuse` : téléphone (ordre du tour en bande, plan, poignée bornée retenue sur l'appareil, zone à onglets Combat / Zones / Règles ; hors de son tour, ligne compacte + historique + « Ma fiche »), tablette en paysage et ordinateur en trois colonnes sans commande du MJ, entrée « Combat » avec pastille, fenêtre « C'est ton tour » montée une fois dans `PlayerShell`. Logique pure `lib/ui/ecranJoueuse.ts` testée (jamais la CA ni les PV chiffrés d'un adversaire). Le champ `createdAt` est ajouté à la vue du combat (début du combat, non secret). **Coûts** : le layout joueur lit la vue du combat et ouvre le canal temps réel `combats` sur toutes les pages joueur (un canal, comme avant sur Personnage). **Limites** : « Finir mon tour » absent (route réservée au MJ) ; **Complété après la revue** : la liste des états du « + » vient du cache partagé des règles du monde. **Restent** : « Finir mon tour » (RLS : seule l'administration écrit `combats`) devient le ticket V4-170 ; la réaction dépensée entre dans la vue filtrée par la migration `20261212120000_reaction_dans_la_vue_joueuse` (sans elle, la capsule masque le point « Réaction ») ; la CA du bouclier vient de la fiche chargée avec la page ; `EcranDeBataille` n'est pas paramétré (assemblage parallèle des mêmes briques) ; code de l'ancienne économie d'action devenu mort ; V4-162 se branche dans `OffresDeLaJoueuse.tsx`. Rendu, poignée au doigt et fenêtre « C'est ton tour » à vérifier à l'écran.

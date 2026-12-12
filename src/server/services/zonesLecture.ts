@@ -116,6 +116,19 @@ export interface ZoneDuPlan {
   opaque: boolean;
   /** Les participants que la zone épargne (Esprits gardiens), ceux de la vue seulement : un anneau pointillé vert. */
   epargnes?: string[];
+  /** Ce qui reste de la zone (MJ seulement : une joueuse ne reçoit pas la durée, règle 5). */
+  duree?: DureeDeLaZone;
+}
+
+/** La durée d'une zone telle que l'écran du MJ l'affiche ; tout `null`/`false` : durée non chiffrée. */
+export interface DureeDeLaZone {
+  /** Rounds restants. */
+  tours: number | null;
+  /** Le participant dont la fin de tour l'arrête. */
+  finDeTourDe: string | null;
+  concentration: boolean;
+  /** Jusqu'au prochain repos. */
+  repos: boolean;
 }
 
 /** Le participant au centre d'une zone : le porteur, ou l'objet du sort de son lanceur. */
@@ -133,7 +146,7 @@ function ancreDe(e: ActiveDurableEffect & { zone: NonNullable<ActiveDurableEffec
  * Coût : les effets du combat (une lecture), seulement à l'ouverture du plan
  * et après un geste ou une bascule de tour.
  */
-export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, visibles?: ReadonlySet<string>): ZoneDuPlan[] {
+export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, visibles?: ReadonlySet<string>, avecDuree = false): ZoneDuPlan[] {
   const out: ZoneDuPlan[] = [];
   for (const e of effets) {
     if (!e.zone) continue;
@@ -152,6 +165,16 @@ export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: read
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
       ...(epargnes.length > 0 ? { epargnes } : {}),
+      ...(avecDuree
+        ? {
+            duree: {
+              tours: e.remainingRounds,
+              finDeTourDe: e.untilTurnEnd ? (lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === e.untilTurnEnd!.actor || x.id === e.untilTurnEnd!.actor)?.id ?? null) : null,
+              concentration: e.concentration,
+              repos: e.untilRest !== false,
+            },
+          }
+        : {}),
     });
   }
   return out;

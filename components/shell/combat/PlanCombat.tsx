@@ -86,6 +86,12 @@ export interface PlanCombatProps {
   zonesDurables?: readonly ZoneDurable[];
   /** Une joueuse ne voit rien dans des ténèbres : la zone opaque se peint par-dessus les jetons. */
   opaquesParDessus?: boolean;
+  /** V4-158 : la créature sélectionnée par l'écran (la liste, le volet). Un changement venu d'ailleurs que du plan la désigne ici. */
+  selectionId?: string | null;
+  /** V4-158 : un jeton touché ou lâché est la créature sélectionnée de l'écran. */
+  onSelection?: (id: string) => void;
+  /** V4-158 : le plan prend toute la hauteur que son parent lui laisse (l'écran de bataille, où la poignée la règle), au lieu de sa hauteur fixe. */
+  remplir?: boolean;
 }
 
 interface Glisse {
@@ -107,7 +113,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -124,6 +130,22 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [survol, setSurvol] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [mouvement, setMouvement] = useState<{ id: string; nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
+  const [selectionVue, setSelectionVue] = useState<string | null>(selectionId);
+  const [emis, setEmis] = useState<string | null>(null);
+  // V4-158 : la sélection de l'écran. Ce que le plan a lui-même annoncé (`emis`) n'est pas un changement venu d'ailleurs.
+  if (selectionId !== selectionVue) {
+    setSelectionVue(selectionId);
+    if (selectionId !== null && selectionId === emis) setEmis(null);
+    else {
+      setChoisi(selectionId);
+      setCibleToucher(null);
+    }
+  }
+  function annoncer(id: string) {
+    if (!onSelection) return;
+    setEmis(id);
+    onSelection(id);
+  }
 
   // Les gestes lisent la vue et les jetons les plus récents sans se réabonner : copies tenues à jour après chaque rendu.
   const vueRef = useRef(vue);
@@ -223,6 +245,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   function toucherJeton(id: string) {
+    annoncer(id);
     if (choisi !== null && choisi !== id) {
       setCibleToucher(id);
       return;
@@ -314,6 +337,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       if (g.bouge && fin) void poser(g.id, arrondiPose(fin.pos));
       else toucherJeton(g.id);
       if (g.bouge) {
+        annoncer(g.id);
         setChoisi(g.id);
         setCibleToucher(null);
       }
@@ -370,7 +394,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const peutRetirer = retirable && onDeplacer && jetonChoisi?.pos && deplacables(jetonChoisi.id) && !zone;
 
   return (
-    <div className="flex flex-col gap-2" data-testid="plan-combat">
+    <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BOUTON_PETIT} onClick={() => setVue((v) => zoomerAutour(v, cadre, { x: cadre.largeur / 2, y: cadre.hauteur / 2 }, 1.5))} aria-label={t("zoomer")}>
           +
@@ -406,7 +430,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
 
       <div
         ref={conteneur}
-        className="relative h-[min(60vh,26rem)] w-full touch-none select-none overflow-hidden rounded-xl border border-edge bg-panel-sunken"
+        className={`relative w-full touch-none select-none overflow-hidden rounded-xl border border-edge bg-panel-sunken ${remplir ? "min-h-0 flex-1" : "h-[min(60vh,26rem)]"}`}
         onPointerDown={surAppui}
         onPointerMove={surMouvement}
         onPointerUp={(e) => surLever(e, false)}

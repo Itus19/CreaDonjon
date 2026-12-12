@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import NomDeRegle from "./NomDeRegle";
+import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { lightExtraDamageMod, weaponAttackAbility, weaponAttackAbilityMod } from "@/src/core/rules/action";
@@ -60,6 +61,7 @@ export function ActionButton({
   onClick,
   complement,
   titre,
+  regle,
 }: {
   label: string;
   resolvedFormula: string;
@@ -72,15 +74,23 @@ export function ActionButton({
   /** Action principale de la carte (le jet d'attaque) : teintee pour se reperer dans une liste d'armes. Les autres restent neutres. */
   primary?: boolean;
   onClick: () => void;
+  /**
+   * V4-164 : la règle que le bouton joue. Présente, un petit « i » s'ajoute en
+   * haut à droite (et un appui long sur téléphone) : il ouvre la fiche courte,
+   * dont « Lancer » appelle `onClick`. Absente, le rendu ne change pas.
+   */
+  regle?: ReglePourFiche;
 }) {
   const sides = dieSidesFromFormula(resolvedFormula);
-  return (
+  const [ficheOuverte, setFicheOuverte] = useState(false);
+  const appui = useAppuiLong(regle !== undefined, () => setFicheOuverte(true));
+  const bouton = (
     <button
       type="button"
       disabled={busy}
       onClick={onClick}
       title={titre}
-      className={`flex min-h-11 w-full items-center gap-2 rounded-full border py-1.5 pl-2 pr-3 text-left text-ink transition-colors disabled:opacity-50 ${
+      className={`flex min-h-11 w-full items-center gap-2 rounded-full border py-1.5 pl-2 text-left text-ink transition-colors disabled:opacity-50 ${regle ? "pr-11" : "pr-3"} ${
         primary ? "border-accent bg-accent/10 hover:bg-accent/20" : "border-edge hover:bg-panel"
       }`}
     >
@@ -105,6 +115,14 @@ export function ActionButton({
         {complement}
       </span>
     </button>
+  );
+  if (!regle) return bouton;
+  return (
+    <div className="relative select-none" {...appui}>
+      {bouton}
+      <BoutonInfo nom={regle.nom} onOuvrir={() => setFicheOuverte(true)} />
+      {ficheOuverte && <FicheCourte regle={regle} onLancer={onClick} lancerDesactive={busy} onFermer={() => setFicheOuverte(false)} />}
+    </div>
   );
 }
 
@@ -207,6 +225,8 @@ export function ItemCard({
   const [collapsed, setCollapsed] = useState(collapsible);
   const [choixOuvert, setChoixOuvert] = useState(false);
   const title = chip?.found ? chip.name : itemLabel(item);
+  /** V4-164 : la fiche courte de l'arme, seulement quand elle a une fiche de règle. */
+  const regleArme: ReglePourFiche | undefined = chip?.found && chip.kind === "rule" ? { worldSlug, nom: title, cle: chip.key } : undefined;
 
   /**
    * Cle de reference + libelle FR de chaque propriete d'arme (V1-C12) — la
@@ -454,10 +474,10 @@ export function ItemCard({
             {!collapsible && weapon && (onAttack || onDamage) && (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-2">
                 {onAttack && (
-                  <ActionButton label="Attaquer" resolvedFormula={attackResolved} complement={attackDes} titre={sourcesDesTexte(bonusAttaque.dice) || undefined} detailFormula={attackDetail} busy={busy} primary onClick={onAttack} />
+                  <ActionButton label="Attaquer" resolvedFormula={attackResolved} complement={attackDes} titre={sourcesDesTexte(bonusAttaque.dice) || undefined} detailFormula={attackDetail} busy={busy} primary onClick={onAttack} regle={regleArme} />
                 )}
                 {onAttack && weapon.properties.includes("thrown") && (
-                  <ActionButton label="Lancer" resolvedFormula={attackResolved} complement={attackDes} titre={sourcesDesTexte(bonusAttaque.dice) || undefined} detailFormula={attackDetail} busy={busy} onClick={onAttack} />
+                  <ActionButton label="Lancer" resolvedFormula={attackResolved} complement={attackDes} titre={sourcesDesTexte(bonusAttaque.dice) || undefined} detailFormula={attackDetail} busy={busy} onClick={onAttack} regle={regleArme} />
                 )}
                 {onDamage && (
                   <ActionButton
@@ -468,6 +488,7 @@ export function ItemCard({
                     detailFormula={damageDetail(weapon.damageDice)}
                     busy={busy}
                     onClick={() => onDamage(false)}
+                    regle={regleArme}
                   />
                 )}
                 {onExtraAttack && (
@@ -479,6 +500,7 @@ export function ItemCard({
                     detailFormula={rollModifiers ? `${attackDetail} · dégâts ${withModifier(weapon.damageDice, modEnPlus + bonusDegats.value)}` : attackDetail}
                     busy={busy}
                     onClick={onExtraAttack}
+                    regle={regleArme}
                   />
                 )}
                 {onDamage && weapon.versatileDamageDice && (
@@ -490,6 +512,7 @@ export function ItemCard({
                     detailFormula={damageDetail(weapon.versatileDamageDice)}
                     busy={busy}
                     onClick={() => onDamage(true)}
+                    regle={regleArme}
                   />
                 )}
               </div>
