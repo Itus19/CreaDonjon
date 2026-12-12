@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import type { CombatRow, CombatParticipantRow } from "@/src/server/repos/combats";
+import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { ordreAvecSecondsTours } from "@/lib/ui/secondTour";
 import type { CombatDetail } from "@/src/server/services/combats";
 import type { MonstreInitiative } from "@/src/server/services/encounters";
 import {
@@ -89,6 +91,8 @@ export default function InitiativeTracker({
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura, relues avec le combat. */
   const [porteursDAura, setPorteursDAura] = useState<string[]>(initialCombat?.porteursDAura ?? []);
+  /** V4-126 : les seconds tours du round 1 (index dans `participants`), relus avec le combat. */
+  const [secondsTours, setSecondsTours] = useState<SecondTourDansLOrdre[]>(initialCombat?.secondsTours ?? []);
   const [combatsList, setCombatsList] = useState<CombatRow[]>(savedCombats);
   /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après un pas sur le plan. */
   const [pasDuPlan, setPasDuPlan] = useState(0);
@@ -226,6 +230,7 @@ export default function InitiativeTracker({
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
     setPorteursDAura(detail.porteursDAura ?? []);
+    setSecondsTours(detail.secondsTours ?? []);
     setRelectures((n) => n + 1);
   }
 
@@ -332,6 +337,7 @@ export default function InitiativeTracker({
       setCombat(detail.combat);
       poserParticipants(detail.participants);
       setPorteursDAura(detail.porteursDAura ?? []);
+      setSecondsTours(detail.secondsTours ?? []);
       setOuverts(new Set());
       setDetails({});
       setQuitterDemande(false);
@@ -673,6 +679,7 @@ export default function InitiativeTracker({
           combat={combat}
           participants={participants}
           porteursDAura={porteursDAura}
+          secondsTours={secondsTours}
           actifId={actif?.id ?? null}
           selectionId={selection?.id ?? null}
           onSelection={choisir}
@@ -788,8 +795,22 @@ export default function InitiativeTracker({
           <p className="px-2 py-3 text-xs italic text-ink-muted">{t("aucunParticipant")}</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {participants.map((p) => (
-              <Fragment key={p.id}>
+            {ordreAvecSecondsTours(participants, secondsTours, { turnIndex: combat.turn_index, enCours }).map((entree) => {
+              const p = entree.participant;
+              if (entree.second)
+                return (
+                  <li
+                    key={entree.cle}
+                    aria-current={entree.actif ? "step" : undefined}
+                    className={`flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-accent px-3 py-1 text-sm text-ink-soft ${entree.actif ? "bg-accent/10 font-semibold text-ink shadow-[inset_3px_0_0_var(--accent)]" : ""}`}
+                    data-testid="ligne-second-tour"
+                  >
+                    <span className="w-6 text-center font-mech text-xs text-ink-muted">{entree.initiative ?? ""}</span>
+                    <span className="min-w-0 truncate">{t("secondTourLigne", { nom: p.label })}</span>
+                  </li>
+                );
+              return (
+              <Fragment key={entree.cle}>
                 <LigneParticipant
                   participant={p}
                   worldSlug={worldSlug}
@@ -798,7 +819,7 @@ export default function InitiativeTracker({
                   participants={participants}
                   porteursDAura={porteursDAura}
                   profilLegendaire={profilsLegendaires[p.id]}
-                  actif={actif?.id === p.id}
+                  actif={entree.actif}
                   ouvert={ouverts.has(p.id)}
                   enCours={enCours}
                   occupe={occupe}
@@ -825,7 +846,8 @@ export default function InitiativeTracker({
                 {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}
                 {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map(pretUI)}</li>}
               </Fragment>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

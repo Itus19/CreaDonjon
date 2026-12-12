@@ -2,6 +2,8 @@ import type { FilItem } from "@/lib/solo/types";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { etatsDe, fractionsAnneau, libellePv, type FractionsAnneau } from "./initiative";
+import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { ordreAvecSecondsTours } from "./secondTour";
 import type { DureeDeZone, ZoneDurable } from "./planCombat";
 
 /**
@@ -33,6 +35,27 @@ export interface LigneCompacte {
   anneau: FractionsAnneau | null;
   actif: boolean;
   horsCombat: boolean;
+  /** V4-126 : la ligne « 2e tour » d'un Voleur (même `id` que sa ligne ; à rendre en pointillés avec l'étiquette). */
+  second?: boolean;
+}
+
+/**
+ * V4-126 (esquisse A) : insère, d'après l'ordre du premier round, la ligne « 2e tour » de chaque Voleur
+ * (même jeton, mêmes PV, rang = Initiative moins 10) et reprend `actif` du helper. Sans second tour : les lignes telles quelles.
+ * `lignes` suit `participants` terme à terme.
+ */
+export function avecSecondsToursCompacts(
+  lignes: readonly LigneCompacte[],
+  participants: readonly { id: string; initiative: number | null }[],
+  secondsTours: readonly SecondTourDansLOrdre[],
+  tour: { turnIndex: number; enCours: boolean }
+): LigneCompacte[] {
+  if (secondsTours.length === 0) return [...lignes];
+  return ordreAvecSecondsTours(participants, secondsTours, tour).flatMap((e) => {
+    const ligne = lignes.find((l) => l.id === e.participant.id);
+    if (!ligne) return [];
+    return [e.second ? { ...ligne, rang: e.initiative ?? ligne.rang, actif: e.actif, second: true } : { ...ligne, actif: e.actif }];
+  });
 }
 
 export function lignesCompactes(participants: readonly CombatParticipantRow[], actifId: string | null): LigneCompacte[] {

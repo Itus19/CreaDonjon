@@ -1,4 +1,4 @@
-# ☐ V4-126 — Réflexes de voleur : deux tours au premier round · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-126 — Réflexes de voleur : deux tours au premier round · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -10,8 +10,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - La règle se lit sur la fiche (`thief-thiefs-reflexes`), jamais en dur ; la lacune de couverture tombe.
 
 **Critères d'acceptation**
-- [ ] En solo, un Voleur de niveau 17 à l'initiative 18 joue à 18 puis à 8 au round 1, une seule fois à partir du round 2.
-- [ ] À la table, l'esquisse choisie est codée.
-- [ ] Tests du noyau d'abord.
+- [x] En solo, un Voleur de niveau 17 à l'initiative 18 joue à 18 puis à 8 au round 1, une seule fois à partir du round 2.
+- [x] À la table, l'esquisse choisie est codée.
+- [x] Tests du noyau d'abord.
 
 **Dépend de.** V4-125.
+
+**Ce qui a été fait (12 décembre 2026).**
+- **Fiche** : `thief-thiefs-reflexes` pose la cible `initiative.second_turn` à 10 (`modifiers-2024.json`) ; la fiche dérivée la lit (`sheet.secondTurnOffset`) ; la lacune du relevé tombe.
+- **Noyau** (`roublard.ts`) : rang du second tour, partage de l'ordre autour de lui (à égalité, le second tour d'abord), ouverture d'un tour neuf (budget, réaction, limites « par tour » rendues ; les limites « par round » tiennent), marque `round|rang` sur le compte de tour, ordre du round 1 avec les seconds tours, pas du « Tour suivant ».
+- **Solo** (`jouerTourDesPnj`) : au round 1, la fin du premier tour ne fait jouer que les PNJ d'entre les deux rangs, ouvre le second tour et ne change pas de round ; la fin du second fait jouer le reste. Le déroulé du combat garde ces PNJ dans le round 1 (`second_tour`).
+- **Table** (esquisse A, choix de l'auteur) : le décalage se note sur le compte de tour au début du combat ; « Tour suivant » donne le second tour au rang moins 10 (journalisé, « Annuler » le défait) ; une ligne « 2e tour » en pointillés dans le traqueur, l'écran de bataille, l'écran et la bande des joueuses, disparue au round 2. La vue des joueuses rend les deux clés (migration `20261212160000_second_tour_dans_la_vue_joueuse.sql`).
+- **Limites** : la durée en rounds d'un effet posé par le Voleur se décompte deux fois au round 1 en solo (un début de tour de plus) ; un personnage ajouté après le début du combat n'a sa ligne « 2e tour » qu'au premier « Tour suivant ».
+- **Après la fusion** : appliquer la migration, `npx tsx scripts/ingest-srd.ts --only=Features,Subclasses,Classes`, puis régénérer `docs/couverture-srd.md`.
