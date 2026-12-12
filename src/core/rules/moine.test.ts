@@ -12,12 +12,11 @@ import {
   estArmeDeMoine,
   frappeDuMoine,
   frappeSansArtsMartiaux,
-  marqueDOuverture,
+  MARQUE_OUVERTURE,
   renvoiPossible,
   emporteeParLeVent,
   marquesDuMoineEteintes,
   MARQUE_HESITATION,
-  sourceDOuverture,
   frappesDuDeluge,
   frappesRestantes,
   frapperDuDeluge,
@@ -168,12 +167,10 @@ describe("frappeSansArtsMartiaux (V4-172, limite comblée)", () => {
 });
 
 describe("marques du moine (V4-172, limites comblées)", () => {
-  it("l'ouverture s'éteint au début du tour du moine, l'hésitation au début du tour de son porteur", () => {
-    const etats = [marqueDOuverture("m1"), MARQUE_HESITATION, "prone"];
-    expect(marquesDuMoineEteintes(etats, { startingSource: "m1", bearer: "c1" })).toEqual([marqueDOuverture("m1")]);
+  it("l'hésitation s'éteint au début du tour de son porteur", () => {
+    const etats = [MARQUE_OUVERTURE, MARQUE_HESITATION, "prone"];
     expect(marquesDuMoineEteintes(etats, { startingSource: "c1", bearer: "c1" })).toEqual([MARQUE_HESITATION]);
-    expect(marquesDuMoineEteintes(etats, { startingSource: "x", bearer: "c1" })).toEqual([]);
-    expect(sourceDOuverture(marqueDOuverture("m1"))).toBe("m1");
+    expect(marquesDuMoineEteintes(etats, { startingSource: "m1", bearer: "c1" })).toEqual([]);
   });
 });
 

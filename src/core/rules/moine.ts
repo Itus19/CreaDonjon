@@ -262,34 +262,24 @@ export function gesteLibreDuMoine(texte: string, aptitudes: readonly string[]): 
 
 /**
  * Frappe étourdissante sauvegardée : « le prochain jet d'attaque contre la cible
- * a l'Avantage » jusqu'au début du prochain tour du moine. Une marque sur la
- * ligne de la cible, `moine:ouverture:<ligne du moine>`, lue à toute attaque
- * (solo et table, la cible PNJ comme PJ) par `advantageFromMarkers`, consommée
- * par la première attaque, éteinte au début du tour du moine.
+ * a l'Avantage » jusqu'au début du prochain tour du moine. L'effet « Ébranlé »
+ * porte cette marque dans ses états (`conditions`) : posée sur la ligne de la
+ * cible, lue à toute attaque (solo et table, PNJ comme PJ) par
+ * `advantageFromMarkers`, consommée par la première attaque, retirée avec
+ * l'effet au début du tour du moine.
  */
-export function marqueDOuverture(sourceLigne: string): string {
-  return `moine:ouverture:${sourceLigne}`;
-}
-
-export function sourceDOuverture(condition: string): string | null {
-  const m = /^moine:ouverture:(.+)$/.exec(condition);
-  return m ? m[1]! : null;
-}
+export const MARQUE_OUVERTURE = "moine:ouverture";
 
 /**
  * Hésitation (Technique de la Paume) : « pas d'attaque d'Opportunité jusqu'au
- * début de son tour suivant ». Une marque sur la ligne de la cible, éteinte au
- * début de SON tour ; sa Réaction reste libre pour tout le reste.
+ * début de son tour suivant ». L'effet « Hésitation » porte cette marque ;
+ * elle tombe au début du tour de son porteur. Sa Réaction reste libre pour tout le reste.
  */
 export const MARQUE_HESITATION = "moine:hesite";
 
-/** Les marques du moine qui tombent à ce changement de tour : l'ouverture au début du tour du moine, l'hésitation au début du tour de son porteur. */
+/** Les marques du moine qui tombent à ce changement de tour : l'hésitation au début du tour de son porteur. */
 export function marquesDuMoineEteintes(conditions: readonly string[], p: { startingSource: string | null; bearer?: string }): string[] {
-  return conditions.filter((c) => {
-    if (c === MARQUE_HESITATION) return p.bearer !== undefined && p.bearer === p.startingSource;
-    const source = sourceDOuverture(c);
-    return source !== null && source === p.startingSource;
-  });
+  return conditions.filter((c) => c === MARQUE_HESITATION && p.bearer !== undefined && p.bearer === p.startingSource);
 }
 
 /**

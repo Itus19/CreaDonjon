@@ -10415,7 +10415,9 @@
             "fr": "Ébranlé (Frappe étourdissante)",
             "en": "Staggered (Stunning Strike)"
           },
-          "conditions": [],
+          "conditions": [
+            "moine:ouverture"
+          ],
           "modifiers": [
             {
               "target": "speed_halved",
@@ -10737,7 +10739,9 @@
             "fr": "Hésitation",
             "en": "Addled"
           },
-          "conditions": [],
+          "conditions": [
+            "moine:hesite"
+          ],
           "modifiers": [],
           "duration": {
             "unit": "until_turn_end",

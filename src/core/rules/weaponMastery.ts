@@ -3,7 +3,7 @@ import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./a
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
-import { MARQUE_HESITATION, marquesDuMoineEteintes, sourceDOuverture } from "./moine";
+import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
 /**
  * V3.1-148 — Les bottes des armes maîtrisées (SRD 5.2.1, « Weapon Mastery
@@ -151,7 +151,7 @@ export function advantageFromMarkers(p: {
   // V4-125 : Visée appliquée, l'avantage à sa prochaine attaque de ce tour ; consommée.
   const visee = p.attackerConditions.find((c) => c === STEADY_AIM_MARKER);
   // V4-172 : la cible ébranlée par une Frappe étourdissante : l'avantage au prochain jet contre elle, de qui que ce soit ; consommée.
-  const ouverture = p.targetConditions.find((c) => sourceDOuverture(c) !== null);
+  const ouverture = p.targetConditions.find((c) => c === MARQUE_OUVERTURE);
   const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0) + (visee ? 1 : 0) + (ouverture ? 1 : 0);
   // V4-66 : la cible esquive (et voit l'attaquant) ; la marque dure jusqu'au début de son tour, rien n'est consommé.
   const esquive = p.targetSeesAttacker !== false && esquiveActive(p.targetConditions);
@@ -180,7 +180,7 @@ export function advantageFromMarkers(p: {
 export function expiredMasteryMarkers(conditions: readonly string[], p: { startingSource: string | null; endingSource: string | null; round: number; bearer?: string }): string[] {
   // V4-130 : les marques du Coup brutal tombent au début du prochain tour de leur source.
   const brutales = new Set(marquesDeCoupBrutalEteintes(conditions, { startingSource: p.startingSource }));
-  // V4-172 : l'ouverture au début du tour du moine, l'hésitation au début du tour de son porteur.
+  // V4-172 : l'hésitation au début du tour de son porteur (l'ouverture tombe avec son effet).
   const duMoine = new Set(marquesDuMoineEteintes(conditions, { startingSource: p.startingSource, ...(p.bearer !== undefined ? { bearer: p.bearer } : {}) }));
   return conditions.filter((c) => {
     if (brutales.has(c) || duMoine.has(c)) return true;
@@ -204,7 +204,7 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   if (parseAideMarker(condition)) return "Aidé";
   if (condition === MARQUE_HESITATION) return "Hésitant";
-  if (sourceDOuverture(condition) !== null) return "Ébranlé";
+  if (condition === MARQUE_OUVERTURE) return "Ébranlé";
   const subi = libelleDeMarqueDeDegats(condition);
   if (subi) return subi;
   const brutale = nomDeMarqueDeCoupBrutal(condition);
