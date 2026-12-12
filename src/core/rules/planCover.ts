@@ -61,11 +61,21 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
 
 /** `creatures` : les autres créatures posées, ni le tireur ni la cible. */
 export function coverBetween(plan: SpacePlan, from: Point, to: Point, creatures: readonly Point[] = []): CoverLevel {
+  return coverBetweenRects(plan.furniture, from, to, creatures);
+}
+
+/** V4-161 : la même mesure sur des rectangles quelconques (le mobilier d'un plan d'espace, les cases peintes du combat). */
+export function coverBetweenRects(
+  rects: readonly { x: number; y: number; w: number; d: number; cover: CoverLevel; broken?: boolean }[],
+  from: Point,
+  to: Point,
+  creatures: readonly Point[] = [],
+): CoverLevel {
   let best: CoverLevel = "none";
   // Une créature au-delà d'une extrémité ne touche le segment que par son bout : on l'écarte.
   const between = (c: Point) => distanceToSegment(c, from, to) <= CREATURE_RADIUS && Math.hypot(c.x - from.x, c.y - from.y) > CREATURE_RADIUS && Math.hypot(c.x - to.x, c.y - to.y) > CREATURE_RADIUS;
   if (creatures.some(between)) best = "half";
-  for (const f of plan.furniture) {
+  for (const f of rects) {
     if (f.broken || f.cover === "none" || RANG[f.cover] <= RANG[best]) continue;
     if (contains(f, from) || contains(f, to)) continue;
     if (segmentHitsRect(from, to, f)) best = f.cover;

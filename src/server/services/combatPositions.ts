@@ -1,4 +1,6 @@
 import "server-only";
+import { coutDuPas } from "@/src/core/rules/zones";
+import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
@@ -127,7 +129,9 @@ export async function moveParticipant(
   let movement: { moved: number; speed: number; over: boolean } | null = null;
   if (before && params.position && entityId && combat.status === "running") {
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
-    const metres = zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position) : distance(before, params.position);
+    // V4-161 : et un mètre sur une case de terrain difficile peinte par le MJ.
+    const terrainPeint = terrainDifficilePeint(await lireObstacles(supabase, combat.id));
+    const metres = zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrainPeint) : coutDuPas([], before, params.position, terrainPeint);
     const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
     if (ctx) {
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.

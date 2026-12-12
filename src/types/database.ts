@@ -1140,6 +1140,7 @@ export type Database = {
           id: string
           lighting: string
           name: string | null
+          obstacles: Json
           round: number
           session_id: string | null
           status: string
@@ -1152,6 +1153,7 @@ export type Database = {
           id?: string
           lighting?: string
           name?: string | null
+          obstacles?: Json
           round?: number
           session_id?: string | null
           status?: string
@@ -1164,6 +1166,7 @@ export type Database = {
           id?: string
           lighting?: string
           name?: string | null
+          obstacles?: Json
           round?: number
           session_id?: string | null
           status?: string

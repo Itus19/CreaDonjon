@@ -18,8 +18,8 @@ const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY);
 
 // Une aptitude sans brique dans l'officielle (V3.1-133 a rendu Abjuration d'ennemis jouable, V3.1-185 Imposition des mains).
-// V4-169 : une aptitude encore non évaluée le 12 décembre (la Récupération arcanique est jouable depuis V4-129, l'Expertise du barde aussi).
-const KEY = "ability-score-improvement-2";
+// V4-169 : une aptitude encore non évaluée le 12 décembre (la Récupération arcanique est jouable depuis V4-129, l’Expertise du barde aussi ; les doublons « ability-score-improvement-N » ont quitté la base au réimport).
+const KEY = "cleric-sear-undead";
 const num = (value: number) => ({ op: "num" as const, value });
 const ACTIVATION = {
   activations: [
