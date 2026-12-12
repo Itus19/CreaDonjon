@@ -7,6 +7,9 @@ import { SITUATIONS, zFormulaNode, type Situation } from "../schemas/rule-blocks
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
 import { brancheAvecDerobade } from "./roublard";
+import { REVEAL_KINDS, type RevealKind } from "./reveler";
+import { RAISE_UNITS, type RaiseUnit } from "./relever";
+import { EFFECT_TAGS } from "./dissiper";
 
 /**
  * V3-A1 — Les declencheurs, en donnees (specs/moteur-de-jeu.md §4).
@@ -140,9 +143,8 @@ export type TransferWhen = (typeof TRANSFER_WHEN)[number];
 
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
 export const ATTACK_REACHES = ["melee", "ranged"] as const;
-/** V4-55 — ce qu'un effet `reveal` peut révéler ; une seule valeur tant qu'un deuxième sort n'en demande pas d'autre (règle des trois). */
-export const REVEAL_KINDS = ["magic"] as const;
-export type RevealKind = (typeof REVEAL_KINDS)[number];
+/** V4-55, V4-112 (C16) — ce qu'un effet `reveal` peut révéler : `reveler.ts`. */
+export { REVEAL_KINDS, type RevealKind } from "./reveler";
 export const ATTACK_SOURCES = ["weapon", "spell"] as const;
 export type AttackReach = (typeof ATTACK_REACHES)[number];
 export type AttackSource = (typeof ATTACK_SOURCES)[number];
@@ -265,8 +267,36 @@ export type EffectNode =
   /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
   | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
-  /** V4-55 (brique C16, forme minimale) — révéler ce qui est caché autour de `who` : la magie à `range_m` mètres (Détection de la magie). Le service fait la liste. */
-  | { action: "reveal"; who: string; what: RevealKind; range_m: number }
+  /**
+   * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
+   * `range_m` mètres : la magie (Détection de la magie), des créatures par type
+   * (Détection du mal et du bien), les poisons et maladies. Le service fait la
+   * liste, le noyau garde ce que le sort perçoit (`reveler.ts`).
+   */
+  | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
+  /**
+   * V4-112 (brique C17) — relever un mort : morte depuis au plus `within`, avec
+   * `hp` PV (`full_hp` : tous), un malus aux Tests d20 qui baisse par repos long.
+   * Le service dit qui est mort et depuis quand ; le noyau tranche (`relever.ts`).
+   */
+  | {
+      action: "raise_dead";
+      who: string;
+      within: { amount: number; unit: RaiseUnit };
+      hp?: FormulaNode;
+      full_hp?: true;
+      penalty?: number;
+      not_undead?: true;
+      restores_body?: true;
+      no_body_needed?: true;
+    }
+  /**
+   * V4-112 (brique C20) — mettre fin aux effets qui durent sur `who` : les sorts
+   * de niveau au plus `max_level` (au-delà, un test `check_bonus` contre 10 +
+   * le niveau), ceux d'une étiquette (`curse`), ceux qui imposent un état ;
+   * `which: "one"` : un seul (les Restaurations). Le noyau tranche (`dissiper.ts`).
+   */
+  | { action: "end_effect"; who: string; spells?: { max_level: FormulaNode; check_bonus?: FormulaNode }; tags?: string[]; conditions?: string[]; which: "all" | "one" }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -345,7 +375,20 @@ export type ResolvedEffect =
   | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
-  | { action: "reveal"; who: string; what: RevealKind; range_m: number }
+  | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
+  /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
+  | {
+      action: "raise_dead";
+      who: string;
+      within: { amount: number; unit: RaiseUnit };
+      hp: number | "max";
+      penalty?: number;
+      not_undead?: true;
+      restores_body?: true;
+      no_body_needed?: true;
+    }
+  /** V4-112 (C20) : le niveau et le bonus du test résolus ; le service lit les effets de la cible et appelle `dissiper`. */
+  | { action: "end_effect"; who: string; spells?: { max_level: number; check_bonus: number | null }; tags?: string[]; conditions?: string[]; which: "all" | "one" }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -499,7 +542,32 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
       .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
-    z.object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500) }),
+    z
+      .object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500), creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional() })
+      .refine((e) => e.creature_types === undefined || e.what === "creatures", { message: "Des types de créature ne se révèlent qu'avec « créatures »." }),
+    z
+      .object({
+        action: z.literal("raise_dead"),
+        who: z.string().min(1),
+        within: z.object({ amount: z.number().positive().max(1000), unit: z.enum(RAISE_UNITS) }),
+        hp: zFormulaNode.optional(),
+        full_hp: z.literal(true).optional(),
+        penalty: z.number().int().min(1).max(10).optional(),
+        not_undead: z.literal(true).optional(),
+        restores_body: z.literal(true).optional(),
+        no_body_needed: z.literal(true).optional(),
+      })
+      .refine((e) => (e.hp !== undefined) !== (e.full_hp === true), { message: "Relever : des PV en nombre, ou tous ses PV, et seulement l'un des deux." }),
+    z
+      .object({
+        action: z.literal("end_effect"),
+        who: z.string().min(1),
+        spells: z.object({ max_level: zFormulaNode, check_bonus: zFormulaNode.optional() }).optional(),
+        tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
+        conditions: z.array(z.string().min(1)).min(1).optional(),
+        which: z.enum(["all", "one"]),
+      })
+      .refine((e) => e.spells !== undefined || e.tags !== undefined || e.conditions !== undefined, { message: "Mettre fin à un effet : par niveau de sort, par étiquette ou par état." }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
   ]),
@@ -886,6 +954,36 @@ function resolveEffect(
       };
     case "roll":
       return { resolved: { action: "roll", label: effect.label, value: evalNumber(effect.formula, ctx, fired, rng) }, branch: [] };
+    case "raise_dead": {
+      // V4-112 (C17) : les PV rendus ; la mort et le délai se vérifient au service, qui sait depuis quand (`verdictDeRelevee`).
+      const { hp, within, penalty, not_undead, restores_body, no_body_needed } = effect;
+      return {
+        resolved: {
+          action: "raise_dead",
+          who: effect.who,
+          within,
+          hp: hp === undefined ? "max" : Math.max(1, Math.trunc(evalNumber(hp, ctx, fired, rng))),
+          ...(penalty !== undefined ? { penalty } : {}),
+          ...(not_undead ? { not_undead } : {}),
+          ...(restores_body ? { restores_body } : {}),
+          ...(no_body_needed ? { no_body_needed } : {}),
+        },
+        branch: [],
+      };
+    }
+    case "end_effect": {
+      // V4-112 (C20) : le niveau d'emplacement et le bonus d'incantation, lus dans les nombres de qui agit.
+      const { spells, ...reste } = effect;
+      return {
+        resolved: {
+          ...reste,
+          ...(spells
+            ? { spells: { max_level: Math.trunc(evalNumber(spells.max_level, ctx, fired, rng)), check_bonus: spells.check_bonus ? Math.trunc(evalNumber(spells.check_bonus, ctx, fired, rng)) : null } }
+            : {}),
+        },
+        branch: [],
+      };
+    }
     default:
       return { resolved: effect, branch: [] };
   }

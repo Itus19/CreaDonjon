@@ -55,6 +55,8 @@ import { teleportationParSortSolo } from "@/src/server/services/teleportationSol
 import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
+import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { serverRng } from "@/src/server/services/rng";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -419,7 +421,9 @@ export async function castSoloSpell(
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
-  const premierEffet = spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
+  const premierEffet =
+    spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" || spell.genre === "detect" || spell.genre === "raise" || spell.genre === "end_effect"
+      ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
   // V4-59 : le DD fixe de l'objet (Parchemin : selon le niveau), sinon celui du personnage.
@@ -928,10 +932,36 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}.`);
-    const auras = params.campaignId ? await aurasMagiquesAPortee(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, casterEntityId: ctx.entityId, casterName: who }) : [];
-    facts.push(magicAurasFact(who, auras));
-    // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
-    detail.detect = { auras: auras.length, rounds: spell.durationRounds };
+    // V4-112 (C16) : des créatures par type, les poisons et maladies, par le noyau (`reveler`) ; la magie garde sa lecture (V3.2-213).
+    const reveal = premierEffet?.summary.reveal ?? null;
+    if (reveal && reveal.what !== "magic") {
+      if (params.campaignId) facts.push(await revelationSolo(supabase, { campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, casterEntityId: ctx.entityId, casterName: who, spellLabel: spell.label, reveal }));
+      detail.detect = { rounds: spell.durationRounds, reveal };
+    } else {
+      const auras = params.campaignId ? await aurasMagiquesAPortee(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, casterEntityId: ctx.entityId, casterName: who }) : [];
+      facts.push(magicAurasFact(who, auras));
+      // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
+      detail.detect = { auras: auras.length, rounds: spell.durationRounds };
+    }
+  } else if ((spell.genre === "raise" || spell.genre === "end_effect") && params.campaignId) {
+    // V4-112 (C17, C20) : l'exécuteur résout l'effet avec les nombres du lanceur (PV rendus, niveau d'emplacement,
+    // bonus d'incantation) ; le service lit la cible et le noyau tranche (`verdictDeRelevee`, `dissiper`).
+    const visee = cibles[0] ?? null;
+    if (spell.genre === "raise" && !visee) return { error: "spell_needs_target" };
+    const cibleId = visee?.id ?? ctx.entityId;
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: [{ id: cibleId, etat: { conditions: [], features: [], numbers: {} } }] } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
+    const label = visee?.label ?? who;
+    for (const e of cast.jeu?.effects ?? []) {
+      if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
+      if (e.action === "end_effect") {
+        facts.push(
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng })),
+        );
+      }
+    }
+    detail[spell.genre] = { target_id: visee?.id ?? null };
   } else if (spell.genre === "teleport") {
     // V4-113 (C12) : Foulée brumeuse, Porte dimensionnelle — le moteur choisit la place (près de qui la phrase nomme, sinon loin des menaces).
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
