@@ -81,7 +81,8 @@ const zResumeDegagementTable = z.object({
   campaignId: z.string().uuid(),
   combatId: z.string().uuid(),
   participantId: z.string().uuid(),
-  effetId: z.string().uuid(),
+  effetId: z.string().uuid().optional(),
+  zoneConditions: z.array(z.string().min(1).max(40)).max(10).optional(),
   phrase: z.string().max(400),
 });
 const zResumeOpportuniteTable = z.object({

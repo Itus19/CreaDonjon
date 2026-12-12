@@ -11,11 +11,12 @@ import type { Ability } from "@/src/core/rules/abilities";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { getCombatById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
 import { serverRng } from "@/src/server/services/rng";
+import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { gatherReactors, interveneOnRoll, nomsDesReactions } from "@/src/server/services/rollWindows";
 
 type TypedClient = SupabaseClient<Database>;
@@ -152,27 +153,24 @@ export async function seDegagerALaTable(
   const faits: string[] = [];
   // Réussi : la fenêtre de la table, pour les PJ qui peuvent réagir à ce test (Mots cinglants).
   if (jet.reussi && !jet.automatique) {
-    const pjs = (await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc);
-    const roll: PendingRoll = { kind: "check", roller: `participant:${pnj.id}`, target: null, natural: jet.naturel, total: jet.total, critRange: 20, ac: null, dc: apercu.dd, acBonus: 0, damage: null };
-    const pool = await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjs, loaded: [], locale: params.locale });
-    const r = await interveneOnRoll(supabase, {
-      callerIsGm: true,
+    const f = await fenetreSurTestDeMonstre(supabase, {
       campaignId: params.campaignId,
       combat,
-      roll,
-      pool,
+      lignes,
+      monstre: pnj,
+      jet: { naturel: jet.naturel, total: jet.total },
+      dc: apercu.dd,
       label: `${pnj.label} se dégage de la prise de ${agrippeur.label} : ${jet.total} contre DD ${apercu.dd}`,
-      resume: { campaignId: params.campaignId, combatId: combat.id, participantId: pnj.id, effetId: prep.effetId, phrase },
-      origin: "table_monster_check",
+      reprise: { campaignId: params.campaignId, combatId: combat.id, participantId: pnj.id, effetId: prep.effetId, phrase },
       locale: params.locale,
     });
-    if (r.kind === "window") {
+    if (f.kind === "window") {
       faits.push(`${phrase}, en attente des réactions.`);
       await journalCombatEvent(supabase, combat, { target: "participant", targetId: pnj.id, before: pnj, after: pnj, note: faits.join(" "), actorUserId: params.userId, actor: "gm" });
       return { ok: true, faits, enAttente: true };
     }
-    if (r.automatic.length > 0) faits.push(`Réaction : ${nomsDesReactions(pool, r.automatic)}.`);
-    reussi = outcomeOf(r.roll) === "success";
+    if (f.noms) faits.push(`Réaction : ${f.noms}.`);
+    reussi = f.reussi;
   }
   if (!reussi) {
     faits.unshift(`${phrase} — raté.`);
@@ -185,25 +183,93 @@ export async function seDegagerALaTable(
 }
 
 /**
- * La reprise par le MJ (auteur du jet) d'un dégagement suspendu par une réaction (origine
- * `table_monster_check`) : tranché par le jet modifié, sans relancer de dé.
+ * Ce qu'il faut pour reprendre un test de monstre suspendu : une empoignade (`effetId`, l'effet qui la tient)
+ * ou une zone qui entrave (`zoneConditions`, les états qu'elle pose, V4-108).
+ */
+export interface RepriseDeTestDeMonstre {
+  campaignId: string;
+  combatId: string;
+  participantId: string;
+  phrase: string;
+  effetId?: string;
+  zoneConditions?: string[];
+}
+
+/**
+ * V4-156 — le test réussi d'un monstre, lancé par le serveur à la demande du MJ : les PJ du combat qui peuvent
+ * y réagir (Mots cinglants à 18 m) reçoivent la fenêtre de la table (ADR 0075), le MJ en est l'auteur. Sans
+ * réaction possible, l'issue après celles jouées d'office.
+ */
+export async function fenetreSurTestDeMonstre(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    combat: CombatRow;
+    lignes: readonly CombatParticipantRow[];
+    monstre: CombatParticipantRow;
+    jet: { naturel: number; total: number };
+    dc: number;
+    label: string;
+    reprise: RepriseDeTestDeMonstre;
+    locale: Locale;
+  },
+): Promise<{ kind: "window" } | { kind: "continue"; reussi: boolean; noms: string | null }> {
+  const pjs = (await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc);
+  const roll: PendingRoll = { kind: "check", roller: `participant:${p.monstre.id}`, target: null, natural: p.jet.naturel, total: p.jet.total, critRange: 20, ac: null, dc: p.dc, acBonus: 0, damage: null };
+  const pool = await gatherReactors(supabase, { campaignId: p.campaignId, participants: p.lignes, pcs: pjs, loaded: [], locale: p.locale });
+  const r = await interveneOnRoll(supabase, {
+    callerIsGm: true,
+    campaignId: p.campaignId,
+    combat: p.combat,
+    roll,
+    pool,
+    label: p.label,
+    resume: { ...p.reprise },
+    origin: "table_monster_check",
+    locale: p.locale,
+  });
+  if (r.kind === "window") return { kind: "window" };
+  return { kind: "continue", reussi: outcomeOf(r.roll) === "success", noms: r.automatic.length > 0 ? nomsDesReactions(pool, r.automatic) : null };
+}
+
+/**
+ * La reprise par le MJ (auteur du jet) d'un test de monstre suspendu par une réaction (origine
+ * `table_monster_check`) : tranché par le jet modifié, sans relancer de dé. Réussi, l'empoignade cède
+ * ou les états de la zone tombent.
  */
 export async function reprendreDegagementALaTable(
   supabase: TypedClient,
-  params: { callerId: string; reussi: boolean; reprise: { campaignId: string; combatId: string; participantId: string; effetId: string; phrase: string } },
+  params: { callerId: string; reussi: boolean; reprise: RepriseDeTestDeMonstre },
 ): Promise<string[]> {
   const r = params.reprise;
   const combat = await getCombatById(supabase, r.combatId);
-  if (!combat || combat.campaign_id !== r.campaignId || combat.status !== "running") return ["Le combat n'est plus en cours : le dégagement n'est pas appliqué."];
+  if (!combat || combat.campaign_id !== r.campaignId || combat.status !== "running") return ["Le combat n'est plus en cours : le test n'est pas appliqué."];
   const lignes = await listCombatParticipants(supabase, combat.id);
   const pnj = lignes.find((l) => l.id === r.participantId);
   if (!pnj) return ["Le monstre n'est plus au combat."];
   if (!params.reussi) {
-    const faits = [`${r.phrase} — raté après la réaction : la prise tient.`];
+    const faits = [`${r.phrase} — raté après la réaction : ${r.zoneConditions ? "il reste pris" : "la prise tient"}.`];
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: pnj.id, before: pnj, after: pnj, note: faits.join(" "), actorUserId: params.callerId, actor: "gm" });
     return faits;
   }
+  if (r.zoneConditions) {
+    const faits = [`${r.phrase} — ${pnj.label} se libère malgré la réaction : ${r.zoneConditions.join(", ")} tombe.`];
+    const { changes } = await applyResolvedEffects(supabase, {
+      campaignId: r.campaignId,
+      callerId: params.callerId,
+      actor: null,
+      scene: null,
+      spend: null,
+      effects: r.zoneConditions.map((key) => ({ action: "remove_condition" as const, who: `participant:${pnj.id}`, key })),
+      note: faits.join(" "),
+      fromEventId: null,
+      combatId: combat.id,
+      participants: lignes,
+      gmJournal: true,
+    });
+    return [...faits, ...changes];
+  }
   const faits = [`${r.phrase} — ${pnj.label} se dégage malgré la réaction.`];
-  await liberer(supabase, { pnj, effetId: r.effetId, userId: params.callerId, faits });
+  if (r.effetId) await liberer(supabase, { pnj, effetId: r.effetId, userId: params.callerId, faits });
   return faits;
 }

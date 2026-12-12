@@ -15,6 +15,7 @@ import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { fenetreSurTestDeMonstre } from "@/src/server/services/degagementALaTable";
 import { etatsDeLaLigne, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { liberationsDeLaLigne, lireLesZones } from "@/src/server/services/zonesLecture";
 import type { Locale } from "@/src/i18n/request";
@@ -105,6 +106,27 @@ export async function seLibererDeLaZone(
     const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue);
     reussi = jet.reussi;
     detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;
+    // V4-156 : un monstre réussit son test (le geste du MJ) ; un PJ qui peut réagir (Mots cinglants) reçoit la fenêtre.
+    if (callerIsGm && !estPj && jet.reussi && !jet.automatique) {
+      const f = await fenetreSurTestDeMonstre(supabase, {
+        campaignId: params.campaignId,
+        combat,
+        lignes,
+        monstre: ligne,
+        jet: { naturel: jet.naturel, total: jet.total },
+        dc: liberation.dc,
+        label: `${ligne.label} se libère de ${liberation.label} : ${jet.total} contre DD ${liberation.dc}`,
+        reprise: { campaignId: params.campaignId, combatId: combat.id, participantId: ligne.id, phrase: `${ligne.label} tente de se libérer de ${liberation.label} (${detail})`, zoneConditions: [...liberation.conditions] },
+        locale: params.locale,
+      });
+      if (f.kind === "window") {
+        reussi = null;
+        detail = `${detail}, en attente des réactions`;
+      } else {
+        reussi = f.reussi;
+        if (f.noms) detail = `${detail} ; ${f.noms}`;
+      }
+    }
   }
 
   const phrase =

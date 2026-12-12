@@ -41,11 +41,8 @@ const jet = (p: Partial<PendingRoll>): PendingRoll => ({ kind: "check", roller: 
 const eligibles = (roll: PendingRoll, c: ReactionCandidate[]) => eligibleReactions({ roll, candidates: c, ctx, teams: equipes, stamp: "1:1", rng: des() }).choices;
 
 describe("les fiches de règle du barde se lisent ; chaque lacune restante nomme son ticket", () => {
-  it("Inspiration bardique et Contre-charme : plus de lacune ; Mots cinglants : le test d'un monstre à la table, V4-156", () => {
-    expect(PLAYABLE["bard-bardic-inspiration"]!.coverage).toBeUndefined();
-    expect(PLAYABLE["bard-countercharm"]!.coverage).toBeUndefined();
-    const gaps = (PLAYABLE["lore-cutting-words"]!.coverage as { gaps: { missing: string }[] }).gaps;
-    expect(gaps.every((g) => g.missing.includes("V4-156"))).toBe(true);
+  it("Inspiration bardique, Contre-charme et Mots cinglants : plus de lacune (V4-150, V4-153, V4-154, V4-156)", () => {
+    for (const cle of ["bard-bardic-inspiration", "bard-countercharm", "lore-cutting-words"]) expect(PLAYABLE[cle]!.coverage).toBeUndefined();
     for (const a of bloc("lore-cutting-words").activations) expect(a.trigger).toMatchObject({ subject: "enemy", sees_roller: true, range: { value: 18 } });
     expect(act("lore-cutting-words", "cutting-words-check").trigger).toMatchObject({ roll: "check", when: "succeeded" });
   });

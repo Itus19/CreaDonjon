@@ -11,6 +11,7 @@ import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { estIncantation } from "@/src/core/rules/npcSpells";
 import RangeesLancer from "./RangeesLancer";
+import RangeeDegager from "./RangeeDegager";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
@@ -147,10 +148,13 @@ function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffiche
   const lancables = useMemo(() => lancablesDeMonstre(ecrites, contexte.acteur.resources_used), [ecrites, contexte.acteur.resources_used]);
   const remplacees = new Set(lancables.filter((l) => l.kind === "sauvegarde").map((l) => l.cle));
   const autres = actions.filter((a) => !remplacees.has(a.nom) && !(estIncantation(a.nom) && lancables.some((l) => l.kind === "sort")));
-  if (autres.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // V4-156 (esquisse A) : un monstre empoigné a toujours sa rangée « Se dégager ▸ ».
+  const empoigne = Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
+  if (autres.length === 0 && lancables.length === 0 && !empoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      <RangeeDegager contexte={contexte} />
       {autres.map((a) => (
         <Rangee key={a.nom} nom={a.nom} detail={a.dd !== null ? t("sauvegardeDd", { dd: a.dd }) : undefined}>
           {a.touche !== null && (
@@ -247,7 +251,10 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   };
 
   const armes = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
-  if (armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
+  const pnjEmpoigne =
+    blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
+  if (armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
@@ -261,6 +268,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      {pnjEmpoigne && <RangeeDegager contexte={contexte} />}
       {groupes && armes.length > 0 && <TitreGroupe>{t("groupeArmes")}</TitreGroupe>}
       {armes.map((o) => {
         const nom = nomDe(o.ref);

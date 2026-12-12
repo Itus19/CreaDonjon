@@ -1598,15 +1598,6 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "effectue un jet de dégâts, ou bien réussit un test de caractéristique",
-          "missing": "Joué sur l'attaque réussie partout, sur les dégâts à la table et au tour des PNJ en solo, et quand un PNJ se dégage de la lutte du personnage en solo (V4-150). Les tests d'un monstre à la table n'ouvrent pas encore la fenêtre du barde (V4-156).",
-          "brick": "timing"
-        }
-      ]
     }
   },
   "bard-font-of-inspiration": {

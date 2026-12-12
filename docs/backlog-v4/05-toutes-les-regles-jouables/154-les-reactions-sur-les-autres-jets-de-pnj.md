@@ -32,4 +32,4 @@ Sur la branche de V4-145 (PR 331), à la demande de l'auteur (« Compléter d'ab
 - En solo, si l'attaque ou ses dégâts ont déjà ouvert une fenêtre (Bouclier, Mots cinglants), la sauvegarde imposée par la même touche n'en rouvre pas une après la reprise.
 - En solo, après un Contresort raté, l'état du sort est posé sans nouvelle fenêtre sur la sauvegarde du personnage (sa réaction est déjà prise).
 - Les dégâts d'un sort réussi avec Esquive totale sont recalculés de façon approchée en solo (`degatsAvecDerobade`).
-- **V4-156** : un test de monstre lancé par le moteur à la table (s'échapper d'une lutte, une opposition), et les Mots cinglants qui s'y offrent.
+- **V4-156** (fait) : un test de monstre lancé par le moteur à la table (s'échapper d'une lutte, une opposition), et les Mots cinglants qui s'y offrent.
