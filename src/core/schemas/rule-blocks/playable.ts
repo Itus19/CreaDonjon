@@ -113,8 +113,11 @@ export type CastOption = z.infer<typeof zCastOption>;
 export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as const;
 /** Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise. */
 export const REACTION_SUBJECTS = ["self", "attack_against_self", "ally", "enemy", "any"] as const;
-/** `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué. */
-export const REACTION_MOMENTS = ["rolled", "hit", "failed", "natural", "critical"] as const;
+/**
+ * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
+ * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
+ */
+export const REACTION_MOMENTS = ["rolled", "hit", "failed", "succeeded", "natural", "critical"] as const;
 
 export const zRollTrigger = z
   .object({
@@ -139,6 +142,11 @@ export const zRollTrigger = z
     edge: z.literal(true).optional(),
     /** V4-125 (Esquive instinctive) : « un assaillant que vous voyez » — ni Aveuglé, ni face à un Invisible ou un Caché. */
     sees_roller: z.literal(true).optional(),
+    /**
+     * V4-145 (Contre-charme) : une sauvegarde contre un effet qui impose l'un de ces états (clés du moteur :
+     * `charmed`, `frightened`). Le jet le dit (`PendingRoll.conditions`) ; ne le disant pas, la réaction n'est pas proposée.
+     */
+    against_conditions: z.array(z.string().min(1)).min(1).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -147,6 +155,8 @@ export const zRollTrigger = z
     if (t.proficient && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« avec une maîtrise » ne se dit que d'un test." });
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
+    if (t.when === "succeeded" && t.roll === "attack") ctx.addIssue({ code: "custom", message: "Une attaque réussie se dit « touché »." });
+    if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
@@ -245,7 +255,8 @@ export type ActivationTrigger = z.infer<typeof zActivationTrigger>;
 /** Les opérations sur le jet en cours. Les dés sont lancés par le serveur (règle 8). */
 export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("add_die"), count: zFormulaNode, faces: zFormulaNode, sign: z.union([z.literal(1), z.literal(-1)]) }),
-  z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional() }),
+  /** `advantage` (V4-145, Contre-charme) : la relance a l'Avantage — deux d20, le meilleur gardé. */
+  z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional(), advantage: z.literal(true).optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),

@@ -506,7 +506,7 @@
     }
   },
   "bard-bardic-inspiration": {
-    "_regle": "Inspiration bardique : usages = mod. CHA (minimum 1), au repos long ; action Bonus, une autre creature a 18 m recoit un de (taille selon le niveau du barde, figee a la pose) ; une fois dans l'heure, sur un Test d20 rate, elle l'ajoute (ADR 0101).",
+    "_regle": "Inspiration bardique : usages = mod. CHA (minimum 1), au repos long ; action Bonus, une autre creature a 18 m recoit un de (taille selon le niveau du barde, figee a la pose) ; une fois dans l'heure, sur un Test d20 rate, elle l'ajoute (ADR 0101). V4-145 : un seul dé à la fois — le même effet de la même règle, reposé, remplace l'ancien (direct et signé, featureActivation).",
     "resources": {
       "resources": [
         {
@@ -677,15 +677,6 @@
             }
           },
           "passage": "Une fois au cours de l’heure à venir, lorsque la créature rate un Test d20, elle peut lancer le dé d’Inspiration bardique pour en ajouter le résultat au Test d20"
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.",
-          "missing": "Rien n'empêche de donner un second dé à une créature qui en a déjà un : la table veille (la réaction ne se propose qu'une fois).",
-          "brick": "other"
         }
       ]
     }
@@ -1317,7 +1308,7 @@
     }
   },
   "lore-cutting-words": {
-    "_regle": "Mots cinglants : Reaction, une Inspiration bardique, soustraire le de d'inspiration a un jet de degats ou a une attaque reussie d'une creature a 18 m. Le test de caracteristique reussi : V3.1-163 ne sait pas encore « reussi » sur un test. V3.1-163.",
+    "_regle": "Mots cinglants : Reaction, une Inspiration bardique, soustraire le de d'inspiration a un jet de degats, a une attaque reussie ou (V4-145) a un test de caracteristique reussi d'une creature vue a 18 m.",
     "activation": {
       "activations": [
         {
@@ -1351,7 +1342,8 @@
             "range": {
               "value": 18,
               "unit": "m"
-            }
+            },
+            "sees_roller": true
           },
           "roll_operations": [
             {
@@ -1440,7 +1432,101 @@
             "range": {
               "value": 18,
               "unit": "m"
+            },
+            "sees_roller": true
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 1
+              },
+              "faces": {
+                "op": "min",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 12
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 6
+                      },
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 2
+                          },
+                          {
+                            "op": "floor",
+                            "args": [
+                              {
+                                "op": "div",
+                                "args": [
+                                  {
+                                    "op": "ref",
+                                    "name": "class.level"
+                                  },
+                                  {
+                                    "op": "num",
+                                    "value": 5
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "sign": -1
             }
+          ],
+          "passages": {
+            "cost": "Lorsqu’une créature que vous voyez dans un rayon de 18 m effectue un jet de dégâts, ou bien réussit un test de caractéristique ou un jet d’attaque, vous pouvez jouer votre Réaction pour dépenser une utilisation de votre Inspiration bardique"
+          }
+        },
+        {
+          "id": "cutting-words-check",
+          "label": {
+            "fr": "Mots cinglants (test)",
+            "en": "Cutting Words (check)"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": [
+              {
+                "key": "bardic-inspiration",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "check",
+            "subject": "enemy",
+            "when": "succeeded",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            },
+            "sees_roller": true
           },
           "roll_operations": [
             {
@@ -1500,20 +1586,272 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
+    }
+  },
+  "bard-font-of-inspiration": {
+    "_regle": "V4-145 — Source d'inspiration (Barde 5) : l'Inspiration bardique revient en entier au repos court ; un emplacement de sort (pas d'action) en rend une utilisation (regain slot, ADR 0095). Même clé que l'Inspiration bardique : la fiche garde le plus grand maximum, la recharge la plus genereuse et le regain (computeResources).",
+    "resources": {
+      "resources": [
         {
-          "text": "ou bien réussit un test de caractéristique",
-          "missing": "Un test de caractéristique réussi d'une autre créature : la fenêtre ne s'ouvre pas encore sur les tests des autres.",
-          "brick": "timing"
-        },
-        {
-          "text": "Lorsqu’une créature que vous voyez dans un rayon de 18 m",
-          "missing": "La portée (18 m) et « que vous voyez » attendent les distances réelles et la perception (V3.1-137, 138) : la réaction est proposée sans les vérifier.",
-          "brick": "target_filter"
+          "key": "bardic-inspiration",
+          "label": {
+            "fr": "Inspiration bardique",
+            "en": "Bardic Inspiration"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.cha"
+              }
+            ]
+          },
+          "recharge": "short_rest",
+          "regain": {
+            "kind": "slot",
+            "min_level": 1
+          },
+          "passage": "Vous récupérez désormais tout votre quota d’Inspiration bardique lorsque vous terminez un Repos court ou long."
         }
       ]
+    }
+  },
+  "bard-countercharm": {
+    "_regle": "V4-145 — Contre-charme (Barde 7) : Reaction, quand vous ou une creature a 9 m ratez une sauvegarde contre un effet qui impose Charme ou Effraye, la sauvegarde est rejouee avec l'Avantage. Le jet dit les etats qu'impose l'effet (PendingRoll.conditions) ; ne le disant pas, rien n'est propose.",
+    "activation": {
+      "activations": [
+        {
+          "id": "countercharm",
+          "label": {
+            "fr": "Contre-charme",
+            "en": "Countercharm"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "save",
+            "subject": "any",
+            "when": "failed",
+            "against_conditions": [
+              "charmed",
+              "frightened"
+            ],
+            "range": {
+              "value": 9,
+              "unit": "m"
+            }
+          },
+          "roll_operations": [
+            {
+              "op": "reroll",
+              "advantage": true
+            }
+          ],
+          "passages": {
+            "cost": "Si vous ou une créature dans un rayon de 9 m ratez un jet de sauvegarde contre un effet qui impose l’état Charmé ou Effrayé, vous pouvez jouer votre Réaction pour que le JS soit rejoué, le nouveau jet se faisant avec l’Avantage."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "lore-peerless-skill": {
+    "_regle": "V4-145 — Competence hors pair (Savoir 14) : sur un test ou une attaque rates, une Inspiration bardique ; le de d'inspiration s'ajoute ; en cas d'echec final, l'utilisation n'est pas depensee (refund_if_failed).",
+    "activation": {
+      "activations": [
+        {
+          "id": "peerless-skill-check",
+          "label": {
+            "fr": "Compétence hors pair (test)",
+            "en": "Peerless Skill"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "bardic-inspiration",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "check",
+            "subject": "self",
+            "when": "failed"
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 1
+              },
+              "faces": {
+                "op": "min",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 12
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 6
+                      },
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 2
+                          },
+                          {
+                            "op": "floor",
+                            "args": [
+                              {
+                                "op": "div",
+                                "args": [
+                                  {
+                                    "op": "ref",
+                                    "name": "class.level"
+                                  },
+                                  {
+                                    "op": "num",
+                                    "value": 5
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "sign": 1
+            }
+          ],
+          "refund_if_failed": true,
+          "passages": {
+            "cost": "Lorsque vous effectuez un test de caractéristique ou un jet d’attaque et que vous le ratez, vous pouvez dépenser une utilisation d’Inspiration bardique"
+          }
+        },
+        {
+          "id": "peerless-skill-attack",
+          "label": {
+            "fr": "Compétence hors pair (attaque)",
+            "en": "Peerless Skill"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "bardic-inspiration",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "attack",
+            "subject": "self",
+            "when": "failed"
+          },
+          "roll_operations": [
+            {
+              "op": "add_die",
+              "count": {
+                "op": "num",
+                "value": 1
+              },
+              "faces": {
+                "op": "min",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 12
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 6
+                      },
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 2
+                          },
+                          {
+                            "op": "floor",
+                            "args": [
+                              {
+                                "op": "div",
+                                "args": [
+                                  {
+                                    "op": "ref",
+                                    "name": "class.level"
+                                  },
+                                  {
+                                    "op": "num",
+                                    "value": 5
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "sign": 1
+            }
+          ],
+          "refund_if_failed": true,
+          "passages": {
+            "cost": "Lorsque vous effectuez un test de caractéristique ou un jet d’attaque et que vous le ratez, vous pouvez dépenser une utilisation d’Inspiration bardique"
+          }
+        }
+      ],
+      "durable_effects": []
     }
   },
   "sorcerer-font-of-magic": {

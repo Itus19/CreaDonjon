@@ -206,7 +206,7 @@ function desDeLaTableSelonLeJet(v: { kind: string; tableDice?: readonly { faces:
 }
 
 export const targetedRollSchema = z.object({
-  kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal"]),
+  kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal", "spell_effect"]),
   actor: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("character"), entityId: z.string().uuid() }),
     z.object({ kind: z.literal("participant"), participantId: z.string().uuid() }),
@@ -219,7 +219,10 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
-  /** V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes. */
+  /**
+   * V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes.
+   * V4-151 : un mot de pouvoir (`spell_effect`) ou Mot de pouvoir guérisseur (`heal`) sous le Verbe de la création, la seconde cible.
+   */
   extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
   advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
   /** Dégâts seulement : la demande chaînée d'une attaque critique double les dés. */
@@ -244,7 +247,7 @@ export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 export const playerTargetedRollSchema = z
   .object({
     // V3.1-200 (ADR 0099) : les sorts à sauvegarde aussi ; la demande s'écrit par un changement signé.
-    kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal"]),
+    kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal", "spell_effect"]),
     // V3.1-183 (ADR 0078) : ou une créature que la joueuse pilote (invoquée par son PJ), avec une action de son bloc de stats.
     actor: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("character"), entityId: z.string().uuid() }).strict(),

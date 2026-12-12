@@ -145,8 +145,14 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-152](backlog-v4/05-toutes-les-regles-jouables/152-l-abri.md) | ☐ | Opus | sans | L'abri : Abri partiel et Abri important lus à l'attaque et aux sauvegardes de Dextérité | V4-146 |
 | [V4-143](backlog-v4/05-toutes-les-regles-jouables/143-les-murs-et-le-silence.md) | ☐ | Opus | sans | Les murs, les zones en ligne et le silence (Mur de feu, Silence) | V4-108 |
 | [V4-144](backlog-v4/05-toutes-les-regles-jouables/144-le-sort-de-zone-d-un-pj-a-la-table.md) | ☑ | Opus | sans | Le sort de zone d'un PJ à la table : plusieurs cibles, un jet de dégâts | V4-120 |
+| [V4-145](backlog-v4/05-toutes-les-regles-jouables/145-le-barde-complet.md) | ☑ | Opus | sans | Le barde complet, niveaux 1 à 20, Collège du Savoir compris | V4-109, V4-133 |
 | [V4-147](backlog-v4/05-toutes-les-regles-jouables/147-dire-qu-une-cible-bouge-a-la-table.md) | ☑ | Opus | sans | Dire qu'une cible bouge à la table, et la Vague tonnante des PNJ | V4-113 |
+| [V4-150](backlog-v4/05-toutes-les-regles-jouables/150-reagir-aux-jets-des-autres.md) | ☑ | Opus | sans | Réagir aux jets des autres : Mots cinglants sur les dégâts et les tests des PNJ | V4-145 |
+| [V4-151](backlog-v4/05-toutes-les-regles-jouables/151-les-mots-de-pouvoir.md) | ☑ | Opus | sans | Les mots de pouvoir jouables et la seconde cible du Verbe de la création | V4-145, V4-120, V4-144 |
+| [V4-153](backlog-v4/05-toutes-les-regles-jouables/153-les-reactions-sur-les-jets-d-un-autre.md) | ☑ | Opus | sans | Réagir aux sauvegardes imposées par un PNJ et aux jets d'un allié à la table | V4-150, V4-120 |
+| [V4-154](backlog-v4/05-toutes-les-regles-jouables/154-les-reactions-sur-les-autres-jets-de-pnj.md) | ☑ | Opus | sans | Réagir aux sauvegardes des coups et sorts de PNJ en solo, et aux jets de monstres à la table | V4-153, V4-120 |
 | [V4-155](backlog-v4/05-toutes-les-regles-jouables/155-poser-vite-les-jetons-a-la-table.md) | ☑ | Sonnet | sans | Poser vite les jetons du combat à la table, sur une grille de 1,50 m | V3 |
+| [V4-156](backlog-v4/05-toutes-les-regles-jouables/156-les-tests-de-monstre-a-la-table.md) | ☑ | Opus | sans | Lancer par le moteur les tests d'un monstre à la table, et y offrir les réactions des PJ | V4-154, V4-68 |
 | [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☐ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
 | [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☐ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
 | [V4-159](backlog-v4/05-toutes-les-regles-jouables/159-le-de-de-la-table.md) | ☐ | Opus | sans | Le dé de la table : saisir le dé seul, l'app applique les règles | V4-158 |

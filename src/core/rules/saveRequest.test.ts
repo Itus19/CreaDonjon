@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectsForSaveOutcome, saveTotal, zSaveRequestEffect } from "./saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, zSaveRequestEffect } from "./saveRequest";
 
 /** V3.1-111 (ADR 0044) — ce que la sauvegarde demandée applique, selon la réponse. */
 const charm = { on_fail: { damage: 0, conditions: ["charmed"] }, on_success: { damage: 0, conditions: [] } };
@@ -45,5 +45,13 @@ describe("V4-125 — Esquive totale sur une sauvegarde demandée", () => {
     expect(effectsForSaveOutcome(souffle, false, "nyx", nyx)).toEqual([{ action: "deal_damage", who: "nyx", amount: 11, damage_type: "fire" }]);
     expect(effectsForSaveOutcome(souffle, true, "nyx", { ...nyx, evasion: false })).toEqual([{ action: "deal_damage", who: "nyx", amount: 11, damage_type: "fire" }]);
     expect(effectsForSaveOutcome(souffle, false, "nyx", { ...nyx, ability: "con" })).toEqual([{ action: "deal_damage", who: "nyx", amount: 22, damage_type: "fire" }]);
+  });
+});
+
+describe("V4-145 — les états en jeu d'une demande (Contre-charme)", () => {
+  it("l'issue ratée, la source figée ; pas un état qui tombe aussi sur une réussite", () => {
+    expect(etatsEnJeuDeLaDemande(zSaveRequestEffect.parse(charm))).toEqual(["charmed"]);
+    expect(etatsEnJeuDeLaDemande(zSaveRequestEffect.parse({ ...charm, on_fail: { damage: 0, conditions: [] }, source: { spell: true, conditions: ["frightened"] } }))).toEqual(["frightened"]);
+    expect(etatsEnJeuDeLaDemande(zSaveRequestEffect.parse({ on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: ["prone"] } }))).toEqual([]);
   });
 });

@@ -1428,7 +1428,7 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
  * du bloc `effects` (cree s'il manque), `scaling` la montee en puissance.
  * Propre au SRD 2024. Un sort saisi mais jamais rencontre arrete l'import.
  */
-const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; scaling?: Record<string, string> }> = JSON.parse(
+const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; payload?: unknown; scaling?: Record<string, string> }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/spell-effects-2024.json"), "utf-8")
 );
 const mergedSpellEffects = new Set<string>();
@@ -1436,6 +1436,16 @@ const mergedSpellEffects = new Set<string>();
 function mergeSpellEffects(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
   if (category !== "Spells" || baseSystem !== "dnd_srd_52" || entryIndex.startsWith("_")) return;
   const authored = SRD_SPELL_EFFECTS[entryIndex];
+  // V4-151 : une charge entière déjà dans la forme 2 (le seuil de points de vie des mots de pouvoir), que la forme 1 ne sait pas dire.
+  // Elle remplace tout le bloc `effects` ; la relecture v1 → v2 la laisse telle quelle.
+  if (authored?.payload !== undefined) {
+    const data = validateBlockData("effects", authored.payload);
+    const others = blocks.filter((b) => b.block_type !== "effects");
+    blocks.length = 0;
+    blocks.push(...others, { block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data, display_order: 300 });
+    mergedSpellEffects.add(entryIndex);
+    return;
+  }
   if (!authored?.effect) return;
   const { formula, ...rest } = authored.effect;
   const parsed = typeof formula === "string" ? tryParseDiceFormula(formula) : undefined;

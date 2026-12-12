@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 180 | 25 | 410 | 615 | 29 % |
-| Sorts | 97 | 4 | 240 | 341 | 28 % |
+| Aptitudes et dons | 200 | 23 | 392 | 615 | 33 % |
+| Sorts | 100 | 4 | 237 | 341 | 29 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 12 | 0 | 0 | 12 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 3 | 8 | 2 | 13 | 23 % |
+| Sous-classes | 4 | 7 | 2 | 13 | 31 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 477 | 304 | 935 | 1716 | 28 % |
+| **Ensemble** | 501 | 301 | 914 | 1716 | 29 % |
 
 ## Lacunes par brique
 
@@ -28,48 +28,37 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 | Brique | Lacunes |
 |---|---:|
-| `timing` (Moment ou limite) | 2 |
-| `duration` (Durée) | 1 |
-| `choice` (Choix) | 2 |
+| `timing` (Moment ou limite) | 1 |
+| `duration` (Durée) | 0 |
+| `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
 | `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 6 |
+| `target_filter` (Cibles filtrées) | 5 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
-| `ending_event` (Événement de fin) | 2 |
+| `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 23 |
+| `other` (Autre) | 24 |
 
 ## Règles concernées, par brique
 
-### `timing` (Moment ou limite) — 2
+### `timing` (Moment ou limite) — 1
 
-- Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
 - Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
-
-### `duration` (Durée) — 1
-
-- Forme sauvage (`druid-wild-shape`) : autant d’heures que la moitié de votre niveau de Druide
-
-### `choice` (Choix) — 2
-
-- Compagnon sauvage (`druid-wild-companion`) : qui adopte une forme animale
-- Forme sauvage (`druid-wild-shape`) : Vous connaissez quatre formes de Bête pour cette aptitude
 
 ### `turn_restriction` (Restriction de tour) — 2
 
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 6
+### `target_filter` (Cibles filtrées) — 5
 
 - Conduit divin (`cleric-channel-divinity`) : Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.
 - Nimbe sacré (`devotion-holy-nimbus`) : Vous bénéficiez de l’Avantage à tout jet de sauvegarde que vous contraint d’effectuer un Fiélon ou un Mort-vivant
 - Traversée des enfers (`fiend-patron-hurl-through-hell`) : si elle n’est pas un Fiélon
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
-- Mots cinglants (`lore-cutting-words`) : Lorsqu’une créature que vous voyez dans un rayon de 18 m
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
 
 ### `scaling` (Progression par niveau) — 1
@@ -84,11 +73,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Feu (`draconic-breath-weapon-fire`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
-
-### `ending_event` (Événement de fin) — 2
-
-- Compagnon sauvage (`druid-wild-companion`) : disparaît lorsque vous terminez un Repos long
-- Forme sauvage (`druid-wild-shape`) : subissez l’état Neutralisé ou mourez
 
 ### `monster_action` (Action de monstre) — 104
 
@@ -539,14 +523,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 23
+### `other` (Autre) — 24
 
-- Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
 - Châtiment de protection (`devotion-smite-of-protection`) : vous-même et vos alliés bénéficiez d’un Abri partiel dans votre Aura de protection
+- Archidruide (`druid-archdruid`) : Votre corps ne vieillit que d’un an par décennie.
 - Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
 - Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
 - Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
@@ -554,6 +538,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
+- Aval de la terre (`land-lands-aid`) : Chaque créature que vous choisissez dans la Sphère
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
@@ -567,7 +552,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 168
+### Aptitudes non jouables, niveaux 1 à 5 — 156
 
 - niveau 4 : Amélioration de caractéristique (`ability-score-improvement`), non évaluée
 - niveau 4 : ability-score-improvement-2 (`ability-score-improvement-2`), non évaluée
@@ -575,11 +560,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : action-surge-1-use (`action-surge-1-use`), non évaluée
 - niveau 1 : arcane-recovery (`arcane-recovery`), non évaluée
 - niveau 2 : arcane-tradition (`arcane-tradition`), non évaluée
-- niveau 1 : Inspiration bardique (`bard-bardic-inspiration`), partielle
 - niveau 3 : bard-college (`bard-college`), non évaluée
-- niveau 2 : Expertise (`bard-expertise`), non évaluée
-- niveau 5 : Source d’inspiration (`bard-font-of-inspiration`), non évaluée
-- niveau 1 : Incantation (`bard-spellcasting`), non évaluée
 - niveau 2 : bonus-cantrip (`bonus-cantrip`), non évaluée
 - niveau 3 : bonus-proficiencies (`bonus-proficiencies`), non évaluée
 - niveau 1 : bonus-proficiency (`bonus-proficiency`), non évaluée
@@ -613,12 +594,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : domain-spells (`domain-spells`), non évaluée
 - niveau 1 : draconic-resilience (`draconic-resilience`), non évaluée
 - niveau 2 : druid-circle (`druid-circle`), non évaluée
-- niveau 1 : Druidique (`druid-druidic`), non évaluée
-- niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
-- niveau 1 : Incantation (`druid-spellcasting`), non évaluée
-- niveau 2 : Compagnon sauvage (`druid-wild-companion`), partielle
-- niveau 5 : Regain sauvage (`druid-wild-resurgence`), non évaluée
-- niveau 2 : Forme sauvage (`druid-wild-shape`), partielle
 - niveau 1 : druidic (`druidic`), non évaluée
 - niveau 2 : Décharge déchirante (`eldritch-invocation-agonizing-blast`), non évaluée
 - niveau 2 : Armure d’ombres (`eldritch-invocation-armor-of-shadows`), non évaluée
@@ -669,12 +644,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : improved-critical (`improved-critical`), non évaluée
 - niveau 2 : jack-of-all-trades (`jack-of-all-trades`), non évaluée
 - niveau 2 : ki (`ki`), non évaluée
-- niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
+- niveau 3 : Aval de la terre (`land-lands-aid`), partielle
 - niveau 1 : lay-on-hands (`lay-on-hands`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
-- niveau 3 : Maîtrises supplémentaires (`lore-bonus-proficiencies`), non évaluée
-- niveau 3 : Mots cinglants (`lore-cutting-words`), partielle
 - niveau 3 : martial-archetype (`martial-archetype`), non évaluée
 - niveau 1 : martial-arts (`martial-arts`), non évaluée
 - niveau 3 : metamagic (`metamagic`), non évaluée
@@ -904,24 +877,24 @@ Hors du compte : 16 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Barde
 
-aptitudes : 6 jouable(s) sur 16 ; sorts : 23 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 26 jouable(s) sur 116
 
 Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 1 | 1 | Inspiration bardique, Incantation |
-| 2 | 1 | 0 | 1 | Expertise |
-| 3 | 1 | 1 | 1 | Maîtrises supplémentaires (Collège du Savoir), Mots cinglants (Collège du Savoir) |
+| 1 | 2 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Source d’inspiration |
+| 5 | 1 | 0 | 0 | – |
 | 6 | 1 | 0 | 0 | – |
-| 7 | 0 | 0 | 1 | Contre-charme |
-| 10 | 0 | 0 | 1 | Secrets magiques |
-| 14 | 0 | 0 | 1 | Compétence hors pair (Collège du Savoir) |
+| 7 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Verbe de la création |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
@@ -933,12 +906,12 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 5 | 4 | 16 | 25 % |
 | 6 | 0 | 7 | 0 % |
 | 7 | 2 | 10 | 20 % |
-| 8 | 2 | 5 | 40 % |
-| 9 | 0 | 4 | 0 % |
+| 8 | 3 | 5 | 60 % |
+| 9 | 2 | 4 | 50 % |
 
 ### Clerc
 
-aptitudes : 4 jouable(s) sur 16 ; sorts : 23 jouable(s) sur 107
+aptitudes : 4 jouable(s) sur 16 ; sorts : 24 jouable(s) sur 107
 
 Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -968,29 +941,29 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 6 | 3 | 10 | 30 % |
 | 7 | 2 | 8 | 25 % |
 | 8 | 0 | 4 | 0 % |
-| 9 | 1 | 5 | 20 % |
+| 9 | 2 | 5 | 40 % |
 
 ### Druide
 
-aptitudes : 4 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
+aptitudes : 14 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
 
 Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 0 | 3 | Druidique, Ordre primitif, Incantation |
-| 2 | 0 | 2 | 0 | Compagnon sauvage, Forme sauvage |
-| 3 | 2 | 0 | 1 | Aval de la terre (circle-of-the-land) |
+| 1 | 3 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 2 | 1 | 0 | Aval de la terre (circle-of-the-land) |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Regain sauvage |
-| 6 | 0 | 0 | 1 | Ressourcement (circle-of-the-land) |
-| 7 | 0 | 0 | 1 | Fureur élémentaire |
-| 10 | 0 | 0 | 1 | Protégé de dame Nature (circle-of-the-land) |
+| 5 | 1 | 0 | 0 | – |
+| 6 | 1 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
 | 14 | 0 | 0 | 1 | Sanctuaire de dame Nature (circle-of-the-land) |
 | 15 | 0 | 0 | 1 | Fureur élémentaire améliorée |
-| 18 | 0 | 0 | 1 | Incantation animale |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Archidruide |
+| 20 | 0 | 1 | 0 | Archidruide |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
@@ -1146,7 +1119,7 @@ Hors du compte : 18 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 50 jouable(s) sur 131
+aptitudes : 15 jouable(s) sur 15 ; sorts : 52 jouable(s) sur 131
 
 Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1174,12 +1147,12 @@ Hors du compte : 20 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
 | 7 | 4 | 8 | 50 % |
-| 8 | 3 | 5 | 60 % |
-| 9 | 1 | 5 | 20 % |
+| 8 | 4 | 5 | 80 % |
+| 9 | 2 | 5 | 40 % |
 
 ### Occultiste
 
-aptitudes : 12 jouable(s) sur 14 ; sorts : 19 jouable(s) sur 67
+aptitudes : 12 jouable(s) sur 14 ; sorts : 21 jouable(s) sur 67
 
 Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1207,12 +1180,12 @@ Hors du compte : 49 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
 | 7 | 1 | 4 | 25 % |
-| 8 | 2 | 5 | 40 % |
-| 9 | 0 | 5 | 0 % |
+| 8 | 3 | 5 | 60 % |
+| 9 | 1 | 5 | 20 % |
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 62 jouable(s) sur 215
+aptitudes : 15 jouable(s) sur 15 ; sorts : 64 jouable(s) sur 215
 
 Hors du compte : 11 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -1240,5 +1213,5 @@ Hors du compte : 11 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 | 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |
 | 7 | 4 | 15 | 27 % |
-| 8 | 4 | 12 | 33 % |
-| 9 | 1 | 12 | 8 % |
+| 8 | 5 | 12 | 42 % |
+| 9 | 2 | 12 | 17 % |

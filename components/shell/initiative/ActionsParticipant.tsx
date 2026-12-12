@@ -1,5 +1,6 @@
 "use client";
 
+import { aLeVerbeParSesClasses, ciblesDuMot, VERBE_DE_LA_CREATION } from "@/src/core/rules/motsDePouvoir";
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { useEffect, useMemo, useState } from "react";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
@@ -13,6 +14,7 @@ import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { estIncantation } from "@/src/core/rules/npcSpells";
 import RangeesLancer from "./RangeesLancer";
+import RangeeDegager from "./RangeeDegager";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
@@ -63,6 +65,8 @@ interface OuvrirJet {
   relanceCiblee?: string;
   /** V4-144 : la zone d'un sort à sauvegarde ; « Cibler » coche alors plusieurs créatures. */
   zone?: ZoneDeSort | null;
+  /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */
+  ciblesMax?: number;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -103,6 +107,7 @@ function useOuvrirJet(params: {
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
+        ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
       })
     );
   };
@@ -149,10 +154,13 @@ function ActionsMonstre({ actions, ecrites, contexte }: { actions: ActionAffiche
   const lancables = useMemo(() => lancablesDeMonstre(ecrites, contexte.acteur.resources_used), [ecrites, contexte.acteur.resources_used]);
   const remplacees = new Set(lancables.filter((l) => l.kind === "sauvegarde").map((l) => l.cle));
   const autres = actions.filter((a) => !remplacees.has(a.nom) && !(estIncantation(a.nom) && lancables.some((l) => l.kind === "sort")));
-  if (autres.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // V4-156 (esquisse A) : un monstre empoigné a toujours sa rangée « Se dégager ▸ ».
+  const empoigne = Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
+  if (autres.length === 0 && lancables.length === 0 && !empoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      <RangeeDegager contexte={contexte} />
       {autres.map((a) => (
         <Rangee key={a.nom} nom={a.nom} detail={a.dd !== null ? t("sauvegardeDd", { dd: a.dd }) : undefined}>
           {a.touche !== null && (
@@ -285,20 +293,24 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
   const armesDuSac = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
   // V4-167 (esquisse 2A) : sous Forme sauvage, les attaques de la bête remplacent les armes.
   const armes = forme ? [] : armesDuSac;
-  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
+  const pnjEmpoigne =
+    blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
+  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
   function lancerDepuisObjet(c: ChoixDeLancer) {
     const nom = nomDe({ kind: "rule", key: c.spellKey });
     const action = { kind: "spell" as const, spellKey: c.spellKey, slotLevel: c.niveau, itemSpell: c.itemSpell };
-    const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : t("soin");
+    const libelle = c.genre === "spell_attack" ? t("touche") : c.genre === "spell_save" ? t("sauvegarde") : c.genre === "spell_effect" ? t("prononcer") : t("soin");
     ouvrir({ nom, titre: `${nom} · ${libelle}`, kind: c.genre, action, formule: null, touche: c.genre === "spell_attack", zone: zoneDuSort(blocsDeRegle[c.spellKey]) });
   }
 
   return (
     <ul className="flex flex-col gap-1.5">
       <RangeesLancer lancables={lancables} contexte={contexte} />
+      {pnjEmpoigne && <RangeeDegager contexte={contexte} />}
       {forme && (
         <li className="flex flex-wrap items-center gap-2 rounded-xl border border-success/60 bg-success/10 px-2.5 py-1.5 text-sm text-ink">
           <span className="flex-1">{t("sousForme", { nom: forme.name.toLowerCase() })}</span>
@@ -351,6 +363,8 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           ...(genre !== null ? ensorceleur.pour(genre) : []),
         ];
         const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;
+        // V4-151 (esquisse A) : le Verbe de la création coche une seconde cible pour les deux mots de pouvoir qu'il nomme.
+        const ciblesMax = ciblesDuMot({ features: aLeVerbeParSesClasses(classes) ? [VERBE_DE_LA_CREATION] : [], spellKey: s.cle });
         const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
@@ -380,8 +394,13 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
               </>
             )}
             {genre === "heal" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false, ciblesMax })} className={BOUTON_JET}>
                 {t("soin")} ▸
+              </button>
+            )}
+            {genre === "spell_effect" && (
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax })} className={BOUTON_JET}>
+                {t("prononcer")} ▸
               </button>
             )}
           </Rangee>
@@ -396,7 +415,7 @@ function ActionsPersonnage({ blocs, contexte }: { blocs: BlocEntiteLu[]; context
           <Rangee key={o.inventoryId} nom={nom} detail={detail}>
             {o.choix.length === 1 && seul ? (
               <button type="button" disabled={!contexte.enCours} title={indice ?? seul.cout} onClick={() => lancerDepuisObjet(seul)} className={BOUTON_JET}>
-                {seul.genre === "spell_attack" ? t("touche") : seul.genre === "spell_save" ? t("sauvegarde") : t("soin")} ▸
+                {seul.genre === "spell_attack" ? t("touche") : seul.genre === "spell_save" ? t("sauvegarde") : seul.genre === "spell_effect" ? t("prononcer") : t("soin")} ▸
               </button>
             ) : (
               <Dropdown

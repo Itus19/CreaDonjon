@@ -1,9 +1,10 @@
 import "server-only";
+import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { applyRollOperations, outcomeOf, partsDesDegats, recordUse, stillFailed } from "@/src/core/rules/rollWindow";
+import { applyRollOperations, outcomeOf, partsDesDegats, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { reprendreOpportunites } from "@/src/server/services/opportunite";
@@ -12,8 +13,8 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetedRollSchema } from "@/lib/combats/schemas";
 import { answerRollWindowRow, closeRollWindowRow, getRollWindow, type RollWindowRow } from "@/src/server/repos/rollWindows";
-import { updateCombatParticipant } from "@/src/server/repos/combats";
-import { applySignedEngineChange, resumeRollWindowState } from "@/src/server/services/engineSigning";
+import { getCombatById, updateCombatParticipant } from "@/src/server/repos/combats";
+import { applySignedEngineChange, readCombatParticipantsSigned, resumeRollWindowState } from "@/src/server/services/engineSigning";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { resolveTargetedRoll, type TargetedRollResult } from "@/src/server/services/targetedRoll";
 import { answerSaveRequest, type AnswerSaveRequestResult } from "@/src/server/services/saveRequests";
@@ -22,7 +23,7 @@ import { playResumedSoloTurn, type EncashedTurn } from "@/src/server/services/tu
 import { answerSaveRequestSchema } from "@/lib/saveRequests/schemas";
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { SKILLS } from "@/src/core/rules/sheet";
-import { zRollWindowState } from "@/src/server/services/rollWindows";
+import { zChoixPublic, zRollWindowState } from "@/src/server/services/rollWindows";
 import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
@@ -53,7 +54,9 @@ export type ResumedRoll =
   /** V4-65 : une attaque d'opportunité portée pendant le tour du personnage, tranchée après sa réaction, puis celles qui restaient. */
   | { origin: "solo_opportunity"; result: { faits: string[] } }
   /** V4-65 : une attaque d'opportunité de la table, tranchée après la réaction du personnage visé (Bouclier). */
-  | { origin: "table_opportunity"; result: { faits: string[] } };
+  | { origin: "table_opportunity"; result: { faits: string[] } }
+  /** V4-156 : un monstre qui se dégage d'une empoignade à la table, tranché après la réaction d'un PJ (Mots cinglants). */
+  | { origin: "table_monster_check"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -73,6 +76,14 @@ const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRe
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeOpportunite = zResumeSoloPnj.extend({
   opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
+});
+const zResumeDegagementTable = z.object({
+  campaignId: z.string().uuid(),
+  combatId: z.string().uuid(),
+  participantId: z.string().uuid(),
+  effetId: z.string().uuid().optional(),
+  zoneConditions: z.array(z.string().min(1).max(40)).max(10).optional(),
+  phrase: z.string().max(400),
 });
 const zResumeOpportuniteTable = z.object({
   campaignId: z.string().uuid(),
@@ -120,10 +131,46 @@ export async function answerRollWindow(
     if (!row) return { ok: false, reason: "not_found" };
     if (!(await poserFrappesChoisies(supabase, { row, index: params.index, frappes: params.strikes, campaignId: row.campaign_id }))) return { ok: false, reason: "invalid_strikes" };
   }
-  const answered = await answerRollWindowRow(supabase, { windowId: params.windowId, index: params.index, use: params.use });
+  // V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ ; il la joue ici, avec SES droits
+  // (coût, réaction du round, ressources), l'auteur ne lisant pas sa fiche. Refusée (réaction déjà prise) : « passer ».
+  let use = params.use;
+  if (use) {
+    const row = await getRollWindow(supabase, params.windowId);
+    const lue = row && Array.isArray(row.choices) ? zChoixPublic.safeParse(row.choices[params.index]) : null;
+    const ligne = lue?.success ? lue.data : null;
+    if (row && ligne?.actor_id && ligne.user_id === params.callerId && row.author_user_id !== params.callerId) {
+      const joue = await activateFeature(supabase, {
+        entityId: ligne.actor_id,
+        campaignId: row.campaign_id,
+        ruleKey: ligne.rule_key,
+        activationId: ligne.activation_id,
+        variantId: null,
+        targetParticipantIds: [],
+        callerId: params.callerId,
+        callerIsGm: false,
+        locale: params.locale,
+      });
+      if (!joue.ok) use = false;
+      else if (row.combat_id) await compterLaReactionDeLAllie(supabase, { campaignId: row.campaign_id, combatId: row.combat_id, entityId: ligne.actor_id });
+    }
+  }
+  const answered = await answerRollWindowRow(supabase, { windowId: params.windowId, index: params.index, use });
   if (!answered) return { ok: false, reason: "refused" };
   const closed = await closeRollWindowRow(supabase, params.windowId);
   return { ok: true, closed: closed !== null, resumed: await resumeIfAuthor(supabase, closed, params) };
+}
+
+/**
+ * V4-153 — la réaction du round de l'allié qui vient de jouer sa ligne : datée sur sa ligne de combat
+ * (lue et écrite par la voie signée, ADR 0069 et 0041), comme la reprise le fait pour les autres lignes.
+ */
+async function compterLaReactionDeLAllie(supabase: TypedClient, params: { campaignId: string; combatId: string; entityId: string }): Promise<void> {
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat) return;
+  const ligne = (await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: params.combatId })).find((p) => p.entity_id === params.entityId);
+  if (!ligne) return;
+  const usage = recordUse(turnUsageOf(ligne.turn_usage), { key: null, reaction: true, stamp: turnStamp(combat.round, combat.turn_index) });
+  await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: usage }] });
 }
 
 /** « Continuer » (le MJ) : les réponses manquantes valent « passer ». */
@@ -155,6 +202,11 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const bonusPaye = new Set<string>();
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
+    // V4-153 : jouée par le joueur de l'allié en répondant ; il ne reste que ses opérations sur le jet.
+    if (c.parSonJoueur) {
+      used.push(c);
+      continue;
+    }
     if (c.bonus === true) {
       if (bonusPaye.has(c.actorId)) continue;
       bonusPaye.add(c.actorId);
@@ -237,7 +289,15 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       pcEntityId: r.pcEntityId,
       locale: params.locale,
       // Projectile magique : Bouclier ne fait pas rater, il immunise ; un coup d'arme, lui, rate ou touche selon la CA relevée.
-      reprise: { pnjParticipantId: r.pnjParticipantId, touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss", bonusCaPj: roll.acBonus },
+      // V4-150 : une fenêtre sur les dégâts rend les dégâts modifiés (Mots cinglants, Esquive instinctive).
+      reprise: {
+        pnjParticipantId: r.pnjParticipantId,
+        touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss",
+        bonusCaPj: roll.acBonus,
+        ...(roll.kind === "damage" ? { degats: Math.max(0, roll.total) } : {}),
+        // V4-153 : une sauvegarde du personnage (Contre-charme, Indomptable) rend aussi son issue.
+        ...(roll.kind === "check" || roll.kind === "save" ? { reussi: outcomeOf(roll) === "success" } : {}),
+      },
     });
     return { origin: "solo_npc_turn", result: { faits } };
   }
@@ -256,6 +316,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   if (state.origin === "table_opportunity") {
     const reprise = zResumeOpportuniteTable.parse(state.resume);
     return { origin: "table_opportunity", result: { faits: await reprendreOpportuniteTable(supabase, { callerId: params.callerId, touche: outcomeOf(roll) !== "miss", reprise }) } };
+  }
+  if (state.origin === "table_monster_check") {
+    const reprise = zResumeDegagementTable.parse(state.resume);
+    return { origin: "table_monster_check", result: { faits: await reprendreDegagementALaTable(supabase, { callerId: params.callerId, reussi: outcomeOf(roll) === "success", reprise }) } };
   }
   if (state.origin === "solo_turn") {
     const r = zResumeSolo.parse(state.resume);
