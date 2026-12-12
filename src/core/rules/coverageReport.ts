@@ -131,8 +131,10 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),
       };
     }
-    case "condition":
-      return { category: "condition", key: e.key };
+    case "condition": {
+      const effets = blocDe(e, "condition_effects");
+      return { category: "condition", key: e.key, briques: estObjet(effets) && estObjet(effets.effect) };
+    }
     case "feature":
     case "spell":
     case "magic_item":

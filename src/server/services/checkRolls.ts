@@ -1,6 +1,7 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -351,7 +352,7 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
   // combat, les auras des PJ posés près de lui (Aura de courage d'un allié), lues comme l'Aura de protection.
   const recues = ctx.campaignId && state.conditions.length > 0 ? await receivedAurasFor(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, locale: qui.locale, callerIsGm: qui.callerIsGm, self: ctx }) : [];
   const immunites = [...ctx.sheet.conditionImmunities, ...immunitesDEtat(recues.flatMap((e) => e.modifiers))];
-  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites });
+  return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites, definitions: await definitionsDEtatsDuRuleset(supabase, ctx.rulesetId) });
 }
 
 /** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { empecheDAgir } from "@/src/core/rules/npcRolls";
+import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { recordUse, turnStamp, turnUsageOf, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { journalCombatEvent } from "@/src/server/services/combats";
@@ -35,9 +36,9 @@ export async function depenserReaction(supabase: TypedClient, p: CombatParticipa
   await finirApresUneAction(supabase, { campaignId: combat.campaign_id, callerId, callerIsGm: true, ligne: p });
 }
 
-/** Peut-il réagir ? Debout, ni Neutralisé, ni en fuite, ni rendu (ADR 0122). */
-export function peutReagir(p: CombatParticipantRow, scene: SceneState | null): boolean {
-  if ((p.hp_current ?? 0) <= 0 || empecheDAgir(conditionsDe(p)) !== null) return false;
+/** Peut-il réagir ? Debout, ni Neutralisé, ni en fuite, ni rendu (ADR 0122). V4-124 : `definitions`, les états du ruleset (leur fiche). */
+export function peutReagir(p: CombatParticipantRow, scene: SceneState | null, definitions?: DefinitionsDEtats): boolean {
+  if ((p.hp_current ?? 0) <= 0 || empecheDAgir(conditionsDe(p), [], definitions) !== null) return false;
   const esprit = p.entity_id && scene?.combatMinds ? scene.combatMinds.esprits[p.entity_id] : undefined;
   return !esprit || esprit.etat === "combat";
 }

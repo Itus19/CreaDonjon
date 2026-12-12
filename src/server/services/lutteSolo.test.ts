@@ -11,6 +11,11 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
  * moitié de la Vitesse ; « je me dégage » lance un test contre le DD de l'agrippeur.
  */
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 
 type Ligne = { id: string; combat_id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; conditions: string[]; pos_x: null; pos_y: null; turn_usage: unknown };

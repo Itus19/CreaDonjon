@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { z } from "zod";
@@ -417,6 +418,7 @@ async function jouer(
         key: cleDEtat(key),
         sourceId: null,
       })),
+      definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId),
     });
     const esquive = sauvegardesAvecAvantage(etatsDe(c));
     ciblesDuSort.push({
