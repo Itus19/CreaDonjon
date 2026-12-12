@@ -992,6 +992,9 @@ export async function resolveTargetedRoll(
   // V3.1-169 (ADR 0077) : l'arme du jet, pour `when.wielding` et les étiquettes `weapon:` / `property:` des événements.
   const armeDuJet = (() => {
     if (action.kind !== "weapon" || !ctx) return null;
+    // V4-157 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
+    const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
+    if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
     const donnees = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;

@@ -552,6 +552,26 @@ async function lancerLesDegatsAPart(
   return parts;
 }
 
+
+/**
+ * V4-157 (ADR 0164) — l'arme d'un jet : un objet équipé du sac, ou, sous Forme
+ * sauvage, une attaque de la bête (`forme:<action>`). Sous forme, les armes du
+ * sac ne se tiennent plus : seules celles de la bête répondent.
+ */
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+  if (ctx.formeSauvage) {
+    const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
+    return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
+  }
+  const item = ctx.inventoryData?.items.find((i) => i.id === id);
+  if (!item) return { error: "item_not_found" };
+  const ref = itemRef(item);
+  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  if (!weapon) return { error: "not_a_weapon" };
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon };
+}
+
+
 /** Jet d'attaque d'une arme equipee (V1-B5). Le serveur relance la fiche derivee, jamais confiance en un modificateur envoye par le client. */
 export async function rollWeaponAttack(
   supabase: TypedClient,
@@ -575,17 +595,15 @@ export async function rollWeaponAttack(
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
 
-  const item = ctx.inventoryData?.items.find((i) => i.id === params.itemId);
-  if (!item) return { error: "item_not_found" };
-  const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  if (!weapon) return { error: "not_a_weapon" };
+  const tenue = armeDuPersonnage(ctx, params.itemId);
+  if ("error" in tenue) return tenue;
+  const weapon = tenue.weapon;
 
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${item.id}`, ...(params.faits ? { faits: params.faits } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${params.itemId}`, ...(params.faits ? { faits: params.faits } : {}) });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.
@@ -611,7 +629,7 @@ export async function rollWeaponAttack(
     attribution: { entityId: ctx.entityId, kind: "attack", naturalD20: naturalD20FromTrace(attack.trace) },
     detail: {
       who: ctx.entityName,
-      what: `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}`,
+      what: `Attaque — ${tenue.label}`,
       trace: attack.trace,
       isCritical: attack.isCritical,
       isCriticalFail: attack.isCriticalFail,
@@ -619,7 +637,7 @@ export async function rollWeaponAttack(
     },
   });
 
-  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), attack, recorded: params.campaignId !== null };
+  return { weaponLabel: tenue.label, attack, recorded: params.campaignId !== null };
 }
 
 /** Jet de degats d'une arme equipee — `critical` vient du jet d'attaque precedent (l'appelant le sait deja). */
@@ -641,11 +659,9 @@ export async function rollWeaponDamage(
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
 
-  const item = ctx.inventoryData?.items.find((i) => i.id === params.itemId);
-  if (!item) return { error: "item_not_found" };
-  const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  if (!weapon) return { error: "not_a_weapon" };
+  const tenue = armeDuPersonnage(ctx, params.itemId);
+  if ("error" in tenue) return tenue;
+  const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
@@ -654,7 +670,7 @@ export async function rollWeaponDamage(
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${params.itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
   // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
   const des = separerDesTypes(extra.dice, weapon.damageType ?? undefined);
 
@@ -668,16 +684,16 @@ export async function rollWeaponDamage(
     attribution: { entityId: ctx.entityId, kind: "damage" },
     detail: {
       who: ctx.entityName,
-      what: `Degats — ${itemLabel(item, ctx.ruleNameByKey)}${params.lightExtra ? " (attaque en plus)" : ""}`,
+      what: `Degats — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
       trace: damage.trace,
       damageType: weapon.damageType,
       critical: params.critical,
     },
   });
 
-  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${itemLabel(item, ctx.ruleNameByKey)}`, dice: des.aPart, critical: params.critical });
+  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${tenue.label}`, dice: des.aPart, critical: params.critical });
 
-  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
+  return { weaponLabel: tenue.label, damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
 }
 
 export interface CastSpellOutcome {

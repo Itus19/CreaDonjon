@@ -99,3 +99,40 @@ describe("Formes connues", () => {
     expect(avecLaFormeChoisie([{ action: "transform", form: "rat" }, { action: "temp_hp" }], "wolf")).toEqual([{ action: "transform", form: "wolf" }, { action: "temp_hp" }]);
   });
 });
+
+describe("Les attaques de la bête, en armes de la fiche", () => {
+  it("lit la morsure du loup et la morsure à poison de l'araignée géante", async () => {
+    const { armesDeLaForme } = await import("./druide");
+    const [morsure] = armesDeLaForme([{ name: "Bite", description: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage. If the target is a Medium or smaller creature, it has the Prone condition." }]);
+    expect(morsure).toMatchObject({ id: "forme:bite", label: "Bite", weapon: { damageDice: "1d6", damageType: "piercing", isRanged: false, properties: ["finesse"] }, desEnPlus: [] });
+    const [araignee] = armesDeLaForme([{ name: "Bite", description: "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 7 (2d6) Poison damage." }]);
+    expect(araignee!.desEnPlus).toEqual([{ count: 2, faces: 6, bonus: 0, type: "poison" }]);
+    expect(armesDeLaForme([{ name: "Web", description: "Dexterity Saving Throw: DC 13." }])).toEqual([]);
+  });
+});
+
+describe("La phrase du solo", () => {
+  const formes = [
+    { key: "wolf", noms: ["Loup", "Wolf"] },
+    { key: "riding-horse", noms: ["Cheval de selle"] },
+    { key: "giant-spider", noms: ["Araignée géante"] },
+  ];
+  it("lit la forme demandée, ou la demande sans forme connue", async () => {
+    const { formeDemandee } = await import("./druide");
+    expect(formeDemandee("Je prends la forme du loup et je bondis", formes)).toBe("wolf");
+    expect(formeDemandee("forme sauvage : cheval de selle", formes)).toBe("riding-horse");
+    expect(formeDemandee("je me transforme en araignée géante", formes)).toBe("giant-spider");
+    expect(formeDemandee("je me transforme en ours", formes)).toBe("");
+    expect(formeDemandee("j'attaque le loup", formes)).toBeNull();
+    expect(formeDemandee("je reprends ma forme", formes)).toBeNull();
+  });
+  it("lit le retour et le Regain sauvage", async () => {
+    const { retourDemande, regainDemande } = await import("./druide");
+    expect(retourDemande("Je reprends ma forme et je recule")).toBe(true);
+    expect(retourDemande("je redeviens moi-même")).toBe(true);
+    expect(retourDemande("je mords le garde")).toBe(false);
+    expect(regainDemande("je dépense un emplacement pour regagner une forme sauvage")).toBe("slot_to_use");
+    expect(regainDemande("je convertis une forme sauvage en emplacement")).toBe("use_to_slot");
+    expect(regainDemande("je lance un sort")).toBeNull();
+  });
+});

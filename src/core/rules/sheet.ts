@@ -205,6 +205,17 @@ export interface ResolvedFeature {
   auras?: Aura[];
   /** V3.1-168 : les retouches que cette règle apporte à d'autres (Aura étendue). */
   patches?: Patch[];
+  /** V4-157 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
+  option?: string;
+}
+
+/**
+ * V4-157 — les clés qu'une condition `has_feature` reconnaît : celle de chaque
+ * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
+ * avec Frappe primitive » : `choice:druid-elemental-fury.fury=primal-strike`).
+ */
+export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option">[]): string[] {
+  return features.flatMap((f) => (f.option ? [f.key, `${f.key}=${f.option}`] : [f.key]));
 }
 
 /** Un sort accordé par une aptitude, sur la fiche calculée (V3.1-116). DD et attaque se calculent avec SA caractéristique, pas celle de la classe. */

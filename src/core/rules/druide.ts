@@ -2,6 +2,10 @@ import type { StatBlockBlockData } from "../schemas/rule-blocks/blocks";
 import { ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 import type { Modifier } from "./sheet";
 import { metresDe, vitessesDe, type SpeedMode } from "./vitessesCreature";
+import { npcAttackFromAction, type NpcDamage } from "./npcRolls";
+import { actionDeFiche } from "./actionDeCreature";
+import type { WeaponData } from "./srdMapping";
+import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 
 /**
  * V4-157 (ADR 0164) — le druide, en fonctions PURES : les paliers de la
@@ -164,4 +168,128 @@ export function avecLaFormeChoisie<T extends { action: string }>(effets: readonl
 export function formeConnue(connues: readonly string[], cle: string, niveauDruide: number): boolean {
   const retenues = [...new Set(connues)].slice(0, paliersDeFormeSauvage(niveauDruide).connues);
   return retenues.length === 0 || retenues.includes(cle);
+}
+
+/** Le préfixe des « armes » de la forme : `forme:<action>` ne désigne jamais un objet du sac. */
+export const PREFIXE_ARME_DE_FORME = "forme:";
+
+/**
+ * V4-157 — une attaque de la bête, vue comme une arme de la fiche du druide :
+ * ses dés (la première part de dégâts), son type, corps à corps ou distance.
+ * L'attaque se calcule ensuite comme toute arme (FOR ou DEX de la bête, la
+ * meilleure ; la maîtrise du druide ; ses bonus) ; les parts de dégâts
+ * suivantes (le poison de la morsure d'araignée) deviennent des dés en plus,
+ * dans leur type, « avec cette arme ».
+ */
+export interface ArmeDeForme {
+  id: string;
+  label: string;
+  weapon: WeaponData;
+  desEnPlus: NpcDamage[];
+}
+
+function desEnTexte(d: NpcDamage): string {
+  return d.faces > 0 ? `${Math.max(1, d.count)}d${d.faces}` : `${Math.max(1, d.bonus)}d1`;
+}
+
+function cleDAction(a: { id?: string; name: string }): string {
+  return (a.id ?? a.name)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function armesDeLaForme(actions: readonly { name: string; description?: string; id?: string; play?: CreatureActionPlay }[]): ArmeDeForme[] {
+  const out: ArmeDeForme[] = [];
+  for (const a of actions) {
+    const attaque = npcAttackFromAction(actionDeFiche(a));
+    const premiere = attaque?.damage[0];
+    if (!attaque || !premiere) continue;
+    out.push({
+      id: `${PREFIXE_ARME_DE_FORME}${cleDAction(a)}`,
+      label: a.name,
+      weapon: {
+        damageDice: desEnTexte(premiere),
+        damageType: premiere.type || null,
+        versatileDamageDice: null,
+        properties: attaque.ranged && !attaque.melee ? [] : ["finesse"],
+        isRanged: attaque.ranged && !attaque.melee,
+        masteryKey: null,
+      },
+      desEnPlus: attaque.damage.slice(1).filter((d) => d.faces > 0 && d.count > 0),
+    });
+  }
+  return out;
+}
+
+/**
+ * V4-157 — les mots par lesquels la phrase du solo désigne une attaque de
+ * bête : « je mords le garde » pour Morsure / Bite, « je griffe » pour
+ * Griffes / Claw… Le nom lui-même est ajouté par l'appelant.
+ */
+const MOTS_DES_ATTAQUES: readonly [RegExp, readonly string[]][] = [
+  [/bite|morsure/i, ["mords", "mordre", "mord", "morsure", "crocs"]],
+  [/claw|griffe/i, ["griffe", "griffer", "griffes", "lacère"]],
+  [/hooves?|sabot/i, ["sabots", "rue", "piétine"]],
+  [/beak|bec/i, ["bec", "picore", "pique"]],
+  [/talons?|serres?/i, ["serres", "agrippe"]],
+  [/tusk|défense|gore|corne|horns?|ram/i, ["charge", "encorne", "défenses", "cornes"]],
+  [/sting|dard|aiguillon/i, ["pique", "dard", "aiguillon"]],
+  [/slam|coup|tentacle|tentacule|constrict/i, ["frappe", "cogne", "enserre"]],
+];
+
+export function termesDAttaqueDeBete(nom: string): string[] {
+  return MOTS_DES_ATTAQUES.filter(([motif]) => motif.test(nom)).flatMap(([, mots]) => mots);
+}
+
+// --- la phrase du solo ---------------------------------------------------------
+
+function plat(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[’']/g, " ");
+}
+
+const TRANSFORMATION = /\b(forme sauvage|me (trans)?forme en|me change en|me metamorphose en|prends? la forme d(e|u|es)|deviens? (un|une)\b|wild shape)/;
+const RETOUR = /\b(reprends? (ma|sa) forme|redevien[st]? (moi|moi-meme|humain|humaine|normal|lui|elle|iel)|quitte (la|ma) forme|retrouve (ma|sa) forme|fin de (la|ma) forme|reprends? forme humaine)/;
+
+/**
+ * « je prends la forme du loup », « forme sauvage : araignée » → la clé de la
+ * forme nommée parmi `formes` (ses noms, en français ou en anglais) ; `""` si
+ * la phrase demande la Forme sauvage sans nommer de forme connue ; `null` si
+ * elle ne la demande pas.
+ */
+export function formeDemandee(texte: string, formes: readonly { key: string; noms: readonly string[] }[]): string | null {
+  const t = plat(texte);
+  if (RETOUR.test(t) || !TRANSFORMATION.test(t)) return null;
+  const mots = new Set(t.split(/[^a-z0-9-]+/).filter(Boolean));
+  for (const f of formes) {
+    for (const n of [...f.noms, f.key]) {
+      const nom = plat(n).replace(/-/g, " ").trim();
+      if (nom.length < 3) continue;
+      if (t.includes(nom) || nom.split(" ").every((m) => mots.has(m) || mots.has(`${m}s`))) return f.key;
+    }
+  }
+  return "";
+}
+
+/** « je reprends ma forme », « je redeviens moi-même » : finir la Forme sauvage (action Bonus). */
+export function retourDemande(texte: string): boolean {
+  return RETOUR.test(plat(texte));
+}
+
+/**
+ * Regain sauvage (Druide 5) par la phrase : `slot_to_use` (« je dépense un
+ * emplacement pour regagner une Forme sauvage »), `use_to_slot` (« je
+ * convertis une Forme sauvage en emplacement »). `null` sinon.
+ */
+export function regainDemande(texte: string): "slot_to_use" | "use_to_slot" | null {
+  const t = plat(texte);
+  if (!/forme sauvage|regain sauvage|wild resurgence/.test(t) || !/emplacement/.test(t)) return null;
+  if (/(forme sauvage|utilisation)s? (en|contre|pour) (un )?emplacement|convertis.*forme sauvage|gagne.*emplacement/.test(t)) return "use_to_slot";
+  return "slot_to_use";
 }

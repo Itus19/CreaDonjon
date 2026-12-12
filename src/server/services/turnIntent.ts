@@ -45,6 +45,7 @@ import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, w
 import { rollDice } from "@/src/core/dice/roll";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
+import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
 import { parseFormula } from "@/src/core/formula/parser";
 import type { TraceStep } from "@/src/core/formula/evaluate";
@@ -52,6 +53,7 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
+  armeDuPersonnage,
   changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
@@ -222,8 +224,8 @@ async function etatsPourLAttaque(
     liees && lignePj && params.ctx.campaignId
       ? await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [params.entityId], participantIds: [lignePj.id] })
       : [];
-  const objet = params.ctx.inventoryData?.items.find((i) => i.id === params.itemId) as { ref?: { kind: string; key?: string } } | undefined;
-  const arme = objet?.ref?.kind === "rule" && objet.ref.key ? params.ctx.weaponByKey[objet.ref.key] : null;
+  const tenue = armeDuPersonnage(params.ctx, params.itemId);
+  const arme = "error" in tenue ? null : tenue.weapon;
   const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
     // V4-146 : un état dont sa fiche l'immunise (sa propre Aura de dévotion) ne compte pas.
@@ -414,7 +416,11 @@ export async function buildIntentBarData(
   const nameOf = (item: InventoryItem) => nameByItemId.get(item.id) ?? itemLabel(item);
 
   const actions: IntentAction[] = [];
-  equippedWeapons.forEach((item) => {
+  // V4-157 (ADR 0164) : sous Forme sauvage, les attaques de la bête remplacent les armes du sac (« je mords le garde »).
+  for (const arme of ctx.formeSauvage?.armes ?? []) {
+    actions.push({ id: arme.id, kind: "weapon_attack", label: `${arme.label} (${ctx.formeSauvage!.name})`, terms: [arme.label, ...termesDAttaqueDeBete(arme.label)] });
+  }
+  (ctx.formeSauvage ? [] : equippedWeapons).forEach((item) => {
     const name = nameByItemId.get(item.id) ?? "";
     actions.push({
       id: item.id,
@@ -424,7 +430,7 @@ export async function buildIntentBarData(
     });
   });
   // Propriété Légère : avec deux armes Légères en main, l'attaque en plus (action Bonus) avec chacune.
-  const legeres = equippedWeapons.filter((item) => {
+  const legeres = (ctx.formeSauvage ? [] : equippedWeapons).filter((item) => {
     const ref = itemRef(item);
     return ref?.kind === "rule" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
   });
@@ -1130,16 +1136,15 @@ function buildPendingBasis(
   }
 
   if (choice.kind === "weapon_attack") {
-    const item = ctx.inventoryData?.items.find((i) => i.id === choice.actionId);
-    if (!item) return { error: "item_not_found" };
-    const ref = itemRef(item);
-    const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-    if (!weapon) return { error: "not_a_weapon" };
+    // V4-157 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+    const tenue = armeDuPersonnage(ctx, choice.actionId);
+    if ("error" in tenue) return tenue;
+    const weapon = tenue.weapon;
     const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
-    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${item.id}` });
+    const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${choice.actionId}` });
     const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
-    const what = `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
+    const what = `Attaque — ${tenue.label}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
       kind: "weapon_attack",
       action_id: choice.actionId,
@@ -1209,20 +1214,18 @@ function buildPendingBasis(
  * modificateur (même règle que `doubleDiceCounts`, action.ts).
  */
 function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical: boolean, lightExtra = false): PendingBasis | { error: IntentErrorReason } {
-  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
-  if (!item) return { error: "item_not_found" };
-  const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  if (!weapon) return { error: "not_a_weapon" };
+  const tenue = armeDuPersonnage(ctx, itemId);
+  if ("error" in tenue) return tenue;
+  const weapon = tenue.weapon;
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   // V3.1-156 (ADR 0074) : la Rage et les bonus de dégâts d'arme, comme `rollWeaponDamage`.
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
   const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
   // ADR 0119 : avec de vrais dés, la personne qui joue applique le plancher elle-même ; le libellé le lui dit.
   const plancher = extra.dieMin !== null && extra.dieMin > 1 ? extra.dieMin : null;
-  const libelle = `Dégâts — ${itemLabel(item, ctx.ruleNameByKey)}${lightExtra ? " (attaque en plus)" : ""}`;
+  const libelle = `Dégâts — ${tenue.label}${lightExtra ? " (attaque en plus)" : ""}`;
   const what = plancher ? `${libelle} (chaque dé sous ${plancher} compte ${plancher})` : libelle;
   const dieMax = diceFormulaMax(weapon.damageDice) * (critical ? 2 : 1);
   // Les dés de bonus doublent au critique, comme les dés de l'arme.
@@ -1568,11 +1571,9 @@ async function fromRoll(
     const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
     if (!ctx) return { error: "not_found" };
     ctxLu = ctx;
-    const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-    if (!item) return { error: "item_not_found" };
-    const ref = itemRef(item);
-    const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-    if (!weapon) return { error: "not_a_weapon" };
+    const tenue = armeDuPersonnage(ctx, pending.action_id);
+    if ("error" in tenue) return tenue;
+    const weapon = tenue.weapon;
     natural = resolveDamageRoll({ formula: weapon.damageDice, critical: pending.critical, dieMin: pending.die_min ?? null }, serverRng).total;
   } else {
     natural = resolveCheckRoll({ modifier: 0, advantage: pending.advantage }, serverRng).total;

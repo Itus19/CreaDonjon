@@ -4,8 +4,8 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { zActionsBlockData, zStatBlockBlockData, type ActionEntry, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { modificateursDeForme } from "@/src/core/rules/druide";
-import type { ActiveEffect } from "@/src/core/rules/sheet";
+import { armesDeLaForme, modificateursDeForme, type ArmeDeForme } from "@/src/core/rules/druide";
+import type { ActiveEffect, Modifier } from "@/src/core/rules/sheet";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
@@ -19,6 +19,8 @@ export interface FormePortee {
   effectInstanceId: string;
   stat: StatBlockBlockData;
   actions: ActionEntry[];
+  /** Ses attaques, en armes de la fiche du druide (`armesDeLaForme`). */
+  armes: ArmeDeForme[];
 }
 
 /**
@@ -36,11 +38,28 @@ export async function lireFormePortee(supabase: TypedClient, worldId: string, ef
     return null;
   }
   const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
-  return { key: effet.form, name: fiche.name, effectInstanceId: effet.instanceId, stat: stat.data, actions: actions.success ? actions.data.actions : [] };
+  const lues = actions.success ? actions.data.actions : [];
+  return { key: effet.form, name: fiche.name, effectInstanceId: effet.instanceId, stat: stat.data, actions: lues, armes: armesDeLaForme(lues) };
 }
 
 /** Le profil de la bête, en effet actif de la fiche (couche 7). */
 export function effetDuProfil(forme: FormePortee): ActiveEffect {
   const label = `Forme sauvage (${forme.name})`;
-  return { key: `${forme.effectInstanceId}:profil`, label, modifiers: modificateursDeForme(forme.stat, { source: `effect:${forme.effectInstanceId}`, label }) };
+  // Les parts de dégâts en plus d'une attaque (le poison d'une morsure), dans leur type, avec cette attaque seulement.
+  const enPlus: Modifier[] = forme.armes.flatMap((a) =>
+    a.desEnPlus.length === 0
+      ? []
+      : [
+          {
+            target: "damage.weapon",
+            op: "add" as const,
+            source: `item:${a.id}`,
+            label: `${a.label} (${forme.name})`,
+            layer: 7 as const,
+            when: { this_item: true },
+            dice: a.desEnPlus.map((d) => ({ count: d.count, faces: d.faces, label: `${a.label} (${d.type})`, source: `item:${a.id}`, ...(d.type ? { damageType: d.type } : {}) })),
+          },
+        ],
+  );
+  return { key: `${forme.effectInstanceId}:profil`, label, modifiers: [...modificateursDeForme(forme.stat, { source: `effect:${forme.effectInstanceId}`, label }), ...enPlus] };
 }
