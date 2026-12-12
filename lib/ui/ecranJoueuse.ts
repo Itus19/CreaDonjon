@@ -114,15 +114,20 @@ export function statutPourLaBarre(vue: VueCombatJoueur, entityId: string | null)
 
 // ---- la zone à onglets ---------------------------------------------------------
 
-/** « combat » : le volet de sa fiche, sur téléphone à son tour. « fil » viendra avec V4-165. */
-export type OngletBataille = "combat" | "journal" | "zones" | "attente" | "regles";
+/** « combat » : le volet de sa fiche, sur téléphone à son tour. « fil » : le jeu à distance (V4-165), à la place de « journal ». */
+export type OngletBataille = "combat" | "journal" | "fil" | "zones" | "attente" | "regles";
 
 /**
  * Les onglets de la zone sous le plan. Le MJ : Journal, Zones et effets, En
  * attente, Règles. Une joueuse n'a pas « En attente » ; sur téléphone, à son
  * tour, « Combat » (son volet) prend la place de l'historique.
  */
-export function ongletsDeLaZone(p: { mode: "mj" | "joueuse"; avecCombat: boolean }): OngletBataille[] {
+export function ongletsDeLaZone(p: { mode: "mj" | "joueuse"; avecCombat: boolean; distance?: boolean }): OngletBataille[] {
+  // V4-165 : à distance, « Fil » prend la place du journal ; sur téléphone « Combat » et « Fil » vivent côte à côte.
+  if (p.distance) {
+    if (p.mode === "mj") return ["fil", "zones", "attente", "regles"];
+    return p.avecCombat ? ["combat", "fil", "zones", "regles"] : ["fil", "zones", "regles"];
+  }
   if (p.mode === "mj") return ["journal", "zones", "attente", "regles"];
   return p.avecCombat ? ["combat", "zones", "regles"] : ["journal", "zones", "regles"];
 }

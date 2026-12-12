@@ -13,6 +13,7 @@
  * directement motive par ce critere — pas une extension gratuite.
  */
 
+import { abriDesModificateurs, CIBLE_ABRI, nomDeLAbri } from "./abri";
 import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
 import type { SoinsDeLaFiche } from "./clerc";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
@@ -481,6 +482,8 @@ export interface DerivedSheet {
   immuneSpells: string[];
   /** V4-125 (Esquive totale, cible `evasion`) : une sauvegarde de Dextérité pour moitié des dégâts n'en laisse aucun, ou la moitié si elle rate. */
   evasion: boolean;
+  /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
+  cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
   elusive: boolean;
   /**
@@ -977,11 +980,18 @@ export function characterSheet(
   }
   const ac = resolveTargetStack("ac", allModifiers, acBase, acLabel);
 
+  // V4-152 : l'abri reçu d'une règle (Châtiment de protection) : le plus fort, aux sauvegardes de Dextérité ;
+  // la CA le lit à part, au moment de l'attaque, au plus fort avec celui du plan (`abriLePlusFort`).
+  const cover = abriDesModificateurs(allModifiers);
+  const sourceDeLAbri = allModifiers.find((m) => m.target === CIBLE_ABRI && (m.value ?? 0) >= cover);
+  const abriEnSauvegarde: Modifier[] =
+    cover > 0 ? [{ target: "save.dex", op: "add", value: cover, source: sourceDeLAbri?.source ?? CIBLE_ABRI, label: `${nomDeLAbri(cover)}${sourceDeLAbri ? ` (${sourceDeLAbri.label})` : ""}`, layer: 7 }] : [];
+
   const savingThrows = {} as Record<Ability, SavingThrowResult>;
   for (const ability of ABILITIES) {
     const target = `save.${ability}`;
     // V3.1-155 : `save` vise les six sauvegardes (Aura de protection, Bénédiction).
-    const saveMods = allModifiers.map((m) => (m.target === "save" ? { ...m, target } : m));
+    const saveMods = [...allModifiers, ...abriEnSauvegarde].map((m) => (m.target === "save" ? { ...m, target } : m));
     const proficient = saveMods.some((m) => m.target === target && m.op === "proficiency");
     const base = abilities[ability].mod + (proficient ? proficiencyBonus : 0);
     const baseSources: Source[] = [{ label: ABILITY_LABELS[ability], value: abilities[ability].mod }];
@@ -1203,7 +1213,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, elusive, cover, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     prerequisiteFacts,
   };
 }

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
-import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale } from "@/lib/ui/ecranBataille";
+import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -21,6 +21,9 @@ import { useZonesDurables } from "./useZonesDurables";
  * le volet de la créature sélectionnée (pleine hauteur). La barre du haut, les
  * messages et les contenus de « En attente » et du volet viennent du tracker :
  * c'est lui qui tient l'état du combat et ses gestes.
+ *
+ * V4-165 : avec `rendreLeFil`, le même écran sert le jeu à distance : le journal devient le
+ * « Fil » (messages de la table, événements du combat, demandes en carte, saisie).
  *
  * Lectures (docs/QUOTAS.md) : aucune ne démarre toute seule en boucle. Les zones
  * qui durent suivent `cle` (la même que celle du plan d'avant) ; le fil du
@@ -49,6 +52,8 @@ export default function EcranDeBataille({
   enAttente,
   nombreEnAttente,
   corrections,
+  rendreLeFil,
+  enPause = false,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -69,14 +74,23 @@ export default function EcranDeBataille({
   enAttente: ReactNode;
   nombreEnAttente: number;
   corrections: CorrectionLocale[];
+  /**
+   * V4-165 : le jeu à distance. Donné, l'onglet « Journal » devient « Fil » et son contenu vient d'ici : les
+   * événements du combat, l'erreur de lecture, et les demandes qui attendent une réponse (`cartes`, le même
+   * contenu que « En attente », ou `null`). Une seule liste, aucune lecture de plus.
+   */
+  rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
+  /** V4-165 : l'écran est masqué (la vue « Récit » a la place) : le fil du combat ne se relit pas. */
+  enPause?: boolean;
 }) {
   const t = useTranslations("bataille");
   const centre = useRef<HTMLDivElement | null>(null);
   const [fraction, definirFraction] = usePositionPoignee(CLE_STOCKAGE, BORNES.defaut, BORNES.min, BORNES.max);
-  const [onglet, setOnglet] = useState<OngletBataille>("journal");
+  const distance = rendreLeFil !== undefined;
+  const [onglet, setOnglet] = useState<OngletBataille>(distance ? "fil" : "journal");
 
   const zones = useZonesDurables(campaignId, combat.id, cle);
-  const { items, erreur } = useFilDuCombat(campaignId, onglet === "journal", cleJournal, t("journal.erreur"));
+  const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
   const lignes = lignesCompactes(participants, actifId);
@@ -110,7 +124,8 @@ export default function EcranDeBataille({
             <ZoneAOnglets
               onglet={onglet}
               onChangerOnglet={setOnglet}
-              journal={<JournalDuCombat entrees={entrees} erreur={erreur} />}
+              journal={rendreLeFil ? rendreLeFil({ entrees, erreur, cartes: nombreEnAttente > 0 ? enAttente : null }) : <JournalDuCombat entrees={entrees} erreur={erreur} />}
+              distance={distance}
               effets={effets}
               enAttente={enAttente}
               nombreEnAttente={nombreEnAttente}

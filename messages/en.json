@@ -2635,6 +2635,7 @@
       "journal": "Log",
       "combat": "Combat",
       "journalJoueuse": "What just happened",
+      "fil": "Thread",
       "zonesEtEffets": "Zones and effects",
       "enAttente": "Waiting",
       "regles": "Rules"
@@ -2736,6 +2737,11 @@
   "voletCombat": {
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
+    "finirConfirmeTitre": "End the turn?",
+    "finirConfirmeMessage": "Still left: {reste}. End the turn anyway?",
+    "finirConfirmeOui": "End turn",
+    "finirConfirmeNon": "Keep playing",
+    "finirReste": {"action": "an action", "attaques": "attacks", "bonus": "a bonus action", "mouvement": "movement"},
     "ca": "AC",
     "pv": "HP",
     "pvTemp": "+{n} temp.",
@@ -2896,6 +2902,7 @@
       "pvInconnus": "HP not entered",
       "historiqueErreur": "The history could not be read.",
       "reactionsAria": "Answers to give",
+      "dernierMessageOuvrir": "Last message: open the thread",
       "gestesAria": "Your other moves"
     },
     "tonTour": {
@@ -4553,6 +4560,13 @@
     "aQui": "To whom",
     "annuler": "Cancel",
     "attendLeMj": "{nom} is waiting",
+    "attendNoms": "Waiting for: {noms}",
+    "cartesEnAttente": "Requests without an answer",
+    "vuesBataille": {
+      "aria": "View of the remote screen",
+      "recit": "Story",
+      "bataille": "Battle"
+    },
     "attendreReponse": "Wait for an answer from",
     "aucunJetEnCours": "No roll pending.",
     "aucunJoueur": "No player in this campaign.",

@@ -178,6 +178,7 @@ describe.skipIf(!hasCreds)("cibler côté joueur (V3.1-107, integration, base re
     expect(JSON.stringify(payload?.changes_text ?? [])).not.toMatch(/PV/);
   });
 
+  // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
   it("V3.1-149 : après une attaque ciblée du MJ, un joueur ne lit au journal ni CA ni PV d'adversaire ; le fil du MJ et « Annuler » sont inchangés", async () => {
     await admin.from("combat_participants").update({ hp_current: 30 }).eq("id", gobelinId);
     const mj = (input: Record<string, unknown>) =>
@@ -225,7 +226,7 @@ describe.skipIf(!hasCreds)("cibler côté joueur (V3.1-107, integration, base re
     // « Annuler » du MJ rend les PV d'avant ses dégâts.
     expect(await undoLastCombatAction(gm.client as unknown as SupabaseClient<Database>, combatId, gm.id)).toBe(true);
     expect(await gobelin()).toBe(30);
-  });
+  }, 120000);
 
   it("« Annuler » ne rejoue rien de forgé : un joueur n'insère un événement de combat que sur la ligne de SON personnage", async () => {
     const { data: sessions } = await admin.from("sessions").select("id").eq("campaign_id", campaignId);

@@ -35,6 +35,7 @@ let estMj = true;
 let vueJoueuse: { id: string; side: string; entity_id: string | null; mine: boolean }[] = [];
 const ecritures: { id: string; turnUsage: unknown }[] = [];
 const signes: unknown[] = [];
+let dejaPrise = false;
 const effets: unknown[] = [];
 const journal: { note: string }[] = [];
 let naturel = 15;
@@ -65,6 +66,8 @@ vi.mock("@/src/server/services/combats", () => ({
 vi.mock("@/src/server/services/engineSigning", () => ({
   readCombatParticipantsSigned: async () => lignes,
   applySignedEngineChange: async (_s: unknown, p: { changes: unknown[] }) => {
+    // V4-169 : une autre réponse a pris l'offre avant (la base refuse l'écriture conditionnelle).
+    if (dejaPrise) throw new Error("Changement du moteur refusé : offre déjà prise");
     signes.push(...p.changes);
   },
 }));
@@ -99,6 +102,7 @@ beforeEach(() => {
   vueJoueuse = [{ id: "lk", side: "ally", entity_id: "kaelis", mine: false }];
   ecritures.length = 0;
   signes.length = 0;
+  dejaPrise = false;
   effets.length = 0;
   journal.length = 0;
   naturel = 15;
@@ -147,7 +151,8 @@ describe("V4-65 (table) — la réponse", () => {
     lignes = [kaelis(), gobelin({ turn_usage: offert() })];
     const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lg", moverId: "lk", frapper: true, locale: "fr" });
     expect(r).toEqual({ ok: true, faits: ["le gobelin frappe Kaëlis au passage (attaque d'opportunité) avec Cimeterre : 19 (dé : 15) contre CA 16 — touché. Dégâts : 8 tranchants."] });
-    expect(ecritures).toEqual([{ id: "lg", turnUsage: { reaction_at: "2:0", once: {} } }]);
+    // V4-169 : l'offre se prend par l'écriture conditionnelle, le MJ compris.
+    expect(signes).toEqual([{ kind: "turn_usage", id: "lg", turn_usage: { reaction_at: "2:0", once: {} }, expect_once: "opportunite:lk" }]);
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lk", amount: 8 }]);
     expect(journal).toHaveLength(1);
   });
@@ -157,7 +162,7 @@ describe("V4-65 (table) — la réponse", () => {
     lignes = [kaelis({ turn_usage: { reaction_at: null, once: { "opportunite:lg": "2:0" } } }), gobelin()];
     const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "joueuse", reactorId: "lk", moverId: "lg", frapper: true, locale: "fr" });
     expect(r.ok && r.faits[0]).toMatch(/^Kaëlis frappe le gobelin au passage/);
-    expect(signes).toEqual([{ kind: "turn_usage", id: "lk", turn_usage: { reaction_at: "2:0", once: {} } }]);
+    expect(signes).toEqual([{ kind: "turn_usage", id: "lk", turn_usage: { reaction_at: "2:0", once: {} }, expect_once: "opportunite:lg" }]);
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lg", amount: 8 }]);
   });
 
@@ -173,8 +178,19 @@ describe("V4-65 (table) — la réponse", () => {
     lignes = [kaelis(), gobelin({ turn_usage: offert() })];
     const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lg", moverId: "lk", frapper: false, locale: "fr" });
     expect(r).toEqual({ ok: true, faits: ["le gobelin laisse partir Kaëlis."] });
-    expect(ecritures).toEqual([{ id: "lg", turnUsage: { reaction_at: null, once: {} } }]);
+    expect(signes).toEqual([{ kind: "turn_usage", id: "lg", turn_usage: { reaction_at: null, once: {} }, expect_once: "opportunite:lk" }]);
     expect(effets).toEqual([]);
+  });
+
+  it("V4-169 : la joueuse et le MJ au même instant : la seconde réponse est refusée avant tout jet", async () => {
+    lignes = [kaelis({ turn_usage: { reaction_at: null, once: { "opportunite:lg": "2:0" } } }), gobelin()];
+    dejaPrise = true;
+    desRecus.length = 0;
+    const r = await repondreOpportuniteALaTable(supabase, { campaignId: "camp", combatId: "c", userId: "mj", reactorId: "lk", moverId: "lg", frapper: true, locale: "fr" });
+    expect(r).toEqual({ ok: false, reason: "plus_en_attente" });
+    expect(desRecus).toEqual([]);
+    expect(effets).toEqual([]);
+    expect(journal).toEqual([]);
   });
 
   it("refus : une joueuse pour un monstre, une offre d'un autre tour", async () => {
@@ -198,7 +214,7 @@ describe("V4-65 (table) — Bouclier contre l'attaque d'opportunité d'un monstr
     expect(r).toEqual({ ok: true, faits: ["le gobelin frappe Kaëlis au passage (attaque d'opportunité) avec Cimeterre : 19 (dé : 15) contre CA 16 : le coup attend la réaction de Kaëlis."] });
     expect(fenetresOuvertes[0]).toMatchObject({ origin: "table_opportunity", roll: { roller: "participant:lg", target: "kaelis", total: 19, ac: 16 }, resume: { attaquantId: "lg", partantId: "lk", degats: 8 } });
     expect(effets).toEqual([]);
-    expect(ecritures).toEqual([{ id: "lg", turnUsage: { reaction_at: "2:0", once: {} } }]);
+    expect(signes).toEqual([{ kind: "turn_usage", id: "lg", turn_usage: { reaction_at: "2:0", once: {} }, expect_once: "opportunite:lk" }]);
   });
 
   it("une réaction automatique fait rater le coup : rien d'infligé", async () => {

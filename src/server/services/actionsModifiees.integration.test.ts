@@ -147,6 +147,7 @@ describe.skipIf(!hasCreds)("les actions modifiées (V3.1-165, integration, base 
     expect({ present: Boolean(extra), modificateurs: extra?.modifiers.map((m) => m.target), attaques: ctx!.sheet.attacksPerAction }).toEqual({ present: true, modificateurs: ["attacks_per_action"], attaques: 2 });
   });
 
+  // V4-169 : contre la base hébergée, ce test dépasse parfois 30 s (suite complète du 12 décembre) ; il a sa propre limite.
   it("Attaque supplémentaire, par la joueuse (changement signé) : deux attaques pour une action, la troisième est signalée", async () => {
     const attaque = () =>
       resolveTargetedRoll(client(joueuse), {
@@ -161,7 +162,7 @@ describe.skipIf(!hasCreds)("les actions modifiées (V3.1-165, integration, base 
     expect(indices).toEqual([false, false, true]);
     const { data: ligne } = await admin.from("combat_participants").select("turn_usage").eq("id", lignes.Brom).single();
     expect((ligne!.turn_usage as { budget?: unknown }).budget).toMatchObject({ at: "1:1", action: -1, attacks: 0 });
-  });
+  }, 120000);
 
   it("Bouclier : un gobelin touche le Mage ; « utiliser » ajoute 5 à sa CA contre ce jet et dépense l'emplacement de niveau 1", async () => {
     let fenetre: string | null = null;

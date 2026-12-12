@@ -6,7 +6,7 @@ import type { Database, Json } from "@/src/types/database";
 import { z } from "zod";
 import type { Locale } from "@/src/i18n/request";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
-import { CONTRESORT, offresDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
+import { cleDOffre, CONTRESORT, offresDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp } from "@/src/core/rules/rollWindow";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { getCombatById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -14,7 +14,7 @@ import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/com
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 import { usageDe } from "@/src/server/services/opportunite";
-import { ecrireComptes } from "@/src/server/services/opportunitesTable";
+import { prendreOffre } from "@/src/server/services/opportunitesTable";
 import { applyResolvedEffects, resolveTargetedRoll } from "@/src/server/services/targetedRoll";
 import { SORT_EN_ATTENTE } from "@/src/server/services/reactionsTableOffre";
 import { composantesDuSort, contreursPossibles, jouerContresort } from "@/src/server/services/contresortPnj";
@@ -68,7 +68,9 @@ export async function repondreReactionALaTable(
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
 
   let faits: string[];
-  let apres = retirerOffreDeReaction(usage, offre);
+  // V4-169 (ADR 0168) : l'offre se prend avant tout jet, en une fois dans la base ; la seconde réponse reçoit « plus en attente ».
+  const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+  if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
   let degats = 0;
   if (!params.reagir) {
     faits = [`${reacteur.label} ne rend pas le coup à ${source.label}.`];
@@ -76,9 +78,7 @@ export async function repondreReactionALaTable(
     const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
     faits = [`Représailles : ${coup.phrase}`];
     degats = coup.degats;
-    apres = retirerOffreDeReaction(usage, offre, stamp);
   }
-  await ecrireComptes(supabase, { campaignId: params.campaignId, callerIsGm, lignes: [{ id: reacteur.id, usage: apres }] });
   if (degats > 0) {
     const { changes } = await applyResolvedEffects(supabase, {
       campaignId: params.campaignId,

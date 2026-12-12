@@ -8,7 +8,10 @@ import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX } from "@/lib/ui/ecranBataille";
+import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import type { RemoteFeedMessage } from "@/src/core/remote/feed";
+import { dernierMessage } from "@/lib/ui/filMele";
+import { useNonLusDuFil } from "@/components/distance/useNonLusDuFil";
 import {
   BORNES_JOUEUSE_REPOS,
   BORNES_JOUEUSE_TABLETTE,
@@ -75,6 +78,7 @@ export default function EcranDeCombatJoueuse({
   moi,
   reperes,
   onRelire,
+  aDistance,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -87,6 +91,13 @@ export default function EcranDeCombatJoueuse({
   reperes: ReperesFiche | null;
   /** Relire la vue du combat après un geste (le budget et les états viennent du serveur). */
   onRelire: () => void;
+  /**
+   * V4-165 : le jeu à distance. Le journal devient le « Fil » : `feed` (les messages de la table, déjà lus par
+   * l'écran) sert la ligne « dernier message » et le compte de non-lus ; `rendreLeFil` dessine l'onglet (messages,
+   * événements du combat, saisie). Sur téléphone, « Combat » (sa fiche) est un onglet à tout moment, pas
+   * seulement à son tour.
+   */
+  aDistance?: { feed: readonly RemoteFeedMessage[]; rendreLeFil: (p: { entrees: EntreeJournal[]; erreur: string | null }) => ReactNode };
 }) {
   const t = useTranslations("combatJoueur.ecran");
   const tb = useTranslations("bataille");
@@ -102,7 +113,9 @@ export default function EcranDeCombatJoueuse({
   const [largeur, mesurer] = useLargeurElement();
   const colonnes = estGrandEcran(ecranLarge, largeur);
   const monTour = moi?.isCurrent === true;
-  const surTelephoneAMonTour = !colonnes && monTour;
+  const distance = aDistance !== undefined;
+  /** Téléphone : le volet de sa fiche est un onglet (à son tour, ou toujours à distance). */
+  const voletEnOnglet = !colonnes && (monTour || distance);
 
   const [pas, setPas] = useState(0);
   const [vitesseApprise, setVitesseApprise] = useState<number | null>(null);
@@ -110,15 +123,16 @@ export default function EcranDeCombatJoueuse({
   const [onglet, setOnglet] = useState<OngletBataille>("combat");
   const [ficheOuverte, setFicheOuverte] = useState(false);
 
-  const bornes = colonnes ? BORNES_JOUEUSE_TABLETTE : monTour ? BORNES_JOUEUSE_TOUR : BORNES_JOUEUSE_REPOS;
-  const cle = colonnes ? CLES_POIGNEE_JOUEUSE.tablette : monTour ? CLES_POIGNEE_JOUEUSE.tour : CLES_POIGNEE_JOUEUSE.repos;
+  const bornes = colonnes ? BORNES_JOUEUSE_TABLETTE : voletEnOnglet ? BORNES_JOUEUSE_TOUR : BORNES_JOUEUSE_REPOS;
+  const cle = colonnes ? CLES_POIGNEE_JOUEUSE.tablette : voletEnOnglet ? CLES_POIGNEE_JOUEUSE.tour : CLES_POIGNEE_JOUEUSE.repos;
   const [fraction, definirFraction] = usePositionPoignee(cle, bornes.defaut, bornes.min, bornes.max);
 
   const cleZones = `${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`;
   const zones = useZonesDurables(campaignId, combat.id, cleZones);
-  const ongletActif = ongletValide(onglet, ongletsDeLaZone({ mode: "joueuse", avecCombat: surTelephoneAMonTour }));
-  const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
+  const ongletActif = ongletValide(onglet, ongletsDeLaZone({ mode: "joueuse", avecCombat: voletEnOnglet, distance }));
+  const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
+  const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
   const effets = zonesEtEffetsJoueuse({ zones, participants });
   const lignes = lignesCompactesJoueuse(participants, moiId, (w) => {
     const c = cleBlessure(w);
@@ -176,7 +190,20 @@ export default function EcranDeCombatJoueuse({
     </div>
   ) : null;
 
-  const journal = <JournalDuCombat entrees={entrees} erreur={erreur} />;
+  const journal = aDistance ? aDistance.rendreLeFil({ entrees, erreur }) : <JournalDuCombat entrees={entrees} erreur={erreur} />;
+  const dernier = aDistance && !colonnes && ongletActif !== "fil" ? dernierMessage(aDistance.feed) : null;
+  /** Le dernier mot des autres, sous le plan : un toucher ouvre le fil. */
+  const ligneDernierMessage = dernier ? (
+    <button
+      type="button"
+      onClick={() => setOnglet("fil")}
+      aria-label={t("dernierMessageOuvrir")}
+      className="flex min-h-9 w-full shrink-0 items-baseline gap-2 truncate rounded-xl border border-edge bg-panel px-3 py-1 text-left text-xs text-ink-soft transition-colors hover:bg-panel-raised"
+    >
+      <b className="shrink-0 text-ink">{dernier.auteur}</b>
+      <span className="min-w-0 flex-1 truncate">{dernier.texte}</span>
+    </button>
+  ) : null;
   const offres = <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />;
 
   const poignee = (
@@ -193,6 +220,8 @@ export default function EcranDeCombatJoueuse({
           journal={journal}
           effets={effets}
           worldSlug={worldSlug}
+          distance={distance}
+          nonLus={nonLus}
           {...(combatTel !== undefined ? { combat: combatTel } : {})}
         />
       </div>
@@ -231,11 +260,11 @@ export default function EcranDeCombatJoueuse({
               {plan}
             </section>
             {poignee}
-            {surTelephoneAMonTour
-              ? zoneDuBas(volet)
+            {voletEnOnglet
+              ? zoneDuBas(volet, ligneDernierMessage)
               : zoneDuBas(undefined, moi ? <ResumeDeMonPerso moi={moi} ca={reperes?.ca ?? null} onOuvrirFiche={() => setFicheOuverte(true)} /> : null)}
           </div>
-          {ficheOuverte && !surTelephoneAMonTour && (
+          {ficheOuverte && !voletEnOnglet && (
             <FeuilleDuBas titre={t("maFicheTitre")} titreVisible onFermer={() => setFicheOuverte(false)}>
               <div className="h-[70dvh]">{volet}</div>
             </FeuilleDuBas>
