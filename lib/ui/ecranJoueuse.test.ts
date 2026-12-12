@@ -7,6 +7,7 @@ import {
   BORNES_JOUEUSE_TOUR,
   CLES_POIGNEE_JOUEUSE,
   cleDeMonTour,
+  etatsDuRuleset,
   jetonsDeplacables,
   lignesCompactesJoueuse,
   ongletValide,
@@ -139,5 +140,22 @@ describe("zonesEtEffetsJoueuse", () => {
     expect(l[0]).toMatchObject({ titre: "Toile", detail: "Paladin · 6 m" });
     expect(l[1]).toMatchObject({ titre: "Paladin" });
     expect(l[2]).toMatchObject({ titre: "Empoigné", detail: "Lyra" });
+  });
+});
+
+describe("etatsDuRuleset", () => {
+  it("ne garde que les noms des états, sans doublon ni nom vide", () => {
+    const entrees = [
+      { entryType: "condition", name: "Aveuglé" },
+      { entryType: "spell", name: "Boule de feu" },
+      { entryType: "condition", name: "Empoisonné" },
+      { entryType: "condition", name: "Aveuglé" },
+      { entryType: "condition", name: "  " },
+    ];
+    expect(etatsDuRuleset(entrees)).toEqual(["Aveuglé", "Empoisonné"]);
+  });
+
+  it("rend une liste vide tant que les règles ne sont pas arrivées", () => {
+    expect(etatsDuRuleset([])).toEqual([]);
   });
 });

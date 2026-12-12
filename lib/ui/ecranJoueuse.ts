@@ -80,11 +80,11 @@ export function lignesCompactesJoueuse(participants: readonly PlayerCombatPartic
 export function zonesEtEffetsJoueuse(p: { zones: readonly ZoneDurable[]; participants: readonly PlayerCombatParticipant[] }): LigneEffet[] {
   const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
   const out: LigneEffet[] = [];
-  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m` });
+  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: [] });
   const porteurs = new Set(p.participants.flatMap((x) => x.dansLAuraDe ?? []));
-  for (const id of porteurs) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "" });
+  for (const id of porteurs) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "", duree: [] });
   for (const x of p.participants) {
-    for (const e of x.conditions) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label });
+    for (const e of x.conditions) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }
   return out;
 }
@@ -129,4 +129,16 @@ export function ongletsDeLaZone(p: { mode: "mj" | "joueuse"; avecCombat: boolean
 /** L'onglet choisi s'il existe encore dans la liste (le tour a pu changer), sinon le premier. */
 export function ongletValide(choisi: OngletBataille, liste: readonly OngletBataille[]): OngletBataille {
   return liste.includes(choisi) ? choisi : (liste[0] ?? choisi);
+}
+
+// ---- les états posables depuis le volet ---------------------------------------
+
+/**
+ * Les noms des états du ruleset (les entrées `condition`), pour le « + » du
+ * volet. Même filtre que l'écran du MJ ; qui peut poser un état reste décidé
+ * par la route (`player_can_edit`), pas par cette liste.
+ */
+export function etatsDuRuleset(entrees: ReadonlyArray<{ entryType: string; name: string }>): string[] {
+  const noms = entrees.filter((e) => e.entryType === "condition").map((e) => e.name.trim()).filter((n) => n !== "");
+  return [...new Set(noms)];
 }

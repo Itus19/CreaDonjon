@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
+import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX } from "@/lib/ui/ecranBataille";
@@ -13,6 +14,7 @@ import {
   BORNES_JOUEUSE_TABLETTE,
   BORNES_JOUEUSE_TOUR,
   CLES_POIGNEE_JOUEUSE,
+  etatsDuRuleset,
   jetonsDeplacables,
   lignesCompactesJoueuse,
   ongletValide,
@@ -88,7 +90,10 @@ export default function EcranDeCombatJoueuse({
   const t = useTranslations("combatJoueur.ecran");
   const tb = useTranslations("bataille");
   const tj = useTranslations("combatJoueur");
+  const regles = useWorldRuleEntries(worldSlug);
   const moiId = moi?.id ?? null;
+  // Même cache partagé que la barre de règles et le préchargement de la fiche : aucune lecture de plus au montage de la page.
+  const etatsDisponibles = useMemo(() => etatsDuRuleset(regles), [regles]);
   const centre = useRef<HTMLDivElement | null>(null);
 
   // Trois colonnes : écran large EN PAYSAGE et conteneur assez large ; sinon la disposition du téléphone.
@@ -153,7 +158,7 @@ export default function EcranDeCombatJoueuse({
           campaignId={campaignId}
           cible={{ kind: "pj", entityId, entityName }}
           estMj={false}
-          etatsDisponibles={[]}
+          etatsDisponibles={etatsDisponibles}
           tour={{
             combatId: combat.id,
             participantId: moi.id,

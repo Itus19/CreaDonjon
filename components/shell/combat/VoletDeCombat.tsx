@@ -40,7 +40,7 @@ export interface TourDuVolet {
   rang: number;
   budget: TurnBudget | null;
   vitesseMetres: number;
-  /** La réaction est comptée à part du budget (cases locales de la joueuse, ADR 0075). */
+  /** La réaction est comptée à part du budget. Absente (la vue filtrée de la joueuse ne la porte pas) : la capsule n'affiche pas le point « Réaction » plutôt qu'un faux « disponible ». */
   reactionDepensee?: boolean;
   /** « Finir le tour » : présent seulement quand c'est son tour. */
   onFinir?: () => void;
@@ -119,7 +119,7 @@ function HautDuVolet({
 }: {
   bandeau: Parameters<typeof BandeauDeCombat>[0];
   etats: Parameters<typeof CapsuleDesEtats>[0];
-  tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean } | null;
+  tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean | undefined } | null;
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-1.5">
@@ -133,7 +133,7 @@ function HautDuVolet({
 function capsule(tour: TourDuVolet | null, vitesseDeLaFiche?: number) {
   // La vitesse connue après un pas (Ralenti compris) prime ; sinon celle de la fiche calculée.
   return tour
-    ? { capsule: capsuleDuTour({ budget: tour.budget, combat: tour.combat, rang: tour.rang, vitesseMetres: tour.vitesseMetres > 0 ? tour.vitesseMetres : (vitesseDeLaFiche ?? 0) }), reactionDepensee: tour.reactionDepensee ?? false }
+    ? { capsule: capsuleDuTour({ budget: tour.budget, combat: tour.combat, rang: tour.rang, vitesseMetres: tour.vitesseMetres > 0 ? tour.vitesseMetres : (vitesseDeLaFiche ?? 0) }), reactionDepensee: tour.reactionDepensee }
     : null;
 }
 
