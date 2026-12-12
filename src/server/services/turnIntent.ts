@@ -70,12 +70,17 @@ import {
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
+import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
+import { cleDUsage } from "@/src/core/rules/npcSpells";
+import { lancerUnSortPaye } from "@/src/server/services/npcSpellCasting";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { SceneState } from "@/src/core/rules/scene";
 import { zPriceListBlockData, type PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { itemCostPrice, priceCp, resaleCp } from "@/src/core/rules/priceList";
 import { totalValueCp } from "@/src/core/rules/currency";
-import { tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFromPriceList, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
+import { splitCp, tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFromPriceList, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -386,6 +391,8 @@ export async function buildIntentBarData(
     campaignId: string | null;
     world: { id: string; slug: string };
     locale: Locale;
+    /** V4-97 : qui joue, pour savoir quels lanceurs présents il sait lanceurs (`servicesDuLieu`). */
+    callerId: string;
     /** V3.2-274 : la fiche déjà calculée par l'appelant, jamais recalculée ici. */
     ctx?: CharacterActionContext;
   }
@@ -449,9 +456,15 @@ export async function buildIntentBarData(
   actions.push(...spellIntentActions(spells));
   actions.push(...testActionsFr());
 
-  const [targetDetails, priceList] = await Promise.all([
+  // V4-97 : ce qui s'engage et les sorts qui se paient ici, dans la même vague.
+  const [targetDetails, priceList, services] = await Promise.all([
     loadTargets(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, scene }),
     scene ? readPriceList(supabase, scene.locationId) : Promise.resolve(null),
+    servicesDuLieu(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, userId: params.callerId, locale: params.locale }).catch((e: unknown) => {
+      // La barre passe d'abord : sans services lus, on ne peut ni engager ni payer un sort ce tour.
+      console.error("Services du lieu non lus", e);
+      return null;
+    }),
   ]);
   const targets: IntentTarget[] = targetDetails.map((t) => ({ id: t.id, label: t.label, terms: targetTerms(t.label) }));
 
@@ -459,7 +472,7 @@ export async function buildIntentBarData(
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
     actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
-    trade: buildTradeCatalog(ctx, nameOf, priceList, scene),
+    trade: { ...buildTradeCatalog(ctx, nameOf, priceList, scene), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
     targetDetails,
     // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.
     ruleKeys: [...ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")), ...spells.map((s) => s.key)],
@@ -669,9 +682,12 @@ async function executeTrade(
     data: IntentBarData;
     target: IntentTargetDetail | null;
     intent: Record<string, unknown>;
+    locale: Locale;
   }
 ): Promise<ResolvedTurnRecord | { error: IntentErrorReason }> {
   const { choice, data } = params;
+  // V4-97 : engager, congédier, payer un sort — leur propre chemin.
+  if (choice.direction === "hire" || choice.direction === "dismiss" || choice.direction === "spell_service") return executeService(supabase, { ...params, choice });
   const who = data.actor.name;
   const to = params.target ? ` à ${params.target.label}` : "";
   const creditor = params.target?.label ?? null;
@@ -790,6 +806,122 @@ async function executeTrade(
     sceneBefore,
   });
   return { kind: "player_action", facts, eventId, detail: payload, effects: [] };
+}
+
+/**
+ * V4-97 — Engager une personne à gages, la congédier, ou payer un sort à un
+ * PNJ lanceur. Tout est relu ici (`servicesDuLieu`) : le client n'envoie que
+ * l'identifiant. Comme un échange, la scène et le sac sont relevés AVANT, et
+ * « Annuler ce tour » les rend.
+ *
+ * - Engager : le métier et l'attitude décident (`gages.ts`) ; rien n'est payé
+ *   d'avance, chaque journée finie se paie à minuit (`trainDeVie.ts` côté serveur).
+ * - Congédier : elle part, ce qui est dû est déjà payé.
+ * - Sort payant : le prix de la table plus les composantes, payé d'abord ; le
+ *   sort se lance alors sur le personnage par l'exécuteur unique, et ses
+ *   effets partent avec le tour. Une bourse courte n'est pas un refus : c'est
+ *   un fait que le PNJ joue, comme un achat court.
+ */
+async function executeService(
+  supabase: TypedClient,
+  params: {
+    entityId: string;
+    campaignId: string | null;
+    callerId: string;
+    locale: Locale;
+    choice: Extract<IntentChoice, { kind: "trade" }>;
+    data: IntentBarData;
+    intent: Record<string, unknown>;
+  }
+): Promise<ResolvedTurnRecord | { error: IntentErrorReason }> {
+  const { choice, data } = params;
+  const who = data.actor.name;
+  if (!params.campaignId) return { error: "offer_not_found" };
+  const sceneBefore = await getSceneState(supabase, params.campaignId);
+  if (!sceneBefore) return { error: "offer_not_found" };
+  const services = await servicesDuLieu(supabase, { scene: sceneBefore, campaignId: params.campaignId, pcEntityId: params.entityId, userId: params.callerId, locale: params.locale });
+  const facts: string[] = [];
+  let effects: ResolvedEffect[] = [];
+  let sceneAfter: SceneState | null = null;
+  let inventoryBefore: InventoryBlockData | null | undefined;
+  const engages = sceneBefore.gages?.[params.entityId] ?? [];
+  let detail: Record<string, unknown>;
+
+  if (choice.direction === "hire") {
+    const entree = services.hires.find((h) => h.id === choice.entryId);
+    if (!entree) return { error: "offer_not_found" };
+    const attitude = (await listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: [entree.id], targetEntityId: params.entityId }))[0];
+    const axe = (attitude?.axes as Record<string, unknown> | undefined)?.friendship_hostility;
+    const issue = engagerIci({ services, entityId: entree.id, nom: entree.label, amitie: typeof axe === "number" ? axe : null, jour: sceneBefore.time.day, engages });
+    if (issue.ok) {
+      sceneAfter = { ...sceneBefore, gages: { ...(sceneBefore.gages ?? {}), [params.entityId]: [...engages, issue.engagement] } };
+      facts.push(`${who} engage ${entree.label} pour ${entree.tache}, à ${formatCpFr(issue.engagement.parJourCp)} par jour, payés chaque soir. C'est entendu.`);
+    } else {
+      const pourquoi = { metier: "ce n'est pas son métier", hostile: `${entree.label} ne veut pas servir ${who}`, deja: "c'est déjà fait", trop: "la troupe est déjà au complet" }[issue.raison];
+      facts.push(`${who} propose à ${entree.label} de l'engager : refusé, ${pourquoi}.`);
+    }
+    detail = { service: { kind: "hire", entity_id: entree.id, label: entree.label, price_cp: entree.parJourCp, status: issue.ok ? "hired" : "refused" } };
+  } else if (choice.direction === "dismiss") {
+    const engage = engages.find((e) => e.entityId === choice.entryId);
+    if (!engage) return { error: "offer_not_found" };
+    sceneAfter = { ...sceneBefore, gages: { ...(sceneBefore.gages ?? {}), [params.entityId]: engages.filter((e) => e.entityId !== engage.entityId) } };
+    facts.push(`${who} congédie ${engage.nom}. Ses gages sont payés jusqu'à ce soir ; plus rien n'est dû.`);
+    detail = { service: { kind: "dismiss", entity_id: engage.entityId, label: engage.nom, status: "dismissed" } };
+  } else {
+    const entree = services.spellServices.find((s) => s.id === choice.entryId);
+    if (!entree) return { error: "offer_not_found" };
+    const [lanceurId, cle] = entree.id.split("|") as [string, string];
+    const lanceur = entree.casterLabel;
+    // V4-97 : ses usages par jour (« 2/Day »), comptés hors combat dans la scène.
+    const sortDuLanceur = services.incantations.get(lanceurId)?.sorts.find((x) => x.key === cle);
+    const cleUsage = sortDuLanceur ? cleDUsage(sortDuLanceur) : `spell:${cle}`;
+    const restants = usagesRestants({ usages: sortDuLanceur?.usages ?? null, cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day });
+    if (restants === 0) {
+      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
+      detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "spent" } };
+    } else if (entree.priceCp === null) {
+      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
+      detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "unavailable" } };
+    } else {
+      const system = await readCurrencySystemForEntity(supabase, { entityId: params.entityId, campaignId: params.campaignId });
+      inventoryBefore = await readInventorySnapshot(supabase, params.entityId);
+      const paye = await applyTrade(supabase, { entityId: params.entityId, trade: { give: splitCp(entree.priceCp).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [{ kind: "service", label: entree.label }] }, actorUserId: params.callerId, system });
+      if ("error" in paye) {
+        if (paye.error === "not_found" || paye.error === "forbidden" || paye.error === "conflict") return { error: paye.error };
+        return { error: "trade_refused" };
+      }
+      if ("status" in paye) {
+        const bourse = inventoryBefore ? totalValueCp(inventoryBefore.currency, system) : 0;
+        const manque = paye.missing.find((m) => m.kind === "coins");
+        facts.push(
+          bourse > 0
+            ? `${who} tend ${formatCpFr(bourse)} à ${lanceur} pour ${entree.label} (${formatCpFr(entree.priceCp)}) ; il manque ${formatCpFr(manque?.kind === "coins" ? manque.missingCp : entree.priceCp)}. Rien n'est payé, le sort n'est pas lancé.`
+            : `${who} n'a aucune pièce pour payer ${entree.label} à ${lanceur} (${formatCpFr(entree.priceCp)}). Le sort n'est pas lancé.`
+        );
+        detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, status: "short" } };
+      } else {
+        const m = services.mecaniques.get(cle);
+        const inc = services.incantations.get(lanceurId);
+        facts.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
+        effects = m && inc ? lancerUnSortPaye({ m, niveau: entree.niveau, modIncantation: services.modsIncantation.get(lanceurId) ?? 0, incantation: inc, pjId: params.entityId }) : [];
+        sceneAfter = { ...sceneBefore, sortsVendus: { ...(sceneBefore.sortsVendus ?? {}), [lanceurId]: compterUnLancer({ cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day }) } };
+        detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, level: entree.niveau, status: "cast" } };
+      }
+    }
+  }
+
+  if (sceneAfter) await putSceneState(supabase, { campaignId: params.campaignId, state: sceneAfter, updatedBy: params.callerId });
+  const payload = { intent: params.intent, facts, resolution: "service", ...detail };
+  const eventId = await journalTurn(supabase, {
+    campaignId: params.campaignId,
+    callerId: params.callerId,
+    entityId: params.entityId,
+    kind: "player_action",
+    payload,
+    sceneBefore,
+    ...(inventoryBefore !== undefined ? { inventoryBefore } : {}),
+  });
+  return { kind: "player_action", facts, eventId, detail: payload, effects };
 }
 
 /**

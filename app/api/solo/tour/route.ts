@@ -100,7 +100,7 @@ const bodySchema = z.object({
     // V3.2-10 : un échange ne porte que l'identifiant de l'offre ou de l'objet — jamais un prix, relu par le serveur.
     z.object({
       kind: z.literal("trade"),
-      direction: z.enum(["buy", "sell", "give", "settle"]),
+      direction: z.enum(["buy", "sell", "give", "settle", "hire", "dismiss", "spell_service"]),
       entryId: z.string().min(1).max(120),
       targetId: targetField,
       // V3.2-11 : « Mettre sur l'ardoise » — un achat consommé sur place, dû plutôt que payé.

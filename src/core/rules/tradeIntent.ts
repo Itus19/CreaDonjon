@@ -22,8 +22,12 @@ import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList
  * moitié prix tombe juste (`resaleCp`, `priceList.ts`).
  */
 
-/** `settle` (V3.2-11) : régler l'ardoise du lieu. */
-export type TradeDirection = "buy" | "sell" | "give" | "settle";
+/**
+ * `settle` (V3.2-11) : régler l'ardoise du lieu. V4-97 : `hire` engager une
+ * personne à gages, `dismiss` la congédier, `spell_service` payer un sort à
+ * un PNJ lanceur présent.
+ */
+export type TradeDirection = "buy" | "sell" | "give" | "settle" | "hire" | "dismiss" | "spell_service";
 
 export interface TradeVerb {
   direction: TradeDirection;
@@ -52,6 +56,36 @@ export interface TradeItemEntry {
   resaleCp: number | null;
 }
 
+/** V4-97 — une personne présente qu'on peut engager (son métier convient), ou déjà engagée (à congédier). */
+export interface TradeHireEntry {
+  /** L'identifiant de son entité. */
+  id: string;
+  label: string;
+  terms: string[];
+  /** Sa cible dans la barre (`entity:<id>`). */
+  targetId: string;
+  /** Ce qu'elle ferait, en mots (« porter les bagages »). */
+  tache: string;
+  parJourCp: number;
+}
+
+/** V4-97 — un sort qu'un PNJ lanceur présent lancerait contre paiement. */
+export interface TradeSpellServiceEntry {
+  /** `<entité du lanceur>|<clé du sort>`. */
+  id: string;
+  /** Le nom du sort. */
+  label: string;
+  terms: string[];
+  /** Le lanceur dans la barre (`entity:<id>`). */
+  casterTargetId: string;
+  casterLabel: string;
+  niveau: number;
+  /** Le prix de la table plus les composantes ; `null` si le lieu est trop petit pour ce niveau. */
+  priceCp: number | null;
+  /** Quand `priceCp` est `null` : la taille de lieu qu'il faudrait (« une bourgade »). */
+  ailleurs: string | null;
+}
+
 export interface TradeCatalog {
   verbs: TradeVerb[];
   offers: TradeOfferEntry[];
@@ -64,6 +98,12 @@ export interface TradeCatalog {
   tabCp: number;
   /** V3.2-11 : ce qu'on écrit pour désigner l'ardoise (« l'ardoise », « ma note », « l'addition »). */
   tabTerms: string[];
+  /** V4-97 : les présents qu'on peut engager. */
+  hires?: TradeHireEntry[];
+  /** V4-97 : les personnes à gages présentes, qu'on peut congédier. */
+  engages?: TradeHireEntry[];
+  /** V4-97 : les sorts que les lanceurs présents vendent. */
+  spellServices?: TradeSpellServiceEntry[];
 }
 
 /** L'identifiant de l'ardoise comme objet d'un règlement : elle n'a pas d'autre entrée au catalogue. */
@@ -79,6 +119,8 @@ export interface TradeReading {
   priceCp: number | null;
   target: IntentTarget | null;
   matched: { verb: string; object: string; target: string | null };
+  /** V4-97 : la tâche d'une personne engagée, le lanceur d'un sort payé, ou pourquoi ce sort ne s'achète pas ici. */
+  detail?: string;
 }
 
 /** Un verbe d'achat dans un lieu sans carte : l'écran propose de la tirer. */
@@ -99,6 +141,42 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
   if (!verbHit) return null;
   const direction = verbHit.item.direction;
   const targetHit = firstMatch(text, targets);
+
+  // V4-97 : engager ou congédier une personne présente : elle est à la fois l'objet et la cible.
+  if (direction === "hire" || direction === "dismiss") {
+    const hit = firstMatch(text, (direction === "hire" ? catalog.hires : catalog.engages) ?? []);
+    if (!hit) return null;
+    return {
+      kind: "trade",
+      direction,
+      entryId: hit.item.id,
+      label: hit.item.label,
+      priceCp: direction === "hire" ? hit.item.parJourCp : null,
+      target: targets.find((t) => t.id === hit.item.targetId) ?? null,
+      matched: { verb: verbHit.matchedText, object: hit.matchedText, target: hit.matchedText },
+      detail: hit.item.tache,
+    };
+  }
+
+  // V4-97 : un sort nommé chez un lanceur présent (le lanceur nommé, s'il l'est) ; une offre de la carte l'emporte sur un simple « je paie ».
+  if (direction === "buy" || direction === "spell_service") {
+    const services = (catalog.spellServices ?? []).filter((s) => !targetHit || s.casterTargetId === targetHit.item.id);
+    const sortHit = firstMatch(text, services);
+    if (sortHit && (direction === "spell_service" || !firstMatch(text, catalog.offers))) {
+      const service = sortHit.item;
+      return {
+        kind: "trade",
+        direction: "spell_service",
+        entryId: service.id,
+        label: service.label,
+        priceCp: service.priceCp,
+        target: targets.find((t) => t.id === service.casterTargetId) ?? null,
+        matched: { verb: verbHit.matchedText, object: sortHit.matchedText, target: targetHit?.matchedText ?? null },
+        detail: service.priceCp === null ? `il faut ${service.ailleurs ?? "un plus grand lieu"} pour un sort de ce niveau` : service.casterLabel,
+      };
+    }
+    if (direction === "spell_service") return null;
+  }
 
   // V3.2-11 : « je paie l'ardoise », « je règle ma note » — un verbe d'achat
   // ou de règlement, et l'ardoise nommée. Sans rien de dû ici, rien à régler.

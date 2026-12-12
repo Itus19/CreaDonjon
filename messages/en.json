@@ -1912,6 +1912,7 @@
       "presentsAria": "People present",
       "sansFiche": "no sheet",
       "inconnu": "unknown",
+      "aGages": "hired",
       "zones": {
         "engaged": "engaged",
         "near": "near",
@@ -4580,7 +4581,11 @@
       "faimAide": "SRD rules: eat and drink every day, or exhaustion rises.",
       "routes": "Road events",
       "routesAide": "The world sets each road's danger; this setting multiplies it. Also applies to nights outdoors.",
-      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" }
+      "routesNiveaux": { "calm": "Peaceful", "normal": "Normal", "perilous": "Perilous" },
+      "trainDeVie": "Lifestyle",
+      "trainDeVieAide": "A day's price is paid every seven nights; a night paid at the inn is deducted. People see it in how you dress.",
+      "trainDeVieAideOff": "Nothing is deducted: you only pay for what you buy.",
+      "trainDeVieNiveaux": {"off": "Off", "mendiant": "Wretched", "miserable": "Squalid", "pauvre": "Poor", "modeste": "Modest", "confortable": "Comfortable", "riche": "Wealthy", "aristocratique": "Aristocratic"}
     },
     "magie": {
       "titre": "Magic",

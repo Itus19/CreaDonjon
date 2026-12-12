@@ -1913,6 +1913,7 @@
       "presentsAria": "Les personnes présentes",
       "sansFiche": "sans fiche",
       "inconnu": "inconnu·e",
+      "aGages": "à gages",
       "zones": {
         "engaged": "au contact",
         "near": "proche",
@@ -4580,7 +4581,11 @@
       "faimAide": "Règles du SRD : manger et boire chaque jour, sinon l'épuisement monte.",
       "routes": "Imprévus sur la route",
       "routesAide": "Le monde donne le danger de chaque route ; ce réglage le multiplie. Vaut aussi pour les nuits dehors.",
-      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" }
+      "routesNiveaux": { "calm": "Paisible", "normal": "Normal", "perilous": "Périlleux" },
+      "trainDeVie": "Train de vie",
+      "trainDeVieAide": "Le prix d'un jour se règle toutes les sept nuits ; la nuit payée à l'auberge est déduite. Les gens le voient à ta mise.",
+      "trainDeVieAideOff": "Rien n'est prélevé : tu paies seulement ce que tu achètes.",
+      "trainDeVieNiveaux": {"off": "Désactivé", "mendiant": "Mendiant", "miserable": "Misérable", "pauvre": "Pauvre", "modeste": "Modeste", "confortable": "Confortable", "riche": "Riche", "aristocratique": "Aristocratique"}
     },
     "magie": {
       "titre": "Magie",

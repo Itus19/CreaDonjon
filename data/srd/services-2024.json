@@ -1,0 +1,26 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0), « Équipement » : Train de vie, Employés, Services d'incantation (data/srd/fr-source/srd-5.2.1-fr.txt, lignes 9881 à 9995). Les seuils de population (tailleDuLieu) sont un choix de l'auteur : le SRD ne chiffre pas village, bourgade et ville.",
+  "trainDeVie": [
+    { "palier": "mendiant", "parJour": { "amount": 0, "coin": "cp" } },
+    { "palier": "miserable", "parJour": { "amount": 1, "coin": "sp" } },
+    { "palier": "pauvre", "parJour": { "amount": 2, "coin": "sp" } },
+    { "palier": "modeste", "parJour": { "amount": 1, "coin": "gp" } },
+    { "palier": "confortable", "parJour": { "amount": 2, "coin": "gp" } },
+    { "palier": "riche", "parJour": { "amount": 4, "coin": "gp" } },
+    { "palier": "aristocratique", "parJour": { "amount": 10, "coin": "gp" } }
+  ],
+  "gages": {
+    "qualifie": { "amount": 2, "coin": "gp" },
+    "sansFormation": { "amount": 2, "coin": "sp" }
+  },
+  "sortsPayants": [
+    { "niveauMin": 0, "niveauMax": 0, "lieuMin": "village", "prix": { "amount": 30, "coin": "gp" } },
+    { "niveauMin": 1, "niveauMax": 1, "lieuMin": "village", "prix": { "amount": 50, "coin": "gp" } },
+    { "niveauMin": 2, "niveauMax": 2, "lieuMin": "village", "prix": { "amount": 200, "coin": "gp" } },
+    { "niveauMin": 3, "niveauMax": 3, "lieuMin": "bourgade", "prix": { "amount": 300, "coin": "gp" } },
+    { "niveauMin": 4, "niveauMax": 5, "lieuMin": "bourgade", "prix": { "amount": 2000, "coin": "gp" } },
+    { "niveauMin": 6, "niveauMax": 8, "lieuMin": "ville", "prix": { "amount": 20000, "coin": "gp" } },
+    { "niveauMin": 9, "niveauMax": 9, "lieuMin": "ville", "prix": { "amount": 100000, "coin": "gp" } }
+  ],
+  "tailleDuLieu": { "villageJusqua": 999, "bourgadeJusqua": 5999 }
+}

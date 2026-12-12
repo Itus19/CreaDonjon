@@ -15,6 +15,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       solo_permadeath: false,
       solo_hunger_thirst: false,
       solo_costly_components: false,
+      solo_lifestyle: null,
       solo_intrigue_density: "ordinary",
       solo_road_danger: "normal",
       solo_destiny: "notable",
@@ -192,6 +193,18 @@ describe("les composantes coûteuses (V3.2-222)", () => {
     const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_costly_components: true });
     expect(s.solo_costly_components).toBe(true);
     expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_costly_components).toBe(true);
+  });
+});
+
+describe("le train de vie (V4-97)", () => {
+  it("coupé par défaut, un palier inconnu ne l'allume pas ; se règle et se coupe en cours de partie", () => {
+    expect(parseTableSettings({}).solo_lifestyle).toBeNull();
+    expect(parseTableSettings({ solo_lifestyle: "royal" }).solo_lifestyle).toBeNull();
+    expect(zCampaignTableSettings.safeParse({ solo_lifestyle: "royal" }).success).toBe(false);
+    const s = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { solo_lifestyle: "modeste" });
+    expect(s.solo_lifestyle).toBe("modeste");
+    expect(mergeTableSettings(s, { inspiration_max: 2 }).solo_lifestyle).toBe("modeste");
+    expect(mergeTableSettings(s, { solo_lifestyle: null }).solo_lifestyle).toBeNull();
   });
 });
 

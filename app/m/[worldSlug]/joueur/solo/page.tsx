@@ -75,7 +75,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // V3.2-275 : la fiche se calcule une fois ; la barre d'intention la reçoit (V3.2-274) et la colonne de droite aussi.
   const ctx = await resolveCharacterActionContext(supabase, entityId, campaign.id, locale);
   const data = ctx
-    ? await buildIntentBarData(supabase, { entityId, campaignId: campaign.id, world: { id: world.id, slug: world.slug }, locale, ctx })
+    ? await buildIntentBarData(supabase, { entityId, campaignId: campaign.id, world: { id: world.id, slug: world.slug }, locale, callerId: user.id, ctx })
     : null;
   marque("barre d'intention (contexte du personnage)");
 
@@ -148,7 +148,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             sketches={scene?.sketches ?? []}
             ciel={scene ? { locationId: scene.locationId, nearestCityName: scene.nearestCity?.name ?? null, hour: scene.time.hour, minute: scene.time.minute, weather: scene.weather } : undefined}
             reglages={{
-              valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst,
+              valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst, solo_lifestyle: reglagesPartie.solo_lifestyle,
                 solo_costly_components: reglagesPartie.solo_costly_components,
                 solo_intrigue_density: reglagesPartie.solo_intrigue_density,
                 solo_destiny: reglagesPartie.solo_destiny,
