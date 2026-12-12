@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateBlockData } from "../schemas/rule-blocks/blocks";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
-import type { Aura } from "../schemas/rule-blocks/primitives";
+import { zAura, type Aura } from "../schemas/rule-blocks/primitives";
+import { abriDesModificateurs, MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { applyPatches } from "./patches";
-import { immunitesDEtatRecues } from "./auras";
+import { aurasCovering, immunitesDEtatRecues } from "./auras";
 import { profilDEtats } from "./etats";
 import { planActivation } from "./activation";
 import { activeEffectsForSheet, effectFromRow, effectToRow, effetsLiesA, objetsQuiQuittentLaMain, type ActiveDurableEffect } from "./durableEffects";
@@ -122,8 +123,20 @@ describe("Aura de dévotion et Aura de courage (V4-131)", () => {
 
   it("Aura étendue porte les trois auras à 9 m", () => {
     const f = (cle: string): ResolvedFeature => ({ key: cle, label: cle, source: "class:paladin", modifiers: [], ...(modificateurs(cle).auras ? { auras: modificateurs(cle).auras } : {}), ...(modificateurs(cle).patches ? { patches: modificateurs(cle).patches } : {}) });
-    const r = applyPatches(["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "paladin-aura-expansion"].map(f));
-    expect(r.filter((x) => x.auras?.length).map((x) => x.auras![0]!.radius)).toEqual([9, 9, 9]);
+    const r = applyPatches(["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "devotion-smite-of-protection", "paladin-aura-expansion"].map(f));
+    expect(r.filter((x) => x.auras?.length).map((x) => x.auras![0]!.radius)).toEqual([9, 9, 9, 9]);
+  });
+});
+
+describe("Châtiment de protection (V4-152)", () => {
+  it("une aura d'abri partiel de 3 m, sur le paladin et ses alliés, allumée par la marque que pose Châtiment divin", () => {
+    const a = zAura.parse(modificateurs("devotion-smite-of-protection").auras![0]);
+    expect(a).toMatchObject({ radius: 3, affects: "allies", self: true, while_conditions: [MARQUE_CHATIMENT_DE_PROTECTION], modifiers: [{ target: "cover", op: "max", value: 2 }] });
+    const source = { id: "aldric", pos: { x: 0, y: 0 }, team: "pj", conditions: [MARQUE_CHATIMENT_DE_PROTECTION], numbers: {}, label: "Châtiment de protection", auras: [a] };
+    const recu = aurasCovering({ target: { id: "lia", pos: { x: 3, y: 0 }, team: "pj" }, sources: [source] }).flatMap((r) => r.modifiers);
+    expect(abriDesModificateurs(recu)).toBe(2);
+    expect(aurasCovering({ target: { id: "lia", pos: { x: 3, y: 0 }, team: "pj" }, sources: [{ ...source, conditions: [] }] })).toEqual([]);
+    expect(PLAYABLE["devotion-smite-of-protection"]).toBeUndefined();
   });
 });
 

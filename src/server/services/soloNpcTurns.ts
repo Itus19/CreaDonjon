@@ -41,6 +41,8 @@ import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
+import { abriRecuDesAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
@@ -258,6 +260,16 @@ export async function jouerTourDesPnj(
   /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
   const concentrationsApres = new Map<string, { label: string }>();
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
+  const abriDeLaLigne = (cible: CombatParticipantRow) =>
+    abriRecuDesAuras(supabase, {
+      campaignId: params.campaignId,
+      locale: params.locale ?? "fr",
+      participants: lignes,
+      pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []),
+      cible,
+      ...(ficheDuPj ? { loaded: [ficheDuPj] } : {}),
+    });
 
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
   const etatPj = (pj.hp_current ?? 0) <= 0 && pj.entity_id ? await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId) : null;
@@ -691,7 +703,9 @@ export async function jouerTourDesPnj(
   const sauvegardeDe = async (ligne: CombatParticipantRow, ability: Ability): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-      return ficheDuPj?.sheet.savingThrows[ability].mod ?? 0;
+      // V4-152 : l'abri reçu d'une aura (Châtiment de protection) compte aussi aux sauvegardes de Dextérité.
+      const abri = ability === "dex" ? (await abriDeLaLigne(ligne)).bonus : 0;
+      return (ficheDuPj?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
@@ -774,9 +788,12 @@ export async function jouerTourDesPnj(
   };
   const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number): Promise<boolean> => {
     let avant = avantDepart;
+    // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
+    const abriDAura = await abriDeLaLigne(cible);
+    const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
     for (const [i, attaque] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
-      const ca = cible.ac === null ? null : cible.ac + bonusAbri + (cible.id === pj.id ? bonusCaPj : 0);
+      const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
       // V4-70 : un PNJ sapé (Sape du personnage) fait sa prochaine attaque avec le désavantage ; la marque est consommée.
@@ -836,7 +853,7 @@ export async function jouerTourDesPnj(
         ...(insaisissable ? { insaisissable } : {}),
       });
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-      const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
+      const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : "abri"} : +${abri})` : "";
       const suites = [
         ...jet.sauvegardes.map((s) => ` Sauvegarde de ${ABILITY_LABELS[s.ability as Ability] ?? s.ability} : ${s.total} contre DD ${s.dc} — ${s.passed ? "réussie" : "ratée"}.`),
         ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),

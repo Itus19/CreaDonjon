@@ -7548,18 +7548,6 @@
       ]
     }
   },
-  "devotion-smite-of-protection": {
-    "_regle": "Châtiment de protection (Dévotion 15, V4-146) : l'Abri partiel dans l'aura jusqu'au début du tour suivant, quand on lance Châtiment divin. L'abri n'existe pas encore dans le moteur : V4-152.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "vous-même et vos alliés bénéficiez d’un Abri partiel dans votre Aura de protection",
-          "missing": "L'abri (+2 à la CA et aux sauvegardes de Dextérité) n'est lu nulle part : il attend la brique de l'abri (V4-152), puis l'aura qu'il pose au Châtiment divin.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "druid-wild-resurgence": {
     "_regle": "Regain sauvage (Druide 5, V4-167) : une fois par tour, sans utilisation de Forme sauvage, un emplacement en rend une ; une utilisation de Forme sauvage rend un emplacement de niveau 1, une fois par repos long.",
     "resources": {

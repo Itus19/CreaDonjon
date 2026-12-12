@@ -245,6 +245,8 @@ export const zAura = z.object({
   affects: z.enum(["allies", "enemies", "all"]),
   self: z.boolean(),
   unless_conditions: z.array(z.string().min(1)).optional(),
+  /** V4-152 : l'aura ne s'allume que tant que sa source porte l'un de ces états (Châtiment de protection : sa marque). */
+  while_conditions: z.array(z.string().min(1)).optional(),
   modifiers: z.array(zModifier),
 });
 export type Aura = z.infer<typeof zAura>;

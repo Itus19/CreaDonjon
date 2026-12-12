@@ -1,4 +1,5 @@
 import "server-only";
+import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
@@ -694,6 +695,10 @@ export async function activateFeature(
 
   // 2. Les effets immédiats, et les états que posent les effets qui durent.
   const etats: ResolvedEffect[] = plan.plan.applied.flatMap((a) => a.conditions.map((key) => ({ action: "apply_condition" as const, who: a.bearer, key })));
+  // V4-152 : Châtiment divin d'un paladin de la Dévotion 15 pose la marque du Châtiment de protection,
+  // qui allume son aura d'abri jusqu'au début de son tour suivant (en combat seulement).
+  const marque = combatId ? marqueApresActivation({ ruleKey: params.ruleKey, features: sheet.features.map((f) => f.key) }) : null;
+  if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { aurasCovering, immunitesDEtatRecues, type AuraSource } from "@/src/core/rules/auras";
 import { distance, type Point } from "@/src/core/rules/geometry";
+import { abriDesModificateurs, MARQUE_CHATIMENT_DE_PROTECTION } from "@/src/core/rules/abri";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -177,4 +178,43 @@ export async function immunitesDesLignesAvecEtats(
     .map((l) => ({ who: l.id, participant: l, pcEntityId: l.entity_id !== null && params.pcEntityIds.has(l.entity_id) ? l.entity_id : null }));
   if (cibles.length === 0) return {};
   return immunitesDEtatDesCibles(supabase, { campaignId: params.campaignId, locale: params.locale, participants: params.participants, pcEntityIds: params.pcEntityIds, cibles, ...(params.loaded ? { loaded: params.loaded } : {}) });
+}
+
+/** V4-152 : les états qui allument une aura d'abri (`while_conditions`) ; sans l'un d'eux sur un PJ, rien n'est lu. */
+const ALLUMENT_UN_ABRI: readonly string[] = [MARQUE_CHATIMENT_DE_PROTECTION];
+
+/**
+ * V4-152 — l'abri qu'une créature reçoit des auras des PJ (Châtiment de
+ * protection) : 0, 2 ou 5, à ajouter à sa CA au moment de l'attaque, au plus
+ * fort avec celui du plan. Recalculé à chaque attaque, jamais stocké (règle 16).
+ *
+ * Coût (QUOTAS) : rien dans le cas courant (aucun PJ ne porte la marque) ;
+ * sinon une fiche par PJ marqué à portée de la cible. Les participants sont
+ * déjà lus par l'appelant.
+ */
+export async function abriRecuDesAuras(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    locale: Locale;
+    participants: readonly CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    cible: CombatParticipantRow;
+    loaded?: readonly CharacterActionContext[];
+  },
+): Promise<{ bonus: number; source: string | null }> {
+  const pos = posOf(params.cible);
+  const allumes = params.participants.filter(
+    (p) => p.entity_id !== null && params.pcEntityIds.has(p.entity_id) && conditionsOf(p).some((c) => ALLUMENT_UN_ABRI.includes(c)) && (p.id === params.cible.id || aPortee(p, params.cible, pos)),
+  );
+  if (allumes.length === 0) return { bonus: 0, source: null };
+  const teamOf = (p: CombatParticipantRow) => (p.is_ally || (p.entity_id !== null && params.pcEntityIds.has(p.entity_id)) ? "pj" : "adv");
+  const sources: AuraSource[] = [];
+  for (const p of allumes) {
+    const ctx = params.loaded?.find((c) => c.entityId === p.entity_id) ?? (await resolveCharacterActionContext(supabase, p.entity_id!, params.campaignId, params.locale));
+    if (ctx) sources.push(...sourcesOf(ctx, p, teamOf(p)));
+  }
+  const recues = aurasCovering({ target: { id: params.cible.id, pos, team: teamOf(params.cible), declared: declareesDe(params.cible) }, sources });
+  const bonus = abriDesModificateurs(recues.flatMap((r) => r.modifiers));
+  return { bonus, source: bonus > 0 ? (recues.find((r) => abriDesModificateurs(r.modifiers) === bonus)?.label ?? null) : null };
 }
