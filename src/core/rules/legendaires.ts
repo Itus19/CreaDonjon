@@ -3,6 +3,7 @@ import type { PeriodicBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { usageDe } from "./creatureRecharge";
 import { coutLegendaireDuNom } from "./actionDeCreature";
 import { readMultiattack } from "./multiattaque";
+import { sortsLancesDuTexte, type IncantationPnj, type SortDePnj } from "./npcSpells";
 
 /**
  * V4-115 (briques F3 et F5) — les créatures légendaires et la régénération.
@@ -98,22 +99,27 @@ export function budgetEntame(used: Usages): boolean {
  * à la fin du tour d'une autre créature, une créature légendaire debout et libre
  * d'agir joue une action légendaire si son budget le permet, la plus forte
  * qu'elle sait jouer contre un ennemi : une attaque d'abord (l'action, ou celle
- * qu'elle cite : « makes one Rend attack »), sinon une capacité à sauvegarde.
- * Une action que le moteur ne sait pas jouer (un sort, un déplacement seul)
- * n'est jamais choisie : elle attend son écran. `jouable` dit ce que
+ * qu'elle cite : « makes one Rend attack »), sinon une capacité à sauvegarde,
+ * sinon un sort de son incantation (« uses Spellcasting to cast Scorching Ray »).
+ * Une action que le moteur ne sait pas jouer (un déplacement seul) n'est jamais
+ * choisie. `jouable` dit ce que
  * l'appelant sait jouer de l'action (le tour de PNJ en solo).
  */
+/** Ce que l'appelant sait jouer d'une action légendaire, dans l'ordre de préférence. */
+export type GenreLegendaire = "attaque" | "sauvegarde" | "sort";
+
 export function choisirActionLegendaire<T extends ActionLegendaire>(
   actions: readonly T[],
   used: Usages,
   budget: number,
-  jouable: (a: T) => "attaque" | "sauvegarde" | null,
-): { action: T; genre: "attaque" | "sauvegarde" } | null {
+  jouable: (a: T) => GenreLegendaire | null,
+): { action: T; genre: GenreLegendaire } | null {
   const possibles = actions.filter((a) => actionLegendairePossible(a, used, budget)).map((a) => ({ action: a, genre: jouable(a) }));
-  const attaque = possibles.find((p) => p.genre === "attaque");
-  if (attaque) return { action: attaque.action, genre: "attaque" };
-  const sauvegarde = possibles.find((p) => p.genre === "sauvegarde");
-  return sauvegarde ? { action: sauvegarde.action, genre: "sauvegarde" } : null;
+  for (const genre of ["attaque", "sauvegarde", "sort"] as const) {
+    const p = possibles.find((x) => x.genre === genre);
+    if (p) return { action: p.action, genre };
+  }
+  return null;
 }
 
 /**
@@ -130,6 +136,18 @@ export function attaquesCitees(texte: string, nomsDesActions: readonly string[])
   if (!fr) return null;
   const nom = nomsDesActions.find((n) => n.toLowerCase() === fr[1]!.trim().toLowerCase());
   return nom ? [nom] : null;
+}
+
+/**
+ * « The dragon uses Spellcasting to cast Scorching Ray » : le sort de son incantation qu'une action légendaire
+ * lance, au niveau qu'elle dit (« Command (level 2 version) ») ou à celui de l'incantation ; `null` sinon.
+ */
+export function sortDeLegendaire(texte: string, incantation: Pick<IncantationPnj, "sorts">): SortDePnj | null {
+  // La caractéristique ne sert pas ici : seule la clé du sort, retrouvée dans l'incantation.
+  const lu = sortsLancesDuTexte(texte, { ability: "cha", spells: [] })?.spells[0];
+  const sort = lu ? incantation.sorts.find((s) => s.key === lu.key) : undefined;
+  if (!lu || !sort) return null;
+  return lu.level !== undefined ? { ...sort, niveauLance: lu.level } : sort;
 }
 
 // ---------------------------------------------------------------------------

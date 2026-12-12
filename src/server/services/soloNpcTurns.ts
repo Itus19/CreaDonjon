@@ -23,7 +23,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { areaTargetsInScene, cleDUsage, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, cleDUsage, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -83,7 +83,7 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
-import { MARQUE_REGENERE_A_ZERO, attaquesCitees, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
+import { MARQUE_REGENERE_A_ZERO, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
 type TypedClient = SupabaseClient<Database>;
@@ -178,6 +178,8 @@ export async function jouerTourDesPnj(
   /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
   const statblocks = new Map<string, StatblockBlockData>();
   const incantations = new Map<string, IncantationPnj>();
+  /** V4-115 : l'incantation d'une créature dont une action légendaire lance un sort (sa mécanique se charge aussi). */
+  const incantationsLegendaires = new Map<string, IncantationPnj>();
   /** V4-104 : la multiattaque, les usages (recharge 5-6, x par jour) et les capacités à sauvegarde qu'ils bornent, par fiche. */
   const multiattaques = new Map<string, Multiattack>();
   const ressources = new Map<string, RuleResource[]>();
@@ -210,6 +212,8 @@ export async function jouerTourDesPnj(
     }
     const incantation = incantationDuPnj(parsed.data.actions);
     if (incantation && incantation.sorts.some((s) => s.usages !== null)) incantations.set(b.entity_id, incantation);
+    // V4-115 (F3) : une action légendaire qui lance un sort de l'incantation (« uses Spellcasting to cast Scorching Ray »).
+    if (incantation && parsed.data.legendary_actions.some((a) => sortDeLegendaire(a.text, incantation))) incantationsLegendaires.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
@@ -217,10 +221,10 @@ export async function jouerTourDesPnj(
 
   // V3.2-161 : la mécanique de leurs sorts, et ce que le personnage en a reconnu (V3.2-147). Rien sans lanceur de sorts.
   const [mecaniques, connuDuPj] =
-    incantations.size > 0
+    incantations.size > 0 || incantationsLegendaires.size > 0
       ? await Promise.all([
-          chargerSortsDesPnj(supabase, { campaignId: params.campaignId, incantations: [...incantations.values()], locale: params.locale ?? "fr" }),
-          listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [...incantations.keys()], userId: params.callerId }),
+          chargerSortsDesPnj(supabase, { campaignId: params.campaignId, incantations: [...incantations.values(), ...incantationsLegendaires.values()], locale: params.locale ?? "fr" }),
+          listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [...new Set([...incantations.keys(), ...incantationsLegendaires.keys()])], userId: params.callerId }),
         ])
       : [new Map<string, MecaniqueSort>(), new Map<string, Set<string>>()];
   // V3.2-222 : le sac des lanceurs (ce qu'ils tiennent, leurs composantes) et le réglage « Composantes coûteuses ».
@@ -891,7 +895,7 @@ export async function jouerTourDesPnj(
           `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
           (jet.touche ? ` Dégâts : ${jet.degats}${types ? ` ${types}` : ""}.${suites}` : "")
       );
-      if (jet.touche) await toucher(cible, jet.degats, jet.etats);
+      if (jet.touche) await toucher(cible, jet.degats, jet.etats, jet.typesPortes);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
@@ -1039,11 +1043,26 @@ export async function jouerTourDesPnj(
     present = present.map((p) => (p.entityId === quiChange.entity_id ? { ...p, zone: zoneApresDeplacementForce(p.zone, metres, sens) } : p));
     return recit(metres);
   };
+  /**
+   * V4-115 (F5) — un coup d'une créature sur une autre qui régénère (le troll) : le type des dégâts portés reste
+   * en marque sur sa ligne (« Feu subi ») jusqu'au début de son tour, qui la lit. Le montant ne change pas : la
+   * marque ne sert qu'à la Régénération. Sans Régénération, rien n'est posé.
+   */
+  const subisDuPassage = new Map<string, Set<string>>();
+  const marquerSubis = (cible: CombatParticipantRow, types: readonly string[]) => {
+    if (cible.id === pj.id || !cible.entity_id || !regenerations.has(cible.entity_id)) return;
+    for (const type of new Set(types.map((x) => x.toLowerCase()))) {
+      effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marqueDeDegats(type) });
+      // Son tour peut venir plus loin dans ce même passage : la marque n'est pas encore sur sa ligne relue.
+      subisDuPassage.set(cible.id, new Set([...(subisDuPassage.get(cible.id) ?? []), type]));
+    }
+  };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
-  const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[]) => {
+  const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[], types: readonly string[] = []) => {
     if (degats > 0) {
       effets.push(await coupPorte(cible.id, degats));
       if (cible.id === pj.id) coupsSurPj.push(degats);
+      marquerSubis(cible, types);
     }
     for (const key of etats) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key });
     if (etats.length > 0) etatsPoses.set(cible.id, [...(etatsPoses.get(cible.id) ?? []), ...etats]);
@@ -1074,6 +1093,52 @@ export async function jouerTourDesPnj(
    * une capacité à sauvegarde). Le budget dépensé, et le verrou d'une action « pas avant son prochain tour »,
    * s'écrivent avec ses autres usages. Rien n'ouvre de fenêtre de réaction ici (`frapper(…, sansFenetre)`).
    */
+  /**
+   * V4-115 (F3) — une action légendaire qui lance un sort de son incantation (« Fiery Rays » : Scorching Ray) : le même
+   * `resoudreSortDePnj` que son tour, sur sa cible ou ceux que la zone prend ; l'usage du sort part s'il est compté. Pas
+   * de fenêtre de réaction ici (comme ses attaques légendaires) : le Contresort du personnage ne s'offre pas hors tour.
+   */
+  const sortLegendaire = async (
+    l: CombatParticipantRow,
+    cible: CombatParticipantRow,
+    autres: Parameters<typeof areaTargetsInScene>[0]["autres"],
+    lu: { incantation: IncantationPnj; sort: SortDePnj; mecanique: MecaniqueSort },
+    nom: string,
+  ): Promise<void> => {
+    const { incantation, sort, mecanique } = lu;
+    const ids = mecanique.zone ? areaTargetsInScene({ zone: mecanique.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }) : [cible.id];
+    const source: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
+    const cibles: CibleDeSort[] = [];
+    for (const id of ids) {
+      const p = lignes.find((x) => x.id === id);
+      if (!p) continue;
+      const carac = mecanique.sauvegarde?.caracteristique;
+      const bonus = carac ? await sauvegardeDe(p, carac) : 0;
+      const profil = profilDe(p);
+      cibles.push({ id: p.id, label: p.label, ac: p.ac, bonusSauvegarde: () => bonus, selonEtats: (c) => issueAvecSituation(sauvegardeSelonEtats(profil, c), situationDeSauvegarde(p, c, source)) });
+    }
+    const connu = connuDuPj.get(l.entity_id!) ?? new Set<string>();
+    const lance = resoudreSortDePnj({
+      lanceur: l.label,
+      cibles,
+      incantation,
+      mecanique,
+      niveauLance: sort.niveauLance,
+      nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
+      modIncantation: abilityModifier(statblocks.get(l.entity_id!)!.abilities[incantation.caracteristique]),
+    });
+    faits.push(`${l.label} joue une action légendaire : ${nom}.`, ...lance.faits);
+    const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
+    if (sort.usages !== null) usagesApres.set(l.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
+    if (mecanique.concentration) concentrationsApres.set(l.id, { label: mecanique.nom });
+    const etatsDuSort = mecanique.impose ? spellSummary(mecanique.effets).conditions : [];
+    for (const id of ids) {
+      const p = lignes.find((x) => x.id === id);
+      if (!p) continue;
+      const montant = lance.degats.get(id) ?? 0;
+      await toucher(p, montant, lance.ratees.includes(id) ? etatsDuSort : [], mecanique.typeDegats ? [mecanique.typeDegats] : []);
+    }
+  };
   const actionsLegendairesApres = async (finissantId: string): Promise<void> => {
     for (const l of lignes) {
       if (l.id === finissantId || !l.entity_id || !auCombat(l)) continue;
@@ -1090,15 +1155,25 @@ export async function jouerTourDesPnj(
       };
       const contact = () => contactEntre(l, cible) ?? true;
       const bougeDe = (a: ActionDeFiche) => a.play?.moves ?? deplacementDuTexte(a.text);
-      const jouable = (a: ActionLegendaire & ActionDeFiche): "attaque" | "sauvegarde" | null => {
+      const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
+      // Un sort de son incantation que l'action lance, si le moteur sait le jouer et qu'il lui en reste l'usage.
+      const sortDe = (a: ActionDeFiche) => {
+        const incantation = incantations.get(l.entity_id!) ?? incantationsLegendaires.get(l.entity_id!);
+        const sort = incantation ? sortDeLegendaire(a.text, incantation) : null;
+        const mecanique = sort ? mecaniques.get(sort.key) : undefined;
+        if (!incantation || !sort || !mecanique) return null;
+        if (sort.usages !== null && (utilises[cleDUsage(sort)] ?? 0) >= sort.usages) return null;
+        const sait = (mecanique.genre === "save" && mecanique.sauvegarde !== null && incantation.dd !== null) || (mecanique.genre === "attack" && incantation.bonusAttaque !== null) || mecanique.genre === "damage";
+        return sait ? { incantation, sort, mecanique } : null;
+      };
+      const jouable = (a: ActionLegendaire & ActionDeFiche): GenreLegendaire | null => {
         const seq = sequenceDe(a);
         if (seq.length > 0) return !seq.every((x) => x.melee && !x.ranged) || contact() || bougeDe(a) ? "attaque" : null;
         const cap = npcSaveActionFromAction(a);
-        if (!cap) return null;
+        if (!cap) return sortDe(a) ? "sort" : null;
         const zone = l.id === pj.id ? "engaged" : surLePlanPnj(l) && at[pj.id] ? zoneFromDistance(distance(at[l.id]!, at[pj.id]!)) : (zones.get(l.entity_id!) ?? "engaged");
         return zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18 ? null : "sauvegarde";
       };
-      const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
       const choix = choisirActionLegendaire(liste, utilises, budgetLegendaire({ nbActions: liste.length }), jouable);
       if (!choix) continue;
       const a = choix.action;
@@ -1129,7 +1204,6 @@ export async function jouerTourDesPnj(
         await frapper(l, cible, seq, ` (action légendaire : ${nom})`, bonus, true);
         continue;
       }
-      const cap = npcSaveActionFromAction(a)!;
       const autres = lignes
         .filter((p) => p.id !== l.id && (pv.get(p.id) ?? 0) > 0)
         .map((p) => ({
@@ -1138,6 +1212,11 @@ export async function jouerTourDesPnj(
           ennemi: p.is_ally !== l.is_ally,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
+      if (choix.genre === "sort") {
+        await sortLegendaire(l, cible, autres, sortDe(a)!, nom);
+        continue;
+      }
+      const cap = npcSaveActionFromAction(a)!;
       const prises = areaTargetsInScene({ zone: cap.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }).flatMap((id) => lignes.filter((x) => x.id === id));
       const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
       const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -1149,7 +1228,7 @@ export async function jouerTourDesPnj(
           `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${ABILITY_LABELS[cap.ability]} (${issue.total} contre DD ${cap.dc})` +
             `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
         );
-        await toucher(p, issue.degats, issue.etats);
+        await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
       }
     }
   };
@@ -1253,7 +1332,8 @@ export async function jouerTourDesPnj(
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
     {
       const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
-      const etatsDebut = etatsDe(pnj);
+      const etatsDebut = [...etatsDe(pnj), ...[...(subisDuPassage.get(pnj.id) ?? [])].map(marqueDeDegats)];
+      subisDuPassage.delete(pnj.id);
       const aZero = (pv.get(pnj.id) ?? 0) <= 0;
       if (regen && (!aZero || etatsDebut.includes(MARQUE_REGENERE_A_ZERO)) && etat(pnj) === "combat") {
         const subis = typesSubis(etatsDebut);
@@ -1760,6 +1840,8 @@ export async function jouerTourDesPnj(
         for (const [id, montant] of lance.degats) {
           effets.push(await coupPorte(id, montant));
           if (id === pj.id) coupsSurPj.push(montant);
+          const touchee = lignes.find((x) => x.id === id);
+          if (touchee && montant > 0 && mecanique.typeDegats) marquerSubis(touchee, [mecanique.typeDegats]);
         }
         // V4-147 (brique C11) : le sort repousse ou attire ceux qu'il emporte (Vague tonnante : 3 m sur un échec), encore debout.
         const pousse = spellSummary(mecanique.effets).push;
@@ -1828,7 +1910,7 @@ export async function jouerTourDesPnj(
             `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
               `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
           );
-          await toucher(p, issue.degats, issue.etats);
+          await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
         }
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
         continue;

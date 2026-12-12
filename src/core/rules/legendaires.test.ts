@@ -19,6 +19,7 @@ import {
   rendreLeBudgetLegendaire,
   resistanceLegendaireDesTraits,
   resistancesRestantes,
+  sortDeLegendaire,
   typesSubis,
   type ActionLegendaire,
 } from "./legendaires";
@@ -92,6 +93,20 @@ describe("F3 — le budget d'actions légendaires", () => {
     expect(choisirActionLegendaire([FIERY_RAYS, DISRUPT_LIFE], {}, 3, jouable)).toEqual({ action: DISRUPT_LIFE, genre: "sauvegarde" });
     // La Liche : Disrupt Life verrouillée après usage, rien d'autre de jouable.
     expect(choisirActionLegendaire([FIERY_RAYS, DISRUPT_LIFE], depenserActionLegendaire({}, DISRUPT_LIFE), 3, jouable)).toBeNull();
+  });
+
+  it("lit le sort de l'incantation qu'une action légendaire lance, à son niveau", () => {
+    const incantation = { sorts: [{ key: "scorching-ray", nom: "Scorching Ray", usages: null, niveauLance: null }, { key: "command", nom: "Command", usages: null, niveauLance: null }] };
+    expect(sortDeLegendaire(FIERY_RAYS.text, incantation)?.key).toBe("scorching-ray");
+    expect(sortDeLegendaire("The dragon uses Spellcasting to cast Command (level 2 version).", incantation)).toMatchObject({ key: "command", niveauLance: 2 });
+    expect(sortDeLegendaire(FIERY_RAYS.text, { sorts: [] })).toBeNull();
+    expect(sortDeLegendaire(DISRUPT_LIFE.text, incantation)).toBeNull();
+  });
+
+  it("un sort de son incantation vient après l'attaque et la sauvegarde", () => {
+    const jouable = (a: ActionLegendaire) => (a.id === "pounce" ? "attaque" : a.id === "fiery-rays" ? "sort" : null);
+    expect(choisirActionLegendaire([FIERY_RAYS, POUNCE], {}, 3, jouable)).toEqual({ action: POUNCE, genre: "attaque" });
+    expect(choisirActionLegendaire([FIERY_RAYS], {}, 3, jouable)).toEqual({ action: FIERY_RAYS, genre: "sort" });
   });
 
   it("lit l'attaque qu'une action légendaire cite parmi les actions de la fiche", () => {
