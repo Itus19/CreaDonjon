@@ -29,6 +29,9 @@ import { BoutonPetit, CarteBrique, ChampListe, ChampTexte } from "@/components/r
  * champs de formule, jamais de JSON. Les choix qui n'ont pas de sens pour le
  * jet visé ne sont pas proposés (`momentsPermis`, `operationsPermises`).
  */
+/** Les treize types de dégâts du SRD, dans l'ordre des libellés (`regles.briques.reaction.degats`). */
+const TYPES_DE_DEGATS = ["slashing", "piercing", "bludgeoning", "acid", "cold", "fire", "force", "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"] as const;
+
 export default function ReactionEditeur({ activation: a, onChange }: { activation: BrouillonActivation; onChange: (a: BrouillonActivation) => void }) {
   const t = useTranslations("regles.briques.reaction");
   const d = a.declencheur;
@@ -94,6 +97,22 @@ export default function ReactionEditeur({ activation: a, onChange }: { activatio
           {d.moment === "natural" && <Checkbox checked={d.auPlus} onChange={() => onChange(avecDeclencheur(a, { auPlus: !d.auPlus }))} label={t("auPlus")} />}
           {d.jet === "check" && <Checkbox checked={d.maitrise} onChange={() => onChange(avecDeclencheur(a, { maitrise: !d.maitrise }))} label={t("avecMaitrise")} />}
           <Checkbox checked={d.automatique} onChange={() => onChange(avecDeclencheur(a, { automatique: !d.automatique }))} label={t("automatique")} />
+          {/* V4-172 (Déviation d'assaut) : des dégâts de certains types seulement. */}
+          {d.jet === "damage" && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-ink-muted">{t("typesDegats")}</span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {TYPES_DE_DEGATS.map((type) => (
+                  <Checkbox
+                    key={type}
+                    checked={d.typesDegats.includes(type)}
+                    onChange={() => onChange(avecDeclencheur(a, { typesDegats: d.typesDegats.includes(type) ? d.typesDegats.filter((x) => x !== type) : [...d.typesDegats, type] }))}
+                    label={t(`degats.${type}`)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           {d.moment === "failed" && <Checkbox checked={a.rembourseSiRate} onChange={() => onChange({ ...a, rembourseSiRate: !a.rembourseSiRate })} label={t("rembourseSiRate")} />}
         </CarteBrique>
       )}

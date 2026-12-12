@@ -411,6 +411,8 @@
         "avecMaitrise": "Seulement un test qui emploie une maîtrise de compétence ou d'outil",
         "plancherDuD20": "Le d20 compte au moins",
         "automatique": "S'applique d'office, sans fenêtre",
+        "typesDegats": "Seulement des dégâts de ces types (aucun coché : tous)",
+        "degats": {"slashing":  "Tranchants", "piercing":  "Perforants", "bludgeoning":  "Contondants", "poison":  "Poison", "fire":  "Feu", "cold":  "Froid", "lightning":  "Foudre", "acid":  "Acide", "necrotic":  "Nécrotiques", "radiant":  "Radiants", "psychic":  "Psychiques", "thunder":  "Tonnerre", "force":  "Force"},
         "rembourseSiRate": "Si le jet rate malgré tout, le coût n'est pas dépensé",
         "operations": "Opérations sur le jet",
         "ajouterOperation": "Ajouter une opération",

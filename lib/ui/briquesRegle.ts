@@ -289,6 +289,10 @@ export interface BrouillonDeclencheur {
   automatique: boolean;
   /** La portée du déclencheur (m), conservée telle quelle : elle ne se saisit pas encore ici. */
   portee: RollTrigger["range"];
+  /** V4-172 (Déviation d'assaut) : un jet de dégâts de l'un de ces types (clés : `slashing`) ; vide, tous. */
+  typesDegats: string[];
+  /** Les autres filtres du déclencheur (V4-125, V4-145), conservés tels quels : ils ne se saisissent pas encore ici. */
+  conserve: Pick<RollTrigger, "edge" | "sees_roller" | "against_conditions">;
 }
 
 /** V3.1-205 : « après un sort lancé » — les écoles (aucune : toutes), et s'il faut un emplacement. */
@@ -654,7 +658,7 @@ export function momentsPermis(jet: JetReaction): MomentReaction[] {
 }
 
 export function nouveauDeclencheur(): BrouillonDeclencheur {
-  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", auPlus: false, maitrise: false, automatique: false, portee: undefined };
+  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", auPlus: false, maitrise: false, automatique: false, portee: undefined, typesDegats: [], conserve: {} };
 }
 
 export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
@@ -704,6 +708,7 @@ export function avecDeclencheur(a: BrouillonActivation, changement: Partial<Brou
     d.auPlus = false;
   } else if (d.naturel.trim() === "") d.naturel = "1";
   if (d.jet !== "check") d.maitrise = false;
+  if (d.jet !== "damage") d.typesDegats = [];
   const permises = operationsPermises(d.jet);
   return { ...a, declencheur: d, operations: a.operations.filter((o) => permises.includes(o.op)) };
 }
@@ -932,6 +937,12 @@ function declencheurVersBrouillon(t: RollTrigger): BrouillonDeclencheur {
     maitrise: t.proficient === true,
     automatique: t.automatic === true,
     portee: t.range,
+    typesDegats: t.damage_types ? [...t.damage_types] : [],
+    conserve: {
+      ...(t.edge ? { edge: t.edge } : {}),
+      ...(t.sees_roller ? { sees_roller: t.sees_roller } : {}),
+      ...(t.against_conditions ? { against_conditions: [...t.against_conditions] } : {}),
+    },
   };
 }
 
@@ -1381,6 +1392,10 @@ function declencheurEcrit(d: BrouillonDeclencheur, contexte: string, ctx: CtxEcr
     ...(d.maitrise && d.jet === "check" ? { proficient: true as const } : {}),
     ...(d.portee ? { range: d.portee } : {}),
     ...(d.automatique ? { automatic: true } : {}),
+    ...(d.jet === "damage" && d.typesDegats.length > 0 ? { damage_types: [...d.typesDegats] } : {}),
+    ...(d.conserve.edge ? { edge: d.conserve.edge } : {}),
+    ...(d.conserve.sees_roller ? { sees_roller: d.conserve.sees_roller } : {}),
+    ...(d.jet === "save" && d.conserve.against_conditions ? { against_conditions: [...d.conserve.against_conditions] } : {}),
   };
 }
 
