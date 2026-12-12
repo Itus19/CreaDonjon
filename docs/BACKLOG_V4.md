@@ -146,6 +146,17 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-143](backlog-v4/05-toutes-les-regles-jouables/143-les-murs-et-le-silence.md) | ☐ | Opus | sans | Les murs, les zones en ligne et le silence (Mur de feu, Silence) | V4-108 |
 | [V4-144](backlog-v4/05-toutes-les-regles-jouables/144-le-sort-de-zone-d-un-pj-a-la-table.md) | ☑ | Opus | sans | Le sort de zone d'un PJ à la table : plusieurs cibles, un jet de dégâts | V4-120 |
 | [V4-147](backlog-v4/05-toutes-les-regles-jouables/147-dire-qu-une-cible-bouge-a-la-table.md) | ☑ | Opus | sans | Dire qu'une cible bouge à la table, et la Vague tonnante des PNJ | V4-113 |
+| [V4-155](backlog-v4/05-toutes-les-regles-jouables/155-poser-vite-les-jetons-a-la-table.md) | ☐ | Sonnet | sans | Poser vite les jetons du combat à la table, sur une grille de 1,50 m | V3 |
+| [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☐ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
+| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☐ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
+| [V4-159](backlog-v4/05-toutes-les-regles-jouables/159-le-de-de-la-table.md) | ☐ | Opus | sans | Le dé de la table : saisir le dé seul, l'app applique les règles | V4-158 |
+| [V4-160](backlog-v4/05-toutes-les-regles-jouables/160-corriger-a-la-main.md) | ☐ | Opus | sans | Corriger à la main en combat : PV, épuisement, inspiration, CA, tour | V4-157 |
+| [V4-161](backlog-v4/05-toutes-les-regles-jouables/161-obstacles-et-abris-sur-le-plan.md) | ☐ | Opus | sans | Obstacles et abris sur le plan du combat | V4-152, V4-155 |
+| [V4-162](backlog-v4/05-toutes-les-regles-jouables/162-les-fenetres-de-reaction-des-deux-cotes.md) | ☐ | Opus | sans | Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ | V4-158, V4-159 |
+| [V4-163](backlog-v4/05-toutes-les-regles-jouables/163-l-ecran-de-combat-des-joueuses.md) | ☐ | Sonnet | sans | L'écran de combat des joueuses : téléphone, tablette, ordinateur | V4-155, V4-157, V4-162 |
+| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☐ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
+| [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☐ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
+| [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
