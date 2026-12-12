@@ -81,6 +81,23 @@ export async function updateCombat(
   return data;
 }
 
+/**
+ * V4-161 (ADR 0167) — les cases d'obstacle peintes par le MJ, lues à part :
+ * seulement par les jets qui mesurent un abri et par le pas. Rendues telles
+ * quelles (`Json`) : le service les valide (`zObstacles`).
+ */
+export async function getCombatObstacles(supabase: TypedClient, combatId: string): Promise<Json> {
+  const { data, error } = await supabase.from("combats").select("obstacles").eq("id", combatId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.obstacles ?? [];
+}
+
+/** V4-161 : le MJ écrit toutes les cases d'un bloc (« Terminé ») ; la RLS de `combats` réserve l'écriture à l'administrateur du monde. */
+export async function setCombatObstacles(supabase: TypedClient, combatId: string, obstacles: Json): Promise<void> {
+  const { error } = await supabase.from("combats").update({ obstacles }).eq("id", combatId);
+  if (error) throw new Error(error.message);
+}
+
 export interface CombatParticipantRow {
   id: string;
   combat_id: string;

@@ -242,6 +242,11 @@ export const targetedRollSchema = z.object({
   secret: z.boolean().default(false),
   /** V4-159 : le dé de la table, saisi seul (jamais le total) ; le serveur ajoute bonus et dés en plus. */
   tableDice: zDesDeLaTable.optional(),
+  /**
+   * V4-161 (MJ seulement) : l'abri de la cible. Absent ou `auto` : celui lu sur le plan (et les auras) ;
+   * sinon le MJ l'impose (l'ignorer : `none` ; en ajouter un à la main), et le journal le note.
+   */
+  cover: z.enum(["auto", "none", "half", "three_quarters"]).optional(),
 }).superRefine(desDeLaTableSelonLeJet);
 export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 
