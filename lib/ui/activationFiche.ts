@@ -33,14 +33,20 @@ const CARACTERISTIQUES = ["str", "dex", "con", "int", "wis", "cha"] as const;
  * pose : `level`, `ability.<car>` (le modificateur), `proficiency`, et
  * `spell_save_dc` quand le personnage lance des sorts.
  */
+/** La clé, dans les nombres de la fiche, des mètres ajoutés à la portée d'un sort mineur (cible `spell_range.cantrip`). */
+export const PORTEE_SORT_MINEUR = "spell_range.cantrip";
+
 export function nombresDeLaFiche(p: {
   niveau: number;
   bonusMaitrise: number;
   modificateurs: Readonly<Record<(typeof CARACTERISTIQUES)[number], number>>;
   ddDeSort: number | null;
+  /** V4-167 (Fureur élémentaire améliorée) : les mètres ajoutés à la portée d'un sort mineur (`cantripRangeBonusM`). */
+  porteeSortMineur?: number;
 }): Record<string, number> {
   const nombres: Record<string, number> = { level: p.niveau, proficiency: p.bonusMaitrise };
   if (p.ddDeSort !== null) nombres.spell_save_dc = p.ddDeSort;
+  if (p.porteeSortMineur) nombres[PORTEE_SORT_MINEUR] = p.porteeSortMineur;
   for (const car of CARACTERISTIQUES) nombres[`ability.${car}`] = p.modificateurs[car];
   return nombres;
 }

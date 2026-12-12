@@ -58,6 +58,8 @@ export type ModifierTargetCategory =
   | "condition_immunity"
   /** V4-134 : le DD des sauvegardes de sort (Sorcellerie innée : +1). */
   | "spell_dc"
+  /** V4-167 (Fureur élémentaire améliorée) : des mètres de portée en plus pour les sorts mineurs (`porteeDuSortMineur`). */
+  | "spell_range"
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
   | "world";
 
@@ -122,6 +124,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
   { target: "spell_dc", category: "spell_dc" },
+  { target: "spell_range.cantrip", category: "spell_range" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },
   { target: "light_extra.ability_damage", category: "light_extra", kind: "weapon" },
   { target: "death_save", category: "death_save" },
@@ -171,6 +174,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   skill_str: ["set"],
   condition_immunity: ["set"],
   spell_dc: ["add"],
+  spell_range: ["add"],
   world: ["set", "max"],
 };
 

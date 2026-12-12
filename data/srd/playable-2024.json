@@ -7954,7 +7954,7 @@
     }
   },
   "druid-archdruid": {
-    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité au récit.",
+    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité : le corps ne prend qu'un an par décennie quand les années passent (annees.ts, ageDuCorps).",
     "resources": {
       "resources": [
         {
@@ -8194,19 +8194,10 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Votre corps ne vieillit que d’un an par décennie.",
-          "missing": "Le vieillissement reste au récit.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "land-lands-aid": {
-    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
+    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m, sur les créatures choisies dedans : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
     "activation": {
       "activations": [
         {
@@ -8236,7 +8227,8 @@
             "area": {
               "shape": "sphere",
               "size": 3,
-              "origin": "point"
+              "origin": "point",
+              "chosen": true
             }
           },
           "effects": [
@@ -8565,15 +8557,6 @@
           "passage": "Une créature de votre choix dans cette zone récupère 2d6 points de vie."
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque créature que vous choisissez dans la Sphère",
-          "missing": "Toute créature dans la Sphère fait la sauvegarde ; épargner un allié se règle en le retirant des cibles.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "land-natural-recovery": {
@@ -8592,18 +8575,6 @@
           },
           "recharge": "long_rest",
           "passage": "quand vous terminez un Repos court, vous pouvez désigner des emplacements de sort dépensés que vous souhaitez récupérer"
-        }
-      ]
-    }
-  },
-  "druid-improved-elemental-fury": {
-    "_regle": "Fureur élémentaire améliorée (Druide 15, V4-167) : Attaques primitives à 2d8, jouées par la formule de l'activation de `druid-elemental-fury` (le dé double à partir du niveau 15) ; la portée des sorts mineurs reste au récit.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "cette portée augmente de 90 m",
-          "missing": "La portée des sorts mineurs n'est pas allongée par le moteur : le MJ ou le récit la compte.",
-          "brick": "other"
         }
       ]
     }

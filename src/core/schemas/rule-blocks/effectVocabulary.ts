@@ -39,6 +39,12 @@ export const zEffectArea = z.object({
   /** V4-55 : la hauteur d'un cylindre, en mètres, quand la fiche la donne. */
   height: z.number().positive().max(300).optional(),
   origin: z.enum(["self", "point"]),
+  /**
+   * V4-167 (Aval de la terre) : « chaque créature que vous choisissez dans la
+   * zone » : qui agit garde les créatures qu'il veut parmi celles du dedans,
+   * joueuse comme MJ. Absent : toute créature dans la zone est visée.
+   */
+  chosen: z.literal(true).optional(),
 });
 export type EffectArea = z.infer<typeof zEffectArea>;
 

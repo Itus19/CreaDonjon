@@ -41,12 +41,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Cercle de la Terre** : Aval de la terre (Sphère, JS Con, nécrotique, puis le soin ouvert par un jeton), Ressourcement (emplacements au repos court comme la Restauration magique ; un lancer gratuit partagé par tous les sorts du cercle, `free_cast.pool` et `from_level`), Protégé de dame Nature (Empoisonné, Résistance selon le terrain : `{choice:<clé>|arid=fire,…}`).
 - **À la table** (esquisses 1A et 2A, retenues par l'auteur le 12 décembre) : la rangée des formes connues sur la carte de Forme sauvage (`RangeeFormesSauvages.tsx`, route `actions/wild-shape`, ajout vérifié par `changerFormesConnues`, échange d'une forme après un repos long) ; sous forme, un bandeau « Sous forme de loup » avec « Redevenir soi-même » et les attaques de la bête à la place des armes (`ActionsParticipant.tsx`).
 - Au passage : en solo, la fenêtre des dégâts connaît les propriétés de l'arme (`when.wielding` filtre comme à la table).
+- **Complété avant la fusion du relevé** (l'auteur a choisi « Compléter d'abord », 12 décembre) :
+  - Aval de la terre vise les créatures **choisies** dans la Sphère : `targets.area.chosen` ; l'outil de zone laisse la joueuse décocher, comme le MJ, et le serveur garde ses cibles parmi celles du dedans.
+  - Fureur élémentaire améliorée : cible de modificateur `spell_range.cantrip` (+90 m), lue par `porteeDuSortMineur` au lancer d'un sort mineur d'au moins 3 m (vérification de portée et outil de zone). En solo, la portée ne se mesure pas : rien à changer.
+  - Archidruide : le corps ne vieillit que d'un an par décennie quand les années passent (`ageDuCorps`, `tirerLesMorts` et `tirerLesNaissances`) ; l'âge au calendrier suit toujours la date de naissance.
 
 ## Limites
 
 - À la table, « Redevenir soi-même » ne compte pas l'action Bonus sur le compte du tour (le MJ la compte, comme la fin de la Rage).
 - **Sanctuaire de dame Nature** (14) : non joué ; l'abri partiel attend V4-152.
-- Fureur élémentaire améliorée, portée des sorts mineurs +90 m : au récit.
-- Aval de la terre : toute créature de la Sphère fait la sauvegarde (retirer un allié des cibles pour l'épargner).
 - Mage de dame Nature et Regain sauvage rendent un emplacement **dépensé** du niveau visé ; ils n'en créent pas au-delà du maximum.
 - Ressourcement à la table : les emplacements se rendent au repos court du solo (drapeau `arcaneRecovery`, comme la Restauration magique).

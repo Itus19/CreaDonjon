@@ -331,3 +331,18 @@ export function regainDemande(texte: string): "slot_to_use" | "use_to_slot" | nu
   if (/(forme sauvage|utilisation)s? (en|contre|pour) (un )?emplacement|convertis.*forme sauvage|gagne.*emplacement/.test(t)) return "use_to_slot";
   return "slot_to_use";
 }
+
+/**
+ * V4-167 (Fureur élémentaire améliorée, Druide 15) — « la portée de vos sorts
+ * mineurs qui ont une portée d'au moins 3 m augmente de 90 m ». `bonus` : la
+ * somme des modificateurs `spell_range.cantrip` de la fiche. Une portée de
+ * contact ou personnelle ne change pas.
+ */
+export function porteeDuSortMineur(base: number, bonus: number): number {
+  return base >= 3 ? base + bonus : base;
+}
+
+/** V4-167 (Archidruide, Druide 20) : un druide de niveau 20, dont le corps ne vieillit que d'un an par décennie. */
+export function archidruide(classes: readonly { class: { kind: string; key?: string }; level: number }[]): boolean {
+  return classes.some((c) => c.class.kind === "rule" && c.class.key === "druid" && c.level >= 20);
+}

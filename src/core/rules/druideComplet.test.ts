@@ -9,6 +9,8 @@ import { initiativeUtile } from "./reactionsAuxEvenements";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
 import { instantiateDurableEffect, expireEffects } from "./durableEffects";
 import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
+import { archidruide, porteeDuSortMineur } from "./druide";
+import { ageDuCorps, tirerLesMorts } from "./annees";
 import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import type { Rng } from "../dice/rng";
 
@@ -151,5 +153,42 @@ describe("Cercle de la Terre", () => {
     expect(lancer(0)).toEqual({ gratuit: true, ressource: "free-cast:natural-recovery" });
     expect(lancer(1).gratuit).toBe(false);
     expect(ressources("land-natural-recovery")[0]).toMatchObject({ key: "natural-recovery-slots", recharge: "long_rest" });
+  });
+});
+
+describe("Les trois aptitudes partielles comblées (Compléter d'abord, 12 décembre)", () => {
+  it("Aval de la terre : seules les créatures choisies dans la Sphère sont visées (la zone le dit)", () => {
+    const [aide] = bloc("land-lands-aid").activations;
+    expect(aide!.targets).toMatchObject({ kind: "area", area: { shape: "sphere", chosen: true } });
+    expect((PLAYABLE["land-lands-aid"] as { coverage?: unknown }).coverage).toBeUndefined();
+  });
+
+  it("Fureur élémentaire améliorée : +90 m aux sorts mineurs d'une portée de 3 m ou plus", () => {
+    const mods = (validateBlockData("modifiers", { modifiers: MODIFIERS["druid-improved-elemental-fury"]!.modifiers }) as { modifiers: { target: string; op: string; value: number }[] }).modifiers;
+    expect(mods).toEqual([{ target: "spell_range.cantrip", op: "add", value: 90 }]);
+    expect(porteeDuSortMineur(18, 90)).toBe(108);
+    expect(porteeDuSortMineur(36, 90)).toBe(126);
+    expect(porteeDuSortMineur(3, 90)).toBe(93);
+    // Contact (1,50 m) ou personnelle : rien ne change.
+    expect(porteeDuSortMineur(1.5, 90)).toBe(1.5);
+    expect(porteeDuSortMineur(18, 0)).toBe(18);
+    expect(PLAYABLE["druid-improved-elemental-fury"]).toBeUndefined();
+  });
+
+  it("Archidruide : le corps ne vieillit que d'un an par décennie, au niveau 20 de druide", () => {
+    expect(archidruide([{ class: { kind: "rule", key: "druid" }, level: 20 }])).toBe(true);
+    expect(archidruide([{ class: { kind: "rule", key: "druid" }, level: 19 }, { class: { kind: "rule", key: "fighter" }, level: 1 }])).toBe(false);
+    expect(archidruide([])).toBe(false);
+    expect(ageDuCorps(60, 120)).toBe(70);
+    expect(ageDuCorps(60, 120, true)).toBe(61);
+    expect((PLAYABLE["druid-archdruid"] as { coverage?: unknown }).coverage).toBeUndefined();
+  });
+
+  it("Archidruide : vingt ans d'absence ne vieillissent le corps que de deux ans", () => {
+    // De 80 à 100 ans, le risque passe de 11 % à 40 % par an ; un corps qui ne prend que deux ans reste à 11 %.
+    const personnes = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, age: 80, espece: "human" }));
+    const morts = tirerLesMorts({ personnes, mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
+    const mortsLentes = tirerLesMorts({ personnes: personnes.map((x) => ({ ...x, vieillitLentement: true })), mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
+    expect(mortsLentes).toBeLessThan(morts);
   });
 });
