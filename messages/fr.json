@@ -4763,5 +4763,31 @@
       "sort": "{cible} déclenche : {nom} libère son sort"
     },
     "pasEncore": "Pas encore"
+  },
+  "ficheCourte": {
+    "info": "Lire la règle : {nom}",
+    "glyphe": "i",
+    "chargement": "Lecture de la règle...",
+    "introuvable": "Fiche de règle introuvable ou plus visible.",
+    "sansTexte": "Cette fiche n'a pas de texte à lire.",
+    "lancer": "Lancer",
+    "ficheDuWiki": "Fiche du wiki",
+    "fenetreFlottante": "Ouvrir en fenêtre flottante",
+    "fermer": "Fermer",
+    "titreMontee": "Montée en niveau",
+    "montee": {
+      "slot_level": "Emplacement de niveau {n}",
+      "character_level": "Niveau {n}",
+      "uses": "{n} utilisation(s)",
+      "custom": "Palier {n}"
+    },
+    "pastille": {
+      "cout": "Coût",
+      "portee": "Portée",
+      "duree": "Durée",
+      "composantes": "Composantes",
+      "concentration": "Concentration",
+      "rituel": "Rituel"
+    }
   }
 }

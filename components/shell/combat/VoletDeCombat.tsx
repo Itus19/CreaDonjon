@@ -11,6 +11,7 @@ import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SeTenirPret from "./SeTenirPret";
+import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
 /**
  * V4-157 — Le volet de combat commun : la fiche façon solo, pour l'écran de
@@ -230,12 +231,42 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
 }
 
 /**
+ * V4-164 : une ligne d'action de base avec son petit « i » et son appui long.
+ * Les actions de base n'ont pas de fiche de règle propre dans le ruleset : la
+ * fiche courte montre la phrase de `messages/`. « Lancer » n'y est que pour
+ * celles que la ligne sait jouer d'un geste (Esquiver, Foncer, Se désengager,
+ * Se cacher) ; Aider et Se tenir prêt demandent un choix, qui reste sur la ligne.
+ */
+function LigneActionDeBase({
+  regle,
+  onLancer,
+  lancerDesactive,
+  children,
+}: {
+  regle: ReglePourFiche;
+  onLancer: (() => void) | undefined;
+  lancerDesactive: boolean;
+  children: ReactNode;
+}) {
+  const [ouverte, setOuverte] = useState(false);
+  const appui = useAppuiLong(true, () => setOuverte(true));
+  return (
+    <li className="relative flex select-none items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
+      {children}
+      <BoutonInfo nom={regle.nom} onOuvrir={() => setOuverte(true)} />
+      {ouverte && <FicheCourte regle={regle} {...(onLancer ? { onLancer } : {})} lancerDesactive={lancerDesactive} onFermer={() => setOuverte(false)} />}
+    </li>
+  );
+}
+
+/**
  * Les actions de base, l'une sous l'autre, chacune avec sa phrase. Celles que
  * le code sait jouer (Esquiver, Foncer, Se désengager, Aider, Se cacher, Se
  * tenir prêt) ont leur bouton, par les routes du combat ; les autres
  * n'affichent que leur phrase (aucune route ne les joue encore).
  */
-function ActionsDeBase({ campaignId, tour, allies = [], apresGeste }: VoletDeCombatProps) {
+function ActionsDeBase(props: VoletDeCombatProps) {
+  const { campaignId, tour, allies = [], apresGeste } = props;
   const t = useTranslations("voletCombat");
   const [occupe, setOccupe] = useState(false);
   const [retour, setRetour] = useState<{ texte: string; erreur: boolean } | null>(null);
@@ -279,7 +310,12 @@ function ActionsDeBase({ campaignId, tour, allies = [], apresGeste }: VoletDeCom
       <h3 className="text-xs font-bold uppercase tracking-wide text-accent">{t("actionsDeBase")}</h3>
       <ul className="flex flex-col gap-2">
         {actionsDeBaseDuVolet({ enCombat: tour !== null }).map(({ cle, branche }) => (
-          <li key={cle} className="flex items-start gap-2 border-b border-edge/40 pb-2 last:border-b-0">
+          <LigneActionDeBase
+            key={cle}
+            regle={{ worldSlug: props.worldSlug, nom: t(`base.${cle}.nom`), texte: t(`base.${cle}.texte`) }}
+            onLancer={tour && branche === "commune" ? () => void jouer(cle as ActionCommune) : tour && branche === "cacher" ? () => void cacher() : undefined}
+            lancerDesactive={occupe}
+          >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <b className="text-sm text-ink">{t(`base.${cle}.nom`)}</b>
               <span className="text-xs leading-relaxed text-ink-muted">{t(`base.${cle}.texte`)}</span>
@@ -305,7 +341,7 @@ function ActionsDeBase({ campaignId, tour, allies = [], apresGeste }: VoletDeCom
             {tour && branche === "pret" && (
               <SeTenirPret campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} nom={t("base.ready.nom")} taille="sm" classeBouton={BOUTON_ACTION} {...(apresGeste ? { onPrepare: apresGeste } : {})} />
             )}
-          </li>
+          </LigneActionDeBase>
         ))}
       </ul>
       {retour && (
