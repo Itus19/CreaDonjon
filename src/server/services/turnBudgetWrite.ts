@@ -362,6 +362,20 @@ export async function daterPourLeTour(supabase: TypedClient, params: { campaignI
 }
 
 /**
+ * V4-172 (Déluge de coups) — réécrire les usages « une fois » du tour du
+ * personnage avec ce qu'ils valent déjà (le compte des frappes du Déluge), sans
+ * rien dépenser. Hors combat : rien. Coût : le combat, ses lignes, une écriture.
+ */
+export async function reecrireLesUsagesDuTour(
+  supabase: TypedClient,
+  params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean },
+  onceTransform: (once: TurnUsage["once"], stamp: string) => TurnUsage["once"],
+): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: initial, over: false }), undefined, onceTransform);
+  return r !== null;
+}
+
+/**
  * V4-125 (Frappe malicieuse, Repli) — s'éloigner ne provoque plus d'attaque
  * d'opportunité ce tour-ci (`disengaged`, comme Se désengager), sans dépenser
  * d'action. Hors combat : rien. Coût : le combat, ses lignes, une écriture.

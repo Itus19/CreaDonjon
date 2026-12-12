@@ -427,6 +427,8 @@ export interface WeaponData {
   isRanged: boolean;
   /** Cle `index` de la botte d'arme (SRD 2024 uniquement — `WEAPON_MASTERY_LABELS_FR`), `null` sous 2014 ou une arme sans botte renseignee. */
   masteryKey: string | null;
+  /** V4-172 : arme courante ou de guerre (les armes de Moine en dépendent) ; absent : inconnu (une attaque de bête, une ancienne donnée). */
+  category?: "simple" | "martial";
 }
 
 /**
@@ -472,6 +474,9 @@ export function parseWeaponData(fields: ParsedFields): WeaponData | null {
       ));
 
   const masteryRaw = fields.mastery as { index?: string } | undefined;
+  // V4-172 : courante ou de guerre, d'après les catégories du SRD (`simple-weapons`, `martial-weapons`).
+  const categories = Array.isArray(fields.equipment_categories) ? (fields.equipment_categories as { index?: string }[]).map((c) => c.index) : [];
+  const category = categories.includes("simple-weapons") ? "simple" : categories.includes("martial-weapons") ? "martial" : undefined;
 
   return {
     damageDice: damage.damage_dice,
@@ -480,6 +485,7 @@ export function parseWeaponData(fields: ParsedFields): WeaponData | null {
     properties,
     isRanged,
     masteryKey: typeof masteryRaw?.index === "string" ? masteryRaw.index : null,
+    ...(category ? { category } : {}),
   };
 }
 
@@ -544,6 +550,7 @@ export function weaponDataFromBlock(data: WeaponBlockData): WeaponData {
     properties: data.properties.map((p) => stripReferencePrefix(p.key)),
     isRanged: data.is_ranged,
     masteryKey: data.mastery ? stripReferencePrefix(data.mastery.key) : null,
+    ...(data.category === "simple" || data.category === "martial" ? { category: data.category } : {}),
   };
 }
 

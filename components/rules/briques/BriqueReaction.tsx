@@ -182,6 +182,8 @@ function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOpera
           <ChampTexte libelle={t("typeDeDegats")} valeur={o.typeDegats} onChange={(typeDegats) => onChange({ ...o, typeDegats })} mecanique />
         </div>
       );
+    case "reduce_damage":
+      return <ChampFormule libelle={t("degatsRetires")} valeur={o.formule} onChange={(formule) => onChange({ ...o, formule })} />;
     case "attacker_save":
       return (
         <div className="grid gap-3 sm:grid-cols-2">

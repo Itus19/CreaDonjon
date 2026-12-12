@@ -1,4 +1,5 @@
 import "server-only";
+import { DEVIATION, PARADE_ENERGETIQUE } from "@/src/core/rules/moine";
 import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -255,6 +256,23 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   const { roll } = applyRollOperations(state.roll, used.map((c) => ({ actorId: c.actorId, operations: c.operations, numbers: c.numbers })), serverRng);
   const preset = { natural: roll.natural, total: roll.total };
+
+  // V4-172 (Déviation d'assaut) : les dégâts ramenés à 0, un point de Credo renvoie l'impact sur l'assaillant (JS de Dextérité, même type).
+  const devie = roll.kind === "damage" && roll.total <= 0 && roll.roller.startsWith("participant:") ? used.find((c) => c.ruleKey === DEVIATION || c.ruleKey === PARADE_ENERGETIQUE) : undefined;
+  if (devie) {
+    await activateFeature(supabase, {
+      entityId: devie.actorId,
+      campaignId: params.campaignId,
+      ruleKey: DEVIATION,
+      activationId: "deflect-redirect",
+      variantId: roll.damageType ? roll.damageType.toLowerCase() : null,
+      targetParticipantIds: [roll.roller.slice("participant:".length)],
+      callerId: params.callerId,
+      callerIsGm: authorIsGm,
+      locale: params.locale,
+      skipBudget: true,
+    });
+  }
 
   // Sens tactique : « si le test rate malgré tout, cette utilisation n'est pas dépensée ».
   if (stillFailed(roll)) {

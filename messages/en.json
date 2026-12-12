@@ -427,7 +427,8 @@
           "redirect": "Interpose (the attack targets the reactor)",
           "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
           "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
-          "force_hit": "The missed attack hits"
+          "force_hit": "The missed attack hits",
+          "reduce_damage": "Reduce damage"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
@@ -443,6 +444,7 @@
         "bonusDeCa": "AC bonus",
         "facteur": "Factor (0.5: half the damage)",
         "degatsEnPlus": "Extra damage",
+        "degatsRetires": "Damage removed",
         "typeDeDegats": "Damage type (optional)",
         "limite": "Limit",
         "limites": { "aucune": "None", "turn": "Once per turn", "round": "Once per round" }

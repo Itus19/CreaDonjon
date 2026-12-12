@@ -1,4 +1,5 @@
 import "server-only";
+import type { WorldCapabilities } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
@@ -88,9 +89,11 @@ export async function repasDuTour(
     campaignId: string;
     callerId: string;
     jetCon: () => number;
+    /** V4-172 (Autosubsistance) : les capacités de monde du personnage (`sustenance.none`). */
+    capacites?: WorldCapabilities;
   }
 ): Promise<{ etat: SurvieEtat; epuisement: number; faits: string[]; repas: Apport }> {
-  const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon);
+  const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon, params.capacites);
   let etat = rattrapage.etat;
   const faits = [...rattrapage.faits];
   const repas: Apport = repasEcrit(params.texte, params.achat) ?? { eauL: 0, nourritureKg: 0 };

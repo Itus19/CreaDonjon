@@ -46,8 +46,11 @@ export async function debutDuTourDuPersonnage(
     /** La table : l'appelant est le MJ (journal à deux versions). Le solo : non. */
     gmJournal?: boolean;
     ctx?: CharacterActionContext;
+    /** V4-172 (Autosubsistance) : la fin de son tour plutôt que le début ; absent, le début. */
+    moment?: "turn_start" | "turn_end";
   }
 ): Promise<string[]> {
+  const moment = params.moment ?? "turn_start";
   try {
     const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
     if (!ctx) return [];
@@ -57,7 +60,7 @@ export async function debutDuTourDuPersonnage(
       subject: params.entityId,
       sheet: ctx.sheet,
       runtime,
-      event: { event: "turn_start", subject: params.entityId },
+      event: { event: moment, subject: params.entityId },
     });
     if (out.effects.length === 0) return [];
 
@@ -86,7 +89,7 @@ export async function debutDuTourDuPersonnage(
         scene: null,
         spend: null,
         effects: reste,
-        note: `Début du tour — ${ctx.entityName}`,
+        note: `${moment === "turn_end" ? "Fin" : "Début"} du tour — ${ctx.entityName}`,
         fromEventId: null,
         combatId: params.combatId,
         ...(params.gmJournal ? { gmJournal: true } : {}),
@@ -110,6 +113,11 @@ export async function debutDuTourDuPersonnage(
 export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params: { combatId: string; actorUserId: string }) {
   const avant = await getCombatById(supabase, params.combatId);
   const lignesAvant = avant ? await listCombatParticipants(supabase, avant.id) : [];
+  // V4-172 (Autosubsistance) : la fin du tour d'un personnage qui sort, s'il porte un état (seul cas où un déclencheur de fin de tour sert aujourd'hui).
+  const sortantAvant = avant && avant.status === "running" ? orderParticipants(lignesAvant)[avant.turn_index] : undefined;
+  if (avant && sortantAvant?.entity_id && Array.isArray(sortantAvant.conditions) && sortantAvant.conditions.length > 0) {
+    await debutDuTourDuPersonnage(supabase, { entityId: sortantAvant.entity_id, campaignId: avant.campaign_id, callerId: params.actorUserId, combatId: avant.id, locale: "fr", gmJournal: true, moment: "turn_end" });
+  }
   const combat = await advanceCombatTurn(supabase, params);
   const [lus, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
   let participants = lus;

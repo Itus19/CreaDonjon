@@ -1302,5 +1302,210 @@
         "value": 1
       }
     ]
+  },
+  "monk-martial-arts": {
+    "_regle": "Arts martiaux (Moine 1, V4-172) : sans armure ni bouclier, et seulement des armes de Moine en main (armes courantes de corps à corps, armes de guerre de corps à corps Légères), le dé d'Arts martiaux (colonne de la table) remplace les dégâts de la frappe à mains nues et des armes de Moine s'il fait mieux, la Dextérité vaut la Force pour l'attaque, les dégâts et le DD de la Lutte (`moine.ts`, `armeDuPersonnage`) ; une frappe à mains nues en action Bonus (solo : la phrase ; table : la pastille).",
+    "modifiers": [
+      {
+        "target": "martial_arts.die",
+        "op": "set",
+        "value": {
+          "op": "ref",
+          "name": "column.class_specific_martial_arts_die"
+        },
+        "when": {
+          "armor": [
+            "none"
+          ],
+          "shield": false
+        }
+      }
+    ]
+  },
+  "monk-unarmored-movement": {
+    "_regle": "Déplacement sans armure (Moine 2, V4-172) : Vitesse + la colonne de la table (en pieds), sans armure ni bouclier.",
+    "modifiers": [
+      {
+        "target": "speed",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "column.class_specific_unarmored_movement_bonus"
+        },
+        "when": {
+          "armor": [
+            "none"
+          ],
+          "shield": false
+        }
+      }
+    ]
+  },
+  "monk-empowered-strikes": {
+    "_regle": "Frappes renforcées (Moine 6, V4-172) : la frappe à mains nues inflige des dégâts de force (au choix dans la règle ; le moteur prend la force, que presque rien ne résiste).",
+    "modifiers": [
+      {
+        "target": "empowered_strikes",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "monk-evasion": {
+    "_regle": "Esquive totale (Moine 7, V4-172) : comme le roublard (`brancheAvecDerobade`), sauf Neutralisé.",
+    "modifiers": [
+      {
+        "target": "evasion",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "monk-acrobatic-movement": {
+    "_regle": "Mouvement acrobatique (Moine 9, V4-172) : sans armure ni bouclier, le long des surfaces verticales (une Vitesse d'escalade égale à la Vitesse) et à travers les liquides (marcher sur l'eau) sans tomber.",
+    "modifiers": [
+      {
+        "target": "speed.climb",
+        "op": "set",
+        "value": {
+          "op": "ref",
+          "name": "speed"
+        },
+        "when": {
+          "armor": [
+            "none"
+          ],
+          "shield": false
+        }
+      },
+      {
+        "target": "walk.water",
+        "op": "set",
+        "value": 1,
+        "when": {
+          "armor": [
+            "none"
+          ],
+          "shield": false
+        }
+      }
+    ]
+  },
+  "monk-disciplined-survivor": {
+    "_regle": "Survivant discipliné (Moine 14, V4-172) : maîtrise de toutes les sauvegardes ; la relance d'une sauvegarde ratée pour 1 point de Credo vit dans playable-2024.json.",
+    "modifiers": [
+      {
+        "target": "save.str",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.dex",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.con",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.int",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.wis",
+        "op": "proficiency"
+      },
+      {
+        "target": "save.cha",
+        "op": "proficiency"
+      }
+    ]
+  },
+  "monk-body-and-mind": {
+    "_regle": "Esprit et corps (Moine 20, V4-172) : Dextérité et Sagesse +4, jusqu'à 25 au plus.",
+    "modifiers": [
+      {
+        "target": "ability.dex",
+        "op": "add",
+        "value": 4,
+        "cap": 25
+      },
+      {
+        "target": "ability.wis",
+        "op": "add",
+        "value": 4,
+        "cap": 25
+      }
+    ]
+  },
+  "monk-slow-fall": {
+    "_regle": "Chute ralentie (Moine 4, V4-172) : par une Réaction, les dégâts d'une chute diminuent de 5 × le niveau de Moine (capacité de monde `fall.reduce`, lue par `consequencesDuMilieu`).",
+    "modifiers": [
+      {
+        "target": "fall.reduce",
+        "op": "set",
+        "value": {
+          "op": "mul",
+          "args": [
+            {
+              "op": "num",
+              "value": 5
+            },
+            {
+              "op": "ref",
+              "name": "class.level"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "monk-self-restoration": {
+    "_regle": "Autosubsistance (Moine 10, V4-172) : se passer de nourriture et d'eau ne donne pas d'Épuisement (capacité de monde `sustenance.none`, lue par `finirLesJournees`) ; retirer Charmé, Effrayé ou Empoisonné à la fin de chaque tour vit dans triggers-2024.json.",
+    "modifiers": [
+      {
+        "target": "sustenance.none",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "monk-heightened-focus": {
+    "_regle": "Credo accru (Moine 10, V4-172) : trois frappes au Déluge de coups (`frappesDuDeluge`) ; Patience défensive avec un point donne des PV temporaires égaux à deux dés d'Arts martiaux (retouche) ; Porté par le vent avec un point emporte une créature consentante de taille G ou moins, sans attaque d'opportunité (retouche : l'effet « Emporte quelqu'un », que le solo lit pour les compagnons ; à la table, son jeton se déplace avec celui du moine).",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "monk-monks-focus",
+        "field": "activation.patient-defense-focus.effects",
+        "value": {
+          "append": [
+            {
+              "action": "temp_hp",
+              "who": "self",
+              "amount": {
+                "op": "dice",
+                "count": 2,
+                "faces": {
+                  "op": "ref",
+                  "name": "martial_arts_die"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "rule": "monk-monks-focus",
+        "field": "activation.step-of-the-wind-focus.effects",
+        "value": {
+          "append": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wind-carry"
+            }
+          ]
+        }
+      }
+    ]
   }
 }

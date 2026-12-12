@@ -8933,5 +8933,2186 @@
         }
       ]
     }
+  },
+  "monk-monks-focus": {
+    "_regle": "Credo du Moine (Moine 2, V4-172) : points de Credo selon la colonne, tous rendus au repos court ou long ; DD 8 + Sagesse + maîtrise. Déluge de coups (1 point, action Bonus : deux frappes à mains nues, trois avec Credo accru, comptées dans le tour par `moine.ts`) ; Patience défensive (Désengagement en action Bonus, ou 1 point : Désengagement et Esquive) ; Porté par le vent (Pointe en action Bonus, ou 1 point : Désengagement et Pointe, saut doublé).",
+    "resources": {
+      "resources": [
+        {
+          "key": "focus",
+          "label": {
+            "fr": "Points de Credo",
+            "en": "Focus Points"
+          },
+          "max": {
+            "op": "ref",
+            "name": "column.class_specific_focus_points"
+          },
+          "recharge": "short_rest",
+          "passage": "Lorsque vous dépensez un point de Credo, il n’est plus disponible jusqu’à ce que vous terminiez un Repos court ou long, à l’issue duquel vous récupérez tous vos points dépensés."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "flurry-of-blows",
+          "label": {
+            "fr": "Déluge de coups",
+            "en": "Flurry of Blows"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "passages": {
+            "cost": "Vous pouvez dépenser 1 point de Credo pour effectuer deux attaques à mains nues par une action Bonus."
+          }
+        },
+        {
+          "id": "patient-defense",
+          "label": {
+            "fr": "Patience défensive",
+            "en": "Patient Defense"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "disengaged"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Vous pouvez entreprendre l’action Désengagement par une action Bonus."
+          }
+        },
+        {
+          "id": "patient-defense-focus",
+          "label": {
+            "fr": "Patience défensive (1 point de Credo)",
+            "en": "Patient Defense (1 Focus Point)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "disengaged"
+            },
+            {
+              "action": "apply_condition",
+              "who": "self",
+              "key": "dodging"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "par une action Bonus et la dépense de 1 point de Credo, d’entreprendre à la fois l’action Désengagement et l’action Esquive"
+          }
+        },
+        {
+          "id": "step-of-the-wind",
+          "label": {
+            "fr": "Porté par le vent",
+            "en": "Step of the Wind"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "ref",
+                "name": "speed"
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Vous pouvez entreprendre l’action Pointe par une action Bonus."
+          }
+        },
+        {
+          "id": "step-of-the-wind-focus",
+          "label": {
+            "fr": "Porté par le vent (1 point de Credo)",
+            "en": "Step of the Wind (1 Focus Point)"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "disengaged"
+            },
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "ref",
+                "name": "speed"
+              }
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wind-jump"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "par une action Bonus et la dépense de 1 point de Credo, d’entreprendre à la fois l’action Désengagement et l’action Pointe, et de doubler votre distance de saut pour ce tour"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "disengaged",
+          "label": {
+            "fr": "Désengagé",
+            "en": "Disengaged"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "Votre déplacement ne provoque pas d’attaques d’Opportunité pour le reste du tour."
+        },
+        {
+          "id": "wind-jump",
+          "label": {
+            "fr": "Saut doublé",
+            "en": "Doubled jump"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "jump.double",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "wind-carry",
+          "label": {
+            "fr": "Emporte quelqu'un (Porté par le vent)",
+            "en": "Carrying someone (Step of the Wind)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "vous pouvez choisir une créature consentante dans un rayon de 1,50 m, de taille G ou inférieure. Vous déplacez la créature avec vous jusqu’à la fin de votre tour. Le déplacement de cette créature ne provoque pas d’attaques d’Opportunité."
+        }
+      ]
+    }
+  },
+  "monk-uncanny-metabolism": {
+    "_regle": "Métabolisme surnaturel (Moine 2, V4-172) : à l'Initiative, tous les points de Credo dépensés reviennent et le moine regagne niveau de Moine + un dé d'Arts martiaux PV ; une fois par repos long. Joué d'office quand des points ont été dépensés (`initiativeUtile`).",
+    "resources": {
+      "resources": [
+        {
+          "key": "uncanny-metabolism",
+          "label": {
+            "fr": "Métabolisme surnaturel",
+            "en": "Uncanny Metabolism"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "uncanny-metabolism",
+          "label": {
+            "fr": "Métabolisme surnaturel",
+            "en": "Uncanny Metabolism"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "uncanny-metabolism",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "focus",
+              "all": true
+            },
+            {
+              "action": "heal",
+              "who": "self",
+              "amount": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  },
+                  {
+                    "op": "dice",
+                    "count": 1,
+                    "faces": {
+                      "op": "ref",
+                      "name": "martial_arts_die"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
+          },
+          "passages": {
+            "effects.0": "Lorsque vous jouez l’Initiative, vous pouvez récupérer tous vos points de Credo dépensés."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "monk-perfect-focus": {
+    "_regle": "Credo parachevé (Moine 15, V4-172) : à l'Initiative, sans Métabolisme surnaturel (déjà dépensé), le moine remonte à 4 points de Credo s'il en a moins (`up_to`). Après le Métabolisme, il en a plus de 4 : rien ne se joue.",
+    "activation": {
+      "activations": [
+        {
+          "id": "perfect-focus",
+          "label": {
+            "fr": "Credo parachevé",
+            "en": "Perfect Focus"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "focus",
+              "up_to": {
+                "op": "num",
+                "value": 4
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
+          },
+          "passages": {
+            "effects.0": "vous en récupérez jusqu’à en avoir 4"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "monk-deflect-attacks": {
+    "_regle": "Déviation d'assaut (Moine 3, V4-172) : Réaction quand une attaque touche le moine avec des dégâts contondants, perforants ou tranchants : − (1d10 + Dextérité + niveau de Moine). Ramenés à 0, 1 point de Credo renvoie deux dés d'Arts martiaux + Dextérité du même type sur l'assaillant (JS de Dextérité), joué d'office par le moteur (`renvoiDeDeviation`). Parade énergétique (13) a sa propre activation, de tout type.",
+    "activation": {
+      "activations": [
+        {
+          "id": "deflect-attacks",
+          "label": {
+            "fr": "Déviation d'assaut",
+            "en": "Deflect Attacks"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "attack_against_self",
+            "when": "rolled",
+            "damage_types": [
+              "bludgeoning",
+              "piercing",
+              "slashing"
+            ]
+          },
+          "requires": {
+            "op": "not",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "monk-deflect-energy"
+              }
+            ]
+          },
+          "roll_operations": [
+            {
+              "op": "reduce_damage",
+              "formula": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": 1,
+                        "faces": 10
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.dex"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  }
+                ]
+              }
+            }
+          ],
+          "passages": {
+            "cost": "vous pouvez jouer votre Réaction pour réduire contre vous les dégâts totaux de l’attaque"
+          }
+        },
+        {
+          "id": "deflect-redirect",
+          "label": {
+            "fr": "Déviation d'assaut : renvoyer",
+            "en": "Deflect Attacks: redirect"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "proficiency"
+                  }
+                ]
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": 2,
+                        "faces": {
+                          "op": "ref",
+                          "name": "martial_arts_die"
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.dex"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "variants": [
+            {
+              "id": "acid",
+              "label": {
+                "fr": "Renvoi (acide)",
+                "en": "Redirect (acid)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "acid"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "bludgeoning",
+              "label": {
+                "fr": "Renvoi (contondant)",
+                "en": "Redirect (bludgeoning)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "bludgeoning"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Renvoi (froid)",
+                "en": "Redirect (cold)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "cold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Renvoi (feu)",
+                "en": "Redirect (fire)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "fire"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "force",
+              "label": {
+                "fr": "Renvoi (force)",
+                "en": "Redirect (force)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "force"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Renvoi (foudre)",
+                "en": "Redirect (lightning)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "lightning"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Renvoi (nécrotique)",
+                "en": "Redirect (necrotic)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "piercing",
+              "label": {
+                "fr": "Renvoi (perforant)",
+                "en": "Redirect (piercing)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "piercing"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "poison",
+              "label": {
+                "fr": "Renvoi (poison)",
+                "en": "Redirect (poison)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "poison"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Renvoi (psychique)",
+                "en": "Redirect (psychic)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "psychic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Renvoi (radiant)",
+                "en": "Redirect (radiant)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "slashing",
+              "label": {
+                "fr": "Renvoi (tranchant)",
+                "en": "Redirect (slashing)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "slashing"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "thunder",
+              "label": {
+                "fr": "Renvoi (tonnerre)",
+                "en": "Redirect (thunder)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "thunder"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Si vous réduisez ainsi les dégâts à 0, vous pouvez dépenser 1 point de Credo pour dévier une partie de l’impact à votre guise."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "monk-deflect-energy": {
+    "_regle": "Parade énergétique (Moine 13, V4-172) : la Déviation d'assaut contre tout type de dégâts (elle remplace celle du niveau 3, que `requires` éteint).",
+    "activation": {
+      "activations": [
+        {
+          "id": "deflect-energy",
+          "label": {
+            "fr": "Déviation d'assaut (tout type)",
+            "en": "Deflect Energy"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "attack_against_self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "reduce_damage",
+              "formula": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": 1,
+                        "faces": 10
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.dex"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  }
+                ]
+              }
+            }
+          ],
+          "passages": {
+            "cost": "contre les attaques qui infligent tout type de dégâts"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "monk-stunning-strike": {
+    "_regle": "Frappe étourdissante (Moine 5, V4-172) : une fois par tour, à la touche d'une arme de Moine ou à mains nues, 1 point de Credo : JS de Constitution ; échec, Étourdi jusqu'au début du prochain tour du moine ; réussite, la Vitesse de la cible réduite de moitié et l'attaque suivante contre elle avec l'Avantage, jusque-là. Solo : la phrase (« pour l'étourdir ») ; table : la pastille des dégâts.",
+    "activation": {
+      "activations": [
+        {
+          "id": "stunning-strike",
+          "label": {
+            "fr": "Frappe étourdissante",
+            "en": "Stunning Strike"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "con",
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "proficiency"
+                  }
+                ]
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "stunned-strike"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "staggered"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "when": {
+            "wielding": "martial-arts"
+          },
+          "passages": {
+            "cost": "vous pouvez dépenser 1 point de Credo pour tenter de placer une frappe étourdissante"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "stunned-strike",
+          "label": {
+            "fr": "Étourdi (Frappe étourdissante)",
+            "en": "Stunned (Stunning Strike)"
+          },
+          "conditions": [
+            "stunned"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "round",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "staggered",
+          "label": {
+            "fr": "Ébranlé (Frappe étourdissante)",
+            "en": "Staggered (Stunning Strike)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "speed_halved",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "round",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "damage_taken",
+              "subject": "bearer"
+            }
+          ],
+          "token": null,
+          "rolls": {
+            "attacks_against": [
+              {
+                "roll": "advantage",
+                "range": "any"
+              }
+            ]
+          },
+          "passage": "la Vitesse de la cible est réduite de moitié jusqu’au début de votre tour suivant et le prochain jet d’attaque contre la cible dans cet intervalle a l’Avantage"
+        }
+      ]
+    }
+  },
+  "monk-superior-defense": {
+    "_regle": "Défense supérieure (Moine 18, V4-172) : au début de son tour, 3 points de Credo : Résistance à tous les dégâts sauf de force, 1 minute ; fin sous Neutralisé. La fin sous Neutralisé est vérifiée à chaque bascule de tour et après le tour des PNJ (`formeSauvageAuTour.ts`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "superior-defense",
+          "label": {
+            "fr": "Défense supérieure",
+            "en": "Superior Defense"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 3
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "superior-defense"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au début de votre tour, vous pouvez dépenser 3 points de Credo"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "superior-defense",
+          "label": {
+            "fr": "Défense supérieure",
+            "en": "Superior Defense"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.acid",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.bludgeoning",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.cold",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.fire",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.lightning",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.necrotic",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.piercing",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.poison",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.psychic",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.radiant",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.slashing",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "target": "resist.thunder",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "vous bénéficiez de la Résistance à tous les dégâts hormis ceux de force"
+        }
+      ]
+    }
+  },
+  "monk-disciplined-survivor": {
+    "_regle": "Survivant discipliné (Moine 14, V4-172) : une sauvegarde ratée se relance pour 1 point de Credo, le nouveau jet gardé ; la maîtrise des six sauvegardes vit dans modifiers-2024.json.",
+    "activation": {
+      "activations": [
+        {
+          "id": "disciplined-survivor",
+          "label": {
+            "fr": "Survivant discipliné",
+            "en": "Disciplined Survivor"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "save",
+            "subject": "self",
+            "when": "failed"
+          },
+          "roll_operations": [
+            {
+              "op": "reroll"
+            }
+          ],
+          "passages": {
+            "cost": "chaque fois que vous effectuez un jet de sauvegarde et ratez, vous pouvez dépenser 1 point de Credo pour le rejouer"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "open-hand-technique": {
+    "_regle": "Technique de la Paume (Paume 3, V4-172) : à chaque touche d'une attaque du Déluge de coups, un effet : Hésitation (pas d'attaque d'opportunité jusqu'à son tour), Bourrade (JS de Force ou repoussée de 4,50 m), Renversement (JS de Dextérité ou À terre). Solo : la phrase ; table : la pastille des dégâts.",
+    "activation": {
+      "activations": [
+        {
+          "id": "open-hand-technique",
+          "label": {
+            "fr": "Technique de la Paume",
+            "en": "Open Hand Technique"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "addle",
+              "label": {
+                "fr": "Hésitation",
+                "en": "Addle"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "addled"
+                }
+              ]
+            },
+            {
+              "id": "push",
+              "label": {
+                "fr": "Bourrade",
+                "en": "Push"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "str",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "move",
+                      "who": "target",
+                      "forced": {
+                        "metres": 4.5,
+                        "direction": "away",
+                        "from": "self"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "topple",
+              "label": {
+                "fr": "Renversement",
+                "en": "Topple"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "apply_condition",
+                      "who": "target",
+                      "key": "prone"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Chaque fois que vous touchez une créature avec l’une des attaques octroyées par Déluge de coups"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "addled",
+          "label": {
+            "fr": "Hésitation",
+            "en": "Addled"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "restrictions": [
+            "no_reaction"
+          ],
+          "passage": "La cible ne peut pas effectuer d’attaque d’Opportunité jusqu’au début de son tour suivant."
+        }
+      ]
+    }
+  },
+  "open-hand-wholeness-of-body": {
+    "_regle": "Plénitude physique (Paume 6, V4-172) : action Bonus, un dé d'Arts martiaux + Sagesse PV (1 au moins) ; Sagesse fois (1 au moins) par repos long.",
+    "resources": {
+      "resources": [
+        {
+          "key": "wholeness-of-body",
+          "label": {
+            "fr": "Plénitude physique",
+            "en": "Wholeness of Body"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.wis"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette aptitude autant de fois que votre modificateur de Sagesse (minimum d’une fois) et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "wholeness-of-body",
+          "label": {
+            "fr": "Plénitude physique",
+            "en": "Wholeness of Body"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "wholeness-of-body",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "self",
+              "amount": {
+                "op": "max",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 1
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": 1,
+                        "faces": {
+                          "op": "ref",
+                          "name": "martial_arts_die"
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez lancer votre dé d’Arts martiaux."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "open-hand-fleet-step": {
+    "_regle": "Foulée preste (Paume 11, V4-172) : après une autre action Bonus, Porté par le vent aussitôt, sans action Bonus de plus (les deux formes, une fois par tour).",
+    "activation": {
+      "activations": [
+        {
+          "id": "fleet-step",
+          "label": {
+            "fr": "Foulée preste : Porté par le vent",
+            "en": "Fleet Step: Step of the Wind"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "ref",
+                "name": "speed"
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "vous pouvez aussi recourir à Porté par le vent aussitôt après cette action Bonus"
+          }
+        },
+        {
+          "id": "fleet-step-focus",
+          "label": {
+            "fr": "Foulée preste : Porté par le vent (1 point de Credo)",
+            "en": "Fleet Step: Step of the Wind (1 Focus Point)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "disengaged"
+            },
+            {
+              "action": "grant_budget",
+              "who": "self",
+              "kind": "movement",
+              "amount": {
+                "op": "ref",
+                "name": "speed"
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "disengaged",
+          "label": {
+            "fr": "Désengagé",
+            "en": "Disengaged"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        }
+      ]
+    }
+  },
+  "open-hand-quivering-palm": {
+    "_regle": "Paume vibratoire (Paume 17, V4-172) : à la touche à mains nues, 4 points de Credo : la cible vibre autant de jours que le niveau de Moine (une seule à la fois : la nouvelle remplace l'ancienne, `transfer_effect`) ; y mettre fin par une action, ou à la place d'une attaque de l'action Attaque : JS de Constitution, 10d12 de force, moitié si réussi. Mettre fin sans effet : sans action.",
+    "activation": {
+      "activations": [
+        {
+          "id": "quivering-palm",
+          "label": {
+            "fr": "Paume vibratoire",
+            "en": "Quivering Palm"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 4
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "quivering-palm"
+            }
+          ],
+          "variants": null,
+          "when": {
+            "wielding": "unarmed"
+          },
+          "passages": {
+            "cost": "vous pouvez dépenser 4 points de Credo pour déclencher ces vibrations imperceptibles"
+          }
+        },
+        {
+          "id": "quivering-palm-end",
+          "label": {
+            "fr": "Paume vibratoire : achever",
+            "en": "Quivering Palm: end"
+          },
+          "cost": {
+            "action": "attack",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "con",
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "proficiency"
+                  }
+                ]
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": 10,
+                    "faces": 12
+                  },
+                  "damage_type": "force"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 10,
+                            "faces": 12
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "force"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "lorsque vous entreprenez l’action Attaque à votre tour, vous pouvez renoncer à l’une des attaques pour mettre un terme aux vibrations"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "quivering-palm",
+          "label": {
+            "fr": "Vibrations (Paume vibratoire)",
+            "en": "Quivering Palm vibrations"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "day",
+            "amount": 17,
+            "amount_formula": {
+              "op": "ref",
+              "name": "class.level"
+            }
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Ces vibrations sont inoffensives jusqu’à ce que vous consacriez une action à y mettre fin."
+        }
+      ]
+    }
   }
 }

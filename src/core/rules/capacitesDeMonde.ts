@@ -28,6 +28,10 @@ export const WORLD_CAPABILITIES = [
   "hearing.none",
   /** Vision du diable (occultiste) : voir normalement dans la lumière faible et les ténèbres, à cette portée (mètres). */
   "sight.darkness",
+  /** V4-172 (Chute ralentie, moine) : par une Réaction, les dégâts d'une chute diminuent de cette valeur (5 × niveau de Moine). */
+  "fall.reduce",
+  /** V4-172 (Autosubsistance, moine) : se passer de nourriture et d'eau ne donne pas d'Épuisement. */
+  "sustenance.none",
 ] as const;
 
 export type WorldCapability = (typeof WORLD_CAPABILITIES)[number];
@@ -44,6 +48,8 @@ export const LECTEUR_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "hide.behind_larger": "cache.ts (peutSeCacherEnCombat)",
   "hearing.none": "perception.ts (estSourd), lu par sleepInterrupt.ts (premierReveil)",
   "sight.darkness": "perception.ts (canSee)",
+  "fall.reduce": "survival.ts (consequencesDuMilieu)",
+  "sustenance.none": "survival.ts (finirLesJournees)",
 };
 
 /** La capacité en mots, pour les faits du tour (le récit la raconte, l'écran l'affiche). */
@@ -55,6 +61,8 @@ export const PHRASE_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "hide.behind_larger": "peut se cacher derrière une créature plus grande",
   "hearing.none": "n'entend rien",
   "sight.darkness": "voit dans les ténèbres, même magiques",
+  "fall.reduce": "amortit ses chutes (Chute ralentie)",
+  "sustenance.none": "se passe de manger et de boire sans s'épuiser",
 };
 
 export function estCapaciteDeMonde(cible: string): cible is WorldCapability {
