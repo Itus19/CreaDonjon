@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { areaTargets, distance, feetToPlanMetres, inArea, rangeCheck, zoneFromDistance, type Point } from "./geometry";
 import { EMPTY_TURN_BUDGET, spendMovement } from "./turnBudget";
 import { adjustDamage, applyEffects, defensesFromStatBlock, type TurnState } from "./turn";
-import { aurasCovering } from "./auras";
+import { aurasCovering, porteUneAura } from "./auras";
 import { applyPatches } from "./patches";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type DeclaredModifier, type EquippedItem, type ResolvedFeature, type ResolvedRuleset } from "./sheet";
 import { eventsForAttack } from "./gameEvents";
@@ -86,6 +86,27 @@ describe("les auras", () => {
 
   it("sans position (pas encore posé), aucune aura ne s'étend", () => {
     expect(aurasCovering({ target: { id: "lia", pos: null, team: "pj" }, sources: [paladin] })).toEqual([]);
+  });
+
+  it("V4-146 : porte une aura un paladin de niveau 6 ou plus, lu sur le bloc de personnage", () => {
+    const de = (key: string, level: number) => ({ classes: [{ class: { kind: "rule", key }, level, subclass: null }] });
+    expect(porteUneAura(de("paladin", 6))).toBe(true);
+    expect(porteUneAura(de("paladin", 5))).toBe(false);
+    expect(porteUneAura(de("fighter", 20))).toBe(false);
+    expect(porteUneAura({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 3 }, { class: { kind: "rule", key: "paladin" }, level: 7 }] })).toBe(true);
+    expect(porteUneAura(null)).toBe(false);
+    expect(porteUneAura({ classes: "x" })).toBe(false);
+  });
+
+  it("V4-146 (esquisse A) : le MJ dit « dans l'aura de » quand l'un des deux n'est pas posé ; posés tous deux, la distance l'emporte", () => {
+    const lia = (pos: Point | null, declared: string[]) => aurasCovering({ target: { id: "lia", pos, team: "pj", declared }, sources: [paladin] });
+    expect(lia(null, ["aldric"])).toHaveLength(1);
+    expect(lia(null, ["autre"])).toEqual([]);
+    expect(aurasCovering({ target: { id: "lia", pos: p(30, 0), team: "pj", declared: ["aldric"] }, sources: [{ ...paladin, pos: null }] })).toHaveLength(1);
+    expect(lia(p(30, 0), ["aldric"])).toEqual([]);
+    // le camp et l'extinction valent toujours
+    expect(aurasCovering({ target: { id: "gob", pos: null, team: "adversaires", declared: ["aldric"] }, sources: [paladin] })).toEqual([]);
+    expect(aurasCovering({ target: { id: "lia", pos: null, team: "pj", declared: ["aldric"] }, sources: [{ ...paladin, conditions: ["incapacitated"] }] })).toEqual([]);
   });
 });
 

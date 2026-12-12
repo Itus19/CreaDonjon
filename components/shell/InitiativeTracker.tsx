@@ -70,6 +70,8 @@ export default function InitiativeTracker({
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
+  /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura, relues avec le combat. */
+  const [porteursDAura, setPorteursDAura] = useState<string[]>(initialCombat?.porteursDAura ?? []);
   const [combatsList, setCombatsList] = useState<CombatRow[]>(savedCombats);
   /** V4-108 : les zones qui durent, relues au changement de tour, de jetons, ou après un pas sur le plan. */
   const [pasDuPlan, setPasDuPlan] = useState(0);
@@ -185,6 +187,7 @@ export default function InitiativeTracker({
     const detail = await api.lireCombat(campaignId, combatId, t("erreurLecture"));
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
+    setPorteursDAura(detail.porteursDAura ?? []);
   }
 
   /** Un geste du MJ : l'écran se met en attente, une erreur s'affiche, rien n'est avalé. */
@@ -265,6 +268,7 @@ export default function InitiativeTracker({
       const detail = await api.lireCombat(campaignId, id, t("erreurLecture"));
       setCombat(detail.combat);
       poserParticipants(detail.participants);
+      setPorteursDAura(detail.porteursDAura ?? []);
       setOuverts(new Set());
       setDetails({});
       setQuitterDemande(false);
@@ -411,7 +415,7 @@ export default function InitiativeTracker({
   }
 
   /** V3.1-184 : la lumière du combat ; le serveur recalcule le masquage, le temps réel rapporte les lignes. */
-  async function regler(lumiere: "bright" | "dim" | "dark") {
+  async function regler(lumiere: "sunlight" | "bright" | "dim" | "dark") {
     if (!combat || combat.lighting === lumiere) return;
     await executer(async () => {
       poserCombat(await api.changerLumiere(campaignId, combat.id, lumiere, t("erreurGeste")));
@@ -563,6 +567,7 @@ export default function InitiativeTracker({
         <span className="pr-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t("lumiere")}</span>
         {(
           [
+            ["sunlight", "lumiereSoleil"],
             ["bright", "lumiereVive"],
             ["dim", "lumiereFaible"],
             ["dark", "lumiereTenebres"],
@@ -603,6 +608,7 @@ export default function InitiativeTracker({
                   campaignId={campaignId}
                   combatId={combat.id}
                   participants={participants}
+                  porteursDAura={porteursDAura}
                   actif={actif?.id === p.id}
                   ouvert={ouverts.has(p.id)}
                   enCours={enCours}

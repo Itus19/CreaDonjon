@@ -42,6 +42,8 @@ export interface PlayerCombatRow {
   reactions?: { regle: string; sourceId: string }[];
   /** V4-107 : un objet de sort (l'Arme spirituelle) : sur le plan, mais jamais une cible. */
   spellObject?: boolean;
+  /** V4-146 (esquisse A) : les lignes dans l'aura desquelles le MJ a dit cet allié, sans plan ; absent : aucune. */
+  dansLAuraDe?: string[];
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

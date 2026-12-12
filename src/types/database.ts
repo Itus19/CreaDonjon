@@ -1042,6 +1042,7 @@ export type Database = {
           form: Json | null
           hp_current: number | null
           hidden_from_players: boolean
+          in_aura_of: string[]
           hp_max: number | null
           id: string
           initiative: number | null
@@ -1070,6 +1071,7 @@ export type Database = {
           form?: Json | null
           hp_current?: number | null
           hidden_from_players?: boolean
+          in_aura_of?: string[]
           hp_max?: number | null
           id?: string
           initiative?: number | null
@@ -1098,6 +1100,7 @@ export type Database = {
           form?: Json | null
           hp_current?: number | null
           hidden_from_players?: boolean
+          in_aura_of?: string[]
           hp_max?: number | null
           id?: string
           initiative?: number | null
@@ -3596,6 +3599,7 @@ export type Database = {
           form: Json | null
           opportunities: Json | null
           spell_object: boolean | null
+          in_aura_of: string[] | null
         }[]
       }
       claim_shared_note_grant: { Args: { p_entity_id: string }; Returns: boolean }

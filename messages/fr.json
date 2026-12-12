@@ -2408,6 +2408,7 @@
     "actionPour": "Action de {nom}",
     "lumiere": "Lumière",
     "lumiereChoix": "Lumière du combat",
+    "lumiereSoleil": "Plein soleil",
     "lumiereVive": "Vive",
     "lumiereFaible": "Faible",
     "lumiereTenebres": "Ténèbres",
@@ -2534,6 +2535,11 @@
     "epargner": "Épargner cette cible",
     "epargnerDetail": "Façonneur de sorts : sauvegarde réussie d'office, aucun dégât ({n} créatures par lancer)",
     "temerite": "Témérité",
+    "armeSacree": "Arme sacrée",
+    "dansLAuraDe": "Dans l'aura de {nom}",
+    "horsDeLAuraDe": "Hors de l'aura de {nom}",
+    "dansLAuraDetail": "Sans jeton sur le plan, dis à la main qui est à portée de cette aura. Un clic l'allume ou l'éteint ; posés tous deux, le plan mesure.",
+    "armeSacreeDetail": "un Conduit divin : + Charisme aux attaques avec cette arme de corps à corps, et lumière, 10 minutes ; s'éteint si elle quitte ta main",
     "temeriteDetail": "avantage aux attaques de Force ce tour ; les attaques contre toi aussi, jusqu'à ton prochain tour",
     "coupBrutal": "Coup brutal",
     "coupBrutalDetail": "sans l'avantage ; si le coup porte, +1d10 et un effet au choix aux dégâts",
@@ -2636,6 +2642,7 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "combatJoueur": {
+    "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
     "horsBudget": "(hors budget)",
@@ -2865,6 +2872,10 @@
       "inconnue": "Pièce inconnue de ce monde : comptée à 0, jamais dépensée."
     },
     "activation": {
+      "quantite": "Quantité",
+      "retraits": "Retirer aussi",
+      "coutDuGeste": "{montants} au total",
+      "coutDuGesteAuPlus": "Au plus {montants} : un état que la cible n'a pas n'est pas payé",
       "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée."},
       "forme": "Forme",
       "choisirForme": "Choisir la forme",
@@ -4619,6 +4630,13 @@
     "present": "Présent",
     "tombe": "{nom} (tombé en {annee})",
     "approximation": "Frontières approchées : chaque terre prend le maître de sa ville la plus proche à cette date. Une croix marque une ville en ruine."
+  },
+  "fenetreDeplacement": {
+    "sansPlan": "Aucun jeton sur le plan : pose le tien à la main.",
+    "compris": "Compris",
+    "placerLesJetons": "Placer les jetons",
+    "choisirSurLePlan": "Choisir sur le plan",
+    "erreur": "Le déplacement n'a pas pu être appliqué."
   },
   "pret": {
     "bouton": "Se tenir prêt…",

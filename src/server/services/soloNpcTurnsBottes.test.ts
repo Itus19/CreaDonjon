@@ -157,7 +157,7 @@ describe("V4-119 — les bottes d'armes au tour des PNJ", () => {
   it("Poussée au marteau de guerre : le personnage recule hors du contact du garde", async () => {
     epee = { name: "Marteau de guerre", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 6 (1d8 + 2) bludgeoning damage." };
     const faits = await jouer();
-    expect(faits.join(" ")).toContain("Poussée : Ysolde est repoussé de 3 m.");
+    expect(faits.join(" ")).toContain("Poussée : Ysolde recule de 3 m.");
   });
 
   it("Renversement au maillet : le personnage sauvegarde (10 contre DD 8 + 2 + 2 = 12), raté : à terre", async () => {

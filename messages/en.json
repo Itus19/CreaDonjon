@@ -2407,6 +2407,7 @@
     "actionPour": "Action for {nom}",
     "lumiere": "Light",
     "lumiereChoix": "Combat lighting",
+    "lumiereSoleil": "Full sun",
     "lumiereVive": "Bright",
     "lumiereFaible": "Dim",
     "lumiereTenebres": "Darkness",
@@ -2533,6 +2534,11 @@
     "epargner": "Spare this target",
     "epargnerDetail": "Sculpt Spells: automatic success, no damage ({n} creatures per cast)",
     "temerite": "Reckless Attack",
+    "armeSacree": "Sacred Weapon",
+    "dansLAuraDe": "In {nom}'s aura",
+    "horsDeLAuraDe": "Out of {nom}'s aura",
+    "dansLAuraDetail": "Without a token on the map, say by hand who is within this aura. Click to turn it on or off; with both tokens placed, the map measures.",
+    "armeSacreeDetail": "one Channel Divinity: + Charisma to attacks with this melee weapon, and light, 10 minutes; ends if it leaves your hand",
     "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
     "coupBrutal": "Brutal Strike",
     "coupBrutalDetail": "without advantage; on a hit, +1d10 and an effect of your choice with the damage",
@@ -2635,6 +2641,7 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "combatJoueur": {
+    "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
     "horsBudget": "(over budget)",
@@ -2864,6 +2871,10 @@
       "inconnue": "Coin unknown to this world: counted as 0, never spent."
     },
     "activation": {
+      "quantite": "Amount",
+      "retraits": "Also remove",
+      "coutDuGeste": "{montants} in total",
+      "coutDuGesteAuPlus": "At most {montants}: a condition the target lacks is not paid",
       "apresSort": {"libelle": "Right after: {action} ({aptitude})", "passer": "Skip", "passe": "Skipped: nothing is used.", "utilisee": "Used.", "erreur": "The use could not be played."},
       "forme": "Form",
       "choisirForme": "Choose the form",
@@ -4619,6 +4630,13 @@
     "present": "Present",
     "tombe": "{nom} (fell in {annee})",
     "approximation": "Approximate borders: each land takes the ruler of its nearest town at that date. A cross marks a town in ruins."
+  },
+  "fenetreDeplacement": {
+    "sansPlan": "No token on the map: place yours by hand.",
+    "compris": "Got it",
+    "placerLesJetons": "Place the tokens",
+    "choisirSurLePlan": "Choose on the map",
+    "erreur": "The movement could not be applied."
   },
   "pret": {
     "bouton": "Ready…",

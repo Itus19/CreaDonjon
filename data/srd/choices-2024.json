@@ -1937,5 +1937,68 @@
         }
       }
     ]
+  },
+  "paladin-fighting-style": {
+    "_regle": "Style de combat (Paladin 2, V4-146) : un don de Style de combat au choix, ou Guerrier béni : deux sorts mineurs de clerc, qui comptent comme sorts de paladin (Charisme). Les changer en gagnant un niveau de Paladin : en reprenant le choix sur la fiche.",
+    "grants": [
+      {
+        "id": "style",
+        "label": {
+          "fr": "Style de combat",
+          "en": "Fighting Style"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "feat",
+              "label": {
+                "fr": "Un don de Style de combat",
+                "en": "A Fighting Style feat"
+              },
+              "grants": [
+                {
+                  "id": "feat",
+                  "label": {
+                    "fr": "Don de Style de combat",
+                    "en": "Fighting Style feat"
+                  },
+                  "from": {
+                    "kind": "feat",
+                    "category": "fighting-style"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "blessed-warrior",
+              "label": {
+                "fr": "Guerrier béni",
+                "en": "Blessed Warrior"
+              },
+              "description": {
+                "fr": "Deux sorts mineurs de clerc au choix (Assistance et Flamme sacrée sont recommandés), qui comptent comme des sorts de paladin ; le Charisme est leur caractéristique d'incantation.",
+                "en": "Two Cleric cantrips of your choice; they count as Paladin spells, Charisma is your spellcasting ability for them."
+              },
+              "grants": [
+                {
+                  "id": "cantrips",
+                  "label": {
+                    "fr": "Sorts mineurs de clerc",
+                    "en": "Cleric cantrips"
+                  },
+                  "count": 2,
+                  "from": {
+                    "kind": "spell",
+                    "list": "cleric",
+                    "level": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 }

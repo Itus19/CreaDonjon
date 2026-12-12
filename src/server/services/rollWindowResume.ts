@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { applyRollOperations, outcomeOf, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
+import { applyRollOperations, outcomeOf, partsDesDegats, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { reprendreOpportunites } from "@/src/server/services/opportunite";
@@ -198,12 +198,18 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const frappes: { actorId: string; choisies: FrappeMalicieuse[] }[] = [];
   // Sens tactique : les usages d'avant la réaction, pour les rendre si le jet rate encore.
   const avantRemboursable = new Map<string, Record<string, number>>();
+  // V4-146 : une seule réaction par action Bonus et par personnage dans une fenêtre (Châtiment divin gratuit OU par emplacement).
+  const bonusPaye = new Set<string>();
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
     // V4-153 : jouée par le joueur de l'allié en répondant ; il ne reste que ses opérations sur le jet.
     if (c.parSonJoueur) {
       used.push(c);
       continue;
+    }
+    if (c.bonus === true) {
+      if (bonusPaye.has(c.actorId)) continue;
+      bonusPaye.add(c.actorId);
     }
     if (c.refundIfFailed && !avantRemboursable.has(c.actorId)) avantRemboursable.set(c.actorId, { ...(await getEntityRuntimeState(supabase, c.actorId, params.campaignId)).resources });
     // Jouée comme une activation : coûts, ressources, effets, journal. Un refus (ressource épuisée entre-temps) l'écarte.
@@ -218,7 +224,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       callerIsGm: authorIsGm,
       locale: params.locale,
       // La réaction se compte à part (ADR 0075) ; un sort de réaction dépense son emplacement (ADR 0076).
-      skipBudget: true,
+      // V4-146 : ce qui coûte l'action Bonus (Châtiment divin) la dépense du budget du tour.
+      skipBudget: c.bonus !== true,
       ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot } } : {}),
     });
     if (!played.ok) continue;
@@ -325,7 +332,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         callerId: params.callerId,
         locale: params.locale,
         origin: r.origin,
-        preset: { natural: roll.natural, total: roll.total },
+        // V4-146 : les dégâts ajoutés dans leur type (Châtiment divin) restent à part.
+        preset: { natural: roll.natural, total: partsDesDegats(roll).base, extras: partsDesDegats(roll).extras },
         // Le budget de la scène compte la réaction (V3-A3) : il n'y a pas toujours de ligne de combat en solo.
         reactors: used.filter((c) => c.reaction).map((c) => c.actorId),
       }),
@@ -354,7 +362,12 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     callerIsGm: resume.callerIsGm,
     preset:
       roll.kind === "damage"
-        ? { damage: { total: roll.total, ...(resume.damageType ? { type: resume.damageType } : {}), ...(resume.extras ? { extras: resume.extras } : {}) } }
+        ? (() => {
+            // V4-146 : les dégâts ajoutés dans leur type (Châtiment divin) s'appliquent à part, comme les extras du jet.
+            const parts = partsDesDegats(roll);
+            const extras = [...(resume.extras ?? []), ...parts.extras];
+            return { damage: { total: parts.base, ...(resume.damageType ? { type: resume.damageType } : {}), ...(extras.length > 0 ? { extras } : {}) } };
+          })()
         : {
             attack: {
               total: roll.total,

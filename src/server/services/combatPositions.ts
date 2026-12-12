@@ -6,6 +6,7 @@ import { getCombatById, getCombatParticipantById, listCombatParticipants, listPl
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
+import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
@@ -15,7 +16,8 @@ import type { Locale } from "@/src/i18n/request";
 import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 
@@ -158,7 +160,14 @@ export async function moveParticipant(
       // Une joueuse ne lit pas `combat_participants` : sa vue filtrée suffit (ses états, les places qu'elle voit).
       const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : ((await listPlayerCombatViewRows(supabase, combat.id)) ?? []);
       const porteur = lignes.find((l) => l.id === params.participantId);
-      if (porteur) peur = await approcheDeSaPeur(supabase, { campaignId: params.campaignId, lignes, porteur, avant: before, apres: params.position });
+      // V4-146 : l'Aura de courage d'un paladin proche ; les fiches ne se lisent que du côté du MJ (lignes entières).
+      const immunites = async () => {
+        if (!callerIsGm) return [];
+        const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+        const pleines = lignes as CombatParticipantRow[];
+        return (await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: "fr", participants: pleines, pcEntityIds: pcs, lignes: [pleines.find((l) => l.id === params.participantId)] }))[params.participantId] ?? [];
+      };
+      if (porteur) peur = await approcheDeSaPeur(supabase, { campaignId: params.campaignId, lignes, porteur, avant: before, apres: params.position, immunites });
     } catch (e) {
       console.error("Lecture de la peur impossible après un déplacement", params.participantId, e);
     }
@@ -239,4 +248,43 @@ export async function teleporterSurLePlan(
   });
   await recomputeMasking(supabase, { campaignId: params.campaignId, combat: params.combat, callerIsGm: params.callerIsGm, locale: params.locale });
   return true;
+}
+
+/**
+ * V4-147 (esquisse A) — « Placer les jetons » : la place qu'une poussée ou une
+ * traction a calculée, signée par le serveur à l'annonce (`signerPlacement`),
+ * écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité). Le
+ * MJ place tout le monde ; une joueuse, son seul jeton (`set_own_position`
+ * le revérifie). Seule une place signée s'écrit : une joueuse ne pose pas un
+ * jeton où elle veut en se disant « poussée ».
+ *
+ * Coût (QUOTAS) : le combat, l'accès, la ligne du participant ; une écriture,
+ * une ligne de journal, le masquage.
+ */
+export async function placerUnJetonSigne(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; userId: string; jeton: string; locale: Locale },
+): Promise<{ ok: true; participantId: string; position: Point } | { ok: false; reason: "invalid_token" | "not_found" | "ended" | "not_yours" | "refused" }> {
+  const lu = lirePlacement(params.jeton, engineSigningKeyFromEnv());
+  if (!lu || lu.combat !== params.combatId) return { ok: false, reason: "invalid_token" };
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
+  if (combat.status !== "running") return { ok: false, reason: "ended" };
+  const access = await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: lu.participant });
+  const callerIsGm = access === "ok";
+  let ligne: CombatParticipantRow | null;
+  if (callerIsGm) {
+    ligne = await getCombatParticipantById(supabase, lu.participant);
+  } else {
+    const mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+    const rows = await listPlayerCombatViewRows(supabase, combat.id);
+    const row = rows?.find((r) => r.id === lu.participant);
+    if (!row) return { ok: false, reason: "not_found" };
+    if (row.side !== "ally" || (row.entity_id !== mine && row.mine !== true)) return { ok: false, reason: "not_yours" };
+    ligne = { id: row.id, combat_id: combat.id, label: row.label, pos_x: row.pos_x ?? null, pos_y: row.pos_y ?? null } as CombatParticipantRow;
+  }
+  if (!ligne || ligne.combat_id !== combat.id) return { ok: false, reason: "not_found" };
+  const position = { x: lu.x, y: lu.y };
+  const ecrit = await teleporterSurLePlan(supabase, { campaignId: params.campaignId, combat, ligne, vers: position, callerIsGm, userId: params.userId, locale: params.locale, verbe: "bouge (déplacement forcé)" });
+  return ecrit ? { ok: true, participantId: ligne.id, position } : { ok: false, reason: "refused" };
 }

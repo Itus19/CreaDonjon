@@ -8,7 +8,8 @@ import type { Activation, RollOperation, RollTrigger } from "../schemas/rule-blo
 import { requirementMet } from "./activation";
 import { perceptionConditions } from "./perception";
 import { attackVerdict } from "./targeting";
-import { zTurnBudget } from "./turnBudget";
+import { budgetForTurn, zTurnBudget } from "./turnBudget";
+import { doubleDiceCounts } from "../formula/doubleDice";
 import type { TriggerContext, TriggerZone } from "./triggers";
 
 /**
@@ -47,7 +48,16 @@ export interface PendingRoll {
    * `weaponDice` : les dés de l'arme seuls (doublés au critique) et leur somme, quand le jet vient d'une arme
    * à formule simple (`1d8`) ; Sauvagerie martiale les relance. Absent : un sort, une formule composée, un monstre.
    */
-  damage: { base: number; multiplier: number; weaponDice?: { count: number; faces: number; sum: number; min?: number } } | null;
+  damage: {
+    base: number;
+    multiplier: number;
+    weaponDice?: { count: number; faces: number; sum: number; min?: number };
+    /**
+     * V4-146 : les dégâts ajoutés par une réaction dans leur propre type (le radiant du Châtiment divin), gardés à
+     * part de la somme pour que les défenses de la cible les lisent selon leur type. Le facteur s'y applique aussi.
+     */
+    ajouts?: { damageType: string; amount: number }[];
+  } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
   /** V3.1-207 : l'attaque rate quoi qu'en dise le dé (sauvegarde de l'assaillant ratée). */
@@ -70,6 +80,10 @@ export interface PendingRoll {
    * Absent : inconnu, et une réaction « contre un état » n'est pas proposée.
    */
   conditions?: string[];
+  /** V4-146 : des dégâts d'un coup critique ; les dés ajoutés par une réaction sont doublés (Châtiment divin, Attaque sournoise). */
+  critical?: boolean;
+  /** V4-146 : le type de la créature visée (« undead »), quand une réaction en dépend ; absent ou `null` : inconnu. */
+  targetCreatureType?: string | null;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -169,6 +183,11 @@ export interface ReactionCandidate {
   usage: TurnUsage;
   /** Sa place dans l'ordre du combat (`turn_index`) ; `null` hors de l'ordre. */
   ownTurnIndex: number | null;
+  /**
+   * V4-146 : un sort de réaction, l'emplacement qu'il dépenserait. Un sort qui gagne à monter en niveau (Châtiment
+   * divin) est proposé une fois par niveau d'emplacement libre : la personne choisit lequel dépenser.
+   */
+  slotLevel?: number;
 }
 
 export interface EligibleReaction {
@@ -178,8 +197,12 @@ export interface EligibleReaction {
   automatic: boolean;
   /** Se paie sur la réaction du round. */
   reaction: boolean;
+  /** V4-146 : se paie sur l'action Bonus du tour (Châtiment divin). */
+  bonus: boolean;
   /** La clé du compte « une fois par tour », s'il y a une limite. */
   limitKey: string | null;
+  /** V4-146 : l'emplacement que ce sort de réaction dépenserait (voir `ReactionCandidate.slotLevel`). */
+  slotLevel?: number;
   /** Le moteur sait-il que la réaction changerait l'issue ? `null` : un dé décidera. */
   changesOutcome: boolean | null;
   range: RollTrigger["range"] | null;
@@ -280,6 +303,16 @@ function canPay(c: ReactionCandidate, numbers: Readonly<Record<string, number>>,
   return Object.entries(total).every(([key, a]) => (c.used[key] ?? 0) + a <= (c.resources.find((r) => r.key === key)?.max ?? 0));
 }
 
+/** V4-146 : le candidat d'une réaction éligible (même acteur, même règle, même activation, même emplacement). */
+export function memeCandidat(c: ReactionCandidate, e: Pick<EligibleReaction, "actorId" | "ruleKey" | "activationId" | "slotLevel">): boolean {
+  return c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId && (c.slotLevel ?? 0) === (e.slotLevel ?? 0);
+}
+
+/** V4-146 : la clé des nombres d'une réaction : ceux d'un sort lu à un emplacement donné portent son `slot.level`. */
+export function cleDesNombres(ruleKey: string, slotLevel?: number): string {
+  return slotLevel ? `${ruleKey}@${slotLevel}` : ruleKey;
+}
+
 export function eligibleReactions(p: {
   roll: PendingRoll;
   candidates: readonly ReactionCandidate[];
@@ -303,7 +336,7 @@ export function eligibleReactions(p: {
     const t = c.activation.trigger;
     // V3.1-205 : un déclencheur « après un sort » n'ouvre pas de fenêtre de jet.
     if (!t || t.on !== "roll") continue;
-    const id = `${c.actorId}|${c.ruleKey}|${c.activation.id}`;
+    const id = `${c.actorId}|${c.ruleKey}|${c.activation.id}|${c.slotLevel ?? ""}`;
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
     if (t.proficient && p.roll.proficient !== true) continue;
@@ -321,6 +354,9 @@ export function eligibleReactions(p: {
     const reaction = c.activation.cost.action === "reaction";
     // Hors combat (stamp null), la réaction n'est pas comptée : il n'y a pas de round.
     if (reaction && !reactionAvailable(c.usage, p.stamp, c.ownTurnIndex)) continue;
+    // V4-146 : une réaction qui coûte l'action Bonus (Châtiment divin) ne se propose plus quand elle est dépensée ce tour.
+    const bonus = c.activation.cost.action === "bonus";
+    if (bonus && p.stamp !== null && c.usage.budget && budgetForTurn(c.usage.budget, p.stamp).bonus <= 0) continue;
     const key = c.activation.limit ? limitKey(c.ruleKey, c.activation.id) : null;
     if (key && c.activation.limit && !limitAllows(c.usage, key, c.activation.limit.per, p.stamp)) continue;
     if (!canPay(c, numbers, p.rng)) continue;
@@ -331,14 +367,16 @@ export function eligibleReactions(p: {
       activationId: c.activation.id,
       automatic: t.automatic === true,
       reaction,
+      bonus,
       limitKey: key,
+      ...(c.slotLevel ? { slotLevel: c.slotLevel } : {}),
       changesOutcome: wouldChangeOutcome(p.roll, c.activation.roll_operations ?? [], numbers),
       range: t.range ?? null,
     };
     (e.automatic ? automatic : choices).push(e);
   }
   // V3.2-269 : un plancher du d20 passe après les autres automatiques — Chance relance le 1 d'abord, le plancher vaut pour le dé gardé.
-  const plancher = (e: EligibleReaction) => (p.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId)?.activation.roll_operations ?? []).some((o) => o.op === "floor_natural");
+  const plancher = (e: EligibleReaction) => (p.candidates.find((c) => memeCandidat(c, e))?.activation.roll_operations ?? []).some((o) => o.op === "floor_natural");
   automatic.sort((a, b) => Number(plancher(a)) - Number(plancher(b)));
   return { automatic, choices };
 }
@@ -366,7 +404,21 @@ function rollDie(faces: number, rng: Rng): number {
 
 function withDamageTotal(roll: PendingRoll): PendingRoll {
   if (!roll.damage) return roll;
-  return { ...roll, total: Math.floor(roll.damage.base * roll.damage.multiplier) };
+  const parts = partsDesDegats(roll);
+  return { ...roll, total: parts.base + parts.extras.reduce((s, x) => s + x.total, 0) };
+}
+
+/**
+ * V4-146 : les dégâts d'un jet, en parts : la somme dans le type du jet, puis chaque ajout typé (Châtiment divin),
+ * chacun multiplié par le facteur (Esquive instinctive : ½) et arrondi à l'inférieur. Sans dégâts : le total seul.
+ */
+export function partsDesDegats(roll: Pick<PendingRoll, "damage" | "total">): { base: number; extras: { damageType: string; total: number }[] } {
+  if (!roll.damage) return { base: roll.total, extras: [] };
+  const m = roll.damage.multiplier;
+  return {
+    base: Math.floor(roll.damage.base * m),
+    extras: (roll.damage.ajouts ?? []).map((x) => ({ damageType: x.damageType, total: Math.floor(x.amount * m) })),
+  };
 }
 
 /** Applique les réponses dans l'ordre donné (auteur, cible, autres : l'appelant ordonne). */
@@ -422,9 +474,18 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         }
         case "add_damage": {
           if (!roll.damage) break;
-          const r = evaluate(op.formula, a.numbers, rng, "roll");
-          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base: roll.damage.base + r.value } });
-          steps.push({ actorId: a.actorId, op: op.op, value: r.value, dice: [] });
+          // V4-146 : au critique, les dés ajoutés sont doublés ; contre un type de créature visé, encore des dés (Châtiment divin).
+          const auCritique = (f: FormulaNode) => (roll.critical ? doubleDiceCounts(f) : f);
+          const vise = op.extra_vs && roll.targetCreatureType ? op.extra_vs.creature_types.includes(roll.targetCreatureType.toLowerCase()) : false;
+          const valeur = evaluate(auCritique(op.formula), a.numbers, rng, "roll").value + (vise && op.extra_vs ? evaluate(auCritique(op.extra_vs.formula), a.numbers, rng, "roll").value : 0);
+          // V4-146 : typés, ils restent à part (le radiant face aux défenses) ; sans type, ils sont du type du jet.
+          roll = withDamageTotal({
+            ...roll,
+            damage: op.damage_type
+              ? { ...roll.damage, ajouts: [...(roll.damage.ajouts ?? []), { damageType: op.damage_type, amount: valeur }] }
+              : { ...roll.damage, base: roll.damage.base + valeur },
+          });
+          steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
         }
         case "reroll_weapon_dice": {

@@ -1,4 +1,5 @@
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { CibleResultat } from "@/lib/ui/activationFiche";
 
 /**
@@ -25,6 +26,10 @@ export interface DemandeActivation {
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */
   creature?: string;
+  /** V3.1-182 : la quantité choisie (Imposition des mains) ; le serveur la borne. */
+  amount?: number;
+  /** V4-146 : les états retirés du même geste (Toucher réparateur) ; le serveur les revérifie. */
+  retraits?: string[];
   /** V4-108 : les participants que la zone épargne (Esprits gardiens), cochés avant de lancer. */
   sparedParticipantIds?: string[];
 }
@@ -37,6 +42,8 @@ export interface ReponseActivation {
   used: Record<string, number>;
   /** V3.1-166 : le budget du tour est dépassé ; un avertissement, jamais un blocage (ADR 0029). */
   overBudget?: boolean;
+  /** V4-147 : ce que l'activation a fait bouger ; la table l'annonce, rien ne bouge d'office. */
+  annonces?: AnnonceDeDeplacement[];
 }
 
 /** V4-108 : l'événement de la fenêtre qui dit qu'un effet vient d'être posé ; le plan relit alors ses zones (`useZonesDurables`). */

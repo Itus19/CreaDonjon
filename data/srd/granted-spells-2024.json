@@ -608,5 +608,29 @@
         "always_prepared": true
       }
     ]
+  },
+  "paladin-paladins-smite": {
+    "_regle": "Châtiment du paladin (Paladin 2, V4-146) : Châtiment divin toujours préparé ; le lancer sans emplacement est l'activation de la fiche (playable-2024.json).",
+    "spells": [
+      {
+        "key": "divine-smite",
+        "at_level": 2,
+        "always_prepared": true
+      }
+    ]
+  },
+  "paladin-faithful-steed": {
+    "_regle": "Fidèle destrier (Paladin 5, V4-146) : Appel de destrier toujours préparé, lancé une fois sans emplacement par repos long.",
+    "spells": [
+      {
+        "key": "find-steed",
+        "at_level": 5,
+        "always_prepared": true,
+        "free_cast": {
+          "uses": 1,
+          "refresh": "long_rest"
+        }
+      }
+    ]
   }
 }

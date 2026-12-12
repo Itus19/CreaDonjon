@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
+  aurasADire,
   actionsDeMonstre,
   choixDuBarbare,
   choixDuMagicien,
@@ -66,6 +67,29 @@ function participant(extra: Partial<CombatParticipantRow> & { id: string }): Com
 
 const pj = (id: string, extra: Partial<CombatParticipantRow> = {}) =>
   participant({ id, source_kind: "entity", entity_id: `e-${id}`, is_ally: true, ...extra });
+
+describe("aurasADire (V4-146, esquisse A)", () => {
+  const aldric = pj("aldric");
+  const lia = pj("lia");
+  const gob = participant({ id: "gob" });
+  const tous = [aldric, lia, gob];
+
+  it("offre chaque porteur à un allié sans jeton, jamais à lui-même ni à un adversaire", () => {
+    expect(aurasADire(lia, tous, ["aldric"]).map((q) => q.id)).toEqual(["aldric"]);
+    expect(aurasADire(aldric, tous, ["aldric"])).toEqual([]);
+    expect(aurasADire(gob, tous, ["aldric"])).toEqual([]);
+    expect(aurasADire(lia, tous, [])).toEqual([]);
+  });
+
+  it("posés tous deux, le plan mesure : rien à dire, sauf une pastille déjà allumée, pour l'éteindre", () => {
+    const poses = [pj("aldric", { pos_x: 0, pos_y: 0 }), pj("lia", { pos_x: 3, pos_y: 0 })];
+    expect(aurasADire(poses[1]!, poses, ["aldric"])).toEqual([]);
+    const allumee = pj("lia", { pos_x: 3, pos_y: 0, in_aura_of: ["aldric"] });
+    expect(aurasADire(allumee, [poses[0]!, allumee], ["aldric"]).map((q) => q.id)).toEqual(["aldric"]);
+    // un seul posé : la pastille reste offerte
+    expect(aurasADire(pj("lia", { pos_x: 3, pos_y: 0 }), [aldric, lia], ["aldric"]).map((q) => q.id)).toEqual(["aldric"]);
+  });
+});
 
 describe("phaseDe", () => {
   it("reconnaît les cinq statuts et se replie sur « draft » pour une valeur inconnue", () => {

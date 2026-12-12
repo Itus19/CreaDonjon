@@ -116,6 +116,9 @@ export function playedByEngineCode(key: string): boolean {
  *   emplacements, le DD et l'attaque au Charisme comme toute classe lanceuse ;
  *   dès le niveau 10, les sorts préparés se choisissent aussi dans les listes du
  *   clerc, du druide et du magicien (`listesDesSecretsMagiques`, `budgetSorts.ts`).
+ * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
+ *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
+ *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -138,6 +141,7 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "warlock-eldritch-master",
   "bard-spellcasting",
   "bard-magical-secrets",
+  "paladin-spellcasting",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

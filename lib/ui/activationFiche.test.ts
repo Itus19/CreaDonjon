@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import type { FormulaNode } from "@/src/core/formula/ast";
 import {
   activationsVisibles,
   rageAProlonger,
   basculerCible,
   evaluerNombre,
+  gesteChoisi,
   ligneResultat,
   nombresDeLaFiche,
   resumeActivation,
@@ -243,6 +245,31 @@ describe("rageAProlonger (V4-130, esquisse A)", () => {
   });
 });
 
+describe("gesteChoisi — l'Imposition des mains et le Toucher réparateur (V4-146)", () => {
+  const ref = (name: string) => ({ op: "ref" as const, name });
+  const imposition = {
+    id: "lay-on-hands",
+    label: { fr: "Imposition des mains" },
+    cost: { action: "bonus" as const, resources: [{ key: "lay-on-hands", amount: ref("amount") }] },
+    targets: { kind: "creature" as const },
+    effects: [],
+    variants: null,
+    amount: { max: { op: "mul" as const, args: [{ op: "num" as const, value: 5 }, ref("class.level")] as [FormulaNode, FormulaNode] } },
+  };
+  const avecToucher = { ...imposition, removable_conditions: { keys: ["charmed", "frightened"], resource: "lay-on-hands", cost_each: 5 } };
+  const n = { "class.level": 14 };
+
+  it("le maximum se lit sur la fiche ; la réserve compte les PV et 5 points par état", () => {
+    expect(gesteChoisi(avecToucher, n, 10, ["charmed", "frightened"])).toEqual({ max: 70, couts: [{ cle: "lay-on-hands", montant: 20 }], valide: true });
+  });
+
+  it("0 PV n'est jouable qu'avec un état retiré ; au-delà du maximum, jamais ; un maximum illisible laisse le serveur borner", () => {
+    expect(gesteChoisi(imposition, {}, 500, []).valide).toBe(true);
+    expect(gesteChoisi(avecToucher, n, 0, ["charmed"]).valide).toBe(true);
+    expect(gesteChoisi(avecToucher, n, 0, []).valide).toBe(false);
+    expect(gesteChoisi(imposition, n, 71, []).valide).toBe(false);
+  });
+});
 
 describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
   const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
@@ -273,5 +300,13 @@ describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
       ["ami", true],
       ["ogre", false],
     ]);
+  });
+});
+
+describe("V4-146 — l'Arme sacrée n'a plus de carte", () => {
+  it("se prend dans l'outil d'attaque : la carte est cachée ; une autre activation de la même fiche resterait", () => {
+    const bloc = { activations: [{ id: "sacred-weapon", label: { fr: "Arme sacrée" }, cost: { action: "none" as const, resources: [] }, targets: { kind: "self" as const }, effects: [], variants: null }], durable_effects: [] };
+    expect(activationsVisibles(bloc, [], "devotion-sacred-weapon")).toHaveLength(0);
+    expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
   });
 });

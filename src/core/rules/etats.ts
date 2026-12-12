@@ -177,6 +177,11 @@ export function profilDEtats(p: {
   definitions?: Readonly<Record<string, DurableEffect>>;
   /** Vrai quand l'appelant calcule la perception (ADR 0078) : Aveuglé et Invisible ne changent pas l'attaque ici. */
   sansPerception?: boolean;
+  /**
+   * V4-146 : les états dont le porteur est immunisé (sa fiche, une aura qui le couvre : Aura de dévotion). Un tel état
+   * déjà posé reste sur la ligne, mais n'a aucun effet tant que l'immunité dure ; ni lui ni ce qu'il inclut ne compte.
+   */
+  immunites?: readonly string[];
 }): ProfilDEtats {
   const defs = p.definitions ?? SRD_CONDITION_EFFECTS;
   const profil: ProfilDEtats = {
@@ -212,6 +217,7 @@ export function profilDEtats(p: {
   // Les états, puis ceux qu'ils incluent, avec la source de l'état qui les inclut.
   const file: EtatPorte[] = [...p.conditions, ...(p.effets ?? []).flatMap((e) => (e.conditions ?? []).map((key) => ({ key, sourceId: e.sourceId })))];
   const vus = new Set<string>();
+  const immunes = new Set((p.immunites ?? []).map(cleDEtat));
   while (file.length > 0) {
     const porte = file.shift()!;
     // « Empoisonné », « Poisoned » et « poisoned » sont le même état.
@@ -224,6 +230,7 @@ export function profilDEtats(p: {
       continue;
     }
     vus.add(key);
+    if (immunes.has(key)) continue;
     profil.etats.push(key);
     if (!def) continue;
     const perception = p.sansPerception === true && ETATS_DE_PERCEPTION.has(key);

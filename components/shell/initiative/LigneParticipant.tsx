@@ -17,6 +17,7 @@ import {
   etatsDe,
   formeDe,
   invocateurDe,
+  aurasADire,
   fractionsAnneau,
   INITIATIVE_DE_DEPART,
   libellePv,
@@ -42,6 +43,7 @@ export default function LigneParticipant({
   campaignId,
   combatId,
   participants,
+  porteursDAura,
   actif,
   ouvert,
   enCours,
@@ -64,6 +66,8 @@ export default function LigneParticipant({
   campaignId: string;
   combatId: string;
   participants: CombatParticipantRow[];
+  /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura du combat. */
+  porteursDAura: readonly string[];
   actif: boolean;
   ouvert: boolean;
   enCours: boolean;
@@ -104,6 +108,15 @@ export default function LigneParticipant({
   const horsCombat = aPv && (p.hp_current ?? 0) <= 0;
   const repereLigne = etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
   const peutRenommer = !p.is_ally && !estUnPj(p);
+  // V4-146 (esquisse A) : sur un allié, une pastille par porteur d'aura quand l'un des deux n'a pas de jeton ; posés tous deux, le plan mesure.
+  const dansLAura = aurasADire(p, participants, porteursDAura);
+
+  function basculerAura(porteur: CombatParticipantRow) {
+    const actuelles = p.in_aura_of ?? [];
+    const allume = actuelles.includes(porteur.id);
+    const suite = allume ? actuelles.filter((id) => id !== porteur.id) : [...actuelles, porteur.id];
+    void onModifier({ inAuraOf: suite }, `${allume ? t("horsDeLAuraDe", { nom: porteur.label }) : t("dansLAuraDe", { nom: porteur.label })}`);
+  }
 
   function changerPv(delta: number) {
     const suite = appliquerPv(p, delta);
@@ -200,6 +213,29 @@ export default function LigneParticipant({
           <span className="w-12 shrink-0 text-right font-mech text-xs text-ink-soft @md:w-14">{pv ?? ""}</span>
         </button>
       </div>
+
+      {dansLAura.length > 0 && (
+        <div className="flex flex-wrap gap-1 pl-12">
+          {dansLAura.map((porteur) => {
+            const allume = (p.in_aura_of ?? []).includes(porteur.id);
+            return (
+              <button
+                key={porteur.id}
+                type="button"
+                disabled={occupe}
+                aria-pressed={allume}
+                title={t("dansLAuraDetail")}
+                onClick={() => basculerAura(porteur)}
+                className={`max-w-full truncate whitespace-nowrap rounded-full border px-1.5 text-xs transition-colors disabled:opacity-50 ${
+                  allume ? "border-accent bg-accent/15 text-accent" : "border-dashed border-edge text-ink-muted hover:bg-panel-raised"
+                }`}
+              >
+                {t("dansLAuraDe", { nom: porteur.label })}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {brouillon !== null && (
         <div className="flex items-center gap-2 rounded-lg bg-panel-sunken px-2 py-1 text-xs">

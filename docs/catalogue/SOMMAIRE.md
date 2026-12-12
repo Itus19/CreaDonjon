@@ -146,11 +146,12 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |
 | `solo-telephone` | Solo sur téléphone | PlayerShell.tsx · SoloScreen.tsx · QuetesTelephone.tsx | 4 |
 
-## Surfaces.dc.html (56 Ko, 9 sections)
+## Surfaces.dc.html (60 Ko, 10 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `confirmation` | Fenêtre de confirmation | components/shared/ConfirmDialog.tsx | 6 |
+| `fenetre-deplacement` | Fenêtre de déplacement | components/shell/combat/FenetreDeplacement.tsx | 3 |
 | `surfaces` | Panneaux, cartes, état vide | Recettes CHARTE-UI §3 · EmptyState.tsx · Panel.tsx | 3 |
 | `ascenseur` | Ascenseur (barre de défilement) | app/globals.css (::-webkit-scrollbar, .no-scrollbar) | 4 |
 | `infobulle` | Info-bulle | AvailabilityGrid.tsx (pas de composant partagé) | 2 |
