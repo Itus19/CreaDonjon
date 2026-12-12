@@ -132,7 +132,8 @@ describe("preReglageCible · joueuse (V3.1-107)", () => {
   it("liste la vue filtrée : état de blessure d'un adversaire, PV d'un allié", () => {
     expect(preReglageCible(joueuse()).cibles).toEqual([
       { id: "worg", label: "Worg", info: "Adversaire · En sang" },
-      { id: "leonie", label: "Léonie", info: "Allié · 17/20" },
+      // V4-171 : les PV chiffrés d'un allié, pour l'aperçu d'une réserve de soins (jamais ceux d'un adversaire).
+      { id: "leonie", label: "Léonie", info: "Allié · 17/20", pv: { current: 15, max: 20 } },
     ]);
   });
 
