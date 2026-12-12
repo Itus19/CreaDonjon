@@ -61,6 +61,7 @@ export default function LigneParticipant({
   onRetirer,
   onRelancer,
   apresJet,
+  sansActions = false,
 }: {
   participant: CombatParticipantRow;
   worldSlug: string;
@@ -89,6 +90,8 @@ export default function LigneParticipant({
   onRetirer: () => void;
   onRelancer: () => void;
   apresJet: () => void;
+  /** V4-158 : les actions sont ailleurs (le volet de la créature) ; la ligne dépliée ne les répète pas. */
+  sansActions?: boolean;
 }) {
   const t = useTranslations("initiative");
   // V4-66 (esquisse C) : Esquiver, Se désengager, Foncer, puis Aider chaque allié du même camp.
@@ -432,13 +435,15 @@ export default function LigneParticipant({
             </div>
           )}
 
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
-            <ActionsParticipant
-              details={details}
-              contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet }}
-            />
-          </div>
+          {!sansActions && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
+              <ActionsParticipant
+                details={details}
+                contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet }}
+              />
+            </div>
+          )}
 
           {fiche && (
             <div className="rounded-xl border border-edge bg-panel-sunken p-2.5">
