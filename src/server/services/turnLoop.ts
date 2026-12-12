@@ -26,10 +26,8 @@ import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, fin
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
-import { ecrireSurvie, jetDeConstitution, repasDuTour, repasEcrit } from "@/src/server/services/survival";
+import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
-import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
-import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
@@ -853,8 +851,8 @@ async function applyResolvedTurn(
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
       // V4-97 : les réglages lus une fois pour la survie et le train de vie.
-      const reglagesDuTour = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
-      if (reglagesDuTour.solo_hunger_thirst) {
+      const reglagesDuTour = await reglagesDeVie(supabase, params.campaignId);
+      if (reglagesDuTour.survie) {
         const avant = await repasDuTour(supabase, {
           etat: scene.survival?.[params.entityId],
           jour: scene.time.day,
@@ -940,7 +938,7 @@ async function applyResolvedTurn(
         const comptes = await comptesDeLaVie(supabase, {
           scene,
           jourAvant: heureAvant.day,
-          palier: reglagesDuTour.solo_lifestyle,
+          palier: reglagesDuTour.trainDeVie,
           logementCp: logementAchete(record.detail.trade),
           entityId: params.entityId,
           campaignId: params.campaignId,
