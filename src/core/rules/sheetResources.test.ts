@@ -105,6 +105,27 @@ describe("characterSheet — ressources déclarées", () => {
     expect(sheet.resources[0]).toMatchObject({ max: 5, source: "cd-bis" });
   });
 
+  it("V4-145 (Source d'inspiration) : à maximum égal, la recharge la plus généreuse et le regain d'une seconde fiche s'ajoutent", () => {
+    const BARDE = { key: "bard", label: "Barde", hitDie: 8, savingThrowProficiencies: ["dex", "cha"] as const };
+    const max = { op: "max" as const, args: [{ op: "num" as const, value: 1 }, { op: "ref" as const, name: "ability.cha" }] };
+    const barde: ResolvedRuleset = {
+      classes: { bard: BARDE },
+      features: {
+        "bard-bardic-inspiration": { key: "bard-bardic-inspiration", label: "Inspiration bardique", source: "class:bard", modifiers: [], resources: [{ key: "bardic-inspiration", label: { fr: "Inspiration bardique" }, max, recharge: "long_rest" }] },
+        "bard-font-of-inspiration": { key: "bard-font-of-inspiration", label: "Source d'inspiration", source: "class:bard", modifiers: [], resources: [{ key: "bardic-inspiration", label: { fr: "Inspiration bardique" }, max, recharge: "short_rest", regain: { kind: "slot", min_level: 1 } }] },
+      },
+    };
+    const niveau4 = characterSheet(build(4, ["bard-bardic-inspiration"], [{ key: "bard", level: 4 }]), barde, [], []);
+    expect(niveau4.resources).toEqual([expect.objectContaining({ key: "bardic-inspiration", max: 3, recharge: "long_rest" })]);
+    expect(niveau4.resources[0]).not.toHaveProperty("regain");
+    const niveau5 = characterSheet(build(5, ["bard-bardic-inspiration", "bard-font-of-inspiration"], [{ key: "bard", level: 5 }]), barde, [], []);
+    expect(niveau5.resources).toHaveLength(1);
+    expect(niveau5.resources[0]).toMatchObject({ max: 3, recharge: "short_rest", regain: { kind: "slot", min_level: 1 } });
+    // L'ordre des fiches ne change rien.
+    const inverse = characterSheet(build(5, ["bard-font-of-inspiration", "bard-bardic-inspiration"], [{ key: "bard", level: 5 }]), barde, [], []);
+    expect(inverse.resources[0]).toMatchObject({ max: 3, recharge: "short_rest", regain: { kind: "slot", min_level: 1 } });
+  });
+
   it("une formule qui lit une référence inconnue ne casse pas la fiche : la ressource tombe à 0 avec un avertissement", () => {
     const casse: ResolvedRuleset = {
       ...ruleset,

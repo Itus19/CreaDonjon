@@ -252,6 +252,25 @@ describe.skipIf(!hasCreds)("sauvegardes demandées (integration, base reelle)", 
     expect((await runtime(pc.naivara))?.hp.current).toBe(naivaraMax);
   });
 
+  it("V4-162 : le MJ répond pour une joueuse avec le dé de la table ; deux réponses en même temps, une seule compte", async () => {
+    const result = await cast("sacred-flame", 0, p.Naivara);
+    if (!result.ok) throw new Error(result.reason);
+    // Un 12 saisi par le MJ (+1 de Dextérité) : 13 contre DD 13, réussie ; le journal dit que le MJ a saisi la réponse.
+    expect(await answer(gm, result.saveRequestId!, 12)).toMatchObject({ ok: true, passed: true, natural: 12, total: 13 });
+    const { data: events } = await admin.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", "roll");
+    expect(events?.some((e) => {
+      const payload = e.payload as { save_request?: { id: string }; facts?: string[] };
+      return payload.save_request?.id === result.saveRequestId && payload.facts?.[0]?.endsWith("(réponse saisie par le MJ).") === true;
+    })).toBe(true);
+
+    // La joueuse et le MJ répondent ensemble : une réponse est gardée, l'autre lit « déjà sa réponse ».
+    const second = await cast("sacred-flame", 0, p.Naivara);
+    if (!second.ok) throw new Error(second.reason);
+    const deux = await Promise.all([answer(playerA, second.saveRequestId!, 20), answer(gm, second.saveRequestId!, 20)]);
+    expect(deux.filter((r) => r.ok)).toHaveLength(1);
+    expect(deux.find((r) => !r.ok)).toEqual({ ok: false, reason: "not_pending" });
+  }, 120_000);
+
   it("un état imposé : Charme-personne raté rend le PJ Charmé", async () => {
     const result = await cast("charm-person", 1, p.Naivara);
     if (!result.ok) throw new Error(result.reason);

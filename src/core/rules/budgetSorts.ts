@@ -24,6 +24,8 @@ export interface ClassSpellBudget {
   className: string;
   /** V3.1-211 : la liste de sorts où choisir — celle de la classe, ou celle que déclare sa sous-classe (Arnaqueur arcanique : Magicien). */
   spellList: string;
+  /** V4-145 (Secrets magiques, Barde 10) : d'autres listes où choisir, en plus de `spellList`. Absent : aucune. */
+  extraLists?: string[];
   ability: string;
   cantripsAllowed: number;
   spellsAllowed: number;
@@ -90,6 +92,24 @@ export function budgetDeSortsDeClasse(
 
   if (cantripsAllowed === 0 && spellsAllowed === 0) return null;
 
-  return { classKey, className, spellList: classKey, ability: spellInfo.ability, cantripsAllowed, spellsAllowed, maxSpellLevel };
+  const extraLists = listesDesSecretsMagiques(classKey, level);
+  return { classKey, className, spellList: classKey, ...(extraLists ? { extraLists } : {}), ability: spellInfo.ability, cantripsAllowed, spellsAllowed, maxSpellLevel };
+}
+
+/**
+ * V4-145 — Secrets magiques (Barde 10) : « vous pouvez choisir l'un de vos nouveaux sorts préparés dans la liste
+ * du Barde, du Clerc, du Druide ou du Magicien, sachant que ces sorts sont considérés pour vous comme des sorts de
+ * Barde » ; et chaque remplacement aussi. Le moteur l'ouvre en entier dès le niveau 10 : à chaque montée, tout sort
+ * préparé neuf ou remplacé peut en venir. Joué en code (`playedByEngineCode`).
+ */
+export const SECRETS_MAGIQUES = { classKey: "bard", level: 10, lists: ["cleric", "druid", "wizard"] } as const;
+
+export function listesDesSecretsMagiques(classKey: string, level: number): string[] | null {
+  return classKey === SECRETS_MAGIQUES.classKey && level >= SECRETS_MAGIQUES.level ? [...SECRETS_MAGIQUES.lists] : null;
+}
+
+/** Les listes où un budget choisit ses sorts : la sienne, puis celles qu'une aptitude ouvre (Secrets magiques). */
+export function listesDuBudget(b: Pick<ClassSpellBudget, "spellList" | "extraLists">): string[] {
+  return [b.spellList, ...(b.extraLists ?? [])];
 }
 

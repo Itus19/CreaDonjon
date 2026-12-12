@@ -350,7 +350,9 @@ export interface AttaquePnjResolue {
   /** V4-104 : les états que la touche pose sur la cible (clés SRD : `grappled`, `prone`…). */
   etats: string[];
   /** V4-104 : les sauvegardes que la touche a imposées, pour le journal. */
-  sauvegardes: { ability: string; dc: number; total: number; passed: boolean }[];
+  sauvegardes: { ability: string; dc: number; total: number; passed: boolean; /** V4-154 : le d20 gardé (0 d'office). */ roll?: number; automatic?: true }[];
+  /** V4-115 (F5) : les types de dégâts que la touche a portés (montant > 0), pour la mémoire des dégâts subis. */
+  typesPortes: string[];
 }
 
 /**
@@ -410,7 +412,8 @@ export function resoudreAttaquePnj(
     degats: Math.max(0, coups.reduce((s, c) => s + c.amount, 0)),
     detail: jet.hit ? morceaux.join(" + ") : "",
     etats: r.effects.flatMap((e) => (e.action === "apply_condition" ? [e.key] : [])),
-    sauvegardes: r.effects.flatMap((e) => (e.action === "saving_throw" ? [{ ability: e.ability, dc: e.dc, total: e.total, passed: e.passed }] : [])),
+    sauvegardes: r.effects.flatMap((e) => (e.action === "saving_throw" ? [{ ability: e.ability, dc: e.dc, total: e.total, passed: e.passed, roll: e.roll, ...(e.automatic ? { automatic: true as const } : {}) }] : [])),
+    typesPortes: jet.hit ? [...new Set(attack.damage.flatMap((d, i) => ((coups[i]?.amount ?? 0) > 0 && d.type ? [d.type.toLowerCase()] : [])))] : [],
   };
 }
 
@@ -547,3 +550,29 @@ export function ddOppose(
 
 /** V3.2-118, repris par V4-105 : lu dans le profil d'états (`etats.ts`, brique D8). */
 export { empecheDAgir } from "./etats";
+
+/**
+ * V4-154 — les dés d'une résolution, gardés pour la rejouer telle quelle : la
+ * touche d'un PNJ impose une sauvegarde que le personnage peut changer par une
+ * réaction (Contre-charme). Rejouer les MÊMES dés, la sauvegarde forcée,
+ * donne l'issue « réussie » sans rien relancer (règle 8 : ce sont les dés du
+ * serveur, lus une fois). Au-delà des dés gardés, `rng` reprend la main.
+ */
+export function desEnregistres(rng: { nextInt(max: number): number }): { rng: { nextInt(max: number): number }; tirages: number[] } {
+  const tirages: number[] = [];
+  return {
+    tirages,
+    rng: {
+      nextInt(max: number) {
+        const v = rng.nextInt(max);
+        tirages.push(v);
+        return v;
+      },
+    },
+  };
+}
+
+export function desRejoues(tirages: readonly number[], rng: { nextInt(max: number): number }): { nextInt(max: number): number } {
+  let i = 0;
+  return { nextInt: (max: number) => (i < tirages.length ? tirages[i++]! : rng.nextInt(max)) };
+}

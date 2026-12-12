@@ -19,8 +19,11 @@ const zSaveOutcome = z.object({
 export const zSaveRequestEffect = z.object({
   on_fail: zSaveOutcome,
   on_success: zSaveOutcome,
-  /** V3.1-191 : la sauvegarde se fait avec le désavantage (Embuscade magique) ; absent : normale. */
-  roll_mode: z.literal("disadvantage").optional(),
+  /**
+   * V3.1-191 : la sauvegarde se fait avec le désavantage (Embuscade magique) ; absent : normale.
+   * V4-154 : ou avec l'avantage (le PJ qui Esquive, contre la capacité d'un monstre).
+   */
+  roll_mode: z.enum(["disadvantage", "advantage"]).optional(),
   /**
    * V4-106 (E6) : d'où vient la sauvegarde — un sort, un autre effet magique,
    * les états que son échec impose. Lue à la réponse avec la fiche de la cible
@@ -64,6 +67,11 @@ export const zSaveRequestEffect = z.object({
     })
     .strict()
     .optional(),
+  /**
+   * V4-153 (esquisse A) : les réactions des autres PJ notées par le MJ à la demande (Contre-charme d'un allié),
+   * proposées si la sauvegarde est ratée. Leur forme est celle de la fenêtre, validée côté serveur (`zReactionDAllie`).
+   */
+  allies: z.array(z.unknown()).max(8).optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 /** V4-144 : l'effet qui dure d'une demande, tel que la base l'accepte. */
@@ -74,6 +82,15 @@ export function sourceDeLaDemande(effect: SaveRequestEffect): { sort?: boolean; 
   const s = effect.source;
   if (!s) return undefined;
   return { ...(s.spell ? { sort: true } : {}), ...(s.magic ? { magique: true } : {}), ...(s.conditions ? { etats: s.conditions } : {}) };
+}
+
+/**
+ * V4-145 (Contre-charme) — les états que l'échec impose : ceux de la source figée, et ceux de l'issue ratée
+ * qui ne tombent pas aussi sur une réussite. Vide : la demande n'en impose aucun.
+ */
+export function etatsEnJeuDeLaDemande(effect: SaveRequestEffect): string[] {
+  const surReussite = new Set(effect.on_success.conditions);
+  return [...new Set([...(effect.source?.conditions ?? []), ...effect.on_fail.conditions.filter((c) => !surReussite.has(c))])];
 }
 
 /**

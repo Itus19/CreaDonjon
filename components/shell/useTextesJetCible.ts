@@ -25,6 +25,8 @@ export function useTextesJetCible(): TextesJetCible {
                 ? t("jetSauvegarde", { cible: nom })
                 : cle === "attenteReactions"
                   ? t("jetAttenteReactions", { cible: nom })
+                  : cle === "prononce"
+                    ? t("jetPrononce", { cible: nom })
                   : t("jetSoin", { cible: nom }),
     erreurJet: t("erreurJet"),
     allie: t("allie"),

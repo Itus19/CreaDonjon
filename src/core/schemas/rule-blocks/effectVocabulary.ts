@@ -259,6 +259,11 @@ export const zPeriodicBrick = z.object({
   kind: z.enum(["damage", "heal"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).max(30).optional(),
+  /**
+   * V4-115 (brique F5) : l'effet ne joue pas si le porteur a subi des dégâts de l'un de ces types depuis le début
+   * de son dernier tour (« si le troll subit des dégâts d'acide ou de feu, ce trait ne fonctionne pas à son prochain tour »).
+   */
+  unless_damaged_by: z.array(z.string().min(1).max(30)).min(1).max(6).optional(),
 });
 export type PeriodicBrick = z.infer<typeof zPeriodicBrick>;
 
