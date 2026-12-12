@@ -9,7 +9,7 @@ let des: number[] = [];
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max, des.shift() ?? 1) - 1 } }));
 
-const { resoudreSortDePnj, sortsJouables } = await import("./npcSpellCasting");
+const { lancerUnSoinTotal, resoudreSortDePnj, sortsJouables } = await import("./npcSpellCasting");
 type Mecanique = Parameters<typeof resoudreSortDePnj>[0]["mecanique"];
 
 const mage: IncantationPnj = {
@@ -219,5 +219,14 @@ describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
     const lance = resoudreSortDePnj({ lanceur: "La liche", cibles: [{ id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 }], incantation: liche, mecanique: mortel, niveauLance: null, nomVu: null, modIncantation: 5 });
     expect(lance.faits[0]).toContain("points de vie inconnus");
     expect(lance.degats.size).toBe(0);
+  });
+
+  it("Mot de pouvoir guérisseur : tous les PV rendus, les cinq états levés et À terre marqué « par sa Réaction »", () => {
+    const guerisseur: Mecanique = { ...mortel, key: "power-word-heal", nom: "Mot de pouvoir guérisseur", genre: "heal", impose: false, effets: donnees["power-word-heal"]!.payload };
+    const r = lancerUnSoinTotal(guerisseur, 9, { id: "participant:g1", pv: { current: 0, max: 85, temp: 0 } });
+    expect(r?.soin).toBe(85);
+    expect(r?.leves).toHaveLength(6);
+    expect(r?.leves.find((e) => e.key === "prone")).toMatchObject({ reaction: true });
+    expect(lancerUnSoinTotal(mortel, 9, { id: "x", pv: { current: 1, max: 2, temp: 0 } })).toBeNull();
   });
 });

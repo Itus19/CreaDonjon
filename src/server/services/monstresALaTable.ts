@@ -29,7 +29,8 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
-import { chargerSortsDesPnj, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
+import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes } from "@/src/server/services/opportunitesTable";
 import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
@@ -476,7 +477,7 @@ async function jouer(
   }
 
   const jouable =
-    mecanique && ((mecanique.genre === "save" && mecanique.sauvegarde !== null && incantation.dd !== null) || (mecanique.genre === "attack" && incantation.bonusAttaque !== null) || mecanique.genre === "damage" || mecanique.genre === "threshold");
+    mecanique && ((mecanique.genre === "save" && mecanique.sauvegarde !== null && incantation.dd !== null) || (mecanique.genre === "attack" && incantation.bonusAttaque !== null) || mecanique.genre === "damage" || mecanique.genre === "threshold" || (mecanique.genre === "heal" && spellSummary(mecanique.effets).healFull));
   if (!mecanique || !jouable) {
     // Un sort que le moteur ne sait pas jouer (un charme, une téléportation) : l'usage part, le MJ en dit l'effet.
     faits.push(`${acteur.label} lance ${nomDuSort} sur ${cibles.map((c) => c.label).join(", ")}. Le moteur ne sait pas jouer ce sort : à toi d'en dire l'effet.`);
@@ -485,6 +486,31 @@ async function jouer(
       ...(mecanique?.concentration ? { concentration: { label: nomDuSort } } : {}),
     };
     await ecrireLanceur(patch);
+    return { ok: true, faits, enAttente: false };
+  }
+
+  // V4-151 : Mot de pouvoir guérisseur — tous les PV de sa cible, ses états levés ; À terre, si elle a encore sa Réaction.
+  if (mecanique.genre === "heal") {
+    const c = cibles[0];
+    if (!c || c.hp_max === null) {
+      faits.push(`${acteur.label} prononce ${nomDuSort} : points de vie de la cible inconnus, à toi d'appliquer le soin.`);
+      await ecrireLanceur(usageApres ? { resourcesUsed: usageApres } : {});
+      return { ok: true, faits, enAttente: false };
+    }
+    const lance = lancerUnSoinTotal(mecanique, niveau, { id: `participant:${c.id}`, pv: { current: c.hp_current ?? 0, max: c.hp_max, temp: c.temp_hp ?? 0 } });
+    if (!lance) return { ok: false, reason: "action_inconnue" };
+    faits.push(`${acteur.label} prononce ${nomDuSort} sur ${c.label} : tous ses points de vie rendus (${lance.soin}).`);
+    const releves = await trancherLesRelevers(supabase, {
+      campaignId: p.campaignId,
+      combat: p.combat,
+      lignes: p.lignes,
+      effets: lance.leves.filter((e) => etatsDe(c).includes(e.key)),
+      ligneDe: (who) => p.lignes.find((l) => `participant:${l.id}` === who),
+      callerIsGm: p.callerIsGm,
+    });
+    faits.push(...releves.faits);
+    faits.push(...(await appliquer([{ action: "heal", who: `participant:${c.id}`, amount: lance.soin }, ...releves.effets], nomDuSort, {})));
+    await ecrireLanceur(usageApres ? { resourcesUsed: usageApres } : {});
     return { ok: true, faits, enAttente: false };
   }
 

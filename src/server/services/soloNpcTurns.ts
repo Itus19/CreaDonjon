@@ -1,4 +1,6 @@
 import "server-only";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
@@ -24,7 +26,7 @@ import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj } from "@/src/core/rules/npcSpells";
-import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
+import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -1690,6 +1692,38 @@ export async function jouerTourDesPnj(
             ? `${pnj.label} n'ose pas s'approcher de ${ligneVisee.label}.`
             : `${pnj.label} ne peut pas bouger (${SRD_CONDITION_EFFECTS[immobile!]?.label.fr ?? "un effet"}).`
         );
+      }
+    }
+
+    // V4-151 : Mot de pouvoir guérisseur (son action) sur l'allié le plus mal en point, lui compris : tombé à 0 PV
+    // (encore au combat), ou à la moitié de ses PV ou moins. Tous ses PV, ses états levés ; À terre, s'il a sa Réaction.
+    const incantationSoin = incantations.get(pnj.entity_id);
+    const ficheSoin = statblocks.get(pnj.entity_id);
+    if (incantationSoin && ficheSoin && esprit?.but !== "survivre") {
+      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const sortTotal = incantationSoin.sorts.find((x) => {
+        const m = mecaniques.get(x.key);
+        return !x.cout && m?.genre === "heal" && spellSummary(m.effets).healFull && composantesDuPnj(pnj, m, incantationSoin).ok && (x.usages === null || (utilises[cleDUsage(x)] ?? 0) < x.usages);
+      });
+      const enPeril = sortTotal
+        ? [pnj, ...allies]
+            .filter((l) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
+            .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1))[0]
+        : undefined;
+      if (sortTotal && enPeril) {
+        const m = mecaniques.get(sortTotal.key)!;
+        const lance = lancerUnSoinTotal(m, sortTotal.niveauLance ?? m.niveau, { id: `participant:${enPeril.id}`, pv: { current: pv.get(enPeril.id) ?? 0, max: enPeril.hp_max!, temp: enPeril.temp_hp ?? 0 } });
+        if (lance) {
+          if (sortTotal.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sortTotal)]: (utilises[cleDUsage(sortTotal)] ?? 0) + 1 });
+          pv.set(enPeril.id, enPeril.hp_max!);
+          effets.push({ action: "heal", who: `participant:${enPeril.id}`, amount: lance.soin });
+          const qui = enPeril.id === pnj.id ? "lui-même" : enPeril.label;
+          faits.push(`${pnj.label} prononce ${m.nom} sur ${qui} : tous ses points de vie rendus (${lance.soin}).`);
+          const releves = await trancherLesRelevers(supabase, { campaignId: params.campaignId, combat, lignes, effets: lance.leves.filter((e) => etatsActuels(enPeril).includes(e.key)), ligneDe: (who) => lignes.find((l) => `participant:${l.id}` === who), callerIsGm: true });
+          effets.push(...releves.effets);
+          faits.push(...releves.faits);
+          continue;
+        }
       }
     }
 

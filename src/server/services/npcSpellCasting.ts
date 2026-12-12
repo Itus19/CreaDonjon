@@ -101,6 +101,33 @@ export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: n
 }
 
 /**
+ * V4-151 — Mot de pouvoir guérisseur lancé par un PNJ : tous les PV de sa cible (`pv` lus sur sa ligne), et les états
+ * qu'il lève (Charmé, Effrayé, Paralysé, Empoisonné, Étourdi ; À terre marqué `reaction`, tranché par l'appelant).
+ * `null` : pas un soin total, ou l'exécuteur le refuse.
+ */
+export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id: string; pv: { current: number; max: number; temp: number } }): { soin: number; leves: Extract<ResolvedEffect, { action: "remove_condition" }>[] } | null {
+  if (m.genre !== "heal" || !m.effets || !spellSummary(m.effets).healFull) return null;
+  const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
+  const joue = runEffectList({
+    effects: charge.effects,
+    durableEffects: charge.durable_effects,
+    actorId: "pnj:lanceur",
+    targetIds: [cible.id],
+    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau } }, [cible.id]: { conditions: [], features: [], numbers: { "hp.current": cible.pv.current, "hp.max": cible.pv.max, "hp.temp": cible.pv.temp } } } },
+    originId: `npc-spell:${m.key}`,
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+  });
+  if (!joue.ok) {
+    console.error("Soin total de PNJ injouable par l'exécuteur", m.key, joue.reason, joue.detail);
+    return null;
+  }
+  const soin = joue.effects.find((e): e is Extract<ResolvedEffect, { action: "heal" }> => e.action === "heal");
+  return { soin: soin ? Math.max(0, soin.amount) : 0, leves: joue.effects.filter((e): e is Extract<ResolvedEffect, { action: "remove_condition" }> => e.action === "remove_condition") };
+}
+
+/**
  * V3.2-161 — La mécanique des sorts que les PNJ du combat savent lancer, en
  * une lecture groupée de leurs fiches de règle (et de leurs noms). Rien n'est
  * lu sans PNJ lanceur de sorts.

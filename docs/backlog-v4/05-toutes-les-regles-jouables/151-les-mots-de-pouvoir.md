@@ -32,9 +32,9 @@ Sur la branche de V4-145 (PR 331), à la demande de l'auteur (« Compléter d'ab
 
 - **Les PNJ et les monstres prononcent Mortel et Étourdissant** (la liche, le glabrezu) : `sortsJouables` les admet ; le PNJ ignore les PV de sa cible et vaut Mortel à ses 12d12 (78), Étourdissant passe d'abord tant que la cible n'est pas étourdie. `resoudreSortDePnj` lit les PV de chaque cible (`CibleDeSort.pv`) et rend `motDePouvoir` (dégâts résolus, effets posés). En solo, la mort passe par les dégâts massifs ; Étourdi tenu avec sa sauvegarde de Constitution ; Vitesse 0 posée jusqu'au prochain tour du lanceur. Même chose à la table, par l'action du monstre.
 - **Se relever par sa Réaction** : `remove_condition` gagne `reaction` (vocabulaire) ; `trancherLesRelevers` (serveur) relève la cible à terre dont la Réaction est libre et la date, la laisse à terre sinon, ne fait rien si elle est debout. Solo et table.
+- **Mot de pouvoir guérisseur lancé par un PNJ** (« Compléter d'abord » encore) : aucune créature du SRD ne l'a, mais un PNJ maison qui l'aurait le prononce en solo, par son action, sur l'allié le plus mal en point, lui compris (tombé à 0 PV et encore au combat, ou à la moitié de ses PV ou moins) : `lancerUnSoinTotal`. À la table, l'action du monstre le joue sur sa cible.
 
 ## Limites
 
-- Aucune créature du SRD ne lance Mot de pouvoir guérisseur : un PNJ ne le choisit pas (seuls ses soins en action bonus sont joués).
 - Le chemin de la table n'a pas encore de test contre la vraie base : les trois fiches n'y seront qu'après le réimport ; noyau, solo et outil de dés sont testés.
 
