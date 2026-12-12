@@ -12,7 +12,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { serverRng } from "@/src/server/services/rng";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
-import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { decompterResistancesLegendaires, type EcrireLesUsages } from "@/src/server/services/resistanceLegendaire";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -26,7 +26,14 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function rollRepeatSavesAtTurnEnd(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; ending: CombatParticipantRow; actorUserId: string }
+  params: {
+    campaignId: string;
+    combatId: string;
+    ending: CombatParticipantRow;
+    actorUserId: string;
+    /** V4-115 : l'écriture journalisée de la bascule de tour (`patchCombatParticipant`, que ce service ne peut importer) ; absente, le dépôt seul. */
+    ecrireUsages?: EcrireLesUsages;
+  }
 ): Promise<{ label: string; roll: number; total: number; dc: number; passed: boolean }[]> {
   const campaign = await getCampaign(supabase, params.campaignId);
   if (!campaign) return [];
@@ -62,8 +69,8 @@ export async function rollRepeatSavesAtTurnEnd(
   if (resistancesEmployees > 0) {
     await decompterResistancesLegendaires(supabase, {
       resolus: jets.filter((j) => j.legendaire).map((j) => ({ action: "saving_throw" as const, who: `participant:${params.ending.id}`, ability: "con", dc: j.dc, roll: j.roll, total: j.total, passed: true, legendary_resistance: true as const })),
-      // Le dépôt seul : la bascule de tour (`combats.ts`) mène ce service, qui ne peut l'importer.
-      ecrire: (id, resourcesUsed) => updateCombatParticipant(supabase, id, { resourcesUsed }),
+      // La bascule de tour (`combats.ts`) donne son écriture journalisée (« ↶ Annuler » rend la Résistance) ; sinon le dépôt seul.
+      ecrire: params.ecrireUsages ?? ((id, resourcesUsed) => updateCombatParticipant(supabase, id, { resourcesUsed })),
       peutEcrire: true,
       note: "JS répété",
     });

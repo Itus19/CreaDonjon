@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { CLE_RESISTANCE_LEGENDAIRE, depenserResistances, usagesDeLaLigne } from "@/src/core/rules/legendaires";
-import { getCombatParticipantById } from "@/src/server/repos/combats";
+import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -34,7 +34,14 @@ export type EcrireLesUsages = (participantId: string, resourcesUsed: Record<stri
  */
 export async function decompterResistancesLegendaires(
   supabase: TypedClient,
-  p: { resolus: readonly ResolvedEffect[]; ecrire: EcrireLesUsages; peutEcrire: boolean; note: string }
+  p: {
+    resolus: readonly ResolvedEffect[];
+    ecrire: EcrireLesUsages;
+    peutEcrire: boolean;
+    note: string;
+    /** Les lignes déjà lues par l'appelant (une joueuse ne lit pas toujours celle d'un monstre) ; absentes : relues. */
+    lignes?: readonly Pick<CombatParticipantRow, "id" | "label" | "resources_used">[];
+  }
 ): Promise<string[]> {
   const parLigne = new Map<string, number>();
   for (const e of p.resolus) {
@@ -44,7 +51,7 @@ export async function decompterResistancesLegendaires(
   }
   const faits: string[] = [];
   for (const [id, n] of parLigne) {
-    const row = await getCombatParticipantById(supabase, id);
+    const row = p.lignes?.find((l) => l.id === id) ?? (await getCombatParticipantById(supabase, id));
     if (!row) continue;
     const usages = usagesDeLaLigne(row.resources_used);
     const faitBase = `${row.label} emploie ${n > 1 ? `${n} Résistances légendaires` : "sa Résistance légendaire"} : la sauvegarde ratée devient une réussite`;

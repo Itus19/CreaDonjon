@@ -17,7 +17,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { castSpell, type CastSpellOutcome, type MetamagicRefusal } from "@/src/server/services/characterActions";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
-import { ecrireUsages } from "@/src/server/services/ecrireUsages";
+import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
 import { serverRng } from "@/src/server/services/rng";
 import type { Locale } from "@/src/i18n/request";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -123,8 +123,16 @@ export async function jouerSortDeZoneALaTable(
   if ("error" in cast) return { ok: false, error: cast.error, ...("refus" in cast ? { refus: cast.refus } : {}) };
 
   const resolus = cast.jeu?.effects ?? [];
-  // V4-115 (F3) : les Résistances légendaires employées ; une joueuse ne les décompte pas (la ligne du monstre est au MJ).
-  faits.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, p.castBase.actorUserId), peutEcrire: p.peutEcrireLesMonstres === true, note: p.spellName })));
+  // V4-115 (F3) : les Résistances légendaires employées ; au nom d'une joueuse, par l'écriture signée du moteur.
+  faits.push(
+    ...(await decompterResistancesLegendaires(supabase, {
+      resolus,
+      ecrire: p.peutEcrireLesMonstres === true ? ecrireUsages(supabase, p.castBase.actorUserId) : ecrireUsagesSignes(supabase, p.campaignId),
+      peutEcrire: true,
+      note: p.spellName,
+      lignes: p.cibles,
+    })),
+  );
   const annonces: AnnonceDeDeplacement[] = [];
   const annoncerLeRecul = (participantId: string) => {
     if (!p.recul) return;

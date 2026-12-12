@@ -667,7 +667,14 @@ async function moveTurn(
     if (sortant) {
       try {
         const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
-        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: combat.campaign_id, combatId: combat.id, ending: sortant, actorUserId: params.actorUserId });
+        const jets = await rollRepeatSavesAtTurnEnd(supabase, {
+          campaignId: combat.campaign_id,
+          combatId: combat.id,
+          ending: sortant,
+          actorUserId: params.actorUserId,
+          // V4-115 : la Résistance légendaire employée s'écrit au journal, annulable comme le reste.
+          ecrireUsages: (participantId, resourcesUsed, note) => patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.actorUserId, note }),
+        });
         // Un état retiré : les lignes relues, pour que l'expiration qui suit ne le remette pas.
         if (jets.some((j) => j.passed)) participantsApresJets = await listCombatParticipants(supabase, combat.id);
       } catch (err) {
