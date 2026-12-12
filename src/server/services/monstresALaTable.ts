@@ -39,6 +39,9 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { serverRng } from "@/src/server/services/rng";
+import { actionLegendairePossible, budgetLegendaire, budgetRestant, depenserActionLegendaire, type ActionLegendaire } from "@/src/core/rules/legendaires";
+import { idDeCreature } from "@/src/core/rules/creatureRecharge";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 
 type TypedClient = SupabaseClient<Database>;
@@ -66,11 +69,14 @@ const zEnAttente = z.object({
   cibleIds: z.array(z.string().min(1).max(60)).min(1).max(30),
 });
 
-export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible";
+export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible";
 
 /** La fiche d'un lanceur : ses actions écrites (actions et actions légendaires), ses caractéristiques. */
 interface FicheDeLanceur {
   actions: { name: string; text: string }[];
+  /** V4-115 (F3) : ses actions légendaires seules, et son budget par round. */
+  legendaires: ActionLegendaire[];
+  budgetLegendaire: number;
   abilities: Record<Ability, number>;
   sauvegarde: (a: Ability) => number;
 }
@@ -85,6 +91,8 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
     const f = lu.data;
     return {
       actions: [...f.actions, ...f.legendary_actions],
+      legendaires: f.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })),
+      budgetLegendaire: budgetLegendaire({ nbActions: f.legendary_actions.length }),
       abilities: f.abilities,
       sauvegarde: (a) => f.saving_throws?.[a] ?? abilityModifier(f.abilities[a]),
     };
@@ -99,6 +107,8 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
     const entrees = [...(car.actions?.actions ?? []), ...(car.legendaryActions?.actions ?? [])];
     return {
       actions: entrees.map(actionDeFiche),
+      legendaires: (car.legendaryActions?.actions ?? []).map(actionDeFiche).map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })),
+      budgetLegendaire: budgetLegendaire({ nbActions: car.legendaryActions?.actions.length ?? 0, uses: car.legendaryActions?.uses }),
       abilities: car.statBlock.abilities,
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
     };
@@ -128,6 +138,8 @@ export async function lancerPourUnMonstre(
     quoi: QuoiLancer;
     cibleIds: string[];
     locale: Locale;
+    /** V4-115 (F3, esquisse A) : le nom de l'action légendaire qui porte ce lancer ; son coût part du budget. */
+    legendaire?: string;
   },
 ): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusLancer }> {
   const combat = await getCombatById(supabase, params.combatId);
@@ -161,6 +173,7 @@ async function jouer(
     /** V4-127 : faux quand le sort part après la réponse d'une joueuse au Contresort ; lectures et écritures signées. */
     callerIsGm: boolean;
     avant?: string[];
+    legendaire?: string;
   },
 ): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusLancer }> {
   const acteur = p.lignes.find((l) => l.id === p.acteurId);
@@ -173,8 +186,20 @@ async function jouer(
   if (!campagne) return { ok: false, reason: "not_found" };
   const pcs = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const estPj = (l: CombatParticipantRow) => l.entity_id !== null && pcs.has(l.entity_id);
-  const utilises = usagesDe(acteur);
+  let utilises = usagesDe(acteur);
+  // V4-115 (F3) : une action légendaire paie son coût sur le budget du round (et pose son verrou) ; le reste
+  // de l'écriture de la ligne part de ces usages, dans la même écriture que ceux du sort ou de la capacité.
+  let legendaireJouee: string | null = null;
+  if (p.legendaire) {
+    const a = fiche.legendaires.find((x) => x.name === p.legendaire);
+    // Jamais pendant son propre tour (« at the end of another creature's turn »).
+    const sonTour = orderParticipants(p.lignes)[p.combat.turn_index]?.id === acteur.id;
+    if (!a || sonTour || !actionLegendairePossible(a, utilises, fiche.budgetLegendaire)) return { ok: false, reason: "legendaire_impossible" };
+    utilises = depenserActionLegendaire(utilises, a);
+    legendaireJouee = a.name;
+  }
   const faits: string[] = [...(p.avant ?? [])];
+  if (legendaireJouee) faits.push(`${acteur.label} joue une action légendaire : ${legendaireJouee} (reste ${budgetRestant(utilises, fiche.budgetLegendaire)} sur ${fiche.budgetLegendaire}).`);
 
   // Les fiches du wiki des cibles qui ne sont pas des personnages, lues une fois (sauvegarde).
   const pnjDuWiki = cibles.filter((c) => c.source_kind === "entity" && c.entity_id && !estPj(c)).map((c) => c.entity_id!);
@@ -245,8 +270,9 @@ async function jouer(
     return changes;
   };
   /** La ligne du lanceur : ses usages, sa concentration, et la phrase du journal (annulable pour le MJ). */
-  const ecrireLanceur = async (patch: { resourcesUsed?: Record<string, number>; concentration?: { label: string } }): Promise<void> => {
+  const ecrireLanceur = async (demande: { resourcesUsed?: Record<string, number>; concentration?: { label: string } }): Promise<void> => {
     const note = faits.join(" ");
+    const patch = legendaireJouee && !demande.resourcesUsed ? { ...demande, resourcesUsed: utilises } : demande;
     if (Object.keys(patch).length === 0) {
       await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: acteur.id, before: acteur, after: acteur, note, actorUserId: p.userId, actor: p.callerIsGm ? "gm" : "player" });
       return;
@@ -374,18 +400,20 @@ async function jouer(
         quoi: p.quoi,
         cibleIds: cibles.map((c) => c.id),
       });
+      // V4-115 : l'action légendaire est jouée dès qu'il commence à lancer ; le sort repris après la réponse ne la repaie pas.
       await updateCombatParticipant(supabase, acteur.id, {
         turnUsage: {
           ...usageLanceur,
           once: { ...usageLanceur.once, [SORT_DE_MONSTRE_EN_ATTENTE]: attente },
         } as unknown as Json,
+        ...(legendaireJouee ? { resourcesUsed: utilises as unknown as Json } : {}),
       });
       faits.push(`${acteur.label} commence à lancer ${nomDuSort} : ${contreurs.map((c) => `${c.ligne.label} (${c.label})`).join(", ")} peut le contrer. Le sort attend la réponse.`);
       await journalCombatEvent(supabase, p.combat, {
         target: "participant",
         targetId: acteur.id,
         before: acteur,
-        after: acteur,
+        after: legendaireJouee ? { ...acteur, resources_used: utilises as unknown as Json } : acteur,
         note: faits.join(" "),
         actorUserId: p.userId,
         actor: "gm",

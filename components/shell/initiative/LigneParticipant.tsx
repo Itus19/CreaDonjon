@@ -25,7 +25,8 @@ import {
 } from "@/lib/ui/initiative";
 import AnneauPv from "./AnneauPv";
 import IconeGenre from "./IconeGenre";
-import ActionsParticipant, { type DetailsParticipant } from "./ActionsParticipant";
+import ActionsParticipant, { legendairesDesDetails, type DetailsParticipant } from "./ActionsParticipant";
+import { pastilles } from "@/lib/ui/legendairesALaTable";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { demandeUneSource } from "@/src/core/rules/etats";
 
@@ -106,7 +107,13 @@ export default function LigneParticipant({
   const pv = libellePv(p);
   const aPv = p.hp_max !== null && p.hp_max > 0;
   const horsCombat = aPv && (p.hp_current ?? 0) <= 0;
-  const repereLigne = etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
+  // V4-115 (esquisse A) : le budget légendaire et les Résistances légendaires, en pastilles sur la ligne.
+  const legendaires = legendairesDesDetails(details, p.resources_used);
+  const compteurs = [
+    ...(legendaires && legendaires.budget > 0 ? [{ quoi: t("legendaire"), reste: legendaires.restant, max: legendaires.budget }] : []),
+    ...(legendaires?.resistance ? [{ quoi: t("resistanceLegendaire"), reste: legendaires.resistance.reste, max: legendaires.resistance.max }] : []),
+  ];
+  const repereLigne = compteurs.length > 0 || etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
   const peutRenommer = !p.is_ally && !estUnPj(p);
   // V4-146 (esquisse A) : sur un allié, une pastille par porteur d'aura quand l'un des deux n'a pas de jeton ; posés tous deux, le plan mesure.
   const dansLAura = aurasADire(p, participants, porteursDAura);
@@ -189,6 +196,11 @@ export default function LigneParticipant({
                 {etats.map((e) => (
                   <span key={e} className="rounded-full border border-gm px-1.5 text-xs text-gm">
                     {conditionLabel(e)}
+                  </span>
+                ))}
+                {compteurs.map((c) => (
+                  <span key={c.quoi} title={t("pastillesDe", c)} className="whitespace-nowrap rounded-full border border-accent/60 px-1.5 text-xs text-accent">
+                    {c.quoi} <span className="font-mech tracking-[0.15em]">{pastilles(c.reste, c.max)}</span>
                   </span>
                 ))}
                 {concentration && <span className="rounded-full border border-edge px-1.5 text-xs text-ink-soft">{t("concentration", { sort: concentration })}</span>}
@@ -433,7 +445,7 @@ export default function LigneParticipant({
             <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
             <ActionsParticipant
               details={details}
-              contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet }}
+              contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif }}
             />
           </div>
 

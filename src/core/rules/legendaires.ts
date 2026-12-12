@@ -1,6 +1,7 @@
 import type { CreatureActionPlay, CreatureUsage } from "../schemas/rule-blocks/creatureBlocks";
 import type { PeriodicBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { usageDe } from "./creatureRecharge";
+import { coutLegendaireDuNom } from "./actionDeCreature";
 import { readMultiattack } from "./multiattaque";
 
 /**
@@ -52,9 +53,9 @@ export function seVerrouille(texte: string): boolean {
   return /can't take this action again until the start of its next turn|ne peut (?:alors )?plus (?:entreprendre|effectuer|prendre) cette action jusqu/i.test(texte);
 }
 
-/** Le coût d'une action légendaire en utilisations (« Costs 2 Actions » : 2 ; sinon 1). */
-export function coutLegendaire(play: Pick<CreatureActionPlay, "legendary_cost"> | undefined): number {
-  return play?.legendary_cost ?? 1;
+/** Le coût d'une action légendaire en utilisations (« Costs 2 Actions » : 2 ; sinon 1), écrit en briques ou lu dans son nom. */
+export function coutLegendaire(a: Pick<ActionLegendaire, "name" | "play">): number {
+  return a.play?.legendary_cost ?? coutLegendaireDuNom(a.name) ?? 1;
 }
 
 export interface ActionLegendaire {
@@ -67,12 +68,17 @@ export interface ActionLegendaire {
 
 /** L'action peut-elle se jouer maintenant ? Le budget la paie, et elle n'est pas verrouillée depuis son dernier usage. */
 export function actionLegendairePossible(a: ActionLegendaire, used: Usages, budget: number): boolean {
-  return coutLegendaire(a.play) <= budgetRestant(used, budget) && !(used[`${VERROU}${a.id}`] ?? 0);
+  return coutLegendaire(a) <= budgetRestant(used, budget) && !(used[`${VERROU}${a.id}`] ?? 0);
+}
+
+/** L'action « une fois jusqu'à son prochain tour » a-t-elle déjà été jouée ? */
+export function estVerrouillee(a: Pick<ActionLegendaire, "id">, used: Usages): boolean {
+  return (used[`${VERROU}${a.id}`] ?? 0) > 0;
 }
 
 /** Dépense l'action : son coût sur le budget, et son verrou si son texte le dit. */
 export function depenserActionLegendaire(used: Usages, a: ActionLegendaire): Record<string, number> {
-  const out: Record<string, number> = { ...used, [CLE_BUDGET_LEGENDAIRE]: (used[CLE_BUDGET_LEGENDAIRE] ?? 0) + coutLegendaire(a.play) };
+  const out: Record<string, number> = { ...used, [CLE_BUDGET_LEGENDAIRE]: (used[CLE_BUDGET_LEGENDAIRE] ?? 0) + coutLegendaire(a) };
   if (seVerrouille(a.text)) out[`${VERROU}${a.id}`] = 1;
   return out;
 }
