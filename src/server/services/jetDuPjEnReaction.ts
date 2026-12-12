@@ -7,6 +7,7 @@ import { attackVerdict } from "@/src/core/rules/targeting";
 import { unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
+import { rngDeLaTable, type DeSaisi } from "@/src/core/dice/deLaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -25,6 +26,8 @@ export async function jetAuPassageDuPj(
     cible: { label: string; ac: number | null };
     /** V4-67 : l'action préparée (Se tenir prêt) ; `distance` : sa cible est hors d'allonge, une arme à distance seulement. */
     preparee?: { distance: boolean };
+    /** V4-162 (V4-159) : le dé de la table, saisi par la joueuse ou par le MJ pour elle ; le d20 à l'attaque, le reste aux dégâts. */
+    tableDice?: readonly DeSaisi[];
   }
 ): Promise<{ phrase: string; degats: number; sansArme?: true }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
@@ -41,6 +44,8 @@ export async function jetAuPassageDuPj(
   if (!arme && aDistance) return { phrase: `${p.label} n'a aucune arme à distance pour atteindre ${p.cible.label}.`, degats: 0, sansArme: true };
 
   const ca = p.cible.ac;
+  const rngAttaque = rngDeLaTable((p.tableDice ?? []).filter((d) => d.faces === 20), serverRng);
+  const rngDegats = rngDeLaTable((p.tableDice ?? []).filter((d) => d.faces !== 20), serverRng);
   let total: number;
   let naturel: number;
   let critique = false;
@@ -48,7 +53,7 @@ export async function jetAuPassageDuPj(
   let nom: string;
   let degats = 0;
   if (arme) {
-    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale });
+    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale, rng: rngAttaque });
     if ("error" in jet || !jet.attack) throw new Error(`Attaque d'opportunité impossible : ${"error" in jet ? jet.error : "pas d'arme"}`);
     ({ total } = jet.attack);
     naturel = jet.attack.trace[0]?.value ?? total;
@@ -56,13 +61,13 @@ export async function jetAuPassageDuPj(
     echec = jet.attack.isCriticalFail;
     nom = jet.weaponLabel;
     if (attackVerdict(jet.attack, ca) !== "miss") {
-      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale });
+      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
       degats = d.damage?.total ?? 0;
     }
   } else {
     const mains = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
-    naturel = serverRng.nextInt(20) + 1;
+    naturel = rngAttaque.nextInt(20) + 1;
     total = naturel + mains.attackModifier;
     critique = naturel === 20;
     echec = naturel === 1;
@@ -74,7 +79,7 @@ export async function jetAuPassageDuPj(
   const touche = verdict !== "miss" && degats > 0;
   return {
     phrase:
-      `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
+      `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
   };

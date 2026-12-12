@@ -33,6 +33,7 @@ import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/s
 import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
+import { rngDeLaTable } from "@/src/core/dice/deLaTable";
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
 
 type TypedClient = SupabaseClient<Database>;
@@ -198,6 +199,15 @@ export async function answerSaveRequest(
     expression = roll.expression;
     ast = roll.ast;
     trace = roll.trace as unknown as Json;
+  } else if (!params.input.modifierIncluded && dice.length > 0) {
+    // V4-162 (V4-159) : le dé de la table saisi seul ; les dés de bonus de la cible (Bénédiction) sont lancés par le serveur.
+    // L'avantage se joue à la table (deux vrais dés, le bon gardé) : le d20 saisi est celui qui compte.
+    const roll = resolveCheckRoll({ modifier: bonus, advantage: "normal", bonusDice: dice }, rngDeLaTable([{ faces: 20, value: params.input.natural }], serverRng));
+    natural = params.input.natural;
+    total = roll.total;
+    expression = `${roll.expression} (d20 de la table : ${natural})`;
+    ast = roll.ast;
+    trace = roll.trace as unknown as Json;
   } else {
     ({ natural, total } = saveTotal(params.input, bonus));
     expression = params.input.modifierIncluded ? `${total} (annoncé, modificateur inclus)` : `${natural} (annoncé) + ${bonus}`;
@@ -239,7 +249,12 @@ export async function answerSaveRequest(
   // La réponse, d'abord : la fonction refuse un autre compte, une demande
   // déjà répondue ou annulée — rien d'autre n'est écrit avant.
   const answered = await answerSaveRequestRow(supabase, { requestId: request.id, natural, total });
-  if (!answered) return { ok: false, reason: "refused" };
+  if (!answered) {
+    // V4-162 : deux réponses en même temps (la joueuse et le MJ) ; la fonction n'en garde qu'une. L'autre lit
+    // « déjà sa réponse », pas un refus de droit.
+    const relue = await getSaveRequestById(supabase, request.id);
+    return { ok: false, reason: relue && relue.status !== "pending" ? "not_pending" : "refused" };
+  }
   const passed = total >= request.dc;
 
   const sessionId = await getOrOpenSessionForCampaign(supabase, request.campaign_id);
@@ -270,7 +285,8 @@ export async function answerSaveRequest(
     payload: {
       __v: 1,
       save_request: { id: request.id, origin_roll_id: request.origin_roll_id, label: request.label, ability: request.ability, dc: request.dc, natural, total, passed },
-      facts: [`${request.label} : ${total} — ${passed ? "réussie" : "ratée"}.`],
+      // V4-162 : la réponse d'un PJ saisie par le MJ (elle joue sans l'application, ou il répond pour elle) se dit au journal.
+      facts: [`${request.label} : ${total} — ${passed ? "réussie" : "ratée"}${!answeringAsTarget && request.target_user_id !== null ? " (réponse saisie par le MJ)" : ""}.`],
     } as unknown as Json,
   });
 

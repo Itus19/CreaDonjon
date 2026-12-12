@@ -112,12 +112,15 @@ export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).
 export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;
 
 /** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
-export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
+/** V4-162 (V4-159) : le dé de la table d'une attaque au passage : un d20, puis les dés de l'arme (lancés seulement si elle touche). */
+const zDesDuCoupAuPassage = zDesDeLaTable.refine((des) => des.filter((d) => d.faces === 20).length <= 1, { message: "Un seul d20 pour cette attaque." });
+
+export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
 
 /** V4-109 (esquisse A) — répondre à une réaction offerte à la table (Représailles) : la règle en clé kebab-case, sans « : ». */
 export const reactionTableSchema = z
-  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean() })
+  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() })
   .strict();
 
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
