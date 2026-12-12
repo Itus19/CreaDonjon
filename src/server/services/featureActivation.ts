@@ -48,7 +48,7 @@ import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
@@ -157,6 +157,8 @@ export async function activateFeature(
     ruleKey: string;
     activationId: string;
     variantId: string | null;
+    /** V4-173 : sans variante nommée, celle qui répond à ce type de dégâts (une réaction aux dégâts subis). */
+    typeDesDegats?: string;
     /** Participants du combat en cours visés (sans préfixe). Vide : sur soi, ou sans cible. */
     targetParticipantIds: readonly string[];
     callerId: string;
@@ -285,7 +287,8 @@ export async function activateFeature(
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
-  const variant = params.variantId ? activation.variants?.find((v) => v.id === params.variantId) : undefined;
+  const variantId = params.variantId ?? varianteSelonLesDegats(activation, params.typeDesDegats);
+  const variant = variantId ? activation.variants?.find((v) => v.id === variantId) : undefined;
   const effectNodes = variant ? variant.effects : activation.effects;
 
   const campaign = await getCampaign(supabase, params.campaignId);
@@ -480,7 +483,7 @@ export async function activateFeature(
   const plan = planActivation({
     block,
     activationId: params.activationId,
-    variantId: params.variantId,
+    variantId,
     actorId: params.entityId,
     // V3.1-185 : hors combat, personne à viser ; une aptitude qui vise une créature ou un allié s'applique à soi
     // (Imposition des mains : « qui peut être vous-même »). Viser un adversaire reste refusé (`no_target`).

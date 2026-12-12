@@ -1,4 +1,5 @@
 import "server-only";
+import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
@@ -614,7 +615,9 @@ export async function castSoloSpell(
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
     const typeDegats = energie?.type ?? premierEffet?.summary.damageType;
     if (energie) facts.push(`${spell.label} : énergie ${DAMAGE_TYPE_FR[energie.type] ?? energie.type}${energie.by === "engine" ? " (choisie par le moteur, faute d'énergie nommée)" : ""}.`);
-    const lancerLAttaque = () => rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+    // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
+    const faitsDeLaCible = await marquesDeLaCibleSolo(supabase, { ctx, targetId: target?.id ?? null });
+    const lancerLAttaque = () => rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: spell.key, advantage: choice.advantage, locale: params.locale, ...(faitsDeLaCible ? { faits: faitsDeLaCible } : {}), ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
     const rolled = await lancerLAttaque();
     if ("error" in rolled) return { error: spellError(rolled.error) };
     let attack = rolled.attack;

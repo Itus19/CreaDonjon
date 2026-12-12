@@ -93,6 +93,8 @@ const zPendingRoll = z.object({
   critical: z.boolean().optional(),
   /** V4-146 : le type de la créature visée (Châtiment divin contre un Fiélon ou un Mort-vivant). */
   targetCreatureType: z.string().max(40).nullable().optional(),
+  targetWounded: z.boolean().optional(),
+  damageType: z.string().max(40).optional(),
 });
 
 const zVueDeFrappe = z.object({

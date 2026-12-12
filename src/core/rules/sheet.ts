@@ -16,13 +16,13 @@
 import { abriDesModificateurs, CIBLE_ABRI, nomDeLAbri } from "./abri";
 import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
-import { conditionVaut, type FaitsDuJet } from "./situation";
+import { conditionVaut, figerAptitudes, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
 import { armorTrainingsOf, capabilitiesOf, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 import { computeEncumbrance, encumbranceModifiers, type EncumbranceResult } from "./encumbrance";
 import type { CharacterRules, MulticlassPrerequisites } from "../schemas/rule-blocks/characterRules";
-import type { FreeCast } from "../schemas/rule-blocks/choices";
+import type { FreeCast, FreeCastResolu } from "../schemas/rule-blocks/choices";
 import { rollDice } from "../dice/roll";
 import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
@@ -229,7 +229,7 @@ export interface GrantedSpell {
   saveDc?: number;
   attackBonus?: number;
   alwaysPrepared: boolean;
-  freeCast?: FreeCast;
+  freeCast?: FreeCastResolu;
 }
 
 export type Warning =
@@ -499,6 +499,12 @@ export interface DerivedSheet {
   dangerSense: boolean;
   /** V4-136 (Esprit occulte, cible `concentration_advantage`) : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration. */
   concentrationAdvantage: boolean;
+  /** V4-173 (Chasseur implacable) : les sorts dont subir des dégâts ne rompt pas la Concentration (`concentration_kept.<sort>`). */
+  concentrationKept: string[];
+  /** V4-173 (Cauchemar de la horde) : les attaques d'opportunité contre le personnage ont le Désavantage. */
+  opportunityDisadvantage: boolean;
+  /** V4-173 (Infatigable) : chaque repos court retire un niveau d'Épuisement. */
+  shortRestExhaustion: boolean;
   /** V4-130 (Puissance indomptable, cible `indomitable_might`) : un total de Force jamais sous la valeur de Force (`totalIndomptable`). */
   indomitableMight: boolean;
   /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
@@ -906,9 +912,22 @@ export function characterSheet(
     const target = resolveChoiceTarget(b.m.target, build.choices);
     return target === null ? [] : [target === b.m.target ? b : { ...b, m: { ...b.m, target } }];
   });
+  // V4-173 : une condition `has_feature` se fige ici, avec les règles du personnage (Tueur implacable).
+  const aptitudesDuPerso = clesDesAptitudes(features);
+  const figes = tousLesBruts.flatMap((b): Brut[] => {
+    if (!b.m.if) return [b];
+    const reste = figerAptitudes(b.m.if, aptitudesDuPerso);
+    if (reste === false) return [];
+    if (reste === true) {
+      const m: Modifier = { ...b.m };
+      delete m.if;
+      return [{ ...b, m }];
+    }
+    return [{ ...b, m: { ...b.m, if: reste } }];
+  });
   // V4-106 (E6, E7) : un modificateur en situation n'entre dans aucune valeur de la fiche ; il est résolu à part, plus bas.
-  const brutsEnSituation = tousLesBruts.filter((b) => b.m.if !== undefined);
-  const bruts = tousLesBruts.filter((b) => b.m.if === undefined);
+  const brutsEnSituation = figes.filter((b) => b.m.if !== undefined);
+  const bruts = figes.filter((b) => b.m.if === undefined);
   const formulaWarnings: Warning[] = [];
   const refsFor = (origin: string | undefined, extra: Refs): Refs => {
     const classLevel = grantingClassLevel(origin ?? "", build.classes);
@@ -1136,6 +1155,9 @@ export function characterSheet(
   // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
   const dangerSense = drapeau("danger_sense");
   const concentrationAdvantage = drapeau("concentration_advantage");
+  const concentrationKept = defensesDe("concentration_kept.");
+  const opportunityDisadvantage = drapeau("opportunity_attacks_against.disadvantage");
+  const shortRestExhaustion = drapeau("short_rest.exhaustion");
   const indomitableMight = drapeau("indomitable_might");
   const conditionImmunities = defensesDe("immune_condition.");
   // V4-110 : les capacités de monde, des étiquettes fermées (un drapeau, ou une portée pour la vue).
@@ -1198,7 +1220,7 @@ export function characterSheet(
         label: f.label,
         alwaysPrepared: s.alwaysPrepared,
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
-        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? { freeCast: s.freeCast } : {}),
+        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}) : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
           : {}),
@@ -1210,7 +1232,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
+    evasion, elusive, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
     prerequisiteFacts,
   };
 }
@@ -1221,6 +1243,16 @@ const SANS_DE: Rng = {
     throw new Error("un maximum de ressource ne lance pas de dé");
   },
 };
+
+/**
+ * V4-173 — le lancer gratuit d'un sort accordé, sa colonne de classe lue (Ennemi juré : `class_specific_favored_enemies`).
+ * Une colonne absente ou nulle : pas de lancer gratuit (jamais un nombre inventé).
+ */
+function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, number>>): { freeCast?: FreeCastResolu } {
+  if (typeof fc.uses !== "object") return { freeCast: { ...fc, uses: fc.uses } };
+  const n = colonnes[fc.uses.column] ?? 0;
+  return n > 0 ? { freeCast: { ...fc, uses: n } } : {};
+}
 
 /** La dernière ligne de progression atteinte au niveau `level` (colonnes `column.<clé>`). */
 function progressionAt(progression: ResolvedClass["progression"], level: number): Record<string, number> {

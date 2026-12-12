@@ -1342,5 +1342,81 @@
         "value": 90
       }
     ]
+  },
+  "ranger-roving": {
+    "_regle": "Arpenteur (Rôdeur 6, V4-173) : +3 m (10 pieds) de Vitesse sans armure lourde ; Vitesses d'escalade et de nage égales à la Vitesse.",
+    "modifiers": [
+      {
+        "target": "speed",
+        "op": "add",
+        "value": 10,
+        "when": {
+          "armor": [
+            "none",
+            "light",
+            "medium"
+          ]
+        }
+      },
+      {
+        "target": "speed.climb",
+        "op": "min",
+        "value": {
+          "op": "ref",
+          "name": "speed"
+        }
+      },
+      {
+        "target": "speed.swim",
+        "op": "min",
+        "value": {
+          "op": "ref",
+          "name": "speed"
+        }
+      }
+    ]
+  },
+  "ranger-relentless-hunter": {
+    "_regle": "Chasseur implacable (Rôdeur 13, V4-173) : subir des dégâts ne rompt pas la Concentration sur la Marque du chasseur (le jet de Constitution n'a pas lieu, `concentrationTenueSousLesCoups`).",
+    "modifiers": [
+      {
+        "target": "concentration_kept.hunters-mark",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "ranger-precise-hunter": {
+    "_regle": "Chasseur précis (Rôdeur 17, V4-173) : l'Avantage aux jets d'attaque contre la créature marquée par sa Marque du chasseur.",
+    "modifiers": [
+      {
+        "target": "attack",
+        "op": "advantage",
+        "if": {
+          "op": "target_bears_effect",
+          "key": "hunters-mark"
+        }
+      }
+    ]
+  },
+  "ranger-feral-senses": {
+    "_regle": "Sens sauvages (Rôdeur 18, V4-173) : Vision aveugle sur 9 m.",
+    "modifiers": [
+      {
+        "target": "sense.blindsight",
+        "op": "min",
+        "value": 9
+      }
+    ]
+  },
+  "ranger-tireless": {
+    "_regle": "Infatigable (Rôdeur 10, V4-173) : un niveau d'Épuisement en moins à chaque repos court (`shortRestExhaustion`) ; les PV temporaires sont une activation (playable-2024.json).",
+    "modifiers": [
+      {
+        "target": "short_rest.exhaustion",
+        "op": "set",
+        "value": 1
+      }
+    ]
   }
 }

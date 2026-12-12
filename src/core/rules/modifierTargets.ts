@@ -139,6 +139,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-152 : l'abri reçu d'une règle (2 partiel, 5 important), le plus fort l'emporte.
   { target: "cover", category: "cover" },
   { target: "indomitable_might", category: "defense_trait" },
+  // V4-173 : Cauchemar de la horde, Infatigable, Chasseur implacable (des drapeaux lus par le moteur).
+  { target: "opportunity_attacks_against.disadvantage", category: "defense_trait" },
+  { target: "short_rest.exhaustion", category: "defense_trait" },
+  { target: "concentration_kept.hunters-mark", category: "defense_trait" },
   ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).

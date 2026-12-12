@@ -10,6 +10,8 @@ import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/cor
 import { poserPret, type ActionPrepareeKind, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { estObjetDeSort, vitesseDeLObjetDeSort } from "@/src/core/rules/targeting";
+import { distance } from "@/src/core/rules/geometry";
+import { briseurDeHordesPermis, depenserBriseurDeHordes } from "@/src/core/rules/rodeur";
 import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -66,8 +68,14 @@ export async function spendTurnBudgetFor(
     callerId?: string;
     /** Les effets que ce geste vient de poser, gardés (`clé/effet`). */
     epargner?: readonly string[];
+    /**
+     * V4-173 : une attaque d'arme contre `cible` (l'id de sa ligne), retenue comme cible initiale d'un Briseur de
+     * hordes ; `demande` : cette attaque EST le Briseur de hordes (esquisse 2A), gratuite si la règle le permet.
+     * `distanceDe` : de la ligne d'une cible initiale à celle-ci, en mètres (`null` sans plan).
+     */
+    horde?: { cible: string; demande: boolean; aLOption: boolean; distanceDe: (initiale: string) => number | null };
   },
-): Promise<({ over: boolean; budget: TurnBudget } & Interdit) | null> {
+): Promise<({ over: boolean; budget: TurnBudget; hordeBreaker?: boolean } & Interdit) | null> {
   const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.kind === "magic" ? [ONCE_MAGIE] : [])];
   return updateTurnBudgetFor(
     supabase,
@@ -79,7 +87,13 @@ export async function spendTurnBudgetFor(
       let budget = initial;
       for (const g of params.grants ?? []) budget = grantTurnBudget(budget, g);
       if (params.light === "extra") return spendLightExtraAttack(budget);
-      return spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      const h = params.horde;
+      if (h?.demande) {
+        const permis = briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: budget.derniereCible ? h.distanceDe(budget.derniereCible) : null });
+        if (permis) return { budget: depenserBriseurDeHordes(budget, h.cible), over: false, hordeBreaker: true };
+      }
+      const r = spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      return h ? { ...r, budget: { ...r.budget, derniereCible: h.cible }, ...(h.demande ? { hordeBreaker: false } : {}) } : r;
     },
     params.limitKey,
     aDater.length > 0 ? (once, stampDeSonTour) => daterDuTour(once, aDater, stampDeSonTour) : undefined,
@@ -341,7 +355,20 @@ export async function depenserGesteSolo(
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const interdit = interditParEtats(etatsDeLaLigne(lu.ligne, params.effets, definitions), params.cout.light === "extra" ? "bonus" : params.cout.kind, lu.budget);
   if (interdit) return { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit, definitions) };
-  const spent = depenserGeste(lu.budget, params.cout, params.attacksPerAction);
+  // V4-173 (Briseur de hordes) : la distance de la cible initiale à la nouvelle, lue sur le plan (null sans positions).
+  const h = params.cout.horde;
+  const cout: CoutDuGeste = h
+    ? (() => {
+        const pos = (id: string | undefined) => {
+          const l = id ? lu.lignes.find((x) => x.id === id.replace(/^participant:/, "")) : undefined;
+          return l && l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null;
+        };
+        const de = pos(lu.budget.derniereCible);
+        const a = pos(h.cible);
+        return { ...params.cout, horde: { ...h, distanceM: de && a ? distance(de, a) : null } };
+      })()
+    : params.cout;
+  const spent = depenserGeste(lu.budget, cout, params.attacksPerAction);
   const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });

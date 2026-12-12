@@ -123,7 +123,8 @@ export const zEffectDuration = z.union([
      */
     amount_formula: zFormulaNode.optional(),
   }),
-  z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source"]), which: z.enum(["current", "next"]) }),
+  /** V4-173 : `whose: "current"`, la créature dont c'est le tour quand l'effet se pose (Défense du chasseur supérieure : « jusqu'à la fin du tour en cours »). */
+  z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source", "current"]), which: z.enum(["current", "next"]) }),
   /** V4-167 : `rest: "long"`, seulement un repos long (Compagnon sauvage) ; absent : tout repos. */
   z.object({ unit: z.literal("until_rest"), rest: z.literal("long").optional() }),
   z.object({ unit: z.literal("permanent") }),

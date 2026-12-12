@@ -165,12 +165,23 @@ export interface SortieJet {
   entiteId?: string;
   /** V4-147 : lit les jetons du plan au toucher de « Choisir sur le plan » (une lecture, seulement sur ce geste). */
   chargerJetons?: () => Promise<JetonPlan[] | null>;
+  /** V4-173 (esquisse 1A) : le nom de la créature Cachée que ce test de Perception a trouvée ; elle n'est plus Cachée. */
+  revealed?: string;
+  /** V4-173 (esquisse 2A) : des attaques proposées sous le résultat (Briseur de hordes), chacune ouvre l'outil sur une autre cible. */
+  ouvertures?: OuvertureDeJet;
+}
+
+/** V4-173 — une rangée de pastilles sous un résultat : chacune ouvre l'outil avec son préréglage et sa cible. */
+export interface OuvertureDeJet {
+  titre: string;
+  choix: { id: string; libelle: string; cibleId: string; preReglage: PreReglage }[];
 }
 
 /** Un geste proposé après un jet : son libellé, et le jet qu'il lance (même forme qu'un `lancer`). */
 export interface SuiteDeJet {
   libelle: string;
-  lancer: () => Promise<SortieJet | null>;
+  /** `pastilles` : celles cochées dans l'outil des dégâts quand `preReglage` en propose (V4-173, Proie supérieure) ; sinon rien. */
+  lancer: (pastilles?: readonly string[]) => Promise<SortieJet | null>;
   /** V3.1-106 : quand la suite est lancée, ce réglage remplace celui de l'outil (la grille montre les dés des dégâts, pas le d20 de l'attaque). */
   preReglage?: PreReglage;
   /** V3.1-106 : le second bouton de la bande (« Faire échouer ») ; sa sortie s'affiche telle quelle, sans rien lancer ni écrire. */
@@ -240,6 +251,11 @@ export interface PreReglage {
    * cocher se lit « jusqu'à N cibles » au lieu d'une zone, et la première cochée n'entraîne personne.
    */
   ciblesMax?: number;
+  /**
+   * V4-173 (esquisse 1A) : un test de Perception ou de Survie pendant un combat : « Qui cherchez-vous ? »
+   * liste les créatures ; la choisie part dans `cible` de la route de la fiche, qui calcule l'Avantage.
+   */
+  chercher?: { cibles: CibleDeJet[] };
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */
@@ -247,6 +263,26 @@ export interface PastilleDeJet {
   id: string;
   libelle: string;
   detail?: string;
+  /**
+   * V4-173 (esquisse 3A) : des pastilles d'un même groupe s'excluent (une seule cochée), sous le titre du groupe
+   * porté par la première (Proie supérieure : une créature seulement).
+   */
+  groupe?: string;
+  titreGroupe?: string;
+}
+
+/**
+ * V4-173 : les pastilles rangées pour l'écran. Une pastille sans groupe a sa rangée ; celles d'un même groupe
+ * (consécutives) partagent une rangée, sous le titre de la première.
+ */
+export function rangeesDePastilles(pastilles: readonly PastilleDeJet[]): PastilleDeJet[][] {
+  const rangees: PastilleDeJet[][] = [];
+  for (const pa of pastilles) {
+    const derniere = rangees[rangees.length - 1];
+    if (pa.groupe && derniere && derniere[0]?.groupe === pa.groupe) derniere.push(pa);
+    else rangees.push([pa]);
+  }
+  return rangees;
 }
 
 /** Un participant du combat qu'un jet peut viser (V3.1-38). */
@@ -255,6 +291,8 @@ export interface CibleDeJet {
   label: string;
   /** Une ligne sous le nom (« Allié », « Adversaire »…), déjà traduite. */
   info?: string;
+  /** V4-173 (esquisse 4A) : le Savoir du chasseur sur cette créature (« Résiste : froid »), en petite étiquette. */
+  savoir?: string;
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */
@@ -294,10 +332,15 @@ export function cheminAction(action: ActionFiche): "ability-check" | "skill-chec
 }
 
 /** La partie propre au test dans le corps de la requête (`ability`, `skill`, ou rien pour l'initiative). */
-export function corpsAction(action: ActionFiche): { ability: Ability } | { skill: Skill } | Record<string, never> {
+export function corpsAction(action: ActionFiche, cibleId?: string | null): { ability: Ability } | { skill: Skill; cible?: string } | Record<string, never> {
   if (action.kind === "ability" || action.kind === "save") return { ability: action.ability };
-  if (action.kind === "skill") return { skill: action.skill };
+  if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: `participant:${cibleId}` } : {}) };
   return {};
+}
+
+/** V4-173 (esquisse 1A) : chercher ou pister, c'est Perception ou Survie. */
+export function cherchePeutViser(action: ActionFiche | undefined): boolean {
+  return action?.kind === "skill" && (action.skill === "perception" || action.skill === "survival");
 }
 
 export type TestRelancable = { kind: "ability"; ability: Ability } | { kind: "skill"; skill: Skill } | { kind: "save"; ability: Ability };

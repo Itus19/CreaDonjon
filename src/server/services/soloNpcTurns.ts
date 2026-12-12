@@ -1,4 +1,6 @@
 import "server-only";
+import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiattaque, poserDefenseMultiattaque } from "@/src/core/rules/rodeur";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -799,6 +801,13 @@ export async function jouerTourDesPnj(
    * V4-109 (A8) — la première réaction de la fiche du personnage qui répond à ce que fait ce PNJ ennemi (un sort
    * qu'il lance, un coup qu'il porte), à la distance du plan ou de sa zone. `null` : rien à offrir.
    */
+  /** V4-173 — la marque de Défense contre les attaques multiples que ce PNJ reçoit du personnage qu'il vient de toucher, ou `null`. */
+  const defenseMultiDuPj = async (pnj: CombatParticipantRow): Promise<string | null> => {
+    if (!pj.entity_id) return null;
+    ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    if (!ficheDuPj) return null;
+    return poserDefenseMultiattaque({ aLOption: clesDesAptitudes(ficheDuPj.sheet.features).includes(DEFENSE_MULTIATTAQUE), touche: true, assaillant: pnj.id, round: combat.round, etatsDuRodeur: clesDEtats(pj) });
+  };
   const reactionOfferteAuPj = async (pnj: CombatParticipantRow, evenement: "spell_cast" | "damaged"): Promise<ReactionOfferte | null> => {
     if (!pj.entity_id || pnj.is_ally === pj.is_ally) return null;
     ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
@@ -876,7 +885,8 @@ export async function jouerTourDesPnj(
         aideRecue = aideRecue.filter((id) => id !== pnj.entity_id);
         aideChangee = true;
       }
-      const etatsCible = etatsActuels(cible);
+      // V4-173 : la Défense contre les attaques multiples posée par son premier coup compte pour les suivants.
+      const etatsCible = [...etatsActuels(cible), ...clesDEtats(cible).filter((c) => lireDefenseMultiattaque(c) !== null && !etatsActuels(cible).includes(c))];
       // V4-140 : caché (sa Ruse au tour d'avant), il attaque avec l'avantage, et l'attaque le révèle.
       const cacheAvant = etatsActuels(pnj).filter((c) => perceptionConditions([c])[0] === "hidden");
       for (const key of cacheAvant) retirerMarque(pnj, key);
@@ -1030,7 +1040,7 @@ export async function jouerTourDesPnj(
       if (!sansFenetre && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, ...(jet.typesPortes[0] ? { type: jet.typesPortes[0] } : {}) })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1063,7 +1073,9 @@ export async function jouerTourDesPnj(
           `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
           (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}` : "")
       );
-      if (jet.touche) await toucher(cible, degats, jet.etats, jet.typesPortes, jet.parts);
+      // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
+      const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
+      if (jet.touche) await toucher(cible, degats, defenseMulti ? [...jet.etats, defenseMulti] : jet.etats, jet.typesPortes, jet.parts);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
@@ -1455,6 +1467,10 @@ export async function jouerTourDesPnj(
       }
     }
   };
+  /** V4-173 : la Défense contre les attaques multiples tombe à la fin du tour de l'assaillant. */
+  const eteindreDefensesMulti = (finissantId: string): void => {
+    for (const l of lignes) for (const key of defensesMultiattaqueEteintes(clesDEtats(l), finissantId)) retirerMarque(l, key);
+  };
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
 
@@ -1462,6 +1478,7 @@ export async function jouerTourDesPnj(
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
     if (!(aSauter && enAttente)) {
       if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant);
+      if (finissant) eteindreDefensesMulti(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
     if (aSauter && enAttente) {
@@ -1615,7 +1632,7 @@ export async function jouerTourDesPnj(
       if (touche && !enAttente.surLesDegats && !enAttente.parBouclier && degatsRepris > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris, ...(clesDesTypesDeDegats(enAttente.types)[0] ? { type: clesDesTypesDeDegats(enAttente.types)[0] } : {}) })
           : null;
         if (fenetre?.kind === "window") {
           pause = { ...enAttente, phrase: `${enAttente.phrase} — touché${enAttente.critique ? " — critique" : ""}`, surLesDegats: true };
@@ -2552,6 +2569,7 @@ export async function jouerTourDesPnj(
   }
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant);
+  if (pause === null && finissant) eteindreDefensesMulti(finissant);
 
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;

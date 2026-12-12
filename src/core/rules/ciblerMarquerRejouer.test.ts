@@ -195,7 +195,9 @@ describe("B5 — la marque : Marque du chasseur", () => {
     const ligne = effectToRow(chasseur, "hunters-mark");
     const relu = effectFromRow({ id: "x", label: ligne.label, source_key: "hunters-mark", modifiers: ligne.modifiers, duration: ligne.duration, payload: ligne.payload }, RODEUR);
     expect(relu?.tokenUnlimited).toBe(true);
-    expect(relu?.modifiers[0]?.if).toEqual({ op: "target_bears_effect", key: "hunters-mark" });
+    // V4-173 : le d6, sauf avec Tueur implacable (le d10, au modificateur suivant).
+    expect(relu?.modifiers[0]?.if).toEqual({ op: "and", args: [{ op: "target_bears_effect", key: "hunters-mark" }, { op: "not", args: [{ op: "has_feature", key: "ranger-foe-slayer" }] }] });
+    expect(relu?.modifiers[1]?.if).toEqual({ op: "and", args: [{ op: "target_bears_effect", key: "hunters-mark" }, { op: "has_feature", key: "ranger-foe-slayer" }] });
   });
 });
 

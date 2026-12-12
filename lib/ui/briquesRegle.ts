@@ -191,7 +191,7 @@ export interface BrouillonCibles {
 export interface BrouillonDuree {
   unit: DurableEffectDuration["unit"];
   amount: string;
-  whose: "bearer" | "source";
+  whose: "bearer" | "source" | "current";
   which: "current" | "next";
 }
 

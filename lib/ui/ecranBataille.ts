@@ -33,6 +33,8 @@ export interface LigneCompacte {
   anneau: FractionsAnneau | null;
   actif: boolean;
   horsCombat: boolean;
+  /** V4-173 (esquisse 4A) : le Savoir du chasseur sur la proie marquée (rendu à la seule rôdeuse). */
+  savoir?: string;
 }
 
 export function lignesCompactes(participants: readonly CombatParticipantRow[], actifId: string | null): LigneCompacte[] {

@@ -7,6 +7,7 @@ import {
   carresAttendus,
   carresDuJet,
   cheminAction,
+  cherchePeutViser,
   corpsAction,
   ddDepuisSaisie,
   emplacementsAttendus,
@@ -21,6 +22,7 @@ import {
   pasModificateur,
   peutLancer,
   preReglageDepuisFiche,
+  rangeesDePastilles,
   reserveDepuis,
   reserveLibre,
   reserveVide,
@@ -134,6 +136,12 @@ describe("actions de la fiche", () => {
     expect(cheminAction({ kind: "initiative", entityId: "e" })).toBe("initiative-check");
     expect(corpsAction({ kind: "save", entityId: "e", ability: "wis" })).toEqual({ ability: "wis" });
     expect(corpsAction({ kind: "skill", entityId: "e", skill: "stealth" })).toEqual({ skill: "stealth" });
+    // V4-173 : la créature cherchée part sous la forme que la route lit ; « personne en particulier » n'envoie rien.
+    expect(corpsAction({ kind: "skill", entityId: "e", skill: "perception" }, "abc")).toEqual({ skill: "perception", cible: "participant:abc" });
+    expect(corpsAction({ kind: "skill", entityId: "e", skill: "perception" }, null)).toEqual({ skill: "perception" });
+    expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "survival" })).toBe(true);
+    expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "stealth" })).toBe(false);
+    expect(cherchePeutViser({ kind: "save", entityId: "e", ability: "wis" })).toBe(false);
     expect(corpsAction({ kind: "initiative", entityId: "e" })).toEqual({});
   });
 
@@ -240,5 +248,13 @@ describe("fusion de l'historique", () => {
     const enDirect = [jet("c", "2026-01-03"), jet("b", "2026-01-02"), jet("old", "2025-12-01")];
     expect(fusionnerJets(historique, enDirect, 30).map((j) => j.id)).toEqual(["c", "b", "a"]);
     expect(fusionnerJets(historique, enDirect, 2).map((j) => j.id)).toEqual(["c", "b"]);
+  });
+});
+
+describe("rangeesDePastilles (V4-173)", () => {
+  it("regroupe les pastilles consécutives d'un même groupe, une rangée par pastille sans groupe", () => {
+    const pa = (id: string, groupe?: string) => ({ id, libelle: id, ...(groupe ? { groupe } : {}) });
+    const rangees = rangeesDePastilles([pa("brutal:a"), pa("proie:1", "proie"), pa("proie:2", "proie"), pa("autre")]);
+    expect(rangees.map((r) => r.map((x) => x.id))).toEqual([["brutal:a"], ["proie:1", "proie:2"], ["autre"]]);
   });
 });

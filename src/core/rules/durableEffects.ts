@@ -120,7 +120,7 @@ export function instantiateDurableEffect(
     const palier = d.amount_by_slot && at.slotLevel !== undefined ? [...d.amount_by_slot].filter((p) => p.from_level <= at.slotLevel!).sort((a, b) => b.from_level - a.from_level)[0] : undefined;
     remainingRounds = Math.round((palier?.amount ?? (at.durationAmount !== undefined && at.durationAmount > 0 ? at.durationAmount : d.amount)) * ROUNDS[d.unit]);
   } else if (d.unit === "until_turn_end") {
-    const actor = d.whose === "bearer" ? at.bearer : at.source;
+    const actor = d.whose === "bearer" ? at.bearer : d.whose === "current" ? (at.currentTurn ?? at.bearer) : at.source;
     untilTurnEnd = { actor, left: d.which === "next" && at.currentTurn === actor ? 2 : 1 };
   }
   return {

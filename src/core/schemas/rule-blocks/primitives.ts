@@ -179,7 +179,13 @@ export type ModifierCondition =
    * que le porteur lui a posé : la Marque du chasseur, le Maléfice. Plus précis
    * que la situation `target_marked_by_self`, qui vaut pour n'importe quelle marque.
    */
-  | { op: "target_bears_effect"; key: string };
+  | { op: "target_bears_effect"; key: string }
+  /**
+   * V4-173 — le porteur a cette règle (une clé de `has_feature`, option comprise : `choice:<clé>=<option>`).
+   * Figée au calcul de la fiche (`figerAptitudes`) : Tueur implacable change le dé de la Marque du chasseur.
+   * Non figée (un PNJ qui porte la Marque), elle est fausse.
+   */
+  | { op: "has_feature"; key: string };
 
 export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
   z.union([
@@ -190,6 +196,7 @@ export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
     z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
     z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1).max(40) }),
     z.object({ op: z.literal("target_bears_effect"), key: z.string().min(1).max(60) }),
+    z.object({ op: z.literal("has_feature"), key: z.string().min(1).max(120) }),
   ]),
 );
 

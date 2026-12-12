@@ -6124,7 +6124,7 @@
     }
   },
   "hunters-mark": {
-    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7).",
+    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7). V4-173 : Tueur implacable (Rôdeur 20) fait passer le dé de d6 à d10 (`has_feature`, figé par la fiche).",
     "activation": {
       "activations": [
         {
@@ -6241,8 +6241,45 @@
                 "faces": 6
               },
               "if": {
-                "op": "target_bears_effect",
-                "key": "hunters-mark"
+                "op": "and",
+                "args": [
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hunters-mark"
+                  },
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "op": "has_feature",
+                        "key": "ranger-foe-slayer"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "damage_type": "force"
+            },
+            {
+              "target": "damage",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 10
+              },
+              "if": {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hunters-mark"
+                  },
+                  {
+                    "op": "has_feature",
+                    "key": "ranger-foe-slayer"
+                  }
+                ]
               },
               "damage_type": "force"
             },
@@ -6285,15 +6322,6 @@
             "grants": "hunters-mark-move"
           },
           "passage": "Jusqu’à la fin du sort, vous infligez 1d6 dégâts de force à la cible chaque fois que vous la touchez avec un jet d’attaque."
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
-          "missing": "L'avantage se lit sur la Perception passive contre la proie cachée (+5) ; un test actif de Perception ou de Survie n'a pas de cible à la table, il ne le lit pas encore.",
-          "brick": "other"
         }
       ]
     }
@@ -9016,6 +9044,783 @@
             ]
           },
           "passage": "Vous et vos alliés bénéficiez d’un Abri partiel dans la zone et vos alliés reçoivent la Résistance que vous octroie actuellement Protégé de dame Nature tant qu’ils restent dans la zone."
+        }
+      ]
+    }
+  },
+  "ranger-tireless": {
+    "_regle": "Infatigable (Rôdeur 10, V4-173) : action Magie, 1d8 + mod. de Sagesse (au moins +1) PV temporaires, mod. de Sagesse fois (au moins une) par repos long ; un niveau d'Épuisement en moins à chaque repos court (drapeau `short_rest.exhaustion`, modifiers-2024.json).",
+    "resources": {
+      "resources": [
+        {
+          "key": "tireless",
+          "label": {
+            "fr": "Infatigable",
+            "en": "Tireless"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.wis"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette action autant de fois que votre modificateur de Sagesse (minimum d’une fois) et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "tireless",
+          "label": {
+            "fr": "Infatigable",
+            "en": "Tireless"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "tireless",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "temp_hp",
+              "who": "self",
+              "amount": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "dice",
+                    "count": 1,
+                    "faces": 8
+                  },
+                  {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez vous octroyer un nombre de points de vie temporaires égal à 1d8 + votre modificateur de Sagesse (minimum +1)"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "ranger-natures-veil": {
+    "_regle": "Voile de la nature (Rôdeur 14, V4-173) : action Bonus, Invisible jusqu'à la fin de son tour suivant ; mod. de Sagesse fois (au moins une) par repos long.",
+    "resources": {
+      "resources": [
+        {
+          "key": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.wis"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette aptitude autant de fois que votre modificateur de Sagesse (minimum d’une fois) et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "natures-veil",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "natures-veil"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Par une action Bonus, vous pouvez vous octroyer l’état Invisible jusqu’à la fin de votre tour suivant."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "conditions": [
+            "invisible"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "vous octroyer l’état Invisible jusqu’à la fin de votre tour suivant"
+        }
+      ]
+    }
+  },
+  "hunter-hunters-prey": {
+    "_regle": "Proie du chasseur (Chasseur 3, V4-173) : Goût du sang, 1d8 de plus une fois par tour quand une arme touche une créature à qui il manque des PV (d'office, `target_wounded`) ; Briseur de hordes, joué en code (`rodeur.ts`, une attaque de plus sans coût contre une autre créature à 1,5 m de la cible initiale). L'option se choisit dans choices-2024.json.",
+    "activation": {
+      "activations": [
+        {
+          "id": "colossus-slayer",
+          "label": {
+            "fr": "Goût du sang",
+            "en": "Colossus Slayer"
+          },
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "choice:hunter-hunters-prey.option=colossus-slayer"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled",
+            "automatic": true,
+            "target_wounded": true
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              }
+            }
+          ],
+          "when": {
+            "wielding": [
+              "melee",
+              "ranged"
+            ]
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Lorsque vous touchez une créature avec une arme, celle-ci inflige 1d8 dégâts supplémentaires à la cible s’il lui manque des points de vie."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "hunter-superior-hunters-defense": {
+    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit des dégâts, la Résistance à leur type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; la variante du type subi se joue d'office (`damage_type`, `varianteSelonLesDegats`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "superior-hunters-defense",
+          "label": {
+            "fr": "Défense de chasseur supérieure",
+            "en": "Superior Hunter's Defense"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "acid",
+              "label": {
+                "fr": "Acide",
+                "en": "Acid"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-acid"
+                }
+              ],
+              "damage_type": "acid"
+            },
+            {
+              "id": "bludgeoning",
+              "label": {
+                "fr": "Contondant",
+                "en": "Bludgeoning"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-bludgeoning"
+                }
+              ],
+              "damage_type": "bludgeoning"
+            },
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Froid",
+                "en": "Cold"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-cold"
+                }
+              ],
+              "damage_type": "cold"
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Feu",
+                "en": "Fire"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-fire"
+                }
+              ],
+              "damage_type": "fire"
+            },
+            {
+              "id": "force",
+              "label": {
+                "fr": "Force",
+                "en": "Force"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-force"
+                }
+              ],
+              "damage_type": "force"
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Foudre",
+                "en": "Lightning"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-lightning"
+                }
+              ],
+              "damage_type": "lightning"
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-necrotic"
+                }
+              ],
+              "damage_type": "necrotic"
+            },
+            {
+              "id": "piercing",
+              "label": {
+                "fr": "Perforant",
+                "en": "Piercing"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-piercing"
+                }
+              ],
+              "damage_type": "piercing"
+            },
+            {
+              "id": "poison",
+              "label": {
+                "fr": "Poison",
+                "en": "Poison"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-poison"
+                }
+              ],
+              "damage_type": "poison"
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Psychique",
+                "en": "Psychic"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-psychic"
+                }
+              ],
+              "damage_type": "psychic"
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-radiant"
+                }
+              ],
+              "damage_type": "radiant"
+            },
+            {
+              "id": "slashing",
+              "label": {
+                "fr": "Tranchant",
+                "en": "Slashing"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-slashing"
+                }
+              ],
+              "damage_type": "slashing"
+            },
+            {
+              "id": "thunder",
+              "label": {
+                "fr": "Tonnerre",
+                "en": "Thunder"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-thunder"
+                }
+              ],
+              "damage_type": "thunder"
+            }
+          ],
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "attack_against_self",
+            "when": "rolled"
+          },
+          "passages": {
+            "cost": "Quand vous subissez des dégâts, vous pouvez jouer votre Réaction pour vous octroyer la Résistance aux éventuels autres dégâts du même type jusqu’à la fin de ce tour."
+          },
+          "roll_operations": [
+            {
+              "op": "damage_multiplier",
+              "factor": 0.5
+            }
+          ]
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "superior-hunters-defense-acid",
+          "label": {
+            "fr": "Défense de chasseur supérieure (acide)",
+            "en": "Superior Hunter's Defense (acid)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.acid",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-bludgeoning",
+          "label": {
+            "fr": "Défense de chasseur supérieure (contondant)",
+            "en": "Superior Hunter's Defense (bludgeoning)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.bludgeoning",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-cold",
+          "label": {
+            "fr": "Défense de chasseur supérieure (froid)",
+            "en": "Superior Hunter's Defense (cold)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.cold",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-fire",
+          "label": {
+            "fr": "Défense de chasseur supérieure (feu)",
+            "en": "Superior Hunter's Defense (fire)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.fire",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-force",
+          "label": {
+            "fr": "Défense de chasseur supérieure (force)",
+            "en": "Superior Hunter's Defense (force)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.force",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-lightning",
+          "label": {
+            "fr": "Défense de chasseur supérieure (foudre)",
+            "en": "Superior Hunter's Defense (lightning)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.lightning",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-necrotic",
+          "label": {
+            "fr": "Défense de chasseur supérieure (nécrotique)",
+            "en": "Superior Hunter's Defense (necrotic)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.necrotic",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-piercing",
+          "label": {
+            "fr": "Défense de chasseur supérieure (perforant)",
+            "en": "Superior Hunter's Defense (piercing)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.piercing",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-poison",
+          "label": {
+            "fr": "Défense de chasseur supérieure (poison)",
+            "en": "Superior Hunter's Defense (poison)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.poison",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-psychic",
+          "label": {
+            "fr": "Défense de chasseur supérieure (psychique)",
+            "en": "Superior Hunter's Defense (psychic)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.psychic",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-radiant",
+          "label": {
+            "fr": "Défense de chasseur supérieure (radiant)",
+            "en": "Superior Hunter's Defense (radiant)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.radiant",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-slashing",
+          "label": {
+            "fr": "Défense de chasseur supérieure (tranchant)",
+            "en": "Superior Hunter's Defense (slashing)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.slashing",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-thunder",
+          "label": {
+            "fr": "Défense de chasseur supérieure (tonnerre)",
+            "en": "Superior Hunter's Defense (thunder)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.thunder",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
         }
       ]
     }

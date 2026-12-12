@@ -19,7 +19,8 @@ import {
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
-import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
+import { creaturesAutour, RAYON_BRISEUR_M, RAYON_PROIE_M, type CreatureDuCombat } from "@/lib/ui/rodeurALaTable";
+import { ErreurLancer, sortieSansDes, type CibleDeJet, type OuvertureDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
  * Le préréglage d'un jet CIBLÉ de l'outil de dés (V3.1-38, V3.1-106) : « Cibler »
@@ -101,6 +102,30 @@ export interface ParametresJetCible {
    * sur deux cibles au plus ; le serveur vérifie le nombre et les 3 m.
    */
   ciblesMax?: number;
+  /**
+   * V4-173 (esquisses 2A et 3A) : ce que le rôdeur Chasseur peut proposer. Briseur de hordes : après une attaque à
+   * l'arme, une pastille par autre créature à 1,5 m de la cible. Proie supérieure : aux dégâts qui suivent une touche,
+   * une pastille par autre créature à 9 m de la cible. Le serveur revérifie tout (aptitude, distance, fois par tour).
+   */
+  rodeur?: { briseur: boolean; proieSuperieure: boolean; briseurTitre: string; proieTitre: string };
+  /** V4-173 (esquisse 4A) : le Savoir du chasseur par ligne du combat, lu au serveur ; une étiquette dans la liste des cibles. */
+  savoir?: Readonly<Record<string, string>>;
+}
+
+/** V4-173 — les créatures du combat, vue du MJ ou de la joueuse, pour mesurer les distances autour d'une cible. */
+function creaturesDeLaDemande(p: ParametresJetCible): CreatureDuCombat[] {
+  if (p.joueur) {
+    return p.joueur.filter((x) => x.spellObject !== true).map((x) => ({ id: x.id, label: x.label, camp: x.side, pos: x.position, abattu: x.wound === "down" }));
+  }
+  return p.participants
+    .filter((x) => !estObjetDeSort(x))
+    .map((x) => ({
+      id: x.id,
+      label: x.label,
+      camp: x.is_ally || x.source_kind === "entity" ? ("ally" as const) : ("enemy" as const),
+      pos: x.pos_x !== null && x.pos_y !== null ? { x: x.pos_x, y: x.pos_y } : null,
+      abattu: x.hp_max !== null && x.hp_current === 0,
+    }));
 }
 
 /** V4-144 — les cibles cochées d'office à la première, depuis la vue du MJ ou celle de la joueuse. */
@@ -137,14 +162,18 @@ export const PASTILLE_COUP_BRUTAL = "brutal";
 export const PREFIXE_EFFET_BRUTAL = "brutal:";
 /** V4-146 (esquisse A) — l'Arme sacrée prise avec l'attaque, sur l'action d'arme. */
 export const PASTILLE_ARME_SACREE = "sacred";
+/** V4-173 (esquisse 3A) — la créature qui subit aussi la Marque (Proie supérieure), aux dégâts : `proie:<ligne>`. */
+export const PREFIXE_PROIE = "proie:";
 
 function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
   if (!cochees || cochees.length === 0) return action;
   if (action.kind === "weapon") {
     const effets = cochees.filter((c) => c.startsWith(PREFIXE_EFFET_BRUTAL)).map((c) => c.slice(PREFIXE_EFFET_BRUTAL.length));
     const connus = effets.filter((e): e is (typeof COUPS_BRUTAUX)[number] => (COUPS_BRUTAUX as readonly string[]).includes(e));
+    const proie = cochees.find((c) => c.startsWith(PREFIXE_PROIE))?.slice(PREFIXE_PROIE.length);
     return {
       ...action,
+      ...(proie ? { proieSuperieure: proie } : {}),
       ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
@@ -172,12 +201,17 @@ export function ciblesDuCombat(participants: readonly CombatParticipantRow[], te
 }
 
 /** V3.1-107 : les cibles de la vue filtrée : PV d'un allié, état de blessure d'un adversaire. */
-export function ciblesDuCombatJoueur(participants: readonly PlayerCombatParticipant[], textes: Pick<TextesJetCible, "allie" | "adversaire" | "blessure">): CibleDeJet[] {
+export function ciblesDuCombatJoueur(
+  participants: readonly PlayerCombatParticipant[],
+  textes: Pick<TextesJetCible, "allie" | "adversaire" | "blessure">,
+  /** V4-173 (esquisse 4A) : le Savoir du chasseur par ligne, en petite étiquette sous le nom. */
+  savoir: Readonly<Record<string, string>> = {}
+): CibleDeJet[] {
   // V4-107 : un objet de sort (l'Arme spirituelle) ne se vise pas.
   return participants.filter((p) => p.spellObject !== true).map((p) => {
     const pv = p.side === "ally" && p.hp !== null && p.hp.max !== null && p.hp.max > 0 ? `${(p.hp.current ?? 0) + p.hp.temp}/${p.hp.max}` : null;
     const etat = p.side === "enemy" && p.wound !== null ? textes.blessure(p.wound) : null;
-    return { id: p.id, label: p.label, info: [p.side === "ally" ? textes.allie : textes.adversaire, pv ?? etat].filter((x): x is string => x !== null).join(" · ") };
+    return { id: p.id, label: p.label, info: [p.side === "ally" ? textes.allie : textes.adversaire, pv ?? etat].filter((x): x is string => x !== null).join(" · "), ...(savoir[p.id] ? { savoir: savoir[p.id] } : {}) };
   });
 }
 
@@ -191,7 +225,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     dice: grille.dice,
     modifier: grille.modifier,
     advantage: p.avantageInitial,
-    cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes) : ciblesDuCombat(participants, textes),
+    cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes),
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
@@ -202,6 +236,34 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
       const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? "";
+
+      /** V4-173 (esquisse 2A) : une pastille par autre créature à 1,5 m ; un appui ouvre la même arme sur elle, `hordeBreaker` posé. */
+      const ouverturesDuBriseur = (demande: DemandeJetCible, cibleInitiale: string): { ouvertures: OuvertureDeJet } | null => {
+        const arme = p.action;
+        if (!p.rodeur?.briseur || demande.kind !== "attack" || demande.action.kind !== "weapon" || arme.kind !== "weapon" || arme.hordeBreaker) return null;
+        const choix = creaturesAutour(creaturesDeLaDemande(p), cibleInitiale, RAYON_BRISEUR_M).map((c) => ({
+          id: c.id,
+          libelle: c.label,
+          cibleId: c.id,
+          preReglage: preReglageCible({ ...p, action: { ...arme, hordeBreaker: true }, pastilles: undefined, rodeur: { ...p.rodeur!, briseur: false } }),
+        }));
+        return choix.length > 0 ? { ouvertures: { titre: p.rodeur.briseurTitre, choix } } : null;
+      };
+
+      const pastillesDesDegats = (action: DemandeJetCible["action"], cibleInitiale: string): PastilleDeJet[] | undefined => {
+        if (action.kind !== "weapon") return undefined;
+        const brutal = action.brutal ? (p.pastillesCoupBrutal ?? []) : [];
+        const proie: PastilleDeJet[] = !p.rodeur?.proieSuperieure
+          ? []
+          : creaturesAutour(creaturesDeLaDemande(p), cibleInitiale, RAYON_PROIE_M).map((c, i) => ({
+              id: `${PREFIXE_PROIE}${c.id}`,
+              libelle: c.label,
+              groupe: "proie",
+              ...(i === 0 ? { titreGroupe: p.rodeur!.proieTitre } : {}),
+            }));
+        const toutes = [...brutal, ...proie];
+        return toutes.length > 0 ? toutes : undefined;
+      };
 
       /** Un jet ciblé : le serveur lance, tranche et applique ; on affiche ses dés, et la suite qu'il propose. */
       const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean }): Promise<SortieJet> => {
@@ -215,6 +277,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             ...sortieDepuisJetCible(reponse, demande.kind, { acteur: p.nomActeur, cible: nomCible, libelle: textes.libelle }),
             // V4-147 : ce que le jet a fait bouger s'annonce à la table (l'outil de dés ouvre la fenêtre).
             ...(reponse.annonces && reponse.annonces.length > 0 ? { annonces: reponse.annonces, combatId: p.combatId } : {}),
+            // V4-173 (esquisse 2A) : Briseur de hordes, sous le résultat d'une attaque à l'arme.
+            ...(ouverturesDuBriseur(demande, cibleId) ?? {}),
           };
           // V4-134 (esquisse 2A) : une attaque de sort ratée propose la relance de Sort ciblé, une fois, sans nouvel emplacement.
           if (p.relanceCiblee && demande.kind === "spell_attack" && demande.action.kind === "spell" && !demande.action.seekingReroll && reponse.verdict === "miss") {
@@ -225,7 +289,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
           const degats = demandeDegatsApres(reponse);
           if (!degats) return sortie;
 
-          const lancerDegats = () => executer(degats.demande, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
+          const lancerDegats = (cochees?: readonly string[]) => executer({ ...degats.demande, action: avecPastilles(degats.demande.action, cochees) }, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
           // La grille de l'outil passe aux dés des dégâts quand la suite est lancée.
           const preReglage = preReglageCible({
             ...p,
@@ -236,7 +300,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             critique: degats.critique,
             avantageInitial: undefined,
             // V4-130 (esquisse B) : le Coup brutal pris au jet propose ses effets ici, après la touche.
-            pastilles: degats.demande.action.kind === "weapon" && degats.demande.action.brutal ? p.pastillesCoupBrutal : undefined,
+            // V4-173 (esquisse 3A) : la Proie supérieure, une pastille par autre créature à 9 m de la cible.
+            pastilles: pastillesDesDegats(degats.demande.action, cibleId),
           });
           const suite: SuiteDeJet = { libelle: textes.lancerDegats(p.formule), lancer: lancerDegats, preReglage };
           if (validationMjRequise(p.acteur, cible)) {

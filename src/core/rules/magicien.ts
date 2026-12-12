@@ -1,5 +1,5 @@
 import { exclureChoisies } from "./targetRestriction";
-import type { FreeCast } from "../schemas/rule-blocks/choices";
+import type { FreeCast, FreeCastResolu } from "../schemas/rule-blocks/choices";
 
 /**
  * V4-129 — le magicien complet, niveaux 1 à 20, Évocateur compris (SRD 5.2.1).
@@ -102,7 +102,7 @@ export function freeCastKey(spellKey: string, freeCast?: Pick<FreeCast, "pool">)
 }
 
 /** Les usages gratuits que le repos recharge ; l'à-volonté (Maîtrise des sorts) n'en compte aucun. Une réserve partagée ne compte qu'une fois. */
-export function freeCastTrackers(accordes: readonly { key: string; freeCast?: FreeCast }[]): { key: string; recharge: "short_rest" | "long_rest" }[] {
+export function freeCastTrackers(accordes: readonly { key: string; freeCast?: FreeCastResolu }[]): { key: string; recharge: "short_rest" | "long_rest" }[] {
   const out = accordes.flatMap((g) => (g.freeCast && g.freeCast.uses !== "at_will" ? [{ key: freeCastKey(g.key, g.freeCast), recharge: g.freeCast.refresh }] : []));
   return out.filter((t, i) => out.findIndex((x) => x.key === t.key) === i);
 }
@@ -120,7 +120,7 @@ export function emplacementDemande(texte: string): boolean {
  * incrémenter.
  */
 export function lancerSansEmplacement(p: {
-  accorde: { key: string; freeCast?: FreeCast } | undefined;
+  accorde: { key: string; freeCast?: FreeCastResolu } | undefined;
   utilises: number;
   niveauDuSort: number;
   niveauEmplacement: number;

@@ -764,6 +764,8 @@ export async function rollSpellAttack(
     depuisObjet?: { attackBonus?: number };
     /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
     rng?: Rng;
+    /** V4-173 : les faits du jet ciblé (les marques posées sur la cible : Chasseur précis), pour ses modificateurs en situation. */
+    faits?: FaitsDuJet;
   }
 ): Promise<{ attack: AttackRollResult; recorded: boolean } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -774,7 +776,7 @@ export async function rollSpellAttack(
   const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
   if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell" });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell", ...(params.faits ? { faits: params.faits } : {}) });
   const attack = resolveAttackRoll(
     {
       abilityMod: bonusDeBase,
@@ -1392,6 +1394,8 @@ export async function takeShortRest(
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé (un seul).
     choices_to_refresh: [
@@ -1510,6 +1514,8 @@ export async function takeLongRest(
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
     choices_to_refresh: [

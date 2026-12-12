@@ -901,7 +901,7 @@
     ]
   },
   "hunter-hunters-prey": {
-    "_regle": "Hunter's Prey (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "_regle": "Hunter's Prey (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite. V4-173 : Goût du sang se joue par l'activation de playable-2024.json, Briseur de hordes en code.",
     "grants": [
       {
         "id": "option",
@@ -933,7 +933,7 @@
     ]
   },
   "hunter-defensive-tactics": {
-    "_regle": "Defensive Tactics (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "_regle": "Defensive Tactics (hunter) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite. V4-173 : Cauchemar de la horde, le Désavantage aux attaques d'opportunité contre soi (drapeau de la fiche) ; Défense contre les attaques multiples, jouée en code (`rodeur.ts`, une marque sur le rôdeur).",
     "grants": [
       {
         "id": "option",
@@ -950,7 +950,14 @@
               "label": {
                 "fr": "Cauchemar de la horde",
                 "en": "Escape the Horde"
-              }
+              },
+              "modifiers": [
+                {
+                  "target": "opportunity_attacks_against.disadvantage",
+                  "op": "set",
+                  "value": 1
+                }
+              ]
             },
             {
               "id": "multiattack-defense",
@@ -2251,6 +2258,114 @@
                 "fr": "Une fois par tour, 1d8 dégâts de froid, de feu, de foudre ou de tonnerre de plus sur une attaque d'arme ou de bête qui touche (2d8 au niveau 15).",
                 "en": "Once per turn, an extra 1d8 Cold, Fire, Lightning or Thunder damage on a weapon or Beast attack hit (2d8 at level 15)."
               }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ranger-deft-explorer": {
+    "_regle": "Fin explorateur (Rôdeur 2, V4-173) : l'Expertise dans une compétence déjà maîtrisée, et deux langues.",
+    "grants": [
+      {
+        "id": "expertise",
+        "label": {
+          "fr": "Expertise",
+          "en": "Expertise"
+        },
+        "count": 1,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      },
+      {
+        "id": "languages",
+        "label": {
+          "fr": "Langues",
+          "en": "Languages"
+        },
+        "count": 2,
+        "from": {
+          "kind": "language"
+        }
+      }
+    ]
+  },
+  "ranger-expertise": {
+    "_regle": "Expertise (Rôdeur 9, V4-173) : l'Expertise dans deux compétences déjà maîtrisées.",
+    "grants": [
+      {
+        "id": "skills",
+        "label": {
+          "fr": "Expertise",
+          "en": "Expertise"
+        },
+        "count": 2,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      }
+    ]
+  },
+  "ranger-fighting-style": {
+    "_regle": "Style de combat (Rôdeur 2, V4-173) : un don de Style de combat au choix, ou Combattant druidique : deux sorts mineurs de druide, qui comptent comme sorts de rôdeur (Sagesse).",
+    "grants": [
+      {
+        "id": "style",
+        "label": {
+          "fr": "Style de combat",
+          "en": "Fighting Style"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "feat",
+              "label": {
+                "fr": "Un don de Style de combat",
+                "en": "A Fighting Style feat"
+              },
+              "grants": [
+                {
+                  "id": "feat",
+                  "label": {
+                    "fr": "Don de Style de combat",
+                    "en": "Fighting Style feat"
+                  },
+                  "from": {
+                    "kind": "feat",
+                    "category": "fighting-style"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "druidic-warrior",
+              "label": {
+                "fr": "Combattant druidique",
+                "en": "Druidic Warrior"
+              },
+              "description": {
+                "fr": "Deux sorts mineurs de druide au choix (Assistance et Poussière d’étoile sont recommandés), qui comptent comme des sorts de rôdeur ; la Sagesse est leur caractéristique d’incantation.",
+                "en": "Two Druid cantrips of your choice; they count as Ranger spells, Wisdom is your spellcasting ability for them."
+              },
+              "grants": [
+                {
+                  "id": "cantrips",
+                  "label": {
+                    "fr": "Sorts mineurs de druide",
+                    "en": "Druid cantrips"
+                  },
+                  "count": 2,
+                  "from": {
+                    "kind": "spell",
+                    "list": "druid",
+                    "level": 0
+                  }
+                }
+              ]
             }
           ]
         }
