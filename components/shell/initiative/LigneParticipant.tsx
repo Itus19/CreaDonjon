@@ -26,7 +26,7 @@ import {
 import AnneauPv from "./AnneauPv";
 import IconeGenre from "./IconeGenre";
 import ActionsParticipant, { legendairesDesDetails, type DetailsParticipant } from "./ActionsParticipant";
-import { pastilles } from "@/lib/ui/legendairesALaTable";
+import { legendairesDuProfil, pastilles } from "@/lib/ui/legendairesALaTable";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { demandeUneSource } from "@/src/core/rules/etats";
 
@@ -45,6 +45,7 @@ export default function LigneParticipant({
   combatId,
   participants,
   porteursDAura,
+  profilLegendaire,
   actif,
   ouvert,
   enCours,
@@ -70,6 +71,8 @@ export default function LigneParticipant({
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura du combat. */
   porteursDAura: readonly string[];
+  /** V4-115 : son budget légendaire et ses Résistances par jour, lus pour tout le combat (pastilles sans déplier). */
+  profilLegendaire?: { budget: number; resistance: number | null } | undefined;
   actif: boolean;
   ouvert: boolean;
   enCours: boolean;
@@ -111,7 +114,8 @@ export default function LigneParticipant({
   const aPv = p.hp_max !== null && p.hp_max > 0;
   const horsCombat = aPv && (p.hp_current ?? 0) <= 0;
   // V4-115 (esquisse A) : le budget légendaire et les Résistances légendaires, en pastilles sur la ligne.
-  const legendaires = legendairesDesDetails(details, p.resources_used);
+  // La fiche dépliée fait foi ; sinon le profil lu pour tout le combat, et les restes de la ligne.
+  const legendaires = legendairesDesDetails(details, p.resources_used) ?? legendairesDuProfil(profilLegendaire, p.resources_used);
   const compteurs = [
     ...(legendaires && legendaires.budget > 0 ? [{ quoi: t("legendaire"), reste: legendaires.restant, max: legendaires.budget }] : []),
     ...(legendaires?.resistance ? [{ quoi: t("resistanceLegendaire"), reste: legendaires.resistance.reste, max: legendaires.resistance.max }] : []),

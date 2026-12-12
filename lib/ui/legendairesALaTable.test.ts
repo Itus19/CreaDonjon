@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { legendairesDeLaLigne, pastilles, usagesApresLegendaire } from "./legendairesALaTable";
+import { legendairesDeLaLigne, legendairesDuProfil, pastilles, usagesApresLegendaire } from "./legendairesALaTable";
 
 // Le dragon rouge adulte du SRD 5.2.1 (anglais), tel que l'import le garde.
 const REND = { name: "Rend", text: "Melee Attack Roll: +14, reach 10 ft. Hit: 17 (2d8 + 8) Slashing damage plus 7 (2d6) Fire damage." };
@@ -47,5 +47,10 @@ describe("V4-115 — la créature légendaire à l'écran d'initiative (esquisse
     expect(legendairesDeLaLigne({ actions: [REND], legendaires: [], traits: [], resourcesUsed: null })).toBeNull();
     expect(pastilles(2, 3)).toBe("◆◆◇");
     expect(pastilles(0, 3)).toBe("◇◇◇");
+  });
+
+  it("sans fiche dépliée, le profil du combat et les usages de la ligne donnent les pastilles", () => {
+    expect(legendairesDuProfil({ budget: 3, resistance: 3 }, { "legendary-actions": 1, "legendary-resistance": 2 })).toMatchObject({ budget: 3, restant: 2, resistance: { max: 3, reste: 1 } });
+    expect(legendairesDuProfil(undefined, {})).toBeNull();
   });
 });

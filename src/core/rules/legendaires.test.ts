@@ -19,6 +19,7 @@ import {
   rendreLeBudgetLegendaire,
   resistanceLegendaireDesTraits,
   resistancesRestantes,
+  profilLegendaire,
   sortDeLegendaire,
   typesSubis,
   type ActionLegendaire,
@@ -118,6 +119,13 @@ describe("F3 — le budget d'actions légendaires", () => {
 });
 
 describe("F3 — la Résistance légendaire", () => {
+  it("le profil d'une fiche : budget et Résistances par jour ; rien pour une créature ordinaire", () => {
+    const traits = [{ name: "Legendary Resistance (3/Day, or 4/Day in Lair)", text: "If the dragon fails a saving throw, it can choose to succeed instead." }];
+    expect(profilLegendaire({ nbActions: 3, uses: { count: 3, lair_count: 4 }, traits })).toEqual({ budget: 3, resistance: 3 });
+    expect(profilLegendaire({ nbActions: 0, traits })).toEqual({ budget: 0, resistance: 3 });
+    expect(profilLegendaire({ nbActions: 0, traits: [] })).toBeNull();
+  });
+
   const traits = [{ name: "Legendary Resistance (3/Day, or 4/Day in Lair)", text: "If the dragon fails a saving throw, it can choose to succeed instead." }];
 
   it("se lit dans le trait du Dragon rouge adulte et de la Liche", () => {

@@ -125,6 +125,18 @@ export function usagesApresLegendaire(resourcesUsed: unknown, a: ActionDeFiche):
   return depenserActionLegendaire(usagesDeLaLigne(resourcesUsed), { ...a, id: a.id ?? idDeCreature(a.name) });
 }
 
+/** Les compteurs d'une ligne d'après son profil (budget, Résistances par jour) et ses usages, sans ses actions. */
+export function legendairesDuProfil(profil: { budget: number; resistance: number | null } | undefined, resourcesUsed: unknown): LegendairesDeLaLigne | null {
+  if (!profil) return null;
+  const used = usagesDeLaLigne(resourcesUsed);
+  return {
+    budget: profil.budget,
+    restant: budgetRestant(used, profil.budget),
+    actions: [],
+    resistance: profil.resistance === null ? null : { max: profil.resistance, reste: resistancesRestantes(used, profil.resistance) },
+  };
+}
+
 /** « ◆◆◇ » : les pastilles d'un compteur (pleines : ce qui reste). */
 export function pastilles(reste: number, max: number): string {
   return "◆".repeat(Math.max(0, Math.min(reste, max))) + "◇".repeat(Math.max(0, max - reste));

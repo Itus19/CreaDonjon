@@ -44,6 +44,17 @@ export function budgetLegendaire(p: { nbActions: number; uses?: { count: number;
   return p.dansLAntre && p.uses.lair_count ? p.uses.lair_count : p.uses.count;
 }
 
+/**
+ * Ce qu'une fiche dit une fois pour toutes de légendaire : son budget par round et ses Résistances par jour
+ * (`null` : le trait manque). Le reste se lit dans la ligne (`resources_used`). `null` : rien de légendaire.
+ */
+export function profilLegendaire(p: { nbActions: number; uses?: { count: number; lair_count?: number } | undefined; traits: readonly TraitLu[]; dansLAntre?: boolean }): { budget: number; resistance: number | null } | null {
+  const r = resistanceLegendaireDesTraits(p.traits, p.dansLAntre);
+  const budget = budgetLegendaire({ nbActions: p.nbActions, uses: p.uses, ...(p.dansLAntre ? { dansLAntre: true } : {}) });
+  if (budget === 0 && !r) return null;
+  return { budget, resistance: r ? r.parJour : null };
+}
+
 /** Ce qui reste du budget. */
 export function budgetRestant(used: Usages, budget: number): number {
   return Math.max(0, budget - (used[CLE_BUDGET_LEGENDAIRE] ?? 0));
