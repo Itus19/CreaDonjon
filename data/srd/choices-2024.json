@@ -2256,5 +2256,141 @@
         }
       }
     ]
+  },
+  "cleric-divine-order": {
+    "_regle": "Ordre divin (Clerc 1, V4-171) : Protecteur (armes de guerre, armures lourdes) ou Thaumaturge (un sort mineur de clerc de plus, la Sagesse, au moins +1, aux tests d'Intelligence (Arcanes ou Religion)).",
+    "grants": [
+      {
+        "id": "order",
+        "label": {
+          "fr": "Ordre divin",
+          "en": "Divine Order"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "protector",
+              "label": {
+                "fr": "Protecteur",
+                "en": "Protector"
+              },
+              "modifiers": [
+                {
+                  "target": "prof.weapon.martial",
+                  "op": "proficiency"
+                },
+                {
+                  "target": "prof.armor.heavy",
+                  "op": "proficiency"
+                }
+              ]
+            },
+            {
+              "id": "thaumaturge",
+              "label": {
+                "fr": "Thaumaturge",
+                "en": "Thaumaturge"
+              },
+              "modifiers": [
+                {
+                  "target": "skill.arcana",
+                  "op": "add",
+                  "value": {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "target": "skill.religion",
+                  "op": "add",
+                  "value": {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "grants": [
+                {
+                  "id": "cantrip",
+                  "label": {
+                    "fr": "Sort mineur de clerc",
+                    "en": "Cleric cantrip"
+                  },
+                  "from": {
+                    "kind": "spell",
+                    "list": "cleric",
+                    "level": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "cleric-blessed-strikes": {
+    "_regle": "Impacts benis (Clerc 7, V4-171) : Impact divin (1d8 necrotique ou radiant une fois par tour sur une attaque d'arme qui touche, l'activation de playable-2024.json, ouverte par l'option ; 2d8 au niveau 14) ou Incantation puissante (la Sagesse aux degats des sorts mineurs ; au niveau 14, des PV temporaires, cleric-improved-blessed-strikes).",
+    "grants": [
+      {
+        "id": "strikes",
+        "label": {
+          "fr": "Impacts bénis",
+          "en": "Blessed Strikes"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "divine-strike",
+              "label": {
+                "fr": "Impact divin",
+                "en": "Divine Strike"
+              },
+              "description": {
+                "fr": "Une fois par tour, 1d8 dégâts nécrotiques ou radiants de plus sur une attaque d'arme qui touche (2d8 au niveau 14).",
+                "en": "Once per turn, an extra 1d8 Necrotic or Radiant damage on a weapon attack hit (2d8 at level 14)."
+              }
+            },
+            {
+              "id": "potent-spellcasting",
+              "label": {
+                "fr": "Incantation puissante",
+                "en": "Potent Spellcasting"
+              },
+              "modifiers": [
+                {
+                  "target": "damage.spell.cantrip",
+                  "op": "add",
+                  "value": {
+                    "op": "ref",
+                    "name": "ability.wis"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 }

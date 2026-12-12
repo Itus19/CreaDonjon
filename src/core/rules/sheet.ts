@@ -14,6 +14,7 @@
  */
 
 import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
+import type { SoinsDeLaFiche } from "./clerc";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
 import { conditionVaut, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
@@ -502,6 +503,8 @@ export interface DerivedSheet {
   armorWorn: "none" | "light" | "medium" | "heavy";
   /** V4-110 (E12) : les capacités de monde (respirer sous l'eau, Transe…), chacune lue par un seul module (`capacitesDeMonde.ts`). */
   worldCapabilities: WorldCapabilities;
+  /** V4-171 : les soins renforcés (cibles `heal.*` : Disciple de la Vie, Guérisseur béni, Guérison suprême), lus par `clerc.ts`. */
+  healing: SoinsDeLaFiche;
 }
 
 export interface DamageDefenses {
@@ -1128,6 +1131,9 @@ export function characterSheet(
   const conditionImmunities = defensesDe("immune_condition.");
   // V4-110 : les capacités de monde, des étiquettes fermées (un drapeau, ou une portée pour la vue).
   const worldCapabilities = capacitesDesModificateurs(allModifiers);
+  // V4-171 : la plus haute valeur posée l'emporte (deux règles qui donnent la même chose ne s'additionnent pas).
+  const plusHaut = (cible: string) => Math.max(0, ...allModifiers.filter((m) => m.target === cible && m.value !== undefined).map((m) => m.value!));
+  const healing: SoinsDeLaFiche = { slotBonus: plusHaut("heal.slot_bonus"), selfOnOthers: plusHaut("heal.self_on_others"), maxDice: drapeau("heal.max_dice") };
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
@@ -1197,7 +1203,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
+    evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     prerequisiteFacts,
   };
 }

@@ -180,7 +180,16 @@ export type EffectNode =
   | { action: "remove_condition"; who: string; key: string; reaction?: true }
   | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
-  | { action: "heal"; who: string; amount: FormulaNode; full?: boolean }
+  | {
+      action: "heal";
+      who: string;
+      amount: FormulaNode;
+      full?: boolean;
+      /** V4-171 (Survivance) : jamais au-delà de la moitié du maximum de `who` (ses nombres `hp.*` ; inconnus, sans plafond). */
+      up_to_half?: true;
+      /** V4-171 (Survivance) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles dans l'ordre (`runEffectList`). */
+      pool?: true;
+    }
   /**
    * V4-151 (brique « selon les points de vie de la cible ») — `who` à `max`
    * points de vie ou moins : `on_under`, sinon `on_over` (Mot de pouvoir
@@ -439,7 +448,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       amount: zFormulaNode,
       damage_type: z.string().min(1).optional(),
     }),
-    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional() }),
+    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
       who: z.string().min(1),
@@ -819,7 +828,10 @@ function resolveEffect(
       // V4-151 : « tous ses points de vie » — le manque de la cible, lu dans ses nombres ; inconnu, la formule écrite.
       const n = actor(ctx, effect.who).numbers;
       const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : null;
-      return { resolved: { action: "heal", who: effect.who, amount: manque ?? evalNumber(effect.amount, ctx, fired, rng) }, branch: [] };
+      const montant = manque ?? evalNumber(effect.amount, ctx, fired, rng);
+      // V4-171 (Survivance) : la moitié du maximum, au plus ; PV inconnus, rien n'est plafonné (on ne les invente pas).
+      const plafond = effect.up_to_half && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, Math.floor(n["hp.max"] / 2) - n["hp.current"]) : null;
+      return { resolved: { action: "heal", who: effect.who, amount: plafond === null ? montant : Math.min(montant, plafond) }, branch: [] };
     }
     case "hp_threshold": {
       const max = evalNumber(effect.max, ctx, fired, rng);

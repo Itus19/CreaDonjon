@@ -67,6 +67,8 @@ export const zTargetFilter = z
     exclude_creature_types: z.array(z.string().min(1)).min(1).optional(),
     max_size: z.enum(CREATURE_SIZES).optional(),
     wounded: z.literal(true).optional(),
+    /** V4-171 (Survivance) : « En péril », à la moitié de ses PV ou moins. */
+    bloodied: z.literal(true).optional(),
     has_head: z.literal(true).optional(),
     conditions: z.array(z.string().min(1)).min(1).optional(),
   });

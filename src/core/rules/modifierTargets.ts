@@ -59,7 +59,9 @@ export type ModifierTargetCategory =
   /** V4-134 : le DD des sauvegardes de sort (Sorcellerie innée : +1). */
   | "spell_dc"
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
-  | "world";
+  | "world"
+  /** V4-171 : les soins renforcés (Domaine de la Vie), des drapeaux lus par `castSpell` et l'activation. */
+  | "heal";
 
 export interface ModifierTargetOption {
   target: string;
@@ -137,6 +139,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).
   ...WORLD_CAPABILITIES.map((c): ModifierTargetOption => ({ target: c, category: "world" })),
+  // V4-171 : Disciple de la Vie, Guérisseur béni, Guérison suprême.
+  { target: "heal.slot_bonus", category: "heal" },
+  { target: "heal.self_on_others", category: "heal" },
+  { target: "heal.max_dice", category: "heal" },
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -172,6 +178,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   condition_immunity: ["set"],
   spell_dc: ["add"],
   world: ["set", "max"],
+  heal: ["set"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */
