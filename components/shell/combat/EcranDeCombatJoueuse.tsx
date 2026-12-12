@@ -22,6 +22,7 @@ import {
   zonesEtEffetsJoueuse,
   type OngletBataille,
   type ReperesFiche,
+  reactionDepenseeDeMaLigne,
 } from "@/lib/ui/ecranJoueuse";
 import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleBlessure } from "@/lib/ui/combatJoueur";
@@ -166,6 +167,7 @@ export default function EcranDeCombatJoueuse({
             rang: moi.order,
             budget: moi.budget,
             vitesseMetres: vitesseApprise ?? reperes?.vitesseMetres ?? 0,
+            reactionDepensee: reactionDepenseeDeMaLigne(moi, combat),
           }}
           allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
           apresGeste={onRelire}

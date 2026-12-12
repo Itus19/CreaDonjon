@@ -69,6 +69,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
     reactions: ally ? reactionsOf(row.opportunities, stamp) : [],
     spellObject: row.spell_object === true,
     dansLAuraDe: ally && Array.isArray(row.in_aura_of) ? row.in_aura_of : [],
+    ...(ally && row.reaction_at !== undefined ? { reactionAt: row.reaction_at } : {}),
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }

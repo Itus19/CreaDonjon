@@ -8,6 +8,7 @@ import {
   CLES_POIGNEE_JOUEUSE,
   cleDeMonTour,
   etatsDuRuleset,
+  reactionDepenseeDeMaLigne,
   jetonsDeplacables,
   lignesCompactesJoueuse,
   ongletValide,
@@ -157,5 +158,21 @@ describe("etatsDuRuleset", () => {
 
   it("rend une liste vide tant que les règles ne sont pas arrivées", () => {
     expect(etatsDuRuleset([])).toEqual([]);
+  });
+});
+
+describe("reactionDepenseeDeMaLigne (V4-163)", () => {
+  const combat = { round: 2, turnIndex: 1 };
+  it("masque le point quand la vue ne dit rien", () => {
+    expect(reactionDepenseeDeMaLigne({ order: 2 }, combat)).toBeUndefined();
+  });
+  it("jamais dépensée : disponible", () => {
+    expect(reactionDepenseeDeMaLigne({ order: 2, reactionAt: null }, combat)).toBe(false);
+  });
+  it("dépensée ce round : indisponible jusqu'à son prochain tour", () => {
+    expect(reactionDepenseeDeMaLigne({ order: 3, reactionAt: "2:0" }, combat)).toBe(true);
+  });
+  it("dépensée au round précédent : de nouveau disponible", () => {
+    expect(reactionDepenseeDeMaLigne({ order: 2, reactionAt: "1:0" }, combat)).toBe(false);
   });
 });

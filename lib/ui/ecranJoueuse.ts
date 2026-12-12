@@ -1,5 +1,6 @@
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
+import { reactionAvailable, turnStamp, EMPTY_TURN_USAGE } from "@/src/core/rules/rollWindow";
 import { monParticipant, modeCombat, type VueCombatJoueur } from "./combatJoueur";
 import type { LigneCompacte, LigneEffet } from "./ecranBataille";
 import type { ZoneDurable } from "./planCombat";
@@ -141,4 +142,13 @@ export function ongletValide(choisi: OngletBataille, liste: readonly OngletBatai
 export function etatsDuRuleset(entrees: ReadonlyArray<{ entryType: string; name: string }>): string[] {
   const noms = entrees.filter((e) => e.entryType === "condition").map((e) => e.name.trim()).filter((n) => n !== "");
   return [...new Set(noms)];
+}
+
+/**
+ * V4-163 : la réaction de ma ligne, pour la capsule du tour. `undefined` : la vue ne la dit pas (avant la
+ * migration du 12 décembre 2026) : la capsule masque alors le point plutôt que d'afficher un faux « disponible ».
+ */
+export function reactionDepenseeDeMaLigne(moi: Pick<PlayerCombatParticipant, "order" | "reactionAt">, combat: { round: number; turnIndex: number }): boolean | undefined {
+  if (moi.reactionAt === undefined) return undefined;
+  return !reactionAvailable({ ...EMPTY_TURN_USAGE, reaction_at: moi.reactionAt }, turnStamp(combat.round, combat.turnIndex), moi.order - 1);
 }
