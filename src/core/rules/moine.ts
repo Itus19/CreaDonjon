@@ -306,3 +306,33 @@ export function renvoiPossible(p: { moine: { x: number; y: number } | null; assa
   if (d <= 1.5 + 1e-9) return true;
   return d <= 18 + 1e-9 && !p.abriTotal;
 }
+
+/** L'effet « Emporte quelqu'un » (Porté par le vent, avec Credo accru). */
+export const EFFET_EMPORTE = "wind-carry";
+
+/**
+ * Porté par le vent avec Credo accru : « une créature consentante dans un
+ * rayon de 1,50 m, de taille G ou inférieure », déplacée avec le moine jusqu'à
+ * la fin de son tour. Le moteur ne demande pas laquelle : il prend la seule
+ * alliée debout au contact de la place d'où le moine part (cases voisines,
+ * diagonales comprises), de taille G au plus (inconnue : Moyenne). Deux
+ * alliées ou plus : aucune, la table choisit à la main. Rend l'identifiant de
+ * sa ligne, ou `null`.
+ */
+export function emporteeParLeVent(p: {
+  moineId: string;
+  depart: { x: number; y: number };
+  lignes: readonly { id: string; allie: boolean; pv: number | null; taille?: string | null; place: { x: number; y: number } | null }[];
+}): string | null {
+  const proches = p.lignes.filter(
+    (l) =>
+      l.id !== p.moineId &&
+      l.allie &&
+      (l.pv ?? 1) > 0 &&
+      l.taille !== "huge" &&
+      l.taille !== "gargantuan" &&
+      l.place !== null &&
+      Math.max(Math.abs(l.place.x - p.depart.x), Math.abs(l.place.y - p.depart.y)) <= 1.5 + 1e-9,
+  );
+  return proches.length === 1 ? proches[0]!.id : null;
+}

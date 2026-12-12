@@ -19,6 +19,7 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
+import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
@@ -125,11 +126,14 @@ export async function moveParticipant(
 
   // Le mouvement : seulement pour un PJ (fiche de personnage), seulement si le jeton était déjà posé.
   let movement: { moved: number; speed: number; over: boolean } | null = null;
+  /** V4-172 : les aptitudes du PJ qui bouge (Porté par le vent, Credo accru). */
+  let aptitudes: string[] = [];
   if (before && params.position && entityId && combat.status === "running") {
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
     const metres = zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position) : distance(before, params.position);
     const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
     if (ctx) {
+      aptitudes = ctx.sheet.features.map((f) => f.key);
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
       const speed = vitesseRalentie(feetToPlanMetres(ctx.sheet.speed.value), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
@@ -196,7 +200,29 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}`;
+  // V4-172 (Porté par le vent, Credo accru) : la créature emportée suit le moine.
+  let emportee: string | null = null;
+  if (before && params.position && entityId && zones && aptitudes.length > 0) {
+    try {
+      const vers = params.position;
+      emportee = await emporterAvecLeMoine(supabase, {
+        campaignId: params.campaignId,
+        aptitudes,
+        entityId,
+        moverId: params.participantId,
+        avant: before,
+        apres: vers,
+        lignes: zones.lignes,
+        pcIds: zones.pcIds,
+        callerIsGm,
+        placer: (ligne, point) => teleporterSurLePlan(supabase, { campaignId: params.campaignId, combat, ligne, vers: point, callerIsGm, userId: params.userId, locale: params.locale, verbe: "suit le moine (Porté par le vent)" }),
+      });
+    } catch (e) {
+      console.error("Porté par le vent : la créature emportée n'a pas pu suivre", params.participantId, e);
+    }
+  }
+
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

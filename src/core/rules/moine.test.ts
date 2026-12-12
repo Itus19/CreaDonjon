@@ -14,6 +14,7 @@ import {
   frappeSansArtsMartiaux,
   marqueDOuverture,
   renvoiPossible,
+  emporteeParLeVent,
   marquesDuMoineEteintes,
   MARQUE_HESITATION,
   sourceDOuverture,
@@ -184,5 +185,14 @@ describe("renvoiPossible (Déviation d'assaut)", () => {
     expect(renvoiPossible({ moine: o, assaillant: { x: 12, y: 0 }, abriTotal: true })).toBe(false);
     expect(renvoiPossible({ moine: o, assaillant: { x: 19.5, y: 0 }, abriTotal: false })).toBe(false);
     expect(renvoiPossible({ moine: null, assaillant: o, abriTotal: false })).toBe(true);
+  });
+});
+
+describe("emporteeParLeVent (Credo accru)", () => {
+  const l = (id: string, x: number, allie = true, taille: string | null = null) => ({ id, allie, pv: 5, taille, place: { x, y: 0 } });
+  it("la seule alliée au contact, de taille G au plus", () => {
+    expect(emporteeParLeVent({ moineId: "m", depart: { x: 0, y: 0 }, lignes: [l("m", 0), l("a", 1.5), l("e", 1.5, false), l("loin", 6)] })).toBe("a");
+    expect(emporteeParLeVent({ moineId: "m", depart: { x: 0, y: 0 }, lignes: [l("a", 1.5), l("b", -1.5)] })).toBeNull();
+    expect(emporteeParLeVent({ moineId: "m", depart: { x: 0, y: 0 }, lignes: [l("g", 1.5, true, "huge")] })).toBeNull();
   });
 });
