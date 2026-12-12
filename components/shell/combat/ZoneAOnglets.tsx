@@ -19,7 +19,8 @@ import { ongletsDeLaZone, ongletValide, type OngletBataille } from "@/lib/ui/ecr
  * d'onglet « En attente » ; le journal s'y appelle « Ce qui vient de se passer » ;
  * avec `combat` (téléphone, à son tour), l'onglet « Combat » porte le volet de sa
  * fiche, gardé monté quand on change d'onglet. La liste des onglets vient de
- * `ongletsDeLaZone` : V4-165 y ajoutera « Fil » à un seul endroit.
+ * `ongletsDeLaZone`. V4-165 : avec `distance`, « Journal » devient « Fil » (le même emplacement
+ * porte les messages de la table, les événements du combat et la saisie).
  */
 
 export type { OngletBataille };
@@ -36,6 +37,8 @@ export default function ZoneAOnglets({
   worldSlug,
   mode = "mj",
   combat,
+  distance = false,
+  nonLus = 0,
 }: {
   onglet: OngletBataille;
   onChangerOnglet: (o: OngletBataille) => void;
@@ -48,12 +51,17 @@ export default function ZoneAOnglets({
   mode?: "mj" | "joueuse";
   /** V4-163 : le volet de sa fiche (téléphone, à son tour). Absent : pas d'onglet « Combat ». */
   combat?: ReactNode;
+  /** V4-165 : le jeu à distance. « Journal » devient « Fil » (le contenu de `journal` : messages, événements, saisie). */
+  distance?: boolean;
+  /** V4-165 : les messages non lus, sur l'onglet « Fil » (téléphone). */
+  nonLus?: number;
 }) {
   const t = useTranslations("bataille");
-  const liste = ongletsDeLaZone({ mode, avecCombat: combat !== undefined });
+  const liste = ongletsDeLaZone({ mode, avecCombat: combat !== undefined, distance });
   const actif = ongletValide(onglet, liste);
   const libelles: Record<OngletBataille, string> = {
     combat: t("onglets.combat"),
+    fil: `${t("onglets.fil")}${nonLus > 0 ? ` · ${nonLus}` : ""}`,
     journal: mode === "joueuse" ? t("onglets.journalJoueuse") : t("onglets.journal"),
     zones: `${t("onglets.zonesEtEffets")}${effets.length > 0 ? ` · ${effets.length}` : ""}`,
     attente: `${t("onglets.enAttente")}${nombreEnAttente > 0 ? ` · ${nombreEnAttente}` : ""}`,
@@ -75,7 +83,7 @@ export default function ZoneAOnglets({
             {combat}
           </div>
         )}
-        {actif === "journal" && journal}
+        {(actif === "journal" || actif === "fil") && journal}
         {actif === "zones" && <ZonesEtEffets lignes={effets} />}
         {actif === "attente" && (nombreEnAttente === 0 ? <p className="px-1 py-2 text-xs italic text-ink-muted">{t("attente.vide")}</p> : enAttente)}
         {actif === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} sommaire />}

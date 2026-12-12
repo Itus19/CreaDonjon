@@ -153,7 +153,7 @@ function CarteDemande({
   );
 }
 
-function Bulle({
+export function Bulle({
   message,
   demande,
   viewerId,

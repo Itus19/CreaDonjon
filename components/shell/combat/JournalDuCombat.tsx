@@ -5,9 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import type { EntreeJournal, MarqueJournal } from "@/lib/ui/ecranBataille";
 
 /**
- * V4-158 — la liste datée des jets et des effets du combat, dans l'ordre. Écrite
- * pour devenir le « Fil » du jeu à distance (V4-165) : à la table elle s'appelle
- * « Journal » et n'a pas de saisie ; avec `saisie`, une place en bas accueille
+ * V4-158 — la liste datée des jets et des effets du combat, dans l'ordre. Au jeu à distance (V4-165), le « Fil » (`FilMele`) la remplace et réutilise
+ * ses lignes. À la table elle s'appelle « Journal » et n'a pas de saisie ; avec `saisie`, une place en bas accueille
  * ce que la personne écrit. Elle ne charge rien : les entrées viennent de l'écran.
  */
 
@@ -16,6 +15,24 @@ const MARQUES: Record<MarqueJournal, string> = {
   effet: "border-accent/60 text-accent",
   main: "border-gm text-gm",
 };
+
+/** Une ligne du journal : l'heure, la marque, le texte, le total. Le fil du jeu à distance (V4-165) la réutilise. */
+export function LigneDuJournal({ entree: e }: { entree: EntreeJournal }) {
+  const t = useTranslations("bataille.journal");
+  const locale = useLocale();
+  const heure = new Date(e.quand).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const libelle: Record<MarqueJournal, string> = { jet: t("marqueJet"), effet: t("marqueEffet"), main: t("marqueMain") };
+  return (
+    <li className="flex items-baseline gap-2 border-b border-edge/40 px-1 py-1 text-xs last:border-b-0">
+      <time dateTime={e.quand} className="shrink-0 font-mech text-ink-muted">
+        {heure}
+      </time>
+      <span className={`shrink-0 rounded-full border px-1.5 text-xs ${MARQUES[e.marque]}`}>{libelle[e.marque]}</span>
+      <span className="min-w-0 flex-1 text-ink">{e.texte}</span>
+      {typeof e.total === "number" && <b className="shrink-0 font-mech text-ink">{t("total", { n: e.total })}</b>}
+    </li>
+  );
+}
 
 export interface SaisieDuFil {
   placeholder: string;
@@ -26,9 +43,6 @@ export interface SaisieDuFil {
 
 export default function JournalDuCombat({ entrees, erreur, saisie }: { entrees: readonly EntreeJournal[]; erreur?: string | null; saisie?: SaisieDuFil }) {
   const t = useTranslations("bataille.journal");
-  const locale = useLocale();
-  const heure = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const libelle: Record<MarqueJournal, string> = { jet: t("marqueJet"), effet: t("marqueEffet"), main: t("marqueMain") };
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -40,14 +54,7 @@ export default function JournalDuCombat({ entrees, erreur, saisie }: { entrees: 
       <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={t("saisie")}>
         {entrees.length === 0 && <li className="px-1 py-2 text-xs italic text-ink-muted">{t("vide")}</li>}
         {entrees.map((e) => (
-          <li key={e.id} className="flex items-baseline gap-2 border-b border-edge/40 px-1 py-1 text-xs last:border-b-0">
-            <time dateTime={e.quand} className="shrink-0 font-mech text-ink-muted">
-              {heure(e.quand)}
-            </time>
-            <span className={`shrink-0 rounded-full border px-1.5 text-xs ${MARQUES[e.marque]}`}>{libelle[e.marque]}</span>
-            <span className="min-w-0 flex-1 text-ink">{e.texte}</span>
-            {typeof e.total === "number" && <b className="shrink-0 font-mech text-ink">{t("total", { n: e.total })}</b>}
-          </li>
+          <LigneDuJournal key={e.id} entree={e} />
         ))}
       </ol>
       {entrees.some((e) => e.marque === "main") && <p className="shrink-0 text-xs text-ink-muted">{t("note")}</p>}

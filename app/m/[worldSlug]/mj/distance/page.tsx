@@ -8,6 +8,7 @@ import { loadSceneView } from "@/src/server/services/soloScene";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { buildQuestColumn } from "@/src/server/services/soloWorldColumn";
 import { loadRemoteTable } from "@/src/server/services/remotePlay";
+import { loadInitiativeScreen } from "@/src/server/services/initiativeScreen";
 import EmptyState from "@/components/shell/EmptyState";
 import SoloShell from "@/components/solo/SoloShell";
 import { TableADistanceProvider } from "@/components/distance/TableADistanceContexte";
@@ -15,6 +16,8 @@ import JeuMjDistance from "@/components/distance/JeuMjDistance";
 import ColonneTableMj from "@/components/distance/ColonneTableMj";
 import ColonneSceneMj from "@/components/distance/ColonneSceneMj";
 import BarreVuesMj from "@/components/distance/BarreVuesMj";
+import VueMjDistance from "@/components/distance/VueMjDistance";
+import BatailleMjDistance from "@/components/distance/BatailleMjDistance";
 import type { Locale } from "@/src/i18n/request";
 
 /**
@@ -23,6 +26,10 @@ import type { Locale } from "@/src/i18n/request";
  * fils privés à droite. Même coquille que le solo (`SoloShell`) ; sous
  * 768 px, une barre de vues (Jeu, Scène, Table) remplace les colonnes.
  * Le layout `mj/` a déjà vérifié que l'appelant administre ce monde.
+ *
+ * V4-165 : s'il y a un combat actif, une bascule « Récit » / « Bataille » apparaît ;
+ * « Bataille » est l'écran de bataille (l'outil Initiative) dont le journal est le fil.
+ * Hors combat, l'écran est celui d'avant.
  */
 export default async function MjDistancePage({ params }: { params: Promise<{ worldSlug: string }> }) {
   const { worldSlug } = await params;
@@ -43,10 +50,12 @@ export default async function MjDistancePage({ params }: { params: Promise<{ wor
 
   const locale = (await getLocale()) as Locale;
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-  const [table, scene, quests] = await Promise.all([
+  const [table, scene, quests, bataille] = await Promise.all([
     loadRemoteTable(supabase, { campaignId: campaign.id, userId: user.id, locale }),
     loadSceneView(supabase, { campaignId: campaign.id, worldId: world.id }),
     buildQuestColumn(supabase, world.id, viewer),
+    // V4-165 : la vue « Bataille » n'existe que s'il y a un combat actif (une lecture légère sinon, rien de plus).
+    loadInitiativeScreen(supabase, { campaignId: campaign.id, rulesetId: campaign.rulesetId, locale, seulementSiCombatActif: true }),
   ]);
   if (!table.ok) {
     return (
@@ -71,20 +80,40 @@ export default async function MjDistancePage({ params }: { params: Promise<{ wor
   return (
     <div className="flex h-full min-h-0 w-full flex-col p-3">
       <TableADistanceProvider initial={table.view}>
-        <BarreVuesMj />
-        <SoloShell
-          worldSlug={`${worldSlug}:mj-distance`}
-          entete={
-            <span className="flex min-w-0 items-center gap-2">
-              <strong className="truncate font-semibold text-ink">{scene?.locationName ?? campaign.name}</strong>
-              <span className="text-xs text-ink-muted">Jeu à distance · MJ</span>
-            </span>
+        <VueMjDistance
+          recit={
+            <>
+              <BarreVuesMj />
+              <SoloShell
+                worldSlug={`${worldSlug}:mj-distance`}
+                entete={
+                  <span className="flex min-w-0 items-center gap-2">
+                    <strong className="truncate font-semibold text-ink">{scene?.locationName ?? campaign.name}</strong>
+                    <span className="text-xs text-ink-muted">Jeu à distance · MJ</span>
+                  </span>
+                }
+                monde={colonneScene}
+                mondeTelephone={colonneScene}
+                quetes={null}
+                jeu={<JeuMjDistance />}
+                fiche={<ColonneTableMj campaignId={campaign.id} />}
+              />
+            </>
           }
-          monde={colonneScene}
-          mondeTelephone={colonneScene}
-          quetes={null}
-          jeu={<JeuMjDistance />}
-          fiche={<ColonneTableMj campaignId={campaign.id} />}
+          bataille={
+            bataille ? (
+              <BatailleMjDistance
+                worldSlug={worldSlug}
+                campaignId={campaign.id}
+                initialCombat={bataille.activeCombat}
+                savedCombats={bataille.combats}
+                pcOptions={bataille.pcOptions}
+                monsters={bataille.monsters}
+                conditions={bataille.conditions}
+                etatsASource={bataille.etatsASource}
+              />
+            ) : null
+          }
         />
       </TableADistanceProvider>
     </div>

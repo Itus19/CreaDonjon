@@ -110,6 +110,13 @@ describe("ongletsDeLaZone", () => {
   it("téléphone, à son tour : « Combat » en tête, l'historique cède la place", () => {
     expect(ongletsDeLaZone({ mode: "joueuse", avecCombat: true })).toEqual(["combat", "zones", "regles"]);
   });
+  it("à distance, « Fil » remplace le journal ; le MJ garde « En attente »", () => {
+    expect(ongletsDeLaZone({ mode: "mj", avecCombat: false, distance: true })).toEqual(["fil", "zones", "attente", "regles"]);
+    expect(ongletsDeLaZone({ mode: "joueuse", avecCombat: false, distance: true })).toEqual(["fil", "zones", "regles"]);
+  });
+  it("à distance, sur téléphone : Combat, Fil, Zones, Règles", () => {
+    expect(ongletsDeLaZone({ mode: "joueuse", avecCombat: true, distance: true })).toEqual(["combat", "fil", "zones", "regles"]);
+  });
   it("un onglet disparu (le tour a changé) retombe sur le premier", () => {
     expect(ongletValide("combat", ["journal", "zones", "regles"])).toBe("journal");
     expect(ongletValide("zones", ["combat", "zones", "regles"])).toBe("zones");
