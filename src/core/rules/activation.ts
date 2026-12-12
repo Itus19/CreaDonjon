@@ -175,6 +175,8 @@ export function planActivation(p: {
   spared?: readonly string[];
   /** V4-171 (Guérison suprême) : les dés des soins de l'activation valent leur maximum. */
   maxHealDice?: boolean;
+  /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
+  resoudreCible?: (target: string) => string | null;
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -292,6 +294,7 @@ export function planActivation(p: {
       rng: p.rng,
       ...(p.locale !== undefined ? { locale: p.locale } : {}),
       ...(p.spared ? { spared: p.spared } : {}),
+      ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;

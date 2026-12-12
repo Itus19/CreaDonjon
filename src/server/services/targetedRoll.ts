@@ -38,7 +38,9 @@ import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, prof
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
-import { nomDeLAbri } from "@/src/core/rules/abri";
+import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
+import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -634,6 +636,8 @@ export type TargetedRollErrorReason =
   | "invalid_target"
   /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
   | "untargetable"
+  /** V4-161 : un mur sur la ligne, la cible a un abri total. */
+  | "total_cover"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only"
   /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
@@ -819,11 +823,26 @@ export async function targetProfileFor(supabase: TypedClient, params: { target: 
  */
 export async function targetDamageDefenses(
   supabase: TypedClient,
-  params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale; lireLignes?: () => Promise<readonly CombatParticipantRow[]> },
+  params: {
+    target: CombatParticipantRow;
+    isPc: boolean;
+    campaignId: string;
+    worldId: string;
+    locale: Locale;
+    lireLignes?: () => Promise<readonly CombatParticipantRow[]>;
+    /** V4-167 : lire aussi les Résistances que donnent les zones où se tient le PJ (Sanctuaire de dame Nature) ; avec `lireLignes`. */
+    zones?: { pcEntityIds: ReadonlySet<string>; callerIsGm: boolean };
+  },
 ): Promise<TurnActor["defenses"]> {
   if (params.target.entity_id && params.isPc) {
-    const ctx = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
-    if (!ctx) return undefined;
+    const brut = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
+    if (!brut) return undefined;
+    // V4-167 : rien de plus sans objet de sort sur le plan (le cas courant) ; sinon la fiche relue avec ce que la zone donne.
+    const deZones =
+      params.zones && params.lireLignes
+        ? await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm })
+        : [];
+    const ctx = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale, { receivedAuras: deZones })) ?? brut) : brut;
     // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière à sa place sur le plan ; le combat n'est lu que si la fiche en porte une.
     if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
       const combat = await getCombatById(supabase, params.target.combat_id);
@@ -959,12 +978,32 @@ export async function resolveTargetedRoll(
   let abriLu: Promise<{ bonus: number; source: string | null }> | null = null;
   const abriDeLaCible = (lus?: readonly CombatParticipantRow[]) =>
     (abriLu ??= (async () =>
-      abriRecuDesAuras(supabase, { campaignId: params.campaignId, locale: params.locale, participants: lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, cible: target }))());
-  /** Coût (QUOTAS) : rien de plus dans le cas courant (aucun PJ marqué) ; les participants déjà lus servent. */
-  const caAvecAbri = async (lus?: readonly CombatParticipantRow[]) => {
-    const abri = await abriDeLaCible(lus);
-    if (abri.bonus > 0) fait(`${nomDeLAbri(abri.bonus)}${abri.source ? ` (${abri.source})` : ""} : +${abri.bonus} à la CA de ${target.label}.`);
-    return target.ac === null ? null : target.ac + abri.bonus;
+      abriRecuDesAuras(supabase, { campaignId: params.campaignId, locale: params.locale, participants: lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, cible: target, callerIsGm: !joueur }))());
+  /**
+   * V4-152, V4-161 : la CA de la cible avec son abri — le plus fort de celui du plan (cases peintes, créatures
+   * debout sur la ligne) et de celui d'une aura ; ou celui que le MJ impose (`input.cover`), noté au journal.
+   * `"total"` : un mur sur la ligne, la cible ne peut pas être visée.
+   * Coût (QUOTAS) : la colonne des obstacles, seulement quand l'attaquant et la cible sont posés ; aucune fiche lue sans PJ marqué.
+   */
+  const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
+    const choix = !joueur ? (input.cover ?? "auto") : "auto";
+    if (choix !== "auto") {
+      const bonus = choix === "none" ? 0 : choix === "half" ? ABRI_PARTIEL : ABRI_IMPORTANT;
+      fait(`À la main : ${nomDeLAbri(bonus) ?? "aucun abri"} pour ${target.label}${bonus > 0 ? ` (+${bonus} à la CA)` : ""}.`);
+      return target.ac === null ? null : target.ac + bonus;
+    }
+    const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const aura = await abriDeLaCible(lignes);
+    const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
+    const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
+    if (plan && plan.bonus === null) return "total";
+    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus) ?? 0;
+    if (bonus > 0) {
+      const source = aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
+      fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
+    }
+    return target.ac === null ? null : target.ac + bonus;
   };
 
   // L'acteur : un personnage (sa fiche), ou un participant du combat (un monstre et son bloc de stats).
@@ -1083,7 +1122,9 @@ export async function resolveTargetedRoll(
     // V3.1-148 : les marques des bottes (Sape sur l'attaquant, Vexation de cet attaquant sur la cible) changent l'avantage, et sont consommées.
     const tousParticipants = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     // V4-152 : la CA de la cible avec l'abri reçu d'une aura (Châtiment de protection).
-    const caCible = await caAvecAbri(tousParticipants);
+    const abriLuAuJet = await caAvecAbri(tousParticipants);
+    if (abriLuAuJet === "total") return { ok: false, reason: "total_cover" };
+    const caCible = abriLuAuJet;
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -1722,12 +1763,15 @@ export async function resolveTargetedRoll(
     };
 
     if (input.kind === "spell_attack") {
+      // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
+      const caDuSort = await caAvecAbri();
+      if (caDuSort === "total") return { ok: false, reason: "total_cover" };
       const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
-      verdict = attackVerdict(rolled.attack, await caAvecAbri());
+      verdict = attackVerdict(rolled.attack, caDuSort);
       // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
       if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
       else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
@@ -2181,7 +2225,7 @@ export async function resolveTargetedRoll(
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
   const degatTypeSurCible = effects.some((e) => e.action === "deal_damage" && e.who === targetKey && e.damage_type);
   const defensesCible = degatTypeSurCible
-    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) })
+    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } })
     : undefined;
 
   // V4-144 : un sort de zone touche plusieurs cibles ; chacune avec ses défenses aux dégâts typés.
@@ -2189,7 +2233,7 @@ export async function resolveTargetedRoll(
   for (const c of ciblesDeZone ?? []) {
     const cle = `participant:${c.id}`;
     if (cle === targetKey || !effects.some((e) => e.action === "deal_damage" && e.who === cle && e.damage_type)) continue;
-    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)) });
+    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } });
   }
 
   const outcome = await applyResolvedEffects(supabase, {

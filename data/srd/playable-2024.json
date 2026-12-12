@@ -9082,7 +9082,7 @@
     }
   },
   "druid-archdruid": {
-    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité au récit.",
+    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité : le corps ne prend qu'un an par décennie quand les années passent (annees.ts, ageDuCorps).",
     "resources": {
       "resources": [
         {
@@ -9322,19 +9322,10 @@
         }
       ],
       "durable_effects": []
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Votre corps ne vieillit que d’un an par décennie.",
-          "missing": "Le vieillissement reste au récit.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "land-lands-aid": {
-    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
+    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m, sur les créatures choisies dedans : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
     "activation": {
       "activations": [
         {
@@ -9364,7 +9355,8 @@
             "area": {
               "shape": "sphere",
               "size": 3,
-              "origin": "point"
+              "origin": "point",
+              "chosen": true
             }
           },
           "effects": [
@@ -9693,15 +9685,6 @@
           "passage": "Une créature de votre choix dans cette zone récupère 2d6 points de vie."
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque créature que vous choisissez dans la Sphère",
-          "missing": "Toute créature dans la Sphère fait la sauvegarde ; épargner un allié se règle en le retirant des cibles.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "land-natural-recovery": {
@@ -9722,6 +9705,289 @@
           "passage": "quand vous terminez un Repos court, vous pouvez désigner des emplacements de sort dépensés que vous souhaitez récupérer"
         }
       ]
+    }
+  },
+  "land-natures-sanctuary": {
+    "_regle": "Sanctuaire de dame Nature (Cercle de la Terre 14, V4-167) : action Magie, une utilisation de Forme sauvage ; un Cube de 4,50 m posé au sol à 36 m (l'objet du sort sur le plan), 1 minute ; le druide et ses alliés dedans ont un Abri partiel (cible `cover`, lue à la CA et aux sauvegardes de Dextérité), et la Résistance de Protégé de dame Nature selon le terrain choisi ; par une action Bonus, le Cube se déplace de 18 m (DEPLACEMENT_DES_OBJETS_DE_SORT). Il tombe à la mort du druide ; à l'état Neutralisé, le MJ le retire.",
+    "activation": {
+      "activations": [
+        {
+          "id": "natures-sanctuary",
+          "label": {
+            "fr": "Sanctuaire de dame Nature",
+            "en": "Nature's Sanctuary"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "wild-shape",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "land-natures-sanctuary",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "natures-sanctuary"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez dépenser une utilisation de Forme sauvage pour faire apparaître au sol des plantes grimpantes et arbres spectraux dans un Cube de 4,50 m, dans un rayon de 36 m de vous."
+          }
+        },
+        {
+          "id": "move-natures-sanctuary",
+          "label": {
+            "fr": "Déplacer le Sanctuaire",
+            "en": "Move the Sanctuary"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez déplacer au sol le Cube d’un maximum de 18 m"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "natures-sanctuary",
+          "label": {
+            "fr": "Sanctuaire de dame Nature",
+            "en": "Nature's Sanctuary"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dies",
+              "subject": "bearer"
+            }
+          ],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "move-natures-sanctuary"
+          },
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 4.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "allies",
+            "self": true,
+            "modifiers": [
+              {
+                "target": "cover",
+                "op": "max",
+                "value": 2
+              },
+              {
+                "target": "resist.{choice:land-circle-of-the-land-spells.land|arid=fire,polar=cold,temperate=lightning,tropical=poison}",
+                "op": "add",
+                "value": 1
+              }
+            ]
+          },
+          "passage": "Vous et vos alliés bénéficiez d’un Abri partiel dans la zone et vos alliés reçoivent la Résistance que vous octroie actuellement Protégé de dame Nature tant qu’ils restent dans la zone."
+        }
+      ]
+    }
+  },
+  "cleric-divine-intervention": {
+    "_regle": "Intervention divine (Clerc 10, V4-171) : un sort de clerc du 5e niveau ou moins (pas une reaction), sans emplacement ni composante materielle, une fois par repos long. Le lancer passe par castSpell (`interventionDivine`) ; la ressource rend un cran par repos long (Souhait, niveau 20 : 2d4 crans).",
+    "resources": {
+      "resources": [
+        {
+          "key": "divine-intervention",
+          "label": {
+            "fr": "Intervention divine",
+            "en": "Divine Intervention"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "recharge_amount": {
+            "op": "num",
+            "value": 1
+          },
+          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    }
+  },
+  "life-preserve-life": {
+    "_regle": "Survivance (Domaine de la Vie 3, V4-171) : action Magie, une utilisation de Conduit divin ; 5 x niveau de Clerc en PV, une reserve repartie dans l'ordre entre des creatures En peril a 9 m (soi compris), aucune au-dela de la moitie de son maximum (`pool`, `up_to_half`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "preserve-life",
+          "label": {
+            "fr": "Survivance",
+            "en": "Preserve Life"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 12
+            },
+            "range": {
+              "value": 9,
+              "unit": "m"
+            },
+            "filter": {
+              "bloodied": true
+            }
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 5
+                  },
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  }
+                ]
+              },
+              "up_to_half": true,
+              "pool": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous présentez votre symbole sacré et dépensez une utilisation de Conduit divin",
+            "targets": "Choisissez des créatures En péril dans un rayon de 9 m (vous pouvez vous inclure)",
+            "effects.0": "Cette aptitude ne permet pas à une créature de dépasser la moitié de son maximum de points de vie."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "cleric-improved-blessed-strikes": {
+    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur de clerc qui a inflige des degats ce tour (nombre `turn.cantrip_damage`, usage date du tour `sort_mineur:degats` ; permis hors combat), deux fois le mod. de Sagesse en PV temporaires a soi ou a une creature a 18 m. Le solo l'applique de lui-meme (l'allie nomme, sinon soi) ; la table par la carte de l'aptitude.",
+    "activation": {
+      "activations": [
+        {
+          "id": "potent-vitality",
+          "label": {
+            "fr": "Incantation puissante : vitalité",
+            "en": "Potent Spellcasting: vitality"
+          },
+          "requires": {
+            "op": "and",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
+              },
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "turn.cantrip_damage"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "temp_hp",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 2
+                  },
+                  {
+                    "op": "ref",
+                    "name": "ability.wis"
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Lorsque vous lancez un sort mineur de Clerc et infligez des dégâts à une créature par son biais",
+            "effects.0": "par l’acquisition de points de vie temporaires égaux au double de votre modificateur de Sagesse"
+          }
+        }
+      ],
+      "durable_effects": []
     }
   },
   "cleric-blessed-strikes": {
@@ -9880,174 +10146,6 @@
           },
           "passages": {
             "cost": "Une fois à chacun de vos tours, lorsque vous touchez une créature par un jet d’attaque avec une arme"
-          }
-        }
-      ],
-      "durable_effects": []
-    }
-  },
-  "cleric-improved-blessed-strikes": {
-    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur de clerc qui a inflige des degats ce tour (nombre `turn.cantrip_damage`, usage date du tour `sort_mineur:degats` ; permis hors combat), deux fois le mod. de Sagesse en PV temporaires a soi ou a une creature a 18 m. Le solo l'applique de lui-meme (l'allie nomme, sinon soi) ; la table par la carte de l'aptitude.",
-    "activation": {
-      "activations": [
-        {
-          "id": "potent-vitality",
-          "label": {
-            "fr": "Incantation puissante : vitalité",
-            "en": "Potent Spellcasting: vitality"
-          },
-          "requires": {
-            "op": "and",
-            "args": [
-              {
-                "op": "has_feature",
-                "who": "self",
-                "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
-              },
-              {
-                "op": "gte",
-                "args": [
-                  {
-                    "op": "ref",
-                    "name": "turn.cantrip_damage"
-                  },
-                  {
-                    "op": "num",
-                    "value": 1
-                  }
-                ]
-              }
-            ]
-          },
-          "cost": {
-            "action": "none",
-            "resources": []
-          },
-          "targets": {
-            "kind": "creature",
-            "range": {
-              "value": 18,
-              "unit": "m"
-            }
-          },
-          "effects": [
-            {
-              "action": "temp_hp",
-              "who": "target",
-              "amount": {
-                "op": "mul",
-                "args": [
-                  {
-                    "op": "num",
-                    "value": 2
-                  },
-                  {
-                    "op": "ref",
-                    "name": "ability.wis"
-                  }
-                ]
-              }
-            }
-          ],
-          "variants": null,
-          "limit": {
-            "per": "turn"
-          },
-          "passages": {
-            "cost": "Lorsque vous lancez un sort mineur de Clerc et infligez des dégâts à une créature par son biais",
-            "effects.0": "par l’acquisition de points de vie temporaires égaux au double de votre modificateur de Sagesse"
-          }
-        }
-      ],
-      "durable_effects": []
-    }
-  },
-  "cleric-divine-intervention": {
-    "_regle": "Intervention divine (Clerc 10, V4-171) : un sort de clerc du 5e niveau ou moins (pas une reaction), sans emplacement ni composante materielle, une fois par repos long. Le lancer passe par castSpell (`interventionDivine`) ; la ressource rend un cran par repos long (Souhait, niveau 20 : 2d4 crans).",
-    "resources": {
-      "resources": [
-        {
-          "key": "divine-intervention",
-          "label": {
-            "fr": "Intervention divine",
-            "en": "Divine Intervention"
-          },
-          "max": {
-            "op": "num",
-            "value": 1
-          },
-          "recharge": "long_rest",
-          "recharge_amount": {
-            "op": "num",
-            "value": 1
-          },
-          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
-        }
-      ]
-    }
-  },
-  "life-preserve-life": {
-    "_regle": "Survivance (Domaine de la Vie 3, V4-171) : action Magie, une utilisation de Conduit divin ; 5 x niveau de Clerc en PV, une reserve repartie dans l'ordre entre des creatures En peril a 9 m (soi compris), aucune au-dela de la moitie de son maximum (`pool`, `up_to_half`).",
-    "activation": {
-      "activations": [
-        {
-          "id": "preserve-life",
-          "label": {
-            "fr": "Survivance",
-            "en": "Preserve Life"
-          },
-          "cost": {
-            "action": "magic",
-            "resources": [
-              {
-                "key": "channel-divinity",
-                "amount": {
-                  "op": "num",
-                  "value": 1
-                }
-              }
-            ]
-          },
-          "targets": {
-            "kind": "creature",
-            "count": {
-              "op": "num",
-              "value": 12
-            },
-            "range": {
-              "value": 9,
-              "unit": "m"
-            },
-            "filter": {
-              "bloodied": true
-            }
-          },
-          "effects": [
-            {
-              "action": "heal",
-              "who": "target",
-              "amount": {
-                "op": "mul",
-                "args": [
-                  {
-                    "op": "num",
-                    "value": 5
-                  },
-                  {
-                    "op": "ref",
-                    "name": "class.level"
-                  }
-                ]
-              },
-              "up_to_half": true,
-              "pool": true
-            }
-          ],
-          "variants": null,
-          "passages": {
-            "cost": "Au prix de l’action Magie, vous présentez votre symbole sacré et dépensez une utilisation de Conduit divin",
-            "targets": "Choisissez des créatures En péril dans un rayon de 9 m (vous pouvez vous inclure)",
-            "effects.0": "Cette aptitude ne permet pas à une créature de dépasser la moitié de son maximum de points de vie."
           }
         }
       ],

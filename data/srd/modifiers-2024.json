@@ -1333,29 +1333,13 @@
       }
     ]
   },
-  "life-disciple-of-life": {
-    "_regle": "Disciple de la Vie (V4-171) : un sort de soin lance par un emplacement rend 2 + niveau de l'emplacement de plus a chaque creature soignee (`heal.slot_bonus`, lu par castSpell).",
+  "druid-improved-elemental-fury": {
+    "_regle": "Fureur élémentaire améliorée (Druide 15, V4-167) : les Attaques primitives à 2d8 sont jouées par l'activation de `druid-elemental-fury` ; la portée des sorts mineurs d'au moins 3 m augmente de 90 m (`porteeDuSortMineur`).",
     "modifiers": [
       {
-        "target": "heal.slot_bonus",
-        "op": "set",
-        "value": {
-          "op": "num",
-          "value": 2
-        }
-      }
-    ]
-  },
-  "life-blessed-healer": {
-    "_regle": "Guerisseur beni (V4-171) : apres un sort de soin lance par un emplacement sur autrui, le clerc regagne 2 + niveau de l'emplacement (`heal.self_on_others`).",
-    "modifiers": [
-      {
-        "target": "heal.self_on_others",
-        "op": "set",
-        "value": {
-          "op": "num",
-          "value": 2
-        }
+        "target": "spell_range.cantrip",
+        "op": "add",
+        "value": 90
       }
     ]
   },
@@ -1432,6 +1416,32 @@
               ]
             }
           ]
+        }
+      }
+    ]
+  },
+  "life-blessed-healer": {
+    "_regle": "Guerisseur beni (V4-171) : apres un sort de soin lance par un emplacement sur autrui, le clerc regagne 2 + niveau de l'emplacement (`heal.self_on_others`).",
+    "modifiers": [
+      {
+        "target": "heal.self_on_others",
+        "op": "set",
+        "value": {
+          "op": "num",
+          "value": 2
+        }
+      }
+    ]
+  },
+  "life-disciple-of-life": {
+    "_regle": "Disciple de la Vie (V4-171) : un sort de soin lance par un emplacement rend 2 + niveau de l'emplacement de plus a chaque creature soignee (`heal.slot_bonus`, lu par castSpell).",
+    "modifiers": [
+      {
+        "target": "heal.slot_bonus",
+        "op": "set",
+        "value": {
+          "op": "num",
+          "value": 2
         }
       }
     ]

@@ -25,6 +25,7 @@ import {
   ressourceRestante,
   tempsRestant,
   zoneEpargnable,
+  PORTEE_SORT_MINEUR,
   type Epargnable,
 } from "@/lib/ui/activationFiche";
 import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
@@ -35,7 +36,7 @@ import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
 import RangeeFormesSauvages from "./RangeeFormesSauvages";
-import { FORME_SAUVAGE } from "@/src/core/rules/druide";
+import { FORME_SAUVAGE, porteeDuSortMineur } from "@/src/core/rules/druide";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
@@ -250,6 +251,9 @@ function CarteCapacite(
   const niveauEffectif = offerts.some((o) => o.niveau === niveauChoisi) ? niveauChoisi : (offerts[0]?.niveau ?? null);
   const optionLancement = options.find((o) => `${o.ruleKey}:${o.optionId}` === optionChoisie);
   const sansEmplacement = p.sort === true && niveauDeBase > 0 && niveauEffectif === null;
+  // V4-167 (Fureur élémentaire améliorée) : un sort mineur d'au moins 3 m porte plus loin ; le serveur refait le calcul.
+  const porteeDeBase = activation.targets.range?.value;
+  const porteeDeLaZone = porteeDeBase !== undefined && p.sort === true && niveauDeBase === 0 ? porteeDuSortMineur(porteeDeBase, p.nombres[PORTEE_SORT_MINEUR] ?? 0) : porteeDeBase;
 
   // V4-122 : une convocation à formes au choix (Appel de familier) : la rangée se charge au toucher (CABLAGE §6) ; sans choix, la forme par défaut.
   const choixDeForme = choixDesEffets(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects);
@@ -674,8 +678,9 @@ function CarteCapacite(
           jetons={zone.jetons}
           lanceurId={zone.lanceurId}
           spec={zoneActivation}
-          portee={activation.targets.range?.value}
+          portee={porteeDeLaZone}
           estMj={estMj}
+          choisir={estMj || zoneActivation.chosen === true}
           envoi={envoi}
           onValider={(area, retenues) => void jouer(retenues, area)}
           onAnnuler={() => setZone(null)}
