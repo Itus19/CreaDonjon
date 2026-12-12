@@ -9,10 +9,10 @@ import { getEntityById } from "@/src/server/repos/entities";
 import { listVisibleBlocks } from "@/src/server/services/blocks";
 import { lancerFicheAvecPage } from "@/src/server/services/ficheAvecPage";
 import type { Locale } from "@/src/i18n/request";
-import { getPlayerCombatView } from "@/src/server/services/playerCombatView";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import type { ReperesFiche } from "@/lib/ui/ecranJoueuse";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import CombatJoueur from "@/components/shell/combat/CombatJoueur";
-import { VUE_AUCUN_COMBAT, type VueCombatJoueur } from "@/lib/ui/combatJoueur";
 import ChooseCharacterScreen from "./ChooseCharacterScreen";
 import { listerPersonnagesTires } from "@/src/server/services/personnagesTires";
 
@@ -90,14 +90,12 @@ export default async function JoueurPersonnagePage({
   // V3.1-62, étape 3 (C1, ADR 0056) : les blocs arrivent avec la page (même
   // filtre de visibilité que `GET /api/entities/[id]/blocks`), et la fiche
   // calculée part en promesse, pour la campagne que la fiche demandera.
-  // V3.1-38 (C1) : le combat en cours part avec la page, en parallèle.
-  const [entity, blocks, locale, vueCombat] = await Promise.all([
+  // V4-163 : le combat en cours arrive avec le layout de la coquille joueuse (une seule lecture pour toutes les pages).
+  const [entity, blocks, locale] = await Promise.all([
     getEntityById(supabase, entityId),
     listVisibleBlocks(supabase, world.id, entityId, user.id),
     getLocale(),
-    getPlayerCombatView(supabase, campaign.id),
   ]);
-  const vueInitiale: VueCombatJoueur = vueCombat.kind === "ok" ? vueCombat : VUE_AUCUN_COMBAT;
   if (!entity) notFound();
   // V3.1-154 : PJ sans fiche de personnage — sa carte (portrait, phrase),
   // lue seulement dans ce cas, pour l'écran « Créer la fiche de … ».
@@ -114,12 +112,12 @@ export default async function JoueurPersonnagePage({
     blocks,
   });
 
-  // V3.1-166 : le total d'attaques de la carte de combat, tiré de la fiche déjà lancée (aucune lecture de plus).
-  const attaquesParAction = ficheAvecPage
+  // V4-163 : la CA et la vitesse de l'écran de combat, tirées de la fiche déjà lancée (aucune lecture de plus).
+  const reperes: Promise<ReperesFiche | null> | null = ficheAvecPage
     ? ficheAvecPage.then(
-        (f) => f.remote?.sheet.attacksPerAction ?? null,
+        (f) => (f.remote ? { ca: f.remote.sheet.ac.value, vitesseMetres: feetToPlanMetres(f.remote.sheet.speed.value) } : null),
         (erreur: unknown) => {
-          console.error("Fiche avec la page : attaques par action indisponibles", erreur);
+          console.error("Fiche avec la page : CA et vitesse indisponibles", erreur);
           return null;
         }
       )
@@ -132,13 +130,14 @@ export default async function JoueurPersonnagePage({
     // assez large pour que les lignes Attaquer/Degats d'une arme restent sur
     // une seule ligne, contrairement a `70ch` qui forcait la bascule mobile
     // (`md:flex-row`, PlayableCharacterSheet.tsx) meme sur grand ecran.
-    <div className="mx-auto max-w-5xl">
+    // V4-163 : la largeur de lecture (`max-w-5xl`) est posée par `CombatJoueur` autour de la fiche ; l'écran de combat, lui, prend toute la place.
+    <div>
       {vientDeReclamer && (
-        <p role="status" className="mb-3 rounded-2xl border border-accent/50 bg-accent/10 px-3 py-2.5 text-sm text-ink">
+        <p role="status" className="mx-auto mb-3 max-w-5xl rounded-2xl border border-accent/50 bg-accent/10 px-3 py-2.5 text-sm text-ink">
           {t("reclame", { prenom: entity.name.split(" ")[0] })}
         </p>
       )}
-      <CombatJoueur campaignId={campaign.id} entityId={entityId} vueInitiale={vueInitiale} attaquesParAction={attaquesParAction}>
+      <CombatJoueur worldSlug={worldSlug} campaignId={campaign.id} entityId={entityId} entityName={entity.name} reperes={reperes}>
         <ParticipantCharacterSheet
           worldSlug={worldSlug}
           campaignId={campaign.id}

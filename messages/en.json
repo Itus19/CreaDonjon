@@ -73,6 +73,7 @@
     "table": "Table",
     "chat": "Chat",
     "perso": "Char.",
+    "combat": "Combat",
     "edition": "Edit",
     "notes": "Notes",
     "wiki": "Wiki",
@@ -2610,6 +2611,70 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "bataille": {
+    "aria": "Battle screen",
+    "ordreDuTour": "Turn order",
+    "creatureSelectionnee": "Selected creature",
+    "selectionner": "Select {nom}",
+    "tourEnCours": "current turn",
+    "caCourt": "AC {n}",
+    "etatsEnPlus": "+{n}",
+    "horsDeCombat": "out of the fight",
+    "aucunParticipant": "No participant: add some with \"+ Creature\".",
+    "barre": {
+      "precedent": "Previous",
+      "auSuivant": "Next",
+      "tourDe": "{nom}'s turn",
+      "creature": "Creature",
+      "suspendre": "Suspend",
+      "menace": "Threat: {restant} / {total} XP"
+    },
+    "poignee": "Resize the plan and the tabbed area",
+    "onglets": {
+      "aria": "Bottom area",
+      "journal": "Log",
+      "combat": "Combat",
+      "journalJoueuse": "What just happened",
+      "zonesEtEffets": "Zones and effects",
+      "enAttente": "Waiting",
+      "regles": "Rules"
+    },
+    "journal": {
+      "vide": "Nothing yet: the rolls and effects of the fight will appear here.",
+      "erreur": "The log could not be read.",
+      "marqueMain": "by hand",
+      "marqueJet": "roll",
+      "marqueEffet": "effect",
+      "total": "total {n}",
+      "note": "The hand corrections listed here are the ones made from this screen since it was opened.",
+      "saisie": "Feed input"
+    },
+    "effets": {
+      "vide": "No zone, no aura, no condition right now.",
+      "zone": "Zone",
+      "aura": "Aura",
+      "etat": "Condition",
+      "auraPortee": "carried by this character",
+      "note": "The remaining duration is only given for zones; conditions and auras have none in the reading.",
+      "duree": {
+        "tours": "{nombre, plural, one {# round} other {# rounds}}",
+        "finDeTour": "until the end of {nom}'s turn",
+        "concentration": "concentration",
+        "repos": "until a rest"
+      }
+    },
+    "attente": {
+      "vide": "Nobody is awaited: no reaction, no saving throw.",
+      "reactions": "Reactions and opportunity attacks",
+      "sauvegardes": "Saving throws requested",
+      "prets": "Readied actions"
+    },
+    "volet": {
+      "aucun": "Pick a creature in the turn order or on the plan.",
+      "gestes": "GM tools",
+      "gestesAide": "Corrections, condition with a source, rename, reroll initiative, remove from the fight, full sheet."
+    }
+  },
   "planCombat": {
     "cache": "hidden",
     "invisible": "invisible",
@@ -2816,7 +2881,29 @@
     "budgetReste": "Left: {action} action, {bonus} bonus action",
     "budgetAttaques": "{restantes} attack(s) left",
     "budgetAttaquesSur": "{restantes} / {total} attacks left",
-    "budgetDepasse": "The turn budget is exceeded. The GM decides."
+    "budgetDepasse": "The turn budget is exceeded. The GM decides.",
+    "ecran": {
+      "aria": "Combat screen",
+      "ordreAria": "Turn order",
+      "tourDe": "{nom}'s turn",
+      "aToi": "yours",
+      "maFiche": "My sheet",
+      "maFicheTitre": "My combat sheet",
+      "resumeAria": "Your character",
+      "ca": "AC",
+      "caTitre": "Armor class",
+      "pv": "{courant}/{max} HP",
+      "pvInconnus": "HP not entered",
+      "historiqueErreur": "The history could not be read.",
+      "reactionsAria": "Answers to give",
+      "gestesAria": "Your other moves"
+    },
+    "tonTour": {
+      "titre": "It's your turn",
+      "message": "Your character is acting now in the combat.",
+      "aller": "Go to the combat",
+      "plusTard": "In a moment"
+    }
   },
   "reactions": {
     "titreBandeau": "Reaction available",

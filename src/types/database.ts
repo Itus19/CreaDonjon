@@ -3600,6 +3600,7 @@ export type Database = {
           opportunities: Json | null
           spell_object: boolean | null
           in_aura_of: string[] | null
+          reaction_at: string | null
         }[]
       }
       claim_shared_note_grant: { Args: { p_entity_id: string }; Returns: boolean }

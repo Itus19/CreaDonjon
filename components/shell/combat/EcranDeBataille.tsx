@@ -1,0 +1,128 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
+import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
+import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale } from "@/lib/ui/ecranBataille";
+import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
+import JournalDuCombat from "./JournalDuCombat";
+import OrdreDuTourCompact from "./OrdreDuTourCompact";
+import PlanCombat from "./PlanCombat";
+import ZoneAOnglets, { type OngletBataille } from "./ZoneAOnglets";
+import { useFilDuCombat } from "./useFilDuCombat";
+import { useZonesDurables } from "./useZonesDurables";
+
+/**
+ * V4-158 (maquette du 12 décembre 2026, esquisse C) — l'écran de bataille du
+ * MJ, sur grand écran : l'ordre du tour (pleine hauteur), la colonne du centre
+ * (le plan, une poignée, la zone à onglets, qui n'a que la largeur du plan),
+ * le volet de la créature sélectionnée (pleine hauteur). La barre du haut, les
+ * messages et les contenus de « En attente » et du volet viennent du tracker :
+ * c'est lui qui tient l'état du combat et ses gestes.
+ *
+ * Lectures (docs/QUOTAS.md) : aucune ne démarre toute seule en boucle. Les zones
+ * qui durent suivent `cle` (la même que celle du plan d'avant) ; le fil du
+ * Journal se lit onglet ouvert, puis à chaque changement de `cle` ; le reste
+ * vient du combat que le tracker relit par le temps réel existant.
+ */
+
+const BORNES = { min: 0.25, max: 0.8, defaut: 0.62 } as const;
+const CLE_STOCKAGE = "creadonjon:poignee:bataille-mj";
+
+export default function EcranDeBataille({
+  worldSlug,
+  campaignId,
+  combat,
+  participants,
+  porteursDAura,
+  actifId,
+  selectionId,
+  onSelection,
+  barre,
+  messages,
+  cle,
+  cleJournal,
+  onDeplacer,
+  volet,
+  enAttente,
+  nombreEnAttente,
+  corrections,
+}: {
+  worldSlug: string;
+  campaignId: string;
+  combat: CombatRow;
+  participants: CombatParticipantRow[];
+  porteursDAura: string[];
+  actifId: string | null;
+  selectionId: string | null;
+  onSelection: (id: string) => void;
+  barre: ReactNode;
+  messages: ReactNode;
+  /** Le signal de relecture du plan et du journal : le tour, les jetons, un pas fait ici. */
+  cle: string;
+  /** Le signal du journal : le tour et les relectures du combat (le temps réel existant). */
+  cleJournal: string;
+  onDeplacer: (id: string, position: Point | null) => Promise<MouvementRecu | null>;
+  volet: ReactNode;
+  enAttente: ReactNode;
+  nombreEnAttente: number;
+  corrections: CorrectionLocale[];
+}) {
+  const t = useTranslations("bataille");
+  const centre = useRef<HTMLDivElement | null>(null);
+  const [fraction, definirFraction] = usePositionPoignee(CLE_STOCKAGE, BORNES.defaut, BORNES.min, BORNES.max);
+  const [onglet, setOnglet] = useState<OngletBataille>("journal");
+
+  const zones = useZonesDurables(campaignId, combat.id, cle);
+  const { items, erreur } = useFilDuCombat(campaignId, onglet === "journal", cleJournal, t("journal.erreur"));
+  const entrees = entreesDuJournal(items, combat.created_at, corrections);
+  const effets = zonesEtEffets({ zones, participants, porteursDAura });
+  const lignes = lignesCompactes(participants, actifId);
+  const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
+
+  return (
+    <div className="@container flex h-[calc(100dvh-9rem)] min-h-[34rem] flex-col gap-2" data-testid="ecran-bataille" aria-label={t("aria")}>
+      {barre}
+      {messages}
+      <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
+        <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("ordreDuTour")}>
+          <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} />
+        </aside>
+
+        <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
+          <section className="min-h-0 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
+            <PlanCombat
+              remplir
+              jetons={jetonsDepuisLignes(participants, actifId)}
+              lumiere={combat.lighting}
+              deplacables={() => true}
+              onDeplacer={onDeplacer}
+              retirable
+              zonesDurables={zones}
+              selectionId={selectionId}
+              onSelection={onSelection}
+            />
+          </section>
+          <PoigneeVerticale conteneur={centre} fraction={fraction} min={BORNES.min} max={BORNES.max} onChange={definirFraction} etiquette={t("poignee")} />
+          <div className="min-h-0" style={{ flex: `${1 - fraction} 1 0` }}>
+            <ZoneAOnglets
+              onglet={onglet}
+              onChangerOnglet={setOnglet}
+              journal={<JournalDuCombat entrees={entrees} erreur={erreur} />}
+              effets={effets}
+              enAttente={enAttente}
+              nombreEnAttente={nombreEnAttente}
+              worldSlug={worldSlug}
+            />
+          </div>
+        </div>
+
+        <aside className="min-h-0 overflow-hidden rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("creatureSelectionnee")}>
+          {volet}
+        </aside>
+      </div>
+    </div>
+  );
+}
