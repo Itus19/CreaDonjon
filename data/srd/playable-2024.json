@@ -10222,12 +10222,7 @@
             }
           ],
           "variants": null,
-          "requires": {
-            "op": "bears_effect",
-            "who": "target",
-            "key": "quivering-palm",
-            "from": "self"
-          },
+          "requires": null,
           "passages": {
             "cost": "lorsque vous entreprenez l’action Attaque à votre tour, vous pouvez renoncer à l’une des attaques pour mettre un terme aux vibrations"
           }

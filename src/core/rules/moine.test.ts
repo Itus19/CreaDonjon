@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   artsMartiauxPermis,
+  gesteLibreDuMoine,
+  PLENITUDE_PHYSIQUE,
+  choixDuMoineALaPose,
+  ARTS_MARTIAUX,
+  CREDO,
+  FRAPPE_ETOURDISSANTE,
+  PAUME_VIBRATOIRE,
+  TECHNIQUE_DE_LA_PAUME,
   estArmeDeMoine,
   frappeDuMoine,
   frappesDuDeluge,
@@ -98,5 +106,48 @@ describe("Attaques lestes et la lutte (V4-172)", () => {
     const { modDeLutte } = await import("./moine");
     expect(modDeLutte({ abilities: { str: { mod: 0 }, dex: { mod: 4 } }, martialArtsDie: 6 })).toBe(4);
     expect(modDeLutte({ abilities: { str: { mod: 0 }, dex: { mod: 4 } } })).toBe(0);
+  });
+});
+
+describe("choixDuMoineALaPose", () => {
+  const toutes = [ARTS_MARTIAUX, CREDO, FRAPPE_ETOURDISSANTE, TECHNIQUE_DE_LA_PAUME, PAUME_VIBRATOIRE];
+  const mains = { mainsNues: true, armeDeMoine: false };
+
+  it("Déluge et technique de la Paume, à mains nues", () => {
+    expect(choixDuMoineALaPose("déluge de coups pour le renverser", toutes, mains)).toEqual({ frappe: "flurry", techniques: ["topple"], ecartes: [] });
+  });
+
+  it("la frappe d'action Bonus ; la technique sans Déluge est écartée", () => {
+    const c = choixDuMoineALaPose("un second coup pour le repousser", toutes, mains)!;
+    expect(c.frappe).toBe("bonus");
+    expect(c.techniques).toEqual([]);
+    expect(c.ecartes).toHaveLength(1);
+  });
+
+  it("à l'arme de Moine : Frappe étourdissante oui, Déluge et Paume vibratoire non", () => {
+    const c = choixDuMoineALaPose("déluge, je l'étourdis et paume vibratoire", toutes, { mainsNues: false, armeDeMoine: true })!;
+    expect(c.frappe).toBeNull();
+    expect(c.techniques).toEqual(["stunning"]);
+    expect(c.ecartes).toHaveLength(2);
+  });
+
+  it("rien sans arme de moine, rien sans geste nommé", () => {
+    expect(choixDuMoineALaPose("je l'étourdis", toutes, { mainsNues: false, armeDeMoine: false })).toBeNull();
+    expect(choixDuMoineALaPose("je le frappe", toutes, mains)).toBeNull();
+  });
+});
+
+describe("gesteLibreDuMoine", () => {
+  const toutes = [CREDO, PAUME_VIBRATOIRE, PLENITUDE_PHYSIQUE];
+  it("lit la Patience et le Vent, avec ou sans Credo", () => {
+    expect(gesteLibreDuMoine("patience défensive", toutes)?.activation).toBe("patient-defense");
+    expect(gesteLibreDuMoine("patience défensive en dépensant du credo", toutes)?.activation).toBe("patient-defense-focus");
+    expect(gesteLibreDuMoine("porté par le vent avec un point", toutes)?.activation).toBe("step-of-the-wind-focus");
+  });
+  it("la fin des vibrations et la Plénitude physique ; rien sans l'aptitude", () => {
+    expect(gesteLibreDuMoine("je fais éclater les vibrations dans son corps", toutes)?.activation).toBe("quivering-palm-end");
+    expect(gesteLibreDuMoine("plénitude physique", toutes)?.activation).toBe("wholeness-of-body");
+    expect(gesteLibreDuMoine("patience défensive", [])).toBeNull();
+    expect(gesteLibreDuMoine("je respire", toutes)).toBeNull();
   });
 });

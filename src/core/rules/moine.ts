@@ -1,4 +1,5 @@
 import type { WeaponData } from "./srdMapping";
+import type { FrappeDuMoine, TechniqueDuMoine } from "../schemas/techniquesDuMoine";
 
 /**
  * V4-172 — le moine, en fonctions PURES : les armes de Moine, la frappe à
@@ -180,4 +181,71 @@ export function modDeLutte(sheet: { abilities: { str: { mod: number }; dex: { mo
 export function deDuNiveauDeMoine(niveau: number): number {
   if (niveau <= 0) return 0;
   return niveau >= 17 ? 12 : niveau >= 11 ? 10 : niveau >= 5 ? 8 : 6;
+}
+
+/** Ce que la phrase du solo garde pour une attaque du moine, et ce qu'elle écarte (dit au joueur). */
+export interface ChoixDuMoine {
+  frappe: FrappeDuMoine | null;
+  techniques: TechniqueDuMoine[];
+  ecartes: string[];
+}
+
+/**
+ * À la pose d'une attaque : la frappe d'action Bonus ou du Déluge (à mains
+ * nues seulement), et les techniques jouées si le coup porte. Frappe
+ * étourdissante : arme de Moine ou mains nues ; Paume vibratoire : mains nues ;
+ * Technique de la Paume : une frappe du Déluge seulement (SRD 5.2.1).
+ * `null` : rien de moine dans la phrase, ou une arme qui n'en est pas une.
+ */
+export function choixDuMoineALaPose(texte: string, aptitudes: readonly string[], arme: { mainsNues: boolean; armeDeMoine: boolean }): ChoixDuMoine | null {
+  if (!arme.mainsNues && !arme.armeDeMoine) return null;
+  const gestes = gestesDeLaPhrase(texte, gestesPermis(aptitudes));
+  if (gestes.length === 0) return null;
+  const ecartes: string[] = [];
+  let frappe: FrappeDuMoine | null = null;
+  if (gestes.includes("flurry") || gestes.includes("bonus_strike")) {
+    if (arme.mainsNues) frappe = gestes.includes("flurry") ? "flurry" : "bonus";
+    else ecartes.push(`${gestes.includes("flurry") ? "Déluge de coups" : "Frappe en action Bonus"} écarté : à mains nues seulement`);
+  }
+  const techniques: TechniqueDuMoine[] = [];
+  if (gestes.includes("stunning")) techniques.push("stunning");
+  for (const t of ["addle", "push", "topple"] as const) {
+    if (!gestes.includes(t)) continue;
+    if (frappe === "flurry") techniques.push(t);
+    else ecartes.push("Technique de la Paume écartée : seulement sur une frappe du Déluge de coups");
+  }
+  if (gestes.includes("quivering")) {
+    if (arme.mainsNues) techniques.push("quivering");
+    else ecartes.push("Paume vibratoire écartée : à mains nues seulement");
+  }
+  return { frappe, techniques, ecartes };
+}
+
+/** La Plénitude physique (Credo de la Paume, niveau 6). */
+export const PLENITUDE_PHYSIQUE = "open-hand-wholeness-of-body";
+
+/** Un geste du moine dit par une phrase libre du solo : l'aptitude et son activation. */
+export interface GesteLibreDuMoine {
+  regle: string;
+  activation: string;
+  nom: string;
+}
+
+const FIN_DES_VIBRATIONS = /(achev|mets?\s+fin|met\s+fin|fais\s+[ée]clater|d[ée]clench|lib[èe]re).{0,40}vibration|vibrations?.{0,40}(achev|fin\b|[ée]clat|d[ée]clench)/i;
+
+/**
+ * Patience défensive, Porté par le vent (avec un point de Credo quand la
+ * phrase le dit : « en dépensant du Credo », « avec un point »), Plénitude
+ * physique, et la fin de la Paume vibratoire. `null` : rien de cela, ou une
+ * aptitude absente de la fiche.
+ */
+export function gesteLibreDuMoine(texte: string, aptitudes: readonly string[]): GesteLibreDuMoine | null {
+  const avecCredo = /credo|un\s+point|1\s+point/i.test(texte);
+  if (aptitudes.includes(PAUME_VIBRATOIRE) && FIN_DES_VIBRATIONS.test(texte)) return { regle: PAUME_VIBRATOIRE, activation: "quivering-palm-end", nom: "Paume vibratoire" };
+  if (aptitudes.includes(PLENITUDE_PHYSIQUE) && /pl[ée]nitude\s+physique/i.test(texte)) return { regle: PLENITUDE_PHYSIQUE, activation: "wholeness-of-body", nom: "Plénitude physique" };
+  if (aptitudes.includes(CREDO) && /patience\s+d[ée]fensive/i.test(texte))
+    return { regle: CREDO, activation: avecCredo ? "patient-defense-focus" : "patient-defense", nom: avecCredo ? "Patience défensive (1 point de Credo)" : "Patience défensive" };
+  if (aptitudes.includes(CREDO) && /port[ée]e?\s+par\s+le\s+vent/i.test(texte))
+    return { regle: CREDO, activation: avecCredo ? "step-of-the-wind-focus" : "step-of-the-wind", nom: avecCredo ? "Porté par le vent (1 point de Credo)" : "Porté par le vent" };
+  return null;
 }
