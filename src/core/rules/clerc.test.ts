@@ -8,9 +8,8 @@ import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import { planActivation } from "./activation";
 import { applyPatches } from "./patches";
 import { resolveChoices, type ChoiceSource } from "./choices";
-import { clesDesAptitudes, type ResolvedFeature } from "./sheet";
+import { clesDesAptitudes, rollBonus, type ResolvedFeature } from "./sheet";
 import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
-import { proposalsAfterSpell } from "./afterSpell";
 import { filtreDeCible } from "./targetRestriction";
 import { MODIFIER_TARGET_OPTIONS } from "./modifierTargets";
 import type { TriggerContext } from "./triggers";
@@ -23,6 +22,7 @@ import {
   interventionDemandee,
   interventionPermise,
   nommeDansLaPhrase,
+  sortMineurDeClerc,
   renvoiInterrompu,
   renvoiDemande,
   repartirSurvivance,
@@ -195,7 +195,7 @@ describe("Ordre divin et Impacts bénis", () => {
   const impacts = (option: string) => resolveChoices({ sources: [source("cleric-blessed-strikes")], choices: { "cleric-blessed-strikes.strikes": [option] }, characterLevel: 7, classLevels: { cleric: 7 } });
 
   it("Incantation puissante : la Sagesse aux dégâts des sorts mineurs", () => {
-    expect(impacts("potent-spellcasting").features[0]!.modifiers).toMatchObject([{ target: "damage.spell.cantrip", op: "add" }]);
+    expect(impacts("potent-spellcasting").features[0]!.modifiers).toMatchObject([{ target: "damage.spell.cantrip.cleric", op: "add" }]);
   });
 
   it("Impact divin : offert seulement avec l'option, une fois par tour sur une attaque d'arme, 1d8 (2d8 au niveau 14)", () => {
@@ -210,13 +210,34 @@ describe("Ordre divin et Impacts bénis", () => {
     expect(applyRollOperations(degats, [{ actorId: "lia", operations: radiant.roll_operations!, numbers: { "class.level": 14 } }], des(7, 7)).roll.total).toBe(6 + 14);
   });
 
-  it("Impacts bénis améliorés : après un sort MINEUR seulement, deux fois la Sagesse en PV temporaires, avec l'option Incantation puissante", () => {
+  it("Impacts bénis améliorés : après un sort mineur de clerc qui a blessé ce tour, deux fois la Sagesse en PV temporaires, à soi ou à une créature à 18 m", () => {
     const b = bloc("cleric-improved-blessed-strikes");
-    const features = [{ key: "cleric-improved-blessed-strikes", label: "Impacts bénis améliorés", activation: b }];
-    expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 0 }).map((p) => p.activationId)).toEqual(["potent-vitality"]);
-    expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 1 })).toEqual([]);
-    expect(b.activations[0]!.requires).toMatchObject({ op: "has_feature", key: "choice:cleric-blessed-strikes.strikes=potent-spellcasting" });
-    expect(b.activations[0]!.effects[0]).toMatchObject({ action: "temp_hp", who: "self" });
+    const a = b.activations[0]!;
+    expect(a.trigger).toBeUndefined();
+    expect(a.targets).toMatchObject({ kind: "creature", range: { value: 18, unit: "m" } });
+    const cles = clesDesAptitudes(impacts("potent-spellcasting").features);
+    const jouer = (features: string[], blesse: number) =>
+      planActivation({
+        block: b,
+        activationId: "potent-vitality",
+        actorId: "lia",
+        targetIds: ["brann"],
+        ctx: { actors: { lia: { conditions: [], features, numbers: { "ability.wis": 4, "turn.cantrip_damage": blesse } }, brann: { conditions: [], features: [], numbers: {} } } },
+        resources: [],
+        used: {},
+        budget: null,
+        currentTurn: null,
+        round: null,
+        rng: des(),
+      });
+    const ok = jouer(cles, 1);
+    if (!ok.ok) throw new Error(ok.reason);
+    expect(ok.plan.effects).toEqual([{ action: "temp_hp", who: "brann", amount: 8 }]);
+    expect(jouer(cles, 0).ok).toBe(false);
+    expect(jouer([], 1).ok).toBe(false);
+    expect(sortMineurDeClerc({ level: 0, lists: ["cleric", "wizard"] })).toBe(true);
+    expect(sortMineurDeClerc({ level: 0, lists: ["wizard"] })).toBe(false);
+    expect(sortMineurDeClerc({ level: 1, lists: ["cleric"] })).toBe(false);
   });
 });
 
@@ -276,5 +297,14 @@ describe("renvoiInterrompu", () => {
     expect(renvoiInterrompu({ conditions: [] })).toBe(false);
     expect(renvoiInterrompu({ conditions: ["stunned"] })).toBe(true);
     expect(renvoiInterrompu({ conditions: [], mort: true })).toBe(true);
+  });
+});
+
+describe("Incantation puissante, seulement les sorts mineurs de clerc", () => {
+  it("rollBonus compte la Sagesse pour Flamme sacrée, pas pour un sort mineur d'une autre liste", () => {
+    const fiche = { rollModifiers: [{ target: "damage.spell.cantrip.cleric", op: "add" as const, value: 4, source: "feature:cleric-blessed-strikes", label: "Incantation puissante", layer: 5 as const }] };
+    expect(rollBonus(fiche, { roll: "damage", kind: "spell", cantrip: true, lists: ["cleric"] }).value).toBe(4);
+    expect(rollBonus(fiche, { roll: "damage", kind: "spell", cantrip: true, lists: ["wizard", "sorcerer"] }).value).toBe(0);
+    expect(rollBonus(fiche, { roll: "damage", kind: "spell", lists: ["cleric"] }).value).toBe(0);
   });
 });

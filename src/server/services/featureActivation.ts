@@ -51,6 +51,7 @@ import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudg
 import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
+import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
@@ -419,6 +420,12 @@ export async function activateFeature(
   if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_or_magic"')) {
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
+  }
+  // V4-171 (Incantation puissante améliorée) : « lorsque vous lancez un sort mineur de Clerc et infligez des dégâts » — daté du tour
+  // par le lancer (`apresSortMineurDeClerc`) ; hors combat, il n'y a pas de tour : permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.cantrip_damage"')) {
+    const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_SORT_MINEUR_BLESSANT], callerIsGm: params.callerIsGm });
+    actorNumbers["turn.cantrip_damage"] = fait === false ? 0 : 1;
   }
   // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière à sa place sur le plan du combat
   // (l'ambiante, éclaircie par les lumières portées), sinon celle de la scène (solo hors combat).

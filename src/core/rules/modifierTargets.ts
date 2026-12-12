@@ -3,6 +3,9 @@ import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
 import { SRD_CONDITION_KEYS } from "./etats";
 import { WORLD_CAPABILITIES } from "./capacitesDeMonde";
 
+/** V4-171 : les listes de sorts des classes lanceuses (`classes` du bloc `spell_casting`). */
+export const LISTES_DE_SORTS = ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"] as const;
+
 /**
  * Catalogue FERME des cibles qu'un modificateur declare (bloc `modifiers`,
  * specs/regles-blocs.md) peut viser — jamais une chaine libre saisie par
@@ -101,6 +104,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...SPELL_SCHOOLS.map((sc): ModifierTargetOption => ({ target: `damage.spell.school.${sc.toLowerCase()}`, category: "damage", kind: "spell", school: sc })),
   // V4-167 : les dégâts d'un sort mineur (Incantation surpuissante du druide).
   { target: "damage.spell.cantrip", category: "damage", kind: "spell" },
+  // V4-171 : les sorts mineurs d'une liste de classe seulement (Incantation puissante du clerc, du druide).
+  ...LISTES_DE_SORTS.map((l): ModifierTargetOption => ({ target: `damage.spell.cantrip.${l}`, category: "damage", kind: "spell" })),
   { target: "crit_range", category: "crit" },
   { target: "crit_range.weapon", category: "crit", kind: "weapon" },
   ...SPECIAL_SPEEDS.map((sp): ModifierTargetOption => ({ target: `speed.${sp}`, category: "speed_special", speed: sp })),

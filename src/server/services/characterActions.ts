@@ -735,6 +735,8 @@ export interface CastSpellOutcome {
   jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
   /** V4-171 : lancé par l'Intervention divine (sans emplacement) ; `souhait` : Souhait, au niveau 20. */
   interventionDivine?: { souhait: boolean };
+  /** V4-171 : les listes du sort (Incantation puissante améliorée : un sort mineur de clerc). */
+  lists?: string[];
   /** V4-171 (Guérisseur béni) : les PV que le lanceur regagne s'il a soigné une autre créature que lui ; à l'appelant de l'appliquer. */
   guerisseurBeni?: number;
 }
@@ -1014,7 +1016,7 @@ export async function castSpell(
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
         const damageType = info.damageType ?? transmute ?? summary.damageType;
-        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
@@ -1183,6 +1185,7 @@ export async function castSpell(
     ...(metamagie && (metamagie.ids.length > 0 || (metamagie.ignorees?.length ?? 0) > 0) ? { metamagie } : {}),
     ...(jeu ? { jeu } : {}),
     ...(intervention ? { interventionDivine: { souhait: intervention.souhait } } : {}),
+    ...(casting?.success ? { lists: casting.data.classes } : {}),
     // V4-171 (Guérisseur béni) : ce que le lanceur regagne s'il a soigné autrui ; l'appelant, qui connaît les cibles, l'applique.
     ...(soigne && soinDuGuerisseurBeni(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip, autruiSoigne: true }) > 0
       ? { guerisseurBeni: soinDuGuerisseurBeni(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip, autruiSoigne: true }) }
@@ -1247,7 +1250,7 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -1270,9 +1273,10 @@ export async function readSpellMechanics(
   };
 }
 
-function spellLevelAndSchool(raw: unknown): { level?: number; school?: string } {
+function spellLevelAndSchool(raw: unknown): { level?: number; school?: string; lists?: string[] } {
   const lu = zSpellCastingBlockData.safeParse(raw);
-  return lu.success ? { level: lu.data.level, school: lu.data.school } : {};
+  // V4-171 : ses listes (Incantation puissante améliorée : un sort mineur DE CLERC).
+  return lu.success ? { level: lu.data.level, school: lu.data.school, lists: lu.data.classes } : {};
 }
 
 /** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège) ; V4-107 : le filtre commun entier. */

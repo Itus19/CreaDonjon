@@ -10,8 +10,10 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
-import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, type RefusIntervention } from "@/src/core/rules/clerc";
+import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
+import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
+import { activateFeature } from "@/src/server/services/featureActivation";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -1088,6 +1090,34 @@ export async function castSoloSpell(
     const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+  }
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé donne ses PV temporaires à l'allié nommé, sinon au clerc.
+  if (params.campaignId && cast.lists?.includes("cleric") && slotLevel === 0) {
+    const degats = effects.reduce((n, e) => n + (e.action === "deal_damage" && e.who !== ctx.entityId ? e.amount : 0), 0);
+    // L'allié nommé : les lignes du combat ne se lisent que pour un clerc qui a l'aptitude et dont le sort a blessé.
+    let beneficiaire: string | null = null;
+    if (degats > 0 && running && ctx.sheet.features.some((f) => f.key === IMPACTS_BENIS_AMELIORES)) {
+      const lignes = await listCombatParticipants(supabase, running.id);
+      const moi = lignes.find((l) => l.entity_id === ctx.entityId);
+      const allies = lignes.filter((l) => moi && l.id !== moi.id && l.is_ally === moi.is_ally && (l.hp_current ?? 1) > 0);
+      const i = nommeDansLaPhrase(params.text ?? "", allies.map((l) => l.label));
+      beneficiaire = i !== null ? allies[i]!.id : (moi?.id ?? null);
+    }
+    if (await daterSortMineurBlessant(supabase, { ctx, campaignId: params.campaignId, callerIsGm: true, sort: { level: 0, lists: cast.lists }, degats })) {
+      const r = await activateFeature(supabase, {
+        entityId: ctx.entityId,
+        campaignId: params.campaignId,
+        ruleKey: IMPACTS_BENIS_AMELIORES,
+        activationId: VITALITE_PUISSANTE,
+        variantId: null,
+        targetParticipantIds: beneficiaire ? [beneficiaire] : [],
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale,
+        skipBudget: true,
+      });
+      facts.push(r.ok ? `Incantation puissante : ${r.changes.join(" ")}`.trim() : `Incantation puissante : les PV temporaires n'ont pas pu être donnés (${r.reason}).`);
+    }
   }
   return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };
 }

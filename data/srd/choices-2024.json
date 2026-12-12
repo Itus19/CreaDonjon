@@ -2232,7 +2232,7 @@
               },
               "modifiers": [
                 {
-                  "target": "damage.spell.cantrip",
+                  "target": "damage.spell.cantrip.druid",
                   "op": "add",
                   "value": {
                     "op": "ref",
@@ -2379,7 +2379,7 @@
               },
               "modifiers": [
                 {
-                  "target": "damage.spell.cantrip",
+                  "target": "damage.spell.cantrip.cleric",
                   "op": "add",
                   "value": {
                     "op": "ref",

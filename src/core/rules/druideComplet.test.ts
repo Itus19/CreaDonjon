@@ -99,7 +99,7 @@ describe("Fureur élémentaire (Druide 7 et 15)", () => {
   const fureur = (option: string) => resolveChoices({ sources: [source("druid-elemental-fury")], choices: { "druid-elemental-fury.fury": [option] }, characterLevel: 7, classLevels: { druid: 7 } });
 
   it("Incantation puissante : la Sagesse aux dégâts des sorts mineurs", () => {
-    expect(fureur("potent-spellcasting").features[0]!.modifiers).toMatchObject([{ target: "damage.spell.cantrip", op: "add" }]);
+    expect(fureur("potent-spellcasting").features[0]!.modifiers).toMatchObject([{ target: "damage.spell.cantrip.druid", op: "add" }]);
   });
 
   it("Attaques primitives : offerte seulement avec l'option, sur une attaque d'arme ou de bête, 1d8 du type choisi ; 2d8 au niveau 15", () => {

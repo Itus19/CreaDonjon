@@ -9887,7 +9887,7 @@
     }
   },
   "cleric-improved-blessed-strikes": {
-    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur, deux fois le mod. de Sagesse en PV temporaires (proposes apres le sort, sur soi ; une autre creature a 18 m se donne a la main).",
+    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur de clerc qui a inflige des degats ce tour (nombre `turn.cantrip_damage`, usage date du tour `sort_mineur:degats` ; permis hors combat), deux fois le mod. de Sagesse en PV temporaires a soi ou a une creature a 18 m. Le solo l'applique de lui-meme (l'allie nomme, sinon soi) ; la table par la carte de l'aptitude.",
     "activation": {
       "activations": [
         {
@@ -9897,21 +9897,43 @@
             "en": "Potent Spellcasting: vitality"
           },
           "requires": {
-            "op": "has_feature",
-            "who": "self",
-            "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
+            "op": "and",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
+              },
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "turn.cantrip_damage"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
           },
           "cost": {
             "action": "none",
             "resources": []
           },
           "targets": {
-            "kind": "self"
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
           },
           "effects": [
             {
               "action": "temp_hp",
-              "who": "self",
+              "who": "target",
               "amount": {
                 "op": "mul",
                 "args": [
@@ -9928,10 +9950,6 @@
             }
           ],
           "variants": null,
-          "trigger": {
-            "on": "spell_cast",
-            "cantrip": true
-          },
           "limit": {
             "per": "turn"
           },

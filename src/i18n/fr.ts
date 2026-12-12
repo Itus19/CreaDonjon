@@ -475,6 +475,8 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   damage: "Dégâts — tous",
   "damage.weapon": "Dégâts — arme",
   "damage.spell": "Dégâts — sort",
+  "damage.spell.cantrip.cleric": "Dégâts — sort mineur de clerc",
+  "damage.spell.cantrip.druid": "Dégâts — sort mineur de druide",
   crit_range: "Critique à partir de — toute attaque",
   "crit_range.weapon": "Critique à partir de — arme",
   "die_min.weapon": "Chaque dé de dégâts compte au moins — arme",

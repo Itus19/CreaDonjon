@@ -25,6 +25,19 @@ export const NIVEAU_MAX_INTERVENTION = 5;
 export const CONDUIT_DU_CLERC = "cleric-channel-divinity";
 export const EFFET_RENVOYEE = "turned";
 
+/** Impacts bénis améliorés (Clerc 14) : la règle et son activation « vitalité » (Incantation puissante améliorée). */
+export const IMPACTS_BENIS_AMELIORES = "cleric-improved-blessed-strikes";
+export const VITALITE_PUISSANTE = "potent-vitality";
+/** L'usage daté du tour : un sort mineur de clerc a infligé des dégâts (nombre `turn.cantrip_damage` de l'activation). */
+export const ONCE_SORT_MINEUR_BLESSANT = "sort_mineur:degats";
+/** L'option Incantation puissante d'Impacts bénis, telle que `has_feature` la lit. */
+export const CHOIX_INCANTATION_PUISSANTE = "choice:cleric-blessed-strikes.strikes=potent-spellcasting";
+
+/** Un sort mineur de la liste du clerc. */
+export function sortMineurDeClerc(sort: { level?: number; lists?: readonly string[] } | null | undefined): boolean {
+  return sort?.level === 0 && (sort.lists ?? []).includes("cleric");
+}
+
 /**
  * Renvoi des morts-vivants : « L'effet prend fin [...] si vous subissez l'état
  * Neutralisé ou si vous mourez. » Les mêmes états que la fin de la Forme
