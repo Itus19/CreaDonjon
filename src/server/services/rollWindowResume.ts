@@ -1,4 +1,5 @@
 import "server-only";
+import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -53,7 +54,9 @@ export type ResumedRoll =
   /** V4-65 : une attaque d'opportunité portée pendant le tour du personnage, tranchée après sa réaction, puis celles qui restaient. */
   | { origin: "solo_opportunity"; result: { faits: string[] } }
   /** V4-65 : une attaque d'opportunité de la table, tranchée après la réaction du personnage visé (Bouclier). */
-  | { origin: "table_opportunity"; result: { faits: string[] } };
+  | { origin: "table_opportunity"; result: { faits: string[] } }
+  /** V4-156 : un monstre qui se dégage d'une empoignade à la table, tranché après la réaction d'un PJ (Mots cinglants). */
+  | { origin: "table_monster_check"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -73,6 +76,13 @@ const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRe
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeOpportunite = zResumeSoloPnj.extend({
   opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
+});
+const zResumeDegagementTable = z.object({
+  campaignId: z.string().uuid(),
+  combatId: z.string().uuid(),
+  participantId: z.string().uuid(),
+  effetId: z.string().uuid(),
+  phrase: z.string().max(400),
 });
 const zResumeOpportuniteTable = z.object({
   campaignId: z.string().uuid(),
@@ -298,6 +308,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   if (state.origin === "table_opportunity") {
     const reprise = zResumeOpportuniteTable.parse(state.resume);
     return { origin: "table_opportunity", result: { faits: await reprendreOpportuniteTable(supabase, { callerId: params.callerId, touche: outcomeOf(roll) !== "miss", reprise }) } };
+  }
+  if (state.origin === "table_monster_check") {
+    const reprise = zResumeDegagementTable.parse(state.resume);
+    return { origin: "table_monster_check", result: { faits: await reprendreDegagementALaTable(supabase, { callerId: params.callerId, reussi: outcomeOf(roll) === "success", reprise }) } };
   }
   if (state.origin === "solo_turn") {
     const r = zResumeSolo.parse(state.resume);

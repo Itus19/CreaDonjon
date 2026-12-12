@@ -1,0 +1,209 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
+import { cleDEtat, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { ddDeLaFiche, ddDeLutte, meilleurJet } from "@/src/core/rules/lutte";
+import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { outcomeOf, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import type { Ability } from "@/src/core/rules/abilities";
+import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getCombatById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
+import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
+import { serverRng } from "@/src/server/services/rng";
+import { gatherReactors, interveneOnRoll, nomsDesReactions } from "@/src/server/services/rollWindows";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-156 — un monstre tente de se dégager d'une empoignade, à la table (le geste du MJ).
+ *
+ * Comme en solo (V4-68, `seDegager`) : Athlétisme ou Acrobaties, le meilleur, contre le DD de lutte de
+ * celle ou celui qui le tient (8 + Force + maîtrise), lancé par le serveur (règle 8), avec ce que ses
+ * états font au test. Un test réussi ouvre la fenêtre de réaction de la table (ADR 0075) : un PJ qui peut
+ * y répondre (Mots cinglants à 18 m) la reçoit sur son bandeau ; le MJ, auteur du jet, la reprend
+ * (`reprendreDegagementALaTable`). Réussi, l'état Empoigné et l'effet qui le tient partent.
+ *
+ * L'empoignade doit avoir sa source (posée avec « par qui », ou par le moteur) : sans elle, ni DD ni
+ * agrippeur, et le MJ tranche à la main.
+ *
+ * Coût : au geste du MJ seulement ; le combat, l'accès, les lignes, les effets de la ligne empoignée,
+ * la fiche du monstre et celle de l'agrippeur ; les fiches des PJ du combat (réactions) sur un test
+ * réussi ; une écriture de la ligne et une suppression d'effet s'il se dégage ; une ligne de journal.
+ */
+
+export type RefusDegagement = "not_found" | "not_running" | "forbidden" | "pas_empoigne" | "sans_agrippeur" | "fiche_illisible";
+
+/** Ce qu'il faut d'une fiche de monstre pour un test : ses caractéristiques (valeurs), ses compétences, son FP. */
+interface FicheDeTest {
+  abilities: Record<Ability, number>;
+  skills: Record<string, number>;
+  challenge_rating: string | number | null;
+}
+
+const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
+
+async function ficheDeTest(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale): Promise<FicheDeTest | null> {
+  if (p.source_kind === "entity" && p.entity_id) {
+    const bloc = (await listBlocksByTypeForEntities(supabase, [p.entity_id], "statblock"))[0];
+    const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+    if (!lu?.success) return null;
+    return { abilities: lu.data.abilities, skills: lu.data.skills ?? {}, challenge_rating: lu.data.challenge_rating ?? null };
+  }
+  if (p.source_kind === "statblock" && p.rule_key) {
+    const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale });
+    if (car.kind !== "monster") return null;
+    const s = car.statBlock;
+    return { abilities: s.abilities, skills: Object.fromEntries((s.skills ?? []).map((k) => [k.name, k.bonus])), challenge_rating: s.challenge_rating };
+  }
+  return null;
+}
+
+/** Le DD de lutte de l'agrippeur : un PJ d'après sa fiche, un monstre d'après la sienne. */
+async function ddDeLAgrippeur(supabase: TypedClient, l: CombatParticipantRow, estPj: boolean, campaignId: string, locale: Locale): Promise<number | null> {
+  if (estPj && l.entity_id) {
+    const ctx = await resolveCharacterActionContext(supabase, l.entity_id, campaignId, locale);
+    return ctx ? ddDeLutte({ forMod: ctx.sheet.abilities.str.mod, maitrise: ctx.sheet.proficiencyBonus }) : null;
+  }
+  const fiche = await ficheDeTest(supabase, l, campaignId, locale);
+  return fiche ? ddDeLaFiche(fiche) : null;
+}
+
+/** Ce que la rangée « Se dégager » montre au MJ avant le clic : la compétence, le bonus, le DD et l'agrippeur. */
+export interface ApercuDegagement {
+  competence: "athletics" | "acrobatics";
+  bonus: number;
+  dd: number;
+  agrippeur: string;
+}
+
+/** Le test, sans le lancer : `null` si la ligne n'est pas empoignée avec sa source, ou si une fiche manque. */
+async function preparer(
+  supabase: TypedClient,
+  p: { campaignId: string; locale: Locale; lignes: CombatParticipantRow[]; pnj: CombatParticipantRow },
+): Promise<{ ok: true; apercu: ApercuDegagement; issue: "fail" | "advantage" | "disadvantage" | "normal" | null; effetId: string; agrippeur: CombatParticipantRow } | { ok: false; reason: RefusDegagement }> {
+  if (!etatsDe(p.pnj).some((c) => cleDEtat(c) === "grappled")) return { ok: false, reason: "pas_empoigne" };
+  const prise = (await empoignadesTenues(supabase, { campaignId: p.campaignId, lignes: [p.pnj] })).find((x) => x.cibleId === p.pnj.id);
+  const agrippeur = prise ? p.lignes.find((l) => l.id === prise.sourceId) : undefined;
+  if (!prise || !agrippeur) return { ok: false, reason: "sans_agrippeur" };
+  const pcs = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const [fiche, dd] = await Promise.all([
+    ficheDeTest(supabase, p.pnj, p.campaignId, p.locale),
+    ddDeLAgrippeur(supabase, agrippeur, agrippeur.entity_id !== null && pcs.has(agrippeur.entity_id), p.campaignId, p.locale),
+  ]);
+  if (!fiche || dd === null) return { ok: false, reason: "fiche_illisible" };
+  const profil = profilDEtats({ conditions: etatsDe(p.pnj).map((key) => ({ key: cleDEtat(key), sourceId: null })) });
+  const choix = meilleurJet(
+    (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage })),
+  );
+  return { ok: true, apercu: { competence: choix.cle, bonus: choix.bonus, dd, agrippeur: agrippeur.label }, issue: choix.issue, effetId: prise.effetId, agrippeur };
+}
+
+const COMPETENCE_FR = { athletics: "Athlétisme", acrobatics: "Acrobaties" } as const;
+
+/** Lecture des droits et du combat, commune à l'aperçu et au geste (le MJ seulement). */
+async function ouvrir(supabase: TypedClient, params: { campaignId: string; combatId: string; userId: string; participantId: string }) {
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat || combat.campaign_id !== params.campaignId) return { ok: false as const, reason: "not_found" as const };
+  if (combat.status !== "running") return { ok: false as const, reason: "not_running" as const };
+  if ((await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.participantId })) !== "ok") return { ok: false as const, reason: "forbidden" as const };
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const pnj = lignes.find((l) => l.id === params.participantId);
+  if (!pnj) return { ok: false as const, reason: "not_found" as const };
+  return { ok: true as const, combat, lignes, pnj };
+}
+
+/** L'aperçu de la rangée (compétence, bonus, DD, agrippeur). Coût : celui de `preparer`, sans écriture. */
+export async function apercuDegagement(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; userId: string; participantId: string; locale: Locale },
+): Promise<{ ok: true; apercu: ApercuDegagement } | { ok: false; reason: RefusDegagement }> {
+  const o = await ouvrir(supabase, params);
+  if (!o.ok) return o;
+  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes: o.lignes, pnj: o.pnj });
+  return prep.ok ? { ok: true, apercu: prep.apercu } : prep;
+}
+
+/** Le monstre se dégage : l'état et l'effet qui le tient partent, une ligne au journal (annulable). */
+async function liberer(supabase: TypedClient, p: { pnj: CombatParticipantRow; effetId: string; userId: string; faits: string[] }): Promise<void> {
+  await patchCombatParticipant(supabase, { participantId: p.pnj.id, patch: { conditions: etatsDe(p.pnj).filter((c) => cleDEtat(c) !== "grappled") }, actorUserId: p.userId, note: p.faits.join(" ") });
+  await deleteFeatureEffect(supabase, p.effetId);
+}
+
+export async function seDegagerALaTable(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; userId: string; participantId: string; locale: Locale },
+): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusDegagement }> {
+  const o = await ouvrir(supabase, params);
+  if (!o.ok) return o;
+  const { combat, lignes, pnj } = o;
+  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes, pnj });
+  if (!prep.ok) return prep;
+  const { apercu, agrippeur } = prep;
+  const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue);
+  const lu = `${COMPETENCE_FR[apercu.competence]} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
+  const phrase = `${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu}`;
+  let reussi = jet.reussi;
+  const faits: string[] = [];
+  // Réussi : la fenêtre de la table, pour les PJ qui peuvent réagir à ce test (Mots cinglants).
+  if (jet.reussi && !jet.automatique) {
+    const pjs = (await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc);
+    const roll: PendingRoll = { kind: "check", roller: `participant:${pnj.id}`, target: null, natural: jet.naturel, total: jet.total, critRange: 20, ac: null, dc: apercu.dd, acBonus: 0, damage: null };
+    const pool = await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjs, loaded: [], locale: params.locale });
+    const r = await interveneOnRoll(supabase, {
+      callerIsGm: true,
+      campaignId: params.campaignId,
+      combat,
+      roll,
+      pool,
+      label: `${pnj.label} se dégage de la prise de ${agrippeur.label} : ${jet.total} contre DD ${apercu.dd}`,
+      resume: { campaignId: params.campaignId, combatId: combat.id, participantId: pnj.id, effetId: prep.effetId, phrase },
+      origin: "table_monster_check",
+      locale: params.locale,
+    });
+    if (r.kind === "window") {
+      faits.push(`${phrase}, en attente des réactions.`);
+      await journalCombatEvent(supabase, combat, { target: "participant", targetId: pnj.id, before: pnj, after: pnj, note: faits.join(" "), actorUserId: params.userId, actor: "gm" });
+      return { ok: true, faits, enAttente: true };
+    }
+    if (r.automatic.length > 0) faits.push(`Réaction : ${nomsDesReactions(pool, r.automatic)}.`);
+    reussi = outcomeOf(r.roll) === "success";
+  }
+  if (!reussi) {
+    faits.unshift(`${phrase} — raté.`);
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: pnj.id, before: pnj, after: pnj, note: faits.join(" "), actorUserId: params.userId, actor: "gm" });
+    return { ok: true, faits, enAttente: false };
+  }
+  faits.unshift(`${phrase} — ${pnj.label} se dégage : ${agrippeur.label} ne le tient plus.`);
+  await liberer(supabase, { pnj, effetId: prep.effetId, userId: params.userId, faits });
+  return { ok: true, faits, enAttente: false };
+}
+
+/**
+ * La reprise par le MJ (auteur du jet) d'un dégagement suspendu par une réaction (origine
+ * `table_monster_check`) : tranché par le jet modifié, sans relancer de dé.
+ */
+export async function reprendreDegagementALaTable(
+  supabase: TypedClient,
+  params: { callerId: string; reussi: boolean; reprise: { campaignId: string; combatId: string; participantId: string; effetId: string; phrase: string } },
+): Promise<string[]> {
+  const r = params.reprise;
+  const combat = await getCombatById(supabase, r.combatId);
+  if (!combat || combat.campaign_id !== r.campaignId || combat.status !== "running") return ["Le combat n'est plus en cours : le dégagement n'est pas appliqué."];
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const pnj = lignes.find((l) => l.id === r.participantId);
+  if (!pnj) return ["Le monstre n'est plus au combat."];
+  if (!params.reussi) {
+    const faits = [`${r.phrase} — raté après la réaction : la prise tient.`];
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: pnj.id, before: pnj, after: pnj, note: faits.join(" "), actorUserId: params.callerId, actor: "gm" });
+    return faits;
+  }
+  const faits = [`${r.phrase} — ${pnj.label} se dégage malgré la réaction.`];
+  await liberer(supabase, { pnj, effetId: r.effetId, userId: params.callerId, faits });
+  return faits;
+}
