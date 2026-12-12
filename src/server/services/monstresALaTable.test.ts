@@ -60,9 +60,17 @@ const comptes: { callerIsGm: boolean; lignes: { id: string; usage: { once: Recor
 const signes: { participantId: string; resourcesUsed?: Record<string, number> }[] = [];
 let appliquesSignes = 0;
 let des: { count: number; faces: number; label: string; source: string }[] = [];
+/** V4-169 : le sort suspendu pris par l'écriture conditionnelle ; `dejaPris` : une autre réponse l'a pris avant. */
+const prises: { id: string; cle: string; usage: { once: Record<string, string> } }[] = [];
+let dejaPris = false;
 vi.mock("@/src/server/services/opportunitesTable", () => ({
   ecrireComptes: async (_s: unknown, p: (typeof comptes)[number]) => {
     comptes.push(p);
+  },
+  prendreOffre: async (_s: unknown, p: (typeof prises)[number]) => {
+    if (dejaPris) return false;
+    prises.push(p);
+    return true;
   },
 }));
 vi.mock("@/src/server/services/engineSigning", () => ({
@@ -113,6 +121,8 @@ beforeEach(() => {
   lignes = [ligne({ id: "dragonne", entity_id: "dragonne" }), ligne({ id: "pj", entity_id: "kaelis", is_ally: true }), ligne({ id: "garde", is_ally: true, source_kind: "manual" as CombatParticipantRow["source_kind"] })];
   ecrits.length = 0;
   comptes.length = 0;
+  prises.length = 0;
+  dejaPris = false;
   signes.length = 0;
   appliquesSignes = 0;
   des = [];
@@ -187,10 +197,23 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "joueuse", contrer: false, callerIsGm: false, locale: "fr" });
     expect(r.ok).toBe(true);
     expect(comptes[0]?.callerIsGm).toBe(false);
-    expect(comptes[0]?.lignes.find((l) => l.id === "dragonne")?.usage.once[SORT_DE_MONSTRE_EN_ATTENTE]).toBeUndefined();
+    // V4-169 : le sort suspendu quitte la ligne de la dragonne par l'écriture conditionnelle.
+    expect(prises).toHaveLength(1);
+    expect(prises[0]).toMatchObject({ id: "dragonne", cle: SORT_DE_MONSTRE_EN_ATTENTE });
+    expect(prises[0]!.usage.once[SORT_DE_MONSTRE_EN_ATTENTE]).toBeUndefined();
     expect(appliquesSignes).toBe(1);
     expect(patchs).toEqual([]);
     expect(signes).toEqual([{ campaignId: "camp", participantId: "dragonne", resourcesUsed: { "spell:fireball": 1 } }]);
+  });
+
+  it("V4-169 : la joueuse et le MJ au même instant : la seconde réponse ne relance pas le sort", async () => {
+    const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
+    dejaPris = true;
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: false, callerIsGm: true, locale: "fr" });
+    expect(r).toEqual({ ok: false, reason: "plus_en_attente" });
+    expect(effets).toEqual([]);
+    expect(comptes).toEqual([]);
   });
 
   it("la joueuse contre : sa réaction datée dans le même geste", async () => {

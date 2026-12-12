@@ -191,7 +191,7 @@ export interface OffreDeReaction {
   regle: string;
   sourceId: string;
 }
-const cleDOffre = (o: OffreDeReaction) => `${OFFRE_REACTION}${o.regle}:${o.sourceId}`;
+export const cleDOffre = (o: OffreDeReaction): string => `${OFFRE_REACTION}${o.regle}:${o.sourceId}`;
 
 export function poserOffreDeReaction(usage: TurnUsage, offre: OffreDeReaction, stamp: string): TurnUsage {
   const gardes = Object.entries(usage.once).filter(([cle, quand]) => !cle.startsWith(OFFRE_REACTION) || quand === stamp);
