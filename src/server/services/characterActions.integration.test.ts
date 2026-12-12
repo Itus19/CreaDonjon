@@ -350,7 +350,7 @@ describe.skipIf(!hasCreds)("characterActions (integration, base reelle)", () => 
       expect(serveur.natural).toBeLessThanOrEqual(20);
     }
     await takeLongRest(admin, { entityId, campaignId, actorUserId: ownerId, locale: "fr" });
-  });
+  }, 120000); // V4-169 : une vingtaine d'aller-retours vers la vraie base, plus de 30 s quand elle est lente.
 
   it("V3.1-34 — outil Table : états posés et retirés sans doublon, dés de vie bornés, la table chargée comme la fiche", async () => {
     const etat = async () => {
