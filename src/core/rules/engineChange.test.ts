@@ -31,6 +31,13 @@ describe("le changement signé du moteur (V3.1-104, ADR 0041)", () => {
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "" }] }).success).toBe(false);
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "x".repeat(301) }] }).success).toBe(false);
   });
+
+  it("V4-172 : la place d'une créature emportée, x et y seulement, dans les bornes du plan", () => {
+    const place = { kind: "position", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", position: { x: 3, y: 4.5 } };
+    expect(zEngineChange.safeParse({ ...change, changes: [place] }).success).toBe(true);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...place, position: { x: 3, y: 4.5, z: 1 } }] }).success).toBe(false);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...place, position: { x: 2000, y: 0 } }] }).success).toBe(false);
+  });
 });
 
 describe("la demande de lecture signée (V3.1-107, ADR 0069)", () => {

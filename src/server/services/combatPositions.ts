@@ -16,7 +16,7 @@ import type { Locale } from "@/src/i18n/request";
 import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
@@ -214,8 +214,13 @@ export async function moveParticipant(
         apres: vers,
         lignes: zones.lignes,
         pcIds: zones.pcIds,
-        callerIsGm,
-        placer: (ligne, point) => teleporterSurLePlan(supabase, { campaignId: params.campaignId, combat, ligne, vers: point, callerIsGm, userId: params.userId, locale: params.locale, verbe: "suit le moine (Porté par le vent)" }),
+        placer: async (ligne, point) => {
+          if (callerIsGm) return teleporterSurLePlan(supabase, { campaignId: params.campaignId, combat, ligne, vers: point, callerIsGm, userId: params.userId, locale: params.locale, verbe: "suit le moine (Porté par le vent)" });
+          // Une joueuse ne pose que son propre jeton : la place de l'alliée emportée est signée par le serveur.
+          await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "position", id: ligne.id, position: point }] });
+          await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: { ...ligne, pos_x: point.x, pos_y: point.y }, note: `${ligne.label} suit le moine (Porté par le vent)`, actorUserId: params.userId, actor: "player" });
+          return true;
+        },
       });
     } catch (e) {
       console.error("Porté par le vent : la créature emportée n'a pas pu suivre", params.participantId, e);

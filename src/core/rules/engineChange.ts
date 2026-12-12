@@ -139,7 +139,16 @@ const zFormChange = z
   })
   .strict();
 
-const zChange = z.union([zStateChange, zEffectAdd, zEffectRemove, zTurnUsageChange, zSaveRequestChange, zPerceptionChange, zSummonChange, zUnsummonChange, zFormChange]);
+/** V4-172 (Porté par le vent) : la place d'une créature alliée emportée par le moine ; la base n'accepte qu'une ligne alliée (migration du 12 décembre, 170000). */
+const zPositionChange = z
+  .object({
+    kind: z.literal("position"),
+    id: z.string().uuid(),
+    position: z.object({ x: z.number().min(-1000).max(1000), y: z.number().min(-1000).max(1000) }).strict(),
+  })
+  .strict();
+
+const zChange = z.union([zStateChange, zEffectAdd, zEffectRemove, zTurnUsageChange, zSaveRequestChange, zPerceptionChange, zSummonChange, zUnsummonChange, zFormChange, zPositionChange]);
 
 export const zEngineChange = z
   .object({

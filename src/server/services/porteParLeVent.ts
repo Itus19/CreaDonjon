@@ -13,9 +13,9 @@ type TypedClient = SupabaseClient<Database>;
  * V4-172 (Porté par le vent, Credo accru) — le moine qui porte « Emporte
  * quelqu'un » bouge sur le plan de la table : la créature alliée au contact de
  * sa place de départ (la seule, `emporteeParLeVent`) le suit du même pas, sans
- * mouvement dépensé ni attaque d'opportunité (`teleporterSurLePlan`). Le MJ
- * l'écrit ; une joueuse ne pose pas le jeton d'une autre : la phrase le dit au
- * journal, le MJ le pose.
+ * mouvement dépensé ni attaque d'opportunité. Le MJ l'écrit
+ * (`teleporterSurLePlan`) ; pour une joueuse, le serveur signe la place
+ * (changement `position`, que la base n'accepte que pour une ligne alliée).
  *
  * Coût (QUOTAS) : rien sans Credo accru sur la fiche ; sinon une lecture des
  * effets du moine, et une écriture s'il emporte quelqu'un.
@@ -31,7 +31,7 @@ export async function emporterAvecLeMoine(
     apres: Point;
     lignes: readonly CombatParticipantRow[];
     pcIds: ReadonlySet<string>;
-    callerIsGm: boolean;
+    /** Écrit la place de la créature emportée : le MJ directement, une joueuse par un changement signé. */
     placer: (ligne: CombatParticipantRow, vers: Point) => Promise<boolean>;
   },
 ): Promise<string | null> {
@@ -55,6 +55,5 @@ export async function emporterAvecLeMoine(
   const ligne = id ? p.lignes.find((l) => l.id === id) : undefined;
   if (!ligne || ligne.pos_x === null || ligne.pos_y === null) return null;
   const vers = { x: Number(ligne.pos_x) + (p.apres.x - p.avant.x), y: Number(ligne.pos_y) + (p.apres.y - p.avant.y) };
-  if (!p.callerIsGm) return `emporte ${ligne.label} (Porté par le vent) : le MJ pose son jeton à côté`;
   return (await p.placer(ligne, vers)) ? `emporte ${ligne.label} (Porté par le vent)` : null;
 }

@@ -24,3 +24,5 @@ Option 2, sans migration.
 
 - Toute réaction ou fenêtre qui lit une arme lit la frappe du moine sans code de plus ; sans dé d'Arts martiaux, la frappe à mains nues reste celle de V3.2-70.
 - Une réaction peut filtrer les types de dégâts (`trigger.damage_types`) et réduire les dégâts (`reduce_damage`) ; le jet de dégâts porte désormais son type (`PendingRoll.damageType`) à la table et en solo.
+
+**Complément (12 décembre).** Une seule migration, `20261212170000_porte_par_le_vent` : `apply_engine_change` accepte un genre `position`, pour que la créature alliée emportée par Porté par le vent suive le moine déplacé par sa joueuse ; la base n'accepte ce genre que pour une ligne alliée.
