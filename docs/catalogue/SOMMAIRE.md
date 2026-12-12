@@ -83,7 +83,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (370 Ko, 30 sections)
+## OutilsMJ.dc.html (384 Ko, 31 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -94,6 +94,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `actions-legendaires` | Créature légendaire à la table | components/shell/initiative/RangeesLegendaires.tsx · initiative/LigneParticipant.tsx · initiative/ActionsParticipant.tsx (legendairesDesDetails) · lib/ui/legendairesALaTable.ts · V4-115 (esquisse A ; antre, esquisse A) | 3 |
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
 | `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 13 |
+| `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |

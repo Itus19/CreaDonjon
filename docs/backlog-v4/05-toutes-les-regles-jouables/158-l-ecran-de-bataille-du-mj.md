@@ -1,4 +1,4 @@
-# ☐ V4-158 — L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative · `L` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
+# ☑ V4-158 — L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative · `L` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,13 +20,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Un combat de quatre PJ et deux monstres se mène du premier au dernier tour sans quitter l'écran.
-- [ ] Sélectionner un PJ ou un monstre ouvre son volet ; ses boutons jouent les règles.
-- [ ] La poignée agrandit le plan ou la zone à onglets et s'arrête à ses bornes ; sa position est retenue.
-- [ ] Le journal montre les jets, les effets et les corrections à la main.
-- [ ] Sous 1024 px, l'écran actuel (Liste / Plan) fonctionne comme avant.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [~] Un combat de quatre PJ et deux monstres se mène du premier au dernier tour sans quitter l'écran.
+- [x] Sélectionner un PJ ou un monstre ouvre son volet ; ses boutons jouent les règles.
+- [x] La poignée agrandit le plan ou la zone à onglets et s'arrête à ses bornes ; sa position est retenue.
+- [~] Le journal montre les jets, les effets et les corrections à la main.
+- [x] Sous 1024 px, l'écran actuel (Liste / Plan) fonctionne comme avant.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-155, V4-157.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026). `EcranDeBataille` (≥ 1 024 px et conteneur ≥ 900 px) : ordre du tour compact avec anneau de PV, plan (grille V4-155), poignée bornée 25-80 % retenue sur l'appareil (`PoigneeVerticale`, réutilisable par V4-163), zone à onglets Journal / Zones et effets / En attente / Règles, volet de la sélection (`VoletDeCombat`). Sous 1 024 px, Liste / Plan comme avant. Les gestes de l'ancienne ligne restent dans « Gestes du MJ ». Ce que charge chaque onglet : Journal = route `/fil` existante (lecture complète à l'ouverture, puis `?apres=`) ; Zones = la lecture déjà faite pour le plan ; En attente = rien ; Règles = liste des règles du monde à la première ouverture. **Complété après la revue** : la durée restante des zones (champ additif `duree`, MJ seulement) et la vitesse de la fiche d'un PJ dans la capsule. **Manque restant** : les corrections « à la main » ne sont journalisées que si faites depuis cet écran ; le journal du combat de V4-160 (`by_hand`) les montrera toutes une fois fusionné. Rendu à vérifier à l'écran.

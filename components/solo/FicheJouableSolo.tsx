@@ -23,6 +23,7 @@ import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsTab";
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
@@ -116,6 +117,8 @@ export interface ContexteEnTete {
   /** Les commandes que le serveur accorde à CET appelant ; absentes tant que la fiche calculée n'est pas là. */
   controls: CommandesFiche | undefined;
   busy: boolean;
+  /** Vitesse au sol de la fiche calculée, en mètres du plan (5 pieds = 1,5 m) ; pas de rechargement. */
+  vitesseMetres: number;
   ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
 }
 
@@ -533,6 +536,7 @@ export default function FicheJouableSolo({
           conditions,
           controls: remote?.controls,
           busy,
+          vitesseMetres: feetToPlanMetres(sheet.speed.value),
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
         })
       ) : (

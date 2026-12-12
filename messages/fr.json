@@ -2609,6 +2609,68 @@
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
   },
+  "bataille": {
+    "aria": "Écran de bataille",
+    "ordreDuTour": "Ordre du tour",
+    "creatureSelectionnee": "Créature sélectionnée",
+    "selectionner": "Sélectionner {nom}",
+    "tourEnCours": "tour en cours",
+    "caCourt": "CA {n}",
+    "etatsEnPlus": "+{n}",
+    "horsDeCombat": "hors de combat",
+    "aucunParticipant": "Aucun participant : ajoutez-en avec « + Créature ».",
+    "barre": {
+      "precedent": "Précédent",
+      "auSuivant": "Au suivant",
+      "tourDe": "Tour de {nom}",
+      "creature": "Créature",
+      "suspendre": "Suspendre",
+      "menace": "Menace : {restant} / {total} XP"
+    },
+    "poignee": "Agrandir le plan ou la zone à onglets",
+    "onglets": {
+      "aria": "Zone du bas",
+      "journal": "Journal",
+      "zonesEtEffets": "Zones et effets",
+      "enAttente": "En attente",
+      "regles": "Règles"
+    },
+    "journal": {
+      "vide": "Rien encore : les jets et les effets du combat apparaîtront ici.",
+      "erreur": "Le journal n'a pas pu être lu.",
+      "marqueMain": "à la main",
+      "marqueJet": "jet",
+      "marqueEffet": "effet",
+      "total": "total {n}",
+      "note": "Les corrections à la main listées ici sont celles faites depuis cet écran, depuis son ouverture.",
+      "saisie": "Saisie du fil"
+    },
+    "effets": {
+      "vide": "Aucune zone, aucune aura, aucun état en ce moment.",
+      "zone": "Zone",
+      "aura": "Aura",
+      "etat": "État",
+      "auraPortee": "portée par ce personnage",
+      "note": "La durée restante n'est donnée que pour les zones ; les états et les auras n'en ont pas dans la lecture.",
+      "duree": {
+        "tours": "{nombre, plural, one {# tour} other {# tours}}",
+        "finDeTour": "jusqu'à la fin du tour de {nom}",
+        "concentration": "concentration",
+        "repos": "jusqu'au repos"
+      }
+    },
+    "attente": {
+      "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",
+      "reactions": "Réactions et attaques d'opportunité",
+      "sauvegardes": "Sauvegardes demandées",
+      "prets": "Actions préparées"
+    },
+    "volet": {
+      "aucun": "Choisissez une créature dans l'ordre du tour ou sur le plan.",
+      "gestes": "Gestes du MJ",
+      "gestesAide": "Corrections, état avec source, renommer, relancer l'initiative, retirer du combat, fiche complète."
+    }
+  },
   "planCombat": {
     "cache": "caché",
     "invisible": "invisible",

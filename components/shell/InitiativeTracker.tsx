@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useMatchMedia } from "./useMatchMedia";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import type { CombatRow, CombatParticipantRow } from "@/src/server/repos/combats";
 import type { CombatDetail } from "@/src/server/services/combats";
@@ -37,6 +38,11 @@ import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import RappelPret from "./combat/RappelPret";
 import { pretsARappeler } from "@/lib/ui/pretsTable";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
+import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale } from "@/lib/ui/ecranBataille";
+import SelecteurLumiere from "./initiative/SelecteurLumiere";
+import EcranDeBataille from "./combat/EcranDeBataille";
+import VoletDeLaSelection from "./combat/VoletDeLaSelection";
+import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 
 /**
@@ -71,6 +77,7 @@ export default function InitiativeTracker({
   etatsASource?: readonly string[];
 }) {
   const t = useTranslations("initiative");
+  const tBataille = useTranslations("bataille");
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
@@ -101,6 +108,18 @@ export default function InitiativeTracker({
   const [discretions, setDiscretions] = useState<Record<string, api.ReponseSeCacher>>({});
   /** V4-66 : la dernière action commune jouée par ligne (Esquiver, Se désengager, Foncer, Aider). */
   const [actionsCommunes, setActionsCommunes] = useState<Record<string, api.ReponseActionCommune>>({});
+
+  /** V4-158 : la créature choisie, partagée par l'ordre du tour, le plan et le volet (grand écran). `null` : celle dont c'est le tour. */
+  const [selectionId, setSelectionId] = useState<string | null>(null);
+  /** V4-158 : les corrections « à la main » faites depuis cet écran, pour l'onglet Journal (le fil ne rend pas encore leur note). */
+  const [corrections, setCorrections] = useState<CorrectionLocale[]>([]);
+  /** V4-158 : la vitesse d'un PJ, apprise de ses pas sur le plan (la réponse du déplacement la porte). */
+  const [vitessesPj, setVitessesPj] = useState<Record<string, number>>({});
+  /** V4-158 : compte les relectures du combat, signal du journal (aucun sondage de plus). */
+  const [relectures, setRelectures] = useState(0);
+  const ecranLarge = useMatchMedia(`(min-width: ${LARGEUR_GRAND_ECRAN_PX}px)`);
+  const [largeurRacine, mesurerRacine] = useLargeurElement();
+  const grandEcran = estGrandEcran(ecranLarge, largeurRacine);
 
   const phase = combat ? phaseDe(combat.status) : "draft";
   const enCours = phase === "running";
@@ -201,6 +220,7 @@ export default function InitiativeTracker({
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
     setPorteursDAura(detail.porteursDAura ?? []);
+    setRelectures((n) => n + 1);
   }
 
   /** Un geste du MJ : l'écran se met en attente, une erreur s'affiche, rien n'est avalé. */
@@ -274,6 +294,30 @@ export default function InitiativeTracker({
     ouvrir(p, combat.id);
   }
 
+  // ---- la sélection de l'écran de bataille (V4-158) ----
+
+  const selection = participants.find((p) => p.id === selectionId) ?? actif ?? participants[0] ?? null;
+
+  /** Un monstre se choisit avec ses attaques : ses caractéristiques se lisent une fois (comme au dépliage de sa ligne). */
+  function chargerSiBesoin(p: CombatParticipantRow | null | undefined) {
+    if (!p || !combat || details[p.id]) return;
+    void chargerDetails(p, combat.id);
+  }
+
+  function choisir(id: string) {
+    setSelectionId(id);
+    chargerSiBesoin(participants.find((p) => p.id === id));
+  }
+
+  // Le monstre sélectionné d'office (celui dont c'est le tour) charge lui aussi ses attaques ; un PJ n'a rien à lire ici.
+  const aChargerId = grandEcran && selection && selection.source_kind !== "entity" && !details[selection.id] ? selection.id : null;
+  useEffect(() => {
+    if (!aChargerId) return;
+    // Hors du corps de l'effet : la lecture pose son état « en chargement » une fois l'effet fini.
+    queueMicrotask(() => chargerSiBesoin(participants.find((p) => p.id === aChargerId)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule la créature à charger déclenche la lecture
+  }, [aChargerId]);
+
   // ---- les combats ----
 
   async function choisirCombat(id: string) {
@@ -329,6 +373,7 @@ export default function InitiativeTracker({
     await executer(async () => {
       poserCombat(await api.commencerRound(campaignId, combat.id, t("erreurGeste")));
       ouvrir(participants[0], combat.id);
+      setSelectionId(participants[0]?.id ?? null);
     });
   }
 
@@ -377,6 +422,7 @@ export default function InitiativeTracker({
       const ligne = await api.changerTour(campaignId, combat.id, sens, t("erreurGeste"));
       poserCombat(ligne);
       ouvrir(participants[ligne.turn_index], combat.id);
+      setSelectionId(participants[ligne.turn_index]?.id ?? null);
     });
   }
 
@@ -395,6 +441,7 @@ export default function InitiativeTracker({
     await executer(async () => {
       const mis = await api.modifierParticipant(campaignId, combat.id, p.id, correctif, note, t("erreurGeste"));
       poserParticipants(participants.map((x) => (x.id === p.id ? mis : x)));
+      setCorrections((prev) => [...prev, { id: `main-${prev.length}`, quand: new Date().toISOString(), texte: `${p.label} : ${note}` }]);
     });
   }
 
@@ -460,6 +507,10 @@ export default function InitiativeTracker({
     const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"));
     setParticipants((prev) => prev.map((x) => (x.id === id ? { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null } : x)));
     setPasDuPlan((n) => n + 1);
+    if (reponse.movement) {
+      const vitesse = reponse.movement.speed;
+      setVitessesPj((prev) => (prev[id] === vitesse ? prev : { ...prev, [id]: vitesse }));
+    }
     return reponse.movement;
   }
 
@@ -505,62 +556,199 @@ export default function InitiativeTracker({
     );
   }
 
-  return (
-    <div className="@container flex flex-col gap-3">
-      <BandeauCombat
-        combat={combat}
-        phase={phase}
-        menace={menace}
-        tourDe={actif?.label ?? null}
-        occupe={occupe}
-        aDesParticipants={participants.length > 0}
-        enAttente={joueusesQuiManquent.map((p) => p.label)}
-        peutRound={peutCommencerRound(participants)}
-        finProposee={finProposee}
-        quitterDemande={quitterDemande}
-        actions={{
-          onNom: (nom) => {
-            void executer(async () => {
-              poserCombat(await api.renommerCombat(campaignId, combat.id, nom, t("erreurGeste")));
-            });
-          },
-          onAjouter: () => setAjoutOuvert((v) => !v),
-          onAnnuler: () => void annuler(),
-          onCommencer: () => void commencer(),
-          onRound: () => void round1(),
-          onTerminer: () => setTerminaisonDemandee(true),
-          onQuitter: () => setQuitterDemande(true),
-          onQuitterOui: () => void quitter(),
-          onQuitterNon: () => setQuitterDemande(false),
-          onReprendre: () => void reprendre(),
-          onRecommencer: () => void recommencer(),
-          onRouvrir: () => void rouvrir(),
-          onTour: (sens) => void changerTour(sens),
-          onFinContinuer: () => setFinRefusee(true),
-          onFinTerminer: () => void terminer(),
-        }}
-      />
+  /** Relire le combat après un geste du volet (le budget et les états viennent du serveur). */
+  const apresGesteDuVolet = () => {
+    relire(combat.id).catch((e: unknown) => {
+      console.error("Relecture après un geste du volet en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+    });
+  };
 
-      {/* V3.1-112 : les sauvegardes demandées dans ce combat (rien tant qu'il n'y en a pas). */}
-      <ListeSauvegardesMj
-        campaignId={campaignId}
-        demandes={demandesDuCombat(enAttenteSauvegardes, combat.id)}
-        nomDeLaCible={(d) => participants.find((x) => x.id === d.target_id)?.label ?? null}
-        onRepondue={() => {
-          relire(combat.id).catch((e: unknown) => {
-            console.error("Relecture après une sauvegarde en échec", e);
-            setErreur(e instanceof Error ? e.message : t("erreurLecture"));
-          });
-        }}
-      />
+  /**
+   * V4-158 : la ligne d'origine de la créature choisie, dépliée, sous le volet :
+   * tout ce que l'ancien écran offrait et que le volet n'a pas encore (PV
+   * temporaires, état avec source, renommer, relancer, retirer, aura, fiche).
+   * Les actions d'un monstre sont dans le volet, pas répétées ici.
+   */
+  const ligneDeLaSelection = (p: CombatParticipantRow) => (
+    <LigneParticipant
+      key={p.id}
+      participant={p}
+      worldSlug={worldSlug}
+      campaignId={campaignId}
+      combatId={combat.id}
+      participants={participants}
+      porteursDAura={porteursDAura}
+      actif={actif?.id === p.id}
+      ouvert
+      enCours={enCours}
+      occupe={occupe}
+      nomOrigine={nomOrigine(p, nomsParCle)}
+      discretion={discretions[p.id]}
+      onSeCacher={() => void cacher(p)}
+      actionCommune={actionsCommunes[p.id]}
+      onActionCommune={(action, allie) => void agir(p, action, allie)}
+      etatsDisponibles={conditions}
+      etatsASource={etatsASource}
+      details={details[p.id]}
+      onBasculer={() => {}}
+      onModifier={(correctif, note) => modifier(p, correctif, note)}
+      onRetirer={() => void retirer(p)}
+      onRelancer={() => void relancer(p)}
+      apresJet={apresGesteDuVolet}
+      sansActions={p.source_kind !== "entity"}
+    />
+  );
 
+  const sauvegardesDuCombat = demandesDuCombat(enAttenteSauvegardes, combat.id);
+  const apresSauvegarde = () => {
+    relire(combat.id).catch((e: unknown) => {
+      console.error("Relecture après une sauvegarde en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+    });
+  };
+  const actionsBandeau = {
+    onNom: (nom: string | null) => {
+      void executer(async () => {
+        poserCombat(await api.renommerCombat(campaignId, combat.id, nom, t("erreurGeste")));
+      });
+    },
+    onAjouter: () => setAjoutOuvert((v) => !v),
+    onAnnuler: () => void annuler(),
+    onCommencer: () => void commencer(),
+    onRound: () => void round1(),
+    onTerminer: () => setTerminaisonDemandee(true),
+    onQuitter: () => setQuitterDemande(true),
+    onQuitterOui: () => void quitter(),
+    onQuitterNon: () => setQuitterDemande(false),
+    onReprendre: () => void reprendre(),
+    onRecommencer: () => void recommencer(),
+    onRouvrir: () => void rouvrir(),
+    onTour: (sens: "next" | "previous") => void changerTour(sens),
+    onFinContinuer: () => setFinRefusee(true),
+    onFinTerminer: () => void terminer(),
+  };
+  const bandeau = (enBarre: boolean) => (
+    <BandeauCombat
+      combat={combat}
+      phase={phase}
+      menace={menace}
+      tourDe={actif?.label ?? null}
+      occupe={occupe}
+      aDesParticipants={participants.length > 0}
+      enAttente={joueusesQuiManquent.map((p) => p.label)}
+      peutRound={peutCommencerRound(participants)}
+      finProposee={finProposee}
+      quitterDemande={quitterDemande}
+      actions={actionsBandeau}
+      enBarre={enBarre}
+      {...(enBarre ? { lumiere: <SelecteurLumiere valeur={combat.lighting} occupe={occupe} onChoisir={(l) => void regler(l)} /> } : {})}
+    />
+  );
+  const messagesUI = (
+    <>
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}
         </p>
       )}
-
       {ajoutOuvert && <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />}
+    </>
+  );
+
+  // ---- grand écran : l'écran de bataille (V4-158) ----
+  if (grandEcran) {
+    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length;
+    return (
+      <div ref={mesurerRacine} className="flex flex-col gap-3">
+        <EcranDeBataille
+          worldSlug={worldSlug}
+          campaignId={campaignId}
+          combat={combat}
+          participants={participants}
+          porteursDAura={porteursDAura}
+          actifId={actif?.id ?? null}
+          selectionId={selection?.id ?? null}
+          onSelection={choisir}
+          barre={bandeau(true)}
+          messages={messagesUI}
+          cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`}
+          cleJournal={`${combat.round}:${combat.turn_index}:${relectures}`}
+          onDeplacer={deplacerSurLePlan}
+          corrections={corrections}
+          nombreEnAttente={nbReponses}
+          enAttente={
+            <div className="flex flex-col gap-3">
+              {offres.length + reactions.length > 0 && (
+                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
+                  {offres.map(offreUI)}
+                  {reactions.map(reactionUI)}
+                </section>
+              )}
+              {prets.length > 0 && (
+                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.prets")}>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.prets")}</h3>
+                  {prets.map(pretUI)}
+                </section>
+              )}
+              {sauvegardesDuCombat.length > 0 && (
+                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.sauvegardes")}>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.sauvegardes")}</h3>
+                  <ListeSauvegardesMj
+                    campaignId={campaignId}
+                    demandes={sauvegardesDuCombat}
+                    nomDeLaCible={(d) => participants.find((x) => x.id === d.target_id)?.label ?? null}
+                    onRepondue={apresSauvegarde}
+                  />
+                </section>
+              )}
+            </div>
+          }
+          volet={
+            selection ? (
+              <VoletDeLaSelection
+                worldSlug={worldSlug}
+                campaignId={campaignId}
+                combat={combat}
+                participant={selection}
+                participants={participants}
+                rang={participants.findIndex((x) => x.id === selection.id) + 1}
+                actif={actif?.id === selection.id}
+                etatsDisponibles={conditions}
+                nomOrigine={nomOrigine(selection, nomsParCle)}
+                details={details[selection.id]}
+                vitessePjMetres={vitessesPj[selection.id] ?? 0}
+                occupe={occupe}
+                apresGeste={apresGesteDuVolet}
+                onFinir={() => void changerTour("next")}
+                onOuvrirGestes={() => chargerSiBesoin(selection)}
+                gestes={ligneDeLaSelection(selection)}
+              />
+            ) : (
+              <p className="px-2 py-3 text-xs italic text-ink-muted">{tBataille("volet.aucun")}</p>
+            )
+          }
+        />
+        <ListeCombats combats={combatsList} actifId={combat.id} onChoisir={choisirCombat} onSupprimer={setASupprimer} />
+        {dialogues}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={mesurerRacine} className="@container flex flex-col gap-3">
+      {bandeau(false)}
+
+      {/* V3.1-112 : les sauvegardes demandées dans ce combat (rien tant qu'il n'y en a pas). */}
+      <ListeSauvegardesMj
+        campaignId={campaignId}
+        demandes={sauvegardesDuCombat}
+        nomDeLaCible={(d) => participants.find((x) => x.id === d.target_id)?.label ?? null}
+        onRepondue={apresSauvegarde}
+      />
+
+      {messagesUI}
 
       <div className="flex gap-1" role="group" aria-label={t("plan.affichage")}>
         {(["liste", "plan"] as const).map((v) => (
@@ -576,28 +764,7 @@ export default function InitiativeTracker({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("lumiereChoix")}>
-        <span className="pr-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t("lumiere")}</span>
-        {(
-          [
-            ["sunlight", "lumiereSoleil"],
-            ["bright", "lumiereVive"],
-            ["dim", "lumiereFaible"],
-            ["dark", "lumiereTenebres"],
-          ] as const
-        ).map(([valeur, cle]) => (
-          <button
-            key={valeur}
-            type="button"
-            aria-pressed={combat.lighting === valeur}
-            disabled={occupe}
-            onClick={() => void regler(valeur)}
-            className={`min-h-11 rounded-full border px-4 py-1 text-sm disabled:opacity-50 ${combat.lighting === valeur ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
-          >
-            {t(cle)}
-          </button>
-        ))}
-      </div>
+      <SelecteurLumiere valeur={combat.lighting} occupe={occupe} onChoisir={(l) => void regler(l)} />
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">

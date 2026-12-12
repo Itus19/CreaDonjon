@@ -154,7 +154,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-155](backlog-v4/05-toutes-les-regles-jouables/155-poser-vite-les-jetons-a-la-table.md) | ☑ | Sonnet | sans | Poser vite les jetons du combat à la table, sur une grille de 1,50 m | V3 |
 | [V4-156](backlog-v4/05-toutes-les-regles-jouables/156-les-tests-de-monstre-a-la-table.md) | ☑ | Opus | sans | Lancer par le moteur les tests d'un monstre à la table, et y offrir les réactions des PJ | V4-154, V4-68 |
 | [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☑ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
-| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☐ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
+| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☑ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
 | [V4-159](backlog-v4/05-toutes-les-regles-jouables/159-le-de-de-la-table.md) | ☐ | Opus | sans | Le dé de la table : saisir le dé seul, l'app applique les règles | V4-158 |
 | [V4-160](backlog-v4/05-toutes-les-regles-jouables/160-corriger-a-la-main.md) | ☐ | Opus | sans | Corriger à la main en combat : PV, épuisement, inspiration, CA, tour | V4-157 |
 | [V4-161](backlog-v4/05-toutes-les-regles-jouables/161-obstacles-et-abris-sur-le-plan.md) | ☐ | Opus | sans | Obstacles et abris sur le plan du combat | V4-152, V4-155 |

@@ -226,6 +226,7 @@ Ce qui consomme sans geste de la personne. C'est ici que se jouent les quotas (`
 | Solo | plus rien (V3.2-245) | `GET /fil?apres=`, `GET /sheet` et, onglet Changements ouvert, `GET /consequences` ne partent qu'à l'ouverture, après un geste et au retour sur l'onglet | au geste | sans objet |
 | Jeu à distance | temps réel (`useTableADistance`) | un canal par écran, relecture du fil regroupée sur 300 ms | au signal | oui |
 | Monde (MJ et joueurs) | temps réel | chat, messages non lus, dés, combat, sauvegardes | au signal | sans objet |
+| Écran de bataille du MJ (≥ 1 024 px, V4-158) | signaux existants (`useCombatTempsReel`, `cle` du plan) | `GET /zones` (le plan et l'onglet Zones et effets, une seule lecture), `GET /fil?apres=` (onglet Journal ouvert), la liste des règles du monde (onglet Règles, à sa première ouverture) ; aucun sondage | au signal | sans objet |
 
 Un écran solo ouvert et laissé sans y toucher n'appelle plus rien (V3.2-245). Avant V3.2-243, il faisait **30 appels par minute**, soit 1 800 par heure de jeu, et un onglet oublié 43 200 appels par jour ; le quota Vercel est de 1 000 000 d'appels par mois. Un geste coûte désormais la lecture de ce qu'il touche : le fil (sa fin seulement, V3.2-244) et la fiche.
 
