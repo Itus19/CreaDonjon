@@ -10,8 +10,8 @@ import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingR
 import { instantiateDurableEffect, expireEffects } from "./durableEffects";
 import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
 import { archidruide, EFFETS_QUI_TOMBENT_SI_NEUTRALISE, formeSauvageInterrompue, porteeDuSortMineur } from "./druide";
-import { clesDesTypesDeDegats } from "./npcRolls";
-import { degatsSelonLesDefenses } from "./turn";
+import { clesDesTypesDeDegats, resoudreAttaquePnj } from "./npcRolls";
+import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "./turn";
 import { ageDuCorps, tirerLesMorts } from "./annees";
 import { figerZone, modificateursDesZones, zonesPosees } from "./zones";
 import { ABRI_PARTIEL, abriDesModificateurs } from "./abri";
@@ -255,5 +255,30 @@ describe("Les deux dernières limites (troisième « Compléter d'abord »)", ()
     expect(degatsSelonLesDefenses(9, ["poison"], defenses)).toEqual({ amount: 0, reason: "immune" });
     expect(degatsSelonLesDefenses(9, ["slashing", "fire"], defenses)).toEqual({ amount: 9, reason: null });
     expect(degatsSelonLesDefenses(9, [], defenses)).toEqual({ amount: 9, reason: null });
+  });
+});
+
+describe("Les dégâts de plusieurs types, répartis (quatrième « Compléter d'abord »)", () => {
+  const defenses = { resist: ["fire"], vulnerable: [], immune: [] };
+
+  it("chaque part suit sa défense : une épée de 7 tranchants et 6 de feu fait 7 + 3", () => {
+    expect(degatsParPartsSelonLesDefenses(13, [{ type: "slashing", amount: 7 }, { type: "fire", amount: 6 }], defenses)).toEqual({ amount: 10, reasons: [{ type: "fire", reason: "resist" }] });
+  });
+
+  it("un total changé par une réaction se répartit au prorata avant les défenses", () => {
+    // 13 ramenés à 9 : 7 → 4, 6 → 4, le reste (1) à la plus grosse part ; le feu (4) passe à 2.
+    expect(degatsParPartsSelonLesDefenses(9, [{ type: "slashing", amount: 7 }, { type: "fire", amount: 6 }], defenses)).toEqual({ amount: 7, reasons: [{ type: "fire", reason: "resist" }] });
+  });
+
+  it("sans défense ni part, le total reste", () => {
+    expect(degatsParPartsSelonLesDefenses(13, [{ type: "slashing", amount: 7 }], undefined)).toEqual({ amount: 13, reasons: [] });
+    expect(degatsParPartsSelonLesDefenses(13, [], defenses)).toEqual({ amount: 13, reasons: [] });
+  });
+
+  it("le jet d'attaque d'un PNJ garde ses parts typées", () => {
+    const attaque: Parameters<typeof resoudreAttaquePnj>[0] = { name: "Épée de flamme", attackBonus: 20, melee: true, ranged: false, damage: [{ count: 1, faces: 8, bonus: 0, type: "slashing" }, { count: 1, faces: 6, bonus: 0, type: "fire" }] };
+    const jet = resoudreAttaquePnj(attaque, 10, { nextInt: () => 9 });
+    expect(jet.parts.map((p) => p.type)).toEqual(["slashing", "fire"]);
+    expect(jet.parts.reduce((s, p) => s + p.amount, 0)).toBe(jet.degats);
   });
 });

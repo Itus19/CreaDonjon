@@ -47,11 +47,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Archidruide : le corps ne vieillit que d'un an par décennie quand les années passent (`ageDuCorps`, `tirerLesMorts` et `tirerLesNaissances`) ; l'âge au calendrier suit toujours la date de naissance.
   - **Sanctuaire de dame Nature** (second « Compléter d'abord », 12 décembre), sur l'abri de V4-152 (PR 353) : une zone qui dure peut donner des modificateurs à qui elle touche, tant qu'il s'y tient (`zone.modifiers`, figés à la pose avec les choix du lanceur ; `modificateursDesZones`). Le Cube de 4,50 m est l'objet du sort (posé à 36 m, déplacé de 18 m par l'action Bonus « Déplacer le Sanctuaire ») ; le druide et ses alliés dedans ont l'Abri partiel (CA à l'attaque, sauvegardes de Dextérité) et la Résistance de Protégé de dame Nature. Lu par `effetsDesZonesPour` (zonesLecture.ts) dans les auras reçues, l'abri à l'attaque et les défenses aux dégâts d'un PJ ; rien n'est lu sans objet de sort sur le plan.
   - Troisième « Compléter d'abord » : le Sanctuaire tombe comme la Forme sauvage quand le druide est Neutralisé, à 0 PV ou mort (`EFFETS_QUI_TOMBENT_SI_NEUTRALISE`, son Cube quitte le plan) ; en solo, le tour des PNJ applique enfin les défenses du personnage à leurs dégâts typés (Résistance, Immunité, Vulnérabilité, `degatsSelonLesDefenses`), zones comprises.
+  - Quatrième « Compléter d'abord » : l'attaque d'un PNJ garde ses parts typées (`AttaquePnjResolue.parts`, gardées dans la pause de réaction) ; chaque part suit la défense du personnage (`degatsParPartsSelonLesDefenses`), un total changé par une réaction se répartissant au prorata.
 
 ## Limites
 
 - À la table, « Redevenir soi-même » ne compte pas l'action Bonus sur le compte du tour (le MJ la compte, comme la fin de la Rage).
-- En solo, des dégâts de plusieurs types en un seul total (une arme et du feu) ne sont pas répartis : la Résistance ne joue que sur des dégâts d'un seul type (une Immunité à tous les types les annule).
 - La PR qui porte ces compléments contient l'abri de V4-152 (PR 353) : elle se fusionne après elle.
 - Mage de dame Nature et Regain sauvage rendent un emplacement **dépensé** du niveau visé ; ils n'en créent pas au-delà du maximum.
 - Ressourcement à la table : les emplacements se rendent au repos court du solo (drapeau `arcaneRecovery`, comme la Restauration magique).

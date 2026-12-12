@@ -354,6 +354,12 @@ export function tactiqueDuPnj(params: {
   return { kind: "dodge" };
 }
 
+/** V4-167 — une part de dégâts d'un coup : son montant et la clé de son type (`slashing`, `fire`). */
+export interface PartDeDegats {
+  type: string;
+  amount: number;
+}
+
 export interface AttaquePnjResolue {
   naturel: number;
   total: number;
@@ -361,6 +367,8 @@ export interface AttaquePnjResolue {
   touche: boolean | null;
   critique: boolean;
   degats: number;
+  /** V4-167 : chaque part des dégâts avec son type (une arme et du feu), pour les défenses de la cible. */
+  parts: PartDeDegats[];
   /** Le détail des dés, pour le journal : « 1d6+1 (4) ». */
   detail: string;
   /** V4-104 : les états que la touche pose sur la cible (clés SRD : `grappled`, `prone`…). */
@@ -424,6 +432,7 @@ export function resoudreAttaquePnj(
     touche: jet.hit,
     critique: jet.critical,
     degats: Math.max(0, coups.reduce((s, c) => s + c.amount, 0)),
+    parts: coups.map((c) => ({ type: c.damage_type ?? "", amount: Math.max(0, c.amount) })),
     detail: jet.hit ? morceaux.join(" + ") : "",
     etats: r.effects.flatMap((e) => (e.action === "apply_condition" ? [e.key] : [])),
     sauvegardes: r.effects.flatMap((e) => (e.action === "saving_throw" ? [{ ability: e.ability, dc: e.dc, total: e.total, passed: e.passed, roll: e.roll, ...(e.automatic ? { automatic: true as const } : {}) }] : [])),

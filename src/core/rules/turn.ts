@@ -104,6 +104,35 @@ export function degatsSelonLesDefenses(
   return { amount, reason: null };
 }
 
+/**
+ * V4-167 — des dégâts en parts typées (une arme et du feu) contre les défenses
+ * d'une cible : chaque part suit sa règle, puis on additionne. Quand une
+ * réaction a changé le total (Mots cinglants), il se répartit sur les parts au
+ * prorata, arrondi vers le bas, le reste à la plus grosse part.
+ */
+export function degatsParPartsSelonLesDefenses(
+  total: number,
+  parts: readonly { type: string; amount: number }[],
+  defenses: TurnActor["defenses"] | undefined,
+): { amount: number; reasons: { type: string; reason: "resist" | "vulnerable" | "immune" }[] } {
+  const somme = parts.reduce((s, p) => s + p.amount, 0);
+  if (!defenses || parts.length === 0 || somme <= 0 || total <= 0) return { amount: total, reasons: [] };
+  let reparties = parts.map((p) => ({ type: p.type, amount: Math.floor((p.amount * total) / somme) }));
+  const reste = total - reparties.reduce((s, p) => s + p.amount, 0);
+  if (reste !== 0) {
+    const plusGrosse = reparties.reduce((iMax, p, i) => (p.amount > reparties[iMax]!.amount ? i : iMax), 0);
+    reparties = reparties.map((p, i) => (i === plusGrosse ? { ...p, amount: p.amount + reste } : p));
+  }
+  let amount = 0;
+  const reasons: { type: string; reason: "resist" | "vulnerable" | "immune" }[] = [];
+  for (const p of reparties) {
+    const a = adjustDamage(p.amount, p.type || undefined, defenses);
+    amount += a.amount;
+    if (a.reason && !reasons.some((r) => r.type === p.type)) reasons.push({ type: p.type, reason: a.reason });
+  }
+  return { amount, reasons };
+}
+
 /** Les treize types de dégâts, et leurs noms du SRD français. */
 const TYPES_DE_DEGATS: Record<string, string> = {
   acid: "acid", acide: "acid",
