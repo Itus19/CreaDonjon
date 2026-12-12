@@ -948,6 +948,7 @@ export async function jouerTourDesPnj(
             ca,
             phrase,
             types,
+            ...(jet.typesPortes.length > 0 ? { typesPortes: [...jet.typesPortes] } : {}),
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
             ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
           };
@@ -1557,7 +1558,7 @@ export async function jouerTourDesPnj(
       if (touche && !enAttente.surLesDegats && !enAttente.parBouclier && degatsRepris > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris, typeDeDegats: enAttente.typesPortes?.[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           pause = { ...enAttente, phrase: `${enAttente.phrase} — touché${enAttente.critique ? " — critique" : ""}`, surLesDegats: true };
@@ -1568,7 +1569,7 @@ export async function jouerTourDesPnj(
       }
       if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
       else if (!enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche) await toucher(pj, degatsRepris, enAttente.etats ?? []);
+      if (touche) await toucher(pj, degatsRepris, enAttente.etats ?? [], enAttente.typesPortes ?? []);
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;

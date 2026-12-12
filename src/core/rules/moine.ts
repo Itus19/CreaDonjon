@@ -291,3 +291,18 @@ export function marquesDuMoineEteintes(conditions: readonly string[], p: { start
     return source !== null && source === p.startingSource;
   });
 }
+
+/**
+ * Déviation d'assaut (renvoi) : « une créature à 1,50 m de vous si l'attaque
+ * était au corps à corps, ou à 18 m qui n'est pas derrière un Abri total si
+ * elle était à distance ». L'assaillant visé : à 1,50 m (cases voisines,
+ * diagonales comprises), le renvoi vaut toujours ; plus loin, l'attaque était à
+ * distance : 18 m au plus, sans Abri total. Une position inconnue (pas de plan) :
+ * la table tranche, le renvoi joue.
+ */
+export function renvoiPossible(p: { moine: { x: number; y: number } | null; assaillant: { x: number; y: number } | null; abriTotal: boolean }): boolean {
+  if (!p.moine || !p.assaillant) return true;
+  const d = Math.max(Math.abs(p.moine.x - p.assaillant.x), Math.abs(p.moine.y - p.assaillant.y));
+  if (d <= 1.5 + 1e-9) return true;
+  return d <= 18 + 1e-9 && !p.abriTotal;
+}

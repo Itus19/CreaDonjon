@@ -13,6 +13,7 @@ import {
   frappeDuMoine,
   frappeSansArtsMartiaux,
   marqueDOuverture,
+  renvoiPossible,
   marquesDuMoineEteintes,
   MARQUE_HESITATION,
   sourceDOuverture,
@@ -172,5 +173,16 @@ describe("marques du moine (V4-172, limites comblées)", () => {
     expect(marquesDuMoineEteintes(etats, { startingSource: "c1", bearer: "c1" })).toEqual([MARQUE_HESITATION]);
     expect(marquesDuMoineEteintes(etats, { startingSource: "x", bearer: "c1" })).toEqual([]);
     expect(sourceDOuverture(marqueDOuverture("m1"))).toBe("m1");
+  });
+});
+
+describe("renvoiPossible (Déviation d'assaut)", () => {
+  const o = { x: 0, y: 0 };
+  it("au contact toujours, à distance 18 m sans abri total, sans plan oui", () => {
+    expect(renvoiPossible({ moine: o, assaillant: { x: 1.5, y: 1.5 }, abriTotal: true })).toBe(true);
+    expect(renvoiPossible({ moine: o, assaillant: { x: 12, y: 0 }, abriTotal: false })).toBe(true);
+    expect(renvoiPossible({ moine: o, assaillant: { x: 12, y: 0 }, abriTotal: true })).toBe(false);
+    expect(renvoiPossible({ moine: o, assaillant: { x: 19.5, y: 0 }, abriTotal: false })).toBe(false);
+    expect(renvoiPossible({ moine: null, assaillant: o, abriTotal: false })).toBe(true);
   });
 });

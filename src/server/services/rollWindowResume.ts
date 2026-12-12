@@ -1,6 +1,7 @@
 import "server-only";
 import { moineALaTable } from "@/src/server/services/moineSolo";
-import { DEVIATION, PARADE_ENERGETIQUE } from "@/src/core/rules/moine";
+import { DEVIATION, PARADE_ENERGETIQUE, renvoiPossible } from "@/src/core/rules/moine";
+import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,7 +16,7 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetedRollSchema } from "@/lib/combats/schemas";
 import { answerRollWindowRow, closeRollWindowRow, getRollWindow, type RollWindowRow } from "@/src/server/repos/rollWindows";
-import { getCombatById, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned, resumeRollWindowState } from "@/src/server/services/engineSigning";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { resolveTargetedRoll, type TargetedRollResult } from "@/src/server/services/targetedRoll";
@@ -260,7 +261,9 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   // V4-172 (Déviation d'assaut) : les dégâts ramenés à 0, un point de Credo renvoie l'impact sur l'assaillant (JS de Dextérité, même type).
   const devie = roll.kind === "damage" && roll.total <= 0 && roll.roller.startsWith("participant:") ? used.find((c) => c.ruleKey === DEVIATION || c.ruleKey === PARADE_ENERGETIQUE) : undefined;
-  if (devie) {
+  // Le renvoi vise l'assaillant : à 1,50 m, ou à 18 m sans Abri total (une attaque à distance) ; sans plan, il joue.
+  const renvoi = devie && state.combatId ? await renvoiALaPortee(supabase, { campaignId: params.campaignId, combatId: state.combatId, moine: devie.actorId, assaillant: roll.roller.slice("participant:".length), gm: authorIsGm }) : true;
+  if (devie && renvoi) {
     await activateFeature(supabase, {
       entityId: devie.actorId,
       campaignId: params.campaignId,
@@ -424,4 +427,23 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 /** Un jet de la fiche lancé par le MJ : ses lignes de fenêtre lui reviennent (user_id null). */
 function zChoicesGm(choices: Json): boolean {
   return Array.isArray(choices) && choices.every((c) => c !== null && typeof c === "object" && !Array.isArray(c) && (c as { user_id?: unknown }).user_id === null);
+}
+
+/**
+ * V4-172 (Déviation d'assaut) — l'assaillant est-il à portée du renvoi ? Les
+ * lignes du combat (lecture signée pour une joueuse) ; plus loin qu'au contact,
+ * l'abri du plan du solo (`abriDeLaCible`, rien sans plan). Une position
+ * inconnue : la table tranche, le renvoi joue.
+ */
+async function renvoiALaPortee(supabase: TypedClient, p: { campaignId: string; combatId: string; moine: string; assaillant: string; gm: boolean }): Promise<boolean> {
+  const lignes = p.gm ? await listCombatParticipants(supabase, p.combatId) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combatId });
+  const pos = (l: CombatParticipantRow | undefined) => (l && l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+  const moine = pos(lignes.find((l) => l.entity_id === p.moine || `participant:${l.id}` === p.moine));
+  const assaillant = pos(lignes.find((l) => l.id === p.assaillant));
+  if (renvoiPossible({ moine, assaillant, abriTotal: false })) {
+    if (!moine || !assaillant || Math.max(Math.abs(moine.x - assaillant.x), Math.abs(moine.y - assaillant.y)) <= 1.5 + 1e-9) return true;
+    const abri = await abriDeLaCible(supabase, { campaignId: p.campaignId, actorEntityId: p.moine, targetId: `participant:${p.assaillant}` });
+    return renvoiPossible({ moine, assaillant, abriTotal: abri?.level === "total" });
+  }
+  return false;
 }

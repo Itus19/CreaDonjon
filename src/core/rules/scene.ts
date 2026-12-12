@@ -241,6 +241,8 @@ export interface SceneState {
     ca: number;
     phrase: string;
     types: string;
+    /** V4-172 : les types de dégâts du coup (clés, `slashing`), pour la fenêtre des dégâts à la reprise (Déviation d'assaut) et les défenses. */
+    typesPortes?: string[];
     parBouclier?: boolean;
     /** V4-150 : le coup a porté ; la fenêtre attend la réaction du personnage aux dégâts (`degats`), pas à l'attaque. */
     surLesDegats?: true;
@@ -517,6 +519,7 @@ export const zSceneState = z.object({
       ca: z.number().int(),
       phrase: z.string().max(400),
       types: z.string().max(120),
+      typesPortes: z.array(z.string().max(40)).max(8).optional(),
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
       degagement: z.literal(true).optional(),
