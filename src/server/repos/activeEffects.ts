@@ -101,6 +101,22 @@ export async function deleteFeatureEffect(supabase: TypedClient, id: string): Pr
   if (error) throw new Error(error.message);
 }
 
+/**
+ * V4-146 — les effets d'une fiche liés à des objets (`payload.item`, Arme sacrée) tombent quand ces objets quittent la
+ * main, dans toutes ses campagnes. Rend le nombre retiré.
+ */
+export async function deleteEffectsBoundToItems(supabase: TypedClient, params: { entityId: string; itemRefs: readonly string[] }): Promise<number> {
+  if (params.itemRefs.length === 0) return 0;
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .delete()
+    .eq("entity_id", params.entityId)
+    .in("payload->>item", [...params.itemRefs])
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}
+
 /** V3-F2 — les effets posés sur un personnage depuis le début d'un tour se retirent avec lui. Rend le nombre retiré. */
 export async function deleteFeatureEffectsCreatedSince(supabase: TypedClient, params: { entityId: string; campaignId: string; since: string }): Promise<number> {
   const { data, error } = await supabase

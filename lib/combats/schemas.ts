@@ -20,7 +20,7 @@ export const patchCombatSchema = z
     name: z.string().trim().max(200).nullable().optional(),
     status: z.enum(["draft", "rolling", "running", "ended"]).optional(),
     /** V3.1-181 (ADR 0078) : la lumière ambiante du combat. */
-    lighting: z.enum(["bright", "dim", "dark"]).optional(),
+    lighting: z.enum(["sunlight", "bright", "dim", "dark"]).optional(),
   })
   .refine((data) => data.name !== undefined || data.status !== undefined || data.lighting !== undefined, { message: "Rien à modifier." });
 
@@ -67,6 +67,8 @@ export const patchParticipantSchema = z.object({
     .record(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80), z.number().int().min(0).max(99))
     .refine((r) => Object.keys(r).length <= 32, "32 capacités au plus.")
     .optional(),
+  /** V4-146 (esquisse A) : « Dans l'aura de… » sans plan, les lignes porteuses d'aura, remplacées en entier. */
+  inAuraOf: z.array(z.string().uuid()).max(12).optional(),
   note: z.string().trim().min(1).max(200),
 });
 
@@ -103,6 +105,10 @@ export const moveParticipantSchema = z
   })
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
+
+/** V4-147 (esquisse A) — « Placer les jetons » : la place signée par le serveur à l'annonce d'une poussée. */
+export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).regex(/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/) }).strict();
+export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;
 
 /** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
 export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
@@ -170,6 +176,8 @@ const BARBARE_AU_JET = {
   reckless: z.boolean().optional(),
   brutal: z.boolean().optional(),
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
+  /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
+  sacred: z.boolean().optional(),
 } as const;
 
 /**

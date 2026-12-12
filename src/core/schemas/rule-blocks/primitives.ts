@@ -252,7 +252,7 @@ export type Aura = z.infer<typeof zAura>;
 /** V3.1-168 (ADR 0077) — une retouche d'une règle par une autre ; `field` est pris dans une liste fermée (V4-70 : `activation.<id>.effects`, des effets ajoutés). */
 export const zPatch = z.object({
   rule: z.string().min(1),
-  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers)|activation\.[a-z0-9_-]+\.(range|effects|variants))$/),
+  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions))$/),
   value: z.union([z.number(), z.string(), z.record(z.string(), z.unknown())]),
 });
 export type Patch = z.infer<typeof zPatch>;

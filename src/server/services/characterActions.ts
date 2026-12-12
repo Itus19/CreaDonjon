@@ -33,6 +33,7 @@ import { hasReachedNextLevel } from "@/src/core/rules/experience";
 import { asiApplies, asiExceedsCap, asiModifiers, isValidAsiChoice, parseAsiChoice, type AsiChoice } from "@/src/core/rules/abilityScoreImprovement";
 import { checkMulticlassEntry, exceedsLevelCap, withinAbilityScoreCap } from "@/src/core/rules/characterRules";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+
 import {
   resolveAttackRoll,
   resolveCheckRoll,
@@ -694,6 +695,8 @@ export interface CastSpellOutcome {
    * du lancer (Prudent, Intensifié, Ciblé, Subtil, Distant, Jumelé, Accéléré) revient à l'appelant.
    */
   metamagie?: { ids: MetamagieId[]; points: number; gratuite: MetamagieId | null; ignorees?: MetamagieId[]; relances?: number; damageType?: string };
+  /** V4-147 : le lanceur se téléporte (Foulée brumeuse) : portée, lieu vu ou décrit, compagnons, nom du sort et du lanceur. */
+  teleport?: { range_m: number; to: "seen" | "described"; companions: number; nom: string; lanceur: string };
   /** V4-120 : les effets résolus par l'exécuteur pour les cibles de `jeu` (sauvegardes, dégâts figés, effets qui durent). */
   jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
 }
@@ -1079,7 +1082,10 @@ export async function castSpell(
       : availableSlotsAt(ctx, params.slotLevel) - used - depense;
   // V4-134 (Apothéose arcanique) : l'option offerte est datée du tour, une seule par tour.
   if (metamagie?.gratuite && params.campaignId) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [APOTHEOSE_ONCE], callerIsGm: false });
+  // V4-147 : un sort de téléportation (Foulée brumeuse) le dit à l'appelant ; la route de la table l'annonce (`annonceDeTeleportation`).
+  const tp = resolved ? spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined).teleport : null;
   return {
+    ...(tp ? { teleport: { ...tp, nom: resolved?.name ?? params.spellKey, lanceur: ctx.entityName } } : {}),
     slotLevelConsumed: params.slotLevel,
     remainingSlots,
     damage,

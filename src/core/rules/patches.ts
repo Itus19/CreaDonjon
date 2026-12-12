@@ -3,6 +3,7 @@ import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
 import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
+import { zRemovableConditions } from "../schemas/rule-blocks/playable";
 
 /**
  * V3.1-168 (ADR 0077) — une règle qui en modifie une autre, par des
@@ -135,6 +136,15 @@ export function applyPatches(
                   : a,
               ),
             },
+          };
+        }
+      } else if (kind === "activation" && rest.length === 2 && rest[1] === "removable_conditions" && out.activation) {
+        // V4-146 : Toucher réparateur — les états que l'Imposition des mains retire aussi, d'un même geste.
+        const lu = zRemovableConditions.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: { ...out.activation, activations: out.activation.activations.map((a) => (a.id === rest[0] ? { ...a, removable_conditions: lu.data } : a)) },
           };
         }
       } else if (

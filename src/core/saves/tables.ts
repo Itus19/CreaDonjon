@@ -134,7 +134,7 @@ export const GAME_SAVE_TABLES = [
     columns: [
       "id", "combat_id", "entity_id", "label", "display_order", "initiative", "is_ally", "hidden_from_players", "ac", "hp_current", "hp_max", "temp_hp",
       "conditions", "concentration", "resources_used", "turn_usage", "form", "rule_key", "source_kind", "source_rule_key", "summoned_by", "controlled_by",
-      "stealth_total", "pos_x", "pos_y", "created_at",
+      "stealth_total", "pos_x", "pos_y", "in_aura_of", "created_at",
     ],
     userColumns: ["controlled_by"],
   },

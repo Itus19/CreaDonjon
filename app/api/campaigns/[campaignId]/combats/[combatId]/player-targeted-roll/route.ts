@@ -7,6 +7,7 @@ import { TARGETED_ROLL_MESSAGES } from "@/lib/combats/targetedRollMessages";
 import { checkSheetActionAccess } from "@/src/server/services/sheetActionAccess";
 import { resolveTargetedRoll } from "@/src/server/services/targetedRoll";
 import { temeriteParLaFiche } from "@/src/server/services/barbareSolo";
+import { armeSacreeParLaFiche } from "@/src/server/services/armeSacree";
 import type { Locale } from "@/src/i18n/request";
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
@@ -49,7 +50,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       callerIsGm: false,
       // V4-130 : la Témérité demandée dans l'outil de dés s'active par la fiche du PJ.
       ...(acteur.kind === "character"
-        ? { activerTemerite: temeriteParLaFiche(supabase, { entityId: acteur.entityId, campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }) }
+        ? {
+            activerTemerite: temeriteParLaFiche(supabase, { entityId: acteur.entityId, campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }),
+            // V4-146 : l'Arme sacrée demandée dans l'outil de dés, par la fiche du PJ.
+            activerArmeSacree: armeSacreeParLaFiche(supabase, { entityId: acteur.entityId, campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }),
+          }
         : {}),
     });
     if (!result.ok) {

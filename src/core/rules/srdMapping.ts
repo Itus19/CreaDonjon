@@ -436,7 +436,8 @@ export interface WeaponData {
  * corps à corps tenue à deux mains.
  */
 export function weaponRollProperties(weapon: Pick<WeaponData, "properties" | "isRanged">, grip: { twoHanded?: boolean } = {}): string[] {
-  const out = weapon.isRanged ? [...weapon.properties, "ranged"] : [...weapon.properties];
+  // V4-146 : « melee » pour une arme de corps à corps (Châtiment divin, Frappes radiantes : « une arme de corps à corps »).
+  const out = weapon.isRanged ? [...weapon.properties, "ranged"] : [...weapon.properties, "melee"];
   // ADR 0119 — « tenue à deux mains » (Armes à deux mains) : une arme de
   // corps à corps Deux mains, ou Polyvalente quand on la prend à deux mains.
   const deuxMains = weapon.properties.includes("two-handed") || (grip.twoHanded === true && weapon.properties.includes("versatile"));

@@ -39,6 +39,7 @@ import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells"
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { orderParticipants } from "@/src/server/services/combats";
+import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { EMPTY_TURN_BUDGET, budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
 import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
@@ -412,7 +413,11 @@ async function deplacerEnCombat(
   if (!visee) return rien;
   // V4-105 (D10) : Effrayé, il ne s'approche pas volontairement de la source de sa peur ; le moteur refuse le pas.
   if (params.opportunite) {
-    const peur = await approcheDeSaPeur(supabase, { campaignId: params.opportunite.campaignId, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point });
+    const campagne = params.opportunite.campaignId;
+    // V4-146 : sous sa propre Aura de courage, le paladin n'est plus tenu par la peur déjà posée.
+    const immunites = async () =>
+      (await immunitesDesLignesAvecEtats(supabase, { campaignId: campagne, locale: params.opportunite!.locale, participants: rows, pcEntityIds: new Set([params.pcId]), lignes: [pj] }))[pj.id] ?? [];
+    const peur = await approcheDeSaPeur(supabase, { campaignId: campagne, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point, immunites });
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
   const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId });

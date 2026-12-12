@@ -141,6 +141,62 @@
       }
     ]
   },
+  "devotion-aura-of-devotion": {
+    "_regle": "Aura de dévotion (Serment de dévotion) (paladin, niveau 7, V4-131) : immunité à l'état Charmé pour le paladin (toujours) et ses alliés dans l'Aura de protection (3 m, 9 m avec Aura étendue), éteinte quand le paladin est Neutralisé.",
+    "modifiers": [
+      {
+        "target": "immune_condition.charmed",
+        "op": "set",
+        "value": 1
+      }
+    ],
+    "auras": [
+      {
+        "radius": 3,
+        "affects": "allies",
+        "self": false,
+        "unless_conditions": [
+          "incapacitated",
+          "Neutralisé"
+        ],
+        "modifiers": [
+          {
+            "target": "immune_condition.charmed",
+            "op": "set",
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "paladin-aura-of-courage": {
+    "_regle": "Aura de courage (paladin, niveau 10, V4-131) : immunité à l'état Effrayé pour le paladin (toujours) et ses alliés dans l'Aura de protection (3 m, 9 m avec Aura étendue), éteinte quand le paladin est Neutralisé.",
+    "modifiers": [
+      {
+        "target": "immune_condition.frightened",
+        "op": "set",
+        "value": 1
+      }
+    ],
+    "auras": [
+      {
+        "radius": 3,
+        "affects": "allies",
+        "self": false,
+        "unless_conditions": [
+          "incapacitated",
+          "Neutralisé"
+        ],
+        "modifiers": [
+          {
+            "target": "immune_condition.frightened",
+            "op": "set",
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
   "champion-improved-critical": {
     "_regle": "Critique ameliore (Champion, niveau 3) : critique sur 19-20 aux attaques d'arme et a mains nues.",
     "modifiers": [
@@ -270,11 +326,21 @@
     ]
   },
   "paladin-aura-expansion": {
-    "_regle": "Aura etendue (paladin, niveau 18) : l'Aura de protection devient une Emanation de 9 m (retouche du rayon, V3.1-171, ADR 0077).",
+    "_regle": "Aura etendue (paladin, niveau 18) : l'Aura de protection, et avec elle les Auras de dévotion et de courage (V4-131), devient une Emanation de 9 m (retouche du rayon, V3.1-171, ADR 0077).",
     "modifiers": [],
     "patches": [
       {
         "rule": "paladin-aura-of-protection",
+        "field": "aura.radius",
+        "value": 9
+      },
+      {
+        "rule": "devotion-aura-of-devotion",
+        "field": "aura.radius",
+        "value": 9
+      },
+      {
+        "rule": "paladin-aura-of-courage",
         "field": "aura.radius",
         "value": 9
       }
@@ -1193,6 +1259,32 @@
         "target": "hide.behind_larger",
         "op": "set",
         "value": 1
+      }
+    ]
+  },
+  "paladin-restoring-touch": {
+    "_regle": "Toucher réparateur (Paladin 14, V4-146) : retouche de l'Imposition des mains, qui retire aussi des états d'un même geste, 5 points chacun.",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "paladin-lay-on-hands",
+        "field": "activation.lay-on-hands.removable_conditions",
+        "value": {
+          "keys": [
+            "blinded",
+            "charmed",
+            "deafened",
+            "frightened",
+            "paralyzed",
+            "stunned"
+          ],
+          "resource": "lay-on-hands",
+          "cost_each": 5,
+          "label": {
+            "fr": "Retirer aussi (5 points chacun)",
+            "en": "Also remove (5 points each)"
+          }
+        }
       }
     ]
   }

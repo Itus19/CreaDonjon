@@ -34,6 +34,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       conditions: parsed.data.conditions,
       concentration: parsed.data.concentration,
       resourcesUsed: parsed.data.resourcesUsed,
+      inAuraOf: parsed.data.inAuraOf,
     },
     actorUserId: userId,
     note: parsed.data.note,

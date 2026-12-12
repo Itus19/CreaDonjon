@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import { outcomeOf, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
+import { outcomeOf, partsDesDegats, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
 import { coutDesFrappes, FICHES_DE_FRAPPE, sournoiseSansLesDes, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
 import { rollBonus, usesProficiency, type SkillResult } from "@/src/core/rules/sheet";
@@ -14,6 +14,8 @@ import { getCampaignById } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
+import { reactionSelonLeType, targetProfileFor } from "@/src/server/services/targetedRoll";
+import { listCombatParticipants } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -47,7 +49,16 @@ export type SoloRollWindowResult =
   /** Une fenêtre est ouverte : le tour n'est pas joué, la demande reste posée, l'écran attend la réponse. */
   | { kind: "window"; windowId: string }
   /** Personne n'a de choix à faire : le jet continue, éventuellement modifié par les réactions automatiques (Chance). */
-  | { kind: "continue"; natural: number | null; total: number; names: string | null; /** V4-125 : les règles jouées d'office (Attaque sournoise), pour la suite du tour. */ rules?: string[] };
+  | {
+      kind: "continue";
+      natural: number | null;
+      total: number;
+      names: string | null;
+      /** V4-125 : les règles jouées d'office (Attaque sournoise), pour la suite du tour. */
+      rules?: string[];
+      /** V4-146 : les dégâts ajoutés dans leur type (Frappes radieuses), hors de `total`, appliqués à part. */
+      extras?: { damageType: string; total: number }[];
+    };
 
 const ROLL_KIND: Record<PendingRequest["kind"], PendingRollKind> = {
   weapon_attack: "attack",
@@ -172,7 +183,7 @@ export async function soloRollWindow(
   const pool = { ...lu.pool, candidates: lu.pool.candidates.filter((c) => reagitEnSolo(c.activation)).map((c) => avecFrappesMalicieuses(c, params.pending)) };
 
   const kind = ROLL_KIND[params.pending.kind];
-  const roll: PendingRoll = {
+  let roll: PendingRoll = {
     kind,
     roller: params.ctx.entityId,
     target: reactorKey(params.pending.target_id),
@@ -186,7 +197,13 @@ export async function soloRollWindow(
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
+    ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };
+  // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
+  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && reactionSelonLeType(pool.candidates)) {
+    const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
+    if (cible) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
+  }
 
   const result = await interveneOnRoll(supabase, {
         callerIsGm,
@@ -201,7 +218,15 @@ export async function soloRollWindow(
   });
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   if (result.automatic.length === 0) return sansReaction;
-  return { kind: "continue", natural: result.roll.natural, total: result.roll.total, names: nomsDesReactions(pool, result.automatic), rules: result.automatic.map((e) => e.ruleKey) };
+  const parts = partsDesDegats(result.roll);
+  return {
+    kind: "continue",
+    natural: result.roll.natural,
+    total: parts.base,
+    names: nomsDesReactions(pool, result.automatic),
+    rules: result.automatic.map((e) => e.ruleKey),
+    ...(parts.extras.length > 0 ? { extras: parts.extras } : {}),
+  };
 }
 
 /**

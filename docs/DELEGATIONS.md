@@ -128,3 +128,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-09 | V4-62 (10 sous-classes en JSON, hors Git) | dev-sonnet | 89 999 | corrigé | Ensorceleur, Occultiste, Rôdeur, Arnaqueur ; profils du Belluaire vérifiés justes ; Opus a retiré deux lignes de la table de magie sauvage collées par le document et ajouté l'incantation de l'Arnaqueur. |
 | 2026-12-09 | V4-64 (bandeau du tour, esquisse A) | dev-sonnet | 49 147 | accepté tel quel | Composant, câblage, libellés fr/en, planche Solo/barre-intention ; canevas publié de la planche non republié. |
 | 2026-12-10 | V4-136 | dev-sonnet | 39 871 | accepté tel quel | saisie des 28 Manifestations occultes (invocations-2024.json) d'après le SRD 5.2.1 FR |
+| 2026-12-11 | V4-147 (fenêtre « la cible bouge ») | dev-sonnet | 97 240 | corrigé | Écran et branchements bons ; « Choisir sur le plan » manquait après un sort de la fiche (Opus a ajouté la lecture des jetons au toucher). |

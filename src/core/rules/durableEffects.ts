@@ -60,6 +60,11 @@ export interface ActiveDurableEffect {
   zone?: ZoneFigee;
   /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
   periodic?: PeriodiqueFige[];
+  /**
+   * V4-146 : l'objet auquel l'effet est lié (`item:<id>`, Arme sacrée). Ses modificateurs `when.this_item` ne valent que
+   * pour les jets faits avec cet objet, et l'effet tombe quand l'objet quitte la main (`effetsLiesA`).
+   */
+  item?: string;
 }
 
 export interface RepeatSave {
@@ -343,7 +348,8 @@ export function activeEffectsForSheet(effects: readonly ActiveDurableEffect[], b
     .map((e) => ({
       key: e.instanceId,
       label: e.label,
-      modifiers: resolveDeclaredModifiers(e.modifiers, `effect:${e.instanceId}`, e.label, 7),
+      // V4-146 : un modificateur « avec cet objet » d'un effet lié à un objet (Arme sacrée) a pour source l'objet.
+      modifiers: resolveDeclaredModifiers(e.modifiers, `effect:${e.instanceId}`, e.label, 7).map((m) => (e.item && m.when?.this_item ? { ...m, source: e.item } : m)),
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
     }));
 }
@@ -404,6 +410,8 @@ export const zStoredEffectPayload = z.object({
   /** V4-108 : absents des lignes antérieures. */
   zone: zZoneFigee.optional(),
   periodic: z.array(zPeriodiqueFige).optional(),
+  /** V4-146 : absent des lignes antérieures. */
+  item: z.string().regex(/^item:/).optional(),
 });
 
 export interface StoredEffectRow {
@@ -440,6 +448,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
       ...(e.zone ? { zone: e.zone } : {}),
       ...(e.periodic ? { periodic: e.periodic } : {}),
+      ...(e.item ? { item: e.item } : {}),
     },
   };
 }
@@ -459,4 +468,20 @@ export function effectFromRow(row: StoredEffectRow, bearer: string): ActiveDurab
     ...duration.data,
     ...payload.data,
   };
+}
+
+/** V4-146 : les effets liés à un objet (`item:<id>`), qui tombent quand il quitte la main (déséquipé, lâché, donné). */
+export function effetsLiesA(effects: readonly ActiveDurableEffect[], itemId: string): ActiveDurableEffect[] {
+  return effects.filter((e) => e.item === `item:${itemId}`);
+}
+
+/**
+ * V4-146 : les objets qui quittent la main entre deux états du sac — équipés avant, puis déséquipés ou absents
+ * (lâchés, donnés, vendus). Rendus en références `item:<id>`, celles des effets liés.
+ */
+export function objetsQuiQuittentLaMain(
+  avant: readonly { id: string; equipped?: boolean }[],
+  apres: readonly { id: string; equipped?: boolean }[]
+): string[] {
+  return avant.filter((a) => a.equipped === true && apres.find((b) => b.id === a.id)?.equipped !== true).map((a) => `item:${a.id}`);
 }

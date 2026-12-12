@@ -18,6 +18,7 @@ import {
   epargnablesMj,
   ligneResultat,
   rageAProlonger,
+  gesteChoisi,
   resumeActivation,
   ressourceManquante,
   ressourceRestante,
@@ -35,7 +36,10 @@ import PoseZone from "./PoseZone";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
+import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { ABILITY_LABELS } from "./sheetLabels";
+import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import type { Ability } from "@/src/core/rules/abilities";
 
 /**
@@ -49,6 +53,12 @@ import type { Ability } from "@/src/core/rules/abilities";
  * applique (règle 8) ; ce composant montre ce qu'il rend. Une joueuse ne voit
  * que le verdict de chaque cible, le MJ voit aussi le jet.
  */
+
+/** V4-146 : le nom d'un état, en français d'après le libellé du SRD ; la clé, ailleurs. */
+function libelleDEtat(cle: string, locale: string): string {
+  const nom = cle.charAt(0).toUpperCase() + cle.slice(1);
+  return locale === "fr" ? (CONDITION_LABELS_FR[nom] ?? nom) : nom;
+}
 
 const ETIQUETTE = "text-xs font-bold uppercase tracking-widest text-ink-muted";
 const CARTE = "flex flex-col gap-2 rounded-md border border-edge/60 bg-panel-raised px-2.5 py-2.5";
@@ -221,6 +231,9 @@ function CarteCapacite(
   const [envoi, setEnvoi] = useState(false);
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.
   const [zone, setZone] = useState<{ jetons: JetonPlan[]; lanceurId: string } | "lecture" | "aucunCombat" | "aucunJeton" | null>(null);
+  // V4-147 : ce que l'activation a fait bouger ; le combat et le plan ne sont connus que s'ils ont déjà été lus au toucher (aucun chargement de plus).
+  const [contexteCombat, setContexteCombat] = useState<{ combatId: string; jetons: JetonPlan[] | null } | null>(null);
+  const [annonces, setAnnonces] = useState<AnnonceDeDeplacement[] | null>(null);
   const zoneActivation = activation.targets.kind === "area" ? activation.targets.area : undefined;
   // V4-113 (esquisse A) : une téléportation choisit son arrivée sur le plan ; le même chargement que la zone, au toucher.
   const teleportM = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).flatMap((e) => (e.action === "teleport" ? [e.range_m] : []))[0];
@@ -258,7 +271,16 @@ function CarteCapacite(
   }
 
   const resume = resumeActivation(bloc, activation, nombres, varianteId);
-  const manquante = ressourceManquante(resume.couts, ressources, utilises);
+  // V4-146 (esquisse A) : la quantité choisie (Imposition des mains) et les états retirés du même geste (Toucher réparateur).
+  const aUnGeste = activation.amount !== undefined || activation.removable_conditions !== undefined;
+  const [quantite, setQuantite] = useState<number | null>(null);
+  const [retraits, setRetraits] = useState<string[]>([]);
+  // Le maximum se lit sur la fiche ; sinon (`class.level` d'une classe parmi d'autres), ce qui reste de la réserve payée.
+  const reserve = activation.cost.resources[0] ? ressources.find((r) => r.key === activation.cost.resources[0]!.key) : undefined;
+  const maxQuantite = aUnGeste && activation.amount ? (gesteChoisi(activation, nombres, 0, []).max ?? (reserve ? ressourceRestante(reserve, utilises).restants : null)) : null;
+  const quantiteEffective = quantite ?? Math.min(5, maxQuantite ?? 0);
+  const geste = aUnGeste ? gesteChoisi(activation, nombres, quantiteEffective, retraits) : null;
+  const manquante = ressourceManquante(geste?.couts ?? resume.couts, ressources, utilises);
   const nomRessource = (cle: string) => {
     const r = ressources.find((x) => x.key === cle);
     return r ? localized(r.label, locale) : cle;
@@ -307,6 +329,8 @@ function CarteCapacite(
           ...(area ? { area } : {}),
           ...(destination ? { destination } : {}),
           ...(choixDeForme && forme ? { creature: forme } : {}),
+          ...(geste && activation.amount ? { amount: quantiteEffective } : {}),
+          ...(geste && retraits.length > 0 ? { retraits } : {}),
           ...(epargnees ? { sparedParticipantIds: epargnees } : {}),
           ...(p.sort
             ? {
@@ -320,6 +344,7 @@ function CarteCapacite(
         t("erreur")
       );
       setResultat(reponse);
+      setAnnonces(reponse.annonces && reponse.annonces.length > 0 ? reponse.annonces : null);
       setCibles(null);
       setChoisies([]);
       setZone(null);
@@ -344,8 +369,14 @@ function CarteCapacite(
     setCibles("lecture");
     const genre = activation.targets.kind;
     const liste = estMj
-      ? await lireCombatEnCours(campaignId, t("erreur")).then((c) => (c ? ciblesActivationMj(genre, c.participants, textes) : null))
-      : await lireCombatEnCoursJoueur(campaignId).then((c) => (c ? ciblesActivationJoueur(genre, c.participants, textes) : null));
+      ? await lireCombatEnCours(campaignId, t("erreur")).then((c) => {
+          if (c) setContexteCombat({ combatId: c.combatId, jetons: null });
+          return c ? ciblesActivationMj(genre, c.participants, textes) : null;
+        })
+      : await lireCombatEnCoursJoueur(campaignId).then((c) => {
+          if (c) setContexteCombat({ combatId: c.combatId, jetons: null });
+          return c ? ciblesActivationJoueur(genre, c.participants, textes) : null;
+        });
     setCibles(liste ?? "aucunCombat");
   }
 
@@ -367,6 +398,17 @@ function CarteCapacite(
   }
 
   /** V3.1-170 : lit le combat en cours avec les positions, et retrouve le jeton du lanceur. */
+  /** V4-147 : sans jetons déjà lus (activation à cibles), « Choisir sur le plan » les lit au toucher (une lecture, sur ce geste seul). */
+  async function chargerJetons(): Promise<JetonPlan[] | null> {
+    if (campaignId === null) return null;
+    if (estMj) {
+      const combat = await lireCombatEnCours(campaignId, t("erreur"));
+      return combat ? jetonsDepuisLignes(combat.participants, null) : null;
+    }
+    const combat = await lireCombatEnCoursJoueur(campaignId);
+    return combat ? jetonsDepuisVue(combat.participants) : null;
+  }
+
   async function ouvrirZone() {
     if (campaignId === null) return;
     setResultat(null);
@@ -377,20 +419,28 @@ function CarteCapacite(
       const lanceur = combat?.participants.find((x) => x.entity_id === p.entityId);
       if (!combat) setZone("aucunCombat");
       else if (!lanceur) setZone("aucunJeton");
-      else setZone({ jetons: jetonsDepuisLignes(combat.participants, null), lanceurId: lanceur.id });
+      else {
+        const jetons = jetonsDepuisLignes(combat.participants, null);
+        setContexteCombat({ combatId: combat.combatId, jetons });
+        setZone({ jetons, lanceurId: lanceur.id });
+      }
       return;
     }
     const combat = await lireCombatEnCoursJoueur(campaignId);
     const moi = combat ? monParticipant(combat.participants, p.entityId) : null;
     if (!combat) setZone("aucunCombat");
     else if (!moi) setZone("aucunJeton");
-    else setZone({ jetons: jetonsDepuisVue(combat.participants), lanceurId: moi.id });
+    else {
+      const jetons = jetonsDepuisVue(combat.participants);
+      setContexteCombat({ combatId: combat.combatId, jetons });
+      setZone({ jetons, lanceurId: moi.id });
+    }
   }
 
   const ouvert = cibles !== null;
   const zoneOuverte = zone !== null;
   const occupe = p.busy || envoi || cibles === "lecture" || zone === "lecture" || epargne === "lecture";
-  const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement;
+  const bloque = campaignId === null || (manquante !== null && !prolonger) || sansEmplacement || (geste !== null && !geste.valide);
 
   return (
     <div className={CARTE}>
@@ -427,6 +477,47 @@ function CarteCapacite(
             </button>
           ))}
         </div>
+      )}
+
+      {geste && activation.amount && (
+        <label className="flex items-center gap-2 text-sm text-ink">
+          {activation.amount.label ? localized(activation.amount.label, locale) : t("quantite")}
+          <input
+            type="number"
+            inputMode="numeric"
+            min={retraits.length > 0 ? 0 : 1}
+            max={maxQuantite ?? undefined}
+            value={quantiteEffective}
+            onChange={(e) => setQuantite(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+            className="min-h-11 w-20 rounded-md border border-edge bg-panel px-2 py-1 text-sm text-ink"
+          />
+          {maxQuantite !== null && <span className="text-xs text-ink-muted">/ {maxQuantite}</span>}
+        </label>
+      )}
+
+      {geste && activation.removable_conditions && (
+        <div className="flex flex-col gap-1">
+          <span className={ETIQUETTE}>{activation.removable_conditions.label ? localized(activation.removable_conditions.label, locale) : t("retraits")}</span>
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t("retraits")}>
+            {activation.removable_conditions.keys.map((cle) => (
+              <button
+                key={cle}
+                type="button"
+                aria-pressed={retraits.includes(cle)}
+                onClick={() => setRetraits((r) => (r.includes(cle) ? r.filter((x) => x !== cle) : [...r, cle]))}
+                className={`min-h-11 rounded-full border px-3 py-1 text-xs ${retraits.includes(cle) ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+              >
+                {libelleDEtat(cle, locale)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {geste && geste.couts.length > 0 && (activation.amount || retraits.length > 0) && (
+        <p className="border-l-2 border-accent pl-2 text-xs text-ink-soft">
+          {t(retraits.length > 0 ? "coutDuGesteAuPlus" : "coutDuGeste", { montants: geste.couts.map((c) => `${c.montant} ${nomRessource(c.cle)}`).join(", ") })}
+        </p>
       )}
 
       {choixDeForme && campaignId !== null && (
@@ -646,6 +737,18 @@ function CarteCapacite(
         <p role="alert" className="text-xs text-danger">
           {erreur}
         </p>
+      )}
+
+      {annonces !== null && campaignId !== null && (
+        <FenetreDeplacement
+          annonces={annonces}
+          campaignId={campaignId}
+          combatId={contexteCombat?.combatId ?? null}
+          jetons={contexteCombat?.jetons ?? null}
+          entiteId={p.entityId}
+          chargerJetons={chargerJetons}
+          onFermer={() => setAnnonces(null)}
+        />
       )}
 
       {resultat !== null && <ResultatActivation reponse={resultat} estMj={estMj} nom={nomCapacite} caracteristique={libelleSauvegarde} onFermer={() => setResultat(null)} />}

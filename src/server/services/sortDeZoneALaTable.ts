@@ -18,6 +18,8 @@ import { castSpell, type CastSpellOutcome, type MetamagicRefusal } from "@/src/s
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import type { Locale } from "@/src/i18n/request";
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -65,9 +67,14 @@ export async function jouerSortDeZoneALaTable(
      * Une protégée réussit d'office et ne subit rien.
      */
     proteges?: { ids: readonly string[]; faconneur: { actif: boolean; ecole: string | undefined }; modCharisme: number };
+    /**
+     * V4-147 (esquisse A) : le recul d'un échec (Vague tonnante), avec toutes les lignes du combat (obstacles, source).
+     * Rien ne bouge d'office : une cible qui rate est annoncée ; la demande d'un PJ porte le recul figé.
+     */
+    recul?: { push: NonNullable<SaveRequestEffect["push"]>; combatId: string; lignes: readonly CombatParticipantRow[] };
   }
 ): Promise<
-  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[] }
+  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[]; /** V4-147 */ annonces: AnnonceDeDeplacement[] }
   | { ok: false; error: Exclude<Awaited<ReturnType<typeof castSpell>>, CastSpellOutcome>["error"]; refus?: MetamagicRefusal["refus"] }
 > {
   const faits: string[] = [];
@@ -106,6 +113,13 @@ export async function jouerSortDeZoneALaTable(
   if ("error" in cast) return { ok: false, error: cast.error, ...("refus" in cast ? { refus: cast.refus } : {}) };
 
   const resolus = cast.jeu?.effects ?? [];
+  const annonces: AnnonceDeDeplacement[] = [];
+  const annoncerLeRecul = (participantId: string) => {
+    if (!p.recul) return;
+    const r = p.recul;
+    const a = annonceDePoussee({ combatId: r.combatId, lignes: r.lignes, cibleId: participantId, sourceId: r.push.source_id ?? null, ...(r.push.source_label ? { sourceLabel: r.push.source_label } : {}), metres: r.push.metres, direction: r.push.direction, cause: r.push.cause });
+    if (a) annonces.push(a);
+  };
   const poses = cast.jeu?.applied ?? [];
   const effects: ResolvedEffect[] = [];
   const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
@@ -140,6 +154,7 @@ export async function jouerSortDeZoneALaTable(
     const etats = new Set([...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === l.id ? [e.key] : [])), ...poses.filter((a) => a.bearer === l.id).flatMap((a) => a.conditions)]);
     for (const key of etats) effects.push({ action: "apply_condition", who: l.id, key });
     if (!jet.passed) for (const a of poses.filter((x) => x.bearer === l.id)) tenues.push({ participantId: l.id.slice("participant:".length), tenue: tenueDe(a, p.castBase.spellKey) });
+    if (!jet.passed) annoncerLeRecul(l.id.slice("participant:".length));
   }
 
   // Les PJ cochés : la demande de sauvegarde, dégâts figés (ADR 0044) ; leurs états peuvent la faire rater d'office.
@@ -150,6 +165,7 @@ export async function jouerSortDeZoneALaTable(
     on_fail: { damage: lances, conditions: [...p.imposes] },
     on_success: { damage: damageAfterSave(lances, true, p.effectOnSuccess) || (degatsSortMineurAppuye({ actif: p.appuye, niveauDuSort: p.niveauDuSort, degats: lances }) ?? 0), conditions: [] },
     source: { spell: true, ...(p.imposes.length > 0 ? { conditions: [...p.imposes] } : {}) },
+    ...(p.recul ? { push: p.recul.push } : {}),
   });
   for (const c of pjs) {
     if (protegees.has(c.id)) continue;
@@ -162,6 +178,7 @@ export async function jouerSortDeZoneALaTable(
       for (const key of p.imposes) effects.push({ action: "apply_condition", who: `participant:${c.id}`, key });
       const tenue = tenueDuPj(c);
       if (tenue) tenues.push({ participantId: c.id, tenue });
+      annoncerLeRecul(c.id);
       continue;
     }
     if (intensifie) faits.push(`Sort intensifié : ${c.label} fait sa sauvegarde avec le désavantage.`);
@@ -170,7 +187,7 @@ export async function jouerSortDeZoneALaTable(
     demandes.push({ cible: c, label: desavantage ? `${libelle} · désavantage` : libelle, ability: p.ability, dc: p.dc, effect: { ...effet, ...(desavantage ? { roll_mode: "disadvantage" as const } : {}), ...(tenue ? { hold: tenue } : {}) } });
   }
   if (demandes.length > 0) faits.push(`Sauvegarde ${p.ability.toUpperCase()} DD ${p.dc} demandée à ${demandes.map((d) => d.cible.label).join(", ")}.`);
-  return { ok: true, cast, faits, effects, demandes, tenues };
+  return { ok: true, cast, faits, effects, demandes, tenues, annonces };
 }
 
 /** Une demande de sauvegarde à ouvrir pour un PJ pris dans la zone (après le journal du jet, qui en est l'origine). */
