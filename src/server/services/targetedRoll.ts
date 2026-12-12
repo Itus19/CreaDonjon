@@ -93,6 +93,8 @@ import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/servic
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { ciblesDuMot, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
 import type { TriggerActorState } from "@/src/core/rules/triggers";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -100,6 +102,8 @@ import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import type { TenueDEtat } from "@/src/core/rules/saveRequest";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { revientDeZero } from "@/src/server/services/creaturesLegendaires";
+import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
 import { maitriseDuFp } from "@/src/core/rules/lutte";
@@ -320,6 +324,8 @@ export async function applyResolvedEffects(
       resources: {},
       budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 },
       ...(isPc && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
+      // V4-115 (F5) : une créature garde le type des dégâts subis jusqu'au début de son tour (Régénération du troll).
+      ...(!isPc ? { memoireDesDegats: true } : {}),
     };
     names[key] = p.label;
   }
@@ -354,6 +360,23 @@ export async function applyResolvedEffects(
   const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
   for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
   const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
+  // V4-115 (D11 + F5) : une créature qui régénère encore à 0 PV (le troll) en porte la marque : elle garde son tour,
+  // où elle régénère, ou meurt. Une fiche lue par créature tombée, jamais à chaque coup.
+  for (const who of Object.keys(applied.state.actors)) {
+    const avant = actors[who];
+    const apres = applied.state.actors[who];
+    if (!who.startsWith("participant:") || !avant?.memoireDesDegats || !apres || avant.hp.current <= 0 || apres.hp.current > 0) continue;
+    const row = participants.find((x) => `participant:${x.id}` === who);
+    if (!row || apres.conditions.includes(MARQUE_REGENERE_A_ZERO)) continue;
+    try {
+      const campagne = await getCampaign(supabase, params.campaignId);
+      if (campagne && (await revientDeZero(supabase, row, { worldId: campagne.worldId, locale: "fr" }))) {
+        (applied.state.actors as Record<string, TurnActor>)[who] = { ...apres, conditions: [...apres.conditions, MARQUE_REGENERE_A_ZERO] };
+      }
+    } catch (err) {
+      console.error("Régénération à 0 PV non lue", who, err);
+    }
+  }
   const hintsRompues: string[] = [];
 
   const persisted: string[] = [];
@@ -1726,15 +1749,21 @@ export async function resolveTargetedRoll(
         const numbers: Record<string, number> = {};
         const issues: Record<string, "fail" | "advantage" | "disadvantage"> = {};
         const faitsDeLaTouche: string[] = [];
+        let legendaire: number | undefined;
         const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, action.spellKey);
         const effets = zEffectsBlockData.safeParse(resolu?.blocksByType.get("effects"));
         for (const ab of effets.success ? sauvegardesALaTouche(effets.data) : []) {
           const lu = await lireSauvegarde(supabase, { cible: target, estPj: targetIsPc, ability: ab, imposes: [], campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
           numbers[`save.${ab}`] = lu.bonus;
           if (lu.selonEtats) issues[ab] = lu.selonEtats;
+          if (lu.legendaire !== undefined) legendaire = lu.legendaire;
           faitsDeLaTouche.push(...lu.faits);
         }
-        surLaTouche = { etat: { conditions: [], features: [], numbers, ...(Object.keys(issues).length > 0 ? { saveOutcomes: issues } : {}) }, faits: faitsDeLaTouche };
+        // V4-115 (F3) : un monstre qui rate la sauvegarde de la touche emploie sa Résistance légendaire (d'office).
+        surLaTouche = {
+          etat: { conditions: [], features: [], numbers, ...(Object.keys(issues).length > 0 ? { saveOutcomes: issues } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}) },
+          faits: faitsDeLaTouche,
+        };
       }
       const cast = await castSpell(supabase, {
         ...castBase,
@@ -1768,6 +1797,14 @@ export async function resolveTargetedRoll(
           for (const e of cast.jeu.effects) {
             if (e.action === "saving_throw" && e.who === targetKey) fait(`${target.label} : sauvegarde ${e.automatic ? "ratée d'office (ses états)" : e.passed ? "réussie" : "ratée"}.`);
           }
+          for (const f of await decompterResistancesLegendaires(supabase, {
+            resolus: cast.jeu.effects,
+            ecrire: joueur ? ecrireUsagesSignes(supabase, params.campaignId) : ecrireUsages(supabase, params.callerId),
+            peutEcrire: true,
+            note: spellNameAtt,
+            lignes: [target],
+          }))
+            fait(f);
           const etats = new Set([...cast.jeu.effects.flatMap((e) => (e.action === "apply_condition" && e.who === targetKey ? [e.key] : [])), ...cast.jeu.applied.filter((a) => a.bearer === targetKey).flatMap((a) => a.conditions)]);
           for (const key of etats) effects.push({ action: "apply_condition", who: targetKey, key });
           if (etats.size > 0) fait(`${target.label} : ${[...etats].map(etatFr).join(", ")} (${spellNameAtt}).`);
@@ -1805,6 +1842,7 @@ export async function resolveTargetedRoll(
       const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       const joue = await jouerSortDeZoneALaTable(supabase, {
         castBase,
+        peutEcrireLesMonstres: !joueur,
         campaignId: params.campaignId,
         worldId: campaign.worldId,
         locale: params.locale,

@@ -276,4 +276,12 @@ export const zQuoiLancer = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sort"), cle: z.string().min(1).max(120) }).strict(),
   z.object({ kind: z.literal("sauvegarde"), nom: z.string().min(1).max(200) }).strict(),
 ]);
-export const monsterCastSchema = z.object({ acteurId: z.string().uuid(), quoi: zQuoiLancer, cibleIds: z.array(z.string().uuid()).min(1).max(30) }).strict();
+export const monsterCastSchema = z
+  .object({
+    acteurId: z.string().uuid(),
+    quoi: zQuoiLancer,
+    cibleIds: z.array(z.string().uuid()).min(1).max(30),
+    /** V4-115 (F3) : le nom de l'action légendaire qui porte ce lancer (son coût part du budget du round). */
+    legendaire: z.string().min(1).max(200).optional(),
+  })
+  .strict();

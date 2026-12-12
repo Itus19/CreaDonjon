@@ -42,6 +42,9 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { ecrireUsages } from "@/src/server/services/ecrireUsages";
+import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
@@ -219,7 +222,7 @@ export interface CastSoloSpellResult {
 async function saveBonusOf(
   supabase: TypedClient,
   params: { target: IntentTargetDetail; ability: Ability; campaignId: string | null; worldId: string; locale: Locale; /** V4-106 (E6) : la source de la sauvegarde (le sort, les états qu'il impose). */ source: SourceDeSauvegarde }
-): Promise<{ bonus: number; hint: string | null; selonEtats: "fail" | "advantage" | "disadvantage" | null }> {
+): Promise<{ bonus: number; hint: string | null; selonEtats: "fail" | "advantage" | "disadvantage" | null; /** V4-115 (F3) : ses Résistances légendaires restantes, en combat seulement. */ legendaire?: number }> {
   let entityId: string | null = params.target.id.startsWith("entity:") ? params.target.id.slice("entity:".length) : null;
   let participant = null;
   if (params.target.id.startsWith("participant:") && params.campaignId) {
@@ -240,13 +243,19 @@ async function saveBonusOf(
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (fiche?.success) {
       const situation = jetEnSituation(modificateursDesTraits(fiche.data.traits), ["save", `save.${params.ability}`], faits);
-      return { bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }) + situation.bonus, hint: null, selonEtats: issueAvecSituation(selonEtats, situation.avantage) };
+      const legendaire = participant ? resistancesDeLaLigne(participant.resources_used, fiche.data.traits, dansSonAntre(participant.conditions)) : undefined;
+      return {
+        bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }) + situation.bonus,
+        hint: null,
+        selonEtats: issueAvecSituation(selonEtats, situation.avantage),
+        ...(legendaire !== undefined ? { legendaire } : {}),
+      };
     }
   }
   if (participant && params.campaignId) {
     const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
     const lu = await targetSaveBonus(supabase, { target: participant, isPc: participant.entity_id !== null && pcs.has(participant.entity_id), ability: params.ability, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: params.source });
-    return { bonus: lu.bonus + lu.situation.bonus, hint: lu.hint, selonEtats: issueAvecSituation(selonEtats, lu.situation.avantage) };
+    return { bonus: lu.bonus + lu.situation.bonus, hint: lu.hint, selonEtats: issueAvecSituation(selonEtats, lu.situation.avantage), ...(lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) };
   }
   return { bonus: 0, hint: `${params.target.label} n'a pas de fiche : sa sauvegarde compte un bonus de 0.`, selonEtats };
 }
@@ -626,12 +635,14 @@ export async function castSoloSpell(
     if (verdict === "hit" && target) {
       const numbers: Record<string, number> = ac !== null ? { ac } : {};
       const saveOutcomes: Partial<Record<string, "fail" | "advantage" | "disadvantage">> = {};
+      let legendaire: number | undefined;
       for (const a of premierEffet?.savesOnHit ?? []) {
         const lu = await saveBonusOf(supabase, { target, ability: a, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: premierEffet?.summary.conditions ?? [] } });
         numbers[`save.${a}`] = lu.bonus;
         if (lu.selonEtats) saveOutcomes[a] = lu.selonEtats;
+        legendaire ??= lu.legendaire;
       }
-      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}) } };
+      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}) } };
     }
     cast = await castSpell(supabase, {
       ...castBase,
@@ -645,7 +656,9 @@ export async function castSoloSpell(
       // Les dégâts partent par `detail.damage`, comme une arme ; le reste de la touche part ici.
       const resolus = cast.jeu?.effects ?? [];
       const etats = [...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === target.id ? [e.key] : [])), ...(cast.jeu?.applied ?? []).filter((a) => a.bearer === target.id).flatMap((a) => a.conditions)];
-      for (const jet of resolus) if (jet.action === "saving_throw") facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
+      for (const jet of resolus) if (jet.action === "saving_throw" && !jet.legendary_resistance) facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
+      // V4-115 (F3) : la Résistance légendaire employée, décomptée sur sa ligne (le personnage solo administre son monde).
+      facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
       for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
       if (etats.length > 0) {
         const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
@@ -719,7 +732,7 @@ export async function castSoloSpell(
     const conditionsDuSort = mechanics?.target?.immune_conditions_block ?? [];
     // V4-120 : chaque cible avec ses nombres (sa sauvegarde, l'abri) et ce que ses états font à son jet ; l'exécuteur lance le reste.
     const indices = new Map<string, string | null>();
-    const lues: { id: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null }[] = [];
+    const lues: { id: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; legendaire?: number }[] = [];
     for (const cible of cibles) {
       if (epargnes.has(cible.id)) continue;
       const lu =
@@ -727,7 +740,7 @@ export async function castSoloSpell(
           ? { bonus: ctx.sheet.savingThrows[saveAbility].mod, hint: null, selonEtats: null }
           : await saveBonusOf(supabase, { target: cible, ability: saveAbility, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: conditionsDuSort } });
       indices.set(cible.id, lu.hint);
-      lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats });
+      lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats, ...("legendaire" in lu && lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) });
     }
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
     let intensifiee: string | null = null;
@@ -736,7 +749,13 @@ export async function castSoloSpell(
       intensifiee = payee.includes("heightened") ? (jouees[0]?.id ?? null) : null;
       return jouees.map((l) => {
         const issue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
-        const etat: TriggerActorState = { conditions: [], features: [], numbers: { [`save.${saveAbility}`]: l.bonus }, ...(issue && issue !== "normal" ? { saveOutcomes: { [saveAbility]: issue } } : {}) };
+        const etat: TriggerActorState = {
+          conditions: [],
+          features: [],
+          numbers: { [`save.${saveAbility}`]: l.bonus },
+          ...(issue && issue !== "normal" ? { saveOutcomes: { [saveAbility]: issue } } : {}),
+          ...(l.legendaire !== undefined ? { legendaryResistance: l.legendaire } : {}),
+        };
         return { id: l.id, etat };
       });
     };
@@ -744,6 +763,8 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     const resolus = cast.jeu?.effects ?? [];
     const poses = cast.jeu?.applied ?? [];
+    // V4-115 (F3) : les Résistances légendaires employées, décomptées sur leur ligne.
+    facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
     // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
     facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
     if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);

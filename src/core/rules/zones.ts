@@ -56,6 +56,8 @@ export interface PeriodiqueFige {
   kind: PeriodicBrick["kind"];
   amount: FormulaNode;
   damage_type?: string;
+  /** V4-115 (F5) : ne joue pas si le porteur a subi ces types de dégâts depuis son dernier tour. */
+  unless_damaged_by?: string[];
 }
 
 /** La zone figée telle qu'elle se range dans `payload` (relue par `effectFromRow`). */
@@ -89,6 +91,7 @@ export const zPeriodiqueFige = z.object({
   kind: z.enum(["damage", "heal"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).optional(),
+  unless_damaged_by: z.array(z.string().min(1)).optional(),
 });
 
 /** Un nombre de la source : une référence inconnue ou un dé dans un DD est une faute de donnée, levée comme à l'évaluation. */
@@ -159,7 +162,7 @@ export function modificateursDesZones(
 }
 
 export function figerPeriodiques(list: readonly PeriodicBrick[], refs: Readonly<Record<string, number>>): PeriodiqueFige[] {
-  return list.map((p) => ({ when: p.when, kind: p.kind, amount: substituteRefs(p.amount, refs), ...(p.damage_type ? { damage_type: p.damage_type } : {}) }));
+  return list.map((p) => ({ when: p.when, kind: p.kind, amount: substituteRefs(p.amount, refs), ...(p.damage_type ? { damage_type: p.damage_type } : {}), ...(p.unless_damaged_by ? { unless_damaged_by: [...p.unless_damaged_by] } : {}) }));
 }
 
 // --- où sont les zones ---

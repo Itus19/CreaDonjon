@@ -15,6 +15,7 @@ import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
+import type { ReglePourFiche } from "@/components/rules/FicheCourte";
 import NomDeRegle from "./NomDeRegle";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
@@ -142,6 +143,8 @@ function PreparedSpellCard({
   const attackResolved = withModifier("1d20", spellAttackBonus + bonusAttaque.value);
   const attackDetail = `1d20+${spellAbilityLabel}+maîtrise${critique ? ` · ${tv("critique", { plage: critique })}` : ""}`;
   const preview = descriptionPreview(blocks);
+  /** V4-164 : la fiche courte du sort, lue à l'ouverture dans la fiche de règle de la table. */
+  const regleSort: ReglePourFiche | undefined = ref.kind === "rule" ? { worldSlug, nom: label, cle: ref.key } : undefined;
 
   const available = !isCantrip ? Math.max(0, (spellSlots[String(castLevel)] ?? 0) - (spellSlotsUsed[String(castLevel)] ?? 0)) : Infinity;
 
@@ -193,6 +196,7 @@ function PreparedSpellCard({
             busy={busy}
             primary
             onClick={() => ref.kind === "rule" && onCastAttack(ref.key, sortFiche(ref.key))}
+            regle={regleSort}
           />
         )}
         {!isCantrip && validSlotLevels.length === 0 && <span className="text-xs text-ink-muted">Aucun emplacement de ce niveau.</span>}
@@ -215,6 +219,7 @@ function PreparedSpellCard({
               detailFormula={resolvedDamage ? "au niveau choisi" : isCantrip ? "sans emplacement" : "emplacements"}
               busy={busy || (!isCantrip && available === 0)}
               onClick={() => ref.kind === "rule" && onCast(ref.key, castLevel, sortFiche(ref.key))}
+              regle={regleSort}
             />
           </div>
         )}

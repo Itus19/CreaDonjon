@@ -1,0 +1,130 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { reactionAvailable, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
+import { vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
+import { etatsDe } from "@/lib/ui/initiative";
+import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
+import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
+
+/**
+ * V4-158 — le volet de la créature sélectionnée, monté dans la colonne de
+ * droite de l'écran de bataille. Il compose `VoletDeCombat` (V4-157) avec ce que
+ * l'écran sait déjà : la ligne du combat, son budget de tour (`turn_usage`),
+ * les états du ruleset. Un monstre reçoit ses attaques en `children`.
+ *
+ * Dessous, le panneau « Gestes du MJ » garde tout ce que l'ancienne ligne
+ * dépliée offrait et que le volet n'a pas (corrections, état avec source,
+ * renommer, relancer l'initiative, retirer, fiche complète) : `gestes` est
+ * la ligne d'origine, dépliée.
+ */
+export default function VoletDeLaSelection({
+  worldSlug,
+  campaignId,
+  combat,
+  participant: p,
+  participants,
+  rang,
+  actif,
+  etatsDisponibles,
+  nomOrigine,
+  details,
+  vitessePjMetres,
+  occupe,
+  apresGeste,
+  onFinir,
+  gestes,
+  onOuvrirGestes,
+}: {
+  worldSlug: string;
+  campaignId: string;
+  combat: CombatRow;
+  participant: CombatParticipantRow;
+  participants: CombatParticipantRow[];
+  rang: number;
+  actif: boolean;
+  etatsDisponibles: string[];
+  nomOrigine: string | null;
+  details: DetailsParticipant | "chargement" | "erreur" | undefined;
+  /** La vitesse d'un PJ, connue seulement après l'un de ses pas sur le plan ; sinon 0. */
+  vitessePjMetres: number;
+  occupe: boolean;
+  apresGeste: () => void;
+  onFinir: () => void;
+  gestes: ReactNode;
+  onOuvrirGestes: () => void;
+}) {
+  const t = useTranslations("bataille.volet");
+  const [gestesOuverts, setGestesOuverts] = useState(false);
+  const enCours = combat.status === "running";
+  const estPj = p.source_kind === "entity" && p.entity_id !== null;
+
+  const vitesse =
+    estPj || !details || details === "chargement" || details === "erreur" || details.kind !== "monstre" || details.caracteristiques.kind !== "monster"
+      ? vitessePjMetres
+      : vitesseDeDeplacement(vitessesDe(details.caracteristiques.statBlock.speed));
+  const usage = turnUsageOf(p.turn_usage);
+  const tour: TourDuVolet | null = enCours
+    ? {
+        combatId: combat.id,
+        participantId: p.id,
+        combat: { round: combat.round, turnIndex: combat.turn_index },
+        rang,
+        budget: usage.budget ?? null,
+        vitesseMetres: vitesse,
+        reactionDepensee: !reactionAvailable(usage, turnStamp(combat.round, combat.turn_index), rang - 1),
+        ...(actif ? { onFinir } : {}),
+      }
+    : null;
+
+  const cible: CibleDuVolet =
+    estPj && p.entity_id
+      ? { kind: "pj", entityId: p.entity_id, entityName: p.label }
+      : {
+          kind: "monstre",
+          combatId: combat.id,
+          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p) },
+        };
+
+  const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <div className="min-h-0 flex-1">
+        {/* La clé refait le volet à chaque créature : la fiche d'un PJ se recharge pour lui seul. */}
+        <VoletDeCombat
+          key={p.id}
+          worldSlug={worldSlug}
+          campaignId={campaignId}
+          cible={cible}
+          estMj
+          etatsDisponibles={etatsDisponibles}
+          tour={tour}
+          allies={allies}
+          apresGeste={apresGeste}
+        >
+          {!estPj && (
+            <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste, sonTour: actif }} />
+          )}
+        </VoletDeCombat>
+      </div>
+      <details
+        className="shrink-0 rounded-[14px] border border-edge bg-panel p-2"
+        open={gestesOuverts}
+        onToggle={(e) => {
+          const ouvert = e.currentTarget.open;
+          setGestesOuverts(ouvert);
+          if (ouvert) onOuvrirGestes();
+        }}
+      >
+        <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-ink-muted">{t("gestes")}</summary>
+        <p className="py-1 text-xs text-ink-muted">{t("gestesAide")}</p>
+        <div className={`max-h-[45vh] overflow-y-auto ${occupe ? "opacity-70" : ""}`}>
+          <ul>{gestes}</ul>
+        </div>
+      </details>
+    </div>
+  );
+}

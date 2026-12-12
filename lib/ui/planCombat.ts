@@ -392,6 +392,16 @@ export interface ZoneDurable {
   opaque: boolean;
   /** Les jetons que la zone épargne (Esprits gardiens) : un anneau pointillé vert. */
   epargnes?: string[];
+  /** Ce qui reste de la zone ; rendu au MJ seulement. */
+  duree?: DureeDeZone;
+}
+
+/** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
+export interface DureeDeZone {
+  tours: number | null;
+  finDeTourDe: string | null;
+  concentration: boolean;
+  repos: boolean;
 }
 
 export interface ZonePeinte {

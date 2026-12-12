@@ -1,0 +1,134 @@
+import type { FilItem } from "@/lib/solo/types";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { conditionLabel } from "@/src/core/rules/weaponMastery";
+import { etatsDe, fractionsAnneau, libellePv, type FractionsAnneau } from "./initiative";
+import type { DureeDeZone, ZoneDurable } from "./planCombat";
+
+/**
+ * V4-158 — la logique pure de l'écran de bataille du MJ : quand passer aux
+ * trois colonnes, ce que montre une ligne compacte de l'ordre du tour, ce que
+ * contiennent le journal et la liste « Zones et effets ». Aucun réseau ici.
+ */
+
+/** Sous cette largeur d'écran, la bascule Liste / Plan reste (CHARTE-UI : 1024 px). */
+export const LARGEUR_GRAND_ECRAN_PX = 1024;
+/** L'outil peut vivre dans une fenêtre étroite sur un grand écran : trois colonnes demandent aussi de la place. */
+export const LARGEUR_MIN_CONTENEUR_PX = 900;
+
+export function estGrandEcran(ecranLarge: boolean, largeurConteneur: number): boolean {
+  return ecranLarge && largeurConteneur >= LARGEUR_MIN_CONTENEUR_PX;
+}
+
+// ---- l'ordre du tour compact ---------------------------------------------------
+
+export interface LigneCompacte {
+  id: string;
+  rang: number;
+  nom: string;
+  ca: number | null;
+  premierEtat: string | null;
+  /** Les états en plus du premier (« +2 »). */
+  autresEtats: number;
+  pv: string | null;
+  anneau: FractionsAnneau | null;
+  actif: boolean;
+  horsCombat: boolean;
+}
+
+export function lignesCompactes(participants: readonly CombatParticipantRow[], actifId: string | null): LigneCompacte[] {
+  return participants.map((p, i) => {
+    const etats = etatsDe(p);
+    return {
+      id: p.id,
+      rang: i + 1,
+      nom: p.label,
+      ca: p.ac,
+      premierEtat: etats[0] ? conditionLabel(etats[0]) : null,
+      autresEtats: Math.max(0, etats.length - 1),
+      pv: libellePv(p),
+      anneau: fractionsAnneau(p),
+      actif: p.id === actifId,
+      horsCombat: p.hp_max !== null && p.hp_max > 0 && (p.hp_current ?? 0) <= 0,
+    };
+  });
+}
+
+// ---- le journal ----------------------------------------------------------------
+
+export type MarqueJournal = "jet" | "effet" | "main";
+
+export interface EntreeJournal {
+  id: string;
+  /** Date ISO : l'ordre du journal. */
+  quand: string;
+  texte: string;
+  marque: MarqueJournal;
+  total?: number | null;
+  verdict?: "success" | "fail" | null;
+}
+
+/** Une correction faite à la main depuis cet écran (le serveur ne rend pas encore sa note dans le fil). */
+export interface CorrectionLocale {
+  id: string;
+  quand: string;
+  texte: string;
+}
+
+/**
+ * Les jets et les effets du fil, depuis le début du combat, plus les
+ * corrections « à la main » faites sur cet écran, dans l'ordre. Le récit, les
+ * actions de la joueuse et le reste du fil de la session n'y sont pas.
+ */
+export function entreesDuJournal(items: readonly FilItem[], depuis: string, corrections: readonly CorrectionLocale[]): EntreeJournal[] {
+  const debut = Date.parse(depuis);
+  const out: (EntreeJournal & { seq: number })[] = [];
+  for (const it of items) {
+    if (Date.parse(it.createdAt) < debut) continue;
+    if (it.kind === "roll") {
+      out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.facts.length > 0 ? it.facts.join(" · ") : "—", marque: "jet", total: it.total, verdict: it.verdict });
+    } else if (it.kind === "rule_application" && (it.changes.length > 0 || it.hints.length > 0)) {
+      out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: [...it.changes, ...it.hints].join(" · "), marque: "effet" });
+    } else if (it.kind === "turn_summary" && it.changes.length > 0) {
+      out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.changes.join(" · "), marque: "effet" });
+    }
+  }
+  for (const c of corrections) out.push({ id: c.id, seq: Number.MAX_SAFE_INTEGER, quand: c.quand, texte: c.texte, marque: "main" });
+  out.sort((a, b) => Date.parse(a.quand) - Date.parse(b.quand) || a.seq - b.seq);
+  return out.map((e) => ({ id: e.id, quand: e.quand, texte: e.texte, marque: e.marque, ...(e.total !== undefined ? { total: e.total } : {}), ...(e.verdict !== undefined ? { verdict: e.verdict } : {}) }));
+}
+
+// ---- zones et effets -----------------------------------------------------------
+
+export interface LigneEffet {
+  id: string;
+  genre: "zone" | "aura" | "etat";
+  titre: string;
+  detail: string;
+  /** Ce qui reste de la zone ; vide pour une aura, un état, ou une zone sans durée rendue. */
+  duree: PartieDuree[];
+}
+
+export type PartieDuree = { cle: "tours"; nombre: number } | { cle: "finDeTour"; nom: string } | { cle: "concentration" } | { cle: "repos" };
+
+/** Les morceaux de durée à dire (les mots viennent de `messages/`). Rien quand la durée n'est pas chiffrée. */
+export function partiesDeDuree(d: DureeDeZone | undefined, nomDe: (participantId: string) => string): PartieDuree[] {
+  if (!d) return [];
+  const out: PartieDuree[] = [];
+  if (d.tours !== null) out.push({ cle: "tours", nombre: d.tours });
+  if (d.finDeTourDe !== null) out.push({ cle: "finDeTour", nom: nomDe(d.finDeTourDe) });
+  if (d.concentration) out.push({ cle: "concentration" });
+  if (d.repos) out.push({ cle: "repos" });
+  return out;
+}
+
+/** Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'existe que pour les zones (les états et les auras n'en ont pas dans la lecture). */
+export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: readonly CombatParticipantRow[]; porteursDAura: readonly string[] }): LigneEffet[] {
+  const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
+  const out: LigneEffet[] = [];
+  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: partiesDeDuree(z.duree, nom) });
+  for (const id of p.porteursDAura) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "", duree: [] });
+  for (const x of p.participants) {
+    for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
+  }
+  return out;
+}
