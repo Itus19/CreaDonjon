@@ -1,6 +1,6 @@
 import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
-import { SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
+import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
@@ -1500,6 +1500,8 @@ export async function takeLongRest(
         ...state.choices_to_refresh,
         ...choicesToRefresh(ctx.openChoices, "long_rest"),
         ...(hasSpellbook(ctx.spellcastingData) ? [PREPARED_SPELLS_REFRESH_KEY] : []),
+        // V4-167 (esquisse A) : un druide peut échanger une forme connue de Forme sauvage au réveil.
+        ...(ctx.sheet.features.some((f) => f.key === FORME_SAUVAGE) ? [CHOIX_FORMES_CONNUES] : []),
       ]),
     ],
   };

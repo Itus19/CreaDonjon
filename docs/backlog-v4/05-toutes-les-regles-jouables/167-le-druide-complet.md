@@ -1,4 +1,4 @@
-# ☐ V4-167 — Le druide complet, niveaux 1 à 20, Cercle de la Terre compris · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-167 — Le druide complet, niveaux 1 à 20, Cercle de la Terre compris · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,10 +25,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **À faire.** En solo, la phrase choisit (« je prends la forme du loup », « je mords le garde », « je redeviens moi-même ») ; à la table, **esquisses d'abord** pour chaque geste nouveau, et le choix de l'auteur.
 
 **Critères d'acceptation**
-- [ ] Le relevé régénéré donne le druide à 18 / 18, ou nomme chaque morceau sorti en ticket.
-- [ ] Un druide de la Terre de niveau 20 joue un combat solo complet : Forme sauvage (profil, PV temporaires, attaques de la bête, Frappe primitive), retour à sa forme, Aide de la terre, Regain sauvage, Forme sauvage éternelle à l'Initiative, Sorts de bête.
-- [ ] À la table, un druide en forme attaque avec les attaques de sa bête, selon l'esquisse choisie.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé régénéré donne le druide à 18 / 18, ou nomme chaque morceau sorti en ticket.
+- [x] Un druide de la Terre de niveau 20 joue un combat solo complet : Forme sauvage (profil, PV temporaires, attaques de la bête, Frappe primitive), retour à sa forme, Aide de la terre, Regain sauvage, Forme sauvage éternelle à l'Initiative, Sorts de bête.
+- [x] À la table, un druide en forme attaque avec les attaques de sa bête, selon l'esquisse choisie.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-122 (formes au choix), V4-133 (Faveur épique), V4-109 (recharge à l'Initiative).
 
@@ -39,11 +39,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Solo par la phrase** (`druideSolo.ts`) : « je prends la forme du loup », « je redeviens moi-même » (action Bonus), Regain sauvage dans les deux sens.
 - **Fiches** : Druidique (Communication avec les animaux), Ordre primitif (Magicien, Gardien), Compagnon sauvage (forme au choix, fin au seul repos long : `until_rest` + `rest: "long"`), Regain sauvage (`resource.<clé>.left`, clé réservée `spell_slot.<n>`), Fureur élémentaire (Incantation puissante sur `damage.spell.cantrip`, Attaques primitives 1d8 puis 2d8 au 15, ouverte par l'option via `has_feature` `choice:<clé>=<option>`), Archidruide (Forme sauvage immarcescible à l'Initiative, Mage de dame Nature). Incantation et Incantation animale jouées en code.
 - **Cercle de la Terre** : Aval de la terre (Sphère, JS Con, nécrotique, puis le soin ouvert par un jeton), Ressourcement (emplacements au repos court comme la Restauration magique ; un lancer gratuit partagé par tous les sorts du cercle, `free_cast.pool` et `from_level`), Protégé de dame Nature (Empoisonné, Résistance selon le terrain : `{choice:<clé>|arid=fire,…}`).
+- **À la table** (esquisses 1A et 2A, retenues par l'auteur le 12 décembre) : la rangée des formes connues sur la carte de Forme sauvage (`RangeeFormesSauvages.tsx`, route `actions/wild-shape`, ajout vérifié par `changerFormesConnues`, échange d'une forme après un repos long) ; sous forme, un bandeau « Sous forme de loup » avec « Redevenir soi-même » et les attaques de la bête à la place des armes (`ActionsParticipant.tsx`).
 - Au passage : en solo, la fenêtre des dégâts connaît les propriétés de l'arme (`when.wielding` filtre comme à la table).
 
 ## Limites
 
-- **À la table** : le choix des formes connues et l'attaque sous forme attendent l'esquisse retenue (`/mnt/project-files/druide-complet/esquisses.html`) ; d'ici là, toute forme légale est permise et les attaques de la bête passent par le jet ciblé.
+- À la table, « Redevenir soi-même » ne compte pas l'action Bonus sur le compte du tour (le MJ la compte, comme la fin de la Rage).
 - **Sanctuaire de dame Nature** (14) : non joué ; l'abri partiel attend V4-152.
 - Fureur élémentaire améliorée, portée des sorts mineurs +90 m : au récit.
 - Aval de la terre : toute créature de la Sphère fait la sauvegarde (retirer un allié des cibles pour l'épargner).

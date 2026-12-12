@@ -100,6 +100,27 @@ describe("Formes connues", () => {
   });
 });
 
+describe("Formes connues à la table (esquisse A)", () => {
+  it("ajouter : une Bête permise, pas en double, dans la limite du palier ; retirer : seulement quand le repos long l'a rouvert", async () => {
+    const { changerFormesConnues } = await import("./druide");
+    const bete = { creature_type: "beast", challenge_rating: 0.25, vole: false };
+    expect(changerFormesConnues({ connues: ["rat"], niveau: 2, ajout: { cle: "wolf", nature: bete }, retraitPermis: false })).toEqual({ ok: true, connues: ["rat", "wolf"] });
+    expect(changerFormesConnues({ connues: ["rat"], niveau: 2, ajout: { cle: "rat", nature: bete }, retraitPermis: false })).toEqual({ ok: false, reason: "already_known" });
+    expect(changerFormesConnues({ connues: ["a", "b", "c", "d"], niveau: 2, ajout: { cle: "wolf", nature: bete }, retraitPermis: false })).toEqual({ ok: false, reason: "too_many" });
+    expect(changerFormesConnues({ connues: [], niveau: 2, ajout: { cle: "owl", nature: { ...bete, vole: true } }, retraitPermis: false })).toEqual({ ok: false, reason: "no_fly_yet" });
+    expect(changerFormesConnues({ connues: ["rat", "wolf"], niveau: 2, retrait: "rat", retraitPermis: false })).toEqual({ ok: false, reason: "swap_after_long_rest" });
+    expect(changerFormesConnues({ connues: ["rat", "wolf"], niveau: 2, retrait: "rat", retraitPermis: true })).toEqual({ ok: true, connues: ["wolf"] });
+  });
+
+  it("le vol se lit dans les données d'import comme dans un bloc saisi", async () => {
+    const { voleSelonLaFiche } = await import("./druide");
+    expect(voleSelonLaFiche({ speed: { walk: "10 ft.", fly: "60 ft." } }, null)).toBe(true);
+    expect(voleSelonLaFiche({ speed: { walk: "40 ft." } }, null)).toBe(false);
+    expect(voleSelonLaFiche(null, { speed: { walk: { value: 3, unit: "m" }, fly: { value: 18, unit: "m" } } })).toBe(true);
+    expect(voleSelonLaFiche(null, null)).toBe(false);
+  });
+});
+
 describe("Les attaques de la bête, en armes de la fiche", () => {
   it("lit la morsure du loup et la morsure à poison de l'araignée géante", async () => {
     const { armesDeLaForme } = await import("./druide");

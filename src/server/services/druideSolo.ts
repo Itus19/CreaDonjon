@@ -37,6 +37,8 @@ export async function druideSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; enCombat: boolean },
 ): Promise<DruideJoue | null> {
+  // La phrase d'abord (rien à lire pour toute autre phrase), puis l'aptitude.
+  if (!retourDemande(p.text) && regainDemande(p.text) === null && !/forme|transform|metamorphos|métamorphos/i.test(p.text)) return null;
   const aptitude = p.ctx.sheet.features.find((f) => f.key === FORME_SAUVAGE);
   if (!aptitude) return null;
   const nom = p.ctx.entityName;

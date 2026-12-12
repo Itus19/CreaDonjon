@@ -170,6 +170,44 @@ export function formeConnue(connues: readonly string[], cle: string, niveauDruid
   return retenues.length === 0 || retenues.includes(cle);
 }
 
+export type RefusDeFormesConnues = RefusDeForme | "already_known" | "too_many" | "swap_after_long_rest" | "unknown_form";
+
+/**
+ * V4-167 (esquisse A) — ajouter ou retirer une forme connue depuis la carte de
+ * Forme sauvage. Ajouter : une Bête permise au niveau, pas en double, dans la
+ * limite du palier. Retirer : seulement quand le repos long a rouvert les
+ * formes (« une forme échangée par repos long ») — `retraitPermis`, lu par
+ * l'appelant dans les choix rouverts.
+ */
+export function changerFormesConnues(p: {
+  connues: readonly string[];
+  niveau: number;
+  ajout?: { cle: string; nature: NatureDeForme };
+  retrait?: string;
+  retraitPermis: boolean;
+}): { ok: true; connues: string[] } | { ok: false; reason: RefusDeFormesConnues } {
+  let connues = [...new Set(p.connues)];
+  if (p.retrait !== undefined) {
+    if (!connues.includes(p.retrait)) return { ok: false, reason: "unknown_form" };
+    if (!p.retraitPermis) return { ok: false, reason: "swap_after_long_rest" };
+    connues = connues.filter((k) => k !== p.retrait);
+  }
+  if (p.ajout) {
+    if (connues.includes(p.ajout.cle)) return { ok: false, reason: "already_known" };
+    if (connues.length >= paliersDeFormeSauvage(p.niveau).connues) return { ok: false, reason: "too_many" };
+    const permise = formeSauvagePermise(p.ajout.nature, p.niveau);
+    if (!permise.ok) return permise;
+    connues = [...connues, p.ajout.cle];
+  }
+  return { ok: true, connues };
+}
+
+/** V4-167 — la bête vole-t-elle ? Lu dans les données d'import (`speed.fly`, « 60 ft. ») ou dans un bloc saisi. */
+export function voleSelonLaFiche(sourceRaw: unknown, statBlock: unknown): boolean {
+  const vitesse = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as { speed?: unknown }).speed : undefined);
+  return [vitesse(sourceRaw), vitesse(statBlock)].some((s) => s !== undefined && metresDe(vitessesDe(s), "fly") > 0);
+}
+
 /** Le préfixe des « armes » de la forme : `forme:<action>` ne désigne jamais un objet du sac. */
 export const PREFIXE_ARME_DE_FORME = "forme:";
 
