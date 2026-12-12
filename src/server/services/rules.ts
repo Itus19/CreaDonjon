@@ -2033,7 +2033,8 @@ export async function getRuleEntryPageData(
  * groupée des blocs des formes listées. Seulement pour une fiche qui en a
  * (Appel de familier), et pour la liste du lancer.
  */
-export async function listSummonForms(supabase: TypedClient, worldId: string, choix: CreatureChoices, locale: Locale, withBlocks: boolean): Promise<SummonFormsView> {
+/** `exclure` (V4-167) : écarte une créature « autre » d'après ses données d'import et son bloc (Forme sauvage : pas de vol avant le niveau 8). */
+export async function listSummonForms(supabase: TypedClient, worldId: string, choix: CreatureChoices, locale: Locale, withBlocks: boolean, exclure?: (sourceRaw: unknown, statBlock: unknown) => boolean): Promise<SummonFormsView> {
   const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
   if (!rulesetId) return { forms: [], other: null };
   const monstres = await listChainEntries(supabase, rulesetId, ["monster"]);
@@ -2059,6 +2060,7 @@ export async function listSummonForms(supabase: TypedClient, worldId: string, ch
     .flatMap((m) => {
       if (choix.keys.includes(m.entry_key)) return [];
       const champs = champsMonstre(m.source_raw, statParEntree.get(m.id) ?? null);
+      if (exclure?.(m.source_raw, statParEntree.get(m.id) ?? null)) return [];
       const admise = champs?.type ? creatureAdmise({ keys: [], other: choix.other }, m.entry_key, { creature_type: champs.type, challenge_rating: champs.challengeRating }) : false;
       return admise ? [{ key: m.entry_key, name: nomDe(m) }] : [];
     })

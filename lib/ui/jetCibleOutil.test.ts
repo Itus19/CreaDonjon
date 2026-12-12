@@ -244,3 +244,28 @@ describe("preReglageCible — épargner des cibles cochées (V4-144, esquisse A)
     expect(JSON.parse((f.mock.calls[1] as unknown as [unknown, { body: string }])[1].body).action).not.toHaveProperty("protectedIds");
   });
 });
+
+describe("preReglageCible — prononcer un mot de pouvoir (V4-151, esquisse A)", () => {
+  const mot = { kind: "spell" as const, spellKey: "power-word-kill", slotLevel: 9 };
+  const ligne = (id: string, label: string) => ({ id, label, is_ally: false, hp_max: 7, hp_current: 7, temp_hp: 0, pos_x: null, pos_y: null, entity_id: null }) as unknown as CombatParticipantRow;
+  const lignes = [ligne("g1", "Gobelin"), ligne("g2", "Gobelin 2")];
+  const prononcer = (extra: Partial<ParametresJetCible> = {}) => parametres({ kind: "spell_effect", action: mot, participants: lignes, touche: false, formule: null, ...extra });
+
+  it("sous le Verbe de la création, deux cases à cocher au plus, sans entraîner personne", () => {
+    const pre = preReglageCible(prononcer({ ciblesMax: 2 }));
+    expect(pre.ciblesMax).toBe(2);
+    expect(pre.ciblesMultiples?.("g1")).toEqual(["g1"]);
+  });
+
+  it("sans le Verbe, une cible comme avant", () => {
+    expect(preReglageCible(prononcer({ ciblesMax: 1 })).ciblesMultiples).toBeUndefined();
+    expect(preReglageCible(prononcer()).ciblesMultiples).toBeUndefined();
+  });
+
+  it("la seconde cible part en `extraTargetIds`, le genre en `spell_effect`", async () => {
+    const f = reponduPar({ ...reponseTouche("g1"), verdict: null, chained: null, dice: null });
+    await preReglageCible(prononcer({ ciblesMax: 2 })).lancer?.("g1", { avantage: "normal", autresCibles: ["g2"] });
+    const corps = JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body);
+    expect(corps).toMatchObject({ kind: "spell_effect", targetId: "g1", extraTargetIds: ["g2"] });
+  });
+});

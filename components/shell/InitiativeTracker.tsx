@@ -25,6 +25,7 @@ import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
 import { useSauvegardes } from "./SauvegardesProvider";
 import { demandesDuCombat } from "@/lib/ui/sauvegardes";
 import LigneParticipant from "./initiative/LigneParticipant";
+import { useProfilsLegendaires } from "./initiative/useProfilsLegendaires";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanAvecZones from "./combat/PlanAvecZones";
@@ -112,6 +113,15 @@ export default function InitiativeTracker({
   const menace = useMemo(() => menaceRestante(participants, xpParCle), [participants, xpParCle]);
   const joueusesQuiManquent = joueusesEnAttente(participants);
   const actif = enCours && combat ? (participants[combat.turn_index] ?? null) : null;
+  // V4-115 (esquisse A) : budget légendaire et Résistances de chaque ligne, relus quand les lignes du combat changent.
+  const profilsLegendaires = useProfilsLegendaires(
+    campaignId,
+    combat?.id ?? null,
+    participants
+      .map((p) => p.id)
+      .sort()
+      .join(","),
+  );
   const finProposee = enCours && tousAdversairesVaincus(participants) && !finRefusee;
   /** V4-65 (esquisse A) : les attaques d'opportunité ouvertes ce tour, sous la ligne de qui peut frapper. */
   const offres = combat ? offresDuCombat(participants, combat) : [];
@@ -612,6 +622,7 @@ export default function InitiativeTracker({
                   combatId={combat.id}
                   participants={participants}
                   porteursDAura={porteursDAura}
+                  profilLegendaire={profilsLegendaires[p.id]}
                   actif={actif?.id === p.id}
                   ouvert={ouverts.has(p.id)}
                   enCours={enCours}

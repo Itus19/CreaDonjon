@@ -38,7 +38,8 @@ export interface ActiveDurableEffect {
   remainingRounds: number | null;
   /** Fin de tour : de qui, et combien de fins de tour avant de partir. */
   untilTurnEnd: { actor: string; left: number } | null;
-  untilRest: boolean;
+  /** Jusqu'au prochain repos ; `"long"` (V4-167, Compagnon sauvage) : seulement un repos long. */
+  untilRest: boolean | "long";
   /** Jeton : l'activation accordée et les usages restants. */
   tokenGrants: string | null;
   tokenUsesLeft: number;
@@ -65,6 +66,11 @@ export interface ActiveDurableEffect {
    * pour les jets faits avec cet objet, et l'effet tombe quand l'objet quitte la main (`effetsLiesA`).
    */
   item?: string;
+  /**
+   * V4-167 (ADR 0164) : la fiche de bête que l'effet donne à son porteur (Forme sauvage). Le serveur la lit
+   * et en pose le profil sur la fiche (`modificateursDeForme`) tant que l'effet dure.
+   */
+  form?: string;
 }
 
 export interface RepeatSave {
@@ -100,6 +106,10 @@ export function instantiateDurableEffect(
     /** V4-108 : la zone et l'effet de chaque tour, déjà figés avec les nombres de la source (`figerZone`, `figerPeriodiques`). */
     zone?: ZoneFigee;
     periodic?: PeriodiqueFige[];
+    /** V4-167 : la durée déjà calculée avec les nombres de la source (`amount_formula`), dans l'unité de la durée. */
+    durationAmount?: number;
+    /** V4-167 : la forme que l'activation donne au porteur (Forme sauvage). */
+    form?: string;
   },
 ): ActiveDurableEffect {
   const d = def.duration;
@@ -108,7 +118,7 @@ export function instantiateDurableEffect(
   if (d.unit === "round" || d.unit === "minute" || d.unit === "hour" || d.unit === "day") {
     // V4-107 : le palier d'emplacement le plus haut atteint remplace la durée de base.
     const palier = d.amount_by_slot && at.slotLevel !== undefined ? [...d.amount_by_slot].filter((p) => p.from_level <= at.slotLevel!).sort((a, b) => b.from_level - a.from_level)[0] : undefined;
-    remainingRounds = Math.round((palier?.amount ?? d.amount) * ROUNDS[d.unit]);
+    remainingRounds = Math.round((palier?.amount ?? (at.durationAmount !== undefined && at.durationAmount > 0 ? at.durationAmount : d.amount)) * ROUNDS[d.unit]);
   } else if (d.unit === "until_turn_end") {
     const actor = d.whose === "bearer" ? at.bearer : at.source;
     untilTurnEnd = { actor, left: d.which === "next" && at.currentTurn === actor ? 2 : 1 };
@@ -126,7 +136,7 @@ export function instantiateDurableEffect(
     endsOn: [...def.ends_on],
     remainingRounds,
     untilTurnEnd,
-    untilRest: d.unit === "until_rest",
+    untilRest: d.unit === "until_rest" ? (d.rest === "long" ? "long" : true) : false,
     tokenGrants: def.token?.grants ?? null,
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
@@ -138,6 +148,7 @@ export function instantiateDurableEffect(
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
+    ...(at.form ? { form: at.form } : {}),
   };
 }
 
@@ -194,7 +205,7 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
       return { next: e };
     case "time":
     case "rest": {
-      if (ev.kind === "rest" && e.untilRest) return { reason: "rest" };
+      if (ev.kind === "rest" && e.untilRest && (e.untilRest !== "long" || ev.rest === "long")) return { reason: "rest" };
       const minutes = ev.kind === "time" ? ev.minutes : MINUTES_DE_REPOS[ev.rest];
       if (e.remainingRounds === null) return { next: e };
       const n = decompte(e, minutes * ROUNDS_PAR_MINUTE);
@@ -383,7 +394,7 @@ export function desEnSituationDuPorteur(
 export const zStoredEffectDuration = z.object({
   remainingRounds: z.number().nonnegative().nullable(),
   untilTurnEnd: z.object({ actor: z.string().min(1), left: z.number().int().positive() }).nullable(),
-  untilRest: z.boolean(),
+  untilRest: z.union([z.boolean(), z.literal("long")]),
 });
 
 export const zStoredEffectPayload = z.object({
@@ -412,6 +423,8 @@ export const zStoredEffectPayload = z.object({
   periodic: z.array(zPeriodiqueFige).optional(),
   /** V4-146 : absent des lignes antérieures. */
   item: z.string().regex(/^item:/).optional(),
+  /** V4-167 : absent des lignes antérieures. */
+  form: z.string().min(1).optional(),
 });
 
 export interface StoredEffectRow {
@@ -449,6 +462,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.zone ? { zone: e.zone } : {}),
       ...(e.periodic ? { periodic: e.periodic } : {}),
       ...(e.item ? { item: e.item } : {}),
+      ...(e.form ? { form: e.form } : {}),
     },
   };
 }

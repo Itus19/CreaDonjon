@@ -14,6 +14,7 @@ import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
 import { zActivationBlockData, type Activation, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { zSpellCastingBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { avecLaFormeChoisie, CHOIX_FORMES_CONNUES, formeConnue, formeSauvagePermise, natureDeForme } from "@/src/core/rules/druide";
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -36,11 +37,11 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
-import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
-import { rollBonus } from "@/src/core/rules/sheet";
+import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
@@ -53,6 +54,11 @@ import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
 const PACT_SLOTS_KEY = "pact_slots";
+/** V4-167 : `spell_slot.<niveau>`, la clé réservée qui rend un emplacement ordinaire dépensé ; `null` pour une autre clé. */
+function niveauDEmplacementRendu(cle: string): number | null {
+  const m = /^spell_slot\.([1-9])$/.exec(cle);
+  return m ? Number(m[1]) : null;
+}
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -286,7 +292,22 @@ export async function activateFeature(
 
   // V4-122 : la forme choisie (Appel de familier) : une forme listée, ou une créature que sa fiche admet
   // (« une autre bête de FP 0 ») ; la liste d'effets convoque alors celle-là. Sans choix : la forme par défaut.
-  if (params.creature !== undefined) {
+  // V4-167 (ADR 0164) : la forme de la Forme sauvage, une Bête permise à ce niveau de Druide (FP, vol), parmi les formes connues.
+  const transformeEnBete = params.creature !== undefined && choixDesEffets(effectNodes) === null && effectNodes.some((e) => e.action === "transform");
+  if (params.creature !== undefined && transformeEnBete) {
+    const fiche = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.creature);
+    const stat = zStatBlockBlockData.safeParse(fiche?.blocksByType.get("stat_block"));
+    const niveau = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "druid")?.level ?? 0;
+    const connues = (ctx.characterData.choices[CHOIX_FORMES_CONNUES] as string[] | undefined) ?? [];
+    if (!stat.success) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
+    const permise = formeSauvagePermise(natureDeForme(stat.data), niveau);
+    if (!permise.ok || !formeConnue(connues, params.creature, niveau)) return { ok: false, reason: "creature_not_allowed", detail: permise.ok ? "unknown_form" : permise.reason };
+    const cle = params.creature;
+    const choisie: Activation = variant
+      ? { ...activation, variants: (activation.variants ?? []).map((v) => (v.id === variant.id ? { ...v, effects: avecLaFormeChoisie(v.effects, cle) } : v)) }
+      : { ...activation, effects: avecLaFormeChoisie(activation.effects, cle) };
+    block = { ...block, activations: block.activations.map((a) => (a.id === activation.id ? choisie : a)) };
+  } else if (params.creature !== undefined) {
     const choix = choixDesEffets(effectNodes);
     if (!choix) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
     let nature: NatureDeCreature | null = null;
@@ -408,8 +429,13 @@ export async function activateFeature(
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
+  // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
+  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.left"/g)) {
+    const r = sheet.resources.find((x) => x.key === m[1]);
+    actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
+  }
   const actors: Record<string, TriggerActorState> = {
-    [params.entityId]: { conditions: [...state.conditions], features: sheet.features.map((f) => f.key), numbers: actorNumbers },
+    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
   const abilities = savedAbilities(effectNodes);
   for (const id of cibles) {
@@ -629,8 +655,19 @@ export async function activateFeature(
     pacteRendus = e.all ? deja : Math.min(deja, e.amount ?? 0);
     pactePatch = { pact_slots_used: deja - pacteRendus };
   }
+  // V4-167 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
+  let emplacementsRendus: { niveau: number; rendus: number }[] = [];
   for (const e of plan.plan.effects) {
-    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY) continue;
+    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? niveauDEmplacementRendu(e.key) : null;
+    if (niveauRendu === null || e.action !== "restore_resource") continue;
+    const base = slotPatch.spell_slots_used ?? state.spell_slots_used;
+    const deja = base[String(niveauRendu)] ?? 0;
+    const rendus = e.all ? deja : Math.min(deja, e.amount ?? 1);
+    slotPatch = { ...slotPatch, spell_slots_used: { ...base, [String(niveauRendu)]: deja - rendus } };
+    emplacementsRendus = [...emplacementsRendus, { niveau: niveauRendu, rendus }];
+  }
+  for (const e of plan.plan.effects) {
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null) continue;
     const deja = usesApres[e.key] ?? 0;
     // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
     const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;
@@ -753,6 +790,21 @@ export async function activateFeature(
     }
   }
   const signes: EngineChangeLine[] = [];
+  // V4-145 (Inspiration bardique : « un seul dé à la fois ») : sur le chemin signé aussi, le même effet de la même
+  // règle déjà porté est retiré avant d'être reposé. Un joueur ne vise un autre porteur qu'en combat : les effets du combat se lisent signés.
+  const porteursSignes = plan.plan.applied
+    .map((effet) => ({ effet, porteur: bearerOf(effet, participants, pcEntityIds) }))
+    .filter(({ porteur }) => !(params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId)));
+  if (porteursSignes.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    for (const { effet, porteur } of porteursSignes) {
+      for (const row of duCombat) {
+        const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
+        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
+        if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
+      }
+    }
+  }
   for (const effet of plan.plan.applied) {
     const porteur = bearerOf(effet, participants, pcEntityIds);
     const ligne = effectToRow(effet, params.ruleKey);
@@ -909,7 +961,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

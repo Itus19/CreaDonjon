@@ -44,6 +44,7 @@ import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/camp
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
+import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -178,6 +179,8 @@ interface CombatEventPayload {
   triggers?: unknown;
   /** V4-65 : « ↶ Annuler » rend aussi le compte de tour d'avant (une réaction dépensée, une offre retirée). */
   restore_turn_usage?: true;
+  /** V4-160 : une correction à la main du MJ (aucune règle jouée) ; le journal la marque. */
+  by_hand?: true;
 }
 
 /**
@@ -198,6 +201,8 @@ export async function journalCombatEvent(
     actor?: "gm" | "player";
     /** V4-65 : l'annulation rend le compte de tour de `before` (seulement pour ce qui le change exprès). */
     restoreTurnUsage?: boolean;
+    /** V4-160 : une correction à la main. */
+    byHand?: boolean;
   }
 ): Promise<void> {
   if (!combat.session_id) return;
@@ -211,6 +216,7 @@ export async function journalCombatEvent(
     note: params.note,
     ...(params.triggers ? { triggers: params.triggers } : {}),
     ...(params.restoreTurnUsage ? { restore_turn_usage: true as const } : {}),
+    ...(params.byHand ? { by_hand: true as const } : {}),
   };
   await insertSessionEvent(supabase, {
     sessionId: combat.session_id,
@@ -603,7 +609,9 @@ async function moveTurn(
   const pcEntityIds = new Set(campaignCharacters.filter((c) => c.is_pc).map((c) => c.entity_id));
   // V4-107 : un objet de sort (l'Arme spirituelle) n'a pas de tour ; sa frappe est une action Bonus du lanceur.
   const out = orderParticipants(participants).map((p) =>
-    estObjetDeSort(p) || isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max })
+    estObjetDeSort(p) ||
+    // V4-115 : le troll tombé à 0 PV garde son tour, où il régénère, ou meurt (sa marque, posée à sa chute).
+    (isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max }) && !(Array.isArray(p.conditions) && p.conditions.includes(MARQUE_REGENERE_A_ZERO)))
   );
   const next = params.direction === "next" ? advanceTurnSkipping(current, out) : retreatTurnSkipping(current, out);
   const updated = await updateCombat(supabase, params.combatId, { round: next.round, turnIndex: next.turnIndex });
@@ -665,7 +673,14 @@ async function moveTurn(
     if (sortant) {
       try {
         const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
-        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: combat.campaign_id, combatId: combat.id, ending: sortant, actorUserId: params.actorUserId });
+        const jets = await rollRepeatSavesAtTurnEnd(supabase, {
+          campaignId: combat.campaign_id,
+          combatId: combat.id,
+          ending: sortant,
+          actorUserId: params.actorUserId,
+          // V4-115 : la Résistance légendaire employée s'écrit au journal, annulable comme le reste.
+          ecrireUsages: (participantId, resourcesUsed, note) => patchCombatParticipant(supabase, { participantId, patch: { resourcesUsed }, actorUserId: params.actorUserId, note }),
+        });
         // Un état retiré : les lignes relues, pour que l'expiration qui suit ne le remette pas.
         if (jets.some((j) => j.passed)) participantsApresJets = await listCombatParticipants(supabase, combat.id);
       } catch (err) {
@@ -683,6 +698,16 @@ async function moveTurn(
         await rageEnFinDeTour(supabase, { campaignId: combat.campaign_id, ligne: sortant, stampDeSonTour: `${combat.round}:${combat.turn_index}`, callerId: params.actorUserId, callerIsGm: true, locale: "fr" });
       } catch (err) {
         console.error("Fin de Rage au tour impossible", sortant.id, err);
+      }
+    }
+    // V4-167 (ADR 0164) : une Forme sauvage tombe sous un état qui neutralise, à 0 PV, ou à la mort.
+    const druides = participants.filter((p) => p.entity_id && !p.summoned_by);
+    if (druides.length > 0) {
+      try {
+        const { formesSauvagesInterrompues } = await import("@/src/server/services/formeSauvageAuTour");
+        await formesSauvagesInterrompues(supabase, { campaignId: combat.campaign_id, entityIds: [...new Set(druides.map((p) => p.entity_id!))], callerId: params.actorUserId, callerIsGm: true, noms: new Map(druides.map((p) => [p.entity_id!, p.label])) });
+      } catch (err) {
+        console.error("Fin de Forme sauvage au tour impossible", err);
       }
     }
   }
@@ -831,7 +856,7 @@ async function porteursValides(supabase: TypedClient, ligne: CombatParticipantRo
  */
 export async function patchCombatParticipant(
   supabase: TypedClient,
-  params: { participantId: string; patch: ParticipantPatchInput; actorUserId: string; note: string }
+  params: { participantId: string; patch: ParticipantPatchInput; actorUserId: string; note: string; /** V4-160 */ byHand?: boolean }
 ): Promise<CombatParticipantRow | null> {
   const participant = await getCombatParticipantById(supabase, params.participantId);
   if (!participant) return null;
@@ -909,6 +934,7 @@ export async function patchCombatParticipant(
     after: deathBefore && params.patch.deathSaves ? { ...updated, death_saves: params.patch.deathSaves } : updated,
     note: params.note,
     actorUserId: params.actorUserId,
+    ...(params.byHand ? { byHand: true } : {}),
   });
 
   return updated;
@@ -959,6 +985,8 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
       ...(before.resources_used !== undefined ? { resourcesUsed: before.resources_used } : {}),
       // V3.1-169 : un déplacement sur le plan se défait aussi ; un journal d'avant les positions n'y touche pas.
       ...(before.pos_x !== undefined ? { position: before.pos_x !== null && before.pos_y !== null ? { x: Number(before.pos_x), y: Number(before.pos_y) } : null } : {}),
+      // V4-160 : une CA corrigée à la main se défait aussi ; un journal d'avant n'y touche pas.
+      ...(before.ac !== undefined ? { ac: before.ac } : {}),
       // V4-65 : une réaction rendue (attaque d'opportunité annulée).
       ...(last.payload.restore_turn_usage && before.turn_usage !== undefined ? { turnUsage: before.turn_usage } : {}),
     });

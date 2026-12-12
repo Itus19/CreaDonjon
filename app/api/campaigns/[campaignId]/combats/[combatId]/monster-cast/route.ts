@@ -24,6 +24,7 @@ const MESSAGES = {
     error: "Plus d'usage : la capacité n'est pas rechargée.",
   },
   sans_cible: { status: 400, error: "Coche au moins une cible." },
+  legendaire_impossible: { status: 409, error: "Action légendaire impossible : pas pendant son propre tour, plus assez de budget ce round, ou action déjà jouée depuis son dernier tour." },
 } as const;
 
 /**

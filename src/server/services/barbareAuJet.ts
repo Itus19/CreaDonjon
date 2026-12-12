@@ -25,7 +25,7 @@ import {
   type CoupBrutal,
   type RefusDeCoupBrutal,
 } from "@/src/core/rules/barbare";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { armeDuPersonnage, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { daterPourLeTour, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { serverRng } from "@/src/server/services/rng";
@@ -57,9 +57,8 @@ export const enRage = (ctx: CharacterActionContext) => ctx.activeEffects.some((e
 
 /** La caractéristique de l'attaque avec cet objet du sac (Force, ou Dextérité pour une arme à distance ou de finesse qui y gagne). */
 export function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): "str" | "dex" | null {
-  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
-  const ref = item && "ref" in item ? item.ref : null;
-  const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  const tenue = armeDuPersonnage(ctx, itemId);
+  const arme = "error" in tenue ? null : tenue.weapon;
   return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod) : null;
 }
 

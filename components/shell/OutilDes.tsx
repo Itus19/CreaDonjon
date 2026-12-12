@@ -556,7 +556,7 @@ export default function OutilDes({
       {cibles !== undefined && listeCibles && (
         <ul aria-label={t("ciblerChoisir")} className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-xl border border-edge bg-panel-sunken p-1">
           {cibles.length === 0 && <li className="px-2 py-1 text-xs text-ink-muted">{t("ciblerAucune")}</li>}
-          {multiple && cibles.length > 0 && <li className="px-2 py-1 text-xs text-ink-muted">{t("ciblerZone")}</li>}
+          {multiple && cibles.length > 0 && <li className="px-2 py-1 text-xs text-ink-muted">{actif?.ciblesMax !== undefined ? t("ciblerJusqua", { n: actif.ciblesMax }) : t("ciblerZone")}</li>}
           {multiple &&
             cibles.map((c) => (
               <li key={c.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-panel-raised">
@@ -564,6 +564,8 @@ export default function OutilDes({
                   <input
                     type="checkbox"
                     checked={cocheesZone.includes(c.id)}
+                    // V4-151 : au plus `ciblesMax` cases cochées (le Verbe de la création : deux).
+                    disabled={!cocheesZone.includes(c.id) && actif?.ciblesMax !== undefined && cocheesZone.length >= actif.ciblesMax}
                     onChange={(e) => {
                       // La première cochée entraîne celles que la zone couvre sur le plan (V4-127) ; ensuite, à la main.
                       const avant = cocheesZone;

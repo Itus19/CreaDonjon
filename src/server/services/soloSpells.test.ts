@@ -18,6 +18,16 @@ let naturelPnj = 5;
 /** Les naturels des PNJ, dans l'ordre des jets ; vide : `naturelPnj`. */
 let naturels: number[] = [];
 let combatEnCours: { id: string; status: string; round: number } | null = null;
+/** Les lignes du combat ; V4-151 : leurs PV et leur place sur le plan. */
+const LIGNES_DE_BASE = [
+  { id: "g1", entity_id: "gob-1", ac: 13, hp_current: 7, hp_max: 7, temp_hp: 0, pos_x: null as number | null, pos_y: null as number | null },
+  { id: "g2", entity_id: "gob-2", ac: 13, hp_current: 7, hp_max: 7, temp_hp: 0, pos_x: null as number | null, pos_y: null as number | null },
+];
+let lignesDuCombat = LIGNES_DE_BASE.map((l) => ({ ...l }));
+/** V4-151 : les fiches v2 des mots de pouvoir, telles que l'import les écrit. */
+const CHARGES_V2 = new Map<string, unknown>(
+  Object.entries(JSON.parse((await import("node:fs")).readFileSync("data/srd/spell-effects-2024.json", "utf-8")) as Record<string, { payload?: unknown }>).flatMap(([k, v]) => (v.payload ? [[k, v.payload] as [string, unknown]] : []))
+);
 /** V3.2-127 : l'abri que le plan donne à chaque cible ; absent, aucun plan. */
 let abri: { level: string; bonus: number | null } | null = null;
 /** V4-109 : ce que les PNJ du combat font du sort (Contresort). */
@@ -48,11 +58,14 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 vi.mock("@/src/server/repos/combats", () => ({
   listCombatsForCampaign: async () => (combatEnCours ? [combatEnCours] : []),
-  listCombatParticipants: async () => [
-    { id: "g1", entity_id: "gob-1", ac: 13 },
-    { id: "g2", entity_id: "gob-2", ac: 13 },
-  ],
+  listCombatParticipants: async () => lignesDuCombat,
+  // V4-151 : la Réaction dépensée pour se relever (Mot de pouvoir guérisseur).
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { turnUsage?: unknown }) => {
+    comptesEcrits.push({ id, ...patch });
+    return {};
+  },
 }));
+const comptesEcrits: { id: string; turnUsage?: unknown }[] = [];
 vi.mock("@/src/server/repos/activeEffects", () => ({
   insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
     effetsPoses.push(e);
@@ -70,6 +83,7 @@ vi.mock("@/src/server/services/rules", () => ({
   // V4-55 : la résolution rend la charge d'effets v2 ; le test l'écrit en v1 et la relit comme la résolution le fait.
   resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, key: string) => {
     const { effectsV1ToV2 } = await import("@/src/core/rules/spellForm");
+    if (CHARGES_V2.has(key)) return { blocksByType: new Map([["effects", CHARGES_V2.get(key)]]) };
     return premiersEffets.has(key) ? { blocksByType: new Map([["effects", effectsV1ToV2({ effects: [{ id: "e1", ...premiersEffets.get(key) }] })]]) } : null;
   },
 }));
@@ -137,8 +151,9 @@ vi.mock("@/src/server/services/characterActions", () => ({
       const cibles = typeof p.jeu.cibles === "function" ? p.jeu.cibles(p.metamagie?.ids ?? []) : p.jeu.cibles;
       // Une attaque de sort (le jeu ne lui passe sa cible que sur une touche) : 1d10 de feu à la touche, rien d'autre.
       const touche = ["fire-bolt", "chromatic-orb", "rayon-test"].includes(p.spellKey);
-      const charge =
-        p.spellKey === "rayon-test"
+      const charge = CHARGES_V2.has(p.spellKey)
+        ? (CHARGES_V2.get(p.spellKey) as import("@/src/core/schemas/rule-blocks/spellBlocks").EffectsBlockData)
+        : p.spellKey === "rayon-test"
           ? {
               targets: { kind: "creature" as const },
               effects: [{ action: "attack" as const, who: "target", reach: "ranged" as const, source: "spell" as const, bonus: { op: "ref" as const, name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage" as const, who: "target", amount: { op: "dice" as const, count: 2, faces: 8 }, damage_type: "poison" }, { action: "apply_condition" as const, who: "target", key: "poisoned" }] }],
@@ -224,6 +239,7 @@ function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel =
 }
 
 beforeEach(() => {
+  lignesDuCombat = LIGNES_DE_BASE.map((l) => ({ ...l }));
   zoneSurLePlan = null;
   appels.length = 0;
   poussees = [];
@@ -762,5 +778,101 @@ describe("V4-113 — un sort qui pousse ou qui téléporte", () => {
     const r = await lancer("dimension-door", null, 4);
     if ("error" in r) throw new Error(r.error);
     expect(teleports).toEqual([{ porteeM: 150, decrit: true, compagnonsMax: 1 }]);
+  });
+});
+
+describe("V4-151 — les mots de pouvoir en solo", () => {
+  const neuf = [{ level: 9, remaining: 1, pool: "slots" as const }];
+  const MOTS: SpellOption[] = [
+    { key: "power-word-kill", label: "Mot de pouvoir mortel", level: 9, genre: "threshold", concentration: false, slots: neuf, cost: "action", area: null, durationRounds: null },
+    { key: "power-word-stun", label: "Mot de pouvoir étourdissant", level: 8, genre: "threshold", concentration: false, slots: [{ level: 8, remaining: 1, pool: "slots" as const }], cost: "action", area: null, durationRounds: null },
+    { key: "power-word-heal", label: "Mot de pouvoir guérisseur", level: 9, genre: "heal", concentration: false, slots: neuf, cost: "action", area: null, durationRounds: null },
+  ];
+  const barde = (verbe: boolean) =>
+    ({
+      ...ctx,
+      spellcastingData: { ...ctx.spellcastingData, known: MOTS.map((m) => ({ ref: { kind: "rule", key: m.key }, origin: "spellbook" })) },
+      sheet: { ...ctx.sheet, features: verbe ? [{ key: "bard-words-of-creation" }] : [], hitPoints: { max: 150 }, spellcasting: { ability: "cha", saveDc: 19, attackBonus: 11, slots: { 8: 1, 9: 1 } } },
+    }) as unknown as CharacterActionContext;
+  const prononcer = (c: CharacterActionContext, key: string, niveau: number, cibles: IntentTargetDetail[]) =>
+    castSoloSpell(supabase, { ctx: c, spells: MOTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: key, slotLevel: niveau, advantage: "normal" }, target: cibles[0] ?? null, targets: cibles });
+
+  beforeEach(() => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2, turn_index: 0 } as typeof combatEnCours;
+    comptesEcrits.length = 0;
+  });
+
+  it("un barde de niveau 20 lance Mot de pouvoir mortel sur deux gobelins à 3 m l'un de l'autre : les deux meurent", async () => {
+    lignesDuCombat[0]!.pos_x = 0;
+    lignesDuCombat[0]!.pos_y = 0;
+    lignesDuCombat[1]!.pos_x = 3;
+    lignesDuCombat[1]!.pos_y = 0;
+    const r = await prononcer(barde(true), "power-word-kill", 9, [gobelin, gobelin2]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([
+      { action: "deal_damage", who: "participant:g1", amount: 14, lethal: true },
+      { action: "deal_damage", who: "participant:g2", amount: 14, lethal: true },
+    ]);
+    expect(r.facts).toContain("Gobelin meurt.");
+    expect(r.facts).toContain("Gobelin 2 meurt.");
+  });
+
+  it("sans le Verbe de la création, ou trop loin, une seule cible", async () => {
+    const seul = await prononcer(barde(false), "power-word-kill", 9, [gobelin, gobelin2]);
+    if ("error" in seul) throw new Error(seul.error);
+    expect(seul.effects.filter((e) => e.action === "deal_damage").map((e) => ("who" in e ? e.who : null))).toEqual(["participant:g1"]);
+    lignesDuCombat[0]!.pos_x = 0;
+    lignesDuCombat[0]!.pos_y = 0;
+    lignesDuCombat[1]!.pos_x = 6;
+    lignesDuCombat[1]!.pos_y = 0;
+    const loin = await prononcer(barde(true), "power-word-kill", 9, [gobelin, gobelin2]);
+    if ("error" in loin) throw new Error(loin.error);
+    expect(loin.effects.filter((e) => e.action === "deal_damage")).toHaveLength(1);
+    expect(loin.facts.some((f) => f.includes("plus de 3 m"))).toBe(true);
+  });
+
+  it("au-dessus de 100 PV : les dégâts psychiques", async () => {
+    lignesDuCombat[0]!.hp_current = 180;
+    lignesDuCombat[0]!.hp_max = 200;
+    const r = await prononcer(barde(false), "power-word-kill", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toEqual([{ action: "deal_damage", who: "participant:g1", amount: 7, damage_type: "psychic" }]);
+  });
+
+  it("Mot de pouvoir étourdissant : Étourdi posé avec sa sauvegarde de Constitution répétée", async () => {
+    effetsPoses.length = 0;
+    const r = await prononcer(barde(false), "power-word-stun", 8, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toContainEqual({ action: "apply_condition", who: "participant:g1", key: "stunned" });
+    expect(effetsPoses).toHaveLength(1);
+    expect(r.facts.some((f) => f.includes("Constitution DD 19"))).toBe(true);
+  });
+
+  it("Mot de pouvoir guérisseur : tous les PV rendus et les états levés", async () => {
+    lignesDuCombat[0]!.hp_current = 2;
+    const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toContainEqual({ action: "heal", who: "participant:g1", amount: 5 });
+    // Debout : À terre n'est pas levé, et sa Réaction n'est pas dépensée.
+    expect(r.effects.filter((e) => e.action === "remove_condition")).toHaveLength(5);
+    expect(comptesEcrits).toHaveLength(0);
+  });
+
+  it("Mot de pouvoir guérisseur sur une cible à terre : elle se relève en dépensant sa Réaction", async () => {
+    Object.assign(lignesDuCombat[0]!, { hp_current: 0, conditions: ["prone", "unconscious"], turn_usage: { reaction_at: null, once: {} }, label: "Gobelin" });
+    const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toContainEqual({ action: "remove_condition", who: "participant:g1", key: "prone" });
+    expect(r.facts.join(" ")).toContain("se relève en dépensant sa Réaction");
+    expect(comptesEcrits[0]).toMatchObject({ id: "g1", turnUsage: { reaction_at: "2:0" } });
+  });
+
+  it("Mot de pouvoir guérisseur sur une cible à terre qui a déjà réagi ce round : elle reste à terre", async () => {
+    Object.assign(lignesDuCombat[0]!, { hp_current: 0, conditions: ["prone"], turn_usage: { reaction_at: "2:0", once: {} }, label: "Gobelin" });
+    const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects.some((e) => e.action === "remove_condition" && e.key === "prone")).toBe(false);
+    expect(r.facts.join(" ")).toContain("reste à terre");
+    expect(comptesEcrits).toHaveLength(0);
   });
 });

@@ -594,6 +594,21 @@
       }
     ]
   },
+  "bard-words-of-creation": {
+    "_regle": "V4-145 — Verbe de la création (Barde 20) : mot de pouvoir guérisseur et mot de pouvoir mortel toujours préparés. La seconde cible à 3 m de la première : voir le ticket.",
+    "spells": [
+      {
+        "key": "power-word-heal",
+        "at_level": 20,
+        "always_prepared": true
+      },
+      {
+        "key": "power-word-kill",
+        "at_level": 20,
+        "always_prepared": true
+      }
+    ]
+  },
   "paladin-paladins-smite": {
     "_regle": "Châtiment du paladin (Paladin 2, V4-146) : Châtiment divin toujours préparé ; le lancer sans emplacement est l'activation de la fiche (playable-2024.json).",
     "spells": [
@@ -615,6 +630,15 @@
           "uses": 1,
           "refresh": "long_rest"
         }
+      }
+    ]
+  },
+  "druid-druidic": {
+    "_regle": "Druidique (Druide 1, V4-167) : Communication avec les animaux toujours préparé ; la langue secrète reste au récit.",
+    "spells": [
+      {
+        "key": "speak-with-animals",
+        "always_prepared": true
       }
     ]
   }

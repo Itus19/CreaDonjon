@@ -28,8 +28,11 @@ import { listCombatParticipants, updateCombatParticipant, type CombatParticipant
 import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
 import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
+import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -74,11 +77,14 @@ async function jouerLesCoups(
   const effets: ResolvedEffect[] = [];
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const datees = new Map<string, Set<string>>();
+  /** V4-115 (F3) : les Résistances légendaires employées dans ce lot, par ligne. */
+  const employees = new Map<string, number>();
   for (const { ligne, du } of p.coups) {
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
     const who = `participant:${ligne.id}`;
     let total: number | null = null;
     let detail = "";
+    let restantes = 0;
     if (du.coup.save) {
       const ability = du.coup.save.ability;
       const lu = await targetSaveBonus(supabase, { target: ligne, isPc: estPj, ability, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", source: { sort: true, etats: du.coup.conditions ?? [] } });
@@ -89,16 +95,24 @@ async function jouerLesCoups(
       let ajout = 0;
       for (const d of lu.dice) for (let i = 0; i < d.count; i++) ajout += serverRng.nextInt(d.faces) + 1;
       total = issue === "fail" ? 0 : de + lu.bonus + lu.situation.bonus + ajout;
+      restantes = (lu.legendaire ?? 0) - (employees.get(ligne.id) ?? 0);
       detail = issue === "fail" ? ` : JS de ${ABILITY_LABELS[ability]} raté d'office` : ` : JS de ${ABILITY_LABELS[ability]} ${total} contre DD ${du.coup.save.dc}`;
     }
-    const issue = resoudreCoup(du.coup, total, serverRng);
+    let issue = resoudreCoup(du.coup, total, serverRng);
+    // V4-115 (F3) : ratée, un monstre emploie une Résistance légendaire qui lui reste : le coup se joue comme une réussite.
+    let legendaire = false;
+    if (du.coup.save && !issue.reussie && restantes > 0) {
+      issue = resoudreCoup(du.coup, du.coup.save.dc, serverRng);
+      legendaire = true;
+      employees.set(ligne.id, (employees.get(ligne.id) ?? 0) + 1);
+    }
     if (issue.degats) {
       effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
-    phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
+    phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
 
@@ -117,6 +131,22 @@ async function jouerLesCoups(
       defenses,
       ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
     });
+  }
+
+  // V4-115 (F3) : les Résistances employées, décomptées sur la ligne du monstre (journal du MJ, ou écriture signée).
+  if (employees.size > 0) {
+    const resolus: ResolvedEffect[] = [...employees].flatMap(([id, n]) =>
+      Array.from({ length: n }, () => ({ action: "saving_throw" as const, who: `participant:${id}`, ability: "con", dc: 0, roll: 0, total: 0, passed: true, legendary_resistance: true as const })),
+    );
+    phrases.push(
+      ...(await decompterResistancesLegendaires(supabase, {
+        resolus,
+        ecrire: p.callerIsGm ? ecrireUsages(supabase, p.callerId) : ecrireUsagesSignes(supabase, p.campaignId),
+        peutEcrire: true,
+        note: "Zone",
+        lignes: p.lignes,
+      })),
+    );
   }
 
   // « Une fois par tour » : la zone datée sur la ligne frappée, du tour en cours.
@@ -249,6 +279,12 @@ export async function zonesALaBascule(
       const effets: ResolvedEffect[] = [];
       const dites: string[] = [];
       for (const per of periodiques) {
+        // V4-115 (F5) : un effet de chaque tour qui ne joue pas après certains dégâts subis depuis son dernier tour.
+        const empeche = m.moment === "turn_start" ? periodiqueEmpeche(per.effet, typesSubis(Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [])) : null;
+        if (empeche) {
+          dites.push(`${ligne.label} (${per.label}) : sans effet ce tour, il a subi des dégâts (${empeche})`);
+          continue;
+        }
         const n = lancerPeriodique(per.effet, serverRng);
         if (per.effet.kind === "heal") effets.push({ action: "heal", who, amount: n });
         else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });

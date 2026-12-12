@@ -111,6 +111,8 @@ export interface CorrectifParticipant {
   label?: string;
   /** V4-146 (esquisse A) : « Dans l'aura de… », les lignes porteuses d'aura, remplacées en entier. */
   inAuraOf?: string[];
+  /** V4-115 (F3) : les usages de la ligne après une action légendaire jouée à l'outil de dés (budget, verrou). */
+  resourcesUsed?: Record<string, number>;
 }
 
 export function modifierParticipant(
