@@ -985,6 +985,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "apply_condition":
       return { ...base, who: e.who, type: "apply_condition", cle: e.key };
     case "remove_condition":
+      // V4-151 : « en dépensant sa Réaction » n'a pas de champ dans le formulaire ; conservé tel quel.
+      if (e.reaction) return { ...base, who: e.who, type: "opaque", effet: e };
       return { ...base, who: e.who, type: "remove_condition", cle: e.key };
     case "apply_modifier": {
       // Un `apply_modifier` déjà enregistré se relit comme un effet qui dure d'une minute : cible, effet, valeur et libellé sont gardés.

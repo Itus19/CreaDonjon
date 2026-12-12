@@ -842,6 +842,7 @@
         "pvTemporaires": "{montant} temporary HP",
         "appliquerEtat": "Applies the {etat} condition",
         "retirerEtat": "Removes the {etat} condition",
+        "retirerEtatParReaction": "Removes the {etat} condition if the target spends its Reaction",
         "priseFin": "ends if {quand}",
         "jsRepete": "new {carac} save at the end of each turn",
         "accorde": "grants: {utilisation}",

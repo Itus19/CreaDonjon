@@ -843,6 +843,7 @@
         "pvTemporaires": "{montant} PV temporaires",
         "appliquerEtat": "Applique l'état {etat}",
         "retirerEtat": "Retire l'état {etat}",
+        "retirerEtatParReaction": "Retire l'état {etat} si la cible dépense sa Réaction",
         "priseFin": "prend fin si {quand}",
         "jsRepete": "nouveau JS de {carac} à chaque fin de tour",
         "accorde": "accorde : {utilisation}",

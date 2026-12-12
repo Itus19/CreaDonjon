@@ -28,9 +28,13 @@ Sur la branche de V4-145 (PR 331), à la demande de l'auteur (« Compléter d'ab
 - **Table, esquisse A** : bouton « Prononcer ▸ » dans la rangée d'initiative (et « Lancer » sur la fiche), qui ouvre l'outil de dés ; sous le Verbe, « Cibler » coche deux cibles au plus (`ciblesMax`). Route : jet ciblé `spell_effect` (MJ et joueuse), le serveur revérifie le nombre et les 3 m ; Mot de pouvoir guérisseur garde « Soin ▸ » et passe par le même chemin. Étourdi tenu par `poserTenues`. Catalogue : section `des` de `Ecrans.dc.html`.
 - Pas de migration. Après fusion : réimport des sorts (`--only=Spells`, pour les trois charges) en plus de Features, Subclasses, Classes.
 
+## Complété ensuite (même PR, « Compléter d'abord »)
+
+- **Les PNJ et les monstres prononcent Mortel et Étourdissant** (la liche, le glabrezu) : `sortsJouables` les admet ; le PNJ ignore les PV de sa cible et vaut Mortel à ses 12d12 (78), Étourdissant passe d'abord tant que la cible n'est pas étourdie. `resoudreSortDePnj` lit les PV de chaque cible (`CibleDeSort.pv`) et rend `motDePouvoir` (dégâts résolus, effets posés). En solo, la mort passe par les dégâts massifs ; Étourdi tenu avec sa sauvegarde de Constitution ; Vitesse 0 posée jusqu'au prochain tour du lanceur. Même chose à la table, par l'action du monstre.
+- **Se relever par sa Réaction** : `remove_condition` gagne `reaction` (vocabulaire) ; `trancherLesRelevers` (serveur) relève la cible à terre dont la Réaction est libre et la date, la laisse à terre sinon, ne fait rien si elle est debout. Solo et table.
+
 ## Limites
 
-- Les mots de pouvoir ne sont pas encore lancés par les PNJ et les monstres (`npcSpellCasting` ne sait jouer que l'attaque, la sauvegarde et les dégâts).
-- À terre : la cible se relève d'office, sans dépenser sa Réaction.
+- Aucune créature du SRD ne lance Mot de pouvoir guérisseur : un PNJ ne le choisit pas (seuls ses soins en action bonus sont joués).
 - Le chemin de la table n'a pas encore de test contre la vraie base : les trois fiches n'y seront qu'après le réimport ; noyau, solo et outil de dés sont testés.
 

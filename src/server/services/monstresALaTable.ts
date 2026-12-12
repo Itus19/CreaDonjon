@@ -476,7 +476,7 @@ async function jouer(
   }
 
   const jouable =
-    mecanique && ((mecanique.genre === "save" && mecanique.sauvegarde !== null && incantation.dd !== null) || (mecanique.genre === "attack" && incantation.bonusAttaque !== null) || mecanique.genre === "damage");
+    mecanique && ((mecanique.genre === "save" && mecanique.sauvegarde !== null && incantation.dd !== null) || (mecanique.genre === "attack" && incantation.bonusAttaque !== null) || mecanique.genre === "damage" || mecanique.genre === "threshold");
   if (!mecanique || !jouable) {
     // Un sort que le moteur ne sait pas jouer (un charme, une téléportation) : l'usage part, le MJ en dit l'effet.
     faits.push(`${acteur.label} lance ${nomDuSort} sur ${cibles.map((c) => c.label).join(", ")}. Le moteur ne sait pas jouer ce sort : à toi d'en dire l'effet.`);
@@ -508,6 +508,8 @@ async function jouer(
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
       ...(mecanique.genre === "save" && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
+      // V4-151 : ses PV, que lit un mot de pouvoir.
+      ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });
   }
   const lance = resoudreSortDePnj({
@@ -522,12 +524,16 @@ async function jouer(
   });
   faits.push(...lance.faits);
   faits.push(...desAjoutes);
-  const effets: ResolvedEffect[] = [...lance.degats].map(([id, montant]) => ({
-    action: "deal_damage" as const,
-    who: `participant:${id}`,
-    amount: montant,
-    ...(mecanique.typeDegats ? { damage_type: mecanique.typeDegats.toLowerCase() } : {}),
-  }));
+  // V4-151 : un mot de pouvoir garde ses dégâts tels que résolus (la mort sur le coup sans type, 12d12 psychiques).
+  const typeDesDegats = lance.motDePouvoir ? lance.motDePouvoir.degats.find((d) => d.damage_type)?.damage_type : mecanique.typeDegats;
+  const effets: ResolvedEffect[] = lance.motDePouvoir
+    ? lance.motDePouvoir.degats.map((d) => ({ ...d, who: `participant:${d.who}` }))
+    : [...lance.degats].map(([id, montant]) => ({
+        action: "deal_damage" as const,
+        who: `participant:${id}`,
+        amount: montant,
+        ...(mecanique.typeDegats ? { damage_type: mecanique.typeDegats.toLowerCase() } : {}),
+      }));
   // L'état qu'impose le sort (Immobilisation de personne, Toile d'araignée), sur les cibles qui ont raté.
   const resume = spellSummary(mecanique.effets);
   const etatsDuSort = mecanique.impose ? resume.conditions : [];
@@ -536,7 +542,7 @@ async function jouer(
     const noms = lance.ratees.flatMap((id) => cibles.filter((c) => c.id === id).map((c) => c.label));
     faits.push(`${noms.join(", ")} : ${etatsDuSort.map(etatFr).join(", ")} (${nomDuSort}).`);
   }
-  faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), mecanique.typeDegats))));
+  faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), typeDesDegats))));
   // V4-154 : la demande de chaque PJ joué par une personne, dégâts figés ; l'effet qui dure de l'état l'accompagne.
   const caracDuSort = mecanique.sauvegarde?.caracteristique;
   if (caracDuSort && incantation.dd !== null) {
@@ -575,7 +581,10 @@ async function jouer(
   // et la concentration rompue du lanceur l'emporte (`patchCombatParticipant`). Posé après sa concentration, qui
   // remplace la précédente sans l'emporter.
   if (etatsDuSort.length > 0 && lance.ratees.length > 0 && (mecanique.concentration || resume.repeatSave)) {
-    const repete = resume.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+    // V4-151 : la sauvegarde répétée d'un mot de pouvoir (Étourdissant) vient de l'effet qu'il a posé.
+    const repete =
+      lance.motDePouvoir?.tenus.find((t) => t.repeatSave)?.repeatSave ??
+      (resume.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
     const signes: EngineChangeLine[] = [];
     for (const id of lance.ratees) {
       const effet = effetDEtatsDuSort({ sortKey: sort.key, nom: nomDuSort, porteur: `participant:${id}`, lanceurId: acteur.id, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, round: p.combat.round });
@@ -588,6 +597,18 @@ async function jouer(
     }
     if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
   }
+  // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état), jusqu'au début du prochain tour du lanceur.
+  const vitesses = lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? [];
+  const signesVitesse: EngineChangeLine[] = [];
+  for (const a of vitesses) {
+    const row = effectToRow({ ...a, bearer: `participant:${a.bearer}`, source: `participant:${acteur.id}`, label: nomDuSort }, sort.key);
+    if (p.callerIsGm) {
+      await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { participantId: a.bearer }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    } else {
+      signesVitesse.push({ kind: "effect_add", id: a.bearer, bearer: "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } });
+    }
+  }
+  if (signesVitesse.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signesVitesse });
   return { ok: true, faits, enAttente: false };
 }
 

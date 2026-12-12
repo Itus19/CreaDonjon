@@ -29,3 +29,16 @@ export function aLeVerbeParSesClasses(classes: readonly { class: { kind: string;
 export function secondeCibleAPortee(distanceM: number | null): boolean {
   return distanceM === null || distanceM <= PORTEE_DE_LA_SECONDE_CIBLE_M;
 }
+
+/**
+ * V4-151 — Mot de pouvoir guérisseur : « si la cible est À terre, elle peut
+ * utiliser sa Réaction pour se relever ». L'effet `remove_condition` marqué
+ * `reaction` se tranche ici : sans l'état, rien (la Réaction reste) ; avec,
+ * elle se relève si sa Réaction est libre (et la dépense), sinon elle reste.
+ */
+export type IssueDuRelever = "rien" | "releve" | "reste";
+
+export function releverParSaReaction(p: { aLEtat: boolean; reactionLibre: boolean }): IssueDuRelever {
+  if (!p.aLEtat) return "rien";
+  return p.reactionLibre ? "releve" : "reste";
+}

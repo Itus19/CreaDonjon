@@ -176,7 +176,8 @@ export type EffectNode =
   | { action: "attack"; who: string; reach: AttackReach; source: AttackSource; bonus: FormulaNode; on_hit?: EffectNode[]; on_miss?: EffectNode[] }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
-  | { action: "remove_condition"; who: string; key: string }
+  /** V4-151 : `reaction` — la cible n'en sort qu'en dépensant sa Réaction (Mot de pouvoir guérisseur et À terre), si elle l'a encore. */
+  | { action: "remove_condition"; who: string; key: string; reaction?: true }
   | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | { action: "heal"; who: string; amount: FormulaNode; full?: boolean }
@@ -295,7 +296,8 @@ export type ResolvedEffect =
     }
   | { action: "apply_modifier"; who: string; modifier: Modifier }
   | { action: "apply_condition"; who: string; key: string }
-  | { action: "remove_condition"; who: string; key: string }
+  /** V4-151 : `reaction` — la cible n'en sort qu'en dépensant sa Réaction (Mot de pouvoir guérisseur et À terre), si elle l'a encore. */
+  | { action: "remove_condition"; who: string; key: string; reaction?: true }
   | {
       action: "deal_damage";
       who: string;
@@ -418,7 +420,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     }),
     z.object({ action: z.literal("apply_modifier"), who: z.string().min(1), modifier: zModifier }),
     z.object({ action: z.literal("apply_condition"), who: z.string().min(1), key: z.string().min(1) }),
-    z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1) }),
+    z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1), reaction: z.literal(true).optional() }),
     z.object({
       action: z.literal("deal_damage"),
       who: z.string().min(1),

@@ -7,7 +7,8 @@ import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
 import { runEffectList } from "@/src/core/rules/effectList";
-import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
+import type { EffectNode, ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
+import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
@@ -60,6 +61,16 @@ export function formuleAuNiveau(m: MecaniqueSort, niveau: number): string | null
   const base = spellSummary(m.effets).formula;
   if (!base || !m.typeDegats) return null;
   return m.scaling ? resolveScaledFormulaText(m.scaling, niveau, m.effets, base) : formatFormulaNode(base);
+}
+
+/**
+ * V4-151 — la formule de dégâts d'un mot de pouvoir au-dessus de son seuil (Mortel : 12d12) ; `null` sans dégâts
+ * (Étourdissant). Le PNJ ne connaît pas les PV de sa cible : c'est ce qu'il est sûr d'obtenir.
+ */
+export function formuleAuDessusDuSeuil(m: MecaniqueSort): string | null {
+  const seuil = m.effets?.effects.find((e): e is Extract<EffectNode, { action: "hp_threshold" }> => e.action === "hp_threshold");
+  const degats = seuil?.on_over?.find((e): e is Extract<EffectNode, { action: "deal_damage" }> => e.action === "deal_damage");
+  return degats ? formatFormulaNode(degats.amount) : null;
 }
 
 /**
@@ -146,8 +157,9 @@ export function sortsJouables(
     const m = mecaniques.get(s.key);
     if (!m) return [];
     // V3.2-221 : un sort de dégâts sans jet (Projectile magique) se joue aussi : il touche d'office.
-    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null) || m.genre === "damage";
-    const formule = jouable ? formuleAuNiveau(m, s.niveauLance ?? m.niveau) : null;
+    // V4-151 : un mot de pouvoir aussi (ni jet ni sauvegarde) ; le PNJ ignore les PV de sa cible, il vaut ce qu'il fait au-dessus du seuil.
+    const jouable = (m.genre === "save" && m.sauvegarde !== null && incantation.dd !== null) || (m.genre === "attack" && incantation.bonusAttaque !== null) || m.genre === "damage" || m.genre === "threshold";
+    const formule = !jouable ? null : m.genre === "threshold" ? formuleAuDessusDuSeuil(m) : formuleAuNiveau(m, s.niveauLance ?? m.niveau);
     const { ennemis: touches, allies } = m.zone ? touchesPour(m, s.niveauLance ?? m.niveau) : { ennemis: 1, allies: 0 };
     return [
       {
@@ -187,6 +199,11 @@ export interface SortLance {
    * (ADR 0044) ; ni dans `degats`, ni dans `ratees` : sa réponse les tranche.
    */
   figes?: Record<string, number>;
+  /**
+   * V4-151 — un mot de pouvoir : les dégâts résolus de chaque cible (`lethal` : morte sur le coup, sans type), et
+   * les effets qui durent qu'il pose (Étourdi avec sa sauvegarde répétée, Vitesse 0), porteur = l'identifiant de la cible.
+   */
+  motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[] };
 }
 
 export interface CibleDeSort {
@@ -203,6 +220,8 @@ export interface CibleDeSort {
    * et celles des autres PJ s'offrent (Contre-charme). L'exécuteur la joue ratée, sans dé, pour figer ses dégâts.
    */
   demandee?: true;
+  /** V4-151 : ses points de vie, lus par un mot de pouvoir (Mortel : 100 ou moins ; Étourdissant : 150 ou moins). */
+  pv?: { current: number; max: number; temp: number };
 }
 
 /**
@@ -243,7 +262,12 @@ export function resoudreSortDePnj(p: {
     actors[c.id] = {
       conditions: c.derobade?.conditions ?? [],
       features: [],
-      numbers: { ...(c.ac !== null ? { ac: c.ac } : {}), ...(sauvegarde ? { [`save.${sauvegarde.caracteristique}`]: c.bonusSauvegarde(sauvegarde.caracteristique) } : {}) },
+      numbers: {
+        ...(c.ac !== null ? { ac: c.ac } : {}),
+        ...(sauvegarde ? { [`save.${sauvegarde.caracteristique}`]: c.bonusSauvegarde(sauvegarde.caracteristique) } : {}),
+        // V4-151 : les PV, que lit un mot de pouvoir.
+        ...(c.pv ? { "hp.current": c.pv.current, "hp.max": c.pv.max, "hp.temp": c.pv.temp } : {}),
+      },
       ...(sauvegarde && issue ? { saveOutcomes: { [sauvegarde.caracteristique]: issue } } : {}),
       ...(c.derobade && !c.demandee ? { evasion: true } : {}),
     };
@@ -267,6 +291,29 @@ export function resoudreSortDePnj(p: {
   const resolus = joue?.ok ? joue.effects : [];
   for (const e of resolus) if (e.action === "deal_damage" && e.amount > 0) degats.set(e.who, (degats.get(e.who) ?? 0) + Math.max(0, e.amount));
 
+  // V4-151 : un mot de pouvoir — la branche de chaque cible selon ses PV (mort, 12d12, Étourdi, Vitesse 0).
+  if (m.genre === "threshold") {
+    const dits = visees.map((c) => {
+      const seuil = resolus.find((e): e is Extract<ResolvedEffect, { action: "hp_threshold" }> => e.action === "hp_threshold" && e.who === c.id);
+      const coup = resolus.find((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id);
+      const pose = (joue?.ok ? joue.applied : []).filter((a) => a.bearer === c.id);
+      if (!seuil || seuil.under === null) return `${c.label} : points de vie inconnus, le mot n'est pas tranché`;
+      if (coup?.lethal) return `${c.label} meurt`;
+      if (coup) return `${c.label} subit ${coup.amount}${coup.damage_type ? ` dégâts ${DAMAGE_TYPE_LABELS_FR[coup.damage_type] ?? coup.damage_type}` : " dégâts"}`;
+      if (pose.some((a) => a.conditions.includes("stunned"))) return `${c.label} est étourdi·e (sauvegarde de Constitution DD ${pose.find((a) => a.repeatSave)?.repeatSave?.dc ?? "?"} à la fin de chacun de ses tours)`;
+      if (pose.some((a) => a.modifiers.length > 0)) return `${c.label} : Vitesse 0 jusqu'au début du prochain tour de ${p.lanceur}`;
+      return `${c.label} : sans effet`;
+    });
+    const tenus = (joue?.ok ? joue.applied : []).map((a) => ({ ...a, label: p.nomVu ?? a.label }));
+    return {
+      faits: [`${p.lanceur} prononce ${quoi} sur ${visees.map((c) => c.label).join(", ")} : ${dits.join(" ; ")}.`],
+      degats,
+      niveau,
+      // Les états posés (Étourdi) suivent le chemin des sorts qui imposent : `ratees` les nomme.
+      ratees: tenus.filter((a) => a.conditions.length > 0).map((a) => a.bearer),
+      motDePouvoir: { degats: resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage"), tenus },
+    };
+  }
   if (m.genre === "attack") {
     const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack");
     const total = degats.get(premiere.id) ?? 0;

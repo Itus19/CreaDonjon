@@ -77,7 +77,7 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
     case "apply_condition":
       return { titre: t("lecture.appliquerEtat", { etat: etatTexte(e.key) }) };
     case "remove_condition":
-      return { titre: t("lecture.retirerEtat", { etat: etatTexte(e.key) }) };
+      return { titre: e.reaction ? t("lecture.retirerEtatParReaction", { etat: etatTexte(e.key) }) : t("lecture.retirerEtat", { etat: etatTexte(e.key) }) };
     case "apply_effect": {
       const d = durables.get(e.effect);
       if (!d) return { titre: t("lecture.appliquerEtat", { etat: e.effect }) };

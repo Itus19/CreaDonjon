@@ -1,4 +1,5 @@
 import "server-only";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -845,8 +846,18 @@ export async function castSoloSpell(
         else if (e.action === "heal") facts.push(`${c.label} regagne ${e.amount} points de vie (tous).`);
         if (e.action === "deal_damage" || e.action === "heal") effects.push(e);
       }
-      for (const e of resolus) if (e.action === "remove_condition" && e.who === c.id) effects.push(e);
     }
+    // V4-151 : les états levés ; À terre ne l'est qu'en dépensant la Réaction de la cible, si elle l'a encore.
+    const releves = await trancherLesRelevers(supabase, {
+      campaignId: params.campaignId ?? "",
+      combat: running && running.id === combatId ? running : null,
+      lignes,
+      effets: resolus.filter((e) => e.action === "remove_condition" && visees.some((c) => c.id === e.who)),
+      ligneDe,
+      callerIsGm: true,
+    });
+    effects.push(...releves.effets);
+    facts.push(...releves.faits);
     // Les effets qui durent (Étourdi et sa sauvegarde de Constitution, Vitesse 0 jusqu'au prochain tour du lanceur) :
     // leurs états sur la ligne, et l'effet posé pour que la sauvegarde répétée ou la durée les lève.
     for (const a of cast.jeu?.applied ?? []) {

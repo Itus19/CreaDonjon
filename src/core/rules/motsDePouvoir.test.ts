@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
-import { aLeVerbeParSesClasses, ciblesDuMot, secondeCibleAPortee, VERBE_DE_LA_CREATION } from "./motsDePouvoir";
+import { aLeVerbeParSesClasses, ciblesDuMot, releverParSaReaction, secondeCibleAPortee, VERBE_DE_LA_CREATION } from "./motsDePouvoir";
 import { spellNeedsTarget, spellSummary } from "./spellCast";
 import type { Rng } from "../dice/rng";
 import { runEffectList } from "./effectList";
@@ -214,5 +214,17 @@ describe("V4-151 — les fiches des trois mots et le Verbe de la création", () 
   it("sans le Verbe, ou pour un autre mot, une seule cible", () => {
     expect(ciblesDuMot({ features: [], spellKey: "power-word-kill" })).toBe(1);
     expect(ciblesDuMot({ features: [VERBE_DE_LA_CREATION], spellKey: "power-word-stun" })).toBe(1);
+  });
+});
+
+describe("V4-151 — se relever par sa Réaction (Mot de pouvoir guérisseur)", () => {
+  it("à terre, Réaction libre : se relève", () => {
+    expect(releverParSaReaction({ aLEtat: true, reactionLibre: true })).toBe("releve");
+  });
+  it("à terre, Réaction dépensée : reste à terre", () => {
+    expect(releverParSaReaction({ aLEtat: true, reactionLibre: false })).toBe("reste");
+  });
+  it("debout : rien, la Réaction n'est pas dépensée", () => {
+    expect(releverParSaReaction({ aLEtat: false, reactionLibre: true })).toBe("rien");
   });
 });

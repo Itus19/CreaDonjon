@@ -54,7 +54,13 @@ vi.mock("@/src/server/repos/blocks", () => ({
 vi.mock("@/src/server/repos/combats", () => ({
   listCombatsForCampaign: async () => (combatEnCours ? [combatEnCours] : []),
   listCombatParticipants: async () => lignesDuCombat,
+  // V4-151 : la Réaction dépensée pour se relever (Mot de pouvoir guérisseur).
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { turnUsage?: unknown }) => {
+    comptesEcrits.push({ id, ...patch });
+    return {};
+  },
 }));
+const comptesEcrits: { id: string; turnUsage?: unknown }[] = [];
 vi.mock("@/src/server/repos/activeEffects", () => ({
   insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
     effetsPoses.push(e);
@@ -787,7 +793,8 @@ describe("V4-151 — les mots de pouvoir en solo", () => {
     castSoloSpell(supabase, { ctx: c, spells: MOTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: key, slotLevel: niveau, advantage: "normal" }, target: cibles[0] ?? null, targets: cibles });
 
   beforeEach(() => {
-    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    combatEnCours = { id: "combat-1", status: "running", round: 2, turn_index: 0 } as typeof combatEnCours;
+    comptesEcrits.length = 0;
   });
 
   it("un barde de niveau 20 lance Mot de pouvoir mortel sur deux gobelins à 3 m l'un de l'autre : les deux meurent", async () => {
@@ -841,6 +848,26 @@ describe("V4-151 — les mots de pouvoir en solo", () => {
     const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
     if ("error" in r) throw new Error(r.error);
     expect(r.effects).toContainEqual({ action: "heal", who: "participant:g1", amount: 5 });
-    expect(r.effects.filter((e) => e.action === "remove_condition")).toHaveLength(6);
+    // Debout : À terre n'est pas levé, et sa Réaction n'est pas dépensée.
+    expect(r.effects.filter((e) => e.action === "remove_condition")).toHaveLength(5);
+    expect(comptesEcrits).toHaveLength(0);
+  });
+
+  it("Mot de pouvoir guérisseur sur une cible à terre : elle se relève en dépensant sa Réaction", async () => {
+    Object.assign(lignesDuCombat[0]!, { hp_current: 0, conditions: ["prone", "unconscious"], turn_usage: { reaction_at: null, once: {} }, label: "Gobelin" });
+    const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects).toContainEqual({ action: "remove_condition", who: "participant:g1", key: "prone" });
+    expect(r.facts.join(" ")).toContain("se relève en dépensant sa Réaction");
+    expect(comptesEcrits[0]).toMatchObject({ id: "g1", turnUsage: { reaction_at: "2:0" } });
+  });
+
+  it("Mot de pouvoir guérisseur sur une cible à terre qui a déjà réagi ce round : elle reste à terre", async () => {
+    Object.assign(lignesDuCombat[0]!, { hp_current: 0, conditions: ["prone"], turn_usage: { reaction_at: "2:0", once: {} }, label: "Gobelin" });
+    const r = await prononcer(barde(false), "power-word-heal", 9, [gobelin]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.effects.some((e) => e.action === "remove_condition" && e.key === "prone")).toBe(false);
+    expect(r.facts.join(" ")).toContain("reste à terre");
+    expect(comptesEcrits).toHaveLength(0);
   });
 });

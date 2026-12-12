@@ -126,6 +126,12 @@ const PRET_DECLENCHE_FR: Record<Declencheur, string> = {
 /** V3.2-221 — le sort que Bouclier pare (« ou que le sort Projectile magique vous cible »). */
 const PROJECTILE_MAGIQUE = "magic-missile";
 
+
+/** V4-151 — la sauvegarde répétée de l'état qu'un mot de pouvoir de PNJ a posé (Étourdissant : Constitution, DD de sa fiche). */
+function repeteDuMot(lance: { motDePouvoir?: { tenus: readonly { repeatSave?: { ability: Ability; dc: number } }[] } }): { ability: Ability; dc: number } | null {
+  return lance.motDePouvoir?.tenus.find((t) => t.repeatSave)?.repeatSave ?? null;
+}
+
 export async function jouerTourDesPnj(
   supabase: TypedClient,
   params: {
@@ -1762,6 +1768,8 @@ export async function jouerTourDesPnj(
             },
             // V4-125 : Esquive totale du personnage.
             ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
+            // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
+            ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
           });
         }
         const fiche = statblocks.get(pnj.entity_id)!;
@@ -1807,7 +1815,7 @@ export async function jouerTourDesPnj(
                   const r = spellSummary(mecanique.effets);
                   const etats = mecanique.impose ? r.conditions : [];
                   if (etats.length === 0 || lance.ratees.length === 0) return {};
-                  const repete = r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+                  const repete = repeteDuMot(lance) ?? (r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
                   return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
                 })(),
               },
@@ -1861,7 +1869,8 @@ export async function jouerTourDesPnj(
         // Le personnage qui a raté peut d'abord réagir à sa sauvegarde (Contre-charme, Indomptable) ; le tour attend.
         const resumeDuSort = spellSummary(mecanique.effets);
         const etatsDuSort = mecanique.impose ? resumeDuSort.conditions : [];
-        const repete = resumeDuSort.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null;
+        // V4-151 : la sauvegarde répétée d'un mot de pouvoir (Étourdissant) vient de l'effet qu'il a posé.
+        const repete = repeteDuMot(lance) ?? (resumeDuSort.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
         const tenuDuSort = { sortKey: sort.key, nom: mecanique.nom, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, lanceurId: pnj.id };
         let pauseSurLeSort = false;
         for (const id of etatsDuSort.length > 0 ? lance.ratees : []) {
@@ -1913,6 +1922,22 @@ export async function jouerTourDesPnj(
           }
           await toucher(ligne, 0, etatsDuSort);
           if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
+        }
+        // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état) jusqu'au début du prochain tour du lanceur, sur la ligne qui le subit.
+        for (const a of lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? []) {
+          const ligne = lignes.find((l) => l.id === a.bearer);
+          if (!ligne || (pv.get(ligne.id) ?? 0) <= 0) continue;
+          const parEntite = ligne.id === pj.id && pj.entity_id !== null;
+          const row = effectToRow({ ...a, bearer: parEntite ? pj.entity_id! : `participant:${ligne.id}`, source: `participant:${pnj.id}`, label: mecanique.nom }, sort.key);
+          await insertFeatureEffect(supabase, {
+            campaignId: params.campaignId,
+            bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: ligne.id },
+            label: row.label,
+            sourceKey: row.source_key,
+            modifiers: row.modifiers as unknown as Json,
+            duration: row.duration as unknown as Json,
+            payload: row.payload as unknown as Json,
+          });
         }
         if (prises.epargnes.length > 0) {
           const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);

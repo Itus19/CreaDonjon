@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
@@ -1908,6 +1909,7 @@ export async function resolveTargetedRoll(
       const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       fait(`${actorName} prononce ${spellName} sur ${visees.map((l) => l.label).join(", ")}.`);
       const resolus = cast.jeu?.effects ?? [];
+      const leves: ResolvedEffect[] = [];
       for (const l of visees) {
         const cle = `participant:${l.id}`;
         const seuil = resolus.find((e) => e.action === "hp_threshold" && e.who === cle);
@@ -1922,7 +1924,7 @@ export async function resolveTargetedRoll(
             fait(`${l.label} regagne tous ses points de vie (${e.amount}).`);
             amount = (amount ?? 0) + e.amount;
             effects.push(e);
-          } else if (e.action === "remove_condition") effects.push(e);
+          } else if (e.action === "remove_condition") leves.push(e);
         }
         // Étourdi (sauvegarde de Constitution à la fin de chacun de ses tours), Vitesse 0 : tenus par un effet qui dure.
         for (const a of (cast.jeu?.applied ?? []).filter((x) => x.bearer === cle)) {
@@ -1931,6 +1933,17 @@ export async function resolveTargetedRoll(
           tenues.push({ participantId: l.id, tenue: tenueDe(a, action.spellKey) });
         }
       }
+      // V4-151 : les états levés ; À terre ne l'est qu'en dépensant la Réaction de la cible, si elle l'a encore.
+      const releves = await trancherLesRelevers(supabase, {
+        campaignId: params.campaignId,
+        combat,
+        lignes,
+        effets: leves,
+        ligneDe: (who) => lignes.find((x) => `participant:${x.id}` === who),
+        callerIsGm: !joueur,
+      });
+      effects.push(...releves.effets);
+      for (const f of releves.faits) fait(f);
     } else {
       if (!mechanics?.hasFormula) return { ok: false, reason: "no_formula" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
