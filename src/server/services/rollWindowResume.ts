@@ -1,4 +1,5 @@
 import "server-only";
+import { moineALaTable } from "@/src/server/services/moineSolo";
 import { DEVIATION, PARADE_ENERGETIQUE } from "@/src/core/rules/moine";
 import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
 import { z } from "zod";
@@ -378,6 +379,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     locale: params.locale,
     input: resume.input,
     callerIsGm: resume.callerIsGm,
+    // V4-172 : les techniques du moine cochées aux dégâts se jouent aussi après la fenêtre de réaction.
+    moine: moineALaTable(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: resume.callerIsGm, locale: params.locale }),
     preset:
       roll.kind === "damage"
         ? (() => {

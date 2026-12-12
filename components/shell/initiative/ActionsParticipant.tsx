@@ -27,6 +27,10 @@ import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
+import RangeesPaumeVibratoire from "./RangeesPaumeVibratoire";
+import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules/moine";
+import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { cleMagiqueDe, objetsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
@@ -89,6 +93,8 @@ interface OuvrirJet {
   pastilles?: PastilleDeJet[];
   /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
   pastillesCoupBrutal?: PastilleDeJet[];
+  /** V4-172 : les techniques du moine, proposées aux dégâts qui suivent une touche. */
+  pastillesDuMoine?: PastilleDeJet[];
   /** V4-134 : le bouton « Relancer l'attaque · Sort ciblé » d'une attaque de sort ratée. */
   relanceCiblee?: string;
   /** V4-144 : la zone d'un sort à sauvegarde ; « Cibler » coche alors plusieurs créatures. */
@@ -133,6 +139,7 @@ function useOuvrirJet(params: {
         apresJet,
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
+        ...(jet.pastillesDuMoine && jet.pastillesDuMoine.length > 0 ? { pastillesDuMoine: jet.pastillesDuMoine } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
         ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
@@ -152,6 +159,8 @@ interface Contexte {
   apresJet: () => void;
   /** V4-115 : c'est le tour de ce participant (ses actions légendaires attendent). */
   sonTour: boolean;
+  /** V4-172 : la date du tour en cours (`round:turn_index`) ; absente, le Déluge en cours n'est pas montré. */
+  tour?: string;
 }
 
 /** Toutes les actions d'un participant, deux boutons « touche » puis « dégâts » (ou la sauvegarde). */
@@ -252,6 +261,11 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
   const barbare = usePastillesDuBarbare(classes);
+  // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
+  const moine = usePastillesDuMoine(classes);
+  // Le Déluge déjà ouvert ce tour : ce qui reste, montré sur la rangée (la frappe suivante y est déjà prise).
+  const delugeRestant = contexte.sonTour && contexte.tour ? frappesRestantes(turnUsageOf(contexte.acteur.turn_usage).once, contexte.tour) : 0;
+  const delugeTotal = frappesDuDeluge(classes.some((c) => c.class.kind === "rule" && c.class.key === "monk" && c.level >= 10) ? [CREDO_ACCRU] : []);
   // V4-134 (esquisses 1A et 2A) : la Métamagie choisie, en pastilles du lancer ; Sort ciblé dans le résultat d'un raté.
   const ensorceleur = usePastillesDeLEnsorceleur(personnage.success ? personnage.data.choices : undefined);
   // V4-129 (esquisse A) : les sorts lancés sans emplacement (Maîtrise des sorts, Sorts de prédilection), toujours préparés.
@@ -341,7 +355,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
   const pnjEmpoigne =
     blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (!forme && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (!forme && !moine.mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0;
 
@@ -379,12 +393,35 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         );
       })}
       {groupes && armes.length > 0 && <TitreGroupe>{t("groupeArmes")}</TitreGroupe>}
+      {!forme && moine.mainsNues && (() => {
+        // V4-172 (esquisse 1A) : une seule rangée ; le Déluge ouvert, la frappe suivante est déjà une frappe du Déluge.
+        const nom = t("mainsNues");
+        const action = { kind: "weapon" as const, itemId: "unarmed", ...(delugeRestant > 0 ? { monkStrike: "flurry" as const } : {}) };
+        const detail = delugeRestant > 0 ? t("delugeRestant", { n: delugeTotal - delugeRestant + 1, total: delugeTotal }) : t("mainsNuesDetail");
+        return (
+          <Rangee nom={nom} detail={detail}>
+            <button
+              type="button"
+              disabled={!contexte.enCours}
+              title={indice}
+              onClick={() => ouvrir({ nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: delugeRestant > 0 ? [] : moine.frappe, pastillesDuMoine: moine.techniques })}
+              className={BOUTON_JET}
+            >
+              {t("touche")} ▸
+            </button>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
+              {t("degats")} ▸
+            </button>
+          </Rangee>
+        );
+      })()}
+      {moine.vibratoire && entityId && <RangeesPaumeVibratoire entityId={entityId} contexte={contexte} />}
       {armes.map((o) => {
         const nom = nomDe(o.ref);
         const action = { kind: "weapon" as const, itemId: o.itemId };
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>

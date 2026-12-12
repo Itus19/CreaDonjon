@@ -597,6 +597,7 @@ export default function InitiativeTracker({
       onRelancer={() => void relancer(p)}
       apresJet={apresGesteDuVolet}
       sansActions={p.source_kind !== "entity"}
+      tourEnCours={`${combat.round}:${combat.turn_index}`}
     />
   );
 
@@ -812,6 +813,7 @@ export default function InitiativeTracker({
                       setErreur(e instanceof Error ? e.message : t("erreurLecture"));
                     });
                   }}
+                  tourEnCours={`${combat.round}:${combat.turn_index}`}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
                 {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}

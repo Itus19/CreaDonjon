@@ -124,6 +124,7 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
 };
 import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
 
@@ -636,9 +637,11 @@ export type TargetedRollErrorReason =
 
 /** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
 function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
-  if (action.kind !== "weapon" || action.brutalEffects === undefined) return action;
+  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined)) return action;
   const reste = { ...action };
   delete reste.brutalEffects;
+  // V4-172 : les techniques du moine se choisissent aussi aux dégâts.
+  delete reste.monkTechniques;
   return reste;
 }
 
@@ -874,6 +877,12 @@ async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatPa
  *   dégâts pleins, moitié ou rien selon le sort.
  * - `heal` : la formule du sort, en soins.
  */
+/** V4-172 — le moine à la table, fourni par qui sait activer une aptitude (`moineALaTable`, `moineSolo.ts`). */
+export interface MoineALaTable {
+  payer: (ctx: CharacterActionContext, frappe: FrappeDuMoine) => Promise<{ cout: { kind: string }; faits: string[] }>;
+  techniques: (ctx: CharacterActionContext, techniques: readonly TechniqueDuMoine[], cibleParticipantId: string) => Promise<string[]>;
+}
+
 export async function resolveTargetedRoll(
   supabase: TypedClient,
   params: {
@@ -901,6 +910,8 @@ export async function resolveTargetedRoll(
     activerTemerite?: ActiverTemerite;
     /** V4-146 : l'Arme sacrée demandée dans l'outil de dés (`armeSacreeParLaFiche`), fournie par la route pour la même raison. */
     activerArmeSacree?: ActiverArmeSacree;
+    /** V4-172 : la frappe du moine et ses techniques (`moineALaTable`), fournies par la route et la reprise d'une fenêtre, pour la même raison. */
+    moine?: MoineALaTable;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1223,13 +1234,16 @@ export async function resolveTargetedRoll(
       // Combat à deux armes : l'attaque en plus d'une arme Légère se paie en action Bonus, après une attaque Légère.
       const enPlus = action.kind === "weapon" && action.extra === "light";
       const legere = armeDuJet?.properties.includes("light") === true;
-      const budget = await spendTurnBudgetFor(supabase, {
+      // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
+      const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
+      if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
+      const budget = frappeDuMoine?.cout.kind === "none" ? null : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
-        kind: "attack",
+        kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
-        ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
@@ -1567,6 +1581,11 @@ export async function resolveTargetedRoll(
         shown.push(...barbare.jets);
         effects.push(...barbare.effects);
         for (const f of barbare.faits) fait(f);
+      }
+      // V4-172 (esquisse 2A) : les techniques du moine cochées aux dégâts ; la Technique de la Paume seulement sur une frappe du Déluge.
+      const techniques = (action.monkTechniques ?? []).filter((x) => action.monkStrike === "flurry" || (x !== "addle" && x !== "push" && x !== "topple"));
+      if (techniques.length > 0 && params.moine) {
+        for (const f of await params.moine.techniques(ctx, techniques, target.id)) fait(f);
       }
     }
     // V4-133 : Faveur d'attaque irrésistible (Résistance physique ignorée, Frappe écrasante sur un 20 au dé).

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zDesDeLaTable } from "@/src/core/dice/deLaTable";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
+import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "@/src/core/schemas/techniquesDuMoine";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 
 /** "Lancer le combat" (V1-E4) depuis la composition de Rencontres (V1-E3) — les PJ ne sont pas inclus ici, ajoutes ensuite depuis l'ecran d'initiative. */
@@ -182,6 +183,12 @@ const BARBARE_AU_JET = {
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
   /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
   sacred: z.boolean().optional(),
+  /**
+   * V4-172 (esquisses 1A et 2A) : la frappe à mains nues du moine en action Bonus ou du Déluge de coups,
+   * prise au jet ; aux dégâts qui suivent la touche, ses techniques (Étourdir, Technique de la Paume, Paume vibratoire).
+   */
+  monkStrike: z.enum(FRAPPES_DU_MOINE).optional(),
+  monkTechniques: z.array(z.enum(TECHNIQUES_DU_MOINE)).max(3).optional(),
 } as const;
 
 /**

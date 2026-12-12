@@ -93,18 +93,19 @@ const NOM_DE_TECHNIQUE: Record<TechniqueDuMoine, string> = {
  */
 export async function payerLaFrappeDuMoine(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; frappe: FrappeDuMoine },
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; frappe: FrappeDuMoine; /** La table le sait déjà (une joueuse : non) ; absent, lu. */ callerIsGm?: boolean },
 ): Promise<{ cout: CoutDuGeste; faits: string[] }> {
   if (p.frappe === "bonus") return { cout: { kind: "bonus" }, faits: [] };
-  const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
-  if (!lu) return { cout: { kind: "bonus" }, faits: [] };
-  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  const callerIsGm = p.callerIsGm ?? (await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId }));
   const total = frappesDuDeluge(p.ctx.sheet.features.map((f) => f.key));
-  const restantes = frappesRestantes(lu.usage.once, lu.stamp);
-  if (restantes > 0) {
-    await reecrireLesUsagesDuTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, callerIsGm }, (once, stamp) => frapperDuDeluge(once, stamp).once);
-    return { cout: { kind: "none" }, faits: [`Déluge de coups : frappe ${total - restantes + 1} sur ${total}.`] };
-  }
+  // Une frappe du Déluge déjà ouvert ce tour, comptée dans la même écriture (rien à lire avant : la joueuse n'écrit que signé).
+  let restantes = 0;
+  const ecrit = await reecrireLesUsagesDuTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, callerIsGm }, (once, stamp) => {
+    restantes = frappesRestantes(once, stamp);
+    return frapperDuDeluge(once, stamp).once;
+  });
+  if (!ecrit) return { cout: { kind: "bonus" }, faits: [] };
+  if (restantes > 0) return { cout: { kind: "none" }, faits: [`Déluge de coups : frappe ${total - restantes + 1} sur ${total}.`] };
   const r = await activateFeature(supabase, {
     entityId: p.ctx.entityId,
     campaignId: p.campaignId,
@@ -140,15 +141,17 @@ const ACTIVATION_DE_TECHNIQUE: Record<TechniqueDuMoine, { regle: string; activat
  */
 export async function jouerTechniquesDuMoine(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; pending: PendingRequest; campaignId: string; callerId: string; locale: Locale },
+  p: { ctx: CharacterActionContext; pending: Pick<PendingRequest, "monk_techniques" | "target_id">; campaignId: string; callerId: string; locale: Locale; /** La table : déjà su, et la ligne de la cible pas relue (les dégâts ne sont pas encore écrits). */ callerIsGm?: boolean },
 ): Promise<string[]> {
   const techniques = p.pending.monk_techniques ?? [];
   if (techniques.length === 0) return [];
   const cible = p.pending.target_id?.startsWith("participant:") ? p.pending.target_id.slice("participant:".length) : null;
   if (!cible) return [`Techniques du moine : la cible n'est pas une ligne du combat, à jouer à la main.`];
-  const ligne = await getCombatParticipantById(supabase, cible);
-  if (ligne && (ligne.hp_current ?? 1) <= 0) return [];
-  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  if (p.callerIsGm === undefined) {
+    const ligne = await getCombatParticipantById(supabase, cible);
+    if (ligne && (ligne.hp_current ?? 1) <= 0) return [];
+  }
+  const callerIsGm = p.callerIsGm ?? (await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId }));
   const faits: string[] = [];
   for (const t of techniques) {
     const a = ACTIVATION_DE_TECHNIQUE[t];
@@ -251,4 +254,16 @@ async function compteDuTour(supabase: TypedClient, p: { ctx: CharacterActionCont
   if (!p.enCombat) return null;
   const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
   return lu ? { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu } : null;
+}
+
+/**
+ * À la table : la frappe et les techniques, pour `resolveTargetedRoll` (qui ne peut importer les
+ * activations, cycle) ; passées par les routes du jet ciblé et par la reprise d'une fenêtre.
+ */
+export function moineALaTable(supabase: TypedClient, p: { campaignId: string; callerId: string; callerIsGm: boolean; locale: Locale }) {
+  return {
+    payer: (ctx: CharacterActionContext, frappe: FrappeDuMoine) => payerLaFrappeDuMoine(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, locale: p.locale, frappe, callerIsGm: p.callerIsGm }),
+    techniques: (ctx: CharacterActionContext, techniques: readonly TechniqueDuMoine[], cibleParticipantId: string) =>
+      jouerTechniquesDuMoine(supabase, { ctx, pending: { monk_techniques: [...techniques], target_id: `participant:${cibleParticipantId}` }, campaignId: p.campaignId, callerId: p.callerId, locale: p.locale, callerIsGm: p.callerIsGm }),
+  };
 }
