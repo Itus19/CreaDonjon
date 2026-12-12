@@ -27,7 +27,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
 | Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☐ / ☐ |
 | Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☐ / — |
-| Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-167 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
+| Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-168 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
 | Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☐ / ☐ |
 | À terre à 0 PV, jets contre la mort | `BlocMourant` (fiche de la joueuse via `RangeeChiffree`, `OutilTable` côté MJ), route `actions/death-save` | les deux | bloc dans la fiche | Bloc en tête du volet à son tour (le PJ lance lui-même, ce n'est pas une demande) ; dé de la table (V4-159) ; état « À terre » en pastille | ☐ / ☐ |
 | Se tenir prêt | `SeTenirPret` (`CombatJoueur`, `LigneParticipant`) | les deux | bouton à menu | Bouton d'action de base du volet | ☐ / ☐ |
@@ -53,7 +53,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☐ / ☐ |
 | Relance d'Inspiration héroïque | `OutilDes` (route `actions/heroic-reroll`) | les deux | bouton de l'outil de dés | Inchangée dans l'outil de dés | ☐ / ☐ |
 
-Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce premier temps. Un seul écart de fond, le jet de concentration d'un PJ à la table, nommé en ticket (V4-167).
+Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce premier temps. Un seul écart de fond, le jet de concentration d'un PJ à la table, nommé en ticket (V4-168).
 
 **Critères d'acceptation**
 - [ ] Le relevé couvre chaque composant de `components/shell/combat`, `initiative`, `reaction`, `sauvegarde` et les poses de `components/blocks`.
