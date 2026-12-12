@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ActionsMenu from "@/components/shared/ActionsMenu";
 import AnneauPv from "@/components/shell/initiative/AnneauPv";
 import { CROIX } from "@/components/blocks/EtatsEnCours";
@@ -57,6 +59,8 @@ export interface BandeauDeCombatProps {
   onInspiration: (delta: number) => void;
   /** Absent hors combat, ou quand ce n'est pas le tour de cette créature : le bouton ne s'affiche pas. */
   onFinir?: () => void;
+  /** Ce qu'il reste à faire ce tour (action, attaques, bonus, mouvement) : s'il y en a, « Finir le tour » demande confirmation. */
+  reste?: Array<"action" | "bonus" | "attaques" | "mouvement">;
   /** Le bouton « ··· » des corrections rares : la logique est celle de V4-160 ; sans rappel, il reste posé mais éteint. */
   corrections?: { visible: boolean; onOuvrir?: () => void };
 }
@@ -65,6 +69,8 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
   const t = useTranslations("voletCombat");
   const anneau = fractionsAnneauPv(p.pv);
   const libellePv = t("pvTitre", { pv: p.pv.current, max: p.pv.max });
+  // Finir son tour avec une action, une attaque, une action bonus ou du mouvement non dépensés : une fenêtre demande confirmation.
+  const [confirmer, setConfirmer] = useState(false);
   return (
     <div className="flex shrink-0 flex-col gap-2 rounded-lg border border-edge bg-panel-sunken px-3 py-2">
       <div className="flex items-start gap-1.5">
@@ -85,14 +91,28 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
           </button>
         )}
         {p.onFinir && (
+          <>
           <button
             type="button"
             disabled={p.occupe}
-            onClick={p.onFinir}
+            onClick={() => (p.reste && p.reste.length > 0 ? setConfirmer(true) : p.onFinir?.())}
             className="shrink-0 rounded-full border border-accent bg-accent/10 px-3 py-1 text-sm text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
           >
             {t("finir")}
           </button>
+          <ConfirmDialog
+            open={confirmer}
+            title={t("finirConfirmeTitre")}
+            message={t("finirConfirmeMessage", { reste: (p.reste ?? []).map((r) => t(`finirReste.${r}`)).join(", ") })}
+            confirmLabel={t("finirConfirmeOui")}
+            cancelLabel={t("finirConfirmeNon")}
+            onConfirm={() => {
+              setConfirmer(false);
+              p.onFinir?.();
+            }}
+            onCancel={() => setConfirmer(false)}
+          />
+          </>
         )}
       </div>
 

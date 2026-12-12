@@ -2734,6 +2734,11 @@
   "voletCombat": {
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
+    "finirConfirmeTitre": "End the turn?",
+    "finirConfirmeMessage": "Still left: {reste}. End the turn anyway?",
+    "finirConfirmeOui": "End turn",
+    "finirConfirmeNon": "Keep playing",
+    "finirReste": {"action": "an action", "attaques": "attacks", "bonus": "a bonus action", "mouvement": "movement"},
     "ca": "AC",
     "pv": "HP",
     "pvTemp": "+{n} temp.",

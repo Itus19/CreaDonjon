@@ -2739,6 +2739,11 @@
   "voletCombat": {
     "aria": "Volet de combat de {nom}",
     "finir": "Finir le tour",
+    "finirConfirmeTitre": "Finir le tour ?",
+    "finirConfirmeMessage": "Il reste : {reste}. Finir quand même le tour ?",
+    "finirConfirmeOui": "Finir le tour",
+    "finirConfirmeNon": "Reprendre le tour",
+    "finirReste": {"action": "une action", "attaques": "des attaques", "bonus": "une action bonus", "mouvement": "du mouvement"},
     "ca": "CA",
     "pv": "PV",
     "pvTemp": "+{n} temp.",
