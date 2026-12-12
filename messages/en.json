@@ -4799,5 +4799,31 @@
       "sort": "{cible} triggers it: {nom} releases the spell"
     },
     "pasEncore": "Not yet"
+  },
+  "ficheCourte": {
+    "info": "Read the rule: {nom}",
+    "glyphe": "i",
+    "chargement": "Reading the rule...",
+    "introuvable": "Rule sheet not found or no longer visible.",
+    "sansTexte": "This sheet has no text to read.",
+    "lancer": "Cast",
+    "ficheDuWiki": "Wiki page",
+    "fenetreFlottante": "Open in a floating window",
+    "fermer": "Close",
+    "titreMontee": "Higher levels",
+    "montee": {
+      "slot_level": "Slot level {n}",
+      "character_level": "Level {n}",
+      "uses": "{n} use(s)",
+      "custom": "Step {n}"
+    },
+    "pastille": {
+      "cout": "Cost",
+      "portee": "Range",
+      "duree": "Duration",
+      "composantes": "Components",
+      "concentration": "Concentration",
+      "rituel": "Ritual"
+    }
   }
 }

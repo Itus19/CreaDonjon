@@ -160,7 +160,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-161](backlog-v4/05-toutes-les-regles-jouables/161-obstacles-et-abris-sur-le-plan.md) | ☐ | Opus | sans | Obstacles et abris sur le plan du combat | V4-152, V4-155 |
 | [V4-162](backlog-v4/05-toutes-les-regles-jouables/162-les-fenetres-de-reaction-des-deux-cotes.md) | ☐ | Opus | sans | Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ | V4-158, V4-159 |
 | [V4-163](backlog-v4/05-toutes-les-regles-jouables/163-l-ecran-de-combat-des-joueuses.md) | ☐ | Sonnet | sans | L'écran de combat des joueuses : téléphone, tablette, ordinateur | V4-155, V4-157, V4-162 |
-| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☐ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
+| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☑ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
 | [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☐ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
