@@ -49,6 +49,7 @@ import {
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
+import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
@@ -301,6 +302,8 @@ export async function resolveCharacterActionContext(
   ]);
   const ruleNameByKey: Record<string, string> = Object.fromEntries(ruleNames);
   const carriedWeight = totalCarriedWeight(inventoryData?.items ?? [], weightByKey);
+  // V4-97 : en solo, les porteurs à gages prennent leur part de la charge (leur Force). Une lecture de la scène, en solo seulement.
+  const porteurs = campaign?.mode === "solo" && campaignId ? forceDesPorteurs((await getSceneState(supabase, campaignId))?.gages?.[entityId] ?? []) : 0;
 
   const dexScore = characterData.abilities.base.dex;
   const dexMod = Math.floor((dexScore - 10) / 2);
@@ -405,7 +408,8 @@ export async function resolveCharacterActionContext(
     },
     equippedItems,
     [...activeEffectsForSheet(activeEffects, entityId), ...(options?.receivedAuras ?? [])],
-    carriedWeight
+    carriedWeight,
+    porteurs
   );
 
   const hitDiceTotals: Record<string, number> = {};

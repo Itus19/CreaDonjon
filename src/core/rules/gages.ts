@@ -2,6 +2,8 @@ import { z } from "zod";
 import { formatCpFr } from "../../i18n/fr";
 import { SERVICES_SRD, type TablesDeServices } from "./servicesSrd";
 import { SEUIL_D_AMITIE } from "./releve";
+import { combineAdvantage, type AdvantageState } from "./action";
+import { sensesFromStatBlock } from "./perception";
 
 /**
  * V4-97 — Les personnes à gages (SRD 5.2.1, « Employés ») : engager un PNJ
@@ -62,6 +64,9 @@ export interface Engagement {
   depuis: number;
   /** Payée pour chaque journée finie avant ce jour. */
   payeJusqua: number;
+  /** Lus sur sa fiche à l'engagement : sa Force (un porteur) et sa Perception passive (une garde). */
+  force?: number;
+  perceptionPassive?: number;
 }
 
 export const zEngagement = z.object({
@@ -71,6 +76,8 @@ export const zEngagement = z.object({
   parJourCp: z.number().int().min(0),
   depuis: z.number().int().min(0),
   payeJusqua: z.number().int().min(0),
+  force: z.number().int().min(1).max(30).optional(),
+  perceptionPassive: z.number().int().min(0).max(40).optional(),
 });
 
 /** Une personne à gages à la fois par PNJ ; assez pour une petite troupe, pas une armée. */
@@ -86,6 +93,8 @@ export function engager(p: {
   amitie: number | null;
   jour: number;
   engages: readonly Engagement[];
+  /** Sa fiche allégée, si elle en a une : Force et Perception passive, pour sa tâche. */
+  fiche?: { force: number; perceptionPassive: number } | null;
   tables?: TablesDeServices;
 }): { ok: true; engagement: Engagement } | { ok: false; raison: RefusDeGages } {
   const tables = p.tables ?? SERVICES_SRD;
@@ -95,7 +104,8 @@ export function engager(p: {
   if (!metier) return { ok: false, raison: "metier" };
   if (p.amitie !== null && p.amitie <= SEUIL_D_HOSTILITE) return { ok: false, raison: "hostile" };
   const parJourCp = metier.qualifiee ? tables.gagesCp.qualifie : tables.gagesCp.sansFormation;
-  return { ok: true, engagement: { entityId: p.entityId, nom: p.nom, tache: metier.tache, parJourCp, depuis: p.jour, payeJusqua: p.jour } };
+  const fiche = p.fiche ? { force: p.fiche.force, perceptionPassive: p.fiche.perceptionPassive } : {};
+  return { ok: true, engagement: { entityId: p.entityId, nom: p.nom, tache: metier.tache, parJourCp, depuis: p.jour, payeJusqua: p.jour, ...fiche } };
 }
 
 /**
@@ -144,4 +154,42 @@ export function payerLesGages(p: { engages: readonly Engagement[]; jour: number;
 /** Ce que la narration reçoit dans l'état du personnage : chaque personne à gages présente, et sa tâche. */
 export function phrasesDesGages(engages: readonly Engagement[], presents: ReadonlySet<string>): string[] {
   return engages.filter((e) => presents.has(e.entityId)).map((e) => `${e.nom} à ses gages, pour ${TACHE_LIBELLE_FR[e.tache]}`);
+}
+
+/**
+ * Ce que fait chaque tâche, en règles (choix de l'auteur, le SRD ne les
+ * chiffre pas) :
+ * - porter : le porteur prend sa part de la charge, jusqu'à sa propre
+ *   capacité (sa Force, 10 faute de fiche) ;
+ * - garder : la nuit, les bruits sans danger ne réveillent pas le personnage
+ *   (la garde s'en charge), et une attaque se voit venir avec la meilleure
+ *   Perception passive des deux ;
+ * - guider : sur la route, le guide aide (action Aider) : avantage au jet
+ *   de Survie pour retrouver son chemin ;
+ * - aider à fabriquer : attend V4-89.
+ */
+const FORCE_PAR_DEFAUT = 10;
+const PERCEPTION_PAR_DEFAUT = 10;
+
+/** La Force cumulée des porteurs, que la charge du personnage lit (`computeEncumbrance`). */
+export function forceDesPorteurs(engages: readonly Engagement[]): number {
+  return engages.filter((e) => e.tache === "porter").reduce((n, e) => n + (e.force ?? FORCE_PAR_DEFAUT), 0);
+}
+
+/** Une garde veille-t-elle sur le sommeil du personnage ? Sa meilleure Perception passive, sinon `null`. */
+export function veilleDeLaGarde(engages: readonly Engagement[]): number | null {
+  const gardes = engages.filter((e) => e.tache === "garder");
+  return gardes.length === 0 ? null : Math.max(...gardes.map((e) => e.perceptionPassive ?? PERCEPTION_PAR_DEFAUT));
+}
+
+/** L'avantage que le guide donne au jet de Survie de la route, combiné à celui du rythme (ils s'annulent, ne s'empilent pas). */
+export function avantageAvecGuide(rythme: AdvantageState, engages: readonly Engagement[]): AdvantageState {
+  return engages.some((e) => e.tache === "guider") ? combineAdvantage(rythme, "advantage") : rythme;
+}
+
+/** La Force et la Perception passive d'une fiche allégée (la passive écrite dans ses sens, sinon 10 + Perception). */
+export function ficheDeGages(statblock: { abilities: { str: number; wis: number }; skills?: Record<string, number>; senses?: string }): { force: number; perceptionPassive: number } {
+  const ecrite = sensesFromStatBlock(statblock.senses).passivePerception;
+  const perception = statblock.skills?.perception ?? Math.floor((statblock.abilities.wis - 10) / 2);
+  return { force: statblock.abilities.str, perceptionPassive: ecrite ?? 10 + perception };
 }

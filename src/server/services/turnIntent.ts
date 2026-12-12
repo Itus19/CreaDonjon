@@ -70,6 +70,8 @@ import {
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
+import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
+import { cleDUsage } from "@/src/core/rules/npcSpells";
 import { lancerUnSortPaye } from "@/src/server/services/npcSpellCasting";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -866,7 +868,14 @@ async function executeService(
     if (!entree) return { error: "offer_not_found" };
     const [lanceurId, cle] = entree.id.split("|") as [string, string];
     const lanceur = entree.casterLabel;
-    if (entree.priceCp === null) {
+    // V4-97 : ses usages par jour (« 2/Day »), comptés hors combat dans la scène.
+    const sortDuLanceur = services.incantations.get(lanceurId)?.sorts.find((x) => x.key === cle);
+    const cleUsage = sortDuLanceur ? cleDUsage(sortDuLanceur) : `spell:${cle}`;
+    const restants = usagesRestants({ usages: sortDuLanceur?.usages ?? null, cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day });
+    if (restants === 0) {
+      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
+      detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "spent" } };
+    } else if (entree.priceCp === null) {
       facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "unavailable" } };
     } else {
@@ -891,6 +900,7 @@ async function executeService(
         const inc = services.incantations.get(lanceurId);
         facts.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
         effects = m && inc ? lancerUnSortPaye({ m, niveau: entree.niveau, modIncantation: services.modsIncantation.get(lanceurId) ?? 0, incantation: inc, pjId: params.entityId }) : [];
+        sceneAfter = { ...sceneBefore, sortsVendus: { ...(sceneBefore.sortsVendus ?? {}), [lanceurId]: compterUnLancer({ cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day }) } };
         detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, level: entree.niveau, status: "cast" } };
       }
     }

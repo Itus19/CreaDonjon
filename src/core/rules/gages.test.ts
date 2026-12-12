@@ -53,3 +53,24 @@ describe("ce que la narration reçoit", () => {
     expect(phrasesDesGages([brann], new Set())).toEqual([]);
   });
 });
+
+describe("ce que fait chaque tâche", () => {
+  it("les porteurs additionnent leur Force ; la garde veille ; le guide donne l'avantage", async () => {
+    const { forceDesPorteurs, veilleDeLaGarde, avantageAvecGuide, ficheDeGages } = await import("./gages");
+    const aude: Engagement = { entityId: "aude", nom: "Aude", tache: "garder", parJourCp: 200, depuis: 1, payeJusqua: 1, perceptionPassive: 13 };
+    const guide: Engagement = { entityId: "g", nom: "Iorn", tache: "guider", parJourCp: 200, depuis: 1, payeJusqua: 1 };
+    expect(forceDesPorteurs([{ ...brann, force: 14 }, brann, aude])).toBe(24);
+    expect(veilleDeLaGarde([brann])).toBeNull();
+    expect(veilleDeLaGarde([brann, aude])).toBe(13);
+    expect(avantageAvecGuide("normal", [guide])).toBe("advantage");
+    expect(avantageAvecGuide("disadvantage", [guide])).toBe("normal");
+    expect(avantageAvecGuide("normal", [brann])).toBe("normal");
+    expect(ficheDeGages({ abilities: { str: 13, wis: 12 }, skills: { perception: 4 } })).toEqual({ force: 13, perceptionPassive: 14 });
+    expect(ficheDeGages({ abilities: { str: 13, wis: 12 }, senses: "Passive Perception 12" })).toEqual({ force: 13, perceptionPassive: 12 });
+  });
+
+  it("l'engagement garde la Force et la Perception passive de la fiche", () => {
+    const r = engager({ entityId: "b", nom: "Brann", archetype: "journalier", amitie: null, jour: 1, engages: [], fiche: { force: 15, perceptionPassive: 10 } });
+    expect(r).toMatchObject({ ok: true, engagement: { force: 15, perceptionPassive: 10 } });
+  });
+});

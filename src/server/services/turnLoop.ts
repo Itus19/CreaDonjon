@@ -28,6 +28,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
+import { avantageAvecGuide, veilleDeLaGarde } from "@/src/core/rules/gages";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
@@ -784,7 +785,11 @@ async function applyResolvedTurn(
       // V3.2-234 — des brigands attendent une réponse : la route ne repart pas tant qu'on ne leur a pas répondu.
       racketEnAttente = scene.voyage?.racket !== undefined;
       try {
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+        // V4-97 : un guide à gages aide (action Aider) au jet de Survie qui retrouve le chemin.
+        const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
+        const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
+        const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -814,7 +819,8 @@ async function applyResolvedTurn(
         try {
           // V4-110 : qui n'entend rien (Assourdi, `hearing.none`) ne se réveille pas au bruit.
           const sourd = estSourd({ capacites: ctx.sheet.worldCapabilities, etats: applied.state.actors[params.entityId]?.conditions });
-          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value, sourd });
+          // V4-97 : une garde à gages veille ; les bruits sans danger ne réveillent pas.
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value, sourd, veille: veilleDeLaGarde(scene.gages?.[params.entityId] ?? []) !== null });
         } catch (e) {
           // Le tour passe d'abord : sans tirage, la nuit va à son terme.
           console.error("Nuit non tirée", e);
@@ -1171,7 +1177,8 @@ async function applyResolvedTurn(
         locale: params.locale,
         ...nuit.rencontre,
         pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
-        perceptionPassive: ctx.sheet.passives.perception.value,
+        // V4-97 : la garde à gages voit venir l'attaque ; la meilleure Perception passive des deux contre la surprise.
+        perceptionPassive: Math.max(ctx.sheet.passives.perception.value, veilleDeLaGarde(scene?.gages?.[params.entityId] ?? []) ?? 0),
         attaque: true,
       });
       faitsDeLaNuit = surgie.faits;

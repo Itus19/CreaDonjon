@@ -6,7 +6,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { incantationDuPnj, type IncantationPnj } from "@/src/core/rules/npcSpells";
 import { offreDeSortPaye, tailleDuLieu, vendSesSorts, TAILLE_LIBELLE_FR } from "@/src/core/rules/sortsPayants";
-import { engager, tacheDuMetier, TACHE_LIBELLE_FR, type Engagement } from "@/src/core/rules/gages";
+import { engager, ficheDeGages, tacheDuMetier, TACHE_LIBELLE_FR, type Engagement } from "@/src/core/rules/gages";
 import type { TradeHireEntry, TradeSpellServiceEntry } from "@/src/core/rules/tradeIntent";
 import { SERVICES_SRD, type TailleDeLieu } from "@/src/core/rules/servicesSrd";
 import { metierDesEntrees, archetypeDeVie } from "@/src/core/worldgen/lifeArchetype";
@@ -28,6 +28,8 @@ export interface ServicesDuLieu {
   spellServices: TradeSpellServiceEntry[];
   /** Les archétypes de vie lus, par entité (pour `engager`). */
   archetypes: Map<string, string | null>;
+  /** La Force et la Perception passive des présents qui ont une fiche allégée (pour leur tâche). */
+  fiches: Map<string, { force: number; perceptionPassive: number }>;
   /** L'incantation de chaque lanceur, et la mécanique de ses sorts. */
   incantations: Map<string, IncantationPnj>;
   /** Le modificateur de la caractéristique d'incantation de chaque lanceur (le « MOD » des formules du SRD). */
@@ -42,7 +44,7 @@ export function sortVendable(m: MecaniqueSort): boolean {
   return !(m.genre === "save" && m.typeDegats);
 }
 
-const VIDE = (taille: TailleDeLieu): ServicesDuLieu => ({ hires: [], engages: [], spellServices: [], archetypes: new Map(), incantations: new Map(), modsIncantation: new Map(), mecaniques: new Map(), taille });
+const VIDE = (taille: TailleDeLieu): ServicesDuLieu => ({ hires: [], engages: [], spellServices: [], archetypes: new Map(), fiches: new Map(), incantations: new Map(), modsIncantation: new Map(), mecaniques: new Map(), taille });
 
 /**
  * V4-97 — Les personnes à gages et les sorts payants de la scène, construits
@@ -75,6 +77,7 @@ export async function servicesDuLieu(
   const infoboxes = new Map<string, InfoboxEntry[]>();
   const incantations = new Map<string, IncantationPnj>();
   const modsIncantation = new Map<string, number>();
+  const fiches = new Map<string, { force: number; perceptionPassive: number }>();
   for (const b of blocs) {
     if (b.block_type === "personality") {
       const lu = zPersonalityBlockData.safeParse(b.data);
@@ -84,6 +87,7 @@ export async function servicesDuLieu(
       if (lu.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...lu.data.entries]);
     } else if (b.block_type === "statblock") {
       const lu = zStatblockBlockData.safeParse(b.data);
+      if (lu.success) fiches.set(b.entity_id, ficheDeGages(lu.data));
       const inc = lu.success ? incantationDuPnj(lu.data.actions) : null;
       if (lu.success && inc && inc.sorts.length > 0) {
         incantations.set(b.entity_id, inc);
@@ -132,7 +136,7 @@ export async function servicesDuLieu(
       ];
     })
   );
-  return { hires, engages, spellServices, archetypes, incantations, modsIncantation, mecaniques, taille };
+  return { hires, engages, spellServices, archetypes, fiches, incantations, modsIncantation, mecaniques, taille };
 }
 
 function entree(id: string, nom: string, tache: string, parJourCp: number): TradeHireEntry {
@@ -141,5 +145,5 @@ function entree(id: string, nom: string, tache: string, parJourCp: number): Trad
 
 /** Engager pour de bon : la règle du noyau, avec l'attitude que le moteur connaît. */
 export function engagerIci(p: { services: ServicesDuLieu; entityId: string; nom: string; amitie: number | null; jour: number; engages: readonly Engagement[] }) {
-  return engager({ entityId: p.entityId, nom: p.nom, archetype: p.services.archetypes.get(p.entityId) ?? null, amitie: p.amitie, jour: p.jour, engages: p.engages });
+  return engager({ entityId: p.entityId, nom: p.nom, archetype: p.services.archetypes.get(p.entityId) ?? null, amitie: p.amitie, jour: p.jour, engages: p.engages, fiche: p.services.fiches.get(p.entityId) ?? null });
 }

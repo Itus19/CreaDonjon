@@ -35,3 +35,16 @@ describe("qui vend ses sorts", () => {
     expect(vendSesSorts({ archetype: null, facettes: new Set(["spell_seen:cure-wounds"]) })).toBe(true);
   });
 });
+
+describe("usages par jour d'un lanceur, hors combat", () => {
+  it("se comptent dans la journée et repartent le lendemain ; à volonté, sans compter", async () => {
+    const { usagesRestants, compterUnLancer } = await import("./sortsPayants");
+    expect(usagesRestants({ usages: null, cle: "spell:light", etat: undefined, jour: 3 })).toBeNull();
+    expect(usagesRestants({ usages: 2, cle: "spell:cure-wounds", etat: undefined, jour: 3 })).toBe(2);
+    const un = compterUnLancer({ cle: "spell:cure-wounds", etat: undefined, jour: 3 });
+    const deux = compterUnLancer({ cle: "spell:cure-wounds", etat: un, jour: 3 });
+    expect(usagesRestants({ usages: 2, cle: "spell:cure-wounds", etat: deux, jour: 3 })).toBe(0);
+    expect(usagesRestants({ usages: 2, cle: "spell:cure-wounds", etat: deux, jour: 4 })).toBe(2);
+    expect(compterUnLancer({ cle: "spell:cure-wounds", etat: deux, jour: 4 })).toEqual({ jour: 4, utilises: { "spell:cure-wounds": 1 } });
+  });
+});

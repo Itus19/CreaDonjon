@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { COIN_VALUE_CP } from "./currency";
 import { SERVICES_SRD, TAILLES_DE_LIEU, type TablesDeServices, type TailleDeLieu } from "./servicesSrd";
 import type { SettlementZone } from "../schemas/blocks/settlement";
@@ -45,4 +46,24 @@ export function offreDeSortPaye(p: { niveau: number; taille: TailleDeLieu; compo
 export function vendSesSorts(p: { archetype: string | null; facettes: ReadonlySet<string> }): boolean {
   if (p.archetype === "pretre") return true;
   return [...p.facettes].some((f) => f === "magic" || f.startsWith("spell_seen:") || f.startsWith("spell:"));
+}
+
+/**
+ * Les usages par jour d'un lanceur, hors combat (« 2/Day » de sa fiche) :
+ * comptés dans la scène par jour du monde, et remis à zéro le jour suivant
+ * (lecture retenue : l'aube, sans suivre son repos long). Un sort « à
+ * volonté » (`usages` nul) se vend sans compter.
+ */
+export const zUsagesDuJour = z.object({ jour: z.number().int().min(0), utilises: z.record(z.string(), z.number().int().min(0)) });
+export type UsagesDuJour = z.infer<typeof zUsagesDuJour>;
+
+export function usagesRestants(p: { usages: number | null; cle: string; etat: UsagesDuJour | undefined; jour: number }): number | null {
+  if (p.usages === null) return null;
+  const utilises = p.etat && p.etat.jour === p.jour ? (p.etat.utilises[p.cle] ?? 0) : 0;
+  return Math.max(0, p.usages - utilises);
+}
+
+export function compterUnLancer(p: { cle: string; etat: UsagesDuJour | undefined; jour: number }): UsagesDuJour {
+  const utilises = p.etat && p.etat.jour === p.jour ? p.etat.utilises : {};
+  return { jour: p.jour, utilises: { ...utilises, [p.cle]: (utilises[p.cle] ?? 0) + 1 } };
 }

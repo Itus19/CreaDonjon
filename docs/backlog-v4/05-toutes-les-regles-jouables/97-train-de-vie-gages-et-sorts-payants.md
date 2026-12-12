@@ -32,4 +32,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Noyau : `trainDeVie.ts` (dû jour par jour, règlement à la septième nuit, nuit d'auberge déduite, palier payable si la bourse est courte), `gages.ts` (tâche selon l'archétype de vie, tarif, refus et départ), `sortsPayants.ts` (taille du lieu, prix plus composantes, qui vend ses sorts) ; trois directions d'échange dans `tradeIntent.ts`.
 - Serveur : `comptesDeLaVie` à chaque minuit passé (un seul prélèvement), `servicesDuLieu` pour la barre et le règlement, `executeService` (engager, congédier, payer un sort joué par `lancerUnSortPaye`), les personnes à gages suivent le personnage, le récit reçoit le palier vécu et les personnes à gages présentes.
 - Écran : réglage « Train de vie » (Réglages et Nouvelle partie), puces Engager, Congédier, Sort payant, cerne doré « à gages » dans les Présents.
-- Reste : l'effet de la tâche en jeu (charge, veille, voyage, aide à fabriquer V4-89) ; les usages par jour d'un lanceur hors combat.
+- Complété à la demande de l'auteur : le porteur prend sa part de la charge, la garde veille la nuit, le guide donne l'avantage à la Survie de la route, les usages par jour d'un lanceur se comptent hors combat.
+- Reste : l'aide à fabriquer d'un artisan à gages, avec V4-89.
