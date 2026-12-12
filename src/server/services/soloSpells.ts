@@ -10,6 +10,10 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
+import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
+import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
+import { activateFeature } from "@/src/server/services/featureActivation";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -107,6 +111,10 @@ export async function loadSpellBook(
   ]);
   const spellcasting = params.ctx.sheet.spellcasting;
   const out: SpellOption[] = [];
+  // V4-171 : le clerc de niveau 10 qui a encore son Intervention divine.
+  const intervention = params.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && (params.state?.resources?.[RESSOURCE_INTERVENTION] ?? 0) < 1
+    ? { aptitude: true, supreme: params.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE_SUPREME), disponible: true }
+    : null;
   for (const o of objets) {
     const blocks = resolved.get(o.spellKey);
     const casting = zSpellCastingBlockData.safeParse(blocks?.blocksByType.get("spell_casting"));
@@ -160,7 +168,31 @@ export async function loadSpellBook(
       ...(casting.data.material ? { material: casting.data.material } : {}),
       school: casting.data.school,
       ...freeCastOf(params.ctx, key, level, params.state?.resources ?? {}),
+      ...(intervention && interventionPermise({ ...intervention, cle: key, niveauDuSort: level, listes: casting.data.classes, reaction: casting.data.casting_time.unit === "reaction" }).ok && level > 0 ? { intervention: { prepare: true } } : {}),
     });
+  }
+  // V4-171 : l'Intervention divine lance aussi un sort de clerc que la fiche n'a pas préparé (la liste, lue en mémoire du serveur).
+  if (intervention) {
+    for (const s of await sortsDIntervention(supabase, params.ctx.rulesetId, params.locale)) {
+      if (keys.includes(s.key) || (s.key === SOUHAIT && !intervention.supreme)) continue;
+      out.push({
+        key: s.key,
+        label: s.label,
+        level: s.casting.level,
+        genre: spellGenre(s.effects),
+        concentration: s.casting.concentration,
+        slots: [],
+        cost: castingCost(s.casting.casting_time),
+        area: s.casting.area ?? null,
+        durationRounds: spellDurationRounds(s.casting.duration),
+        ritual: s.casting.ritual,
+        castingTime: s.casting.casting_time,
+        components: s.casting.components,
+        ...(s.casting.material ? { material: s.casting.material } : {}),
+        school: s.casting.school,
+        intervention: { prepare: false },
+      });
+    }
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
   return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label, params.locale));
@@ -178,7 +210,8 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
 /** Ce que la barre d'intention reçoit : un sort se lit par son nom, ou par une forme explicite (« avec Soins »). */
 export function spellIntentActions(spells: readonly SpellOption[]): IntentAction[] {
   // V4-59 : un sort d'objet se lit aussi par le nom de l'objet (« je lis le parchemin de sort (Boule de feu) »).
-  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: s.objet ? [s.label, s.objet.itemLabel] : [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
+  // V4-171 : un sort non préparé (Intervention divine seulement) ne se lit que sous une forme explicite (« le sort de Soins de groupe »).
+  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: s.intervention?.prepare === false ? [] : s.objet ? [s.label, s.objet.itemLabel] : [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
 }
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
@@ -197,6 +230,8 @@ export type SpellRefusal =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-171 : l'Intervention divine refusée. */
+  | RefusIntervention
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
   | ItemCastRefusal;
@@ -331,7 +366,7 @@ async function holdByConcentration(
 }
 
 /** Les refus de la fiche jouable, dits dans les mots d'un sort. */
-function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material"): SpellErrorReason {
+function spellError(e: ActionErrorReason | "no_slot_available" | "no_free_cast" | "metamagic_refused" | "wild_shape_no_spell" | "wild_shape_costly_material" | RefusIntervention): SpellErrorReason {
   // V4-129 : le solo ne demande jamais `only` ; s'il le faisait, faute de lancer gratuit, c'est faute d'emplacement.
   if (e === "no_free_cast") return "no_slot_available";
   return e === "item_not_found" || e === "not_a_weapon" ? "spell_not_known" : e;
@@ -390,10 +425,14 @@ export async function castSoloSpell(
     if (!pret.ok) return { error: refusDObjet(pret.reason) };
     objet = pret.prepare;
   }
-  const castable = spell !== undefined && (objet !== null || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
+  // V4-171 : un sort de clerc non préparé part par Intervention divine, que `castSpell` revérifie.
+  const parIntervention = option?.intervention !== undefined && interventionDemandee(params.text ?? "");
+  const castable = spell !== undefined && (objet !== null || parIntervention || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null;
+  // V4-171 : « intervention divine » dans la phrase — le sort part à son niveau sans emplacement ; `castSpell` vérifie le droit.
+  const intervention = interventionDemandee(params.text ?? "") && ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && objet === null && params.dejaPaye !== true;
+  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null || intervention;
   const mode = granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
@@ -406,12 +445,12 @@ export async function castSoloSpell(
       });
   if (!mode.ok) return { error: mode.reason };
   const rituel = mode.ritual;
-  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel ? spell.level : choice.slotLevel;
+  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
   const veutEmplacement = emplacementDemande(params.text ?? "");
   const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
-  if (!rituel && params.dejaPaye !== true && objet === null && !gratuitPossible) {
+  if (!rituel && !intervention && params.dejaPaye !== true && objet === null && !gratuitPossible) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -437,7 +476,8 @@ export async function castSoloSpell(
   // V4-59 : un sort lancé depuis un objet n'en demande aucune (règles 2024).
   // V4-134 (Compagnon draconique) : Convocation de dragon sans composante matérielle.
   const compagnon = spell.key === "summon-dragon" && ctx.sheet.features.some((f) => f.key === "draconic-sorcery-dragon-companion");
-  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !(compagnon && c === "M"));
+  // V4-171 : l'Intervention divine se passe de composante matérielle.
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M"));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
@@ -580,6 +620,7 @@ export async function castSoloSpell(
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
+    ...(intervention ? { interventionDivine: true } : {}),
     // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues (seulement si le lancer gratuit en dépend).
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
@@ -1012,10 +1053,18 @@ export async function castSoloSpell(
     }
   }
 
+  // V4-171 (Guérisseur béni) : soigner autrui par un emplacement soigne aussi le clerc.
+  if (cast.guerisseurBeni && effects.some((e) => e.action === "heal" && e.who !== ctx.entityId && e.amount > 0)) {
+    effects.push({ action: "heal", who: ctx.entityId, amount: cast.guerisseurBeni });
+    facts.push(`Guérisseur béni : ${who} regagne ${cast.guerisseurBeni} PV.`);
+  }
+  if (cast.interventionDivine) facts.push(`${who} invoque une intervention divine : ${spell.label} part sans emplacement ni composante matérielle.${cast.interventionDivine.souhait ? " Après un Souhait, il faudra 2d4 repos longs avant la prochaine." : ""}`);
   facts.push(...faitsDeMetamagie(cast.metamagie, spell.label, subtil));
   // V4-134 (Sort accéléré) : le sort ne prend plus que l'action Bonus du tour.
   if (cast.metamagie?.ids.includes("quickened")) (detail.spell as Record<string, unknown>).cost = "bonus";
-  if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
+  if (cast.interventionDivine) {
+    // Rien de plus à dire : l'emplacement n'a pas été dépensé.
+  } else if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
   else if (cast.spellRecall?.gratuit) facts.push(cast.spellRecall.fait);
   else if (slotLevel > 0 && !rituel) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
@@ -1041,6 +1090,34 @@ export async function castSoloSpell(
     const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+  }
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé donne ses PV temporaires à l'allié nommé, sinon au clerc.
+  if (params.campaignId && cast.lists?.includes("cleric") && slotLevel === 0) {
+    const degats = effects.reduce((n, e) => n + (e.action === "deal_damage" && e.who !== ctx.entityId ? e.amount : 0), 0);
+    // L'allié nommé : les lignes du combat ne se lisent que pour un clerc qui a l'aptitude et dont le sort a blessé.
+    let beneficiaire: string | null = null;
+    if (degats > 0 && running && ctx.sheet.features.some((f) => f.key === IMPACTS_BENIS_AMELIORES)) {
+      const lignes = await listCombatParticipants(supabase, running.id);
+      const moi = lignes.find((l) => l.entity_id === ctx.entityId);
+      const allies = lignes.filter((l) => moi && l.id !== moi.id && l.is_ally === moi.is_ally && (l.hp_current ?? 1) > 0);
+      const i = nommeDansLaPhrase(params.text ?? "", allies.map((l) => l.label));
+      beneficiaire = i !== null ? allies[i]!.id : (moi?.id ?? null);
+    }
+    if (await daterSortMineurBlessant(supabase, { ctx, campaignId: params.campaignId, callerIsGm: true, sort: { level: 0, lists: cast.lists }, degats })) {
+      const r = await activateFeature(supabase, {
+        entityId: ctx.entityId,
+        campaignId: params.campaignId,
+        ruleKey: IMPACTS_BENIS_AMELIORES,
+        activationId: VITALITE_PUISSANTE,
+        variantId: null,
+        targetParticipantIds: beneficiaire ? [beneficiaire] : [],
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale,
+        skipBudget: true,
+      });
+      facts.push(r.ok ? `Incantation puissante : ${r.changes.join(" ")}`.trim() : `Incantation puissante : les PV temporaires n'ont pas pu être donnés (${r.reason}).`);
+    }
   }
   return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };
 }

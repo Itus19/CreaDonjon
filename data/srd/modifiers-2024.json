@@ -1342,5 +1342,108 @@
         "value": 90
       }
     ]
+  },
+  "life-supreme-healing": {
+    "_regle": "Guerison supreme (V4-171) : les des de soin d'un sort ou d'un Conduit divin valent leur maximum (`heal.max_dice`, lu par castSpell et l'activation).",
+    "modifiers": [
+      {
+        "target": "heal.max_dice",
+        "op": "set",
+        "value": {
+          "op": "num",
+          "value": 1
+        }
+      }
+    ]
+  },
+  "cleric-sear-undead": {
+    "_regle": "Calcination de Mort-vivant (Clerc 5, V4-171) : retouche du Renvoi, une variante « avec Calcination » : autant de d8 que le mod. de Sagesse (au moins 1) en degats radiants a chaque Mort-vivant qui rate, AVANT l'etat (les degats ne mettent pas fin au renvoi).",
+    "modifiers": [],
+    "patches": [
+      {
+        "rule": "cleric-channel-divinity",
+        "field": "activation.turn-undead.variants",
+        "value": {
+          "append": [
+            {
+              "id": "sear",
+              "label": {
+                "fr": "Avec Calcination",
+                "en": "With Sear Undead"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "wis",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "dice",
+                        "count": {
+                          "op": "max",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "ref",
+                              "name": "ability.wis"
+                            }
+                          ]
+                        },
+                        "faces": {
+                          "op": "num",
+                          "value": 8
+                        }
+                      },
+                      "damage_type": "radiant"
+                    },
+                    {
+                      "action": "apply_effect",
+                      "who": "target",
+                      "effect": "turned"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "life-blessed-healer": {
+    "_regle": "Guerisseur beni (V4-171) : apres un sort de soin lance par un emplacement sur autrui, le clerc regagne 2 + niveau de l'emplacement (`heal.self_on_others`).",
+    "modifiers": [
+      {
+        "target": "heal.self_on_others",
+        "op": "set",
+        "value": {
+          "op": "num",
+          "value": 2
+        }
+      }
+    ]
+  },
+  "life-disciple-of-life": {
+    "_regle": "Disciple de la Vie (V4-171) : un sort de soin lance par un emplacement rend 2 + niveau de l'emplacement de plus a chaque creature soignee (`heal.slot_bonus`, lu par castSpell).",
+    "modifiers": [
+      {
+        "target": "heal.slot_bonus",
+        "op": "set",
+        "value": {
+          "op": "num",
+          "value": 2
+        }
+      }
+    ]
   }
 }

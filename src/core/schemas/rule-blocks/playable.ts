@@ -173,6 +173,8 @@ export const zSpellCastTrigger = z.object({
   on: z.literal("spell_cast"),
   schools: z.array(z.enum(SPELL_SCHOOLS)).min(1).optional(),
   with_slot: z.boolean().optional(),
+  /** V4-171 (Impacts bénis améliorés) : seulement après un sort mineur. */
+  cantrip: z.literal(true).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 

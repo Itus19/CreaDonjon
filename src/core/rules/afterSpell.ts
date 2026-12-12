@@ -38,6 +38,7 @@ export function canonicalSchool(school: string | null): SpellSchool | null {
 
 export function spellCastMatches(trigger: SpellCastTrigger, cast: CastSpellInfo): boolean {
   if (trigger.with_slot && cast.slotLevel <= 0) return false;
+  if (trigger.cantrip && cast.slotLevel !== 0) return false;
   if (!trigger.schools) return true;
   const ecole = canonicalSchool(cast.school);
   return ecole !== null && trigger.schools.includes(ecole);

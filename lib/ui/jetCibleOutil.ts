@@ -131,6 +131,8 @@ function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]
 /** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
 export const PASTILLE_SURCHARGE = "overchannel";
 export const PASTILLE_EPARGNE = "spared";
+/** V4-171 (esquisse 2A) — l'Intervention divine du clerc, posée sur l'action du sort. */
+export const PASTILLE_INTERVENTION = "divine-intervention";
 /** V4-130 — la Témérité et le Coup brutal, posés sur l'action d'arme ; l'effet du Coup brutal, aux dégâts (`brutal:<effet>`). */
 export const PASTILLE_TEMERITE = "reckless";
 export const PASTILLE_COUP_BRUTAL = "brutal";
@@ -157,6 +159,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
     ...action,
     ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
     ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
+    ...(cochees.includes(PASTILLE_INTERVENTION) ? { divineIntervention: true as const } : {}),
     ...(mm.ids.length > 0 ? { metamagic: mm.ids, ...(mm.transmuteTo ? { transmuteTo: mm.transmuteTo } : {}) } : {}),
   };
 }
@@ -168,6 +171,7 @@ export function ciblesDuCombat(participants: readonly CombatParticipantRow[], te
     id: p.id,
     label: p.label,
     info: [p.is_ally ? textes.allie : textes.adversaire, libellePv(p)].filter((x): x is string => x !== null).join(" · "),
+    ...(p.hp_current !== null && p.hp_max !== null && p.hp_max > 0 ? { pv: { current: p.hp_current, max: p.hp_max } } : {}),
   }));
 }
 
@@ -177,7 +181,8 @@ export function ciblesDuCombatJoueur(participants: readonly PlayerCombatParticip
   return participants.filter((p) => p.spellObject !== true).map((p) => {
     const pv = p.side === "ally" && p.hp !== null && p.hp.max !== null && p.hp.max > 0 ? `${(p.hp.current ?? 0) + p.hp.temp}/${p.hp.max}` : null;
     const etat = p.side === "enemy" && p.wound !== null ? textes.blessure(p.wound) : null;
-    return { id: p.id, label: p.label, info: [p.side === "ally" ? textes.allie : textes.adversaire, pv ?? etat].filter((x): x is string => x !== null).join(" · ") };
+    const chiffres = p.side === "ally" && p.hp !== null && p.hp.current !== null && p.hp.max !== null && p.hp.max > 0 ? { pv: { current: p.hp.current, max: p.hp.max } } : {};
+    return { id: p.id, label: p.label, info: [p.side === "ally" ? textes.allie : textes.adversaire, pv ?? etat].filter((x): x is string => x !== null).join(" · "), ...chiffres };
   });
 }
 

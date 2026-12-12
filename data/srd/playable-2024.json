@@ -208,7 +208,7 @@
     }
   },
   "cleric-channel-divinity": {
-    "_regle": "Conduit divin (Clerc) : utilisations selon la table (2, 3 au niveau 6, 4 au niveau 18) ; une au repos court, toutes au repos long. Etincelle divine et Renvoi des morts-vivants.",
+    "_regle": "Conduit divin (Clerc) : utilisations selon la table (2, 3 au niveau 6, 4 au niveau 18) ; une au repos court, toutes au repos long. Etincelle divine (soin, ou JS de Constitution contre des degats necrotiques ou radiants, moitie si reussite ; 1d8 + Sagesse, un d8 de plus aux niveaux 7, 13 et 18) et Renvoi des morts-vivants (V4-171 : JS de Sagesse, Effraye et Neutralise 1 minute ; fin aux degats, a la mort ou a l'etat Neutralise du clerc, `renvoisInterrompus`).",
     "resources": {
       "resources": [
         {
@@ -227,16 +227,818 @@
       ]
     },
     "coverage": {
-      "gaps": [
+      "gaps": []
+    },
+    "activation": {
+      "activations": [
         {
-          "text": "Vous ajoutez un d8 lorsque vous atteignez les niveaux 7 (2d8), 13 (3d8) et 18 (4d8) de Clerc.",
-          "missing": "Étincelle divine : un nombre de dés qui dépend du niveau — chantier des valeurs calculées (V3.1-134).",
-          "brick": "scaling"
+          "id": "divine-spark",
+          "label": {
+            "fr": "Étincelle divine",
+            "en": "Divine Spark"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 9,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "heal",
+              "label": {
+                "fr": "Soin",
+                "en": "Healing"
+              },
+              "effects": [
+                {
+                  "action": "heal",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "add",
+                          "args": [
+                            {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 7
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 13
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "min",
+                              "args": [
+                                {
+                                  "op": "num",
+                                  "value": 1
+                                },
+                                {
+                                  "op": "floor",
+                                  "args": [
+                                    {
+                                      "op": "div",
+                                      "args": [
+                                        {
+                                          "op": "ref",
+                                          "name": "class.level"
+                                        },
+                                        {
+                                          "op": "num",
+                                          "value": 18
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "faces": {
+                          "op": "num",
+                          "value": 8
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 7
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 13
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 18
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "faces": {
+                              "op": "num",
+                              "value": 8
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ],
+                  "on_pass": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "floor",
+                        "args": [
+                          {
+                            "op": "div",
+                            "args": [
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "op": "dice",
+                                    "count": {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "add",
+                                          "args": [
+                                            {
+                                              "op": "add",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "min",
+                                                  "args": [
+                                                    {
+                                                      "op": "num",
+                                                      "value": 1
+                                                    },
+                                                    {
+                                                      "op": "floor",
+                                                      "args": [
+                                                        {
+                                                          "op": "div",
+                                                          "args": [
+                                                            {
+                                                              "op": "ref",
+                                                              "name": "class.level"
+                                                            },
+                                                            {
+                                                              "op": "num",
+                                                              "value": 7
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "min",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "floor",
+                                                  "args": [
+                                                    {
+                                                      "op": "div",
+                                                      "args": [
+                                                        {
+                                                          "op": "ref",
+                                                          "name": "class.level"
+                                                        },
+                                                        {
+                                                          "op": "num",
+                                                          "value": 13
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 18
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "faces": {
+                                      "op": "num",
+                                      "value": 8
+                                    }
+                                  },
+                                  {
+                                    "op": "ref",
+                                    "name": "ability.wis"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "num",
+                                "value": 2
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 7
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 13
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 18
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "faces": {
+                              "op": "num",
+                              "value": 8
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ],
+                  "on_pass": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "floor",
+                        "args": [
+                          {
+                            "op": "div",
+                            "args": [
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "op": "dice",
+                                    "count": {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "add",
+                                          "args": [
+                                            {
+                                              "op": "add",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "min",
+                                                  "args": [
+                                                    {
+                                                      "op": "num",
+                                                      "value": 1
+                                                    },
+                                                    {
+                                                      "op": "floor",
+                                                      "args": [
+                                                        {
+                                                          "op": "div",
+                                                          "args": [
+                                                            {
+                                                              "op": "ref",
+                                                              "name": "class.level"
+                                                            },
+                                                            {
+                                                              "op": "num",
+                                                              "value": 7
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "min",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "floor",
+                                                  "args": [
+                                                    {
+                                                      "op": "div",
+                                                      "args": [
+                                                        {
+                                                          "op": "ref",
+                                                          "name": "class.level"
+                                                        },
+                                                        {
+                                                          "op": "num",
+                                                          "value": 13
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 18
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "faces": {
+                                      "op": "num",
+                                      "value": 8
+                                    }
+                                  },
+                                  {
+                                    "op": "ref",
+                                    "name": "ability.wis"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "num",
+                                "value": 2
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous pointez votre symbole sacré vers une autre créature que vous voyez dans un rayon de 9 m",
+            "targets": "une autre créature que vous voyez dans un rayon de 9 m"
+          }
         },
         {
-          "text": "Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Renvoi des morts-vivants : des cibles filtrées par type de créature — chantier des conditions de jeu (V3.1-137).",
-          "brick": "target_filter"
+          "id": "turn-undead",
+          "label": {
+            "fr": "Renvoi des morts-vivants",
+            "en": "Turn Undead"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "emanation",
+              "size": 9,
+              "origin": "self"
+            },
+            "filter": {
+              "creature_types": [
+                "undead"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "wis",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "turned"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous brandissez votre symbole sacré pour condamner les Morts-vivants.",
+            "targets": "Chaque Mort-vivant de votre choix dans un rayon de 9 m",
+            "effects.0": "effectue un jet de sauvegarde de Sagesse"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "turned",
+          "label": {
+            "fr": "Renvoyé (Renvoi des morts-vivants)",
+            "en": "Turned (Turn Undead)"
+          },
+          "conditions": [
+            "frightened",
+            "incapacitated"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "damage_taken",
+              "subject": "bearer"
+            },
+            {
+              "event": "dies",
+              "subject": "source"
+            },
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "En cas d’échec, la créature subit les états Effrayé et Neutralisé pendant 1 minute. Pour toute la durée, elle s’efforce de s’éloigner de vous autant que possible à chacun de ses tours. Cet effet prend fin prématurément si la créature subit des dégâts, si vous subissez l’état Neutralisé ou si vous mourez."
         }
       ]
     }
@@ -9018,6 +9820,336 @@
           "passage": "Vous et vos alliés bénéficiez d’un Abri partiel dans la zone et vos alliés reçoivent la Résistance que vous octroie actuellement Protégé de dame Nature tant qu’ils restent dans la zone."
         }
       ]
+    }
+  },
+  "cleric-divine-intervention": {
+    "_regle": "Intervention divine (Clerc 10, V4-171) : un sort de clerc du 5e niveau ou moins (pas une reaction), sans emplacement ni composante materielle, une fois par repos long. Le lancer passe par castSpell (`interventionDivine`) ; la ressource rend un cran par repos long (Souhait, niveau 20 : 2d4 crans).",
+    "resources": {
+      "resources": [
+        {
+          "key": "divine-intervention",
+          "label": {
+            "fr": "Intervention divine",
+            "en": "Divine Intervention"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "recharge_amount": {
+            "op": "num",
+            "value": 1
+          },
+          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    }
+  },
+  "life-preserve-life": {
+    "_regle": "Survivance (Domaine de la Vie 3, V4-171) : action Magie, une utilisation de Conduit divin ; 5 x niveau de Clerc en PV, une reserve repartie dans l'ordre entre des creatures En peril a 9 m (soi compris), aucune au-dela de la moitie de son maximum (`pool`, `up_to_half`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "preserve-life",
+          "label": {
+            "fr": "Survivance",
+            "en": "Preserve Life"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 12
+            },
+            "range": {
+              "value": 9,
+              "unit": "m"
+            },
+            "filter": {
+              "bloodied": true
+            }
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 5
+                  },
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  }
+                ]
+              },
+              "up_to_half": true,
+              "pool": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous présentez votre symbole sacré et dépensez une utilisation de Conduit divin",
+            "targets": "Choisissez des créatures En péril dans un rayon de 9 m (vous pouvez vous inclure)",
+            "effects.0": "Cette aptitude ne permet pas à une créature de dépasser la moitié de son maximum de points de vie."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "cleric-improved-blessed-strikes": {
+    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur de clerc qui a inflige des degats ce tour (nombre `turn.cantrip_damage`, usage date du tour `sort_mineur:degats` ; permis hors combat), deux fois le mod. de Sagesse en PV temporaires a soi ou a une creature a 18 m. Le solo l'applique de lui-meme (l'allie nomme, sinon soi) ; la table par la carte de l'aptitude.",
+    "activation": {
+      "activations": [
+        {
+          "id": "potent-vitality",
+          "label": {
+            "fr": "Incantation puissante : vitalité",
+            "en": "Potent Spellcasting: vitality"
+          },
+          "requires": {
+            "op": "and",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
+              },
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "turn.cantrip_damage"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "temp_hp",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 2
+                  },
+                  {
+                    "op": "ref",
+                    "name": "ability.wis"
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Lorsque vous lancez un sort mineur de Clerc et infligez des dégâts à une créature par son biais",
+            "effects.0": "par l’acquisition de points de vie temporaires égaux au double de votre modificateur de Sagesse"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "cleric-blessed-strikes": {
+    "_regle": "Impact divin (Impacts benis, Clerc 7, V4-171) : reaction au jet de degats d'une attaque d'arme qui touche, une fois par tour, 1d8 necrotique ou radiant (2d8 au niveau 14, Impacts benis ameliores) ; ouverte par l'option « Impact divin » (choices-2024.json).",
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-strike",
+          "label": {
+            "fr": "Impact divin",
+            "en": "Divine Strike"
+          },
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "choice:cleric-blessed-strikes.strikes=divine-strike"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 14
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "necrotic"
+                }
+              ],
+              "effects": []
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 14
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "radiant"
+                }
+              ],
+              "effects": []
+            }
+          ],
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": [
+              "melee",
+              "ranged"
+            ]
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Une fois à chacun de vos tours, lorsque vous touchez une créature par un jet d’attaque avec une arme"
+          }
+        }
+      ],
+      "durable_effects": []
     }
   }
 }

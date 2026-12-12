@@ -255,6 +255,8 @@ export interface CibleDeJet {
   label: string;
   /** Une ligne sous le nom (« Allié », « Adversaire »…), déjà traduite. */
   info?: string;
+  /** V4-171 (Survivance, esquisse 1A) : ses PV quand l'écran les connaît (jamais ceux d'un adversaire pour une joueuse). */
+  pv?: { current: number; max: number };
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */

@@ -1,5 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
+import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
@@ -625,6 +627,8 @@ export type TargetedRollErrorReason =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-171 : l'Intervention divine refusée. */
+  | RefusIntervention
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
@@ -1041,6 +1045,8 @@ export async function resolveTargetedRoll(
   };
   const effects: ResolvedEffect[] = [];
   const hintsBefore: string[] = [];
+  /** V4-171 : le sort lancé (niveau, listes), pour Incantation puissante améliorée après les dégâts. */
+  let sortLance: { level?: number; lists?: string[] } | null = null;
   let verdict: AttackVerdict | null = null;
   let amount: number | null = null;
   let chained: ChainedDamage | null = null;
@@ -1638,6 +1644,7 @@ export async function resolveTargetedRoll(
     if (action.kind !== "spell" || !ctx) return { ok: false, reason: "invalid_action" };
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
+    sortLance = mechanics;
     if (mechanics?.target) {
       const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -1700,6 +1707,8 @@ export async function resolveTargetedRoll(
       ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
+      // V4-171 (esquisse 2A) : l'Intervention divine cochée au lancer ; `castSpell` vérifie le sort et l'usage.
+      ...(action.divineIntervention ? { interventionDivine: true } : {}),
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
@@ -1743,6 +1752,7 @@ export async function resolveTargetedRoll(
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.
       if (cast.spellRecall) fait(cast.spellRecall.fait);
+      if (cast.interventionDivine) fait(cast.interventionDivine.souhait ? `Intervention divine suprême : ${actorName} obtient Souhait de sa divinité ; plus d'Intervention avant 2d4 repos longs.` : `Intervention divine : ${actorName} lance ce sort sans emplacement ni composante matérielle.`);
       if (!cast.overchannel) return;
       const contrecoup = cast.overchannel.backlash;
       fait(contrecoup ? `Surcharge magique : dégâts au maximum ; contrecoup de ${contrecoup.total} dégâts nécrotiques pour ${actorName}.` : "Surcharge magique : dégâts au maximum, sans contrecoup (la première depuis le repos long).");
@@ -2079,6 +2089,12 @@ export async function resolveTargetedRoll(
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);
       effects.push({ action: "heal", who: targetKey, amount });
+      // V4-171 (Guérisseur béni) : soigner une autre créature par un emplacement soigne aussi le clerc.
+      if (cast.guerisseurBeni && ctx && target.entity_id !== ctx.entityId && amount > 0) {
+        const ligne = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId);
+        effects.push({ action: "heal", who: ligne ? `participant:${ligne.id}` : ctx.entityId, amount: cast.guerisseurBeni });
+        fait(`Guérisseur béni : ${actorName} regagne ${cast.guerisseurBeni} PV.`);
+      }
     }
   }
 
@@ -2247,6 +2263,15 @@ export async function resolveTargetedRoll(
   // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.
   if (ctx && !params.preset && (input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect") && ctx.sheet.features.some((f) => f.key === FAVEUR_DEPLACEMENT_DIMENSIONNEL)) {
     await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [ONCE_MAGIE], callerIsGm: !joueur });
+  }
+
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé date l'usage du tour ; la carte de l'aptitude s'ouvre.
+  if (ctx && sortLance) {
+    const soi = new Set([ctx.entityId, ...(participantsSignes ?? []).filter((l) => l.entity_id === ctx.entityId).map((l) => `participant:${l.id}`)]);
+    const degats = effects.reduce((n, e) => n + (e.action === "deal_damage" && !soi.has(e.who) ? e.amount : 0), 0);
+    if (await daterSortMineurBlessant(supabase, { ctx, campaignId: params.campaignId, callerIsGm: !joueur, sort: sortLance, degats })) {
+      fait("Incantation puissante : des PV temporaires à donner, à soi ou à une créature à 18 m (carte de l'aptitude).");
+    }
   }
 
   const targetAfter = outcome.applied.state.actors[targetKey];

@@ -4,6 +4,8 @@ import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
+import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
+import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
 import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -458,6 +460,13 @@ export async function jouerTourDesPnj(
           participantIds: lignesLiees.map((l) => l.id),
         })
       : [];
+  // V4-171 : les PNJ que le personnage a renvoyés (Renvoi des morts-vivants) : Neutralisés, ils passent leur tour à s'éloigner de lui.
+  const renvoyes = new Set(
+    effetsLies.flatMap((r) => {
+      const payload = r.payload as { effectId?: unknown; source?: unknown } | null;
+      return r.combat_participant_id && r.source_key === CONDUIT_DU_CLERC && payload?.effectId === EFFET_RENVOYEE && payload.source === pj.entity_id ? [r.combat_participant_id] : [];
+    }),
+  );
   // V4-130 (D8, D9) : les briques des effets que porte le personnage (Témérité : les attaques contre lui ont l'avantage). Une lecture.
   const pjEntite = pj.entity_id;
   const briquesDuPj = pjEntite
@@ -1711,6 +1720,12 @@ export async function jouerTourDesPnj(
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions);
     if (empeche) {
+      // V4-171 : renvoyé, il s'éloigne du personnage autant qu'il peut (sa Vitesse), sans rien faire d'autre.
+      if (renvoyes.has(pnj.id) && (pv.get(pnj.id) ?? 0) > 0 && !interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET)) {
+        const metres = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj));
+        faits.push(await pousseeDuPnj(pj, pnj, metres, { quoi: "Renvoi des morts-vivants", sansLimiteDeTaille: true }));
+        continue;
+      }
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
@@ -2626,6 +2641,8 @@ export async function jouerTourDesPnj(
   // V4-167 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
   if (coupsSurPj.length > 0 && pj.entity_id) {
     faits.push(...(await formesSauvagesInterrompues(supabase, { campaignId: params.campaignId, entityIds: [pj.entity_id], callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
+    // V4-171 : de même, son Renvoi des morts-vivants tombe.
+    faits.push(...(await renvoisInterrompus(supabase, { campaignId: params.campaignId, lignes: [pj, ...suite], callerId: params.callerId, callerIsGm: true })));
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).

@@ -179,6 +179,12 @@ const REASON_STATUS = {
   item_spell_missing: 400,
   spell_not_on_class_list: 400,
   item_no_charges: 409,
+  // V4-171 : l'Intervention divine.
+  not_cleric_spell: 409,
+  level_too_high: 409,
+  reaction_spell: 409,
+  intervention_spent: 409,
+  no_divine_intervention: 409,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -214,6 +220,12 @@ const REASON_MESSAGE = {
   item_spell_missing: "Cet objet ne porte pas ce sort, ou la fiche du sort est introuvable.",
   spell_not_on_class_list: "Ce sort n'est sur la liste d'aucune de tes classes : le parchemin reste illisible pour toi.",
   item_no_charges: "L'objet n'a plus assez de charges : l'aube lui en rend.",
+  // V4-171 : l'Intervention divine.
+  not_cleric_spell: "L'Intervention divine ne lance qu'un sort de la liste du Clerc.",
+  level_too_high: "L'Intervention divine lance un sort du 5e niveau ou moins (Souhait seulement au niveau 20).",
+  reaction_spell: "L'Intervention divine ne lance pas un sort dont l'incantation est une réaction.",
+  intervention_spent: "Intervention divine déjà employée : un repos long la rend (plusieurs après Souhait).",
+  no_divine_intervention: "Ce personnage n'a pas l'Intervention divine (Clerc 10).",
 } as const;
 
 export async function POST(request: NextRequest) {

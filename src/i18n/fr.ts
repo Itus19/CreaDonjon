@@ -464,6 +464,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   spell_dc: "DD des sorts",
   spell_range: "Portée des sorts mineurs (m)",
   world: "Capacité de monde",
+  heal: "Soins",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -475,6 +476,8 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   damage: "Dégâts — tous",
   "damage.weapon": "Dégâts — arme",
   "damage.spell": "Dégâts — sort",
+  "damage.spell.cantrip.cleric": "Dégâts — sort mineur de clerc",
+  "damage.spell.cantrip.druid": "Dégâts — sort mineur de druide",
   crit_range: "Critique à partir de — toute attaque",
   "crit_range.weapon": "Critique à partir de — arme",
   "die_min.weapon": "Chaque dé de dégâts compte au moins — arme",
@@ -496,6 +499,9 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   attunement_slots: "Objets harmonisés à la fois",
   danger_sense: "Sens du danger : avantage aux sauvegardes de Dextérité, sauf Neutralisé",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
+  "heal.slot_bonus": "Soins par emplacement : la valeur plus le niveau de l'emplacement de plus (Disciple de la Vie)",
+  "heal.self_on_others": "Soigner autrui par un emplacement soigne aussi soi-même : la valeur plus le niveau (Guérisseur béni)",
+  "heal.max_dice": "Les dés de soin valent leur maximum (Guérison suprême)",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",
   "speed.climb": "Vitesse d'escalade",

@@ -2,6 +2,7 @@ import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
+import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, soinDuGuerisseurBeni, usureDeLIntervention, type RefusIntervention } from "@/src/core/rules/clerc";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
@@ -732,6 +733,12 @@ export interface CastSpellOutcome {
   teleport?: { range_m: number; to: "seen" | "described"; companions: number; nom: string; lanceur: string };
   /** V4-120 : les effets résolus par l'exécuteur pour les cibles de `jeu` (sauvegardes, dégâts figés, effets qui durent). */
   jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
+  /** V4-171 : lancé par l'Intervention divine (sans emplacement) ; `souhait` : Souhait, au niveau 20. */
+  interventionDivine?: { souhait: boolean };
+  /** V4-171 : les listes du sort (Incantation puissante améliorée : un sort mineur de clerc). */
+  lists?: string[];
+  /** V4-171 (Guérisseur béni) : les PV que le lanceur regagne s'il a soigné une autre créature que lui ; à l'appelant de l'appliquer. */
+  guerisseurBeni?: number;
 }
 
 /** V4-120 — les cibles que l'exécuteur résout pour `castSpell` (le solo), avec leurs nombres. */
@@ -865,11 +872,17 @@ export async function castSpell(
     jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
     /** V4-159 : les dés de la formule principale saisis à la table (`rngDeLaTable`) ; le reste se lance au serveur. */
     rngDegats?: Rng;
+    /**
+     * V4-171 — Intervention divine (Clerc 10) : un sort de clerc du 5e niveau ou moins, pas une réaction, préparé ou
+     * non, lancé à son niveau sans emplacement ni composante matérielle ; la ressource est usée (2d4 crans pour Souhait).
+     */
+    interventionDivine?: boolean;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | RefusIntervention }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
-  if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
+  // V4-171 : l'Intervention divine lance un sort de clerc même non préparé ; elle est vérifiée plus bas, sur la fiche du sort.
+  if (!params.free && !params.interventionDivine && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
     return { error: "item_not_found" };
   }
 
@@ -882,6 +895,24 @@ export async function castSpell(
   const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
+  // V4-171 — Intervention divine : vérifiée avant tout dé et toute dépense ; le sort part à son niveau, sans emplacement.
+  let intervention: { souhait: boolean; usesAvant: number } | null = null;
+  if (params.interventionDivine) {
+    if (!casting?.success) return { error: "item_not_found" };
+    const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    const usesAvant = etat.resources[RESSOURCE_INTERVENTION] ?? 0;
+    const permise = interventionPermise({
+      aptitude: ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE),
+      supreme: ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE_SUPREME),
+      disponible: usesAvant < 1,
+      cle: params.spellKey,
+      niveauDuSort: casting.data.level,
+      listes: casting.data.classes,
+      reaction: casting.data.casting_time.unit === "reaction",
+    });
+    if (!permise.ok) return { error: permise.reason };
+    intervention = { souhait: permise.souhait, usesAvant };
+  }
   // V4-167 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
   // Un sort lancé par l'effet d'une aptitude (`free`) n'est pas « lancé par le druide » sous forme : il passe.
   if (ctx.formeSauvage && !params.free) {
@@ -911,7 +942,7 @@ export async function castSpell(
   // V4-134 — la Métamagie : connue, applicable, permise et payable, avant tout dé et tout emplacement.
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
-  const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit;
+  const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit || intervention !== null;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
   // V3.1-113 (ADR 0045) : un emplacement ordinaire d'abord ; sinon, la réserve
@@ -927,6 +958,8 @@ export async function castSpell(
   }
 
   let damage: DamageRollResult | undefined;
+  /** V4-171 : le sort a rendu des points de vie (Guérisseur béni). */
+  let soigne = false;
   let extraDamage: { damageType: string; roll: DamageRollResult }[] = [];
   // V3.1-24 : un sort de concentration la pose. `spell_casting.concentration`
   // est lu avec les blocs deja charges pour les degats — aucune lecture de plus.
@@ -971,21 +1004,26 @@ export async function castSpell(
       // et le Sort renforcé, comme avant ; un autre montant du sort (une autre énergie) se lance tel quel.
       const lancer = (formule: FormulaNode, info: SharedDiceInfo): number => {
         const texte = formatFormulaNode(formule);
+        // V4-171 (Domaine de la Vie) : un soin lancé par un emplacement rend 2 + son niveau de plus ; Guérison suprême met ses dés au maximum.
+        const soin = info.action === "heal";
+        const disciple = soin ? bonusDeDisciple(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip }) : 0;
+        const soinAuMax = soin && ctx.sheet.healing.maxDice;
+        if (soin) soigne = true;
         if (info.index > 0) {
-          const autre = resolveDamageRoll({ formula: texte, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod } }, serverRng);
+          const autre = resolveDamageRoll({ formula: texte, critical: info.critical, bonus: disciple, refs: { [SPELL_MOD_REF]: spellMod }, ...(soinAuMax ? { maximize: true } : {}) }, serverRng);
           aEnregistrer.push({ roll: autre, bonus: 0 });
           return autre.total;
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
         const damageType = info.damageType ?? transmute ?? summary.damageType;
-        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
         // V4-136 : Décharge déchirante (le Charisme aux dégâts du sort mineur désigné) ; Vigueur fiélonne (le dé au maximum).
         const dechirante = niveauDuSort === 0 ? bonusDeDechargeDechirante(ctx.characterData.choices, params.spellKey, ctx.sheet.abilities.cha.mod) : 0;
-        const maximum = surcharge !== null || vigueurFielonne(ctx.characterData.choices, params.spellKey, gratuit.gratuit);
-        const entreeDegats = { formula: texte, bonus: extra.value + dechirante, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
+        const maximum = surcharge !== null || vigueurFielonne(ctx.characterData.choices, params.spellKey, gratuit.gratuit) || soinAuMax;
+        const entreeDegats = { formula: texte, bonus: extra.value + dechirante + disciple, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
         let principal: DamageRollResult;
         // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
         if (metamagie?.ids.includes("empowered") && !maximum) {
@@ -998,7 +1036,7 @@ export async function castSpell(
           principal = resolveDamageRoll(entreeDegats, params.rngDegats ?? serverRng);
         }
         damage = principal;
-        aEnregistrer.push({ roll: principal, bonus: extra.value });
+        aEnregistrer.push({ roll: principal, bonus: extra.value + disciple });
         return principal.total;
       };
       const casterId = params.jeu?.casterId ?? ctx.entityId;
@@ -1069,9 +1107,11 @@ export async function castSpell(
   // V4-134 : les points de sorcellerie de la Métamagie.
   let overchannel: CastSpellOutcome["overchannel"];
   const pointsMetamagie = metamagie?.points ?? 0;
-  if (gratuit.ressource || surcharge || pointsMetamagie > 0) {
+  if (gratuit.ressource || surcharge || pointsMetamagie > 0 || intervention) {
     const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
     const resources = { ...etat.resources };
+    // V4-171 : Intervention divine usée ; un cran rendu par repos long (2d4 après Souhait).
+    if (intervention) resources[RESSOURCE_INTERVENTION] = intervention.usesAvant + usureDeLIntervention(intervention.souhait, serverRng);
     if (gratuit.ressource) resources[gratuit.ressource] = (resources[gratuit.ressource] ?? 0) + 1;
     if (surcharge) resources[OVERCHANNEL_RESOURCE] = surcharge.usagesAvant + 1;
     if (pointsMetamagie > 0) resources[SORCERY_POINTS] = (resources[SORCERY_POINTS] ?? 0) + pointsMetamagie;
@@ -1081,6 +1121,7 @@ export async function castSpell(
       patch: { resources },
       note: [
         gratuit.ressource ? `Sort ${params.spellKey} lancé sans emplacement` : null,
+        intervention ? `Intervention divine : ${params.spellKey}${intervention.souhait ? " (Souhait : plusieurs repos longs avant la prochaine)" : ""}` : null,
         surcharge ? `Surcharge magique (${surcharge.usagesAvant + 1}e depuis le repos long)` : null,
         pointsMetamagie > 0 ? `Métamagie (${metamagie?.ids.join(", ")}) : ${pointsMetamagie} point(s) de sorcellerie` : null,
       ]
@@ -1143,6 +1184,12 @@ export async function castSpell(
     ...(souvenir ? { spellRecall: souvenir } : {}),
     ...(metamagie && (metamagie.ids.length > 0 || (metamagie.ignorees?.length ?? 0) > 0) ? { metamagie } : {}),
     ...(jeu ? { jeu } : {}),
+    ...(intervention ? { interventionDivine: { souhait: intervention.souhait } } : {}),
+    ...(casting?.success ? { lists: casting.data.classes } : {}),
+    // V4-171 (Guérisseur béni) : ce que le lanceur regagne s'il a soigné autrui ; l'appelant, qui connaît les cibles, l'applique.
+    ...(soigne && soinDuGuerisseurBeni(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip, autruiSoigne: true }) > 0
+      ? { guerisseurBeni: soinDuGuerisseurBeni(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip, autruiSoigne: true }) }
+      : {}),
   };
 }
 
@@ -1203,7 +1250,7 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
@@ -1226,9 +1273,10 @@ export async function readSpellMechanics(
   };
 }
 
-function spellLevelAndSchool(raw: unknown): { level?: number; school?: string } {
+function spellLevelAndSchool(raw: unknown): { level?: number; school?: string; lists?: string[] } {
   const lu = zSpellCastingBlockData.safeParse(raw);
-  return lu.success ? { level: lu.data.level, school: lu.data.school } : {};
+  // V4-171 : ses listes (Incantation puissante améliorée : un sort mineur DE CLERC).
+  return lu.success ? { level: lu.data.level, school: lu.data.school, lists: lu.data.classes } : {};
 }
 
 /** V3.1-110 (ADR 0044) : qui le sort peut viser, et les états qu'il impose (une immunité protège) ; V4-107 : le filtre commun entier. */
