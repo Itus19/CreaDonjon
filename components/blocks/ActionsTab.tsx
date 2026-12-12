@@ -373,7 +373,7 @@ export default function ActionsTab({
       <Egaliseur groupes={groupes} onGeste={geste} desactive={busy} emplacementsDesactives={emplacementsDesactives} />
 
       {mainsNues && onUnarmed && (() => {
-        // V4-172 : la frappe à mains nues du moine, une arme sans objet (ADR 0167) ; la frappe d'action Bonus et le Déluge se cochent dans l'outil de dés.
+        // V4-172 : la frappe à mains nues du moine, une arme sans objet (ADR 0170) ; la frappe d'action Bonus et le Déluge se cochent dans l'outil de dés.
         const arme = armeFiche({ itemId: "unarmed", nom: tMoine("mainsNues"), weapon: mainsNues.de !== null ? frappeDuMoine(mainsNues.de, mainsNues.renforcee) : frappeSansArtsMartiaux(), strMod, dexMod, proficiencyBonus });
         return (
           <div className="flex flex-col gap-1.5 rounded-lg border border-edge bg-panel p-3">

@@ -263,7 +263,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const barbare = usePastillesDuBarbare(classes);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
   const moine = usePastillesDuMoine(classes);
-  // Toute créature à fiche de personnage frappe à mains nues (1 + Force hors moine, ADR 0167).
+  // Toute créature à fiche de personnage frappe à mains nues (1 + Force hors moine, ADR 0170).
   const mainsNues = moine.mainsNues || personnage.success;
   // Le Déluge déjà ouvert ce tour : ce qui reste, montré sur la rangée (la frappe suivante y est déjà prise).
   const delugeRestant = contexte.sonTour && contexte.tour ? frappesRestantes(turnUsageOf(contexte.acteur.turn_usage).once, contexte.tour) : 0;

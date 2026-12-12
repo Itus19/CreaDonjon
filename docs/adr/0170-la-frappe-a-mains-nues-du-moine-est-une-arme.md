@@ -1,4 +1,4 @@
-# ADR 0167 — La frappe à mains nues du moine est une arme
+# ADR 0170 — La frappe à mains nues du moine est une arme
 
 **Statut** : proposée (V4-172, 12 décembre 2026)
 
