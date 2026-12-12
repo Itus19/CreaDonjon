@@ -3,7 +3,7 @@
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
 import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
@@ -33,6 +33,8 @@ import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
+import type { CommandesFiche } from "@/lib/ui/commandesFiche";
+import type { JaugesBande } from "@/lib/ui/solo";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -75,6 +77,8 @@ interface SheetApiResponse {
   sheet: DerivedSheet;
   hitDiceTotals: Record<string, number>;
   runtimeState: { state: RuntimeState; hpMax: number; hitDiceTotals: Record<string, number> };
+  /** Les commandes que la route accorde à l'appelant (V3.1-109) ; V4-157 les relit pour le volet de combat. */
+  controls?: CommandesFiche;
 }
 
 /**
@@ -93,6 +97,28 @@ function niveauTotal(character: CharacterBlockData): number {
   return Math.max(1, character.classes.reduce((sum, c) => sum + c.level, 0));
 }
 
+/**
+ * V4-157 — ce que la fiche donne à un en-tête de remplacement (`enTete`) : les
+ * données qu'elle a déjà chargées, pour que le volet de combat n'en recharge
+ * aucune (docs/QUOTAS.md). `ecrire` passe par les routes EXISTANTES de la fiche
+ * (`/api/entities/:id/actions/<chemin>`), puis la fiche se relit : rien de
+ * dérivé n'est stocké (règle 16).
+ */
+export interface ContexteEnTete {
+  name: string;
+  identityLine: string;
+  jauges: JaugesBande;
+  /** PV temporaires, que `jauges` ne porte pas. */
+  tempHp: number;
+  exhaustion: number;
+  inspiration: number;
+  conditions: string[];
+  /** Les commandes que le serveur accorde à CET appelant ; absentes tant que la fiche calculée n'est pas là. */
+  controls: CommandesFiche | undefined;
+  busy: boolean;
+  ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
+}
+
 export default function FicheJouableSolo({
   worldSlug,
   entityId,
@@ -102,6 +128,8 @@ export default function FicheJouableSolo({
   survie = null,
   ficheAvecPage = null,
   blocsDeLaFiche = [],
+  enTete,
+  apresActions,
 }: {
   worldSlug: string;
   entityId: string;
@@ -120,6 +148,10 @@ export default function FicheJouableSolo({
   ficheAvecPage?: Promise<FicheAvecPage> | null;
   /** Les blocs dont la page a tiré la fiche : la clé du ruleset se recalcule dessus, comme côté serveur. */
   blocsDeLaFiche?: readonly { blockType: string; data: unknown }[];
+  /** V4-157 : remplace `FicheJouableEnTete` (le volet de combat y met son bandeau fusionné). Absent, le rendu ne change pas. */
+  enTete?: (contexte: ContexteEnTete) => ReactNode;
+  /** V4-157 : posé sous l'onglet Actions, après ses sections (les actions de base du volet de combat). */
+  apresActions?: ReactNode;
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -490,15 +522,30 @@ export default function FicheJouableSolo({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <FicheJouableEnTete
-        name={entityName}
-        identityLine={identityLine}
-        conditions={conditions}
-        jauges={jauges}
-        speed={`${sheet.speed.value} m`}
-        proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
-        inspiration={inspiration}
-      />
+      {enTete ? (
+        enTete({
+          name: entityName,
+          identityLine,
+          jauges,
+          tempHp: runtimeState?.hp.temp ?? 0,
+          exhaustion: runtimeState?.exhaustion ?? 0,
+          inspiration,
+          conditions,
+          controls: remote?.controls,
+          busy,
+          ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
+        })
+      ) : (
+        <FicheJouableEnTete
+          name={entityName}
+          identityLine={identityLine}
+          conditions={conditions}
+          jauges={jauges}
+          speed={`${sheet.speed.value} m`}
+          proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
+          inspiration={inspiration}
+        />
+      )}
 
       {survie && <JaugesSurvie faim={survie.faim} soif={survie.soif} />}
 
@@ -602,6 +649,7 @@ export default function FicheJouableSolo({
               emplacementsDesactives={true}
             />
           )}
+          {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
             <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} />
