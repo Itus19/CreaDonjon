@@ -22,9 +22,9 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
-import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
@@ -405,6 +405,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         const pastilles: PastilleDeJet[] = [
           ...(choix.surcharge ? [{ id: PASTILLE_SURCHARGE, libelle: t("surcharge"), detail: t("surchargeDetail") }] : []),
           ...(choix.epargne ? [{ id: PASTILLE_EPARGNE, libelle: t("epargner"), detail: t("epargnerDetail", { n: niveau + 1 }) }] : []),
+          // V4-171 (esquisse 2A) : l'Intervention divine du clerc, sans emplacement.
+          ...(interventionDivineProposee({ classes, spellKey: s.cle, niveau }) ? [{ id: PASTILLE_INTERVENTION, libelle: t("interventionDivine"), detail: t("interventionDivineDetail") }] : []),
           ...(genre !== null ? ensorceleur.pour(genre) : []),
         ];
         const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;

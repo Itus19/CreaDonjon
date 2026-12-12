@@ -286,6 +286,21 @@ export function choixDuMagicien(p: {
 }
 
 /**
+ * V4-171 (esquisse 2A) — l'Intervention divine se propose au lancer d'un sort du 1er au 5e niveau
+ * pour un clerc de niveau 10 ou plus, et Souhait au niveau 20 (Intervention divine suprême). Le
+ * serveur revérifie tout : sort de clerc, pas une réaction, usage restant (`interventionPermise`).
+ */
+export function interventionDivineProposee(p: {
+  classes: readonly { class: { kind: string; key?: string }; level: number }[];
+  spellKey: string;
+  niveau: number;
+}): boolean {
+  const clerc = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "cleric")?.level ?? 0;
+  if (p.spellKey === "wish") return clerc >= 20;
+  return clerc >= 10 && p.niveau >= 1 && p.niveau <= 5;
+}
+
+/**
  * V4-130 (esquisses A et B) — ce que le barbare peut choisir à une attaque d'arme, d'après son
  * niveau : la Témérité (2), le Coup brutal (9 : Appuyé, Au jarret ; 13 : Stupéfiant, Déchirant ;
  * 17 : deux effets à la fois). Le serveur revérifie tout (première attaque, Force, Témérité prise).

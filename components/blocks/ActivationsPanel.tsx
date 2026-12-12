@@ -14,6 +14,7 @@ import {
   basculerCible,
   ciblesActivationJoueur,
   ciblesActivationMj,
+  apercuDeReserve,
   epargnablesJoueur,
   epargnablesMj,
   ligneResultat,
@@ -321,6 +322,10 @@ function CarteCapacite(
   const nomCapacite = localized(activation.label, locale);
   const visePersonne = activation.targets.kind !== "self";
   const max = resume.cibles?.max ?? null;
+  // V4-171 (Survivance, esquisse 1A) : une réserve de soins se répartit dans l'ordre coché ; l'aperçu montre la part de chacune.
+  const apercu = Array.isArray(cibles)
+    ? apercuDeReserve(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects, nombres, choisies.flatMap((id) => cibles.filter((c) => c.id === id)))
+    : null;
 
   async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[]) {
     if (campaignId === null) return;
@@ -725,8 +730,17 @@ function CarteCapacite(
                   />
                   <span className="min-w-0 flex-1 break-words text-ink">{c.label}</span>
                   {c.info && <span className="text-xs text-ink-muted">{c.info}</span>}
+                  {apercu?.parts.some((x) => x.id === c.id) && (
+                    <span className="mech text-xs text-accent">
+                      {(() => {
+                        const part = apercu.parts.find((x) => x.id === c.id)!.soin;
+                        return part === null ? t("partAuLancer") : t("partDeReserve", { n: part });
+                      })()}
+                    </span>
+                  )}
                 </div>
               ))}
+              {apercu && <p className="mech text-xs text-ink-muted">{t("reserveDeSoins", { reserve: apercu.reserve, reste: apercu.reste })}</p>}
             </>
           )}
           <div className="flex flex-wrap gap-2">

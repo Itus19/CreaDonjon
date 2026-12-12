@@ -1648,6 +1648,8 @@ export async function resolveTargetedRoll(
       ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
+      // V4-171 (esquisse 2A) : l'Intervention divine cochée au lancer ; `castSpell` vérifie le sort et l'usage.
+      ...(action.divineIntervention ? { interventionDivine: true } : {}),
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
@@ -1691,6 +1693,7 @@ export async function resolveTargetedRoll(
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.
       if (cast.spellRecall) fait(cast.spellRecall.fait);
+      if (cast.interventionDivine) fait(cast.interventionDivine.souhait ? `Intervention divine suprême : ${actorName} obtient Souhait de sa divinité ; plus d'Intervention avant 2d4 repos longs.` : `Intervention divine : ${actorName} lance ce sort sans emplacement ni composante matérielle.`);
       if (!cast.overchannel) return;
       const contrecoup = cast.overchannel.backlash;
       fait(contrecoup ? `Surcharge magique : dégâts au maximum ; contrecoup de ${contrecoup.total} dégâts nécrotiques pour ${actorName}.` : "Surcharge magique : dégâts au maximum, sans contrecoup (la première depuis le repos long).");

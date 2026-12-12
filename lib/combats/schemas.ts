@@ -160,6 +160,8 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
  */
 const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
+  // V4-171 (esquisse 2A) : le clerc de niveau 10 lance ce sort par Intervention divine (sans emplacement ni composante matérielle).
+  divineIntervention: z.literal(true).optional(),
   spared: z.boolean().optional(),
   // V4-144 : à plusieurs cibles, les créatures cochées que le lanceur protège (Façonneur de sorts, ou Sort prudent payé).
   protectedIds: z.array(z.string().uuid()).max(30).optional(),

@@ -310,3 +310,22 @@ describe("V4-146 — l'Arme sacrée n'a plus de carte", () => {
     expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
   });
 });
+
+describe("apercuDeReserve (V4-171, Survivance esquisse 1A)", () => {
+  const reserve = [
+    { action: "heal" as const, who: "target", amount: { op: "mul" as const, args: [{ op: "num" as const, value: 5 }, { op: "ref" as const, name: "class.level" }] as [FormulaNode, FormulaNode] }, up_to_half: true as const, pool: true as const },
+  ];
+  it("répartit dans l'ordre coché, chacune jusqu'à la moitié de son maximum", async () => {
+    const { apercuDeReserve } = await import("./activationFiche");
+    const a = apercuDeReserve(reserve, { "class.level": 4 }, [
+      { id: "a", pv: { current: 2, max: 30 } },
+      { id: "b" },
+      { id: "c", pv: { current: 1, max: 20 } },
+    ]);
+    expect(a).toEqual({ reserve: 20, parts: [{ id: "a", soin: 13 }, { id: "b", soin: null }, { id: "c", soin: 7 }], reste: 0 });
+  });
+  it("rien sans réserve", async () => {
+    const { apercuDeReserve } = await import("./activationFiche");
+    expect(apercuDeReserve([{ action: "heal", who: "target", amount: { op: "num", value: 3 } }], {}, [{ id: "a" }])).toBeNull();
+  });
+});

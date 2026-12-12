@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
+  interventionDivineProposee,
   aurasADire,
   actionsDeMonstre,
   choixDuBarbare,
@@ -560,5 +561,17 @@ describe("choixDuBarbare (V4-130)", () => {
   });
   it("sans niveau de barbare : rien", () => {
     expect(choixDuBarbare({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 20 }] }).temerite).toBe(false);
+  });
+});
+
+describe("interventionDivineProposee (V4-171, esquisse 2A)", () => {
+  const clerc = (level: number) => [{ class: { kind: "rule", key: "cleric" }, level }];
+  it("du 1er au 5e niveau dès Clerc 10, Souhait au 20", () => {
+    expect(interventionDivineProposee({ classes: clerc(9), spellKey: "cure-wounds", niveau: 1 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "cure-wounds", niveau: 1 })).toBe(true);
+    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "sacred-flame", niveau: 0 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "heal", niveau: 6 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "wish", niveau: 9 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(20), spellKey: "wish", niveau: 9 })).toBe(true);
   });
 });
