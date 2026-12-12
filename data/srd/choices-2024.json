@@ -555,7 +555,7 @@
     ]
   },
   "land-circle-of-the-land-spells": {
-    "_regle": "Circle of the Land Spells (circle-of-the-land) : déplacé de subclasses-2024.json par V4-57 (ADR 0155), l'aptitude est une fiche que sa sous-classe cite.",
+    "_regle": "Sorts du Cercle de la Terre : le terrain se rechoisit au repos long. V4-167 (Ressourcement, niveau 6) : l'un des sorts de niveau 1 ou plus, une fois par repos long sans emplacement (réserve partagée `natural-recovery`).",
     "grants": [
       {
         "id": "land",
@@ -577,12 +577,24 @@
                 {
                   "key": "blur",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "burning-hands",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "fire-bolt",
@@ -592,17 +604,35 @@
                 {
                   "key": "fireball",
                   "at_level": 5,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "blight",
                   "at_level": 7,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "wall-of-stone",
                   "at_level": 9,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 }
               ]
             },
@@ -616,12 +646,24 @@
                 {
                   "key": "fog-cloud",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "hold-person",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "ray-of-frost",
@@ -631,17 +673,35 @@
                 {
                   "key": "sleet-storm",
                   "at_level": 5,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "ice-storm",
                   "at_level": 7,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "cone-of-cold",
                   "at_level": 9,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 }
               ]
             },
@@ -655,7 +715,13 @@
                 {
                   "key": "misty-step",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "shocking-grasp",
@@ -665,22 +731,46 @@
                 {
                   "key": "sleep",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "lightning-bolt",
                   "at_level": 5,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "freedom-of-movement",
                   "at_level": 7,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "tree-stride",
                   "at_level": 9,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 }
               ]
             },
@@ -699,27 +789,57 @@
                 {
                   "key": "ray-of-sickness",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "web",
                   "at_level": 3,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "stinking-cloud",
                   "at_level": 5,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "polymorph",
                   "at_level": 7,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 },
                 {
                   "key": "insect-plague",
                   "at_level": 9,
-                  "always_prepared": true
+                  "always_prepared": true,
+                  "free_cast": {
+                    "uses": 1,
+                    "refresh": "long_rest",
+                    "pool": "natural-recovery",
+                    "from_level": 6
+                  }
                 }
               ]
             }
@@ -840,6 +960,52 @@
               }
             }
           ]
+        }
+      }
+    ]
+  },
+  "bard-expertise": {
+    "_regle": "V4-145 — Expertise (barde, niveaux 2 et 9) : l'expertise dans deux competences deja maitrisees, puis deux autres au niveau 9 de barde.",
+    "grants": [
+      {
+        "id": "skills",
+        "label": {
+          "fr": "Expertise",
+          "en": "Expertise"
+        },
+        "count": 2,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      },
+      {
+        "id": "skills-9",
+        "label": {
+          "fr": "Expertise (niveau 9)",
+          "en": "Expertise (level 9)"
+        },
+        "count": 2,
+        "at_level": 9,
+        "from": {
+          "kind": "skill",
+          "expertise": true
+        }
+      }
+    ]
+  },
+  "lore-bonus-proficiencies": {
+    "_regle": "V4-145 — Maitrises supplementaires (College du Savoir, niveau 3) : la maitrise de trois competences au choix.",
+    "grants": [
+      {
+        "id": "skills",
+        "label": {
+          "fr": "Maîtrises supplémentaires",
+          "en": "Bonus Proficiencies"
+        },
+        "count": 3,
+        "from": {
+          "kind": "skill"
         }
       }
     ]
@@ -1949,6 +2115,142 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "druid-primal-order": {
+    "_regle": "Ordre primitif (Druide 1, V4-167) : Magicien (un sort mineur de druide de plus, la Sagesse, au moins +1, aux tests d'Intelligence (Arcanes ou Nature)) ou Gardien (armes de guerre, armures intermédiaires).",
+    "grants": [
+      {
+        "id": "order",
+        "label": {
+          "fr": "Ordre primitif",
+          "en": "Primal Order"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "magician",
+              "label": {
+                "fr": "Magicien",
+                "en": "Magician"
+              },
+              "modifiers": [
+                {
+                  "target": "skill.arcana",
+                  "op": "add",
+                  "value": {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "target": "skill.nature",
+                  "op": "add",
+                  "value": {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "grants": [
+                {
+                  "id": "cantrip",
+                  "label": {
+                    "fr": "Sort mineur de druide",
+                    "en": "Druid cantrip"
+                  },
+                  "from": {
+                    "kind": "spell",
+                    "list": "druid",
+                    "level": 0
+                  }
+                }
+              ]
+            },
+            {
+              "id": "warden",
+              "label": {
+                "fr": "Gardien",
+                "en": "Warden"
+              },
+              "modifiers": [
+                {
+                  "target": "prof.weapon.martial",
+                  "op": "proficiency"
+                },
+                {
+                  "target": "prof.armor.medium",
+                  "op": "proficiency"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "druid-elemental-fury": {
+    "_regle": "Fureur élémentaire (Druide 7, V4-167) : Incantation puissante (la Sagesse aux dégâts des sorts mineurs de druide) ou Attaques primitives (1d8 froid, feu, foudre ou tonnerre, une fois par tour sur une attaque d'arme ou de bête, l'activation de playable-2024.json, ouverte par l'option). Fureur élémentaire améliorée (15) : 2d8 ; la portée des sorts mineurs reste au récit.",
+    "grants": [
+      {
+        "id": "fury",
+        "label": {
+          "fr": "Fureur élémentaire",
+          "en": "Elemental Fury"
+        },
+        "from": {
+          "kind": "option",
+          "options": [
+            {
+              "id": "potent-spellcasting",
+              "label": {
+                "fr": "Incantation puissante",
+                "en": "Potent Spellcasting"
+              },
+              "modifiers": [
+                {
+                  "target": "damage.spell.cantrip",
+                  "op": "add",
+                  "value": {
+                    "op": "ref",
+                    "name": "ability.wis"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "primal-strike",
+              "label": {
+                "fr": "Attaques primitives",
+                "en": "Primal Strike"
+              },
+              "description": {
+                "fr": "Une fois par tour, 1d8 dégâts de froid, de feu, de foudre ou de tonnerre de plus sur une attaque d'arme ou de bête qui touche (2d8 au niveau 15).",
+                "en": "Once per turn, an extra 1d8 Cold, Fire, Lightning or Thunder damage on a weapon or Beast attack hit (2d8 at level 15)."
+              }
             }
           ]
         }

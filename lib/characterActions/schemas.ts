@@ -264,6 +264,18 @@ export const summonChoicesSchema = z.object({
   ruleKey: z.string().min(1).max(200),
 });
 
+/**
+ * V4-167 (esquisses 1A et 2A) — la Forme sauvage à la table : lire les formes
+ * connues (`permises` : aussi les Bêtes qu'on peut ajouter), en ajouter ou en
+ * retirer une, ou redevenir soi-même.
+ */
+export const wildShapeSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("lire"), campaignId: z.string().uuid(), permises: z.boolean().default(false) }),
+  z.object({ geste: z.literal("ajouter"), campaignId: z.string().uuid(), cle: z.string().min(1).max(200) }),
+  z.object({ geste: z.literal("retirer"), campaignId: z.string().uuid(), cle: z.string().min(1).max(200) }),
+  z.object({ geste: z.literal("redevenir"), campaignId: z.string().uuid() }),
+]);
+
 export const activateFeatureSchema = z.object({
   campaignId: z.string().uuid(),
   ruleKey: z.string().min(1).max(200),

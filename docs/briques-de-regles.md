@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -127,9 +127,9 @@
 |---|---|---|---|---|---:|---|---|
 | F1 | Attaque de créature chiffrée | `actions[].play` : l'effet `attack` (C2) ou `damage` avec sauvegarde, coût, allonge, portée, usage (V4-60, ADR 0160), action commune `takes` et déplacement `moves` (V4-139), `no_combat_effect` (V4-140) ; sans `play`, lu dans le texte anglais ou français | existe | action | 22 | Gobelin guerrier, Loup, Ogre | — |
 | F2 | Multiattaque | une action qui enchaîne des attaques nommées, avec variantes et remplacement (`zMultiattack`, `multiattaque.ts`, V4-104) ; lue dans 170 des 171 multiattaques du SRD (l'Hydre reste à une attaque) | existe | action | 11 | Troll, Goule, Dragon rouge adulte | — |
-| F3 | Actions et résistance légendaires | budget hors tour rendu à son tour ; un échec devient une réussite, 3 par jour | manque | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | V4-115 |
+| F3 | Actions et résistance légendaires | budget hors tour (`legendary_actions.uses`, 3 par défaut) dépensé par les actions au coût `legendary` à la fin du tour d'une autre créature, rendu au début du sien, avec le verrou « pas avant son prochain tour » ; Résistance légendaire (`usage` du trait, x par jour) qui change une sauvegarde ratée en réussite dans `resolveEffect` (`legendaryResistance` de la cible), d'office pour un PNJ (`legendaires.ts`, V4-115) | existe | hors tour | 3 | Dragon rouge adulte, Liche, Vampire | — |
 | F4 | Incantation de PNJ | sorts à volonté et par jour (V3.2-161) ; depuis V4-135, `actions[].play.spellcasting` : caractéristique, DD, bonus, sorts par clé, lue à l'import et gardée par une fiche traduite ; V4-139 : aussi en action bonus et en réaction (Foulée brumeuse, Bouclier, Contresort) | existe | action | 3 | Dragon rouge adulte, Liche, Mage | — |
-| F5 | Exception sur les dégâts subis | « sauf s'il a subi des dégâts de feu ou radiants » : mémoire des types subis depuis son dernier tour | manque | aucune | 3 | Zombi, Troll, Vampire | V4-115 |
+| F5 | Exception sur les dégâts subis | « sauf s'il a subi des dégâts de feu ou d'acide » : la marque `subi:<type>` posée par `applyEffects` sur une créature, effacée au début de son tour ; `unless_damaged_by` de l'effet de chaque tour (D11) la lit (Régénération du troll, lue dans le texte du trait) ; la Robustesse de mort-vivant lit le type du coup qui la fait tomber (A10) (V4-115) | existe | aucune | 3 | Zombi, Troll, Vampire | — |
 
 ### G — Hors combat et monde
 
@@ -212,9 +212,9 @@
 | E15 | Identité de don | existe | — | — | — | — |
 | F1 | Attaque de créature chiffrée | existe | 20 | 2 | 22 | action |
 | F2 | Multiattaque | existe | 9 | 2 | 11 | action |
-| F3 | Actions et résistance légendaires | manque | 3 | 0 | 3 | hors tour |
+| F3 | Actions et résistance légendaires | existe | 3 | 0 | 3 | hors tour |
 | F4 | Incantation de PNJ | existe | 3 | 0 | 3 | action |
-| F5 | Exception sur les dégâts subis | manque | 3 | 0 | 3 | aucune |
+| F5 | Exception sur les dégâts subis | existe | 3 | 0 | 3 | aucune |
 | G1 | Effet sur un objet du monde | manque | 2 | 0 | 2 | — |
 | G2 | Illusion à percer | manque | 3 | 0 | 3 | — |
 | G3 | Voyage lointain | manque | 1 | 0 | 1 | — |
@@ -286,7 +286,7 @@ Croisé avec l'inventaire de V4-30 (`docs/audit/2026-12-09-inventaire-regles-jou
 | Plusieurs attaques | E5 (Attaque supplémentaire), F2 | sur la fiche du personnage ; les créatures par leur multiattaque (V4-104) | V4-64 pour le personnage |
 | Réaction à un jet | A7 | fenêtre de réaction du personnage (V3.2-221) | les réactions des PNJ et des monstres (V4-65) |
 | Réaction à un événement | A8 | rien | V4-109 (la brique), V4-65 (l'attaque d'opportunité, qui s'en sert) |
-| Hors tour | F3 (actions légendaires) | rien | V4-115 |
+| Hors tour | F3 (actions légendaires) | en solo, le moteur joue une action légendaire après le tour de chaque autre créature (une attaque, sinon une capacité à sauvegarde) ; à la table, le budget est rendu à la bascule (V4-115) | l'écran de la table (V4-115, esquisses) ; les actions légendaires qui lancent un sort, en solo |
 | Aucune | A2, A9, A10, A13, E1 à E12, D1 à D11 | les déclencheurs passifs, les modificateurs, les effets qui durent | les briques marquées *manque* au §1 |
 
 ## 6. Les tickets de moteur, classés

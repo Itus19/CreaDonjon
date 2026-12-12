@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rng } from "../dice/rng";
-import { moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj } from "./actionsDeSauvegarde";
-import { effetDAttaque, npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
+import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj } from "./actionsDeSauvegarde";
+import { desEnregistres, desRejoues, effetDAttaque, npcAttackFromAction, resoudreAttaquePnj } from "./npcRolls";
 
 /**
  * V4-104 — les actions d'une créature du SRD 5.2.1, lues dans leur texte et
@@ -48,7 +48,16 @@ describe("V4-104 — ce que la touche d'un PNJ fait en plus des dégâts", () =>
     expect(effetDAttaque(morsure)).toMatchObject({ action: "attack", reach: "melee", on_hit: [{ action: "deal_damage" }, { action: "saving_throw", ability: "con" }] });
     // d20 = 15 (touché), 1d4 = 2, sauvegarde d20 = 8 (+3 = 11 < 12 : ratée).
     const r = resoudreAttaquePnj(morsure, 14, faces(15, 2, 8), { con: 3 });
-    expect(r).toMatchObject({ touche: true, degats: 4, etats: ["poisoned"], sauvegardes: [{ ability: "con", dc: 12, total: 11, passed: false }] });
+    expect(r).toMatchObject({ touche: true, degats: 4, etats: ["poisoned"], sauvegardes: [{ ability: "con", dc: 12, total: 11, passed: false, roll: 8 }] });
+  });
+
+  it("V4-154 : les mêmes dés rejoués, la sauvegarde forcée, donnent l'issue réussie sans rien relancer", () => {
+    const morsure = npcAttackFromAction(MORSURE_DU_CHIEN)!;
+    const garde = desEnregistres(faces(15, 2, 8));
+    const rate = resoudreAttaquePnj(morsure, 14, garde.rng, { con: 3 });
+    expect(rate.etats).toEqual(["poisoned"]);
+    const reussi = resoudreAttaquePnj(morsure, 14, desRejoues(garde.tirages, faces()), { con: 103 });
+    expect(reussi).toMatchObject({ touche: true, degats: 4, etats: [], sauvegardes: [{ passed: true, roll: 8 }] });
   });
 
   it("raté : ni dégâts, ni état, ni sauvegarde", () => {
@@ -82,8 +91,8 @@ describe("V4-104 — les actions à sauvegarde d'une créature", () => {
     const r = resoudreSauvegardePnj(a, [{ id: "guerriere", sauvegardes: { dex: 1 } }, { id: "voleur", sauvegardes: { dex: 4 } }], faces(3, 3, 3, 3, 3, 4, 18));
     expect(r.degatsLances).toBe(15);
     expect(r.issues).toEqual([
-      { id: "guerriere", total: 5, passed: false, degats: 15, etats: [] },
-      { id: "voleur", total: 22, passed: true, degats: 7, etats: [] },
+      { id: "guerriere", roll: 4, total: 5, passed: false, degats: 15, etats: [] },
+      { id: "voleur", roll: 18, total: 22, passed: true, degats: 7, etats: [] },
     ]);
   });
 
@@ -91,4 +100,18 @@ describe("V4-104 — les actions à sauvegarde d'une créature", () => {
     expect(npcSaveActionFromAction({ name: "Blinding Breath (Recharge 6)", text: "Dexterity Saving Throw: DC 10, each creature in a 15-foot Cone. Failure: The target has the Blinded condition until the end of the mephit's next turn." })).toBeNull();
     expect(npcSaveActionFromAction({ name: "Bite", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage." })).toBeNull();
   });
+
+  it("V4-153 : une sauvegarde changée par une réaction refait ses dégâts et ses états, sans relancer de dé", () => {
+    const souffle = npcSaveActionFromAction(SOUFFLE)!;
+    expect(issueDeSauvegardeRefaite(souffle, 15, true)).toEqual({ degats: 7, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, false)).toEqual({ degats: 15, etats: [] });
+    // Esquive totale : rien sur une réussite, la moitié sur un échec ; sauf Neutralisé.
+    expect(issueDeSauvegardeRefaite(souffle, 15, true, { conditions: [] })).toEqual({ degats: 0, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, false, { conditions: [] })).toEqual({ degats: 7, etats: [] });
+    expect(issueDeSauvegardeRefaite(souffle, 15, true, { conditions: ["incapacitated"] })).toEqual({ degats: 7, etats: [] });
+    const regard = { name: "Regard terrifiant", ability: "wis" as const, dc: 13, zone: null, failDamage: null, failCondition: "frightened", halfOnSuccess: false };
+    expect(issueDeSauvegardeRefaite(regard, 0, false)).toEqual({ degats: 0, etats: ["frightened"] });
+    expect(issueDeSauvegardeRefaite(regard, 0, true)).toEqual({ degats: 0, etats: [] });
+  });
+
 });

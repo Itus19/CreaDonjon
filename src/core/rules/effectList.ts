@@ -150,8 +150,15 @@ export function runEffectList(p: {
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
       }
+      // V4-167 : la durée en formule (Forme sauvage : niveau de Druide / 2 heures), et la forme que la même
+      // activation donne à ce porteur (l'effet la garde : la fiche en lit le profil tant qu'il dure).
+      const d = def.duration;
+      const durationAmount = "amount_formula" in d && d.amount_formula ? nombre(d.amount_formula, refs, p.rng) : undefined;
+      const forme = effects.find((x): x is Extract<ResolvedEffect, { action: "transform" }> => x.action === "transform" && x.who === e.who)?.form;
       applied.push(
         instantiateDurableEffect(def, {
+          ...(durationAmount !== undefined ? { durationAmount } : {}),
+          ...(forme ? { form: forme } : {}),
           bearer: e.who,
           source: p.actorId,
           activationId: p.originId,
@@ -194,6 +201,7 @@ function critEffects(effects: readonly EffectNode[]): EffectNode[] {
   return effects.map((e): EffectNode => {
     if (e.action === "deal_damage") return { ...e, amount: doubleDiceCounts(e.amount) };
     if (e.action === "saving_throw") return { ...e, ...(e.on_fail ? { on_fail: critEffects(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: critEffects(e.on_pass) } : {}) };
+    if (e.action === "hp_threshold") return { ...e, ...(e.on_under ? { on_under: critEffects(e.on_under) } : {}), ...(e.on_over ? { on_over: critEffects(e.on_over) } : {}) };
     return e;
   });
 }
@@ -248,6 +256,10 @@ function montants(effects: readonly EffectNode[], out: Montant[] = []): Montant[
     else if (e.action === "saving_throw") {
       montants(e.on_fail ?? [], out);
       montants(e.on_pass ?? [], out);
+    } else if (e.action === "hp_threshold") {
+      // V4-151 : les 12d12 du Mot de pouvoir mortel se lancent une fois pour les deux cibles du Verbe de la création.
+      montants(e.on_under ?? [], out);
+      montants(e.on_over ?? [], out);
     }
   }
   return out;
@@ -262,6 +274,7 @@ function surLesMontants(effects: readonly EffectNode[], f: (m: Montant) => Monta
   return effects.map((e): EffectNode => {
     if (estMontant(e)) return f(e);
     if (e.action === "saving_throw") return { ...e, ...(e.on_fail ? { on_fail: surLesMontants(e.on_fail, f) } : {}), ...(e.on_pass ? { on_pass: surLesMontants(e.on_pass, f) } : {}) };
+    if (e.action === "hp_threshold") return { ...e, ...(e.on_under ? { on_under: surLesMontants(e.on_under, f) } : {}), ...(e.on_over ? { on_over: surLesMontants(e.on_over, f) } : {}) };
     return e;
   });
 }

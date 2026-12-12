@@ -1,4 +1,5 @@
 import "server-only";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -86,6 +87,8 @@ const zPendingRoll = z.object({
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
   /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
   edge: z.boolean().optional(),
+  /** V4-145 : les états que l'échec de la sauvegarde impose (Contre-charme). */
+  conditions: z.array(z.string().max(40)).max(15).optional(),
   /** V4-146 : des dégâts d'un coup critique (les dés ajoutés sont doublés). */
   critical: z.boolean().optional(),
   /** V4-146 : le type de la créature visée (Châtiment divin contre un Fiélon ou un Mort-vivant). */
@@ -117,6 +120,11 @@ const zWindowChoice = z.object({
   refundIfFailed: z.boolean().optional(),
   /** V4-125 (esquisse A) : les options de Frappe malicieuse offertes avec cette Attaque sournoise ; le choix est revérifié contre elles. */
   cunning: zVueDeFrappe.optional(),
+  /**
+   * V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ. Son joueur la joue lui-même,
+   * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
+   */
+  parSonJoueur: z.literal(true).optional(),
 });
 export type WindowChoice = z.infer<typeof zWindowChoice>;
 
@@ -124,7 +132,7 @@ export type WindowChoice = z.infer<typeof zWindowChoice>;
 export const zRollWindowState = z.object({
   __v: z.literal(1),
   /** D'où vient le jet : la reprise rejoue ce chemin (jet ciblé, sauvegarde demandée, test ou sauvegarde de la fiche). */
-  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn", "solo_opportunity", "table_opportunity"]),
+  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn", "solo_opportunity", "table_opportunity", "table_monster_check"]),
   campaignId: z.string().uuid(),
   combatId: z.string().uuid().nullable(),
   stamp: z.string().nullable(),
@@ -256,7 +264,7 @@ export async function gatherReactors(
     }
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
-    const actor: TriggerActorState = { conditions: [...state.conditions], features: ctx.sheet.features.map((f) => f.key), numbers: numbersByRule[premiere] ?? {} };
+    const actor: TriggerActorState = { conditions: [...state.conditions], features: clesDesAptitudes(ctx.sheet.features), numbers: numbersByRule[premiere] ?? {} };
     pool.ctx = { actors: { ...pool.ctx.actors, [pc.entity_id]: actor } };
   }
   // V4-125 : les états des autres participants (un monstre Invisible ou Caché), pour qu'une réaction qui exige de voir
@@ -310,6 +318,26 @@ export function nomsDesReactions(pool: ReactorPool, reactions: readonly Pick<Eli
     .join(", ");
 }
 
+/** La ligne publique d'une fenêtre (`roll_windows.choices`) : ce que lit chaque répondant, ni CA ni DD. */
+export const zChoixPublic = z.object({
+  user_id: z.string().nullable(),
+  actor_label: z.string(),
+  rule_key: z.string(),
+  activation_id: z.string(),
+  label: z.string(),
+  changes_outcome: z.boolean().nullable(),
+  /** V4-153 : l'entité de l'allié qui joue cette ligne lui-même (`parSonJoueur`). */
+  actor_id: z.string().optional(),
+});
+
+/**
+ * V4-153 (esquisse A) — une réaction d'un allié notée quand le MJ envoie une demande de sauvegarde à un PJ
+ * (le MJ lit toutes les fiches ; la joueuse qui répond, non) : la ligne figée de la fenêtre et sa vue publique.
+ * Offerte seulement si la sauvegarde est ratée. Rien de la fiche de l'allié hors de cette réaction.
+ */
+export const zReactionDAllie = z.object({ choice: zWindowChoice, view: zChoixPublic });
+export type ReactionDAllie = z.infer<typeof zReactionDAllie>;
+
 export type InterveneResult =
   | { kind: "continue"; roll: PendingRoll; automatic: EligibleReaction[] }
   | { kind: "window"; windowId: string };
@@ -343,6 +371,8 @@ export async function interveneOnRoll(
     callerIsGm: boolean;
     /** V4-125 (esquisse A) : les options de Frappe malicieuse de ce roublard, montrées avec son Attaque sournoise. */
     frappes?: { actorId: string; vue: VueDeFrappe };
+    /** V4-153 (esquisse A) : les réactions des alliés notées à la demande, ajoutées si le jet est raté. */
+    alliesSiRate?: readonly ReactionDAllie[];
   },
 ): Promise<InterveneResult> {
   const stamp = params.combat ? turnStamp(params.combat.round, params.combat.turn_index) : null;
@@ -354,11 +384,13 @@ export async function interveneOnRoll(
   const numbersOf = (e: EligibleReaction) => params.pool.meta[e.actorId]?.numbers[cleDesNombres(e.ruleKey, e.slotLevel)] ?? {};
   const roll = automatic.length === 0 ? params.roll : applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: numbersOf(e) })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool: params.pool, automatic, stamp, callerIsGm: params.callerIsGm });
-  if (choices.length === 0) return { kind: "continue", roll, automatic };
+  // V4-153 : les réactions des alliés (Contre-charme), sur un jet qui reste raté après l'automatique.
+  const allies = outcomeOf(roll) === "failure" ? (params.alliesSiRate ?? []) : [];
+  if (choices.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
 
   // Après l'automatique, l'éligibilité peut avoir changé (Chance a relancé un 1) : on la refait.
   const again = automatic.length === 0 ? choices : eligibleReactions({ roll, candidates: params.pool.candidates, ctx: params.pool.ctx, teams: params.pool.teams, stamp, rng: serverRng, positions: params.pool.positions }).choices;
-  if (again.length === 0) return { kind: "continue", roll, automatic };
+  if (again.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
   const ordered = [...again].sort((a, b) => rank(a, roll) - rank(b, roll));
 
   const frappesDe = (e: EligibleReaction): VueDeFrappe | null =>
@@ -380,6 +412,7 @@ export async function interveneOnRoll(
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
   }));
+  stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {
     const a = activationOf(e);
     const nom = a ? (a.label[params.locale] ?? a.label.fr ?? a.id) : e.activationId;
@@ -415,11 +448,75 @@ export async function interveneOnRoll(
         changes_outcome: e.changesOutcome,
         // V4-125 : la ligne du roublard (où son choix s'écrit) et ses options de Frappe malicieuse ; ni CA ni DD.
         ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
-      })),
+      })).concat(allies.map((a) => a.view)),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },
   });
   return { kind: "window", windowId };
+}
+
+/**
+ * V4-153 (esquisse A) — les réactions que les AUTRES PJ du combat pourraient
+ * jouer si ce PJ rate cette sauvegarde (Contre-charme d'un barde à 9 m contre
+ * Charmé ou Effrayé), jugées sur un échec : notées par le MJ quand il envoie
+ * la demande, car la joueuse qui répondra ne lit pas la fiche des autres.
+ * Seulement les lignes d'une joueuse (le MJ a « Continuer »), jouées par elle
+ * (`parSonJoueur`). Coût : la fiche de chaque autre PJ du combat ; l'appelant
+ * ne le demande que pour une sauvegarde qui impose un état.
+ */
+export async function reactionsDesAllies(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    combat: CombatRow;
+    participants: readonly CombatParticipantRow[];
+    pcs: readonly { entity_id: string; user_id: string | null }[];
+    targetEntityId: string;
+    dc: number;
+    conditions: readonly string[];
+    locale: Locale;
+  },
+): Promise<ReactionDAllie[]> {
+  const autres = new Set(params.pcs.filter((c) => c.entity_id !== params.targetEntityId && c.user_id && params.participants.some((p) => p.entity_id === c.entity_id)).map((c) => c.entity_id));
+  if (autres.size === 0) return [];
+  const pool = await gatherReactors(supabase, { campaignId: params.campaignId, participants: params.participants, pcs: params.pcs, only: autres, locale: params.locale });
+  if (pool.candidates.length === 0) return [];
+  const stamp = turnStamp(params.combat.round, params.combat.turn_index);
+  // Un échec d'un point : seule l'issue compte pour le déclencheur (« sauvegarde ratée »), pas le dé.
+  const roll: PendingRoll = { kind: "save", roller: params.targetEntityId, target: null, natural: null, total: params.dc - 1, critRange: 20, ac: null, dc: params.dc, acBonus: 0, damage: null, conditions: [...params.conditions] };
+  const { choices } = eligibleReactions({ roll, candidates: pool.candidates, ctx: pool.ctx, teams: pool.teams, stamp, rng: serverRng, positions: pool.positions });
+  return choices.flatMap((e) => {
+    const meta = pool.meta[e.actorId];
+    const candidat = pool.candidates.find((c) => c.actorId === e.actorId && c.ruleKey === e.ruleKey && c.activation.id === e.activationId);
+    if (e.actorId === params.targetEntityId || !meta?.userId || !candidat) return [];
+    const numbers = meta.numbers[e.ruleKey] ?? {};
+    return [
+      {
+        choice: {
+          actorId: e.actorId,
+          participantId: meta.participantId,
+          userId: meta.userId,
+          ruleKey: e.ruleKey,
+          activationId: e.activationId,
+          reaction: e.reaction,
+          limitKey: e.limitKey,
+          numbers,
+          operations: [...(candidat.activation.roll_operations ?? [])],
+          usage: candidat.usage,
+          parSonJoueur: true as const,
+        },
+        view: {
+          user_id: meta.userId,
+          actor_label: meta.name,
+          rule_key: e.ruleKey,
+          activation_id: e.activationId,
+          label: candidat.activation.label[params.locale] ?? candidat.activation.label.fr ?? candidat.activation.id,
+          changes_outcome: e.changesOutcome,
+          actor_id: e.actorId,
+        },
+      },
+    ];
+  });
 }
 
 /**

@@ -227,3 +227,19 @@ export async function listRelationsOfTypeFromSources(
   if (error) throw new Error(error.message);
   return data;
 }
+
+/** Les liens de plusieurs types qui partent de ces entités, en une lecture (V4-115 : antre, lieux parents). */
+export async function listRelationsOfTypesFromSources(
+  supabase: TypedClient,
+  params: { worldId: string; relationTypes: string[]; sourceIds: string[] }
+): Promise<{ source_entity_id: string; target_entity_id: string; relation_type: string }[]> {
+  if (params.sourceIds.length === 0 || params.relationTypes.length === 0) return [];
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id, relation_type")
+    .eq("world_id", params.worldId)
+    .in("relation_type", params.relationTypes)
+    .in("source_entity_id", params.sourceIds);
+  if (error) throw new Error(error.message);
+  return data;
+}

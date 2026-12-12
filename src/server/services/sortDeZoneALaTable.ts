@@ -17,6 +17,8 @@ import type { Ability } from "@/src/core/rules/abilities";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { castSpell, type CastSpellOutcome, type MetamagicRefusal } from "@/src/server/services/characterActions";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
 import { serverRng } from "@/src/server/services/rng";
 import type { Locale } from "@/src/i18n/request";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -73,6 +75,8 @@ export async function jouerSortDeZoneALaTable(
      * Rien ne bouge d'office : une cible qui rate est annoncée ; la demande d'un PJ porte le recul figé.
      */
     recul?: { push: NonNullable<SaveRequestEffect["push"]>; combatId: string; lignes: readonly CombatParticipantRow[] };
+    /** V4-115 (F3) : le MJ lance ; il décompte les Résistances légendaires des monstres (leur ligne est à lui). */
+    peutEcrireLesMonstres?: boolean;
   }
 ): Promise<
   | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[]; /** V4-147 */ annonces: AnnonceDeDeplacement[] }
@@ -87,12 +91,12 @@ export async function jouerSortDeZoneALaTable(
   let protegees = new Set<string>(faconnees);
   const estPj = (c: CombatParticipantRow) => c.entity_id !== null && p.pcEntityIds.has(c.entity_id);
   const pjs = p.cibles.filter(estPj);
-  const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null }[] = [];
+  const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; legendaire?: number }[] = [];
   for (const c of p.cibles) {
     if (estPj(c)) continue;
     const lu = await lireSauvegarde(supabase, { cible: c, estPj: false, ability: p.ability, imposes: p.imposes, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale });
     faits.push(...lu.faits);
-    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus, selonEtats: avecLImposee(lu.selonEtats, p.issuesImposees?.get(c.id)) });
+    lues.push({ id: `participant:${c.id}`, label: c.label, bonus: lu.bonus, selonEtats: avecLImposee(lu.selonEtats, p.issuesImposees?.get(c.id)), ...(lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) });
   }
 
   // V4-134 (Sort intensifié) : la première cible cochée fait son jet avec le désavantage, si l'option est payée.
@@ -103,7 +107,13 @@ export async function jouerSortDeZoneALaTable(
     intensifiee = payee.includes("heightened") && premiereJouee ? `participant:${premiereJouee}` : null;
     const jouees = lues.filter((l) => !protegees.has(l.id.slice("participant:".length))).map((l) => {
       const issue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
-      const etat: TriggerActorState = { conditions: [], features: [], numbers: { [`save.${p.ability}`]: l.bonus }, ...(issue && issue !== "normal" ? { saveOutcomes: { [p.ability]: issue } } : {}) };
+      const etat: TriggerActorState = {
+        conditions: [],
+        features: [],
+        numbers: { [`save.${p.ability}`]: l.bonus },
+        ...(issue && issue !== "normal" ? { saveOutcomes: { [p.ability]: issue } } : {}),
+        ...(l.legendaire !== undefined ? { legendaryResistance: l.legendaire } : {}),
+      };
       return { id: l.id, etat };
     });
     // Les PJ : l'exécuteur joue pour eux un échec, sans dé, seulement pour figer l'effet qui dure de leur demande.
@@ -114,6 +124,16 @@ export async function jouerSortDeZoneALaTable(
   if ("error" in cast) return { ok: false, error: cast.error, ...("refus" in cast ? { refus: cast.refus } : {}) };
 
   const resolus = cast.jeu?.effects ?? [];
+  // V4-115 (F3) : les Résistances légendaires employées ; au nom d'une joueuse, par l'écriture signée du moteur.
+  faits.push(
+    ...(await decompterResistancesLegendaires(supabase, {
+      resolus,
+      ecrire: p.peutEcrireLesMonstres === true ? ecrireUsages(supabase, p.castBase.actorUserId) : ecrireUsagesSignes(supabase, p.campaignId),
+      peutEcrire: true,
+      note: p.spellName,
+      lignes: p.cibles,
+    })),
+  );
   const annonces: AnnonceDeDeplacement[] = [];
   const annoncerLeRecul = (participantId: string) => {
     if (!p.recul) return;
@@ -212,7 +232,7 @@ function etatsDe(c: CombatParticipantRow): string[] {
 export async function lireSauvegarde(
   supabase: TypedClient,
   p: { cible: CombatParticipantRow; estPj: boolean; ability: Ability; imposes: readonly string[]; campaignId: string; worldId: string; locale: Locale }
-): Promise<{ bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; faits: string[] }> {
+): Promise<{ bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; faits: string[]; /** V4-115 (F3) */ legendaire?: number }> {
   const c = p.cible;
   const etats = etatsDe(c);
   const faits: string[] = [];
@@ -227,7 +247,7 @@ export async function lireSauvegarde(
   if (lu.hint) faits.push(lu.hint);
   const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const parEtats = sauvegardeSelonEtats(profil, p.ability) ?? (sauvegardesAvecAvantage(etats).includes(p.ability) ? "advantage" : null);
-  return { bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage), faits };
+  return { bonus: lu.bonus + lu.situation.bonus + ajout, selonEtats: issueAvecSituation(parEtats, lu.situation.avantage), faits, ...(lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) };
 }
 
 /** L'issue imposée par le lanceur s'ajoute à celle des états : l'échec l'emporte, un désavantage annule un avantage. */

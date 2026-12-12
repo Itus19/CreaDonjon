@@ -28,6 +28,8 @@ export default function RangeesLancer({
     combatId: string;
     enCours: boolean;
     apresJet: () => void;
+    /** V4-115 : c'est son tour ; ses actions légendaires attendent la fin du tour d'une autre créature. */
+    sonTour?: boolean;
   };
 }) {
   const t = useTranslations("initiative");
@@ -61,6 +63,7 @@ export default function RangeesLancer({
           acteurId: contexte.acteur.id,
           quoi: l.kind === "sort" ? { kind: "sort", cle: l.cle } : { kind: "sauvegarde", nom: l.cle },
           cibleIds: [...cochees],
+          ...(l.legendaire ? { legendaire: l.legendaire.nom } : {}),
         },
         t("erreurLancer"),
       );
@@ -83,15 +86,19 @@ export default function RangeesLancer({
   return (
     <>
       {lancables.map((l) => {
-        const cle = `${l.kind}:${l.cle}${l.cout ? `:${l.cout}` : ""}`;
+        const cle = `${l.legendaire ? "legendaire:" : ""}${l.kind}:${l.cle}${l.cout ? `:${l.cout}` : ""}`;
         const { niveau } = l.kind === "sort" ? classerSort(blocs[l.cle]) : { niveau: null };
         const morceaux = [
+          // V4-115 (esquisse A) : « Légendaire · 1 », et le verrou d'une action déjà jouée depuis son tour.
+          l.legendaire ? t("legendaireCout", { cout: l.legendaire.cout }) : null,
+          l.legendaire?.verrouillee ? t("legendaireVerrouillee") : null,
           l.kind === "sort" ? (blocs[l.cle] ? (niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau: niveau ?? 0 })) : t("incantation")) : null,
           l.recharge ? (l.reste === 0 ? t("rechargeVide") : t("recharge")) : l.usages === null ? (l.kind === "sort" ? t("aVolonte") : null) : t("usagesJour", { reste: l.reste ?? 0, max: l.usages }),
           l.dd !== null ? t("sauvegardeDd", { dd: l.dd }) : null,
           l.cout === "bonus" ? t("coutBonus") : l.cout === "reaction" ? t("coutReaction") : null,
         ].filter((m): m is string => m !== null);
-        const epuise = l.reste === 0;
+        const epuise = l.reste === 0 || (l.legendaire !== undefined && !l.legendaire.possible);
+        const horsTour = l.legendaire !== undefined && contexte.sonTour === true;
         return (
           <li key={cle} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
@@ -99,7 +106,14 @@ export default function RangeesLancer({
                 <b className="truncate text-sm font-semibold text-ink">{l.nom}</b>
                 <small className="truncate text-xs text-ink-muted">{morceaux.join(" · ")}</small>
               </span>
-              <button type="button" disabled={!contexte.enCours || epuise || busy} title={contexte.enCours ? undefined : t("jetsApresDebut")} onClick={() => ouvrir(cle)} className={BOUTON} aria-expanded={ouvert === cle}>
+              <button
+                type="button"
+                disabled={!contexte.enCours || epuise || horsTour || busy}
+                title={!contexte.enCours ? t("jetsApresDebut") : horsTour ? t("legendaireSonTour") : undefined}
+                onClick={() => ouvrir(cle)}
+                className={BOUTON}
+                aria-expanded={ouvert === cle}
+              >
                 {t("lancer")} ▸
               </button>
             </div>

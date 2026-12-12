@@ -12,7 +12,7 @@ import type { TriggerZone } from "@/src/core/rules/triggers";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { armeDuPersonnage, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { reactionSelonLeType, targetProfileFor } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants } from "@/src/server/repos/combats";
@@ -83,12 +83,18 @@ function reactorKey(targetId: string | null): string | null {
  */
 function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natural: number): { weaponDice?: { count: number; faces: number; sum: number; min?: number } } {
   if (pending.kind !== "weapon_damage") return {};
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
   if (!weapon) return {};
   const des = weaponDiceForRoll(weapon.damageDice, pending.die_max, natural);
   return des ? { weaponDice: { ...des, ...(pending.die_min ? { min: pending.die_min } : {}) } } : {};
+}
+
+function proprietesDeLArme(ctx: CharacterActionContext, pending: PendingRequest): { weaponProperties?: string[] } {
+  if (pending.kind !== "weapon_attack" && pending.kind !== "weapon_damage") return {};
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  return "error" in tenue || !tenue.weapon ? {} : { weaponProperties: weaponRollProperties(tenue.weapon) };
 }
 
 /**
@@ -98,10 +104,10 @@ function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natu
  */
 export function soloCritRange(ctx: CharacterActionContext, pending: PendingRequest): number {
   if (pending.kind !== "weapon_attack") return 20;
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}), ...(item ? { item: `item:${item.id}` } : {}) }).critRange;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
+  return rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(weapon ? { properties: weaponRollProperties(weapon) } : {}), ...(weapon ? { item: `item:${pending.action_id}` } : {}) }).critRange;
 }
 
 /**
@@ -112,9 +118,9 @@ export function soloCritRange(ctx: CharacterActionContext, pending: PendingReque
  */
 export function attaqueAuCorpsACorps(ctx: CharacterActionContext | null | undefined, pending: PendingRequest): boolean {
   if (pending.kind !== "weapon_attack" || !ctx) return true;
-  const item = ctx.inventoryData?.items.find((i) => i.id === pending.action_id);
-  const ref = item && "ref" in item ? item.ref : null;
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  const weapon = "error" in tenue ? null : tenue.weapon;
   return !weapon?.isRanged;
 }
 
@@ -196,6 +202,8 @@ export async function soloRollWindow(
     acBonus: 0,
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
+    // V4-167 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
+    ...proprietesDeLArme(params.ctx, params.pending),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
     ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };
@@ -293,4 +301,174 @@ export async function fenetreSurAttaqueDePnj(
   });
   if (result.kind === "window") return { kind: "window", windowId: result.windowId };
   return { kind: "continue", touche: outcomeOf(result.roll) !== "miss" };
+}
+
+/**
+ * V4-150 — les dégâts d'un PNJ qui vient de toucher le personnage : le tour s'arrête si une réaction peut les
+ * changer (Mots cinglants : le dé du barde retiré ; Esquive instinctive : la moitié). Comme la fenêtre de
+ * l'attaque, la reprise rejoue la suite du tour des PNJ (origine `solo_npc_turn`) avec les dégâts modifiés.
+ *
+ * Coût : seulement quand un PNJ inflige des dégâts au personnage, et seulement si sa fiche porte une réaction
+ * sur un jet de dégâts (garde sans lecture) ; alors le réservoir du personnage ; une écriture si une fenêtre s'ouvre.
+ */
+export async function fenetreSurDegatsDePnj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pc: CharacterActionContext;
+    pnjParticipantId: string;
+    label: string;
+    degats: number;
+  },
+): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
+  const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
+  // Q1 : sans réaction sur des dégâts sur sa fiche, rien n'est lu.
+  if (!params.pc.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.roll === "damage"))) return sansReaction;
+  const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
+  if (!campagne) return sansReaction;
+  const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: campagne.world_id, userId: params.callerId });
+  const { pool, combat } = await selfReactorPool(supabase, { campaignId: params.campaignId, entityId: params.pc.entityId, userId: params.callerId, callerIsGm, loaded: params.pc, zones, locale: params.locale });
+  const roll: PendingRoll = {
+    kind: "damage",
+    roller: `participant:${params.pnjParticipantId}`,
+    target: params.pc.entityId,
+    natural: null,
+    total: params.degats,
+    critRange: 20,
+    ac: null,
+    dc: null,
+    acBonus: 0,
+    damage: { base: params.degats, multiplier: 1 },
+  };
+  const result = await interveneOnRoll(supabase, {
+    callerIsGm,
+    campaignId: params.campaignId,
+    combat,
+    roll,
+    pool,
+    label: params.label,
+    resume: { pcEntityId: params.pc.entityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
+    origin: "solo_npc_turn",
+    locale: params.locale,
+  });
+  if (result.kind === "window") return { kind: "window", windowId: result.windowId };
+  if (result.automatic.length === 0) return sansReaction;
+  return { kind: "continue", degats: Math.max(0, result.roll.total), names: nomsDesReactions(pool, result.automatic) };
+}
+
+/**
+ * V4-150 — le test d'un PNJ qui réussit contre le personnage (se dégager de sa prise) : le tour s'arrête si une
+ * réaction peut le faire rater (Mots cinglants). La reprise rejoue la suite du tour des PNJ (origine `solo_npc_turn`)
+ * avec l'issue du test refaite. Même garde que les dégâts : sans réaction sur un test à la fiche, rien n'est lu.
+ */
+export async function fenetreSurTestDePnj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pc: CharacterActionContext;
+    pnjParticipantId: string;
+    label: string;
+    natural: number | null;
+    total: number;
+    dc: number;
+  },
+): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; reussi: boolean; names: string | null }> {
+  const sansReaction = { kind: "continue" as const, reussi: params.total >= params.dc, names: null };
+  if (!params.pc.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && (a.trigger.roll === "check" || a.trigger.roll === "d20") && a.trigger.subject !== "self"))) return sansReaction;
+  const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
+  if (!campagne) return sansReaction;
+  const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: campagne.world_id, userId: params.callerId });
+  const { pool, combat } = await selfReactorPool(supabase, { campaignId: params.campaignId, entityId: params.pc.entityId, userId: params.callerId, callerIsGm, loaded: params.pc, zones, locale: params.locale });
+  const roll: PendingRoll = {
+    kind: "check",
+    roller: `participant:${params.pnjParticipantId}`,
+    target: null,
+    natural: params.natural,
+    total: params.total,
+    critRange: 20,
+    ac: null,
+    dc: params.dc,
+    acBonus: 0,
+    damage: null,
+  };
+  const result = await interveneOnRoll(supabase, {
+    callerIsGm,
+    campaignId: params.campaignId,
+    combat,
+    roll,
+    pool,
+    label: params.label,
+    resume: { pcEntityId: params.pc.entityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
+    origin: "solo_npc_turn",
+    locale: params.locale,
+  });
+  if (result.kind === "window") return { kind: "window", windowId: result.windowId };
+  return { kind: "continue", reussi: outcomeOf(result.roll) === "success", names: result.automatic.length > 0 ? nomsDesReactions(pool, result.automatic) : null };
+}
+
+/**
+ * V4-153 — le personnage rate la sauvegarde qu'une capacité d'un PNJ lui
+ * impose pendant le tour des PNJ (un regard qui effraie, une toile) : le tour
+ * s'arrête si une réaction de sa fiche peut la changer (Contre-charme contre
+ * Charmé ou Effrayé, Indomptable, Inspiration héroïque). `conditions` : les
+ * états qu'impose l'échec (`PendingRoll.conditions`), que lit le déclencheur
+ * `against_conditions`. La reprise refait l'issue sans relancer de dé.
+ *
+ * Coût : seulement sur une sauvegarde ratée du personnage, et seulement si sa
+ * fiche porte une réaction sur un jet de sauvegarde (aucune lecture sinon).
+ */
+export async function fenetreSurSauvegardeDuPj(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+    pc: CharacterActionContext;
+    pnjParticipantId: string;
+    label: string;
+    natural: number;
+    total: number;
+    dc: number;
+    conditions: readonly string[];
+  },
+): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; reussi: boolean; names: string | null }> {
+  const sansReaction = { kind: "continue" as const, reussi: params.total >= params.dc, names: null };
+  if (!params.pc.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && (a.trigger.roll === "save" || a.trigger.roll === "d20")))) return sansReaction;
+  const [scene, campagne] = await Promise.all([getSceneState(supabase, params.campaignId), getCampaignById(supabase, params.campaignId)]);
+  if (!campagne) return sansReaction;
+  const zones: Record<string, TriggerZone> = Object.fromEntries((scene?.present ?? []).map((p) => [p.entityId, p.zone]));
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: campagne.world_id, userId: params.callerId });
+  const { pool, combat } = await selfReactorPool(supabase, { campaignId: params.campaignId, entityId: params.pc.entityId, userId: params.callerId, callerIsGm, loaded: params.pc, zones, locale: params.locale });
+  const roll: PendingRoll = {
+    kind: "save",
+    roller: params.pc.entityId,
+    target: null,
+    natural: params.natural,
+    total: params.total,
+    critRange: 20,
+    ac: null,
+    dc: params.dc,
+    acBonus: 0,
+    damage: null,
+    conditions: [...params.conditions],
+  };
+  const result = await interveneOnRoll(supabase, {
+    callerIsGm,
+    campaignId: params.campaignId,
+    combat,
+    roll,
+    pool,
+    label: params.label,
+    resume: { pcEntityId: params.pc.entityId, campaignId: params.campaignId, pnjParticipantId: params.pnjParticipantId },
+    origin: "solo_npc_turn",
+    locale: params.locale,
+  });
+  if (result.kind === "window") return { kind: "window", windowId: result.windowId };
+  return { kind: "continue", reussi: outcomeOf(result.roll) === "success", names: result.automatic.length > 0 ? nomsDesReactions(pool, result.automatic) : null };
 }

@@ -23,4 +23,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-158.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+*Premier temps, le serveur (12 décembre 2026).* Le ticket reste ouvert pour l'écran (Sonnet), qui attend V4-158.
+- Noyau : `src/core/dice/deLaTable.ts`. `rngDeLaTable` est un `Rng` qui sert d'abord les dés saisis, dans l'ordre, quand la forme du dé demandé est la même, puis laisse le hasard du serveur lancer le reste. La résolution est donc exactement la même qu'un jet lancé par l'app (même motif que `rngRejoue`, Sort renforcé). `zDesDeLaTable` borne chaque dé (forme connue, 1 à faces, 40 dés au plus).
+- Routes `targeted-roll` (MJ, pour tout PJ ou monstre) et `player-targeted-roll` (une joueuse, son PJ ou sa créature pilotée) : champ `tableDice` (`[{ faces, value }]`). Une attaque prend un ou deux d20, jamais de dégâts ; des dégâts, des soins, un sort à sauvegarde, aucun d20.
+- Les d20 vont au jet d'attaque (arme, sort, monstre), les autres dés à la formule principale des dégâts (arme, sort, monstre, soins). Ce que le jet demande en plus (Bénédiction, Marque du chasseur, second d20 d'un avantage que le MJ n'avait pas prévu) est lancé par le serveur.
+- Journal : « Brunhild attaque Gobelin 1 (Épée courte) : 14 (dé de la table) + 5 = 19 contre CA 15 — touché. », puis « Dé de la table : d20 : 14 ; le reste lancé par l'app. ». Un dé saisi que le jet n'a pas demandé est dit ignoré. `dice_rolls.detail.byHand` pour un jet de monstre ; `by_hand` dans le jet journalisé. Aucune migration.
+- Tests : `deLaTable.test.ts` (noyau), `lib/combats/schemas.test.ts` (bornes), `targetedRoll.integration.test.ts` (14 saisi, 20 critique, 1 échec, dégâts saisis appliqués puis annulés).
+
+*Reste, l'écran (après V4-158)* : l'entrée « Dé de la table » de `OutilDes` à côté de « Lancer », et `SaisieVraiDe` qui passe au dé seul pour les sauvegardes.
