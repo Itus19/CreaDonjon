@@ -244,6 +244,33 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
   });
 });
 
+describe("V4-115 — une action légendaire portée par le moteur, à la table (esquisse A)", () => {
+  const BALAYAGE = {
+    name: "Balayage",
+    text: "Dexterity Saving Throw: DC 16, each creature in a 10-foot Emanation originating from the dragon. Failure: 13 (2d8 + 4) Bludgeoning damage. Success: Half damage. The dragon can't take this action again until the start of its next turn.",
+  };
+  beforeEach(() => {
+    DRAGONNE.legendary_actions = [BALAYAGE] as never[];
+    // La personne joue d'abord (initiative 20) : le tour en cours n'est pas celui de la dragonne.
+    lignes = [ligne({ id: "dragonne", entity_id: "dragonne", initiative: 5 }), ligne({ id: "pj", entity_id: "kaelis", is_ally: true, initiative: 20 })];
+  });
+
+  it("hors de son tour : la sauvegarde part, le budget et le verrou s'écrivent avec, et le journal le dit", async () => {
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Balayage" }, cibleIds: ["pj"], legendaire: "Balayage" });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.ok && r.faits[0]).toBe("dragonne joue une action légendaire : Balayage (reste 2 sur 3).");
+    expect(patchs[0]?.patch).toEqual({ resourcesUsed: { "legendary-actions": 1, "legendary-lock:balayage": 1 } });
+  });
+
+  it("verrouillée depuis son dernier tour, ou pendant son propre tour : refusée", async () => {
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", initiative: 5, resources_used: { "legendary-actions": 1, "legendary-lock:balayage": 1 } });
+    expect(await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Balayage" }, cibleIds: ["pj"], legendaire: "Balayage" })).toEqual({ ok: false, reason: "legendaire_impossible" });
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", initiative: 25 });
+    expect(await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Balayage" }, cibleIds: ["pj"], legendaire: "Balayage" })).toEqual({ ok: false, reason: "legendaire_impossible" });
+    expect(patchs).toEqual([]);
+  });
+});
+
 describe("V4-154 — la sauvegarde qu'un monstre impose à un PJ joué par une personne lui est demandée", () => {
   it("le Souffle : le PJ reçoit sa demande (dégâts figés, moitié sur une réussite), rien ne lui est appliqué ; le garde fait la sienne aussitôt", async () => {
     joueuse = "u-kaelis";

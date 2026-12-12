@@ -25,7 +25,9 @@ import {
 } from "@/lib/ui/initiative";
 import AnneauPv from "./AnneauPv";
 import IconeGenre from "./IconeGenre";
-import ActionsParticipant, { type DetailsParticipant } from "./ActionsParticipant";
+import ActionsParticipant, { legendairesDesDetails, type DetailsParticipant } from "./ActionsParticipant";
+import { legendairesDuProfil, pastilles } from "@/lib/ui/legendairesALaTable";
+import { MARQUE_ANTRE, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { demandeUneSource } from "@/src/core/rules/etats";
 
@@ -44,6 +46,7 @@ export default function LigneParticipant({
   combatId,
   participants,
   porteursDAura,
+  profilLegendaire,
   actif,
   ouvert,
   enCours,
@@ -69,6 +72,8 @@ export default function LigneParticipant({
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura du combat. */
   porteursDAura: readonly string[];
+  /** V4-115 : son budget légendaire et ses Résistances par jour, lus pour tout le combat (pastilles sans déplier). */
+  profilLegendaire?: ProfilLegendaire | undefined;
   actif: boolean;
   ouvert: boolean;
   enCours: boolean;
@@ -109,7 +114,14 @@ export default function LigneParticipant({
   const pv = libellePv(p);
   const aPv = p.hp_max !== null && p.hp_max > 0;
   const horsCombat = aPv && (p.hp_current ?? 0) <= 0;
-  const repereLigne = etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
+  // V4-115 (esquisse A) : le budget légendaire et les Résistances légendaires, en pastilles sur la ligne.
+  // La fiche dépliée fait foi ; sinon le profil lu pour tout le combat, et les restes de la ligne.
+  const legendaires = legendairesDesDetails(details, p.resources_used, p.conditions) ?? legendairesDuProfil(profilLegendaire, p.resources_used, p.conditions);
+  const compteurs = [
+    ...(legendaires && legendaires.budget > 0 ? [{ quoi: t("legendaire"), reste: legendaires.restant, max: legendaires.budget }] : []),
+    ...(legendaires?.resistance ? [{ quoi: t("resistanceLegendaire"), reste: legendaires.resistance.reste, max: legendaires.resistance.max }] : []),
+  ];
+  const repereLigne = compteurs.length > 0 || etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
   const peutRenommer = !p.is_ally && !estUnPj(p);
   // V4-146 (esquisse A) : sur un allié, une pastille par porteur d'aura quand l'un des deux n'a pas de jeton ; posés tous deux, le plan mesure.
   const dansLAura = aurasADire(p, participants, porteursDAura);
@@ -129,6 +141,13 @@ export default function LigneParticipant({
   function basculerEtat(nom: string) {
     const suite = etats.includes(nom) ? etats.filter((e) => e !== nom) : [...etats, nom];
     void onModifier({ conditions: suite }, `${t("etat")} : ${nom}`);
+  }
+
+  /** V4-115 (antre, esquisse A) : la créature combat dans son antre ou non ; son budget et ses Résistances en suivent. */
+  function basculerAntre() {
+    const dedans = etats.includes(MARQUE_ANTRE);
+    const suite = dedans ? etats.filter((e) => e !== MARQUE_ANTRE) : [...etats, MARQUE_ANTRE];
+    void onModifier({ conditions: suite }, t(dedans ? "horsDeSonAntre" : "dansSonAntre", { nom: p.label }));
   }
 
   /** Charmé, Effrayé, Empoigné (et un état maison lié à sa source, V4-124) : on demande d'abord par qui ; les autres états se posent tout de suite. */
@@ -192,6 +211,11 @@ export default function LigneParticipant({
                 {etats.map((e) => (
                   <span key={e} className="rounded-full border border-gm px-1.5 text-xs text-gm">
                     {conditionLabel(e)}
+                  </span>
+                ))}
+                {compteurs.map((c) => (
+                  <span key={c.quoi} title={t("pastillesDe", c)} className="whitespace-nowrap rounded-full border border-accent/60 px-1.5 text-xs text-accent">
+                    {c.quoi} <span className="font-mech tracking-[0.15em]">{pastilles(c.reste, c.max)}</span>
                   </span>
                 ))}
                 {concentration && <span className="rounded-full border border-edge px-1.5 text-xs text-ink-soft">{t("concentration", { sort: concentration })}</span>}
@@ -298,6 +322,11 @@ export default function LigneParticipant({
             {nomOrigine && (
               <button type="button" disabled={occupe} onClick={() => void onModifier({ label: nomOrigine }, t("nomOrigineRetabli"))} className={PETIT_BOUTON}>
                 {t("nomOrigine")}
+              </button>
+            )}
+            {legendaires?.aUnAntre && (
+              <button type="button" disabled={occupe} onClick={basculerAntre} aria-pressed={etats.includes(MARQUE_ANTRE)} title={t("antreAide")} className={PETIT_BOUTON}>
+                {t("antre")} {etats.includes(MARQUE_ANTRE) ? "●" : "○"}
               </button>
             )}
             <button type="button" onClick={() => setFiche((v) => !v)} aria-expanded={fiche} className={PETIT_BOUTON}>
@@ -436,7 +465,7 @@ export default function LigneParticipant({
             <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
             <ActionsParticipant
               details={details}
-              contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet }}
+              contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif }}
             />
           </div>
 

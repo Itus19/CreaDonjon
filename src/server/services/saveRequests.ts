@@ -34,6 +34,8 @@ import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/s
 import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
+import { ecrireUsages } from "@/src/server/services/ecrireUsages";
 import { rngDeLaTable } from "@/src/core/dice/deLaTable";
 import type { AnswerSaveRequestInput } from "@/lib/saveRequests/schemas";
 
@@ -148,6 +150,8 @@ export async function answerSaveRequest(
   const hints: string[] = [];
   // V3.1-169 : la cible telle que le combat la porte (MJ), pour ses défenses aux dégâts.
   let cibleParticipant: CombatParticipantRow | null = null;
+  /** V4-115 (F3) : les Résistances légendaires qui restent au monstre visé. */
+  let legendaire: number | undefined;
   if (answeringAsTarget) {
     if (!ctx) return { ok: false, reason: "no_target" };
     const save = ctx.sheet.savingThrows[request.ability as keyof typeof ctx.sheet.savingThrows];
@@ -170,6 +174,7 @@ export async function answerSaveRequest(
     bonus = found.bonus;
     dice = found.dice;
     situation = found.situation;
+    legendaire = found.legendaire;
     if (found.hint) hints.push(found.hint);
   }
 
@@ -261,7 +266,19 @@ export async function answerSaveRequest(
     const relue = await getSaveRequestById(supabase, request.id);
     return { ok: false, reason: relue && relue.status !== "pending" ? "not_pending" : "refused" };
   }
-  const passed = total >= request.dc;
+  let passed = total >= request.dc;
+  // V4-115 (F3, esquisse A) : ratée, le monstre emploie sa Résistance légendaire s'il lui en reste ; d'office, annulable.
+  if (!passed && cibleParticipant && (legendaire ?? 0) > 0) {
+    passed = true;
+    hints.push(
+      ...(await decompterResistancesLegendaires(supabase, {
+        resolus: [{ action: "saving_throw", who: `participant:${cibleParticipant.id}`, ability: request.ability, dc: request.dc, roll: natural ?? 0, total, passed: true, legendary_resistance: true }],
+        ecrire: ecrireUsages(supabase, params.callerId),
+        peutEcrire: true,
+        note: request.label,
+      }))
+    );
+  }
 
   const sessionId = await getOrOpenSessionForCampaign(supabase, request.campaign_id);
   await insertDiceRoll(supabase, {
