@@ -2,9 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { NIVEAU_MAX_INTERVENTION, SOUHAIT } from "@/src/core/rules/clerc";
+import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, NIVEAU_MAX_INTERVENTION, RESSOURCE_INTERVENTION, SOUHAIT } from "@/src/core/rules/clerc";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { epoqueDesRegles } from "@/src/server/repos/epoqueDesRegles";
+import { spellGenre } from "@/src/core/rules/spellCast";
 import { listEntriesInRulesetChain, resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
@@ -55,4 +58,38 @@ async function lire(supabase: TypedClient, rulesetId: string, locale: Locale): P
     const effects = zEffectsBlockData.safeParse(b?.blocksByType.get("effects"));
     return [{ key: s.key, label: s.name, casting: casting.data, effects: effects.success ? effects.data : undefined }];
   });
+}
+
+export interface SortDInterventionALaTable {
+  key: string;
+  label: string;
+  level: number;
+  genre: "spell_attack" | "spell_save" | "heal" | "spell_effect";
+  area?: ReturnType<typeof zSpellCastingBlockData.parse>["area"];
+}
+
+/**
+ * V4-171 (esquisse 3A) — la rangée « Intervention divine » de la table : les
+ * sorts permis à ce clerc (Souhait au niveau 20), triés par niveau puis nom ;
+ * vide sans l'aptitude ou quand l'Intervention est dépensée. Coût : son état
+ * de jeu, puis la liste en mémoire (`sortsDIntervention`).
+ */
+export async function sortsDInterventionDuClerc(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; locale: Locale },
+): Promise<{ disponible: boolean; sorts: SortDInterventionALaTable[] }> {
+  if (!p.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE)) return { disponible: false, sorts: [] };
+  const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
+  if ((etat.resources[RESSOURCE_INTERVENTION] ?? 0) >= 1) return { disponible: false, sorts: [] };
+  const supreme = p.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE_SUPREME);
+  const sorts = (await sortsDIntervention(supabase, p.ctx.rulesetId, p.locale))
+    .filter((s) => s.key !== SOUHAIT || supreme)
+    .flatMap((s): SortDInterventionALaTable[] => {
+      // Le bouton de la table selon ce que le moteur sait jouer (même critère que `classerSort`) ; un sort laissé au récit n'en a pas.
+      const g = spellGenre(s.effects);
+      const genre = g === "attack" ? "spell_attack" : g === "save" ? "spell_save" : g === "heal" ? "heal" : g === "threshold" ? "spell_effect" : null;
+      return genre ? [{ key: s.key, label: s.label, level: s.casting.level, genre, ...(s.casting.area ? { area: s.casting.area } : {}) }] : [];
+    })
+    .sort((a, b) => a.level - b.level || a.label.localeCompare(b.label, p.locale));
+  return { disponible: true, sorts };
 }

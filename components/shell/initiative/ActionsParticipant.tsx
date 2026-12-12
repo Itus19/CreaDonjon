@@ -5,6 +5,7 @@ import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { useEffect, useMemo, useState } from "react";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
 import type { VueFormeSauvage } from "@/src/server/services/formesSauvagesALaTable";
+import type { SortDInterventionALaTable } from "@/src/server/services/sortsDIntervention";
 import { useTranslations } from "next-intl";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
@@ -152,6 +153,56 @@ interface Contexte {
   apresJet: () => void;
   /** V4-115 : c'est le tour de ce participant (ses actions légendaires attendent). */
   sonTour: boolean;
+}
+
+/**
+ * V4-171 (esquisse 3A, choix de l'auteur) — la rangée « Intervention divine » : la liste des sorts de clerc
+ * permis se lit au toucher (une lecture, sur ce geste seul) ; choisir un sort ouvre l'outil de dés, l'action
+ * marquée `divineIntervention` (sans emplacement ni composante matérielle). `castSpell` revérifie tout.
+ */
+function RangeeIntervention({ entityId, contexte, ouvrir }: { entityId: string; contexte: Contexte; ouvrir: ReturnType<typeof useOuvrirJet> }) {
+  const t = useTranslations("initiative");
+  const [liste, setListe] = useState<{ disponible: boolean; sorts: SortDInterventionALaTable[] } | "chargement" | "erreur" | null>(null);
+  const indice = contexte.enCours ? undefined : t("jetsApresDebut");
+  async function charger() {
+    setListe("chargement");
+    try {
+      setListe(await posterActionFiche(entityId, "divine-intervention", { campaignId: contexte.campaignId }, t("erreurActions")));
+    } catch (e) {
+      console.error("Sorts de l'Intervention divine non lus", e);
+      setListe("erreur");
+    }
+  }
+  function lancer(s: SortDInterventionALaTable) {
+    const action = { kind: "spell" as const, spellKey: s.key, slotLevel: s.level, divineIntervention: true as const };
+    const libelle = s.genre === "spell_attack" ? t("touche") : s.genre === "spell_save" ? t("sauvegarde") : s.genre === "spell_effect" ? t("prononcer") : t("soin");
+    ouvrir({ nom: s.label, titre: `${s.label} · ${t("interventionDivine")} · ${libelle}`, kind: s.genre, action, formule: null, touche: s.genre === "spell_attack", ...(s.area ? { zone: s.area } : {}) });
+  }
+  return (
+    <Rangee nom={t("interventionDivine")} detail={t("interventionDivineRangee")}>
+      {liste === null && (
+        <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => void charger()} className={BOUTON_JET}>
+          {t("choisirUnSort")} ▸
+        </button>
+      )}
+      {liste === "chargement" && <span className="text-xs text-ink-muted">{t("chargement")}</span>}
+      {liste === "erreur" && <span className="text-xs text-danger">{t("erreurActions")}</span>}
+      {typeof liste === "object" && liste !== null && !liste.disponible && <span className="text-xs text-ink-muted">{t("interventionDepensee")}</span>}
+      {typeof liste === "object" && liste !== null && liste.disponible && (
+        <Dropdown
+          value={t("choisirUnSort")}
+          forme="pastille"
+          disabled={!contexte.enCours}
+          aria-label={t("interventionDivine")}
+          options={liste.sorts.map((s, i) => ({ value: String(i), label: `${s.label} · ${s.level === 0 ? t("sortMineur") : t("sortNiveau", { niveau: s.level })}` }))}
+          onChange={(v) => {
+            const s = liste.sorts[Number(v)];
+            if (s) lancer(s);
+          }}
+        />
+      )}
+    </Rangee>
+  );
 }
 
 /** Toutes les actions d'un participant, deux boutons « touche » puis « dégâts » (ou la sauvegarde). */
@@ -453,6 +504,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           </Rangee>
         );
       })}
+      {/* V4-171 (esquisse 3A) : l'Intervention divine du clerc, sur un sort de clerc préparé ou non. */}
+      {contexte.acteur.entity_id && interventionDivineProposee({ classes, spellKey: "", niveau: 1 }) && <RangeeIntervention entityId={contexte.acteur.entity_id} contexte={contexte} ouvrir={ouvrir} />}
       {groupes && <TitreGroupe>{to("objets")}</TitreGroupe>}
       {lanceurs.map((o) => {
         const nom = o.inscrit ? `${nomDe(o.ref)} (${nomDe({ kind: "rule", key: o.inscrit })})` : nomDe(o.ref);
