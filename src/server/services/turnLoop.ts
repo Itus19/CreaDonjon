@@ -5,6 +5,7 @@ import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
+import { clercSolo } from "@/src/server/services/clercSolo";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
@@ -541,10 +542,16 @@ async function applyResolvedTurn(
       ? null
       : await druideSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const druideEnCombat = druide?.geste ? { geste: druide.geste, fait: druide.fait, aide: null } : null;
+  // V4-171 : le Conduit divin du clerc par la phrase (Renvoi, Étincelle divine, Survivance), en combat.
+  const clerc =
+    ordre || lutte || rage || source || druide || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+      ? null
+      : await clercSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
+  const clercEnCombat = clerc?.geste ? { geste: clerc.geste, fait: clerc.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || clerc ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? clercEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,

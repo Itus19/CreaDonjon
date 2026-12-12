@@ -710,6 +710,13 @@ async function moveTurn(
         console.error("Fin de Forme sauvage au tour impossible", err);
       }
     }
+    // V4-171 : le Renvoi des morts-vivants tombe quand le clerc est Neutralisé, à 0 PV ou mort.
+    try {
+      const { renvoisInterrompus } = await import("@/src/server/services/renvoiAuTour");
+      await renvoisInterrompus(supabase, { campaignId: combat.campaign_id, participantIds: participants.map((p) => p.id), callerId: params.actorUserId, callerIsGm: true, noms: new Map(participants.filter((p) => p.entity_id).map((p) => [p.entity_id!, p.label])) });
+    } catch (err) {
+      console.error("Fin du Renvoi au tour impossible", err);
+    }
   }
 
   // V3.1-130 (ADR 0060 §3) : les effets qui durent suivent la bascule — fin du

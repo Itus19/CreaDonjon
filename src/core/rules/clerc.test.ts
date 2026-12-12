@@ -22,6 +22,8 @@ import {
   etincelleDemandee,
   interventionDemandee,
   interventionPermise,
+  nommeDansLaPhrase,
+  renvoiInterrompu,
   renvoiDemande,
   repartirSurvivance,
   soinDuGuerisseurBeni,
@@ -257,5 +259,22 @@ describe("les phrases du solo", () => {
     expect(etincelleDemandee("étincelle divine sur le zombie")).toBe("degats");
     expect(etincelleDemandee("je frappe le zombie")).toBeNull();
     expect(survivanceDemandee("Je libère Survivance")).toBe(true);
+  });
+});
+
+describe("nommeDansLaPhrase", () => {
+  it("trouve le nom entier, le plus long d'abord, puis un mot du nom", () => {
+    const noms = ["Zombie", "Zombie ogre", "Brann le Roux"];
+    expect(nommeDansLaPhrase("étincelle divine radiante sur le zombie ogre", noms)).toBe(1);
+    expect(nommeDansLaPhrase("je soigne Brann avec une étincelle divine", noms)).toBe(2);
+    expect(nommeDansLaPhrase("étincelle divine sur moi", noms)).toBeNull();
+  });
+});
+
+describe("renvoiInterrompu", () => {
+  it("prend fin si le clerc est Neutralisé (ou un état qui l'implique) ou à 0 PV", () => {
+    expect(renvoiInterrompu({ conditions: [] })).toBe(false);
+    expect(renvoiInterrompu({ conditions: ["stunned"] })).toBe(true);
+    expect(renvoiInterrompu({ conditions: [], mort: true })).toBe(true);
   });
 });

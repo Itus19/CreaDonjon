@@ -4,6 +4,7 @@ import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
+import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -2558,6 +2559,8 @@ export async function jouerTourDesPnj(
   // V4-167 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
   if (coupsSurPj.length > 0 && pj.entity_id) {
     faits.push(...(await formesSauvagesInterrompues(supabase, { campaignId: params.campaignId, entityIds: [pj.entity_id], callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
+    // V4-171 : de même, son Renvoi des morts-vivants tombe.
+    faits.push(...(await renvoisInterrompus(supabase, { campaignId: params.campaignId, participantIds: suite.map((l) => l.id), callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).

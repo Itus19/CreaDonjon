@@ -366,8 +366,12 @@ export async function activateFeature(
       ...(portee !== undefined ? { range: portee } : {}),
       others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
-    if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
-    if (params.callerIsGm && params.targetParticipantIds.length > 0) {
+    // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
+    const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;
+    if (!zone.ok) {
+      if (!sansPlan) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
+      avertissements.push("Personne n'est posé sur le plan : la zone n'est pas mesurée, le MJ tranche.");
+    } else if (params.callerIsGm && params.targetParticipantIds.length > 0) {
       const hors = params.targetParticipantIds.find((id) => !zone.ids.includes(id));
       if (hors) return { ok: false, reason: "target_out_of_area", detail: hors };
     } else {
@@ -441,7 +445,8 @@ export async function activateFeature(
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
-    const numbers: Record<string, number> = {};
+    // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
+    const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -468,7 +473,10 @@ export async function activateFeature(
   if (activation.targets.filter) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
-      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      const profil = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      profiles[`participant:${id}`] = profil;
+      const n = actors[`participant:${id}`]?.numbers;
+      if (n && n["hp.current"] === undefined && profil.hp) Object.assign(n, { "hp.current": profil.hp.current, "hp.max": profil.hp.max });
     }
   }
 
@@ -492,6 +500,8 @@ export async function activateFeature(
     round,
     rng: serverRng,
     locale: params.locale,
+    // V4-171 (Soins suprêmes) : les dés de soins au maximum.
+    ...(sheet.healing.maxDice ? { maxHealDice: true } : {}),
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),

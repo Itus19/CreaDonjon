@@ -1,4 +1,5 @@
 import type { Rng } from "../dice/rng";
+import { formeSauvageInterrompue } from "./druide";
 
 /**
  * V4-171 — le clerc, en fonctions PURES : les soins renforcés du Domaine de
@@ -19,6 +20,19 @@ export const RESSOURCE_INTERVENTION = "divine-intervention";
 export const SOUHAIT = "wish";
 /** Le plus haut niveau de sort qu'Intervention divine lance (Souhait à part, au niveau 20). */
 export const NIVEAU_MAX_INTERVENTION = 5;
+
+/** Conduit divin du clerc : la règle qui pose l'effet « Renvoyée ». */
+export const CONDUIT_DU_CLERC = "cleric-channel-divinity";
+export const EFFET_RENVOYEE = "turned";
+
+/**
+ * Renvoi des morts-vivants : « L'effet prend fin [...] si vous subissez l'état
+ * Neutralisé ou si vous mourez. » Les mêmes états que la fin de la Forme
+ * sauvage (Neutralisé et ceux qui l'impliquent), plus 0 PV.
+ */
+export function renvoiInterrompu(p: { conditions: readonly string[]; mort?: boolean }): boolean {
+  return formeSauvageInterrompue(p);
+}
 
 /** Ce que les règles du personnage ajoutent à ses soins (`DerivedSheet.healing`). */
 export interface SoinsDeLaFiche {
@@ -159,4 +173,22 @@ export function etincelleDemandee(texte: string): "heal" | "necrotic" | "radiant
 /** « Survivance », « je libère Survivance » (Domaine de la Vie). */
 export function survivanceDemandee(texte: string): boolean {
   return /survivance|preserve life/.test(plat(texte));
+}
+
+/**
+ * Le présent que la phrase nomme, parmi `noms` : le nom entier d'abord (le plus
+ * long gagne), sinon un mot de quatre lettres ou plus du nom. `null` : personne.
+ */
+export function nommeDansLaPhrase(texte: string, noms: readonly string[]): number | null {
+  const t = ` ${plat(texte).replace(/[^a-z0-9 ]/g, " ")} `;
+  const entiers = noms
+    .map((n, i) => ({ i, n: plat(n).replace(/[^a-z0-9 ]/g, " ").trim() }))
+    .filter((x) => x.n.length > 0 && t.includes(` ${x.n} `))
+    .sort((a, b) => b.n.length - a.n.length);
+  if (entiers[0]) return entiers[0].i;
+  for (let i = 0; i < noms.length; i++) {
+    const mots = plat(noms[i]!).split(/[^a-z0-9]+/).filter((m) => m.length >= 4);
+    if (mots.some((m) => t.includes(` ${m} `))) return i;
+  }
+  return null;
 }

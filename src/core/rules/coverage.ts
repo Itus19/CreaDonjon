@@ -126,6 +126,12 @@ export function playedByEngineCode(key: string): boolean {
  *   les sorts préparés comme toute classe lanceuse ; sous Forme sauvage, un sort
  *   ne part qu'avec Incantation animale et sans composante coûteuse
  *   (`sortPermisSousForme`, `druide.ts`), au solo et à la table.
+ * - **Incantation du clerc**, **Intervention divine** et **Intervention divine
+ *   suprême**, V4-171 : la Sagesse et les sorts préparés comme toute classe
+ *   lanceuse ; un sort de clerc de niveau 5 au plus (ou Souhait) lancé sans
+ *   emplacement ni composante matérielle, une fois par repos long, 2d4 repos
+ *   longs après un Souhait (`interventionPermise`, `castSpell`), au solo et à
+ *   la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -152,6 +158,9 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "paladin-spellcasting",
   "druid-spellcasting",
   "druid-beast-spells",
+  "cleric-spellcasting",
+  "cleric-divine-intervention",
+  "cleric-greater-divine-intervention",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {
