@@ -147,6 +147,11 @@ export const zRollTrigger = z
      * `charmed`, `frightened`). Le jet le dit (`PendingRoll.conditions`) ; ne le disant pas, la réaction n'est pas proposée.
      */
     against_conditions: z.array(z.string().min(1)).min(1).optional(),
+    /**
+     * V4-172 (Déviation d'assaut) : des dégâts dont le type est l'un de ceux-ci (contondants, perforants, tranchants).
+     * Le jet le dit (`PendingRoll.damageType`) ; ne le disant pas, la réaction reste proposée (le joueur tranche).
+     */
+    damage_types: z.array(z.string().min(1)).min(1).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -156,6 +161,7 @@ export const zRollTrigger = z
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
     if (t.when === "succeeded" && t.roll === "attack") ctx.addIssue({ code: "custom", message: "Une attaque réussie se dit « touché »." });
+    if (t.damage_types && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« des dégâts de ce type » ne se dit que d'un jet de dégâts." });
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
@@ -282,6 +288,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
   /** V4-133 (Faveur de prouesse martiale, Visée infaillible) : l'attaque ratée touche, sans devenir un critique. */
   z.object({ op: z.literal("force_hit") }),
+  /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
+  z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -299,6 +307,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   reroll_weapon_dice: ["damage"],
   replace_mastery: ["attack"],
   force_hit: ["attack"],
+  reduce_damage: ["damage"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */

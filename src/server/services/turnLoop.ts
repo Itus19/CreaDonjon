@@ -877,6 +877,7 @@ async function applyResolvedTurn(
           campaignId: params.campaignId,
           callerId: params.callerId,
           jetCon,
+          capacites: ctx.sheet.worldCapabilities,
         });
         repas = avant.repas;
         survie = avant;
@@ -943,7 +944,7 @@ async function applyResolvedTurn(
       }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
-        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
+        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities);
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }

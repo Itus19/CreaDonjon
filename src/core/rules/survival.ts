@@ -89,8 +89,12 @@ export function reposRetireEpuisement(etat: SurvieEtat): boolean {
  * `jourCourant` (exclu). `jetCon` lance la sauvegarde de Constitution et rend
  * son total ; il n'est appelé que quand la règle demande un jet.
  */
-export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number): { etat: SurvieEtat; epuisement: number; faits: string[] } {
+export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number, capacites?: WorldCapabilities): { etat: SurvieEtat; epuisement: number; faits: string[] } {
   if (jourCourant <= etat.jour) return { etat, epuisement: 0, faits: [] };
+  // V4-172 (Autosubsistance) : les journées passent, sans Épuisement ni soif qui dure.
+  if (aLaCapacite(capacites, "sustenance.none")) {
+    return { etat: { jour: jourCourant, eauL: 0, nourritureKg: 0, joursSansManger: 0, soifEnCours: false }, epuisement: 0, faits: [] };
+  }
   let courant = etat;
   let epuisement = 0;
   const faits: string[] = [];
@@ -263,9 +267,16 @@ export function consequencesDuMilieu(p: {
     const chute = degatsDeChute({ metres, capacites: p.capacites });
     if (chute.lente) faits.push(`${p.nom} descend lentement de ${metres} m (chute lente) : aucun dégât, toujours debout.`);
     else if (chute.des > 0) {
-      degats = p.lancerD6(chute.des);
-      aTerre = p.enCombat;
-      faits.push(`${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`);
+      const lances = p.lancerD6(chute.des);
+      // V4-172 (Chute ralentie) : la Réaction du moine retire 5 × son niveau de Moine aux dégâts.
+      const amorti = Math.min(lances, p.capacites?.["fall.reduce"] ?? 0);
+      degats = lances - amorti;
+      aTerre = p.enCombat && degats > 0;
+      faits.push(
+        amorti > 0
+          ? `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${lances}, ${amorti} amortis par Chute ralentie (Réaction) : ${degats} dégâts contondants${aTerre ? ", à terre à l'arrivée" : ""}.`
+          : `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`
+      );
     }
   }
   return { degats, aTerre, faits };

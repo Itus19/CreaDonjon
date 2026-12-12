@@ -502,6 +502,10 @@ export interface DerivedSheet {
   armorWorn: "none" | "light" | "medium" | "heavy";
   /** V4-110 (E12) : les capacités de monde (respirer sous l'eau, Transe…), chacune lue par un seul module (`capacitesDeMonde.ts`). */
   worldCapabilities: WorldCapabilities;
+  /** V4-172 (Arts martiaux, cible `martial_arts.die`) : les faces du dé d'Arts martiaux, sans armure ni bouclier ; absent : pas d'Arts martiaux. */
+  martialArtsDie?: number;
+  /** V4-172 (Frappes renforcées, cible `empowered_strikes`) : la frappe à mains nues peut infliger des dégâts de force. */
+  empoweredStrikes?: boolean;
 }
 
 export interface DamageDefenses {
@@ -1075,7 +1079,12 @@ export function characterSheet(
   };
 
   const hitPoints = computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
-  const speed = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
+  const vitesse = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
+  // V4-172 (Frappe étourdissante réussie) : la Vitesse réduite de moitié (cible `speed_halved`).
+  const vitesseMoitie = allModifiers.find((m) => m.target === "speed_halved" && (m.value ?? 0) > 0);
+  const speed = vitesseMoitie
+    ? { value: Math.floor(vitesse.value / 2), sources: [...vitesse.sources, { label: vitesseMoitie.label, value: Math.floor(vitesse.value / 2) - vitesse.value }] }
+    : vitesse;
 
   // Temps 3 : les vitesses spéciales, qui peuvent lire la vitesse au sol (« vitesse de vol égale à votre vitesse »).
   allModifiers.push(...materialize(bruts.filter(pourVitessesSpeciales), { ...abilityRefs, speed: speed.value }));
@@ -1130,7 +1139,13 @@ export function characterSheet(
   const worldCapabilities = capacitesDesModificateurs(allModifiers);
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
-  const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score, high: Math.max(0, 3 + sautCarac.mod) };
+  // V4-172 (Porté par le vent avec un point de Credo) : la distance de saut doublée pour ce tour (cible `jump.double`).
+  const sautFois = drapeau("jump.double") ? 2 : 1;
+  const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score * sautFois, high: Math.max(0, 3 + sautCarac.mod) * sautFois };
+  // V4-172 : le plus grand dé d'Arts martiaux posé (le moine multiclassé n'en a qu'un).
+  const desArtsMartiaux = allModifiers.filter((m) => m.target === "martial_arts.die" && m.value !== undefined && m.value > 0 && (m.op === "set" || m.op === "max")).map((m) => m.value!);
+  const martialArtsDie = desArtsMartiaux.length > 0 ? Math.max(...desArtsMartiaux) : undefined;
+  const empoweredStrikes = drapeau("empowered_strikes");
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
   const prerequisiteFacts: PrerequisiteFacts = {
@@ -1198,6 +1213,8 @@ export function characterSheet(
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, jump, attunementSlots, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
+    ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
+    ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
   };
 }

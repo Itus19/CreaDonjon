@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import {
+  artsMartiauxPermis,
+  estArmeDeMoine,
+  frappeDuMoine,
+  frappesDuDeluge,
+  frappesRestantes,
+  frapperDuDeluge,
+  gestesDeLaPhrase,
+  gestesPermis,
+  ouvrirLeDeluge,
+  sousArtsMartiaux,
+  CREDO_ACCRU,
+  ONCE_DELUGE,
+  PROPRIETE_ARTS_MARTIAUX,
+} from "./moine";
+import { weaponAttackAbility } from "./action";
+import type { WeaponData } from "./srdMapping";
+
+const baton: WeaponData = { damageDice: "1d6", damageType: "bludgeoning", versatileDamageDice: "1d8", properties: ["versatile"], isRanged: false, masteryKey: "topple", category: "simple" };
+const epeeCourte: WeaponData = { damageDice: "1d6", damageType: "piercing", versatileDamageDice: null, properties: ["finesse", "light"], isRanged: false, masteryKey: "vex", category: "martial" };
+const epeeLongue: WeaponData = { damageDice: "1d8", damageType: "slashing", versatileDamageDice: "1d10", properties: ["versatile"], isRanged: false, masteryKey: "sap", category: "martial" };
+const arcCourt: WeaponData = { damageDice: "1d6", damageType: "piercing", versatileDamageDice: null, properties: ["ammunition"], isRanged: true, masteryKey: "vex", category: "simple" };
+
+describe("armes de Moine (V4-172)", () => {
+  it("courantes de corps à corps et de guerre Légères, jamais à distance", () => {
+    expect(estArmeDeMoine(baton)).toBe(true);
+    expect(estArmeDeMoine(epeeCourte)).toBe(true);
+    expect(estArmeDeMoine(epeeLongue)).toBe(false);
+    expect(estArmeDeMoine(arcCourt)).toBe(false);
+  });
+
+  it("le dé d'Arts martiaux remplace les dégâts quand il fait mieux, et la Dextérité est permise", () => {
+    const b = sousArtsMartiaux(baton, 8);
+    expect(b.damageDice).toBe("1d8");
+    expect(b.versatileDamageDice).toBe("1d8");
+    expect(b.properties).toContain(PROPRIETE_ARTS_MARTIAUX);
+    expect(sousArtsMartiaux(baton, 6).damageDice).toBe("1d6");
+    expect(weaponAttackAbility(b.properties, false, 1, 4)).toBe("dex");
+    expect(weaponAttackAbility(b.properties, false, 4, 1)).toBe("str");
+  });
+
+  it("une arme qui n'est pas de Moine reste telle quelle", () => {
+    expect(sousArtsMartiaux(epeeLongue, 10)).toEqual(epeeLongue);
+  });
+
+  it("les Arts martiaux ne valent qu'avec des armes de Moine en main (ou rien)", () => {
+    expect(artsMartiauxPermis([])).toBe(true);
+    expect(artsMartiauxPermis([baton])).toBe(true);
+    expect(artsMartiauxPermis([baton, epeeLongue])).toBe(false);
+  });
+
+  it("la frappe à mains nues du moine : le dé, contondant ou de force", () => {
+    expect(frappeDuMoine(6, false)).toMatchObject({ damageDice: "1d6", damageType: "bludgeoning", isRanged: false });
+    expect(frappeDuMoine(12, true).damageType).toBe("force");
+  });
+});
+
+describe("Déluge de coups (V4-172)", () => {
+  it("deux frappes, trois avec Credo accru", () => {
+    expect(frappesDuDeluge([])).toBe(2);
+    expect(frappesDuDeluge([CREDO_ACCRU])).toBe(3);
+  });
+
+  it("ouvert ce tour, les frappes se comptent ; d'un autre tour, il n'en reste aucune", () => {
+    let once = ouvrirLeDeluge({ autre: "1:0" }, "2:0", 2);
+    expect(once.autre).toBe("1:0");
+    expect(frappesRestantes(once, "2:0")).toBe(2);
+    expect(frappesRestantes(once, "3:0")).toBe(0);
+    let r = frapperDuDeluge(once, "2:0");
+    expect(r.faite).toBe(true);
+    once = r.once;
+    r = frapperDuDeluge(once, "2:0");
+    expect(r.faite).toBe(true);
+    expect(frappesRestantes(r.once, "2:0")).toBe(0);
+    expect(frapperDuDeluge(r.once, "2:0").faite).toBe(false);
+    expect(r.once[ONCE_DELUGE]).toBe("2:0|0");
+  });
+});
+
+describe("la phrase du solo (V4-172)", () => {
+  const tout = gestesPermis(["monk-martial-arts", "monk-monks-focus", "monk-stunning-strike", "open-hand-technique", "open-hand-quivering-palm"]);
+
+  it("nomme le Déluge, l'étourdissement et une seule Technique de la Paume", () => {
+    expect(gestesDeLaPhrase("je lui donne un déluge de coups pour le renverser", tout)).toEqual(["flurry", "topple"]);
+    expect(gestesDeLaPhrase("je frappe le garde pour l'étourdir", tout)).toEqual(["stunning"]);
+    expect(gestesDeLaPhrase("déluge de coups : je le repousse puis le renverse", tout)).toEqual(["flurry", "push"]);
+    expect(gestesDeLaPhrase("paume vibratoire sur le chef", tout)).toEqual(["quivering"]);
+  });
+
+  it("ne garde que ce que la fiche permet", () => {
+    expect(gestesDeLaPhrase("déluge de coups pour l'étourdir", gestesPermis(["monk-martial-arts", "monk-monks-focus"]))).toEqual(["flurry"]);
+  });
+});
+
+describe("Attaques lestes et la lutte (V4-172)", () => {
+  it("le DD de lutte prend la Dextérité sous Arts martiaux", async () => {
+    const { modDeLutte } = await import("./moine");
+    expect(modDeLutte({ abilities: { str: { mod: 0 }, dex: { mod: 4 } }, martialArtsDie: 6 })).toBe(4);
+    expect(modDeLutte({ abilities: { str: { mod: 0 }, dex: { mod: 4 } } })).toBe(0);
+  });
+});

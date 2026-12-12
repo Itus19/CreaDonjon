@@ -1,4 +1,5 @@
 import "server-only";
+import { modDeLutte } from "@/src/core/rules/moine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -69,7 +70,7 @@ async function ficheDeTest(supabase: TypedClient, p: CombatParticipantRow, campa
 async function ddDeLAgrippeur(supabase: TypedClient, l: CombatParticipantRow, estPj: boolean, campaignId: string, locale: Locale): Promise<number | null> {
   if (estPj && l.entity_id) {
     const ctx = await resolveCharacterActionContext(supabase, l.entity_id, campaignId, locale);
-    return ctx ? ddDeLutte({ forMod: ctx.sheet.abilities.str.mod, maitrise: ctx.sheet.proficiencyBonus }) : null;
+    return ctx ? ddDeLutte({ forMod: modDeLutte(ctx.sheet), maitrise: ctx.sheet.proficiencyBonus }) : null;
   }
   const fiche = await ficheDeTest(supabase, l, campaignId, locale);
   return fiche ? ddDeLaFiche(fiche) : null;

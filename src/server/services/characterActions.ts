@@ -1,6 +1,8 @@
 import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
+import { artsMartiauxPermis, frappeDuMoine, sousArtsMartiaux } from "@/src/core/rules/moine";
+import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
@@ -562,18 +564,39 @@ async function lancerLesDegatsAPart(
  * V4-167 (ADR 0164) — l'arme d'un jet : un objet équipé du sac, ou, sous Forme
  * sauvage, une attaque de la bête (`forme:<action>`). Sous forme, les armes du
  * sac ne se tiennent plus : seules celles de la bête répondent.
+ *
+ * V4-172 : sous Arts martiaux (le dé posé sur la fiche, sans armure ni
+ * bouclier, et seulement des armes de Moine en main), une arme de Moine prend
+ * le dé et la Dextérité, et la frappe à mains nues (`unarmed`) devient une
+ * arme : son dé, ses dégâts de force avec Frappes renforcées. Hors moine, la
+ * frappe à mains nues n'est pas une arme (1 + Force, sans dé : `unarmedStrike`).
  */
-export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
   if (ctx.formeSauvage) {
     const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
   }
+  const de = deDArtsMartiaux(ctx);
+  if (id === UNARMED_ACTION_ID) return de !== null ? { label: "Frappe à mains nues", weapon: frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) } : { error: "not_a_weapon" };
   const item = ctx.inventoryData?.items.find((i) => i.id === id);
   if (!item) return { error: "item_not_found" };
   const ref = itemRef(item);
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
   if (!weapon) return { error: "not_a_weapon" };
-  return { label: itemLabel(item, ctx.ruleNameByKey), weapon };
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(weapon, de) : weapon };
+}
+
+/** V4-172 — le dé d'Arts martiaux qui vaut maintenant : posé sur la fiche, et seulement des armes de Moine équipées. */
+export function deDArtsMartiaux(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "sheet">): number | null {
+  const de = ctx.sheet.martialArtsDie;
+  if (de === undefined) return null;
+  const tenues = (ctx.inventoryData?.items ?? []).flatMap((i) => {
+    if (!i.equipped) return [];
+    const ref = itemRef(i);
+    const w = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    return w ? [w] : [];
+  });
+  return artsMartiauxPermis(tenues) ? de : null;
 }
 
 

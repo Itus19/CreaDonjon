@@ -462,6 +462,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   condition_immunity: "Immunité à un état",
   spell_dc: "DD des sorts",
   world: "Capacité de monde",
+  martial_arts: "Dé d'Arts martiaux",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -493,6 +494,10 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
   danger_sense: "Sens du danger : avantage aux sauvegardes de Dextérité, sauf Neutralisé",
+  "martial_arts.die": "Dé d'Arts martiaux (faces), sans armure ni bouclier",
+  empowered_strikes: "Frappes renforcées : dégâts de force à mains nues",
+  "jump.double": "Distance de saut doublée",
+  speed_halved: "Vitesse réduite de moitié",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",

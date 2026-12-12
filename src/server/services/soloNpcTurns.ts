@@ -1,4 +1,5 @@
 import "server-only";
+import { modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -499,7 +500,7 @@ export async function jouerTourDesPnj(
   const ddDeLutteDe = async (ligne: CombatParticipantRow): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-      return ficheDuPj ? ddDeLutte({ forMod: ficheDuPj.sheet.abilities.str.mod, maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
+      return ficheDuPj ? ddDeLutte({ forMod: modDeLutte(ficheDuPj.sheet), maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     return fiche ? ddDeLaFiche(fiche) : 10;

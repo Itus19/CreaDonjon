@@ -317,6 +317,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
   /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
   | { op: "force_hit" }
+  /** V4-172 (Déviation d'assaut) : les dégâts diminuent de la formule, jamais sous 0. */
+  | { op: "reduce_damage"; formule: string }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -636,6 +638,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "reroll_weapon_dice" },
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
+  { op: "reduce_damage", formula: { op: "num", value: 1 } },
 ];
 
 /** Les opérations qui ont un sens sur le jet visé (le noyau en décide : `rollOperationProblems`). */
@@ -679,6 +682,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op };
     case "replace_mastery":
       return { ...base, op, botte: "sap" };
+    case "reduce_damage":
+      return { ...base, op, formule: "1d10" };
   }
 }
 
@@ -957,6 +962,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "replace_mastery", botte: o.mastery };
     case "force_hit":
       return { ...base, op: "force_hit" };
+    case "reduce_damage":
+      return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
   }
 }
 
@@ -1403,6 +1410,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "replace_mastery", mastery: o.botte };
     case "force_hit":
       return { op: "force_hit" };
+    case "reduce_damage":
+      return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
   }
 }
 

@@ -430,9 +430,10 @@ export async function activateFeature(
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
   // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
-  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.left"/g)) {
+  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.(left|max)"/g)) {
     const r = sheet.resources.find((x) => x.key === m[1]);
-    actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
+    // V4-172 (Métabolisme surnaturel) : le maximum aussi, pour « des points de Credo dépensés ».
+    actorNumbers[`resource.${m[1]}.${m[2]}`] = !r ? 0 : m[2] === "max" ? r.max : Math.max(0, r.max - (state.resources[r.key] ?? 0));
   }
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },

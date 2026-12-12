@@ -55,6 +55,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
   armeDuPersonnage,
+  deDArtsMartiaux,
   changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
@@ -1256,7 +1257,8 @@ function buildPendingBasis(
   ctx: CharacterActionContext,
   choice: RollChoice
 ): PendingBasis | { error: IntentErrorReason } {
-  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID) {
+  // V4-172 : un moine sous Arts martiaux frappe à mains nues comme avec une arme (son dé, sa Dextérité) : le chemin des armes.
+  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && deDArtsMartiaux(ctx) === null) {
     const frappe = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
     const what = "Attaque — Frappe à mains nues";
     return {
@@ -1908,7 +1910,8 @@ async function finishResolution(
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
-    if (hit === true && pending.action_id === UNARMED_ACTION_ID && ctx) {
+    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || deDArtsMartiaux(ctx) === null);
+    if (hit === true && mainsNuesSansDe && ctx) {
       const degats = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus }).damage;
       facts.push(`Dégâts sur ${pending.target_label ?? "la cible"} : ${degats} (contondants).`);
       damage = { expression: "1 + Force", total: degats, trace: [{ text: "1 + modificateur de Force", value: degats }] };
@@ -1963,7 +1966,7 @@ async function finishResolution(
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 
     let chained: PendingRequest | null = null;
-    if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
+    if (hit === true && !mainsNuesSansDe) {
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
