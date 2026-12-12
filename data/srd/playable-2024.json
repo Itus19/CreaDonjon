@@ -10845,7 +10845,7 @@
     }
   },
   "open-hand-fleet-step": {
-    "_regle": "Foulée preste (Paume 11, V4-172) : après une autre action Bonus, Porté par le vent aussitôt, sans action Bonus de plus (les deux formes, une fois par tour).",
+    "_regle": "Foulée preste (Paume 11, V4-172) : après une autre action Bonus (celle du tour déjà dépensée, `turn.bonus_spent`), Porté par le vent aussitôt, sans action Bonus de plus (les deux formes, une fois par tour).",
     "activation": {
       "activations": [
         {
@@ -10860,6 +10860,19 @@
           },
           "targets": {
             "kind": "self"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "turn.bonus_spent"
+              },
+              {
+                "op": "num",
+                "value": 1
+              }
+            ]
           },
           "effects": [
             {
@@ -10900,6 +10913,19 @@
           },
           "targets": {
             "kind": "self"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "turn.bonus_spent"
+              },
+              {
+                "op": "num",
+                "value": 1
+              }
+            ]
           },
           "effects": [
             {

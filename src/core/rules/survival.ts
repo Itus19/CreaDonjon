@@ -258,10 +258,13 @@ export function consequencesDuMilieu(p: {
   modCon: number;
   enCombat: boolean;
   lancerD6: (nombre: number) => number;
-}): { degats: number | null; aTerre: boolean; faits: string[] } {
+  /** V4-172 (Chute ralentie) : en combat, la Réaction du personnage est-elle encore libre ? Absent : oui (hors combat). */
+  reactionLibre?: boolean;
+}): { degats: number | null; aTerre: boolean; faits: string[]; reactionPrise: boolean } {
   const faits: string[] = [];
   let degats: number | null = null;
   let aTerre = false;
+  let reactionPrise = false;
   const metres = chuteDemandee(p.texte);
   if (metres !== null) {
     const chute = degatsDeChute({ metres, capacites: p.capacites });
@@ -269,7 +272,9 @@ export function consequencesDuMilieu(p: {
     else if (chute.des > 0) {
       const lances = p.lancerD6(chute.des);
       // V4-172 (Chute ralentie) : la Réaction du moine retire 5 × son niveau de Moine aux dégâts.
-      const amorti = Math.min(lances, p.capacites?.["fall.reduce"] ?? 0);
+      // En combat, seulement si sa Réaction est libre ; l'appelant la date (`reactionPrise`).
+      const amorti = p.reactionLibre === false ? 0 : Math.min(lances, p.capacites?.["fall.reduce"] ?? 0);
+      reactionPrise = amorti > 0 && p.enCombat;
       degats = lances - amorti;
       aTerre = p.enCombat && degats > 0;
       faits.push(
@@ -279,7 +284,7 @@ export function consequencesDuMilieu(p: {
       );
     }
   }
-  return { degats, aTerre, faits };
+  return { degats, aTerre, faits, reactionPrise };
 }
 
 /** V4-110 — remonter à la surface : la phrase le dit. */

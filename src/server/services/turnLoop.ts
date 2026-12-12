@@ -12,9 +12,9 @@ import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
 import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
-import { estRetraite } from "@/src/core/rules/opportunite";
+import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
@@ -25,7 +25,7 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { chuteDemandee, consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
@@ -54,7 +54,7 @@ import {
   type ResolveIntentErrorReason,
 } from "@/src/server/services/turnIntent";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
-import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
@@ -664,9 +664,15 @@ async function applyResolvedTurn(
 
   // V4-110 (E12) : une chute chiffrée ou une plongée écrite dans la phrase ; les dés au serveur, la chute lente et
   // la respiration aquatique lues dans les capacités de monde. Pas pour une résolution chaînée (déjà jouée).
+  // V4-172 (Chute ralentie) : en combat, la Réaction du moine doit être libre ; prise, elle se date sur sa ligne.
+  const tourPourLaChute =
+    params.choiceKind !== null && combatDuTour !== null && (ctx.sheet.worldCapabilities?.["fall.reduce"] ?? 0) > 0 && chuteDemandee(params.text) !== null
+      ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId })
+      : null;
   const milieu =
     params.choiceKind !== null
       ? consequencesDuMilieu({
+          ...(tourPourLaChute ? { reactionLibre: reactionLibreCeRound(tourPourLaChute.usage, Number(tourPourLaChute.stamp.split(":")[0])) } : {}),
           texte: params.text,
           nom: ctx.entityName,
           capacites: ctx.sheet.worldCapabilities,
@@ -675,6 +681,9 @@ async function applyResolvedTurn(
           lancerD6: (n) => rollDice(n, 6, serverRng).total,
         })
       : null;
+  if (milieu?.reactionPrise && tourPourLaChute) {
+    await updateCombatParticipant(supabase, tourPourLaChute.ligne.id, { turnUsage: { ...tourPourLaChute.usage, reaction_at: tourPourLaChute.stamp } as unknown as Json });
+  }
   if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
   if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
 

@@ -224,9 +224,15 @@ describe("V4-110 — la phrase dit la chute ou la plongée", () => {
 
 describe("V4-110 — consequencesDuMilieu : la chute et la plongée de la phrase", () => {
   const base = { nom: "Ilda", modCon: 2, enCombat: true, lancerD6: (n: number) => n * 4 };
+  it("V4-172 — Chute ralentie prend la Réaction en combat, et rien si elle est déjà prise", () => {
+    const libre = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m", capacites: { "fall.reduce": 20 } });
+    expect(libre).toMatchObject({ degats: 0, reactionPrise: true });
+    const prise = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m", capacites: { "fall.reduce": 20 }, reactionLibre: false });
+    expect(prise).toMatchObject({ degats: 12, reactionPrise: false });
+  });
   it("une chute de 9 m : 3d6 lancés par le serveur, à terre en combat", () => {
     const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m" });
-    expect(c).toEqual({ degats: 12, aTerre: true, faits: ["Ilda tombe de 9 m : 3d6 = 12 dégâts contondants, à terre à l'arrivée."] });
+    expect(c).toEqual({ degats: 12, aTerre: true, faits: ["Ilda tombe de 9 m : 3d6 = 12 dégâts contondants, à terre à l'arrivée."], reactionPrise: false });
   });
   it("avec Feuille morte (chute lente) : aucun dé", () => {
     const c = consequencesDuMilieu({ ...base, texte: "je saute du mur, 9 m", capacites: { "fall.slow": 1 } });
@@ -234,7 +240,7 @@ describe("V4-110 — consequencesDuMilieu : la chute et la plongée de la phrase
     expect(c.aTerre).toBe(false);
   });
   it("une phrase sans chute ni eau : rien", () => {
-    expect(consequencesDuMilieu({ ...base, texte: "je fouille le coffre" })).toEqual({ degats: null, aTerre: false, faits: [] });
+    expect(consequencesDuMilieu({ ...base, texte: "je fouille le coffre" })).toEqual({ degats: null, aTerre: false, faits: [], reactionPrise: false });
   });
 });
 

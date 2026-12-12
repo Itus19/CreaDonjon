@@ -144,6 +144,24 @@ export async function activationLimitAllows(
 }
 
 /**
+ * V4-172 (Foulée preste) — l'action Bonus du tour en cours est-elle déjà
+ * dépensée ? `null` hors combat (pas de tour : permis). Coût : le combat et
+ * ses lignes (deux lectures), seulement quand une condition le demande.
+ */
+export async function actionBonusPriseCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const ownIndex = Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  return budgetForTurn(lu.success ? lu.data.budget : undefined, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)).bonus < 1;
+}
+
+/**
  * V4-125 (Visée appliquée) — les mètres parcourus pendant le tour en cours du
  * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
  * Coût : le combat et ses lignes (deux lectures).

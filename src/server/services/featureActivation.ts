@@ -46,7 +46,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -414,6 +414,11 @@ export async function activateFeature(
   if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_or_magic"')) {
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
+  }
+  // V4-172 (Foulée preste) : « aussitôt après une autre action Bonus » — l'action Bonus de son tour déjà dépensée ; hors combat, permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.bonus_spent"')) {
+    const prise = await actionBonusPriseCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+    actorNumbers["turn.bonus_spent"] = prise === false ? 0 : 1;
   }
   // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière à sa place sur le plan du combat
   // (l'ambiante, éclaircie par les lumières portées), sinon celle de la scène (solo hors combat).
