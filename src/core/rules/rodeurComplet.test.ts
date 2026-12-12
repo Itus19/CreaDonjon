@@ -153,7 +153,7 @@ describe("la Marque du chasseur au fil des niveaux", () => {
 
 describe("le Chasseur", () => {
   const goutDuSang = bloc("hunter-hunters-prey").activations[0]!;
-  const candidat = (activation = goutDuSang) => ({ actorId: "ilyane", ruleKey: "hunter-hunters-prey", activation, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 });
+  const candidat = (activation = goutDuSang) => ({ actorId: "ilyane", ruleKey: "hunter-hunters-prey", activation, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 });
   const ctx = (avecOption: boolean) => ({ actors: { ilyane: { conditions: [], features: avecOption ? ["choice:hunter-hunters-prey.option=colossus-slayer"] : [], numbers: {} } } });
 
   it("Goût du sang : 1d8 d'office une fois par tour contre une cible blessée, à l'arme, avec l'option", () => {

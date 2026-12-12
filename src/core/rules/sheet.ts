@@ -914,7 +914,8 @@ export function characterSheet(
     const reste = figerAptitudes(b.m.if, aptitudesDuPerso);
     if (reste === false) return [];
     if (reste === true) {
-      const { if: _sansCondition, ...m } = b.m;
+      const m: Modifier = { ...b.m };
+      delete m.if;
       return [{ ...b, m }];
     }
     return [{ ...b, m: { ...b.m, if: reste } }];
