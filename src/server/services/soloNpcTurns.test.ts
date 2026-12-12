@@ -28,7 +28,7 @@ vi.mock("@/src/server/services/concentration", () => ({
   },
 }));
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { savingThrows: { con: { mod: 2, rollState: "normal" } } } }),
+  resolveCharacterActionContext: async () => ({ sheet: { concentrationKept: [], features: [], savingThrows: { con: { mod: 2, rollState: "normal" } } } }),
 }));
 let effetsDuCombat: { combat_participant_id: string; payload: Record<string, unknown>; duration: Record<string, unknown> }[] = [];
 let jetsRepetes: { label: string; passed: boolean }[] = [];

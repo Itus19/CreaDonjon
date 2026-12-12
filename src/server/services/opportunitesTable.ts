@@ -168,7 +168,9 @@ export async function repondreOpportuniteALaTable(
     const attaque = actions ? meilleureAuContact(actions) : null;
     if (attaque) {
       // V4-173 (Cauchemar de la horde) : un rôdeur Chasseur qui l'a choisi impose le Désavantage.
-      const horde = await cauchemarDeLaHorde(supabase, { entityId: partant.entity_id, campaignId: params.campaignId, locale: params.locale });
+      // La fiche n'est lue que pour un PJ qui part.
+      const pjsDeLaCampagne = partant.entity_id ? (await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc) : [];
+      const horde = pjsDeLaCampagne.some((c) => c.entity_id === partant.entity_id) && (await cauchemarDeLaHorde(supabase, { entityId: partant.entity_id, campaignId: params.campaignId, locale: params.locale }));
       const jet = resoudreAttaquePnj(attaque, partant.ac, serverRng, {}, horde ? "disadvantage" : "normal");
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const phrase = `${attaquant.label} frappe ${partant.label} au passage (attaque d'opportunité${horde ? ", Cauchemar de la horde : désavantage" : ""}) avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})`;
@@ -176,14 +178,13 @@ export async function repondreOpportuniteALaTable(
       let enAttente = false;
       // Touché, et la cible est un personnage : peut-il réagir (Bouclier) ? La fenêtre de réaction de la table (ADR 0075).
       if (touche && partant.ac !== null && partant.entity_id) {
-        const pjs = (await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc);
-        if (pjs.some((c) => c.entity_id === partant.entity_id)) {
+        if (pjsDeLaCampagne.some((c) => c.entity_id === partant.entity_id)) {
           const r = await interveneOnRoll(supabase, {
             callerIsGm,
             campaignId: params.campaignId,
             combat,
             roll: { kind: "attack", roller: `participant:${attaquant.id}`, target: partant.entity_id, natural: jet.naturel, total: jet.total, critRange: 20, ac: partant.ac, dc: null, acBonus: 0, damage: null },
-            pool: await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjs, loaded: [], locale: params.locale }),
+            pool: await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjsDeLaCampagne, loaded: [], locale: params.locale }),
             label: `${attaquant.label} : attaque d'opportunité sur ${partant.label}, ${jet.total}`,
             resume: { campaignId: params.campaignId, combatId: combat.id, attaquantId: attaquant.id, partantId: partant.id, degats: jet.degats, types, critique: jet.critique, phrase: `${phrase} contre CA ${partant.ac}` },
             origin: "table_opportunity",
