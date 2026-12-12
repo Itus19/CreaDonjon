@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 180 | 25 | 410 | 615 | 29 % |
+| Aptitudes et dons | 190 | 26 | 399 | 615 | 31 % |
 | Sorts | 97 | 4 | 240 | 341 | 28 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 477 | 304 | 935 | 1716 | 28 % |
+| **Ensemble** | 487 | 305 | 924 | 1716 | 28 % |
 
 ## Lacunes par brique
 
@@ -29,18 +29,18 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | Brique | Lacunes |
 |---|---:|
 | `timing` (Moment ou limite) | 2 |
-| `duration` (Durée) | 1 |
-| `choice` (Choix) | 2 |
+| `duration` (Durée) | 0 |
+| `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
 | `turn_restriction` (Restriction de tour) | 2 |
 | `target_filter` (Cibles filtrées) | 6 |
 | `scaling` (Progression par niveau) | 1 |
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
-| `ending_event` (Événement de fin) | 2 |
+| `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 104 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 23 |
+| `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
 
@@ -48,15 +48,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 - Mots cinglants (`lore-cutting-words`) : ou bien réussit un test de caractéristique
 - Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
-
-### `duration` (Durée) — 1
-
-- Forme sauvage (`druid-wild-shape`) : autant d’heures que la moitié de votre niveau de Druide
-
-### `choice` (Choix) — 2
-
-- Compagnon sauvage (`druid-wild-companion`) : qui adopte une forme animale
-- Forme sauvage (`druid-wild-shape`) : Vous connaissez quatre formes de Bête pour cette aptitude
 
 ### `turn_restriction` (Restriction de tour) — 2
 
@@ -84,11 +75,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Feu (`draconic-breath-weapon-fire`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
-
-### `ending_event` (Événement de fin) — 2
-
-- Compagnon sauvage (`druid-wild-companion`) : disparaît lorsque vous terminez un Repos long
-- Forme sauvage (`druid-wild-shape`) : subissez l’état Neutralisé ou mourez
 
 ### `monster_action` (Action de monstre) — 104
 
@@ -539,7 +525,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 23
+### `other` (Autre) — 26
 
 - Inspiration bardique (`bard-bardic-inspiration`) : Une même créature ne peut pas disposer de plus d’un dé d’Inspiration bardique à la fois.
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
@@ -547,6 +533,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
 - Châtiment de protection (`devotion-smite-of-protection`) : vous-même et vos alliés bénéficiez d’un Abri partiel dans votre Aura de protection
+- Archidruide (`druid-archdruid`) : Votre corps ne vieillit que d’un an par décennie.
+- Fureur élémentaire améliorée (`druid-improved-elemental-fury`) : cette portée augmente de 90 m
 - Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
 - Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
 - Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
@@ -554,6 +542,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
+- Aval de la terre (`land-lands-aid`) : Chaque créature que vous choisissez dans la Sphère
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
@@ -567,7 +556,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 168
+### Aptitudes non jouables, niveaux 1 à 5 — 162
 
 - niveau 4 : Amélioration de caractéristique (`ability-score-improvement`), non évaluée
 - niveau 4 : ability-score-improvement-2 (`ability-score-improvement-2`), non évaluée
@@ -613,12 +602,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : domain-spells (`domain-spells`), non évaluée
 - niveau 1 : draconic-resilience (`draconic-resilience`), non évaluée
 - niveau 2 : druid-circle (`druid-circle`), non évaluée
-- niveau 1 : Druidique (`druid-druidic`), non évaluée
-- niveau 1 : Ordre primitif (`druid-primal-order`), non évaluée
-- niveau 1 : Incantation (`druid-spellcasting`), non évaluée
-- niveau 2 : Compagnon sauvage (`druid-wild-companion`), partielle
-- niveau 5 : Regain sauvage (`druid-wild-resurgence`), non évaluée
-- niveau 2 : Forme sauvage (`druid-wild-shape`), partielle
 - niveau 1 : druidic (`druidic`), non évaluée
 - niveau 2 : Décharge déchirante (`eldritch-invocation-agonizing-blast`), non évaluée
 - niveau 2 : Armure d’ombres (`eldritch-invocation-armor-of-shadows`), non évaluée
@@ -669,7 +652,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : improved-critical (`improved-critical`), non évaluée
 - niveau 2 : jack-of-all-trades (`jack-of-all-trades`), non évaluée
 - niveau 2 : ki (`ki`), non évaluée
-- niveau 3 : Aval de la terre (`land-lands-aid`), non évaluée
+- niveau 3 : Aval de la terre (`land-lands-aid`), partielle
 - niveau 1 : lay-on-hands (`lay-on-hands`), non évaluée
 - niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
 - niveau 3 : Survivance (`life-preserve-life`), non évaluée
@@ -972,25 +955,25 @@ Hors du compte : 13 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de 
 
 ### Druide
 
-aptitudes : 4 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
+aptitudes : 14 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
 
 Hors du compte : 23 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 0 | 3 | Druidique, Ordre primitif, Incantation |
-| 2 | 0 | 2 | 0 | Compagnon sauvage, Forme sauvage |
-| 3 | 2 | 0 | 1 | Aval de la terre (circle-of-the-land) |
+| 1 | 3 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 2 | 1 | 0 | Aval de la terre (circle-of-the-land) |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Regain sauvage |
-| 6 | 0 | 0 | 1 | Ressourcement (circle-of-the-land) |
-| 7 | 0 | 0 | 1 | Fureur élémentaire |
-| 10 | 0 | 0 | 1 | Protégé de dame Nature (circle-of-the-land) |
+| 5 | 1 | 0 | 0 | – |
+| 6 | 1 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
 | 14 | 0 | 0 | 1 | Sanctuaire de dame Nature (circle-of-the-land) |
-| 15 | 0 | 0 | 1 | Fureur élémentaire améliorée |
-| 18 | 0 | 0 | 1 | Incantation animale |
+| 15 | 0 | 1 | 0 | Fureur élémentaire améliorée |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Archidruide |
+| 20 | 0 | 1 | 0 | Archidruide |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|

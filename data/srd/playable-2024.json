@@ -8595,5 +8595,17 @@
         }
       ]
     }
+  },
+  "druid-improved-elemental-fury": {
+    "_regle": "Fureur élémentaire améliorée (Druide 15, V4-167) : Attaques primitives à 2d8, jouées par la formule de l'activation de `druid-elemental-fury` (le dé double à partir du niveau 15) ; la portée des sorts mineurs reste au récit.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "cette portée augmente de 90 m",
+          "missing": "La portée des sorts mineurs n'est pas allongée par le moteur : le MJ ou le récit la compte.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }
