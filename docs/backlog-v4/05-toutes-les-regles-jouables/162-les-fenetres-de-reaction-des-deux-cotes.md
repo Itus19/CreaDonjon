@@ -32,3 +32,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Tests : `saveRequests.integration.test.ts` (le MJ saisit 12 pour la joueuse, deux réponses simultanées), `opportunitesTable.test.ts`.
 
 *Limite, à décider* : une offre d'attaque d'opportunité ou de réaction vit dans le compte de tour (`turn_usage`). Si le MJ et la joueuse cliquent dans la même demi-seconde, les deux réponses peuvent passer (lecture, puis écriture). Le rendre impossible demande une écriture conditionnelle dans la base, donc une migration (la fonction des changements signés). Une sauvegarde, elle, est déjà sûre.
+- Limites reprises en **V4-169** (la course sur les offres, avec sa migration).
