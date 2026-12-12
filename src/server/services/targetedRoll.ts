@@ -35,7 +35,8 @@ import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSa
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { nomDeLAbri } from "@/src/core/rules/abri";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -927,6 +928,17 @@ export async function resolveTargetedRoll(
   const targetIsPc = target.entity_id !== null && pcEntityIds.has(target.entity_id);
   // V3.1-160 : les clés des réactions — un PJ par sa fiche, un autre participant par sa ligne.
   const targetReactKey = targetIsPc && target.entity_id ? target.entity_id : targetKey;
+  // V4-152 : l'abri que la cible reçoit d'une aura (Châtiment de protection), lu une fois, seulement pour une attaque.
+  let abriLu: Promise<{ bonus: number; source: string | null }> | null = null;
+  const abriDeLaCible = (lus?: readonly CombatParticipantRow[]) =>
+    (abriLu ??= (async () =>
+      abriRecuDesAuras(supabase, { campaignId: params.campaignId, locale: params.locale, participants: lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, cible: target }))());
+  /** Coût (QUOTAS) : rien de plus dans le cas courant (aucun PJ marqué) ; les participants déjà lus servent. */
+  const caAvecAbri = async (lus?: readonly CombatParticipantRow[]) => {
+    const abri = await abriDeLaCible(lus);
+    if (abri.bonus > 0) fait(`${nomDeLAbri(abri.bonus)}${abri.source ? ` (${abri.source})` : ""} : +${abri.bonus} à la CA de ${target.label}.`);
+    return target.ac === null ? null : target.ac + abri.bonus;
+  };
 
   // L'acteur : un personnage (sa fiche), ou un participant du combat (un monstre et son bloc de stats).
   let ctx: CharacterActionContext | null = null;
@@ -1041,6 +1053,8 @@ export async function resolveTargetedRoll(
     let label: string;
     // V3.1-148 : les marques des bottes (Sape sur l'attaquant, Vexation de cet attaquant sur la cible) changent l'avantage, et sont consommées.
     const tousParticipants = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    // V4-152 : la CA de la cible avec l'abri reçu d'une aura (Châtiment de protection).
+    const caCible = await caAvecAbri(tousParticipants);
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -1229,7 +1243,7 @@ export async function resolveTargetedRoll(
         natural: attack.trace[0]?.value ?? 0,
         total: attack.total,
         critRange,
-        ac: target.ac,
+        ac: caCible ?? target.ac,
         dc: null,
         acBonus: 0,
         damage: null,
@@ -1280,7 +1294,7 @@ export async function resolveTargetedRoll(
       effects.push({ action: "remove_condition", who: targetKey, key: dechirant.marque });
       fait(`Garde déchirée : +5 au jet de ${actorName}.`);
     }
-    const caEffective = target.ac === null ? null : target.ac + acBonus - dechirant.bonus;
+    const caEffective = caCible === null ? null : caCible + acBonus - dechirant.bonus;
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
     // V4-133 (Visée infaillible) : la touche forcée l'emporte sur le dé, jamais sur une sauvegarde de l'assaillant ratée.
     verdict = attaqueRatee ? "miss" : toucheForcee ? "hit" : attackVerdict(attack, caEffective);
@@ -1680,7 +1694,7 @@ export async function resolveTargetedRoll(
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
-      verdict = attackVerdict(rolled.attack, target.ac);
+      verdict = attackVerdict(rolled.attack, await caAvecAbri());
       // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
       if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
       else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
