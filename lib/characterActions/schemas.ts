@@ -329,3 +329,14 @@ export const teleportParJetonSchema = z
   })
   .strict();
 export type TeleportParJetonInput = z.infer<typeof teleportParJetonSchema>;
+
+/**
+ * V4-137 (Pacte de la lame, carte « Arme de pacte ») : invoquer une arme du SRD
+ * (`weaponKey`), lier une arme tenue (`itemId`), ou rompre le lien. Le type de
+ * dégâts est l'une des trois variantes, `null` garde celui de l'arme.
+ */
+export const pactWeaponSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("invoquer"), campaignId: z.string().uuid(), weaponKey: z.string().min(1).max(60), type: z.enum(["necrotic", "psychic", "radiant"]).nullable().default(null) }),
+  z.object({ geste: z.literal("lier"), campaignId: z.string().uuid(), itemId: z.string().min(1).max(100), type: z.enum(["necrotic", "psychic", "radiant"]).nullable().default(null) }),
+  z.object({ geste: z.literal("rompre"), campaignId: z.string().uuid() }),
+]);
