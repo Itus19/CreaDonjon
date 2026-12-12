@@ -1,4 +1,4 @@
-# ☐ V4-155 — Poser vite les jetons du combat à la table, sur une grille de 1,50 m · `M` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
+# ☑ V4-155 — Poser vite les jetons du combat à la table, sur une grille de 1,50 m · `M` · sans modèle IA · Modèle conseillé : Sonnet (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,12 +17,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Quatre PJ et un monstre se posent en moins d'une minute ; chaque jeton occupe une case.
-- [ ] Les distances s'affichent en cases et en mètres ; une diagonale compte une case.
-- [ ] Glisser un jeton à son tour montre les cases restantes ; les zones et auras suivent.
-- [ ] Le solo et la vue filtrée des joueuses ne régressent pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Quatre PJ et un monstre se posent en moins d'une minute ; chaque jeton occupe une case.
+- [x] Les distances s'affichent en cases et en mètres ; une diagonale compte une case.
+- [x] Glisser un jeton à son tour montre les cases restantes ; les zones et auras suivent.
+- [x] Le solo et la vue filtrée des joueuses ne régressent pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V3.1-170, V4-108.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026). Grille de 1,50 m dans `PlanCombat` : motif de lignes, jeton aimanté au centre d'une case libre (`centreDeCase`, `caseLibre`), distances « N cases · M m » (`casesEntre`, diagonale = 1 case), compteur de cases restantes ou de trop au-dessus du jeton glissé à son tour (`casesRestantes`), bouton « Tout ranger ». Tests dans `lib/ui/planCombat.test.ts`, planche `plan-combat` à jour. Limite : le mouvement du tour vient de la dernière réponse du serveur ; le compteur n'apparaît donc qu'après un premier déplacement du tour.
