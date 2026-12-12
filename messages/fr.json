@@ -2634,6 +2634,7 @@
       "journal": "Journal",
       "combat": "Combat",
       "journalJoueuse": "Ce qui vient de se passer",
+      "fil": "Fil",
       "zonesEtEffets": "Zones et effets",
       "enAttente": "En attente",
       "regles": "Règles"
@@ -2904,6 +2905,7 @@
       "pvInconnus": "PV non saisis",
       "historiqueErreur": "L'historique n'a pas pu être lu.",
       "reactionsAria": "Réponses à donner",
+      "dernierMessageOuvrir": "Dernier message : ouvrir le fil",
       "gestesAria": "Tes autres gestes"
     },
     "tonTour": {
@@ -4557,6 +4559,13 @@
     "aQui": "À qui",
     "annuler": "Annuler",
     "attendLeMj": "{nom} attend",
+    "attendNoms": "Attend : {noms}",
+    "cartesEnAttente": "Demandes sans réponse",
+    "vuesBataille": {
+      "aria": "Vue de l'écran à distance",
+      "recit": "Récit",
+      "bataille": "Bataille"
+    },
     "attendreReponse": "Attendre la réponse de",
     "aucunJetEnCours": "Aucun jet en cours.",
     "aucunJoueur": "Personne ne joue encore dans cette campagne.",
