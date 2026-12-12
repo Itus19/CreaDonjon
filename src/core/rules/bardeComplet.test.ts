@@ -56,13 +56,12 @@ describe("les fiches de règle du barde se lisent ; chaque lacune restante nomme
     expect(validateBlockData("choices", { grants: CHOICES["lore-bonus-proficiencies"]!.grants })).toMatchObject({ grants: [{ count: 3, from: { kind: "skill" } }] });
   });
 
-  it("Verbe de la création : les deux mots de pouvoir toujours préparés au niveau 20 ; la seconde cible reste une lacune nommée", () => {
+  it("Verbe de la création : les deux mots de pouvoir toujours préparés au niveau 20 ; la seconde cible jouée en code (V4-151)", () => {
     expect(validateBlockData("granted_spells", { spells: GRANTED["bard-words-of-creation"]!.spells })).toMatchObject({
       spells: [{ key: "power-word-heal", at_level: 20, always_prepared: true }, { key: "power-word-kill", at_level: 20, always_prepared: true }],
     });
-    const gaps = (PLAYABLE["bard-words-of-creation"]!.coverage as { gaps: { text: string; missing: string }[] }).gaps;
-    expect(gaps).toHaveLength(1);
-    expect(gaps[0]!.missing).toContain("V4-151");
+    expect(PLAYABLE["bard-words-of-creation"]).toBeUndefined();
+    expect(playedByEngineCode("bard-words-of-creation")).toBe(true);
   });
 
   it("Incantation et Secrets magiques sont joués en code ; une fiche sans brique ni lacune le devient", () => {

@@ -977,6 +977,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "deal_damage":
       return { ...base, who: e.who, type: "deal_damage", montant: formatFormulaNode(e.amount), typeDegats: e.damage_type ?? "" };
     case "heal":
+      // V4-151 : « tous ses points de vie » n'a pas de champ dans le formulaire ; conservé tel quel.
+      if (e.full) return { ...base, who: e.who, type: "opaque", effet: e };
       return { ...base, who: e.who, type: "heal", montant: formatFormulaNode(e.amount) };
     case "temp_hp":
       return { ...base, who: e.who, type: "temp_hp", montant: formatFormulaNode(e.amount) };
@@ -1003,6 +1005,10 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     }
     case "grant_budget":
       return { ...base, who: e.who, type: "grant_budget", kind: e.kind, montant: formatFormulaNode(e.amount) };
+    case "hp_threshold":
+    case "kill":
+      // V4-151 : le seuil de points de vie et la mort ne se saisissent pas encore dans le formulaire (V4-63) ; conservés tels quels.
+      return { ...base, who: e.who, type: "opaque", effet: e };
     case "move":
       // V4-113 (C11) : le déplacement forcé ne se saisit pas encore dans le formulaire (V4-63) ; conservé tel quel.
       if ("forced" in e) return { ...base, who: e.who, type: "opaque", effet: e };

@@ -5016,18 +5016,6 @@
       "durable_effects": []
     }
   },
-  "bard-words-of-creation": {
-    "_regle": "V4-145 — Verbe de la creation (Barde 20) : les deux sorts toujours prepares sont dans granted-spells-2024.json ; la seconde cible a 3 m et les mots de pouvoir eux-memes attendent V4-151.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Lorsque vous lancez l’un de ces sorts, vous pouvez cibler une seconde créature qui se trouve dans un rayon de 3 m de la première cible.",
-          "missing": "La seconde cible, et les mots de pouvoir eux-mêmes (tous les points de vie rendus, la mort sous 100 points de vie), attendent V4-151.",
-          "brick": "target_filter"
-        }
-      ]
-    }
-  },
   "grappler": {
     "_regle": "Lutteur : la hausse vit dans choices-2024.json ; ses trois bénéfices attendent leurs briques.",
     "coverage": {

@@ -67,7 +67,11 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
     case "deal_damage":
       return { titre: t("lecture.degats", { montant: montantTexte(e.amount, t) }), detail: degatsTexte(e.damage_type) };
     case "heal":
-      return { titre: t("lecture.soins", { montant: formatFormulaNode(e.amount) }) };
+      return { titre: e.full ? t("lecture.soinsTotal") : t("lecture.soins", { montant: formatFormulaNode(e.amount) }) };
+    case "hp_threshold":
+      return { titre: t("lecture.seuilPv", { max: formatFormulaNode(e.max) }) };
+    case "kill":
+      return { titre: t("lecture.mort") };
     case "temp_hp":
       return { titre: t("lecture.pvTemporaires", { montant: formatFormulaNode(e.amount) }) };
     case "apply_condition":
@@ -137,6 +141,10 @@ function numeroter(listes: readonly (readonly EffectNode[])[]): Map<EffectNode, 
         parcourir(e.on_hit ?? []);
         parcourir(e.on_miss ?? []);
       }
+      if (e.action === "hp_threshold") {
+        parcourir(e.on_under ?? []);
+        parcourir(e.on_over ?? []);
+      }
     }
   };
   listes.forEach(parcourir);
@@ -202,6 +210,19 @@ function ListeLecture({
               <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
                 <Etiquette>{t("lecture.siRate")}</Etiquette>
                 <ListeLecture effets={e.on_miss} numeros={numeros} durables={durables} t={t} noms={noms} />
+              </div>
+            )}
+            {/* V4-151 : les deux branches du seuil de points de vie, à la même place. */}
+            {e.action === "hp_threshold" && e.on_under && e.on_under.length > 0 && (
+              <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
+                <Etiquette>{t("lecture.siSousSeuil", { max: formatFormulaNode(e.max) })}</Etiquette>
+                <ListeLecture effets={e.on_under} numeros={numeros} durables={durables} t={t} noms={noms} />
+              </div>
+            )}
+            {e.action === "hp_threshold" && e.on_over && e.on_over.length > 0 && (
+              <div className="ml-6 flex flex-col gap-2 border-l-2 border-dashed border-edge pl-4">
+                <Etiquette>{t("lecture.siAuDessus")}</Etiquette>
+                <ListeLecture effets={e.on_over} numeros={numeros} durables={durables} t={t} noms={noms} />
               </div>
             )}
           </div>
