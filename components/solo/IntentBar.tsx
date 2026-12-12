@@ -320,7 +320,12 @@ export default function IntentBar({
     : 0;
   // Plus aucun emplacement : le serveur refuserait ; la barre le dit avant.
   // V4-59 : un sort lancé depuis un objet ne prend aucun emplacement (l'objet paie en charges).
-  const sortSansEmplacement = chosenSpell !== null && !chosenSpell.objet && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined;
+  // V4-171 : « par intervention divine » dans la phrase : le sort part sans emplacement (le serveur vérifie le droit).
+  const parIntervention = chosenSpell?.intervention !== undefined && /intervention divine|divine intervention/i.test(text);
+  // Un sort de clerc non préparé ne part que par l'Intervention divine.
+  const sortNonPrepare = chosenSpell?.intervention?.prepare === false && !parIntervention;
+  const sortSansEmplacement =
+    chosenSpell !== null && !chosenSpell.objet && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined && !parIntervention && !sortNonPrepare;
   // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
   const autresDansLaZone =
     chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
@@ -836,6 +841,16 @@ export default function IntentBar({
           plus d&apos;emplacement
         </span>
       )}
+      {sortNonPrepare && (
+        <span className="shrink-0 text-xs text-danger" title="Ce sort n'est pas préparé : il ne part que par Intervention divine, en le disant dans la phrase.">
+          pas préparé
+        </span>
+      )}
+      {parIntervention && (
+        <span className="shrink-0 text-xs text-ink-soft" title="Intervention divine : sans emplacement ni composante matérielle, une fois par repos long.">
+          Intervention divine
+        </span>
+      )}
       {montrerCible && (
         <Dropdown
           aria-label="Cible de l'action"
@@ -959,7 +974,7 @@ export default function IntentBar({
               type="button"
               className={isQuestion ? BTN_SECONDARY : BTN_PRIMARY}
               onClick={() => void play()}
-              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement))}
+              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement || sortNonPrepare))}
               title={
                 data.aTerre
                   ? "À 0 PV, ton tour est un jet contre la mort : le serveur lance le d20."
@@ -967,7 +982,9 @@ export default function IntentBar({
                     ? "Sur qui ? Choisis la cible parmi les présents."
                     : sortSansEmplacement
                       ? "Plus aucun emplacement pour ce sort : un repos long les rend."
-                      : undefined
+                      : sortNonPrepare
+                        ? "Ce sort n'est pas préparé : il ne part que par Intervention divine, en le disant dans la phrase."
+                        : undefined
               }
             >
               {busy && lastAttempt === "submit" ? "…" : data.aTerre ? JET_CONTRE_LA_MORT : trade ? TRADE_LABELS[trade.direction].button : "Jouer"}

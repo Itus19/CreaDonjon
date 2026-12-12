@@ -10,7 +10,8 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
-import { INTERVENTION_DIVINE, interventionDemandee, type RefusIntervention } from "@/src/core/rules/clerc";
+import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, type RefusIntervention } from "@/src/core/rules/clerc";
+import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -108,6 +109,10 @@ export async function loadSpellBook(
   ]);
   const spellcasting = params.ctx.sheet.spellcasting;
   const out: SpellOption[] = [];
+  // V4-171 : le clerc de niveau 10 qui a encore son Intervention divine.
+  const intervention = params.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && (params.state?.resources?.[RESSOURCE_INTERVENTION] ?? 0) < 1
+    ? { aptitude: true, supreme: params.ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE_SUPREME), disponible: true }
+    : null;
   for (const o of objets) {
     const blocks = resolved.get(o.spellKey);
     const casting = zSpellCastingBlockData.safeParse(blocks?.blocksByType.get("spell_casting"));
@@ -161,7 +166,31 @@ export async function loadSpellBook(
       ...(casting.data.material ? { material: casting.data.material } : {}),
       school: casting.data.school,
       ...freeCastOf(params.ctx, key, level, params.state?.resources ?? {}),
+      ...(intervention && interventionPermise({ ...intervention, cle: key, niveauDuSort: level, listes: casting.data.classes, reaction: casting.data.casting_time.unit === "reaction" }).ok && level > 0 ? { intervention: { prepare: true } } : {}),
     });
+  }
+  // V4-171 : l'Intervention divine lance aussi un sort de clerc que la fiche n'a pas préparé (la liste, lue en mémoire du serveur).
+  if (intervention) {
+    for (const s of await sortsDIntervention(supabase, params.ctx.rulesetId, params.locale)) {
+      if (keys.includes(s.key) || (s.key === SOUHAIT && !intervention.supreme)) continue;
+      out.push({
+        key: s.key,
+        label: s.label,
+        level: s.casting.level,
+        genre: spellGenre(s.effects),
+        concentration: s.casting.concentration,
+        slots: [],
+        cost: castingCost(s.casting.casting_time),
+        area: s.casting.area ?? null,
+        durationRounds: spellDurationRounds(s.casting.duration),
+        ritual: s.casting.ritual,
+        castingTime: s.casting.casting_time,
+        components: s.casting.components,
+        ...(s.casting.material ? { material: s.casting.material } : {}),
+        school: s.casting.school,
+        intervention: { prepare: false },
+      });
+    }
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
   return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label, params.locale));
@@ -179,7 +208,8 @@ function freeCastOf(ctx: CharacterActionContext, key: string, level: number, res
 /** Ce que la barre d'intention reçoit : un sort se lit par son nom, ou par une forme explicite (« avec Soins »). */
 export function spellIntentActions(spells: readonly SpellOption[]): IntentAction[] {
   // V4-59 : un sort d'objet se lit aussi par le nom de l'objet (« je lis le parchemin de sort (Boule de feu) »).
-  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: s.objet ? [s.label, s.objet.itemLabel] : [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
+  // V4-171 : un sort non préparé (Intervention divine seulement) ne se lit que sous une forme explicite (« le sort de Soins de groupe »).
+  return spells.map((s) => ({ id: s.key, kind: "cast_spell", label: s.label, terms: s.intervention?.prepare === false ? [] : s.objet ? [s.label, s.objet.itemLabel] : [s.label], explicitTerms: spellExplicitTermsFr(s.label) }));
 }
 
 /** Les refus propres à un sort : ils ne sortent que du chemin `cast_spell`, jamais d'un encaissement. */
@@ -393,7 +423,9 @@ export async function castSoloSpell(
     if (!pret.ok) return { error: refusDObjet(pret.reason) };
     objet = pret.prepare;
   }
-  const castable = spell !== undefined && (objet !== null || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
+  // V4-171 : un sort de clerc non préparé part par Intervention divine, que `castSpell` revérifie.
+  const parIntervention = option?.intervention !== undefined && interventionDemandee(params.text ?? "");
+  const castable = spell !== undefined && (objet !== null || parIntervention || canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, choice.actionId));
   if (!spell || !castable) return { error: "spell_not_known" };
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
   // V4-171 : « intervention divine » dans la phrase — le sort part à son niveau sans emplacement ; `castSpell` vérifie le droit.
