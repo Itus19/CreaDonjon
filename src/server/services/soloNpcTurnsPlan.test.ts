@@ -92,7 +92,7 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
 }));
 /** V4-104 : la fiche du personnage, pour ses sauvegardes (toutes à +0). */
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
+  resolveCharacterActionContext: async () => ({ sheet: { features: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));

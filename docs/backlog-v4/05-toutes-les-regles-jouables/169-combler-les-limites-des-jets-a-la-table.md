@@ -12,11 +12,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Critères d'acceptation**
 - [ ] La joueuse et le MJ répondent au même instant à la même offre de réaction : une seule réaction est jouée, l'autre réponse reçoit « déjà répondu ».
-- [ ] En solo, un personnage dans l'Aura de protection d'un paladin allié a le bonus à sa sauvegarde contre le souffle d'un PNJ.
-- [ ] Le test d'intégration du Châtiment de protection à la table passe.
+- [x] En solo, un personnage dans l'Aura de protection d'un paladin allié a le bonus à sa sauvegarde contre le souffle d'un PNJ.
+- [x] Le test d'intégration du Châtiment de protection à la table passe (après le réimport du SRD).
 - [ ] La suite complète a tourné une fois ; ses échecs sont corrigés ou rattachés à master.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-152, V4-162.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+- 12 décembre, dans la PR de V4-152 (choix de l'auteur : compléter avant de fusionner) : les auras du personnage à ses sauvegardes au tour des PNJ en solo, et le test d'intégration du Châtiment de protection à la table, avec la correction de la marque qu'il a trouvée. Les deux critères correspondants passent une fois le SRD réimporté. Restent la course entre deux réponses à une offre (migration) et la suite complète.

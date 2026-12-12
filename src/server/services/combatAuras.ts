@@ -75,11 +75,35 @@ export async function receivedAurasFor(
   });
   if (params.self) sources.push(...sourcesOf(params.self, cible, teamOf(cible)));
 
-  return aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible), declared: declareesDe(cible) }, sources }).map((r) => ({
+  return enEffets(aurasCovering({ target: { id: cible.id, pos: posCible, team: teamOf(cible), declared: declareesDe(cible) }, sources }));
+}
+
+/** Les auras reçues, en effets de couche 7 pour `resolveCharacterActionContext`. */
+function enEffets(recues: ReturnType<typeof aurasCovering>): ActiveEffect[] {
+  return recues.map((r) => ({
     key: r.key,
     label: r.label,
     modifiers: r.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: r.key, label: `${r.label} (aura)`, layer: 7 as const })),
   }));
+}
+
+/**
+ * V4-169 — en solo, la fiche du personnage avec les auras qu'il porte lui-même
+ * (Aura de protection d'un paladin) : le tour des PNJ lit ses sauvegardes
+ * dessus. Le solo n'a qu'un PJ, et un compagnon PNJ ne porte pas d'aura de
+ * fiche : ses propres auras sont les seules qu'il puisse recevoir.
+ *
+ * Coût (QUOTAS) : rien quand aucune de ses auras ne le couvre (le cas courant) ;
+ * sinon une relecture de sa fiche, une fois par tour des PNJ.
+ */
+export async function ficheAvecSesPropresAuras(
+  supabase: TypedClient,
+  params: { ctx: CharacterActionContext; ligne: CombatParticipantRow; campaignId: string; locale: Locale },
+): Promise<CharacterActionContext> {
+  const { ctx, ligne } = params;
+  const recues = aurasCovering({ target: { id: ligne.id, pos: posOf(ligne), team: "pj", declared: declareesDe(ligne) }, sources: sourcesOf(ctx, ligne, "pj") });
+  if (recues.length === 0) return ctx;
+  return (await resolveCharacterActionContext(supabase, ctx.entityId, params.campaignId, params.locale, { receivedAuras: enEffets(recues) })) ?? ctx;
 }
 
 /**

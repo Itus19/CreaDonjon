@@ -42,7 +42,7 @@ import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
-import { abriRecuDesAuras } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
@@ -62,7 +62,7 @@ import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
-import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
@@ -260,6 +260,8 @@ export async function jouerTourDesPnj(
   /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
   const concentrationsApres = new Map<string, { label: string }>();
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
+  let ficheDesSauvegardes: CharacterActionContext | undefined;
   /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
   const abriDeLaLigne = (cible: CombatParticipantRow) =>
     abriRecuDesAuras(supabase, {
@@ -703,9 +705,11 @@ export async function jouerTourDesPnj(
   const sauvegardeDe = async (ligne: CombatParticipantRow, ability: Ability): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      // V4-169 : ses propres auras (Aura de protection) comptent à ses sauvegardes ; sa fiche n'est relue qu'une fois, et seulement si l'une le couvre.
+      if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr" });
       // V4-152 : l'abri reçu d'une aura (Châtiment de protection) compte aussi aux sauvegardes de Dextérité.
       const abri = ability === "dex" ? (await abriDeLaLigne(ligne)).bonus : 0;
-      return (ficheDuPj?.sheet.savingThrows[ability].mod ?? 0) + abri;
+      return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
@@ -1540,7 +1544,9 @@ export async function jouerTourDesPnj(
           let bonusSauvegarde: BonusDeSauvegarde = () => 0;
           if (ligne.id === pj.id && pj.entity_id) {
             ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-            const jets = ficheDuPj?.sheet.savingThrows;
+            // V4-169 : ses propres auras (Aura de protection) comptent aussi contre un sort.
+            if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr" });
+            const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
             bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
           } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
             bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);

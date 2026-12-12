@@ -697,7 +697,10 @@ export async function activateFeature(
   const etats: ResolvedEffect[] = plan.plan.applied.flatMap((a) => a.conditions.map((key) => ({ action: "apply_condition" as const, who: a.bearer, key })));
   // V4-152 : Châtiment divin d'un paladin de la Dévotion 15 pose la marque du Châtiment de protection,
   // qui allume son aura d'abri jusqu'au début de son tour suivant (en combat seulement).
-  const marque = combatId ? marqueApresActivation({ ruleKey: params.ruleKey, features: sheet.features.map((f) => f.key) }) : null;
+  // Châtiment divin vise son lanceur : le combat n'a pas été lu plus haut, on le lit ici, seulement pour ce cas.
+  const marquePossible = marqueApresActivation({ ruleKey: params.ruleKey, features: sheet.features.map((f) => f.key) });
+  const enCombat = marquePossible !== null && (combatId !== null || (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running");
+  const marque = enCombat ? marquePossible : null;
   if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
