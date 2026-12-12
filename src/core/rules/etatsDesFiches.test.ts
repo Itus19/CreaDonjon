@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import {
   cleDansLesDefinitions,
+  demandeUneSource,
+  nomsDesEtatsASource,
   cleDEtat,
   definitionsDesFiches,
   empecheDAgir,
@@ -15,6 +17,7 @@ import {
 } from "./etats";
 import { empoignadeRompue } from "./lutte";
 import { coverageOf } from "./coverage";
+import { allieAuContact, conditionVaut } from "./situation";
 
 /**
  * V4-124 — le moteur lit les états sur leur FICHE. Une variante qui change
@@ -133,5 +136,34 @@ describe("V4-124 — un état maison est joué depuis sa fiche", () => {
   it("la couverture compte jouable un état maison écrit en briques", () => {
     expect(coverageOf({ category: "condition", key: "maudit", briques: true }).state).toBe("playable");
     expect(coverageOf({ category: "condition", key: "ivre" }).state).toBe("unevaluated");
+  });
+});
+
+describe("V4-124 (suite) — les limites comblées", () => {
+  it("un état du SRD désactivé par la variante n'est plus joué, pas même d'après le SRD", () => {
+    const { definitions, replis } = definitionsDesFiches([], ["prone"]);
+    expect(definitions.prone).toBeUndefined();
+    expect(replis).not.toContain("prone");
+    const cible = profilDEtats({ conditions: sans("prone"), definitions });
+    expect(cible.attaquesContre).toEqual([]);
+  });
+
+  it("« par qui ? » : un état maison lié à sa source le demande, par sa clé ou son nom", () => {
+    const lie: DurableEffect = { ...maudit, id: "envoute", label: { fr: "Envoûté" }, source_link: { no_harm: true } };
+    const { definitions } = definitionsDesFiches([{ key: "envoute", effect: lie }]);
+    expect(demandeUneSource("Envoûté", definitions)).toBe(true);
+    expect(demandeUneSource("Envoûté")).toBe(false);
+    expect(demandeUneSource("Charmé", definitions)).toBe(true);
+    expect(demandeUneSource("Empoisonné", definitions)).toBe(false);
+    expect(nomsDesEtatsASource(definitions)).toEqual(expect.arrayContaining(["Envoûté", "Charmé", "Effrayé", "Empoigné"]));
+  });
+
+  it("les modificateurs en situation lisent les états inclus sur la fiche (Figé inclut À terre)", () => {
+    const { definitions } = definitionsDesFiches([{ key: "fige", effect: fige }]);
+    const aTerre = { op: "has_condition" as const, who: "target" as const, key: "prone" };
+    expect(conditionVaut(aTerre, { situations: [], cible: ["Figé"], definitions })).toBe(true);
+    expect(conditionVaut(aTerre, { situations: [], cible: ["Figé"] })).toBe(false);
+    // Un allié Étourdi (qui inclut Neutralisé) n'aide pas.
+    expect(allieAuContact({ x: 0, y: 0 }, [{ pos: { x: 1, y: 0 }, conditions: ["Étourdi"] }], definitions)).toBe(false);
   });
 });

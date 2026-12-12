@@ -51,7 +51,8 @@ vi.mock("@/src/server/services/rules", () => ({
   },
 }));
 
-const { definitionsDEtatsDeLaCampagne, oublierLesEtats } = await import("./definitionsDEtats");
+const { definitionsDEtatsDeLaCampagne, listEtatsASource, oublierLesEtats } = await import("./definitionsDEtats");
+const { marquerReglesEcrites } = await import("@/src/server/repos/epoqueDesRegles");
 const supabase = {} as SupabaseClient<Database>;
 
 beforeEach(() => {
@@ -66,6 +67,8 @@ describe("V4-124 — les états lus sur les fiches du ruleset", () => {
     expect(d.poisoned?.modifiers).toEqual([{ target: "check.con", op: "disadvantage" }]);
     expect(d.maudit?.label.fr).toBe("Maudit");
     expect(d.stunned).toBe(SRD_CONDITION_EFFECTS.stunned);
+    // Désactivé par la variante : plus joué, pas même d'après le SRD.
+    expect(d.prone).toBeUndefined();
     expect(avertir).toHaveBeenCalledWith(expect.stringContaining("stunned"));
     avertir.mockRestore();
   });
@@ -77,6 +80,20 @@ describe("V4-124 — les états lus sur les fiches du ruleset", () => {
     expect(premieres).toBeGreaterThan(0);
     await definitionsDEtatsDeLaCampagne(supabase, "c");
     expect(lectures).toBe(premieres);
+  });
+
+  it("une écriture des règles par l'app : le tour suivant relit les fiches", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await definitionsDEtatsDeLaCampagne(supabase, "c");
+    const premieres = lectures;
+    marquerReglesEcrites();
+    await definitionsDEtatsDeLaCampagne(supabase, "c");
+    expect(lectures).toBeGreaterThan(premieres);
+  });
+
+  it("« par qui ? » : les états du SRD liés à leur source sont proposés", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await listEtatsASource(supabase, "variante")).toEqual(expect.arrayContaining(["Charmé", "Effrayé", "Empoigné"]));
   });
 
   it("sans partie, ou une partie introuvable : le SRD, sans lire les fiches", async () => {

@@ -735,7 +735,7 @@ export async function jouerTourDesPnj(
    * La fiche du personnage n'est lue ici que si elle l'est déjà.
    */
   const situationDeSauvegarde = (ligne: CombatParticipantRow, ability: Ability, source: SourceDeSauvegarde): Avantage => {
-    const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne));
+    const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne), definitions);
     if (ligne.id === pj.id) return ficheDuPj ? sauvegardeEnSituation(ficheDuPj.sheet, ability, faitsDuJet).avantage : "normal";
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     return fiche ? jetEnSituation(modificateursDesTraits(fiche.traits), ["save", `save.${ability}`], faitsDuJet).avantage : "normal";
@@ -765,7 +765,7 @@ export async function jouerTourDesPnj(
     const allies = lignes.filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && (pv.get(l.id) ?? 0) > 0);
     const surLePlan = plan !== null && at[cible.id] !== undefined;
     const contact = surLePlan
-      ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })))
+      ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })), definitions)
       : cible.id === pj.id && allies.some((l) => l.entity_id !== null && present.find((x) => x.entityId === l.entity_id)?.zone === "engaged" && !estNeutralise(etatsActuels(l)));
     if (contact) out.push("ally_adjacent_to_target");
     if (lumiere && (await enPleinSoleil())) out.push("in_sunlight");

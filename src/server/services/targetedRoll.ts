@@ -1072,13 +1072,14 @@ export async function resolveTargetedRoll(
     const alliesDeLAssaillant = attaquant ? tousParticipants.filter((p) => p.id !== attaquant.id && p.id !== target.id && p.is_ally === attaquant.is_ally && (p.hp_current ?? 1) > 0) : [];
     const faitsDuJet: FaitsDuJet = {
       situations: [
-        ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) }))) ? (["ally_adjacent_to_target"] as const) : []),
+        ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
         ...(enPleinSoleil(combat.lighting) ? (["in_sunlight"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),
+      definitions,
     };
     // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
     const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;

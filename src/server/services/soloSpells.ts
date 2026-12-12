@@ -228,7 +228,7 @@ async function saveBonusOf(
       ? sauvegardeSelonEtats(profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, params.campaignId) }), params.ability)
       : null;
   // V4-106 (E6) : ses règles contre cette source — les traits de sa fiche (Résistance à la magie), ou la fiche du PJ.
-  const faits = faitsDeSauvegarde(params.source, etats);
+  const faits = faitsDeSauvegarde(params.source, etats, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId));
   if (entityId) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [entityId], "statblock");
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;

@@ -54,6 +54,7 @@ export default function LigneParticipant({
   actionCommune,
   onActionCommune,
   etatsDisponibles,
+  etatsASource,
   details,
   onBasculer,
   onModifier,
@@ -80,6 +81,8 @@ export default function LigneParticipant({
   actionCommune: ReponseActionCommune | undefined;
   onActionCommune: (action: ActionCommune, allyParticipantId?: string) => void;
   etatsDisponibles: string[];
+  /** V4-124 : les états du ruleset dont la fiche demande la source (état maison compris) ; absent : Charmé, Effrayé, Empoigné. */
+  etatsASource?: readonly string[];
   details: DetailsParticipant | "chargement" | "erreur" | undefined;
   onBasculer: () => void;
   onModifier: (correctif: CorrectifParticipant, note: string) => Promise<void>;
@@ -128,9 +131,9 @@ export default function LigneParticipant({
     void onModifier({ conditions: suite }, `${t("etat")} : ${nom}`);
   }
 
-  /** Charmé, Effrayé, Empoigné : on demande d'abord par qui ; les autres états se posent tout de suite. */
+  /** Charmé, Effrayé, Empoigné (et un état maison lié à sa source, V4-124) : on demande d'abord par qui ; les autres états se posent tout de suite. */
   function choisirEtat(nom: string) {
-    if (demandeUneSource(nom)) setParQui(nom);
+    if (demandeUneSource(nom) || etatsASource?.includes(nom)) setParQui(nom);
     else basculerEtat(nom);
   }
 

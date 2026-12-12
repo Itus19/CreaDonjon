@@ -242,9 +242,10 @@ async function etatsPourLAttaque(
   const posDe = (row: CombatParticipantRow) => (row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
   const allies = lignes.filter((p) => p.id !== lignePj.id && p.id !== ligneCible.id && p.is_ally === lignePj.is_ally && (p.hp_current ?? 1) > 0);
   const enSituation = jetEnSituation(params.ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], {
-    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) }))) ? ["ally_adjacent_to_target"] : [],
+    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? ["ally_adjacent_to_target"] : [],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
+    definitions,
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };

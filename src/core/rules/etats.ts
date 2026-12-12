@@ -119,9 +119,14 @@ export type DefinitionsDEtats = Readonly<Record<string, DurableEffect>>;
  * retombe sur le SRD quand il connaît l'état, et ce repli est rendu
  * (`replis`) pour être signalé. Un état du SRD sans fiche du tout dans le
  * ruleset reste joué d'après le SRD, signalé de même. Une fiche maison sans
- * briques n'est que décrite.
+ * briques n'est que décrite. Un état que la variante a désactivé (`desactivees`)
+ * n'est plus joué du tout, même s'il est au SRD.
  */
-export function definitionsDesFiches(fiches: readonly { key: string; name?: string; effect?: DurableEffect | null }[]): { definitions: DefinitionsDEtats; replis: string[] } {
+export function definitionsDesFiches(
+  fiches: readonly { key: string; name?: string; effect?: DurableEffect | null }[],
+  desactivees: readonly string[] = []
+): { definitions: DefinitionsDEtats; replis: string[] } {
+  const horsJeu = new Set(desactivees.map(cleDEtat));
   const definitions: Record<string, DurableEffect> = {};
   const replis: string[] = [];
   for (const f of fiches) {
@@ -136,7 +141,7 @@ export function definitionsDesFiches(fiches: readonly { key: string; name?: stri
     replis.push(key);
   }
   for (const [key, def] of Object.entries(SRD_CONDITION_EFFECTS)) {
-    if (definitions[key]) continue;
+    if (definitions[key] || horsJeu.has(key)) continue;
     definitions[key] = def;
     replis.push(key);
   }
@@ -156,9 +161,21 @@ export const ETATS_A_SOURCE: ReadonlySet<string> = new Set(
     .map((d) => d.id)
 );
 
-/** Cet état (clé ou nom lisible) a-t-il une source à demander ? */
-export function demandeUneSource(etat: string): boolean {
-  return ETATS_A_SOURCE.has(cleDEtat(etat));
+/** Cet état (clé ou nom lisible) a-t-il une source à demander ? V4-124 : avec les définitions du ruleset, d'après sa fiche (D10). */
+export function demandeUneSource(etat: string, definitions?: DefinitionsDEtats): boolean {
+  if (!definitions) return ETATS_A_SOURCE.has(cleDEtat(etat));
+  return definitions[cleDansLesDefinitions(etat, definitions)]?.source_link !== undefined;
+}
+
+/** V4-124 — les noms (toutes langues) des états du ruleset dont la fiche porte un lien à la source : le menu « par qui ? » s'ouvre pour eux. */
+export function nomsDesEtatsASource(definitions: DefinitionsDEtats): string[] {
+  const noms = new Set<string>();
+  for (const [key, def] of Object.entries(definitions)) {
+    if (def.source_link === undefined) continue;
+    noms.add(key);
+    for (const l of Object.values(def.label)) if (typeof l === "string" && l.length > 0) noms.add(l);
+  }
+  return [...noms];
 }
 
 /** La clé de l'effet qui tient un état posé à la main avec sa source, sur une ligne de combat. */
