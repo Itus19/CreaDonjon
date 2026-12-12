@@ -431,8 +431,8 @@ function ChampsDuree({
           <ChampListe
             libelle={t("dontLeTour")}
             valeur={d.whose}
-            options={[{ value: "bearer", label: t("sujet.bearer") }, { value: "source", label: t("sujet.source") }]}
-            onChange={(whose) => maj({ duree: { ...d, whose: whose === "source" ? "source" : "bearer" } })}
+            options={[{ value: "bearer", label: t("sujet.bearer") }, { value: "source", label: t("sujet.source") }, { value: "current", label: t("sujet.current") }]}
+            onChange={(whose) => maj({ duree: { ...d, whose: whose === "source" ? "source" : whose === "current" ? "current" : "bearer" } })}
           />
           <ChampListe
             libelle={t("quelTour")}

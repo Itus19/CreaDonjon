@@ -208,9 +208,12 @@ export async function soloRollWindow(
     ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };
   // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
-  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && reactionSelonLeType(pool.candidates)) {
+  // V4-173 : sa blessure, seulement si une réaction en dépend (Pourfendeur de colosses).
+  const selonLaBlessure = pool.candidates.some((c) => c.activation.trigger?.on === "roll" && c.activation.trigger.target_wounded === true);
+  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && (reactionSelonLeType(pool.candidates) || selonLaBlessure)) {
     const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
-    if (cible) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
+    if (cible && selonLaBlessure && cible.hp_current !== null && cible.hp_max !== null) roll = { ...roll, targetWounded: cible.hp_current < cible.hp_max };
+    if (cible && reactionSelonLeType(pool.candidates)) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
   }
 
   const result = await interveneOnRoll(supabase, {

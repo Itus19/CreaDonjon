@@ -147,6 +147,11 @@ export const zRollTrigger = z
      * `charmed`, `frightened`). Le jet le dit (`PendingRoll.conditions`) ; ne le disant pas, la réaction n'est pas proposée.
      */
     against_conditions: z.array(z.string().min(1)).min(1).optional(),
+    /**
+     * V4-173 (Pourfendeur de colosses) : la cible a perdu des points de vie (sous son maximum). Le jet le dit
+     * (`PendingRoll.targetWounded`) ; ne le sachant pas, on ne refuse pas.
+     */
+    target_wounded: z.literal(true).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -158,6 +163,7 @@ export const zRollTrigger = z
     if (t.when === "succeeded" && t.roll === "attack") ctx.addIssue({ code: "custom", message: "Une attaque réussie se dit « touché »." });
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
+    if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
 export type RollTrigger = z.infer<typeof zRollTrigger>;

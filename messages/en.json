@@ -571,7 +571,8 @@
       "tourSuivant": "The next turn",
       "sujet": {
         "bearer": "The bearer",
-        "source": "The source"
+        "source": "The source",
+        "current": "Whoever’s turn it is"
       },
       "concentration": "Tied to the source's concentration",
       "priseFinSi": "Ends if",

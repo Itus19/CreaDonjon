@@ -52,6 +52,35 @@ export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
       return (f.etatsEnJeu ?? []).some((e) => cleDansLesDefinitions(e, f.definitions ?? SRD_CONDITION_EFFECTS) === cleDansLesDefinitions(c.key, f.definitions ?? SRD_CONDITION_EFFECTS));
     case "target_bears_effect":
       return (f.marques ?? []).includes(c.key);
+    case "has_feature":
+      // V4-173 : figée au calcul de la fiche ; encore là, le porteur n'a pas de fiche de personnage (un PNJ).
+      return false;
+  }
+}
+
+/**
+ * V4-173 — fige les conditions `has_feature` d'un modificateur avec les règles du porteur (`clesDesAptitudes`) :
+ * elles ne changent pas d'un jet à l'autre. Rend la condition restante, `true` (toujours vraie : le modificateur
+ * n'a plus de condition) ou `false` (jamais : il disparaît).
+ */
+export function figerAptitudes(c: ModifierCondition, aptitudes: readonly string[]): ModifierCondition | boolean {
+  switch (c.op) {
+    case "has_feature":
+      return aptitudes.includes(c.key);
+    case "not": {
+      const a = figerAptitudes(c.args[0], aptitudes);
+      return typeof a === "boolean" ? !a : { op: "not", args: [a] };
+    }
+    case "and":
+    case "or": {
+      const args = c.args.map((a) => figerAptitudes(a, aptitudes));
+      const neutre = c.op === "and";
+      if (args.some((a) => a === !neutre)) return !neutre;
+      const restes = args.filter((a): a is ModifierCondition => typeof a !== "boolean");
+      return restes.length === 0 ? neutre : restes.length === 1 ? restes[0]! : { op: c.op, args: restes };
+    }
+    default:
+      return c;
   }
 }
 

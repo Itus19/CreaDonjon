@@ -28,6 +28,10 @@ export const zTurnBudget = z.object({
   gestures: z.number().int().min(0).optional(),
   /** V4-65 : la créature s'est désengagée ce tour (posé par V4-66) : quitter une allonge ne provoque pas d'attaque d'opportunité. */
   disengaged: z.boolean().optional(),
+  /** V4-173 (Briseur de hordes) : l'attaque en plus du tour est faite. */
+  hordeBreaker: z.boolean().optional(),
+  /** V4-173 : la cible de la dernière attaque d'arme du tour (la « cible initiale » du Briseur de hordes). */
+  derniereCible: z.string().optional(),
 });
 export type TurnBudget = z.infer<typeof zTurnBudget>;
 

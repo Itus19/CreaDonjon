@@ -1505,6 +1505,8 @@ export async function resolveTargetedRoll(
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
+        // V4-173 (Pourfendeur de colosses) : la cible est-elle déjà blessée ?
+        ...(target.hp_current !== null && target.hp_max !== null ? { targetWounded: target.hp_current < target.hp_max } : {}),
       };
       const pool = await reactorPool();
       // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).

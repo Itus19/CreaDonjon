@@ -84,6 +84,8 @@ export interface PendingRoll {
   critical?: boolean;
   /** V4-146 : le type de la créature visée (« undead »), quand une réaction en dépend ; absent ou `null` : inconnu. */
   targetCreatureType?: string | null;
+  /** V4-173 (Pourfendeur de colosses) : la cible est sous son maximum de PV ; absent : inconnu (on ne refuse pas). */
+  targetWounded?: boolean;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -342,6 +344,8 @@ export function eligibleReactions(p: {
     if (t.proficient && p.roll.proficient !== true) continue;
     // V4-125 : Attaque sournoise ; Esquive instinctive ne vise qu'un assaillant vu.
     if (t.edge && p.roll.edge === false) continue;
+    // V4-173 : Pourfendeur de colosses, seulement contre une cible déjà blessée.
+    if (t.target_wounded && p.roll.targetWounded === false) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;

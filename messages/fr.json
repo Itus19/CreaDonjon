@@ -572,7 +572,8 @@
       "tourSuivant": "Le prochain tour",
       "sujet": {
         "bearer": "Le porteur",
-        "source": "La source"
+        "source": "La source",
+        "current": "La créature dont c’est le tour"
       },
       "concentration": "Concentration de la source",
       "priseFinSi": "Prend fin si",
