@@ -164,7 +164,11 @@ export default function TriggerSandbox() {
       case "narrate_hint":
         return `Souffler au narrateur : « ${effect.text} »`;
       case "reveal":
-        return `${effect.who} révèle la magie à ${effect.range_m} m`;
+        return `${effect.who} révèle ${effect.what === "magic" ? "la magie" : effect.what === "creatures" ? `les créatures${effect.creature_types ? ` (${effect.creature_types.join(", ")})` : ""}` : "poisons et maladies"} à ${effect.range_m} m`;
+      case "raise_dead":
+        return `${effect.who} revient à la vie (morte depuis ${effect.within.amount} ${effect.within.unit} au plus) avec ${effect.hp === "max" ? "tous ses" : effect.hp} PV`;
+      case "end_effect":
+        return `Fin ${effect.which === "one" ? "d'un effet" : "des effets"} sur ${effect.who}${effect.spells ? ` (sorts de niveau ${effect.spells.max_level} ou moins)` : ""}`;
       case "transfer_effect":
         return `« ${effect.effect} » passe sur ${effect.who}`;
       case "cast_spell":

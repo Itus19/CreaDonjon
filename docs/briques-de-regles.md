@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8 ; puis V4-112, C16, C17 et C20 : 71, 2 et 6).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -73,11 +73,11 @@
 | C13 | Transformation | `transform` : profil recouvert ou remplacé | existe | — | 4 | Métamorphose, Forme sauvage, Vampire | — |
 | C14 | Invocation | `summon` : une créature alliée pilotée par le moteur | existe | — | 3 | Convocation de dragon, Sac à malices | — |
 | C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) ; une créature au choix parmi des formes ou un type et un FP maximal, une seule à la fois (`summon.creature_choices`, `replaces`, V4-122) | existe | — | 4 | Convocation de dragon, Appel de destrier, Appel de familier, Convocation d'élémentaire (Manuel) | — |
-| C16 | Révéler | détecter la magie, les morts-vivants, le poison, une présence, dans un rayon ; lire les pensées ; depuis V4-55, l'effet commun `reveal` en forme minimale (`what: "magic"`, `range_m`), à élargir par V4-112 | partielle | — | 3 | Détection de la magie, Doppelganger | V4-112 |
-| C17 | Relever un mort | rappel à la vie : délai maximal, PV rendus, malus qui s'efface | manque | — | 1 | Rappel à la vie | V4-112 |
+| C16 | Révéler | détecter dans un rayon la magie (et l'école d'un sort), des créatures par type, les poisons et maladies, à travers ce qui ne bloque pas (30 cm de pierre, de terre ou de bois, 2,5 cm de métal, une feuille de plomb, un mur de pièce) ; une créature inconnue n'est pas nommée ; effet `reveal` (`what`, `creature_types`, `range_m`), `reveler.ts` (V4-112) ; lire les pensées reste au récit | existe | — | 3 | Détection de la magie, Détection du mal et du bien, Doppelganger | — |
+| C17 | Relever un mort | délai maximal, PV rendus (un nombre ou tous), malus aux Tests d20 qui baisse par repos long, ni vieillesse ni Mort-vivant selon le sort, anatomie restituée, corps neuf ; effet `raise_dead`, `relever.ts` (V4-112) ; la date de la mort et le malus posé : V4-175 | existe | — | 1 | Retour à la vie, Rappel à la vie, Résurrection | — |
 | C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel | manque | — | 5 | Suggestion, Injonction, Confusion | V4-114 |
 | C19 | Effet seulement décrit | `narrate_hint` et une ligne `coverage` : l'échappatoire, comptée comme lacune | existe | — | 0 | — | — |
-| C20 | Mettre fin à un effet qui dure | dissiper : par niveau de sort, par étiquette (malédiction, charme), avec un test au-delà | manque | — | 4 | Dissipation de la magie, Restauration suprême | V4-112 |
+| C20 | Mettre fin à un effet qui dure | par niveau de sort (au-delà, un test d'incantation contre 10 + le niveau), par étiquette fermée (`curse`), par état (Charmé, Pétrifié) ; tous, ou un seul au choix ; effet `end_effect`, `dissiper.ts`, l'expiration `ended` (V4-112) | existe | — | 4 | Dissipation de la magie, Délivrance des malédictions, Restauration suprême | — |
 
 ### D — Effets qui durent
 
@@ -179,11 +179,11 @@
 | C13 | Transformation | existe | 4 | 0 | 4 | — |
 | C14 | Invocation | existe | 2 | 1 | 3 | — |
 | C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |
-| C16 | Révéler | partielle | 2 | 1 | 3 | — |
-| C17 | Relever un mort | manque | 1 | 0 | 1 | — |
+| C16 | Révéler | existe | 2 | 1 | 3 | — |
+| C17 | Relever un mort | existe | 1 | 0 | 1 | — |
 | C18 | Imposer une conduite | manque | 4 | 1 | 5 | — |
 | C19 | Effet seulement décrit | existe | 0 | 0 | 0 | — |
-| C20 | Mettre fin à un effet qui dure | manque | 2 | 2 | 4 | — |
+| C20 | Mettre fin à un effet qui dure | existe | 2 | 2 | 4 | — |
 | D1 | Effet qui dure | existe | 38 | 9 | 47 | — |
 | D2 | Sauvegarde répétée | existe | 5 | 1 | 6 | — |
 | D3 | Jeton | existe | 1 | 0 | 1 | — |
@@ -303,7 +303,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 6 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | A8, A10, A13 | ≈ 95 | ≈ 60 | 23 monstres parlent de 0 PV ; Contresort, Représailles, Acharnement, Rage persistante |
 | 7 | ☑ [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) Les capacités de monde | E12 | ≈ 85 | ≈ 35 | respiration aquatique, chute ralentie, transe, ouïe, se cacher : espèces, objets, états |
 | 8 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) Les charges d'objet | A5 | ≈ 60 | ≈ 45 | 47 objets magiques regagnent des charges |
-| 9 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) Révéler, relever un mort, dissiper | C16, C17, C20 | ≈ 55 | ≈ 45 | 21 sorts de détection, 19 qui mettent fin à un sort |
+| 9 | ☑ [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) Révéler, relever un mort, dissiper | C16, C17, C20 | ≈ 55 | ≈ 45 | 21 sorts de détection, 19 qui mettent fin à un sort |
 | 10 | ☑ [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
 | 11 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
 | 12 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) Créatures légendaires et régénération | F3, F5 | ≈ 65 | 0 seul | 32 monstres ont la Résistance légendaire ; Régénération, Robustesse de mort-vivant |
@@ -374,16 +374,16 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Brique
 | 14 | Ténèbres | Sort 2 | A1 A3 B2 D6 D1 | *B2* *D6* | à compléter |
 | 15 | Lumière | Sort mineur | A1 B1 D6 D1 | *D6* | à compléter |
 | 16 | Foulée brumeuse | Sort 2 | A1 A3 C12 | **C12** | brique manquante |
-| 17 | Détection de la magie | Sort 1 | A1 A3 C16 D1 | *C16* | à compléter |
+| 17 | Détection de la magie | Sort 1 | A1 A3 C16 D1 | — | exprimable (V4-112) |
 | 18 | Contresort | Sort 3 | A8 A3 C1 | **A8** | brique manquante |
-| 19 | Dissipation de la magie | Sort 3 | A1 A3 B1 C20 | **C20** | brique manquante |
-| 20 | Rappel à la vie | Sort 3 | A1 A3 A4 B1 C17 | **C17** | brique manquante |
+| 19 | Dissipation de la magie | Sort 3 | A1 A3 B1 C20 | — | exprimable (V4-112) |
+| 20 | Rappel à la vie | Sort 3 | A1 A3 A4 B1 C17 | — | exprimable (V4-112) |
 | 21 | Suggestion | Sort 2 | A1 A3 B1 C1 C18 D1 | **C18** | brique manquante |
 | 22 | Mur de feu | Sort 4 | A1 A3 B2 D5 D6 D1 C1 C3 | *B2* **D5** *D6* | brique manquante |
 | 23 | Métamorphose | Sort 4 | A1 A3 B1 B3 C1 C13 C5 D1 | *B3* | à compléter |
 | 24 | Convocation de dragon | Sort 5 | A1 A3 C14 C15 D1 | — | exprimable (V4-117) |
 | 25 | Injonction | Sort 1 | A1 A3 B1 C1 C18 | **C18** | brique manquante |
-| 26 | Restauration suprême | Sort 5 | A1 A3 A4 B1 C6 C20 | **C20** | brique manquante |
+| 26 | Restauration suprême | Sort 5 | A1 A3 A4 B1 C6 C20 | — | exprimable (V4-112) |
 | 27 | Image silencieuse | Sort 1 | A1 A3 G2 D1 D7 | **G2** *D7* | brique manquante |
 | 28 | Porte dimensionnelle | Sort 4 | A1 A3 C12 | **C12** | brique manquante |
 | 29 | Charme-personne | Sort 1 | A1 A3 B1 B3 C1 E7 C6 D1 D10 | *B3* **E7** **D10** | brique manquante |
@@ -557,7 +557,7 @@ Briques étroites (§7) :
 | 18 | Garde | PNJ FP 1/8 | F1 | — | exprimable |
 | 19 | Élémentaire du feu | Monstre FP 5 | F2 F1 E3 A9 D11 E2 | **F2** **D11** | brique manquante |
 | 20 | Méduse | Monstre FP 6 | F2 F1 C1 C6 D2 | **F2** | brique manquante |
-| 21 | Doppelganger | Monstre FP 3 | C13 C16 A7 B3 C3 F2 | *C16* *B3* **F2** | brique manquante |
+| 21 | Doppelganger | Monstre FP 3 | C13 C16 A7 B3 C3 F2 | *B3* **F2** | brique manquante |
 | 22 | Kobold | Monstre FP 1/8 | F1 E7 | **E7** | brique manquante |
 | 23 | Ankheg | Monstre FP 2 | F1 C2 C6 A6 B2 C1 C3 | *C2* *A6* *B2* | à compléter |
 | 24 | Spectre | Monstre FP 1 | F1 C2 C7 D1 E7 E2 | *C2* **E7** | brique manquante |

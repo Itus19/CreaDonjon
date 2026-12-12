@@ -170,6 +170,8 @@ export function runEffectList(p: {
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
+          // V4-112 (C20) : un effet posé avec un emplacement est un sort de ce niveau (Dissipation de la magie).
+          ...(refs["slot.level"] !== undefined && refs["slot.level"] > 0 ? { spellLevel: refs["slot.level"] } : {}),
           ...(zone ? { zone } : {}),
           ...(periodic ? { periodic } : {}),
         }),

@@ -35,6 +35,8 @@ import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvent
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
 import {
@@ -1066,7 +1068,7 @@ async function applyResolvedTurn(
     }
     // V3.2-213 — Détection de la magie, tenue par concentration : posée au lancer, redite à chaque tour tant qu'elle dure.
     try {
-      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId });
+      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId, locale: params.locale });
       scene = tenue.scene;
       if (tenue.fait) faitsDuPlan = [...faitsDuPlan, tenue.fait];
     } catch (e) {
@@ -1364,22 +1366,30 @@ async function preparationDuTour(
  */
 async function detectionDuTour(
   supabase: TypedClient,
-  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string }
+  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string; locale: Locale }
 ): Promise<{ scene: SceneState; fait: string | null }> {
-  const lancee = p.record.detail.detect as { rounds?: number | null } | undefined;
-  const sort = p.record.detail.spell as { key?: string } | undefined;
+  const lancee = p.record.detail.detect as { rounds?: number | null; reveal?: RevealSpec } | undefined;
+  const sort = p.record.detail.spell as { key?: string; label?: string } | undefined;
   const autres = { ...(p.scene.detection ?? {}) };
   delete autres[p.entityId];
   if (lancee && sort?.key) {
     const until = detectionUntil(p.scene.time, lancee.rounds ?? 100);
-    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until } } }, fait: null };
+    // V4-112 (C16) : une détection qui n'est pas celle de la magie garde ce qu'elle révèle et son nom.
+    const revele = lancee.reveal && lancee.reveal.what !== "magic" ? { reveal: lancee.reveal, ...(sort.label ? { label: sort.label } : {}) } : {};
+    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until, ...revele } } }, fait: null };
   }
   const tenue = p.scene.detection?.[p.entityId];
   if (!tenue) return { scene: p.scene, fait: null };
   const sans = { ...p.scene, detection: Object.keys(autres).length > 0 ? autres : undefined };
-  if (!detectionHolds(tenue.until, p.scene.time)) return { scene: sans, fait: `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  if (!detectionHolds(tenue.until, p.scene.time)) {
+    return { scene: sans, fait: tenue.reveal ? `${tenue.label ?? "La détection"} prend fin.` : `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  }
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
   if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
+  if (tenue.reveal) {
+    const fait = await revelationSolo(supabase, { campaignId: p.campaignId, worldId: p.ctx.worldId, locale: p.locale, casterEntityId: p.entityId, casterName: p.ctx.entityName, spellLabel: tenue.label ?? "Détection", reveal: tenue.reveal, scene: p.scene });
+    return { scene: p.scene, fait };
+  }
   const auras = await aurasMagiquesAPortee(supabase, { campaignId: p.campaignId, rulesetId: p.ctx.rulesetId, casterEntityId: p.entityId, casterName: p.ctx.entityName, scene: p.scene });
   return { scene: p.scene, fait: magicAurasFact(p.ctx.entityName, auras) };
 }
