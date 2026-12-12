@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import PlayerRulesSidebar from "@/components/rules/PlayerRulesSidebar";
-import type { LigneEffet } from "@/lib/ui/ecranBataille";
+import type { LigneEffet, PartieDuree } from "@/lib/ui/ecranBataille";
 import { ongletsDeLaZone, ongletValide, type OngletBataille } from "@/lib/ui/ecranJoueuse";
 
 /**
@@ -95,10 +95,24 @@ function ZonesEtEffets({ lignes }: { lignes: readonly LigneEffet[] }) {
             <span className="shrink-0 rounded-full border border-edge px-1.5 text-ink-muted">{t(l.genre)}</span>
             <b className="min-w-0 truncate text-ink">{l.titre}</b>
             <span className="min-w-0 flex-1 truncate text-ink-muted">{l.genre === "aura" ? t("auraPortee") : l.detail}</span>
+            {l.duree.length > 0 && <span className="shrink-0 text-ink">{l.duree.map((d) => texteDeDuree(d, t)).join(" · ")}</span>}
           </li>
         ))}
       </ul>
       <p className="text-xs text-ink-muted">{t("note")}</p>
     </div>
   );
+}
+
+function texteDeDuree(d: PartieDuree, t: ReturnType<typeof useTranslations>): string {
+  switch (d.cle) {
+    case "tours":
+      return t("duree.tours", { nombre: d.nombre });
+    case "finDeTour":
+      return t("duree.finDeTour", { nom: d.nom });
+    case "concentration":
+      return t("duree.concentration");
+    case "repos":
+      return t("duree.repos");
+  }
 }

@@ -2625,7 +2625,13 @@
       "aura": "Aura",
       "etat": "État",
       "auraPortee": "portée par ce personnage",
-      "note": "La durée restante n'est pas encore donnée par la lecture des zones."
+      "note": "La durée restante n'est donnée que pour les zones ; les états et les auras n'en ont pas dans la lecture.",
+      "duree": {
+        "tours": "{nombre, plural, one {# tour} other {# tours}}",
+        "finDeTour": "jusqu'à la fin du tour de {nom}",
+        "concentration": "concentration",
+        "repos": "jusqu'au repos"
+      }
     },
     "attente": {
       "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",

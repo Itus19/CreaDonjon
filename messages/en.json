@@ -2624,7 +2624,13 @@
       "aura": "Aura",
       "etat": "Condition",
       "auraPortee": "carried by this character",
-      "note": "The remaining duration is not given by the zone reading yet."
+      "note": "The remaining duration is only given for zones; conditions and auras have none in the reading.",
+      "duree": {
+        "tours": "{nombre, plural, one {# round} other {# rounds}}",
+        "finDeTour": "until the end of {nom}'s turn",
+        "concentration": "concentration",
+        "repos": "until a rest"
+      }
     },
     "attente": {
       "vide": "Nobody is awaited: no reaction, no saving throw.",

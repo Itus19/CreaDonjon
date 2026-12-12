@@ -29,7 +29,7 @@ export async function lireZonesDuPlan(
   if (gm) {
     const lignes = await listCombatParticipants(supabase, combat.id);
     const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
-    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds), liberations: liberationsDesLignes(effets, lignes, pcIds, lignes) };
+    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, undefined, true), liberations: liberationsDesLignes(effets, lignes, pcIds, lignes) };
   }
   const vue = await listPlayerCombatViewRows(supabase, combat.id);
   if (!vue) return { ok: false, reason: "not_found" };

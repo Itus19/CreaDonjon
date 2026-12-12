@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilItem } from "@/lib/solo/types";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { entreesDuJournal, estGrandEcran, lignesCompactes, zonesEtEffets } from "./ecranBataille";
+import { entreesDuJournal, estGrandEcran, lignesCompactes, partiesDeDuree, zonesEtEffets } from "./ecranBataille";
 
 const base = { seq: 1, createdAt: "2026-12-12T10:00:00.000Z" };
 function ligne(p: Partial<CombatParticipantRow>): CombatParticipantRow {
@@ -59,5 +59,24 @@ describe("zonesEtEffets", () => {
     expect(l.map((x) => [x.genre, x.titre])).toEqual([["zone", "Toile d'araignée"], ["aura", "Bruna"], ["etat", "Effrayé"]]);
     expect(l[0]!.detail).toContain("Gobelin 1");
     expect(l[2]!.detail).toBe("Gobelin 1");
+    expect(l[0]!.duree).toEqual([]);
+  });
+  it("porte la durée d'une zone quand la lecture la donne", () => {
+    const ps = [ligne({ id: "b", label: "Gobelin 1" })];
+    const l = zonesEtEffets({ zones: [{ id: "z", label: "Toile", forme: "cercle", taille: 3, ancreId: "b", opaque: false, duree: { tours: 10, finDeTourDe: null, concentration: true, repos: false } }], participants: ps, porteursDAura: [] });
+    expect(l[0]!.duree).toEqual([{ cle: "tours", nombre: 10 }, { cle: "concentration" }]);
+  });
+});
+
+describe("partiesDeDuree", () => {
+  const nomDe = (id: string) => (id === "a" ? "Bruna" : "—");
+  it("rend les tours, la fin de tour d'un participant, la concentration et le repos", () => {
+    expect(partiesDeDuree({ tours: 3, finDeTourDe: null, concentration: true, repos: false }, nomDe)).toEqual([{ cle: "tours", nombre: 3 }, { cle: "concentration" }]);
+    expect(partiesDeDuree({ tours: null, finDeTourDe: "a", concentration: false, repos: false }, nomDe)).toEqual([{ cle: "finDeTour", nom: "Bruna" }]);
+    expect(partiesDeDuree({ tours: null, finDeTourDe: null, concentration: false, repos: true }, nomDe)).toEqual([{ cle: "repos" }]);
+  });
+  it("ne rend rien quand la durée est absente ou non chiffrée", () => {
+    expect(partiesDeDuree(undefined, nomDe)).toEqual([]);
+    expect(partiesDeDuree({ tours: null, finDeTourDe: null, concentration: false, repos: false }, nomDe)).toEqual([]);
   });
 });
