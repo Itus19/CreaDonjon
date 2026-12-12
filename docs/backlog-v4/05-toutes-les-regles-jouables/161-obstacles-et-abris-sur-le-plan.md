@@ -17,11 +17,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Un mur entre l'attaquant et la cible : la cible ne peut pas être visée, l'outil le dit.
-- [ ] Une caisse (abri partiel) sur la ligne : CA +2 au jet, affiché dans le verdict.
-- [ ] Une autre créature sur la ligne donne l'abri partiel.
-- [ ] Le MJ peut ignorer l'abri proposé ; le journal le note.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un mur entre l'attaquant et la cible : la cible ne peut pas être visée, l'outil le dit.
+- [x] Une caisse (abri partiel) sur la ligne : CA +2 au jet, affiché dans le verdict.
+- [x] Une autre créature sur la ligne donne l'abri partiel.
+- [x] Le MJ peut ignorer l'abri proposé ; le journal le note.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-152, V4-155.
 

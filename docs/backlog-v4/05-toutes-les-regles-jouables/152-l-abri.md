@@ -11,9 +11,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Toute interface neuve à la table passe par des esquisses et le choix de l'auteur.
 
 **Critères d'acceptation**
-- [ ] Un allié à 3 m d'un paladin de la Dévotion de niveau 15 qui vient de lancer Châtiment divin a +2 à la CA contre l'attaque d'un gobelin, jusqu'au début du tour suivant du paladin, en solo et à la table.
-- [ ] Le relevé régénéré donne le Châtiment de protection jouable.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un allié à 3 m d'un paladin de la Dévotion de niveau 15 qui vient de lancer Châtiment divin a +2 à la CA contre l'attaque d'un gobelin, jusqu'au début du tour suivant du paladin, en solo et à la table.
+- [x] Le relevé régénéré donne le Châtiment de protection jouable.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-146.
 
@@ -27,3 +27,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Aucune interface neuve** : la marque s'affiche comme un état (« Châtiment de protection »), le fait dit l'abri.
 - **Après la fusion** : réimporter le SRD (`npm run ingest:srd`) pour que la règle porte son aura en base, puis régénérer le relevé (`scripts/couverture-srd.ts`) : le Châtiment de protection y passe jouable.
 - **Complété avant fusion** (demande de l'auteur, 12 décembre, repris de V4-169) : au tour des PNJ en solo, les sauvegardes du personnage lisent aussi ses propres auras (Aura de protection), par `ficheAvecSesPropresAuras` (aucune relecture quand aucune aura ne le couvre). Un test d'intégration à la table (`srdChatimentDeProtection.integration.test.ts`) a trouvé que la marque ne se posait jamais : Châtiment divin vise son lanceur, et le combat n'était lu qu'avec des cibles. Corrigé dans `featureActivation.ts`. Ce test attend le réimport du SRD après fusion (l'aura vient de `modifiers-2024.json`).
+- 12 décembre, après la fusion (PR 353) : SRD réimporté, relevé régénéré (le Châtiment de protection n'est plus dans les non jouables), `srdChatimentDeProtection.integration.test.ts` passe (+2 à la CA de Lia).
