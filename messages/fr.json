@@ -2671,6 +2671,99 @@
     "laisser": "Pas cette fois",
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
+  "voletCombat": {
+    "aria": "Volet de combat de {nom}",
+    "finir": "Finir le tour",
+    "ca": "CA",
+    "pv": "PV",
+    "pvTemp": "+{n} temp.",
+    "epuisement": "Épuisement",
+    "inspiration": "Inspiration",
+    "pvTitre": "{pv} points de vie sur {max}",
+    "plus": "Augmenter : {jauge}",
+    "moins": "Diminuer : {jauge}",
+    "corrections": "Corrections rares",
+    "correctionsTitre": "Corrections rares (CA du combat, PV temporaires)",
+    "tourAria": "Ce qui reste du tour",
+    "action": "Action",
+    "bonus": "Bonus",
+    "reaction": "Réaction",
+    "attaques": "{n, plural, one {# attaque} other {# attaques}}",
+    "depensee": "dépensée",
+    "mouvement": "Mouvement restant",
+    "etats": "États",
+    "aucun": "aucun",
+    "retirerEtat": "Retirer l'état {nom}",
+    "ajouterEtat": "Ajouter un état",
+    "aucunEtatAPoser": "Aucun autre état à poser.",
+    "actionsDeBase": "Actions de base",
+    "aider": "Aider…",
+    "aiderQui": "Aider : {nom}",
+    "fiche": "Fiche de {nom}",
+    "monstreActions": "Les attaques et capacités de cette créature s'affichent à l'écran qui monte le volet.",
+    "erreurGeste": "Le geste n'a pas pu être enregistré.",
+    "erreurActionCommune": "L'action n'a pas pu être jouée.",
+    "erreurCacher": "Se cacher n'a pas pu être joué.",
+    "actionJouee": "{nom} : jouée.",
+    "actionHorsBudget": "{nom} : jouée, mais l'action du tour était déjà prise.",
+    "actionInterdite": "{nom} : impossible, {etat}.",
+    "discretion": "Se cacher : test de Discrétion {total}.",
+    "noteVolet": "Volet de combat",
+    "base": {
+      "attack": {
+        "nom": "Attaquer",
+        "texte": "Une attaque avec une arme ou à mains nues : choisis-la dans les attaques ci-dessus."
+      },
+      "dodge": {
+        "nom": "Esquiver",
+        "texte": "Jusqu'au début de ton prochain tour, les attaques contre toi sont désavantagées et tu as l'avantage aux sauvegardes de Dextérité."
+      },
+      "dash": {
+        "nom": "Foncer",
+        "texte": "Ta vitesse s'ajoute à ton mouvement pour ce tour."
+      },
+      "disengage": {
+        "nom": "Se désengager",
+        "texte": "Tes déplacements de ce tour ne provoquent pas d'attaque d'opportunité."
+      },
+      "help": {
+        "nom": "Aider",
+        "texte": "Donne l'avantage au prochain test d'une alliée ou d'un allié, ou à sa prochaine attaque contre une cible proche de toi."
+      },
+      "hide": {
+        "nom": "Se cacher",
+        "texte": "Un test de Discrétion, lancé par le serveur, pour te soustraire aux regards."
+      },
+      "ready": {
+        "nom": "Se tenir prêt",
+        "texte": "Prépare une action ou un déplacement pour une circonstance que tu choisis ; tu l'exécutes avec ta réaction."
+      },
+      "grapple": {
+        "nom": "Empoigner",
+        "texte": "Une attaque à mains nues : la cible résiste par une sauvegarde de Force ou de Dextérité, sinon elle est agrippée."
+      },
+      "shove": {
+        "nom": "Bousculer",
+        "texte": "Une attaque à mains nues pour renverser la cible ou la repousser de 1,5 m."
+      },
+      "search": {
+        "nom": "Chercher",
+        "texte": "Un test de Sagesse (Perception, Intuition, Médecine, Survie ou Dressage) pour repérer ce qui t'échappe."
+      },
+      "study": {
+        "nom": "Étudier",
+        "texte": "Un test d'Intelligence (Arcanes, Histoire, Investigation, Nature ou Religion) pour t'informer."
+      },
+      "influence": {
+        "nom": "Influencer",
+        "texte": "Un test de Charisme (Persuasion, Tromperie, Intimidation ou Représentation) pour infléchir une créature."
+      },
+      "utilize": {
+        "nom": "Utiliser un objet",
+        "texte": "Utilise un objet qui demande une action ; ceux du sac se jouent depuis l'onglet Sac."
+      }
+    }
+  },
   "combatJoueur": {
     "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone} (DD {dd})",
