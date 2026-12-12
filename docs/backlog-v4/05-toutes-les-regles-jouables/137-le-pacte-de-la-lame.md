@@ -18,3 +18,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-136.
+
+## Ce qui a été fait (12 décembre 2026, moteur et solo)
+
+- **L'arme de pacte** (`src/core/rules/pacteDeLaLame.ts`, `src/server/services/armeDePacte.ts`) : l'activation `pact-weapon` (action Bonus) pose l'effet `pact-weapon[-type]` lié à l'arme (`armeLiee`, comme l'Arme sacrée). L'arme liée porte la propriété `pact` et le type choisi ; `weaponAttackAbility` prend le Charisme s'il est meilleur. Une arme invoquée est un objet du sac `conjured: "pact"`, qui disparaît quand elle quitte la main ou qu'un nouveau lien est posé. L'ancien lien ne tombe qu'une fois le nouveau posé : un refus ne coûte rien. La maîtrise est déjà toujours comptée aux attaques d'arme (V1-B5).
+- **Lame assoiffée / dévorante** : cible `attacks_per_action.pact` (2 puis 3), lue seulement avec l'arme de pacte (`attaquesParActionAvec`, solo et table).
+- **Frappe occulte** : réaction aux dégâts (`when.wielding: pact`), `cost.slot.pact` : proposée à la fenêtre des dégâts au niveau des emplacements de pacte libres, (1 + niveau)d8 de force. Une aptitude possédée peut désormais dépenser un emplacement par la fenêtre, comme un sort. À terre : activation enchaînée `follow_up` sur la cible du jet, filtrée « TG ou moins ».
+- **Buveuse de vie** : trois réactions typées (1d6 nécrotique, psychique ou radiant) qui partagent leur limite (`limit.group`), et « dé de vie » à part : clé de coût réservée `hit_die` (le plus gros dé qui reste), soin 1 dé + CON, au moins 1.
+- **Solo** : la phrase (« j'invoque une épée longue de pacte », « je lie ma rapière à mon pacte, dégâts radiants ») dans la chaîne du tour (`turnLoop.ts`) ; la Frappe occulte et la Buveuse de vie passent par la fenêtre des dégâts du solo.
+- **Table** : route `actions/pact-weapon` (invoquer, lier, rompre) pour la carte de l'esquisse choisie.
