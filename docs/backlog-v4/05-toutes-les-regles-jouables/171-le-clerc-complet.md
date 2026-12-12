@@ -24,3 +24,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-107 (filtre de cible par type), V4-133 (Faveur épique), V4-167 (le patron des classes complètes).
+
+**Ce qui a été fait** (12 décembre 2026, ADR 0169)
+- **Noyau** : `src/core/rules/clerc.ts` (soins renforcés, Survivance, Intervention divine, phrases du solo, fin du Renvoi) ; l'effet `heal` gagne `pool` et `up_to_half`, le filtre de cible `bloodied` ; `maxDiceCounts` (`src/core/formula/maxDice.ts`) met les dés de soin au maximum ; les cibles de modificateurs `heal.slot_bonus`, `heal.self_on_others`, `heal.max_dice` se lisent dans `DerivedSheet.healing` ; le déclencheur `spell_cast` peut se limiter aux sorts mineurs (`cantrip`). 22 tests dans `clerc.test.ts`.
+- **Fiches** (`data/srd/*-2024.json`) : Étincelle divine (soin, nécrotique, radiant), Renvoi des morts-vivants (émanation de 9 m, Morts-vivants seulement, JS de Sagesse, état « Renvoyé » = Effrayé + Neutralisé 1 minute, fin aux dégâts subis), Calcination (variante ajoutée par patch), Ordre divin, Impacts bénis et leur amélioration, Intervention divine (ressource), Disciple de la Vie, Guérisseur béni, Guérison suprême, Survivance.
+- **Serveur** : `castSpell` lance par Intervention divine (sans emplacement ni composante matérielle ; Souhait au niveau 20, 2d4 repos longs), ajoute Disciple de la Vie et Guérison suprême à tout sort de soin, Guérisseur béni au lanceur (solo et table) ; `renvoiAuTour.ts` met fin au Renvoi quand le clerc est Neutralisé ou tombe (bascule de tour à la table, après le tour des PNJ en solo) ; une zone sans plan prend les cibles nommées, avec un avertissement.
+- **Solo** (`clercSolo.ts`) : « je renvoie les morts-vivants (en les calcinant) », « étincelle divine sur Brann / radiante sur le zombie », « Survivance » (alliés en péril, les plus blessés d'abord) ; « par Intervention divine » dans la phrase d'un sort.
+- **Table** (choix de l'auteur, 12 décembre) : esquisse 1A, Survivance se coche et le moteur répartit, avec la part de chacune ; esquisse 2A, la pastille « Intervention divine » sous un sort du 1er au 5e niveau (Souhait au 20).
+
+**Limites**
+- Intervention divine : à la table comme en solo, seuls les sorts que la fiche montre (préparés ou connus) se proposent ; un sort de clerc non préparé n'a pas encore de chemin.
+- Incantation puissante améliorée : les PV temporaires vont au clerc lui-même, sans choisir une autre créature à 18 m ni vérifier que le sort mineur a infligé des dégâts.
+- Un Mort-vivant renvoyé « s'éloigne » : son comportement reste au récit et au MJ, le moteur ne le déplace pas.
+- Incantation puissante (+ Sagesse) s'ajoute à tout sort mineur, pas seulement à ceux de la liste du clerc.
+- Un PNJ clerc qui renvoie n'a pas de fin automatique (seul un PJ a un état de jeu lu par `renvoiAuTour.ts`).
