@@ -164,7 +164,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `volets` | Volets à onglets | components/shell/VoletsLayer.tsx · lib/ui/volets.ts | 12 |
 | `pastille` | Pastille chrome | components/shell/ChromePill.tsx | 4 |
 
-## Telephone.dc.html (77 Ko, 5 sections)
+## Telephone.dc.html (91 Ko, 6 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -173,6 +173,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `accueil-lecteur` | Accueil du lecteur (téléphone) | components/shell/AccueilLecteur.tsx · components/shell/ListeRecents.tsx (liste et SectionRecemment) | 9 |
 | `editeur-plein-ecran` | Éditeur plein écran (téléphone) | components/blocks/EditeurPleinEcran.tsx · EditEntityForm.tsx (crayon « Modifier la fiche ») | 16 |
 | `combat-joueuse` | Combat de la joueuse (téléphone) | components/shell/combat/OrdreDuTourBande.tsx · ResumeDeMonPerso.tsx · FenetreTonTour.tsx · components/shell/BarreFlottante.tsx (prop pastille) · PlayerShell.tsx | 13 |
+| `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 
 ## WikiVisuel.dc.html (141 Ko, 17 sections)
 

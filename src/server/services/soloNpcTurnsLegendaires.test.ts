@@ -73,10 +73,10 @@ vi.mock("@/src/server/services/characterActions", () => ({
     sheet: {
       proficiencyBonus: 2,
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      features: [],
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       passives: { perception: { value: 10 } },
       situationalModifiers: [],
-      features: [],
     },
   }),
 }));
