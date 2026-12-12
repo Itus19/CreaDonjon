@@ -328,6 +328,9 @@ export interface PlayerCombatViewRow {
   in_aura_of?: string[] | null;
   /** V4-163 : le tour où la réaction d'un allié a été dépensée ; absente avant la migration du 12 décembre 2026 (12 h). */
   reaction_at?: string | null;
+  /** V4-126 : le décalage du second tour d'un allié (Réflexes de voleur) et sa marque ouverte ; absentes avant la migration du 12 décembre 2026 (16 h). */
+  second_turn_offset?: string | null;
+  second_turn?: string | null;
 }
 
 /**

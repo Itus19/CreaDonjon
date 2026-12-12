@@ -353,3 +353,83 @@ export function rangDuSecondTourOuvert(usage: CompteDuTour): number | null {
   const rang = Number(usage.once[CLE_SECOND_TOUR]?.split("|")[1]);
   return Number.isFinite(rang) && usage.once[CLE_SECOND_TOUR]?.includes("|") ? rang : null;
 }
+
+/** Le second tour d'une ligne de l'ordre (son index dans l'ordre trié), son rang, et s'il est déjà ouvert à ce round. */
+export interface SecondTourDansLOrdre {
+  index: number;
+  rang: number;
+  ouvert: boolean;
+}
+
+/**
+ * V4-126 (table, esquisse A) — l'ordre du round 1 avec les seconds tours : une
+ * entrée par ligne de l'ordre trié (`index`), plus une entrée `second` par
+ * Voleur, placée après tous ceux dont l'Initiative dépasse son rang (à égalité,
+ * le second tour d'abord, comme en solo ; une ligne sans Initiative, après).
+ */
+export function ordreDuPremierRound(initiatives: readonly (number | null)[], secondsTours: readonly SecondTourDansLOrdre[]): { index: number; second: boolean }[] {
+  const entrees = initiatives.map((_, index) => ({ index, second: false }));
+  const valeur = (e: { index: number; second: boolean }): number =>
+    e.second ? (secondsTours.find((s) => s.index === e.index)?.rang ?? -Infinity) : (initiatives[e.index] ?? -Infinity);
+  for (const s of secondsTours) {
+    let pos = entrees.findIndex((e) => e.index === s.index && !e.second) + 1;
+    if (pos <= 0) continue;
+    while (pos < entrees.length && valeur(entrees[pos]!) > s.rang) pos++;
+    entrees.splice(pos, 0, { index: s.index, second: true });
+  }
+  return entrees;
+}
+
+/**
+ * V4-126 (table) — « Tour suivant » au round 1 quand un Voleur y a un second
+ * tour : le pas suit `ordreDuPremierRound`. Le second tour est la ligne du
+ * Voleur elle-même (`turnIndex`, la même date de tour) ; `ouvrir` dit qu'il
+ * faut l'ouvrir (`ouvrirLeSecondTour`). Le tour en cours est son second tour
+ * quand c'est sa ligne et que sa marque est posée. Les lignes hors de combat
+ * sont sautées. `null` : rien à changer au pas ordinaire (un autre round, aucun
+ * second tour).
+ */
+export function prochainTourAvecReflexes(p: {
+  round: number;
+  turnIndex: number;
+  initiatives: readonly (number | null)[];
+  out: readonly boolean[];
+  secondsTours: readonly SecondTourDansLOrdre[];
+}): { round: number; turnIndex: number; ouvrir: number | null } | null {
+  if (p.round !== 1 || p.secondsTours.length === 0) return null;
+  const entrees = ordreDuPremierRound(p.initiatives, p.secondsTours);
+  const enSecond = p.secondsTours.find((s) => s.index === p.turnIndex)?.ouvert === true;
+  const ici = entrees.findIndex((e) => e.index === p.turnIndex && e.second === enSecond);
+  for (let k = ici + 1; k < entrees.length; k++) {
+    const e = entrees[k]!;
+    if (p.out[e.index]) continue;
+    return { round: 1, turnIndex: e.index, ouvrir: e.second ? e.index : null };
+  }
+  const premier = p.out.findIndex((o) => !o);
+  return { round: 2, turnIndex: premier < 0 ? 0 : premier, ouvrir: null };
+}
+
+/**
+ * Le décalage lu sur la fiche, noté au début du combat sur le compte de tour de
+ * chaque personnage (« 0 » sans la règle) : l'ordre du round 1 se montre sans
+ * recalculer de fiche à chaque lecture.
+ */
+export const CLE_DECALAGE_SECOND_TOUR = "thief-thiefs-reflexes:offset";
+
+/**
+ * Le second tour d'une ligne au round `round`, lu sur son compte : ouvert (son
+ * rang dans la marque), prévu (le décalage noté, appliqué à son Initiative du
+ * moment), `null` sans second tour, `"a_lire"` quand rien n'est noté (sa fiche
+ * reste à lire).
+ */
+export function secondTourLu(usage: CompteDuTour, round: number, initiative: number | null): { rang: number; ouvert: boolean } | null | "a_lire" {
+  if (round !== 1) return null;
+  if (secondTourOuvert(usage, round)) {
+    const rang = rangDuSecondTourOuvert(usage);
+    return rang === null ? null : { rang, ouvert: true };
+  }
+  const note = usage.once[CLE_DECALAGE_SECOND_TOUR];
+  if (note === undefined) return "a_lire";
+  const rang = rangDuSecondTour(initiative, Number(note) || 0);
+  return rang === null ? null : { rang, ouvert: false };
+}

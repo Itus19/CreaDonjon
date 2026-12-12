@@ -47,6 +47,10 @@ import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rule
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
+import { ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { turnUsageOf } from "@/src/core/rules/rollWindow";
+import { ownTurnStamp } from "@/src/core/rules/turnBudget";
+import { noterLesSecondsTours, secondsToursDuRound } from "@/src/server/services/reflexesDeVoleur";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { decideCombatAccess, type CombatAccess } from "@/src/core/permissions/combatAccess";
 import { cancelPendingSaveRequestsForCombat } from "@/src/server/repos/saveRequests";
@@ -471,6 +475,14 @@ export async function setCombatStatus(
       const turn = computeStartCombat(participants.length);
       round = turn.round;
       turnIndex = turn.turnIndex;
+      // V4-126 : le décalage des Réflexes de voleur noté dès le début, pour que l'ordre du round 1 montre le second tour.
+      // Une panne n'empêche pas le combat de commencer : le premier « Tour suivant » le notera.
+      try {
+        const persos = new Set((await listCampaignCharacters(supabase, combat.campaign_id)).filter((c) => c.is_pc).map((c) => c.entity_id));
+        await noterLesSecondsTours(supabase, { campaignId: combat.campaign_id, round: turn.round, participants, pcEntityIds: persos });
+      } catch (err) {
+        console.error("V4-126 : décalage des Réflexes de voleur non noté au début du combat", combat.id, err);
+      }
     }
   }
 
@@ -613,7 +625,20 @@ async function moveTurn(
     // V4-115 : le troll tombé à 0 PV garde son tour, où il régénère, ou meurt (sa marque, posée à sa chute).
     (isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max }) && !(Array.isArray(p.conditions) && p.conditions.includes(MARQUE_REGENERE_A_ZERO)))
   );
-  const next = params.direction === "next" ? advanceTurnSkipping(current, out) : retreatTurnSkipping(current, out);
+  // V4-126 (esquisse A) : au round 1, le second tour d'un Voleur prend sa place dans l'ordre, à son rang moins 10.
+  const ordreTrie = orderParticipants(params.direction === "next" && combat.round === 1 ? await noterLesSecondsTours(supabase, { campaignId: combat.campaign_id, round: combat.round, participants, pcEntityIds }) : participants);
+  const secondsTours = params.direction === "next" ? secondsToursDuRound(ordreTrie, combat.round) : [];
+  const avecReflexes = prochainTourAvecReflexes({ ...current, initiatives: ordreTrie.map((p) => p.initiative), out, secondsTours });
+  const next = avecReflexes ?? (params.direction === "next" ? advanceTurnSkipping(current, out) : retreatTurnSkipping(current, out));
+  if (avecReflexes && avecReflexes.ouvrir !== null) {
+    // Son second tour s'ouvre : un tour neuf (budget, réaction, limites par tour), à la même date que le premier.
+    const voleur = ordreTrie[avecReflexes.ouvrir]!;
+    const rang = secondsTours.find((s) => s.index === avecReflexes.ouvrir)!.rang;
+    const turnUsage = ouvrirLeSecondTour(turnUsageOf(voleur.turn_usage), { stamp: ownTurnStamp({ round: 1, turnIndex: avecReflexes.ouvrir }, avecReflexes.ouvrir), round: 1, rang });
+    await updateCombatParticipant(supabase, voleur.id, { turnUsage: turnUsage as unknown as Json });
+    // Journalisé avant la bascule : « Annuler » défait la bascule, puis rend ce compte.
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: voleur.id, before: voleur, after: { turn_usage: turnUsage }, note: "Second tour (Réflexes de voleur)", actorUserId: params.actorUserId, restoreTurnUsage: true });
+  }
   const updated = await updateCombat(supabase, params.combatId, { round: next.round, turnIndex: next.turnIndex });
 
   // V3-A2 — les declencheurs de la bascule, UNIQUEMENT en avant : revenir en
@@ -1045,6 +1070,8 @@ export interface CombatDetail {
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ qui portent une aura, pour la pastille « Dans l'aura de… » des alliés sans jeton. */
   porteursDAura: string[];
+  /** V4-126 : au round 1, le second tour de chaque Voleur (index dans `participants`, rang, ouvert) ; vide ensuite. */
+  secondsTours: SecondTourDansLOrdre[];
 }
 
 /**
@@ -1058,7 +1085,8 @@ export async function getCombatDetail(supabase: TypedClient, combatId: string): 
   const entites = [...new Set(participants.filter((p) => p.source_kind === "entity" && p.entity_id !== null).map((p) => p.entity_id!))];
   const porteuses = new Set((await listBlocksByTypeForEntities(supabase, entites, "character")).filter((b) => porteUneAura(b.data)).map((b) => b.entity_id));
   const porteursDAura = participants.filter((p) => p.entity_id !== null && porteuses.has(p.entity_id)).map((p) => p.id);
-  return { combat, participants, porteursDAura };
+  // V4-126 (esquisse A) : au round 1, les seconds tours des Voleurs, lus sur les comptes de tour (aucune lecture de plus).
+  return { combat, participants, porteursDAura, secondsTours: secondsToursDuRound(participants, combat.round) };
 }
 
 export { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign };
