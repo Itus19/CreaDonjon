@@ -1,0 +1,26 @@
+# ☐ V4-171 — Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Neuvième classe rendue jouable de bout en bout, après le guerrier (V4-70), le roublard (V4-125), le magicien (V4-129), le barbare (V4-130), l'ensorceleur (V4-134), l'occultiste (V4-136), le paladin (V4-146), le barde (V4-145) et le druide (V4-167). Le relevé du 12 décembre donne 4 aptitudes jouables sur 16 (`docs/couverture-srd.md`, « Clerc ») ; Conduit divin est partiel. Une fois le ticket fait, un clerc du Domaine de la Vie se joue du niveau 1 au niveau 20, en solo comme à la table.
+
+**Pourquoi le clerc maintenant.** Les classes de l'ordre de l'auteur (roublard, paladin, barde, guerrier, druide) sont faites ; restent le clerc, le moine et le rôdeur, sans ticket. Le clerc d'abord : c'est le soigneur de la table, et ses briques (soins renforcés, cibles filtrées par type) servent ensuite aux sorts de soin de toutes les classes.
+
+**Les règles qui manquent**, d'après le relevé :
+- **Incantation** (1) : jouée en code comme les autres lanceurs (Sagesse, lanceur complet, sorts préparés) ; la compter jouée.
+- **Ordre divin** (1) : Protecteur (armes de guerre, armures lourdes) ou Thaumaturge (un sort mineur de plus, + mod. de Sagesse aux tests d'Arcanes et de Religion, au moins +1).
+- **Conduit divin** (2) : **Étincelle divine** (action Magie, une créature à 9 m, 1d8 + Sagesse en PV rendus, ou JS de Constitution contre des dégâts nécrotiques ou radiants, moitié si réussite ; 2d8 au niveau 7, 3d8 au 13, 4d8 au 18) et **Renvoi des morts-vivants** (action Magie, chaque Mort-vivant choisi à 9 m, JS de Sagesse, Effrayé et Neutralisé 1 minute ; fin s'il subit des dégâts, si le clerc est Neutralisé ou meurt).
+- **Calcination de Mort-vivant** (5) : au Renvoi, autant de d8 que le mod. de Sagesse (au moins 1) en dégâts radiants à chaque Mort-vivant qui rate ; ces dégâts ne mettent pas fin au renvoi.
+- **Impacts bénis** (7) : Impact divin (une fois par tour, +1d8 nécrotique ou radiant à une attaque d'arme qui touche) ou Incantation puissante (+ mod. de Sagesse aux dégâts des sorts mineurs de clerc) ; **Impacts bénis améliorés** (14) : Impact divin à 2d8 ; Incantation puissante donne aussi deux fois le mod. de Sagesse en PV temporaires à une créature à 18 m quand un sort mineur de clerc inflige des dégâts.
+- **Intervention divine** (10) : action Magie, un sort de clerc du 5e niveau ou moins (pas une réaction), lancé sans emplacement ni composante matérielle ; une fois par repos long. **Intervention divine suprême** (20) : Souhait possible ; alors 2d4 repos longs avant de recommencer.
+- **Domaine de la Vie** : Disciple de la Vie (3 : un sort de soin lancé par un emplacement rend 2 + niveau de l'emplacement de plus), Survivance (3 : action Magie, un Conduit divin, 5 × niveau de Clerc en PV répartis entre des créatures En péril à 9 m, sans dépasser la moitié de leur maximum), Guérisseur béni (6 : après un sort de soin lancé par un emplacement sur autrui, le clerc regagne 2 + niveau de l'emplacement), Guérison suprême (17 : les dés de soin d'un sort ou d'un Conduit divin valent leur maximum). Les sorts du domaine sont déjà toujours préparés.
+
+**À faire.** En solo, la phrase choisit (« je renvoie les morts-vivants », « étincelle divine sur Brann », « Survivance ») ou la carte de l'aptitude ; à la table, **esquisses d'abord** pour chaque geste nouveau (Survivance : répartir les PV ; Intervention divine : choisir le sort), et le choix de l'auteur.
+
+**Critères d'acceptation**
+- [ ] Le relevé régénéré donne le clerc à 16 / 16, ou nomme chaque morceau sorti en ticket.
+- [ ] Un clerc de la Vie de niveau 20 joue un combat solo complet : Étincelle divine (soin et dégâts), Renvoi avec Calcination contre des morts-vivants, Impact divin, Survivance, un Soins lancé par emplacement avec Disciple de la Vie, Guérisseur béni et Guérison suprême, Intervention divine.
+- [ ] À la table, Survivance et Intervention divine se jouent selon l'esquisse choisie.
+- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-107 (filtre de cible par type), V4-133 (Faveur épique), V4-167 (le patron des classes complètes).
