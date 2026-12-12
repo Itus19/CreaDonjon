@@ -8,7 +8,7 @@ import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES } from "@/lib/ui/commandesFiche";
 import { jouerActionCommune, modifierParticipant, seCacher, type ActionCommune } from "@/lib/ui/initiativeApi";
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
-import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, type DroitsVolet } from "@/lib/ui/voletDeCombat";
+import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, resteAFaire, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SeTenirPret from "./SeTenirPret";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
@@ -123,7 +123,7 @@ function HautDuVolet({
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-1.5">
-      <BandeauDeCombat {...bandeau} />
+      <BandeauDeCombat {...bandeau} {...(tour ? { reste: resteAFaire(tour.capsule) } : {})} />
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
       <CapsuleDesEtats {...etats} />
     </div>

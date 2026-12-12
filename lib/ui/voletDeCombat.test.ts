@@ -6,7 +6,7 @@ import {
   fractionsAnneauPv,
   libelleMetres,
   visibiliteDuGeste,
-} from "./voletDeCombat";
+ resteAFaire } from "./voletDeCombat";
 import { TOUTES_LES_COMMANDES, AUCUNE_COMMANDE } from "./commandesFiche";
 
 describe("fractionsAnneauPv", () => {
@@ -86,5 +86,16 @@ describe("actionsDeBaseDuVolet", () => {
     const enCombat = Object.fromEntries(actionsDeBaseDuVolet({ enCombat: true }).map((a) => [a.cle, a.branche]));
     expect(enCombat).toMatchObject({ dodge: "commune", dash: "commune", disengage: "commune", help: "aide", hide: "cacher", ready: "pret", attack: "aucune", grapple: "aucune", utilize: "aucune" });
     expect(actionsDeBaseDuVolet({ enCombat: false }).every((a) => a.branche === "aucune")).toBe(true);
+  });
+});
+
+describe("resteAFaire (confirmation de fin de tour)", () => {
+  const vide = { action: false, bonus: false, attaques: 0, metresRestants: 0 };
+  it("tout dépensé : rien à confirmer", () => {
+    expect(resteAFaire(vide)).toEqual([]);
+  });
+  it("liste ce qu'il reste, dans l'ordre du tour", () => {
+    expect(resteAFaire({ action: true, bonus: true, attaques: 2, metresRestants: 4.5 })).toEqual(["action", "attaques", "bonus", "mouvement"]);
+    expect(resteAFaire({ ...vide, metresRestants: 1.5 })).toEqual(["mouvement"]);
   });
 });
