@@ -1,4 +1,4 @@
-# ☐ V4-146 — Le paladin complet, niveaux 1 à 20, Serment de dévotion compris · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-146 — Le paladin complet, niveaux 1 à 20, Serment de dévotion compris · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
