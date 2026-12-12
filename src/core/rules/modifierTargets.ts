@@ -124,6 +124,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
+  // V4-126 : Réflexes de voleur, un second tour au round 1 à l'Initiative moins la valeur.
+  { target: "initiative.second_turn", category: "initiative" },
   { target: "spell_dc", category: "spell_dc" },
   { target: "spell_range.cantrip", category: "spell_range" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },

@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
-import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { entreesDuJournal, avecSecondsToursCompacts, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -40,6 +41,7 @@ export default function EcranDeBataille({
   combat,
   participants,
   porteursDAura,
+  secondsTours,
   actifId,
   selectionId,
   onSelection,
@@ -60,6 +62,8 @@ export default function EcranDeBataille({
   combat: CombatRow;
   participants: CombatParticipantRow[];
   porteursDAura: string[];
+  /** V4-126 : les seconds tours du round 1 (index dans `participants`). */
+  secondsTours: SecondTourDansLOrdre[];
   actifId: string | null;
   selectionId: string | null;
   onSelection: (id: string) => void;
@@ -93,7 +97,7 @@ export default function EcranDeBataille({
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
-  const lignes = lignesCompactes(participants, actifId);
+  const lignes = avecSecondsToursCompacts(lignesCompactes(participants, actifId), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" });
   const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
 
   return (

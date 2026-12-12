@@ -8,7 +8,8 @@ import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { avecSecondsToursCompacts, entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { secondsToursDeLaVue } from "@/lib/ui/secondTour";
 import type { RemoteFeedMessage } from "@/src/core/remote/feed";
 import { dernierMessage } from "@/lib/ui/filMele";
 import { useNonLusDuFil } from "@/components/distance/useNonLusDuFil";
@@ -134,10 +135,15 @@ export default function EcranDeCombatJoueuse({
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
   const effets = zonesEtEffetsJoueuse({ zones, participants });
-  const lignes = lignesCompactesJoueuse(participants, moiId, (w) => {
-    const c = cleBlessure(w);
-    return c ? tj(c) : "";
-  });
+  const lignes = avecSecondsToursCompacts(
+    lignesCompactesJoueuse(participants, moiId, (w) => {
+      const c = cleBlessure(w);
+      return c ? tj(c) : "";
+    }),
+    participants,
+    secondsToursDeLaVue(participants),
+    { turnIndex: combat.turnIndex, enCours: combat.status === "running" }
+  );
 
   /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
@@ -254,7 +260,7 @@ export default function EcranDeCombatJoueuse({
         </div>
       ) : (
         <>
-          <OrdreDuTourBande participants={participants} moiId={moiId} />
+          <OrdreDuTourBande participants={participants} moiId={moiId} combat={combat} />
           <div ref={centre} className="flex min-h-0 flex-1 flex-col">
             <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
               {plan}

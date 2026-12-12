@@ -61,4 +61,18 @@ describe("derouleDuCombat — V3.2-68", () => {
       { round: 1, faits: ["Le combat commence.", "Bram — Initiative : 9 (dé : 7).", "Mabelle frappe Bram.", "Bram attaque Mabelle — raté.", "Le garde s'approche."] },
     ]);
   });
+
+  it("V4-126 : les PNJ joués entre les deux tours du Voleur restent dans le round 1", () => {
+    seq = 0;
+    const journal = [
+      ev("roll", { combat_opened_id: "c1", facts: ["Le combat commence."] }),
+      ev("roll", { facts: ["Nyx frappe l'ogre."] }),
+      ev("rule_application", { source: "npc_turns", combat_id: "c1", second_tour: true, changes_text: ["L'ogre frappe Nyx.", "Nyx joue un second tour (Réflexes de voleur)."] }),
+      ev("roll", { facts: ["Nyx frappe encore."] }),
+      ev("rule_application", { source: "npc_turns", combat_id: "c1", changes_text: ["Le loup mord Nyx."] }),
+    ];
+    expect(derouleDuCombat(journal, "c1", true)).toEqual([
+      { round: 1, faits: ["Le combat commence.", "Nyx frappe l'ogre.", "L'ogre frappe Nyx.", "Nyx joue un second tour (Réflexes de voleur).", "Nyx frappe encore.", "Le loup mord Nyx."] },
+    ]);
+  });
 });

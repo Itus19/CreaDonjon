@@ -726,6 +726,16 @@
       }
     ]
   },
+  "thief-thiefs-reflexes": {
+    "_regle": "Reflexes de voleur (Voleur 17, V4-126) : au premier round de chaque combat, un second tour au rang d'Initiative moins 10 (`rangDuSecondTour`, solo `jouerTourDesPnj`, table : une seconde ligne dans l'ordre du round 1).",
+    "modifiers": [
+      {
+        "target": "initiative.second_turn",
+        "op": "set",
+        "value": 10
+      }
+    ]
+  },
   "thief-use-magic-device": {
     "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois (limite verifiee a l'harmonisation, `setItemEquipped`). Les charges : lacune dans playable-2024.json (V4-111).",
     "modifiers": [

@@ -2468,6 +2468,7 @@
     "annulerAide": "Annuler la dernière action",
     "aucunCombat": "Aucun combat pour cette campagne.",
     "aucunParticipant": "Aucun participant — ajoutez-en avec « + Ajouter ».",
+    "secondTourLigne": "{nom} · 2e tour",
     "aucuneAction": "Aucune action disponible pour ce participant.",
     "aucuneFiche": "Aucune fiche disponible pour cette entrée.",
     "ca": "CA",
@@ -2615,6 +2616,7 @@
     "ordreDuTour": "Ordre du tour",
     "creatureSelectionnee": "Créature sélectionnée",
     "selectionner": "Sélectionner {nom}",
+    "secondTour": "2e tour",
     "tourEnCours": "tour en cours",
     "caCourt": "CA {n}",
     "etatsEnPlus": "+{n}",
@@ -2894,6 +2896,7 @@
     "ecran": {
       "aria": "Écran de combat",
       "ordreAria": "Ordre du tour",
+      "secondTourLigne": "{nom} · 2e tour",
       "tourDe": "Tour de {nom}",
       "aToi": "à toi",
       "maFiche": "Ma fiche",

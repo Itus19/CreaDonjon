@@ -3604,6 +3604,8 @@ export type Database = {
           spell_object: boolean | null
           in_aura_of: string[] | null
           reaction_at: string | null
+          second_turn_offset: string | null
+          second_turn: string | null
         }[]
       }
       claim_shared_note_grant: { Args: { p_entity_id: string }; Returns: boolean }

@@ -44,7 +44,7 @@ import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Poin
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
 import { walkPath } from "@/src/core/rules/planPaths";
-import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
@@ -78,7 +78,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
-import { degatsAvecDerobade, estNeutralise } from "@/src/core/rules/roublard";
+import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
@@ -200,8 +200,29 @@ export async function jouerTourDesPnj(
   const rangPj = ordre.findIndex((p) => p.entity_id === params.pcEntityId);
   if (rangPj < 0) return [];
   const pj = ordre[rangPj]!;
+  // V4-126 : Réflexes de voleur. Au round 1, un second tour au rang d'Initiative moins le décalage de sa fiche :
+  // à la fin du premier, seuls jouent ceux d'entre les deux rangs (« entre ») ; à la fin du second, le reste du round.
+  // Sa fiche n'est lue qu'au round 1, tant que le second tour n'est pas ouvert (à la reprise aussi : le partage se refait).
+  let ficheDesReflexes: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  let reflexes: { rang: number; etape: "entre" | "reste" } | null = null;
+  if (!avantLePjSeulement && combat.round === 1 && pj.entity_id) {
+    const usageDuPj = turnUsageOf(pj.turn_usage);
+    if (secondTourOuvert(usageDuPj, combat.round)) {
+      const ouvert = rangDuSecondTourOuvert(usageDuPj);
+      if (ouvert !== null) reflexes = { rang: ouvert, etape: "reste" };
+    } else {
+      ficheDesReflexes = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const rang = rangDuSecondTour(pj.initiative, ficheDesReflexes?.sheet.secondTurnOffset ?? 0);
+      if (rang !== null) reflexes = { rang, etape: "entre" };
+    }
+  }
+  const partage = reflexes ? partagerAutourDuSecondTour(ordre.slice(rangPj + 1), reflexes.rang) : null;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = avantLePjSeulement ? ordre.slice(0, rangPj) : [...ordre.slice(rangPj + 1), ...ordre.slice(0, rangPj)];
+  const suite = avantLePjSeulement
+    ? ordre.slice(0, rangPj)
+    : reflexes?.etape === "entre"
+      ? partage!.avant
+      : [...(partage ? partage.ensuite : ordre.slice(rangPj + 1)), ...ordre.slice(0, rangPj)];
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -296,7 +317,7 @@ export async function jouerTourDesPnj(
   const sortsVus = new Map<string, Set<string>>();
   /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
   const concentrationsApres = new Map<string, { label: string }>();
-  let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
   /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
@@ -2594,6 +2615,13 @@ export async function jouerTourDesPnj(
     faits.push(await perdrePreparationDuPj(supabase, { entityId: pj.entity_id, campaignId: params.campaignId, callerId: params.callerId, label: pj.label, prep: prepPj }));
     retirerPrep(pj.id);
   }
+  // V4-126 : le premier tour du round 1 et ceux d'entre les deux rangs joués, le second tour du Voleur s'ouvre (un tour neuf).
+  if (reflexes?.etape === "entre" && pause === null && !fini) {
+    const relue = (await listCombatParticipants(supabase, combat.id)).find((l) => l.id === pj.id);
+    const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rangPj);
+    await updateCombatParticipant(supabase, pj.id, { turnUsage: ouvrirLeSecondTour(turnUsageOf(relue?.turn_usage ?? pj.turn_usage), { stamp, round: combat.round, rang: reflexes.rang }) as unknown as Json });
+    faits.push(`${pj.label} joue un second tour (Réflexes de voleur).`);
+  }
   if (faits.length === 0 && effets.length === 0 && !prepareesChangees) return [];
 
   // Les PV : le même cœur que la table, qui écrit la ligne du participant et l'état de jeu du personnage.
@@ -2680,7 +2708,8 @@ export async function jouerTourDesPnj(
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
-  if (!avantLePjSeulement && pause === null) await updateCombat(supabase, combat.id, { round: combat.round + 1 });
+  // V4-126 : à la fin du premier tour du Voleur, le round 1 continue (son second tour vient).
+  if (!avantLePjSeulement && pause === null && reflexes?.etape !== "entre") await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
   const convoquesChanges = JSON.stringify(convoques) !== JSON.stringify(convoquesAvant ?? []) || (fini && convoques.length > 0);
   if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges) {
@@ -2722,6 +2751,8 @@ export async function jouerTourDesPnj(
       ...(fini ? { combat_fini: true } : {}),
       // V3.2-68 : ceux qui jouent avant le personnage au premier round : ce tour ne ferme pas de round.
       ...(avantLePjSeulement ? { avant_le_pj: true } : {}),
+      // V4-126 : ceux d'entre les deux tours du Voleur : ce tour ne ferme pas le round 1 non plus.
+      ...(reflexes?.etape === "entre" && !fini ? { second_tour: true } : {}),
       // V4-65 : l'attaque d'opportunité offerte au personnage (la carte du fil), puis la réponse qu'il y a faite.
       ...(pause?.reactionPj
         ? { reaction_pj: { pnj_participant_id: pause.pnjParticipantId, pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "", kind: pause.reactionPj.kind, label: pause.reactionPj.label, sort: pause.reactionPj.sort?.nom ?? null } }

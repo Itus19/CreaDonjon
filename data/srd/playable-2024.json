@@ -5531,18 +5531,6 @@
       ]
     }
   },
-  "thief-thiefs-reflexes": {
-    "_regle": "Reflexes de voleur (Voleur 17) : deux tours au premier round, le second au rang d'Initiative moins 10. Ticket V4-126 (solo et table, esquisses).",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous pouvez jouer deux tours lors du premier round de chaque combat.",
-          "missing": "Un second tour au premier round, au rang d'Initiative moins 10 : V4-126.",
-          "brick": "timing"
-        }
-      ]
-    }
-  },
   "evoker-overchannel": {
     "_regle": "Surcharge (Evocateur 14, V4-129) : degats maximaux d'un sort de magicien lance avec un emplacement de niveau 1 a 5. Le compteur dit combien de fois depuis le dernier repos long : la premiere sans contrecoup, puis 2d12 necrotiques par niveau d'emplacement, +1d12 par niveau a chaque fois (magicien.ts, contrecoupSurcharge).",
     "resources": {

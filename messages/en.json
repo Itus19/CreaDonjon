@@ -2467,6 +2467,7 @@
     "annulerAide": "Undo the last action",
     "aucunCombat": "No combat for this campaign.",
     "aucunParticipant": "No participant — add some with “+ Add”.",
+    "secondTourLigne": "{nom} · 2nd turn",
     "aucuneAction": "No action available for this participant.",
     "aucuneFiche": "No sheet available for this entry.",
     "ca": "AC",
@@ -2614,6 +2615,7 @@
     "ordreDuTour": "Turn order",
     "creatureSelectionnee": "Selected creature",
     "selectionner": "Select {nom}",
+    "secondTour": "2nd turn",
     "tourEnCours": "current turn",
     "caCourt": "AC {n}",
     "etatsEnPlus": "+{n}",
@@ -2889,6 +2891,7 @@
     "ecran": {
       "aria": "Combat screen",
       "ordreAria": "Turn order",
+      "secondTourLigne": "{nom} · 2nd turn",
       "tourDe": "{nom}'s turn",
       "aToi": "yours",
       "maFiche": "My sheet",
