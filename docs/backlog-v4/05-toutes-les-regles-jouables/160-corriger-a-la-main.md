@@ -23,4 +23,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-157.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+*Premier temps, le serveur (12 décembre 2026).* Le ticket reste ouvert pour l'écran (Sonnet : flèches ▲▼ et « ··· » du volet), qui attend V4-157 et V4-158.
+- Noyau : `src/core/rules/correctionsALaMain.ts`. `zCorrection` (PV, PV temporaires, initiative, CA, épuisement, inspiration, ou rendre l'action, l'action bonus, la réaction, le mouvement), `rendreAuTour` (jamais plus qu'un tour neuf ; l'action rendue rouvre l'action Attaque), `decrireCorrection` (« À la main : PV de Mirelle, 9 → 3. »).
+- Route MJ `POST /api/campaigns/[c]/combats/[combat]/participants/[p]/correction`, service `corrigerALaMain`. Aucune règle jouée : pas de jet de concentration, pas de réaction, pas de déclencheur. Le journal du combat porte `by_hand: true` et la phrase « À la main… ».
+- CA : écrite sur la ligne de combat seulement, jamais sur la fiche d'un PJ (règle 16) ; c'est celle que lit la résolution d'une attaque, et elle disparaît avec le combat. **Aucune colonne ajoutée** : `combat_participants.ac` existe déjà et ne vit que le temps du combat. « Annuler » rend maintenant aussi la CA.
+- Épuisement, inspiration : l'état de jeu d'un PJ seulement (une créature n'en a pas).
+- Une joueuse ne peut pas écrire une ligne de combat (RLS) ; elle corrige sa fiche par les routes de la fiche, que « Règles actives » ouvre ou ferme (`sheetActionAccess`, déjà en place).
+- Tests : `correctionsALaMain.test.ts` (noyau) ; `targetedRoll.integration.test.ts` (CA +2 qui change le verdict puis annulée, PV d'un PJ concentré baissés sans jet, action rendue, refus pour une joueuse).

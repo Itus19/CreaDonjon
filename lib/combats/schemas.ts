@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zDesDeLaTable } from "@/src/core/dice/deLaTable";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 
@@ -111,12 +112,15 @@ export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).
 export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;
 
 /** V4-65 (esquisse A) — la réponse à une attaque d'opportunité offerte : qui peut frapper, qui part, frapper ou laisser partir. */
-export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean() }).strict();
+/** V4-162 (V4-159) : le dé de la table d'une attaque au passage : un d20, puis les dés de l'arme (lancés seulement si elle touche). */
+const zDesDuCoupAuPassage = zDesDeLaTable.refine((des) => des.filter((d) => d.faces === 20).length <= 1, { message: "Un seul d20 pour cette attaque." });
+
+export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
 
 /** V4-109 (esquisse A) — répondre à une réaction offerte à la table (Représailles) : la règle en clé kebab-case, sans « : ». */
 export const reactionTableSchema = z
-  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean() })
+  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() })
   .strict();
 
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
@@ -189,8 +193,20 @@ const BARBARE_AU_JET = {
 /** V4-59 (ADR 0157) : l'identifiant d'un sort lancé depuis un objet du sac. */
 const ITEM_SPELL_ID = z.string().max(300).regex(/^objet:[^:]+:[^:]+$/);
 
+/**
+ * V4-159 — les dés saisis selon le jet : une attaque prend un ou deux d20 (deux avec l'avantage ou le
+ * désavantage), plus les dés de dégâts d'un sort qui touche ; des dégâts, des soins ou un sort à sauvegarde,
+ * aucun d20 (la sauvegarde est le jet de la cible, demandé à part).
+ */
+function desDeLaTableSelonLeJet(v: { kind: string; tableDice?: readonly { faces: number }[] | undefined }, ctx: z.RefinementCtx): void {
+  const d20 = (v.tableDice ?? []).filter((d) => d.faces === 20).length;
+  const attaque = v.kind === "attack" || v.kind === "spell_attack";
+  if (d20 > (attaque ? 2 : 0)) ctx.addIssue({ code: "custom", path: ["tableDice"], message: attaque ? "Une attaque prend un ou deux d20." : "Ce jet ne prend pas de d20." });
+  if (v.kind === "attack" && (v.tableDice ?? []).some((d) => d.faces !== 20)) ctx.addIssue({ code: "custom", path: ["tableDice"], message: "Les dégâts se saisissent après la touche." });
+}
+
 export const targetedRollSchema = z.object({
-  kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal"]),
+  kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal", "spell_effect"]),
   actor: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("character"), entityId: z.string().uuid() }),
     z.object({ kind: z.literal("participant"), participantId: z.string().uuid() }),
@@ -203,7 +219,10 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
   ]),
   targetId: z.string().uuid(),
-  /** V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes. */
+  /**
+   * V4-144 (esquisse A), sort à sauvegarde seulement : les autres cibles cochées ; le serveur lance alors toutes les sauvegardes.
+   * V4-151 : un mot de pouvoir (`spell_effect`) ou Mot de pouvoir guérisseur (`heal`) sous le Verbe de la création, la seconde cible.
+   */
   extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
   advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
   /** Dégâts seulement : la demande chaînée d'une attaque critique double les dés. */
@@ -214,7 +233,9 @@ export const targetedRollSchema = z.object({
   natural20: z.boolean().optional(),
   /** Les jets d'un monstre (MJ) restent cachés ; les jets d'une fiche restent publics (ADR 0038 pas encore fait). */
   secret: z.boolean().default(false),
-});
+  /** V4-159 : le dé de la table, saisi seul (jamais le total) ; le serveur ajoute bonus et dés en plus. */
+  tableDice: zDesDeLaTable.optional(),
+}).superRefine(desDeLaTableSelonLeJet);
 export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 
 /**
@@ -226,7 +247,7 @@ export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 export const playerTargetedRollSchema = z
   .object({
     // V3.1-200 (ADR 0099) : les sorts à sauvegarde aussi ; la demande s'écrit par un changement signé.
-    kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal"]),
+    kind: z.enum(["attack", "damage", "spell_attack", "spell_save", "heal", "spell_effect"]),
     // V3.1-183 (ADR 0078) : ou une créature que la joueuse pilote (invoquée par son PJ), avec une action de son bloc de stats.
     actor: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("character"), entityId: z.string().uuid() }).strict(),
@@ -242,8 +263,11 @@ export const playerTargetedRollSchema = z
     extraTargetIds: z.array(z.string().uuid()).max(29).optional(),
     advantage: z.enum(["normal", "advantage", "disadvantage"]).default("normal"),
     damageToken: z.string().min(1).max(2000).optional(),
+    /** V4-159 : le dé de la table, pour son PJ ou sa créature pilotée seulement (vérifié par le service). */
+    tableDice: zDesDeLaTable.optional(),
   })
   .strict()
+  .superRefine(desDeLaTableSelonLeJet)
   .refine((v) => v.kind !== "damage" || v.damageToken !== undefined, { message: "Les dégâts suivent une attaque qui touche." });
 export type PlayerTargetedRollInput = z.infer<typeof playerTargetedRollSchema>;
 

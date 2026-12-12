@@ -137,7 +137,9 @@ export default function TriggerSandbox() {
       case "apply_condition":
         return `${effect.who} reçoit « ${effect.key} »`;
       case "deal_damage":
-        return `${effect.who} subit ${effect.amount} dégâts`;
+        return effect.lethal ? `${effect.who} meurt` : `${effect.who} subit ${effect.amount} dégâts`;
+      case "hp_threshold":
+        return effect.hp === null ? `${effect.who} — PV inconnus, seuil de ${effect.max} non tranché` : `${effect.who} — ${effect.hp} PV ${effect.under ? "≤" : ">"} ${effect.max}`;
       case "heal":
         return `${effect.who} récupère ${effect.amount} points de vie`;
       case "temp_hp":

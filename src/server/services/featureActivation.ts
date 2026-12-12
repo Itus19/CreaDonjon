@@ -37,7 +37,7 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
-import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
@@ -794,6 +794,21 @@ export async function activateFeature(
     }
   }
   const signes: EngineChangeLine[] = [];
+  // V4-145 (Inspiration bardique : « un seul dé à la fois ») : sur le chemin signé aussi, le même effet de la même
+  // règle déjà porté est retiré avant d'être reposé. Un joueur ne vise un autre porteur qu'en combat : les effets du combat se lisent signés.
+  const porteursSignes = plan.plan.applied
+    .map((effet) => ({ effet, porteur: bearerOf(effet, participants, pcEntityIds) }))
+    .filter(({ porteur }) => !(params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId)));
+  if (porteursSignes.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    for (const { effet, porteur } of porteursSignes) {
+      for (const row of duCombat) {
+        const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
+        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
+        if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
+      }
+    }
+  }
   for (const effet of plan.plan.applied) {
     const porteur = bearerOf(effet, participants, pcEntityIds);
     const ligne = effectToRow(effet, params.ruleKey);

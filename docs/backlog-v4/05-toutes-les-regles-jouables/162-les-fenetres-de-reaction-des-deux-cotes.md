@@ -22,4 +22,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-158, V4-159.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+*Premier temps, le serveur (12 décembre 2026).* Le ticket reste ouvert pour l'écran (Sonnet : feuille du bas, bandeau doré, pastille, « Répondre pour elle »), qui attend V4-158.
+- Sauvegarde demandée : deux réponses en même temps (la joueuse et le MJ), la base n'en garde qu'une (`answer_save_request`) ; l'autre reçoit maintenant « Cette sauvegarde a déjà sa réponse » (409), et non plus un refus de droit.
+- Sauvegarde au dé de la table : le d20 saisi seul ; les dés de bonus de la cible (Bénédiction) sont lancés par le serveur (`rngDeLaTable`, V4-159), ce qui n'était pas le cas avant.
+- Attaque d'opportunité et réaction offertes à un PJ (`opportunite`, `reaction`) : champ `tableDice` (un d20, puis les dés de l'arme) ; la phrase dit « dé de la table ».
+- Journal : une réponse d'un PJ de joueuse saisie par le MJ le dit (« réponse saisie par le MJ »), pour une sauvegarde, une attaque d'opportunité, une réaction.
+- Tests : `saveRequests.integration.test.ts` (le MJ saisit 12 pour la joueuse, deux réponses simultanées), `opportunitesTable.test.ts`.
+
+*Limite, à décider* : une offre d'attaque d'opportunité ou de réaction vit dans le compte de tour (`turn_usage`). Si le MJ et la joueuse cliquent dans la même demi-seconde, les deux réponses peuvent passer (lecture, puis écriture). Le rendre impossible demande une écriture conditionnelle dans la base, donc une migration (la fonction des changements signés). Une sauvegarde, elle, est déjà sûre.
+- Limites reprises en **V4-169** (la course sur les offres, avec sa migration).

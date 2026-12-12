@@ -1,4 +1,5 @@
 import "server-only";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
 import { estCapaciteDeMonde, PHRASE_DE_CAPACITE } from "@/src/core/rules/capacitesDeMonde";
@@ -26,6 +27,8 @@ import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { zRuntimeState } from "@/src/core/schemas/runtimeState";
+import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -447,10 +450,12 @@ export async function castSoloSpell(
   // V3.2-97 : une zone touche tous les présents nommés ; un sort à une cible ne garde que le premier.
   // V4-134 (Sort jumelé) : un sort qui gagne une cible par niveau en prend une de plus, la deuxième nommée.
   const jumele = nommeesMM.includes("twinned") && SORTS_JUMELABLES.includes(spell.key) && !spell.area;
+  // V4-151 (Verbe de la création) : Mot de pouvoir guérisseur ou mortel prend une seconde créature nommée, à 3 m de la première.
+  const verbe = ciblesDuMot({ features: ctx.sheet.features.map((f) => f.key), spellKey: spell.key }) > 1;
   const nommees = target
     ? spell.area
       ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)]
-      : jumele
+      : jumele || verbe
         ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id).slice(0, 1)]
         : [target]
     : [];
@@ -474,7 +479,7 @@ export async function castSoloSpell(
   // ADR 0121 : un sort de dégâts sur un présent de la scène ouvre le combat, comme une arme ; la CA vient alors de sa fiche.
   // V3.2-97 : un état imposé (Immobilisation de personne) est aussi une agression, même sans dégâts.
   const hostile =
-    spell.genre === "attack" || spell.genre === "damage" || (spell.genre === "save" && (mechanics?.hasFormula === true || (mechanics?.target?.immune_conditions_block?.length ?? 0) > 0));
+    spell.genre === "attack" || spell.genre === "damage" || spell.genre === "threshold" || (spell.genre === "save" && (mechanics?.hasFormula === true || (mechanics?.target?.immune_conditions_block?.length ?? 0) > 0));
   const visePresent = cibles.find((c) => c.source === "scene" && c.id.startsWith("entity:"));
 
   // V3.2-127 (ADR 0132) : le mobilier entre le lanceur et chaque cible l'abrite, mesuré avant d'ouvrir le combat.
@@ -807,6 +812,75 @@ export async function castSoloSpell(
       const conditions = [...new Set(tenus.flatMap((t) => t.conditions))];
       await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus.map((t) => t.id), round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? saveAbility, dc: repete.dc } : null });
     }
+  } else if (spell.genre === "threshold" || (spell.genre === "heal" && (await summaryOf(supabase, ctx.rulesetId, spell.key))?.summary.healFull === true)) {
+    // V4-151 : les mots de pouvoir — ni attaque ni sauvegarde ; l'exécuteur lit les PV de chaque cible et suit sa branche
+    // (mort, 12d12, Étourdi, Vitesse 0, tous les PV rendus). Les PV viennent des lignes de combat, jamais d'une estimation.
+    const combatId = ouverture?.combatId ?? running?.id ?? null;
+    const lignes = combatId ? await listCombatParticipants(supabase, combatId) : [];
+    const ligneDe = (id: string) =>
+      lignes.find((l) => `participant:${l.id}` === id || (l.entity_id !== null && (id === `entity:${l.entity_id}` || id === l.entity_id)));
+    const visees = cibles.length > 0 ? [...cibles] : [soiMeme];
+    // La seconde cible du Verbe : à 3 m au plus de la première, mesurés sur le plan quand les deux y sont posées.
+    if (verbe && visees.length > 1) {
+      const [a, b] = [ligneDe(visees[0]!.id), ligneDe(visees[1]!.id)];
+      const d = a && b && a.pos_x !== null && a.pos_y !== null && b.pos_x !== null && b.pos_y !== null ? Math.hypot(Number(a.pos_x) - Number(b.pos_x), Number(a.pos_y) - Number(b.pos_y)) : null;
+      if (!secondeCibleAPortee(d)) {
+        facts.push(`Verbe de la création : ${visees[1]!.label} est à plus de ${PORTEE_DE_LA_SECONDE_CIBLE_M} m de ${visees[0]!.label}, le mot ne l'atteint pas.`);
+        visees.splice(1);
+      } else {
+        facts.push(`Verbe de la création : ${spell.label} vise aussi ${visees[1]!.label}.`);
+      }
+    }
+    const pvDe = (c: IntentTargetDetail): Record<string, number> => {
+      const l = ligneDe(c.id);
+      if (l && l.hp_current !== null && l.hp_max !== null) return { "hp.current": l.hp_current, "hp.max": l.hp_max, "hp.temp": l.temp_hp };
+      const soi = c.id === ctx.entityId && runtimeBefore ? zRuntimeState.safeParse(runtimeBefore) : null;
+      if (soi?.success) return { "hp.current": soi.data.hp.current, "hp.max": ctx.sheet.hitPoints.max, "hp.temp": soi.data.hp.temp };
+      return {};
+    };
+    cast = await castSpell(supabase, {
+      ...castBase,
+      critical: false,
+      jeu: { casterId: ctx.entityId, ...(saveDc !== undefined ? { saveDc } : {}), cibles: visees.map((c) => ({ id: c.id, etat: { conditions: [], features: [], numbers: pvDe(c) } })) },
+    });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const resolus = cast.jeu?.effects ?? [];
+    facts.push(`${who} prononce ${spell.label} sur ${listeFr(visees.map((c) => c.label))}.`);
+    for (const c of visees) {
+      const seuil = resolus.find((e): e is Extract<ResolvedEffect, { action: "hp_threshold" }> => e.action === "hp_threshold" && e.who === c.id);
+      if (seuil && seuil.under === null) facts.push(`${c.label} : points de vie inconnus du moteur, le mot n'est pas tranché.`);
+      for (const e of resolus) {
+        if (!("who" in e) || e.who !== c.id) continue;
+        if (e.action === "deal_damage" && e.lethal) facts.push(`${c.label} meurt.`);
+        else if (e.action === "deal_damage") facts.push(`${c.label} subit ${e.amount} dégâts ${e.damage_type ? (DAMAGE_TYPE_FR[e.damage_type] ?? e.damage_type) : ""}.`.replace(" .", "."));
+        else if (e.action === "heal") facts.push(`${c.label} regagne ${e.amount} points de vie (tous).`);
+        if (e.action === "deal_damage" || e.action === "heal") effects.push(e);
+      }
+    }
+    // V4-151 : les états levés ; À terre ne l'est qu'en dépensant la Réaction de la cible, si elle l'a encore.
+    const releves = await trancherLesRelevers(supabase, {
+      campaignId: params.campaignId ?? "",
+      combat: running && running.id === combatId ? running : null,
+      lignes,
+      effets: resolus.filter((e) => e.action === "remove_condition" && visees.some((c) => c.id === e.who)),
+      ligneDe,
+      callerIsGm: true,
+    });
+    effects.push(...releves.effets);
+    facts.push(...releves.faits);
+    // Les effets qui durent (Étourdi et sa sauvegarde de Constitution, Vitesse 0 jusqu'au prochain tour du lanceur) :
+    // leurs états sur la ligne, et l'effet posé pour que la sauvegarde répétée ou la durée les lève.
+    for (const a of cast.jeu?.applied ?? []) {
+      const c = visees.find((v) => v.id === a.bearer);
+      for (const key of a.conditions) effects.push({ action: "apply_condition", who: a.bearer, key });
+      if (a.conditions.includes("stunned")) facts.push(`${c?.label ?? a.bearer} est étourdi·e (sauvegarde de Constitution DD ${a.repeatSave?.dc ?? "?"} à la fin de chacun de ses tours).`);
+      else if (a.modifiers.some((m) => m.target === "speed")) facts.push(`${c?.label ?? a.bearer} : Vitesse 0 jusqu'au début du prochain tour de ${who}.`);
+      const ligne = ligneDe(a.bearer);
+      if (!ligne || !params.campaignId) continue;
+      const row = effectToRow({ ...a, bearer: `participant:${ligne.id}`, label: spell.label }, spell.key);
+      await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { participantId: ligne.id }, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    }
+    detail.power_word = { targets: visees.map((c) => c.id) };
   } else if (spell.genre === "heal") {
     cast = await castSpell(supabase, { ...castBase, critical: false });
     if ("error" in cast) return { error: spellError(cast.error) };

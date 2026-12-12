@@ -31,7 +31,7 @@ import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type 
 
 /** Les textes, déjà traduits par l'appelant (ce fichier ne connaît pas next-intl). */
 export interface TextesJetCible {
-  libelle: (cle: "touche" | "rate" | "attaque" | "degats" | "sauvegarde" | "soin" | "attenteReactions", cible: string) => string;
+  libelle: (cle: "touche" | "rate" | "attaque" | "degats" | "sauvegarde" | "soin" | "prononce" | "attenteReactions", cible: string) => string;
   erreurJet: string;
   allie: string;
   adversaire: string;
@@ -96,6 +96,11 @@ export interface ParametresJetCible {
    * la première cochée entraîne celles que la zone couvre sur le plan, et le serveur lance sur toutes.
    */
   zone?: ZoneDeSort | null;
+  /**
+   * V4-151 (esquisse A) : un mot de pouvoir (ou Mot de pouvoir guérisseur) sous le Verbe de la création se coche
+   * sur deux cibles au plus ; le serveur vérifie le nombre et les 3 m.
+   */
+  ciblesMax?: number;
 }
 
 /** V4-144 — les cibles cochées d'office à la première, depuis la vue du MJ ou celle de la joueuse. */
@@ -191,6 +196,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
     ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere), epargnePar: [PASTILLE_EPARGNE, `${PREFIXE_METAMAGIE}careful`] } : {}),
+    // V4-151 : plusieurs cibles cochées à la main, sans zone (la seconde cible du Verbe de la création).
+    ...(!zoneDuSort && p.ciblesMax !== undefined && p.ciblesMax > 1 ? { ciblesMultiples: (premiere: string) => [premiere], ciblesMax: p.ciblesMax } : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);

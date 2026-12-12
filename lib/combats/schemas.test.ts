@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { myInitiativeSchema, playerTargetedRollSchema } from "./schemas";
+import { myInitiativeSchema, playerTargetedRollSchema, targetedRollSchema } from "./schemas";
 
 /** V3.1-103 — ce qu'une joueuse peut envoyer pour son initiative. */
 describe("myInitiativeSchema", () => {
@@ -37,5 +37,30 @@ describe("playerTargetedRollSchema — Métamagie", () => {
     expect(playerTargetedRollSchema.safeParse({ ...base, action: { ...sort, metamagic: ["maximized"] } }).success).toBe(false);
     expect(playerTargetedRollSchema.safeParse({ ...base, action: { ...sort, metamagic: ["careful", "distant", "subtle"] } }).success).toBe(false);
     expect(playerTargetedRollSchema.safeParse({ ...base, action: { ...sort, metamagic: ["transmuted"], transmuteTo: "radiant" } }).success).toBe(false);
+  });
+});
+
+describe("V4-159 — le dé de la table dans les jets ciblés", () => {
+  const base = {
+    kind: "attack",
+    actor: { kind: "character", entityId: "00000000-0000-4000-8000-000000000001" },
+    action: { kind: "weapon", itemId: "i1" },
+    targetId: "00000000-0000-4000-8000-000000000002",
+  };
+  it("accepte un ou deux d20 pour une attaque", () => {
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 14 }] }).success).toBe(true);
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 3 }, { faces: 20, value: 17 }] }).success).toBe(true);
+    expect(playerTargetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 14 }] }).success).toBe(true);
+  });
+  it("refuse une valeur hors bornes, un troisième d20, un d20 aux dégâts, des dégâts avec l'attaque", () => {
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 21 }] }).success).toBe(false);
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 0 }] }).success).toBe(false);
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 2 }, { faces: 20, value: 3 }, { faces: 20, value: 4 }] }).success).toBe(false);
+    expect(targetedRollSchema.safeParse({ ...base, kind: "damage", tableDice: [{ faces: 20, value: 4 }] }).success).toBe(false);
+    expect(targetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 4 }, { faces: 6, value: 3 }] }).success).toBe(false);
+    expect(playerTargetedRollSchema.safeParse({ ...base, tableDice: [{ faces: 20, value: 25 }] }).success).toBe(false);
+  });
+  it("accepte les dés de dégâts saisis", () => {
+    expect(targetedRollSchema.safeParse({ ...base, kind: "damage", tableDice: [{ faces: 6, value: 4 }, { faces: 6, value: 6 }] }).success).toBe(true);
   });
 });

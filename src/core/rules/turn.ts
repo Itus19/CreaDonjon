@@ -213,7 +213,8 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         let updated =
           effect.action === "deal_damage" ? damageActor(actor, ajuste.amount, effect.critical === true) : healActor(actor, effect.amount);
         // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
-        const tueSurLeCoup = updated.deathSaves !== undefined && updated.deathSaves.fail >= 3;
+        // V4-151 : une mort (Mot de pouvoir mortel) ne laisse aucune règle de chute à 0 PV la retenir.
+        const tueSurLeCoup = (updated.deathSaves !== undefined && updated.deathSaves.fail >= 3) || (effect.action === "deal_damage" && effect.lethal === true);
         if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const tranche = effect.at_zero;
           if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: Math.min(tranche.pv ?? 1, updated.hp.max) } };
@@ -243,7 +244,9 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         const to = updated.hp;
         const note =
-          effect.action === "deal_damage"
+          effect.action === "deal_damage" && effect.lethal
+            ? "Mort (Mot de pouvoir)"
+            : effect.action === "deal_damage"
             ? `Dégâts : ${ajuste.reason ? `${effect.amount} → ${ajuste.amount}, ${RAISON_FR[ajuste.reason]} (${effect.damage_type})` : `${effect.amount}${effect.damage_type ? ` (${effect.damage_type})` : ""}`}`
             : `Soins : ${effect.amount}`;
         next = withActor(next, effect.who, updated);

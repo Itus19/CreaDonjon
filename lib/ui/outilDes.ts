@@ -235,6 +235,11 @@ export interface PreReglage {
    * (Façonneur de sorts, Sort prudent). L'une d'elles cochée, chaque ligne cochée porte un « Épargné ».
    */
   epargnePar?: readonly string[];
+  /**
+   * V4-151 (esquisse A) : le nombre de cases cochées au plus (Verbe de la création : deux). Avec lui, la liste à
+   * cocher se lit « jusqu'à N cibles » au lieu d'une zone, et la première cochée n'entraîne personne.
+   */
+  ciblesMax?: number;
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */

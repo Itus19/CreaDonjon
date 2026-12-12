@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -29,7 +30,7 @@ import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMaski
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
-import { effectsForSaveOutcome, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
@@ -85,8 +86,10 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
+import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
+import { ciblesDuMot, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
 import type { TriggerActorState } from "@/src/core/rules/triggers";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -115,7 +118,7 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
   weapon_not_held: "il faut une arme de corps à corps tenue",
   feature_not_owned: "sa fiche ne le permet pas",
 };
-import { gatherReactors, interveneOnRoll, nomsDesReactions, type ReactorPool } from "@/src/server/services/rollWindows";
+import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
@@ -727,6 +730,8 @@ async function recordMonsterRoll(
     roll: { expression: string; ast: unknown; total: number; trace: AttackRollResult["trace"] };
     who: string;
     what: string;
+    /** V4-159 : un dé au moins vient de la table. */
+    byHand?: boolean;
   }
 ): Promise<void> {
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
@@ -737,7 +742,7 @@ async function recordMonsterRoll(
     ast: params.roll.ast as Json,
     context: {},
     result: params.roll.total,
-    detail: { who: params.who, what: params.what, trace: params.roll.trace } as unknown as Json,
+    detail: { who: params.who, what: params.what, trace: params.roll.trace, ...(params.byHand ? { byHand: true } : {}) } as unknown as Json,
     rolledBy: "gm",
     visibilityLevel: params.secret ? "gm" : "public",
     attribution: {
@@ -985,6 +990,19 @@ export async function resolveTargetedRoll(
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
+  // V4-159 : le dé de la table. Les d20 vont au jet d'attaque, les autres aux dégâts (formule principale) ;
+  // ce qu'un jet demande en plus (Bénédiction, Marque du chasseur, second d20 d'un avantage non prévu), le serveur le lance.
+  const desSaisis = input.tableDice ?? [];
+  const rngAttaque = rngDeLaTable(desSaisis.filter((d) => d.faces === 20), serverRng);
+  const rngDegats = rngDeLaTable(desSaisis.filter((d) => d.faces !== 20), serverRng);
+  /** « 14 (dé de la table) + 7 = 21 » quand le d20 vient de la table ; sinon le total seul. */
+  const totalLu = (a: AttackRollResult): string => {
+    if (rngAttaque.servis().length === 0) return `${a.total}`;
+    const naturel = a.trace[0]?.value ?? 0;
+    const reste = a.total - naturel;
+    return `${naturel} (dé de la table) ${reste < 0 ? "-" : "+"} ${Math.abs(reste)} = ${a.total}`;
+  };
+
   const action = input.action;
   const monsterAction = action.kind === "monster_action" ? (monster?.actions.find((a) => a.name === action.name) ?? null) : null;
 
@@ -1160,6 +1178,7 @@ export async function resolveTargetedRoll(
         ...(barbare?.forcerNormal ? { renonceALAvantage: true } : {}),
         locale: params.locale,
         faits: faitsDuJet,
+        rng: rngAttaque,
       });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
@@ -1168,10 +1187,10 @@ export async function resolveTargetedRoll(
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
-      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, serverRng);
+      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
       label = monsterAction.name;
       shown.push(attack);
-      await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}` });
+      await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}`, byHand: rngAttaque.servis().length > 0 });
     } else {
       return { ok: false, reason: action.kind === "monster_action" ? "no_attack" : "invalid_action" };
     }
@@ -1275,7 +1294,7 @@ export async function resolveTargetedRoll(
     }
     if (attaqueRatee) fait(`${actorName} rate sa sauvegarde : l'attaque rate.`);
     fait(
-      `${actorName} attaque ${target.label} (${label}) : ${attack.total}` +
+      `${actorName} attaque ${target.label} (${label}) : ${totalLu(attack)}` +
         (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
         (attack.isCritical ? " (critique)" : attack.isCriticalFail ? " (échec critique)" : "") +
         ".",
@@ -1410,6 +1429,7 @@ export async function resolveTargetedRoll(
       const rolled = await rollWeaponDamage(supabase, {
         entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
         ...(faitsDegats ? { faits: faitsDegats } : {}),
+        rng: rngDegats,
       });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.damage) return { ok: false, reason: "not_a_weapon" };
@@ -1421,8 +1441,9 @@ export async function resolveTargetedRoll(
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
       for (const part of monsterAction.damage) {
-        const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, serverRng);
-        await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}` });
+        const avant = rngDegats.servis().length;
+        const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);
+        await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}`, byHand: rngDegats.servis().length > avant });
         total += roll.total;
         shown.push(roll);
         damageType ??= part.type;
@@ -1590,6 +1611,8 @@ export async function resolveTargetedRoll(
     }
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
+      // V4-159 : les dés de la formule principale saisis à la table.
+      rngDegats,
       entityId: ctx.entityId,
       campaignId: params.campaignId,
       spellKey: action.spellKey,
@@ -1652,7 +1675,7 @@ export async function resolveTargetedRoll(
     };
 
     if (input.kind === "spell_attack") {
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
@@ -1694,7 +1717,7 @@ export async function resolveTargetedRoll(
       await surcharge(cast);
       metamagieJouee(cast);
       fait(
-        `${actorName} lance ${spellNameAtt} sur ${target.label} : ${rolled.attack.total}` +
+        `${actorName} lance ${spellNameAtt} sur ${target.label} : ${totalLu(rolled.attack)}` +
           (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
           ".",
         attackFactForPlayer({ actor: actorName, target: target.label, label: spellNameAtt, total: rolled.attack.total, verdict: target.ac === null ? null : verdict, critical: rolled.attack.isCritical, criticalFail: rolled.attack.isCriticalFail })
@@ -1888,6 +1911,68 @@ export async function resolveTargetedRoll(
           );
         }
       }
+    } else if (input.kind === "spell_effect" || (input.kind === "heal" && mechanics?.healFull)) {
+      // V4-151 : les mots de pouvoir — ni attaque ni sauvegarde. L'exécuteur lit les PV de chaque ligne et suit sa branche
+      // (mort, 12d12, Étourdi tenu avec sa sauvegarde répétée, Vitesse 0, tous les PV rendus) ; le Verbe de la création
+      // admet une seconde cible cochée, à 3 m au plus de la première quand le plan les place toutes deux.
+      if (input.kind === "spell_effect" && mechanics?.genre !== "threshold") return { ok: false, reason: "invalid_action" };
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const max = ciblesDuMot({ features: ctx.sheet.features.map((f) => f.key), spellKey: action.spellKey });
+      const demandees = [...new Set(input.extraTargetIds ?? [])].filter((id) => id !== target.id);
+      if (demandees.length > max - 1) return { ok: false, reason: "invalid_target" };
+      const autres = demandees.flatMap((id) => lignes.filter((l) => l.id === id && l.combat_id === combat.id && !estObjetDeSort(l)));
+      for (const b of autres) {
+        const d = target.pos_x !== null && target.pos_y !== null && b.pos_x !== null && b.pos_y !== null ? Math.hypot(Number(target.pos_x) - Number(b.pos_x), Number(target.pos_y) - Number(b.pos_y)) : null;
+        if (!secondeCibleAPortee(d)) return { ok: false, reason: "invalid_target" };
+      }
+      const visees = [target, ...autres];
+      const pv = (l: CombatParticipantRow): Record<string, number> => (l.hp_current !== null && l.hp_max !== null ? { "hp.current": l.hp_current, "hp.max": l.hp_max, "hp.temp": l.temp_hp } : {});
+      const cast = await castSpell(supabase, {
+        ...castBase,
+        critical: false,
+        jeu: { casterId: ctx.entityId, cibles: visees.map((l) => ({ id: `participant:${l.id}`, etat: { conditions: [], features: [], numbers: pv(l) } })) },
+      });
+      if ("error" in cast) return { ok: false, reason: cast.error };
+      metamagieJouee(cast);
+      if (cast.spellRecall) fait(cast.spellRecall.fait);
+      const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
+      fait(`${actorName} prononce ${spellName} sur ${visees.map((l) => l.label).join(", ")}.`);
+      const resolus = cast.jeu?.effects ?? [];
+      const leves: ResolvedEffect[] = [];
+      for (const l of visees) {
+        const cle = `participant:${l.id}`;
+        const seuil = resolus.find((e) => e.action === "hp_threshold" && e.who === cle);
+        if (seuil?.action === "hp_threshold" && seuil.under === null) fait(`${l.label} : points de vie inconnus, le mot n'est pas tranché (à la table de l'appliquer).`);
+        for (const e of resolus) {
+          if (!("who" in e) || e.who !== cle) continue;
+          if (e.action === "deal_damage") {
+            fait(e.lethal ? `${l.label} meurt.` : `${l.label} subit ${e.amount} dégâts${e.damage_type ? ` (${e.damage_type})` : ""}.`);
+            amount = (amount ?? 0) + (e.lethal ? 0 : e.amount);
+            effects.push(e);
+          } else if (e.action === "heal") {
+            fait(`${l.label} regagne tous ses points de vie (${e.amount}).`);
+            amount = (amount ?? 0) + e.amount;
+            effects.push(e);
+          } else if (e.action === "remove_condition") leves.push(e);
+        }
+        // Étourdi (sauvegarde de Constitution à la fin de chacun de ses tours), Vitesse 0 : tenus par un effet qui dure.
+        for (const a of (cast.jeu?.applied ?? []).filter((x) => x.bearer === cle)) {
+          for (const key of a.conditions) effects.push({ action: "apply_condition", who: cle, key });
+          fait(a.conditions.includes("stunned") ? `${l.label} est étourdi·e (sauvegarde de Constitution DD ${a.repeatSave?.dc ?? "?"} à la fin de chacun de ses tours).` : `${l.label} : Vitesse 0 jusqu'au début du prochain tour de ${actorName}.`);
+          tenues.push({ participantId: l.id, tenue: tenueDe(a, action.spellKey) });
+        }
+      }
+      // V4-151 : les états levés ; À terre ne l'est qu'en dépensant la Réaction de la cible, si elle l'a encore.
+      const releves = await trancherLesRelevers(supabase, {
+        campaignId: params.campaignId,
+        combat,
+        lignes,
+        effets: leves,
+        ligneDe: (who) => lignes.find((x) => `participant:${x.id}` === who),
+        callerIsGm: !joueur,
+      });
+      effects.push(...releves.effets);
+      for (const f of releves.faits) fait(f);
     } else {
       if (!mechanics?.hasFormula) return { ok: false, reason: "no_formula" };
       const cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -1901,10 +1986,17 @@ export async function resolveTargetedRoll(
     }
   }
 
+  // V4-159 : le journal distingue un dé saisi à la table d'un dé lancé par l'app ; un dé saisi que le jet n'a pas demandé est dit.
+  // La reprise d'une fenêtre de réaction ne relance rien : ses dés saisis ont été pris au premier passage.
+  const saisisPris = params.preset ? desSaisis : [...rngAttaque.servis(), ...rngDegats.servis()];
+  if (saisisPris.length > 0) fait(`Dé de la table : ${decrireDesSaisis(saisisPris)} ; le reste lancé par l'app.`);
+  const saisisEnTrop = params.preset ? [] : [...rngAttaque.restants(), ...rngDegats.restants()];
+  if (saisisEnTrop.length > 0) fait(`Dé saisi que ce jet n'a pas demandé, ignoré : ${decrireDesSaisis(saisisEnTrop)}.`);
+
   // V3.1-149 : le journal est lisible des joueurs. Un jet du MJ n'y écrit que
   // les phrases des joueurs ; ses chiffres (CA) vont à part, pour le MJ seul.
   // Un jet secret n'y laisse que sa trace.
-  const targeted = { kind: input.kind, actor: input.actor, action, target_id: target.id, target_label: target.label, verdict, amount, critical: critique };
+  const targeted = { kind: input.kind, actor: input.actor, action, target_id: target.id, target_label: target.label, verdict, amount, critical: critique, ...(saisisPris.length > 0 ? { by_hand: true } : {}) };
   const rollPayload = journalPayloads({
     joueur,
     secret: input.secret,
@@ -1965,6 +2057,23 @@ export async function resolveTargetedRoll(
   }
   if (pendingSave) {
     const targetUserId = target.entity_id ? (campaignCharacters.find((c) => c.entity_id === target.entity_id)?.user_id ?? null) : null;
+    // V4-153 (esquisse A) : le MJ lit toutes les fiches ; il note les réactions des autres PJ à cette sauvegarde
+    // (Contre-charme), que la joueuse qui répond ne pourrait pas lire. Seulement si l'échec impose un état.
+    const etatsEnJeu = etatsEnJeuDeLaDemande(pendingSave.effect);
+    const allies =
+      target.entity_id && targetUserId && etatsEnJeu.length > 0
+        ? await reactionsDesAllies(supabase, {
+            campaignId: params.campaignId,
+            combat,
+            participants: await listCombatParticipants(supabase, combat.id),
+            pcs: campaignCharacters.map((c) => ({ entity_id: c.entity_id, user_id: c.user_id })),
+            targetEntityId: target.entity_id,
+            dc: pendingSave.dc,
+            conditions: etatsEnJeu,
+            locale: params.locale,
+          })
+        : [];
+    if (allies.length > 0) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, allies } };
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
       combatId: combat.id,
@@ -2033,14 +2142,14 @@ export async function resolveTargetedRoll(
   });
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
-  if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save")) {
-    const gestes: TriggerEvent[] = input.kind === "spell_save" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
+  if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
+    const gestes: TriggerEvent[] = input.kind === "spell_save" || input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-133 (Entrechats dimensionnels) : un sort lancé à la table ne paie pas l'action Magie au compte du tour ; il la date,
   // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.
-  if (ctx && !params.preset && (input.kind === "spell_attack" || input.kind === "spell_save") && ctx.sheet.features.some((f) => f.key === FAVEUR_DEPLACEMENT_DIMENSIONNEL)) {
+  if (ctx && !params.preset && (input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect") && ctx.sheet.features.some((f) => f.key === FAVEUR_DEPLACEMENT_DIMENSIONNEL)) {
     await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [ONCE_MAGIE], callerIsGm: !joueur });
   }
 
