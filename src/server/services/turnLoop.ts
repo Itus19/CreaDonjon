@@ -4,6 +4,7 @@ import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
+import { druideSolo } from "@/src/server/services/druideSolo";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
@@ -534,10 +535,16 @@ async function applyResolvedTurn(
       ? null
       : await sourceDeMagieSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const sourceEnCombat = source?.geste ? { geste: source.geste, fait: source.fait, aide: null } : null;
+  // V4-167 : la Forme sauvage par la phrase (prendre une forme, la quitter, Regain sauvage) ; hors combat, le fait seul.
+  const druide =
+    ordre || lutte || rage || source || params.choiceKind !== "free"
+      ? null
+      : await druideSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const druideEnCombat = druide?.geste ? { geste: druide.geste, fait: druide.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -741,6 +748,7 @@ async function applyResolvedTurn(
   let faitsDuVol: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
+  if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
@@ -1266,7 +1274,7 @@ async function applyResolvedTurn(
         reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
-        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` Restauration magique : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
+        reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` ${ctx.sheet.features.some((f) => f.key === "land-natural-recovery") ? "Ressourcement" : "Restauration magique"} : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
         // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé, jusqu'à la prochaine action.
         if (ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData)) {
           reposChange = `${reposChange} Mémorisation de sort : tu peux échanger un sort préparé contre un autre du grimoire dans l'onglet Magie, jusqu'à ta prochaine action.`;

@@ -3626,7 +3626,7 @@
     }
   },
   "druid-wild-shape": {
-    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; la forme d'une Bête connue (profil superposé : CA, vitesse, FOR, DEX, CON et attaques de la bête) et autant de PV temporaires que le niveau de Druide ; fin au choix (action Bonus) ou à l'expiration.",
+    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; une Bête permise (FP 1/4, 1/2 au niveau 4, 1 au niveau 8 ; vol au niveau 8), parmi les formes connues. V4-167 (ADR 0164) : l'effet garde la forme (`payload.form`) et la fiche en pose le profil (CA, vitesses, FOR, DEX, CON, sens, meilleurs bonus de compétence ; `druide.ts`) ; autant de PV temporaires que le niveau de Druide ; la moitié du niveau de Druide en heures ; fin au choix (action Bonus), à 0 PV, à la mort, sous un état qui neutralise ; pas de sort sous forme sauf Sorts de bête.",
     "resources": {
       "resources": [
         {
@@ -3798,12 +3798,47 @@
           "modifiers": [],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_formula": {
+              "op": "max",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 1
+                },
+                {
+                  "op": "floor",
+                  "args": [
+                    {
+                      "op": "div",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "class.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
           },
           "concentration": false,
           "ends_on": [
             {
               "event": "dismissed"
+            },
+            {
+              "event": "drops_to_zero",
+              "subject": "bearer"
+            },
+            {
+              "event": "dies",
+              "subject": "bearer"
             }
           ],
           "token": null,
@@ -3812,27 +3847,11 @@
       ]
     },
     "coverage": {
-      "gaps": [
-        {
-          "text": "Vous connaissez quatre formes de Bête pour cette aptitude",
-          "missing": "Les formes connues ne se choisissent pas encore sur la fiche : l'activation propose les quatre formes recommandées (araignée, cheval de selle, loup, rat). Une autre forme se pose par le MJ.",
-          "brick": "choice"
-        },
-        {
-          "text": "autant d’heures que la moitié de votre niveau de Druide",
-          "missing": "La durée est comptée 1 heure (juste aux niveaux 2 et 3) : une durée en formule n'existe pas encore. Au-delà, on met fin à la forme à la main.",
-          "brick": "duration"
-        },
-        {
-          "text": "subissez l’état Neutralisé ou mourez",
-          "missing": "La fin à l'état Neutralisé ou à la mort n'est pas jouée : le MJ retire la forme.",
-          "brick": "ending_event"
-        }
-      ]
+      "gaps": []
     }
   },
   "druid-wild-companion": {
-    "_regle": "Compagnon sauvage : action Magie, une utilisation de Forme sauvage ou un emplacement ; lance appel de familier (une Fée) ; le familier disparaît au repos long.",
+    "_regle": "Compagnon sauvage : action Magie, une utilisation de Forme sauvage ou un emplacement ; lance appel de familier (une Fée, forme au choix comme le sort) ; le familier disparaît au repos long (durée « jusqu'au repos long », V4-167).",
     "activation": {
       "activations": [
         {
@@ -3868,7 +3887,27 @@
                 {
                   "action": "summon",
                   "who": "self",
-                  "creature": "owl"
+                  "creature": "owl",
+                  "creature_choices": {
+                    "keys": [
+                      "bat",
+                      "cat",
+                      "frog",
+                      "hawk",
+                      "lizard",
+                      "octopus",
+                      "owl",
+                      "rat",
+                      "raven",
+                      "spider",
+                      "weasel"
+                    ],
+                    "other": {
+                      "creature_type": "beast",
+                      "cr_max": 0
+                    }
+                  },
+                  "replaces": true
                 },
                 {
                   "action": "apply_effect",
@@ -3894,7 +3933,27 @@
                 {
                   "action": "summon",
                   "who": "self",
-                  "creature": "owl"
+                  "creature": "owl",
+                  "creature_choices": {
+                    "keys": [
+                      "bat",
+                      "cat",
+                      "frog",
+                      "hawk",
+                      "lizard",
+                      "octopus",
+                      "owl",
+                      "rat",
+                      "raven",
+                      "spider",
+                      "weasel"
+                    ],
+                    "other": {
+                      "creature_type": "beast",
+                      "cr_max": 0
+                    }
+                  },
+                  "replaces": true
                 },
                 {
                   "action": "apply_effect",
@@ -3919,8 +3978,8 @@
           "conditions": [],
           "modifiers": [],
           "duration": {
-            "unit": "hour",
-            "amount": 8
+            "unit": "until_rest",
+            "rest": "long"
           },
           "concentration": false,
           "ends_on": [
@@ -3934,18 +3993,7 @@
       ]
     },
     "coverage": {
-      "gaps": [
-        {
-          "text": "qui adopte une forme animale",
-          "missing": "Le familier prend la forme d'une chouette ; une autre forme d'appel de familier se change par le MJ.",
-          "brick": "choice"
-        },
-        {
-          "text": "disparaît lorsque vous terminez un Repos long",
-          "missing": "La fin est comptée 8 heures (la durée d'un Repos long) : un Repos court ne la retire pas, huit heures de jeu si.",
-          "brick": "ending_event"
-        }
-      ]
+      "gaps": []
     }
   },
   "paladin-lay-on-hands": {
@@ -7508,6 +7556,1042 @@
           "text": "vous-même et vos alliés bénéficiez d’un Abri partiel dans votre Aura de protection",
           "missing": "L'abri (+2 à la CA et aux sauvegardes de Dextérité) n'est lu nulle part : il attend la brique de l'abri (V4-152), puis l'aura qu'il pose au Châtiment divin.",
           "brick": "other"
+        }
+      ]
+    }
+  },
+  "druid-wild-resurgence": {
+    "_regle": "Regain sauvage (Druide 5, V4-167) : une fois par tour, sans utilisation de Forme sauvage, un emplacement en rend une ; une utilisation de Forme sauvage rend un emplacement de niveau 1, une fois par repos long.",
+    "resources": {
+      "resources": [
+        {
+          "key": "wild-resurgence",
+          "label": {
+            "fr": "Regain sauvage (emplacement)",
+            "en": "Wild Resurgence (slot)"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "vous pouvez dépenser une utilisation de Forme sauvage (pas d’action requise) pour vous octroyer un emplacement du 1er niveau, après quoi vous devez terminer un Repos long pour le refaire"
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "slot-to-wild-shape",
+          "label": {
+            "fr": "Regain sauvage : un emplacement pour une Forme sauvage",
+            "en": "Wild Resurgence: slot for Wild Shape"
+          },
+          "requires": {
+            "op": "lte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "resource.wild-shape.left"
+              },
+              {
+                "op": "num",
+                "value": 0
+              }
+            ]
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "wild-shape",
+              "up_to": {
+                "op": "num",
+                "value": 1
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "s’il ne vous reste aucune utilisation de Forme sauvage, vous pouvez vous en octroyer une en dépensant un emplacement de sort (pas d’action requise)"
+          }
+        },
+        {
+          "id": "wild-shape-to-slot",
+          "label": {
+            "fr": "Regain sauvage : une Forme sauvage pour un emplacement",
+            "en": "Wild Resurgence: Wild Shape for a slot"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "wild-shape",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              },
+              {
+                "key": "wild-resurgence",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "spell_slot.1",
+              "up_to": {
+                "op": "num",
+                "value": 1
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "vous pouvez dépenser une utilisation de Forme sauvage (pas d’action requise) pour vous octroyer un emplacement du 1er niveau"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "druid-elemental-fury": {
+    "_regle": "Attaques primitives (Fureur élémentaire, Druide 7, V4-167) : réaction au jet de dégâts d'une attaque d'arme ou de bête, une fois par tour, 1d8 du type choisi (2d8 à partir du niveau 15, Fureur élémentaire améliorée) ; ouverte par l'option « Attaques primitives » (choices-2024.json).",
+    "activation": {
+      "activations": [
+        {
+          "id": "primal-strike",
+          "label": {
+            "fr": "Attaques primitives",
+            "en": "Primal Strike"
+          },
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "choice:druid-elemental-fury.fury=primal-strike"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Froid",
+                "en": "Cold"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 15
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "cold"
+                }
+              ],
+              "effects": []
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Feu",
+                "en": "Fire"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 15
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "fire"
+                }
+              ],
+              "effects": []
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Foudre",
+                "en": "Lightning"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 15
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "lightning"
+                }
+              ],
+              "effects": []
+            },
+            {
+              "id": "thunder",
+              "label": {
+                "fr": "Tonnerre",
+                "en": "Thunder"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 15
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "thunder"
+                }
+              ],
+              "effects": []
+            }
+          ],
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": [
+              "melee",
+              "ranged"
+            ]
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "lorsque vous touchez une créature par un jet d’attaque avec une arme ou une attaque de Bête sous Forme sauvage"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "druid-archdruid": {
+    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité au récit.",
+    "resources": {
+      "resources": [
+        {
+          "key": "nature-magician",
+          "label": {
+            "fr": "Mage de dame Nature",
+            "en": "Nature Magician"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois que vous avez utilisé ce bénéfice, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "evergreen-wild-shape",
+          "label": {
+            "fr": "Forme sauvage immarcescible",
+            "en": "Evergreen Wild Shape"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "restore_resource",
+              "who": "self",
+              "key": "wild-shape",
+              "up_to": {
+                "op": "num",
+                "value": 1
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "event",
+            "event": "initiative",
+            "subject": "self",
+            "automatic": true
+          },
+          "passages": {
+            "effects.0": "Chaque fois que vous jouez l’Initiative alors que vous n’avez plus d’utilisation de Forme sauvage, vous en récupérez une utilisation."
+          }
+        },
+        {
+          "id": "nature-magician",
+          "label": {
+            "fr": "Mage de dame Nature",
+            "en": "Nature Magician"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "wild-shape",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              },
+              {
+                "key": "nature-magician",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "nature-magician-1",
+              "label": {
+                "fr": "1 utilisation : emplacement de niveau 2",
+                "en": "1 use: level 2 slot"
+              },
+              "cost": {
+                "action": "none",
+                "resources": [
+                  {
+                    "key": "wild-shape",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "key": "nature-magician",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "action": "restore_resource",
+                  "who": "self",
+                  "key": "spell_slot.2",
+                  "up_to": {
+                    "op": "num",
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "nature-magician-2",
+              "label": {
+                "fr": "2 utilisations : emplacement de niveau 4",
+                "en": "2 uses: level 4 slot"
+              },
+              "cost": {
+                "action": "none",
+                "resources": [
+                  {
+                    "key": "wild-shape",
+                    "amount": {
+                      "op": "num",
+                      "value": 2
+                    }
+                  },
+                  {
+                    "key": "nature-magician",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "action": "restore_resource",
+                  "who": "self",
+                  "key": "spell_slot.4",
+                  "up_to": {
+                    "op": "num",
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "nature-magician-3",
+              "label": {
+                "fr": "3 utilisations : emplacement de niveau 6",
+                "en": "3 uses: level 6 slot"
+              },
+              "cost": {
+                "action": "none",
+                "resources": [
+                  {
+                    "key": "wild-shape",
+                    "amount": {
+                      "op": "num",
+                      "value": 3
+                    }
+                  },
+                  {
+                    "key": "nature-magician",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "action": "restore_resource",
+                  "who": "self",
+                  "key": "spell_slot.6",
+                  "up_to": {
+                    "op": "num",
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "nature-magician-4",
+              "label": {
+                "fr": "4 utilisations : emplacement de niveau 8",
+                "en": "4 uses: level 8 slot"
+              },
+              "cost": {
+                "action": "none",
+                "resources": [
+                  {
+                    "key": "wild-shape",
+                    "amount": {
+                      "op": "num",
+                      "value": 4
+                    }
+                  },
+                  {
+                    "key": "nature-magician",
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "action": "restore_resource",
+                  "who": "self",
+                  "key": "spell_slot.8",
+                  "up_to": {
+                    "op": "num",
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Vous pouvez convertir des utilisations de Forme sauvage en emplacement de sort unique (pas d’action requise)."
+          }
+        }
+      ],
+      "durable_effects": []
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Votre corps ne vieillit que d’un an par décennie.",
+          "missing": "Le vieillissement reste au récit.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "land-lands-aid": {
+    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
+    "activation": {
+      "activations": [
+        {
+          "id": "lands-aid",
+          "label": {
+            "fr": "Aval de la terre",
+            "en": "Land's Aid"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "wild-shape",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "area",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            },
+            "area": {
+              "shape": "sphere",
+              "size": 3,
+              "origin": "point"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "con",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "add",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 2
+                            },
+                            {
+                              "op": "min",
+                              "args": [
+                                {
+                                  "op": "num",
+                                  "value": 1
+                                },
+                                {
+                                  "op": "floor",
+                                  "args": [
+                                    {
+                                      "op": "div",
+                                      "args": [
+                                        {
+                                          "op": "ref",
+                                          "name": "class.level"
+                                        },
+                                        {
+                                          "op": "num",
+                                          "value": 10
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 14
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 6
+                    }
+                  },
+                  "damage_type": "necrotic"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 2
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 10
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 14
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "faces": {
+                              "op": "num",
+                              "value": 6
+                            }
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "necrotic"
+                }
+              ]
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "lands-aid-heal"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous pouvez dépenser une utilisation de Forme sauvage"
+          }
+        },
+        {
+          "id": "lands-aid-heal",
+          "label": {
+            "fr": "Aval de la terre : soigner",
+            "en": "Land's Aid: heal"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "target",
+              "amount": {
+                "op": "dice",
+                "count": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 2
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 10
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "min",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "floor",
+                          "args": [
+                            {
+                              "op": "div",
+                              "args": [
+                                {
+                                  "op": "ref",
+                                  "name": "class.level"
+                                },
+                                {
+                                  "op": "num",
+                                  "value": 14
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 6
+                }
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Une créature de votre choix dans cette zone récupère 2d6 points de vie."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "lands-aid-heal",
+          "label": {
+            "fr": "Aval de la terre (soin à donner)",
+            "en": "Land's Aid (heal to give)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": {
+            "grants": "lands-aid-heal",
+            "uses": 1
+          },
+          "passage": "Une créature de votre choix dans cette zone récupère 2d6 points de vie."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Chaque créature que vous choisissez dans la Sphère",
+          "missing": "Toute créature dans la Sphère fait la sauvegarde ; épargner un allié se règle en le retirant des cibles.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "land-natural-recovery": {
+    "_regle": "Ressourcement (Cercle de la Terre 6, V4-167) : des emplacements dépensés rendus au repos court, la moitié du niveau de Druide (arrondie au supérieur) en niveaux cumulés, aucun de niveau 6 ou plus, une fois par repos long (`takeShortRest`, comme la Restauration magique) ; le lancer gratuit d'un sort du cercle est porté par les sorts (`free_cast.pool`).",
+    "resources": {
+      "resources": [
+        {
+          "key": "natural-recovery-slots",
+          "label": {
+            "fr": "Ressourcement (emplacements)",
+            "en": "Natural Recovery (slots)"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "quand vous terminez un Repos court, vous pouvez désigner des emplacements de sort dépensés que vous souhaitez récupérer"
         }
       ]
     }
