@@ -91,6 +91,12 @@ function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natu
   return des ? { weaponDice: { ...des, ...(pending.die_min ? { min: pending.die_min } : {}) } } : {};
 }
 
+function proprietesDeLArme(ctx: CharacterActionContext, pending: PendingRequest): { weaponProperties?: string[] } {
+  if (pending.kind !== "weapon_attack" && pending.kind !== "weapon_damage") return {};
+  const tenue = armeDuPersonnage(ctx, pending.action_id);
+  return "error" in tenue || !tenue.weapon ? {} : { weaponProperties: weaponRollProperties(tenue.weapon) };
+}
+
 /**
  * La plage de critique d'une attaque d'arme du tour solo : celle des règles du
  * personnage (Critique amélioré : 19), lue comme la fiche la lit (`rollBonus`).
@@ -196,6 +202,8 @@ export async function soloRollWindow(
     acBonus: 0,
     damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
+    // V4-157 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
+    ...proprietesDeLArme(params.ctx, params.pending),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),
     ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };

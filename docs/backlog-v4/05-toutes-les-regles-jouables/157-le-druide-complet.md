@@ -31,3 +31,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-122 (formes au choix), V4-133 (Faveur épique), V4-109 (recharge à l'Initiative).
+
+## Ce qui a été fait (12 décembre 2026)
+
+- **Forme sauvage** (ADR 0164) : l'effet `wild-shape-form` nomme sa forme (`form`) ; le profil de la bête se relit à chaque contexte et s'ajoute à la fiche (couche 7 : FOR, DEX, CON, CA, vitesses fixées ; sens, compétences, sauvegardes au meilleur des deux) ; durée de la moitié du niveau de Druide en heures (`amount_formula`) ; forme vérifiée à l'activation (Bête, FP, vol au niveau 8, formes connues) ; fin à l'action Bonus, et vérifiée à la bascule de tour (table) et après le tour des PNJ (solo) pour Neutralisé, 0 PV ou mort (`formeSauvageAuTour.ts`). Pas de sort sous forme, sauf Incantation animale sans composante coûteuse.
+- **Attaques de la bête** : armes de forme (`forme:<action>`, `armesDeLaForme`), seules proposées sous forme, au solo (« je mords le garde ») comme au jet ciblé de la table.
+- **Solo par la phrase** (`druideSolo.ts`) : « je prends la forme du loup », « je redeviens moi-même » (action Bonus), Regain sauvage dans les deux sens.
+- **Fiches** : Druidique (Communication avec les animaux), Ordre primitif (Magicien, Gardien), Compagnon sauvage (forme au choix, fin au seul repos long : `until_rest` + `rest: "long"`), Regain sauvage (`resource.<clé>.left`, clé réservée `spell_slot.<n>`), Fureur élémentaire (Incantation puissante sur `damage.spell.cantrip`, Attaques primitives 1d8 puis 2d8 au 15, ouverte par l'option via `has_feature` `choice:<clé>=<option>`), Archidruide (Forme sauvage immarcescible à l'Initiative, Mage de dame Nature). Incantation et Incantation animale jouées en code.
+- **Cercle de la Terre** : Aval de la terre (Sphère, JS Con, nécrotique, puis le soin ouvert par un jeton), Ressourcement (emplacements au repos court comme la Restauration magique ; un lancer gratuit partagé par tous les sorts du cercle, `free_cast.pool` et `from_level`), Protégé de dame Nature (Empoisonné, Résistance selon le terrain : `{choice:<clé>|arid=fire,…}`).
+- Au passage : en solo, la fenêtre des dégâts connaît les propriétés de l'arme (`when.wielding` filtre comme à la table).
+
+## Limites
+
+- **À la table** : le choix des formes connues et l'attaque sous forme attendent l'esquisse retenue (`/mnt/project-files/druide-complet/esquisses.html`) ; d'ici là, toute forme légale est permise et les attaques de la bête passent par le jet ciblé.
+- **Sanctuaire de dame Nature** (14) : non joué ; l'abri partiel attend V4-152.
+- Fureur élémentaire améliorée, portée des sorts mineurs +90 m : au récit.
+- Aval de la terre : toute créature de la Sphère fait la sauvegarde (retirer un allié des cibles pour l'épargner).
+- Mage de dame Nature et Regain sauvage rendent un emplacement **dépensé** du niveau visé ; ils n'en créent pas au-delà du maximum.
+- Ressourcement à la table : les emplacements se rendent au repos court du solo (drapeau `arcaneRecovery`, comme la Restauration magique).
