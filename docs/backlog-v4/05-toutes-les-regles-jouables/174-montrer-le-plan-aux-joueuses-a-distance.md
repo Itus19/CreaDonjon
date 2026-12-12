@@ -1,4 +1,4 @@
-# ☐ V4-173 — Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse · `M` · sans modèle IA · Modèle conseillé : Sonnet (réglage : Opus)
+# ☐ V4-174 — Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse · `M` · sans modèle IA · Modèle conseillé : Sonnet (réglage : Opus)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
