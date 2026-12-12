@@ -713,7 +713,7 @@ async function moveTurn(
     // V4-171 : le Renvoi des morts-vivants tombe quand le clerc est Neutralisé, à 0 PV ou mort.
     try {
       const { renvoisInterrompus } = await import("@/src/server/services/renvoiAuTour");
-      await renvoisInterrompus(supabase, { campaignId: combat.campaign_id, participantIds: participants.map((p) => p.id), callerId: params.actorUserId, callerIsGm: true, noms: new Map(participants.filter((p) => p.entity_id).map((p) => [p.entity_id!, p.label])) });
+      await renvoisInterrompus(supabase, { campaignId: combat.campaign_id, lignes: participants, callerId: params.actorUserId, callerIsGm: true });
     } catch (err) {
       console.error("Fin du Renvoi au tour impossible", err);
     }

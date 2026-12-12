@@ -32,9 +32,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Solo** (`clercSolo.ts`) : « je renvoie les morts-vivants (en les calcinant) », « étincelle divine sur Brann / radiante sur le zombie », « Survivance » (alliés en péril, les plus blessés d'abord) ; « par Intervention divine » dans la phrase d'un sort.
 - **Table** (choix de l'auteur, 12 décembre) : esquisse 1A, Survivance se coche et le moteur répartit, avec la part de chacune ; esquisse 2A, la pastille « Intervention divine » sous un sort du 1er au 5e niveau (Souhait au 20).
 
+**Complété avant fusion** (12 décembre, à la demande de l'auteur)
+- Intervention divine sur tout sort de clerc, préparé ou non : en solo, la barre connaît aussi les sorts de la liste du clerc (lus en mémoire du serveur, `sortsDIntervention.ts`) sous une forme explicite (« le sort de Soins de groupe »), et ne les lance qu'avec « intervention divine » dans la phrase ; à la table, la rangée « Intervention divine » (esquisse 3A) lit la liste au toucher (route `divine-intervention`).
+- Incantation puissante : le bonus ne vaut que pour les sorts mineurs de la liste de la classe (cibles `damage.spell.cantrip.<liste>`, aussi pour le druide).
+- Incantation puissante améliorée : seulement après un sort mineur de clerc qui a blessé ce tour (usage daté `sort_mineur:degats`, nombre `turn.cantrip_damage`), à soi ou à une créature à 18 m ; le solo la donne de lui-même (l'allié nommé, sinon soi), la table par la carte de l'aptitude, que le fil annonce.
+- Le Mort-vivant renvoyé passe son tour à s'éloigner du personnage de toute sa Vitesse (sur le plan, ou d'une zone sans plan).
+- La fin du Renvoi lit les PV et les états sur la ligne du combat quand elle les porte : un PNJ qui a une fiche de personnage est suivi comme un PJ.
+
 **Limites**
-- Intervention divine : à la table comme en solo, seuls les sorts que la fiche montre (préparés ou connus) se proposent ; un sort de clerc non préparé n'a pas encore de chemin.
-- Incantation puissante améliorée : les PV temporaires vont au clerc lui-même, sans choisir une autre créature à 18 m ni vérifier que le sort mineur a infligé des dégâts.
-- Un Mort-vivant renvoyé « s'éloigne » : son comportement reste au récit et au MJ, le moteur ne le déplace pas.
-- Incantation puissante (+ Sagesse) s'ajoute à tout sort mineur, pas seulement à ceux de la liste du clerc.
-- Un PNJ clerc qui renvoie n'a pas de fin automatique (seul un PJ a un état de jeu lu par `renvoiAuTour.ts`).
+- Une sauvegarde contre un sort mineur de clerc demandée à un PJ (dégâts reportés à sa réponse) ne date pas l'usage d'Incantation puissante améliorée.
+- En solo, un PNJ compagnon clerc n'est pas joué par le moteur : son Renvoi ne finit qu'à la table.
