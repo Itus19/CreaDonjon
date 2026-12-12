@@ -492,6 +492,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "action_as_bonus.magic_item": "Action Magie d'un objet magique en action bonus",
   evasion: "Esquive totale : aucun dégât sur une sauvegarde de Dextérité réussie, la moitié sur un échec",
   "attacks_against.no_advantage": "Aucune attaque contre soi n'a l'avantage",
+  "initiative.second_turn": "Second tour au premier round, à l'Initiative moins la valeur",
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
   danger_sense: "Sens du danger : avantage aux sauvegardes de Dextérité, sauf Neutralisé",

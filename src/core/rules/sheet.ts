@@ -485,6 +485,8 @@ export interface DerivedSheet {
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
   elusive: boolean;
+  /** V4-126 (Réflexes de voleur, cible `initiative.second_turn`) : au premier round, un second tour à son rang d'Initiative moins cette valeur ; 0 sans la règle. */
+  secondTurnOffset: number;
   /**
    * V4-125 — le saut (règles 2024), en pieds comme `speed` : en longueur, la
    * valeur de Force avec élan (la moitié sans) ; en hauteur, 3 + modificateur
@@ -1133,6 +1135,8 @@ export function characterSheet(
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
   const evasion = drapeau("evasion");
   const elusive = drapeau("attacks_against.no_advantage");
+  // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
+  const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
   // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
   const dangerSense = drapeau("danger_sense");
   const concentrationAdvantage = drapeau("concentration_advantage");
@@ -1210,7 +1214,7 @@ export function characterSheet(
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, elusive, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
+    evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities,
     prerequisiteFacts,
   };
 }

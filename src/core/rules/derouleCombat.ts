@@ -8,7 +8,8 @@ import { undoneEventIds, type JournalEvent } from "./turnUndo";
  * Chaque tour des PNJ (`source: "npc_turns"`) porte depuis ce ticket le
  * combat qu'il joue (`combat_id`) et ferme un round ; le dernier porte
  * `combat_fini`. Ceux qui jouent avant le personnage au premier round
- * (`avant_le_pj`, V3.2-68) restent dans ce round. Les faits sont ceux que le fil montre déjà (`facts` d'un
+ * (`avant_le_pj`, V3.2-68) restent dans ce round, comme ceux qui jouent entre les deux tours d'un
+ * Voleur (`second_tour`, V4-126). Les faits sont ceux que le fil montre déjà (`facts` d'un
  * tour, `changes_text` des PNJ) : aucun secret de plus. Ce qu'une annulation
  * a défait n'y entre pas.
  *
@@ -44,7 +45,8 @@ export function derouleDuCombat(events: readonly JournalEvent[], combatId: strin
       }
       marque = true;
       // V3.2-68 : au premier round, ceux qui jouent avant le personnage ne ferment pas le round.
-      if (e.payload.avant_le_pj === true && e.payload.combat_fini !== true) {
+      // V4-126 : ceux d'entre les deux tours du Voleur non plus.
+      if ((e.payload.avant_le_pj === true || e.payload.second_tour === true) && e.payload.combat_fini !== true) {
         enAttente.push(...textes(e.payload.changes_text));
         continue;
       }
