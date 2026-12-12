@@ -381,7 +381,7 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
             here,
             resolveDeclaredModifiers(option.modifiers ?? [], scope.source.key, optionLabel, scope.source.layer),
             featureSpells(option.spells ?? [], spellcastingAbility(option.grants ?? [], `${key}.${option.id}`, level) ?? ability, classKey),
-            // V4-157 : l'option retenue figure toujours, même sans effet chiffré (Frappe primitive), pour `has_feature`.
+            // V4-167 : l'option retenue figure toujours, même sans effet chiffré (Frappe primitive), pour `has_feature`.
             true,
             option.id
           );

@@ -619,7 +619,7 @@
     ]
   },
   "druid-druidic": {
-    "_regle": "Druidique (Druide 1, V4-157) : Communication avec les animaux toujours préparé ; la langue secrète reste au récit.",
+    "_regle": "Druidique (Druide 1, V4-167) : Communication avec les animaux toujours préparé ; la langue secrète reste au récit.",
     "spells": [
       {
         "key": "speak-with-animals",

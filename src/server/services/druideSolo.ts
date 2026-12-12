@@ -20,7 +20,7 @@ const REGAIN_SAUVAGE = "druid-wild-resurgence";
 const ACTIVATION_FORME = "wild-shape";
 
 /**
- * V4-157 — le druide au tour solo, par la phrase : « je prends la forme du
+ * V4-167 — le druide au tour solo, par la phrase : « je prends la forme du
  * loup », « je reprends ma forme », « je dépense un emplacement pour regagner
  * une Forme sauvage », « je convertis une Forme sauvage en emplacement ».
  * Chaque geste est l'activation de la fiche (ou la fin de l'effet pour le

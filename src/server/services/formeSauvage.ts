@@ -10,7 +10,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
 
-/** V4-157 (ADR 0164) : la forme que porte un personnage, lue sur sa fiche de bête. */
+/** V4-167 (ADR 0164) : la forme que porte un personnage, lue sur sa fiche de bête. */
 export interface FormePortee {
   /** La clé de la fiche de bête (`wolf`). */
   key: string;

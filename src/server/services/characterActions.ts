@@ -214,7 +214,7 @@ export interface CharacterActionContext {
   openChoices: OpenChoice[];
   /** V3.1-119 : les mêmes choix résolus avec d'AUTRES réponses, pour valider une réponse avant de l'écrire. */
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
-  /** V4-157 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
+  /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
 }
 
@@ -399,7 +399,7 @@ export async function resolveCharacterActionContext(
     if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
     return e ? [e] : [];
   });
-  // V4-157 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
+  // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const sheet = characterSheet(
     build,
@@ -554,7 +554,7 @@ async function lancerLesDegatsAPart(
 
 
 /**
- * V4-157 (ADR 0164) — l'arme d'un jet : un objet équipé du sac, ou, sous Forme
+ * V4-167 (ADR 0164) — l'arme d'un jet : un objet équipé du sac, ou, sous Forme
  * sauvage, une attaque de la bête (`forme:<action>`). Sous forme, les armes du
  * sac ne se tiennent plus : seules celles de la bête répondent.
  */
@@ -869,7 +869,7 @@ export async function castSpell(
   const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
-  // V4-157 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
+  // V4-167 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
   // Un sort lancé par l'effet d'une aptitude (`free`) n'est pas « lancé par le druide » sous forme : il passe.
   if (ctx.formeSauvage && !params.free) {
     const permis = sortPermisSousForme({
@@ -1238,7 +1238,7 @@ export interface RestOutcome {
 const SHORT_REST_MINUTES = 60;
 /** V3.2-218 : la ressource que déclare Restauration magique (`data/srd/playable-2024.json`). */
 const ARCANE_RECOVERY_RESOURCE = "arcane-recovery";
-/** V4-157 : la ressource de Ressourcement (playable-2024.json, `land-natural-recovery`). */
+/** V4-167 : la ressource de Ressourcement (playable-2024.json, `land-natural-recovery`). */
 const NATURAL_RECOVERY_RESOURCE = "natural-recovery-slots";
 const LONG_REST_MINUTES = 8 * 60;
 
@@ -1386,7 +1386,7 @@ export async function takeShortRest(
     ],
   };
   // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
-  // V4-157 — Ressourcement (Cercle de la Terre) : la même règle, au niveau de Druide, avec sa propre ressource.
+  // V4-167 — Ressourcement (Cercle de la Terre) : la même règle, au niveau de Druide, avec sa propre ressource.
   let slotsRecovered: Record<string, number> | undefined;
   for (const { ressource, classe } of [
     { ressource: ARCANE_RECOVERY_RESOURCE, classe: "wizard" },

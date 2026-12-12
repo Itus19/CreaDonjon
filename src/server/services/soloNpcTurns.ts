@@ -1937,7 +1937,7 @@ export async function jouerTourDesPnj(
     faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups: coupsSurPj, aTerre: (pv.get(pj.id) ?? 0) <= 0, locale: params.locale ?? "fr" })));
   }
 
-  // V4-157 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
+  // V4-167 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
   if (coupsSurPj.length > 0 && pj.entity_id) {
     faits.push(...(await formesSauvagesInterrompues(supabase, { campaignId: params.campaignId, entityIds: [pj.entity_id], callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
   }

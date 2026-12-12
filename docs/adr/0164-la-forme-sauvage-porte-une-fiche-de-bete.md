@@ -2,11 +2,11 @@
 
 - Statut : proposée
 - Date : 12 décembre 2026
-- Ticket : V4-157 (le druide complet)
+- Ticket : V4-167 (le druide complet)
 
 ## Contexte
 
-Avant V4-157, la Forme sauvage n'était qu'une étiquette sur la ligne de combat (`combat_participants.form`) : la fiche du druide ne changeait pas, il attaquait avec ses armes. Les règles 2024 demandent le contraire : la bête prête sa CA, ses vitesses, FOR, DEX, CON, ses sens et ses attaques ; le druide garde ses PV, ses caractéristiques mentales, ses aptitudes et le meilleur de ses bonus. Deux chemins existaient : une ligne de créature pilotée (comme un convoqué, V4-117), ou un effet durable posé sur le druide.
+Avant V4-167, la Forme sauvage n'était qu'une étiquette sur la ligne de combat (`combat_participants.form`) : la fiche du druide ne changeait pas, il attaquait avec ses armes. Les règles 2024 demandent le contraire : la bête prête sa CA, ses vitesses, FOR, DEX, CON, ses sens et ses attaques ; le druide garde ses PV, ses caractéristiques mentales, ses aptitudes et le meilleur de ses bonus. Deux chemins existaient : une ligne de créature pilotée (comme un convoqué, V4-117), ou un effet durable posé sur le druide.
 
 ## Décision
 

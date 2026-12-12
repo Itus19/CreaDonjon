@@ -416,7 +416,7 @@ export async function buildIntentBarData(
   const nameOf = (item: InventoryItem) => nameByItemId.get(item.id) ?? itemLabel(item);
 
   const actions: IntentAction[] = [];
-  // V4-157 (ADR 0164) : sous Forme sauvage, les attaques de la bête remplacent les armes du sac (« je mords le garde »).
+  // V4-167 (ADR 0164) : sous Forme sauvage, les attaques de la bête remplacent les armes du sac (« je mords le garde »).
   for (const arme of ctx.formeSauvage?.armes ?? []) {
     actions.push({ id: arme.id, kind: "weapon_attack", label: `${arme.label} (${ctx.formeSauvage!.name})`, terms: [arme.label, ...termesDAttaqueDeBete(arme.label)] });
   }
@@ -1136,7 +1136,7 @@ function buildPendingBasis(
   }
 
   if (choice.kind === "weapon_attack") {
-    // V4-157 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
+    // V4-167 : un objet du sac, ou une attaque de la bête sous Forme sauvage.
     const tenue = armeDuPersonnage(ctx, choice.actionId);
     if ("error" in tenue) return tenue;
     const weapon = tenue.weapon;

@@ -54,7 +54,7 @@ import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
 const PACT_SLOTS_KEY = "pact_slots";
-/** V4-157 : `spell_slot.<niveau>`, la clé réservée qui rend un emplacement ordinaire dépensé ; `null` pour une autre clé. */
+/** V4-167 : `spell_slot.<niveau>`, la clé réservée qui rend un emplacement ordinaire dépensé ; `null` pour une autre clé. */
 function niveauDEmplacementRendu(cle: string): number | null {
   const m = /^spell_slot\.([1-9])$/.exec(cle);
   return m ? Number(m[1]) : null;
@@ -292,7 +292,7 @@ export async function activateFeature(
 
   // V4-122 : la forme choisie (Appel de familier) : une forme listée, ou une créature que sa fiche admet
   // (« une autre bête de FP 0 ») ; la liste d'effets convoque alors celle-là. Sans choix : la forme par défaut.
-  // V4-157 (ADR 0164) : la forme de la Forme sauvage, une Bête permise à ce niveau de Druide (FP, vol), parmi les formes connues.
+  // V4-167 (ADR 0164) : la forme de la Forme sauvage, une Bête permise à ce niveau de Druide (FP, vol), parmi les formes connues.
   const transformeEnBete = params.creature !== undefined && choixDesEffets(effectNodes) === null && effectNodes.some((e) => e.action === "transform");
   if (params.creature !== undefined && transformeEnBete) {
     const fiche = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.creature);
@@ -429,7 +429,7 @@ export async function activateFeature(
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
-  // V4-157 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
+  // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
   for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.left"/g)) {
     const r = sheet.resources.find((x) => x.key === m[1]);
     actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
@@ -655,7 +655,7 @@ export async function activateFeature(
     pacteRendus = e.all ? deja : Math.min(deja, e.amount ?? 0);
     pactePatch = { pact_slots_used: deja - pacteRendus };
   }
-  // V4-157 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
+  // V4-167 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
   let emplacementsRendus: { niveau: number; rendus: number }[] = [];
   for (const e of plan.plan.effects) {
     const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? niveauDEmplacementRendu(e.key) : null;

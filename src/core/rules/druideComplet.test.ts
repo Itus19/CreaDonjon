@@ -13,7 +13,7 @@ import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import type { Rng } from "../dice/rng";
 
 /**
- * V4-157 — le druide complet : les règles saisies à la main se lisent comme le
+ * V4-167 — le druide complet : les règles saisies à la main se lisent comme le
  * moteur les lira après l'import (`ingest-srd.ts`), et font ce que dit le SRD 5.2.1.
  */
 

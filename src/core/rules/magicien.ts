@@ -97,7 +97,7 @@ export function contrecoupSurcharge(usagesAvant: number, niveauEmplacement: numb
 /** La clé d'un usage gratuit dans `runtime_state.resources` (Sorts de prédilection, Initié à la magie…). */
 export const FREE_CAST_PREFIX = "free-cast:";
 export function freeCastKey(spellKey: string, freeCast?: Pick<FreeCast, "pool">): string {
-  // V4-157 : un compteur partagé (Ressourcement) porte le nom de sa réserve, pas celui du sort.
+  // V4-167 : un compteur partagé (Ressourcement) porte le nom de sa réserve, pas celui du sort.
   return `${FREE_CAST_PREFIX}${freeCast?.pool ?? spellKey}`;
 }
 

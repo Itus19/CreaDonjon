@@ -3626,7 +3626,7 @@
     }
   },
   "druid-wild-shape": {
-    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; une Bête permise (FP 1/4, 1/2 au niveau 4, 1 au niveau 8 ; vol au niveau 8), parmi les formes connues. V4-157 (ADR 0164) : l'effet garde la forme (`payload.form`) et la fiche en pose le profil (CA, vitesses, FOR, DEX, CON, sens, meilleurs bonus de compétence ; `druide.ts`) ; autant de PV temporaires que le niveau de Druide ; la moitié du niveau de Druide en heures ; fin au choix (action Bonus), à 0 PV, à la mort, sous un état qui neutralise ; pas de sort sous forme sauf Sorts de bête.",
+    "_regle": "Forme sauvage : action Bonus, une utilisation (2, colonne de la classe ; une au repos court, toutes au repos long) ; une Bête permise (FP 1/4, 1/2 au niveau 4, 1 au niveau 8 ; vol au niveau 8), parmi les formes connues. V4-167 (ADR 0164) : l'effet garde la forme (`payload.form`) et la fiche en pose le profil (CA, vitesses, FOR, DEX, CON, sens, meilleurs bonus de compétence ; `druide.ts`) ; autant de PV temporaires que le niveau de Druide ; la moitié du niveau de Druide en heures ; fin au choix (action Bonus), à 0 PV, à la mort, sous un état qui neutralise ; pas de sort sous forme sauf Sorts de bête.",
     "resources": {
       "resources": [
         {
@@ -3851,7 +3851,7 @@
     }
   },
   "druid-wild-companion": {
-    "_regle": "Compagnon sauvage : action Magie, une utilisation de Forme sauvage ou un emplacement ; lance appel de familier (une Fée, forme au choix comme le sort) ; le familier disparaît au repos long (durée « jusqu'au repos long », V4-157).",
+    "_regle": "Compagnon sauvage : action Magie, une utilisation de Forme sauvage ou un emplacement ; lance appel de familier (une Fée, forme au choix comme le sort) ; le familier disparaît au repos long (durée « jusqu'au repos long », V4-167).",
     "activation": {
       "activations": [
         {
@@ -7561,7 +7561,7 @@
     }
   },
   "druid-wild-resurgence": {
-    "_regle": "Regain sauvage (Druide 5, V4-157) : une fois par tour, sans utilisation de Forme sauvage, un emplacement en rend une ; une utilisation de Forme sauvage rend un emplacement de niveau 1, une fois par repos long.",
+    "_regle": "Regain sauvage (Druide 5, V4-167) : une fois par tour, sans utilisation de Forme sauvage, un emplacement en rend une ; une utilisation de Forme sauvage rend un emplacement de niveau 1, une fois par repos long.",
     "resources": {
       "resources": [
         {
@@ -7678,7 +7678,7 @@
     }
   },
   "druid-elemental-fury": {
-    "_regle": "Attaques primitives (Fureur élémentaire, Druide 7, V4-157) : réaction au jet de dégâts d'une attaque d'arme ou de bête, une fois par tour, 1d8 du type choisi (2d8 à partir du niveau 15, Fureur élémentaire améliorée) ; ouverte par l'option « Attaques primitives » (choices-2024.json).",
+    "_regle": "Attaques primitives (Fureur élémentaire, Druide 7, V4-167) : réaction au jet de dégâts d'une attaque d'arme ou de bête, une fois par tour, 1d8 du type choisi (2d8 à partir du niveau 15, Fureur élémentaire améliorée) ; ouverte par l'option « Attaques primitives » (choices-2024.json).",
     "activation": {
       "activations": [
         {
@@ -7954,7 +7954,7 @@
     }
   },
   "druid-archdruid": {
-    "_regle": "Archidruide (Druide 20, V4-157) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité au récit.",
+    "_regle": "Archidruide (Druide 20, V4-167) : Forme sauvage immarcescible (à l'Initiative, sans utilisation restante, une revient) ; Mage de dame Nature (des utilisations de Forme sauvage en un emplacement, 2 niveaux chacune, une fois par repos long) ; Longévité au récit.",
     "resources": {
       "resources": [
         {
@@ -8206,7 +8206,7 @@
     }
   },
   "land-lands-aid": {
-    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-157) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
+    "_regle": "Aval de la terre (Cercle de la Terre 3, V4-167) : action Magie, une utilisation de Forme sauvage ; Sphère de 3 m en un point à 18 m : JS Con contre le DD des sorts, 2d6 nécrotiques (moitié sur une réussite ; 3d6 au niveau 10, 4d6 au 14) ; puis une créature de la zone regagne autant de d6 en PV (activation ouverte par le jeton, ce tour).",
     "activation": {
       "activations": [
         {
@@ -8577,7 +8577,7 @@
     }
   },
   "land-natural-recovery": {
-    "_regle": "Ressourcement (Cercle de la Terre 6, V4-157) : des emplacements dépensés rendus au repos court, la moitié du niveau de Druide (arrondie au supérieur) en niveaux cumulés, aucun de niveau 6 ou plus, une fois par repos long (`takeShortRest`, comme la Restauration magique) ; le lancer gratuit d'un sort du cercle est porté par les sorts (`free_cast.pool`).",
+    "_regle": "Ressourcement (Cercle de la Terre 6, V4-167) : des emplacements dépensés rendus au repos court, la moitié du niveau de Druide (arrondie au supérieur) en niveaux cumulés, aucun de niveau 6 ou plus, une fois par repos long (`takeShortRest`, comme la Restauration magique) ; le lancer gratuit d'un sort du cercle est porté par les sorts (`free_cast.pool`).",
     "resources": {
       "resources": [
         {

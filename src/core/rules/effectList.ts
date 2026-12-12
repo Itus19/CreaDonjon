@@ -150,7 +150,7 @@ export function runEffectList(p: {
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
       }
-      // V4-157 : la durée en formule (Forme sauvage : niveau de Druide / 2 heures), et la forme que la même
+      // V4-167 : la durée en formule (Forme sauvage : niveau de Druide / 2 heures), et la forme que la même
       // activation donne à ce porteur (l'effet la garde : la fiche en lit le profil tant qu'il dure).
       const d = def.duration;
       const durationAmount = "amount_formula" in d && d.amount_formula ? nombre(d.amount_formula, refs, p.rng) : undefined;

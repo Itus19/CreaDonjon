@@ -115,7 +115,7 @@ export function playedByEngineCode(key: string): boolean {
  * - **Incantation du paladin**, V4-146 : les emplacements d'un demi-lanceur
  *   (arrondis au supérieur), les sorts préparés de la colonne, le Charisme,
  *   comme toute classe lanceuse (`computeSpellSlots`, `budgetSorts`).
- * - **Incantation du druide** et **Incantation animale**, V4-157 : la Sagesse,
+ * - **Incantation du druide** et **Incantation animale**, V4-167 : la Sagesse,
  *   les sorts préparés comme toute classe lanceuse ; sous Forme sauvage, un sort
  *   ne part qu'avec Incantation animale et sans composante coûteuse
  *   (`sortPermisSousForme`, `druide.ts`), au solo et à la table.

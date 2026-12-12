@@ -187,7 +187,7 @@ export type SpellRefusal =
   | "hands_not_free"
   | "mouth_not_free"
   | "costly_component_missing"
-  /** V4-157 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
+  /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête, sans composante coûteuse). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */

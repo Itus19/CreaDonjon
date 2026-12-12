@@ -8,7 +8,7 @@ import type { WeaponData } from "./srdMapping";
 import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 
 /**
- * V4-157 (ADR 0164) — le druide, en fonctions PURES : les paliers de la
+ * V4-167 (ADR 0164) — le druide, en fonctions PURES : les paliers de la
  * Forme sauvage, la forme permise, le profil de la bête posé sur la fiche,
  * la durée, et ce qui reste permis sous forme.
  *
@@ -174,7 +174,7 @@ export function formeConnue(connues: readonly string[], cle: string, niveauDruid
 export const PREFIXE_ARME_DE_FORME = "forme:";
 
 /**
- * V4-157 — une attaque de la bête, vue comme une arme de la fiche du druide :
+ * V4-167 — une attaque de la bête, vue comme une arme de la fiche du druide :
  * ses dés (la première part de dégâts), son type, corps à corps ou distance.
  * L'attaque se calcule ensuite comme toute arme (FOR ou DEX de la bête, la
  * meilleure ; la maîtrise du druide ; ses bonus) ; les parts de dégâts
@@ -225,7 +225,7 @@ export function armesDeLaForme(actions: readonly { name: string; description?: s
 }
 
 /**
- * V4-157 — les mots par lesquels la phrase du solo désigne une attaque de
+ * V4-167 — les mots par lesquels la phrase du solo désigne une attaque de
  * bête : « je mords le garde » pour Morsure / Bite, « je griffe » pour
  * Griffes / Claw… Le nom lui-même est ajouté par l'appelant.
  */

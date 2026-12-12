@@ -684,7 +684,7 @@ async function moveTurn(
         console.error("Fin de Rage au tour impossible", sortant.id, err);
       }
     }
-    // V4-157 (ADR 0164) : une Forme sauvage tombe sous un état qui neutralise, à 0 PV, ou à la mort.
+    // V4-167 (ADR 0164) : une Forme sauvage tombe sous un état qui neutralise, à 0 PV, ou à la mort.
     const druides = participants.filter((p) => p.entity_id && !p.summoned_by);
     if (druides.length > 0) {
       try {

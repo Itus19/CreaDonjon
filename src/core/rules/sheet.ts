@@ -205,12 +205,12 @@ export interface ResolvedFeature {
   auras?: Aura[];
   /** V3.1-168 : les retouches que cette règle apporte à d'autres (Aura étendue). */
   patches?: Patch[];
-  /** V4-157 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
+  /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
   option?: string;
 }
 
 /**
- * V4-157 — les clés qu'une condition `has_feature` reconnaît : celle de chaque
+ * V4-167 — les clés qu'une condition `has_feature` reconnaît : celle de chaque
  * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
  * avec Attaques primitives » : `choice:druid-elemental-fury.fury=primal-strike`).
  */
@@ -708,7 +708,7 @@ export function resolveChoiceTarget(target: string, choices: CharacterBuild["cho
   const brut = choices?.[m[1]!];
   const v = Array.isArray(brut) ? brut.find((x): x is string => typeof x === "string") : brut;
   if (typeof v !== "string" || v === "") return null;
-  // V4-157 (Protégé de dame Nature) : `{choice:<clé>|arid=fire,polar=cold}` traduit la réponse ; une réponse absente de la table ne donne rien.
+  // V4-167 (Protégé de dame Nature) : `{choice:<clé>|arid=fire,polar=cold}` traduit la réponse ; une réponse absente de la table ne donne rien.
   if (m[2] !== undefined) {
     const table = new Map(m[2].split(",").map((paire) => paire.split("=").map((x) => x.trim()) as [string, string]));
     const traduit = table.get(v.toLowerCase());
@@ -784,7 +784,7 @@ export type RollQuery = (
       /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[];
       /** V4-130 : la caractéristique de l'attaque (`attack.weapon.str`, Témérité : l'avantage aux attaques basées sur la Force). */ ability?: Ability;
     }
-  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string; /** V4-157 : un sort mineur (`damage.spell.cantrip`, Incantation surpuissante). */ cantrip?: boolean }
+  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string; /** V4-167 : un sort mineur (`damage.spell.cantrip`, Incantation surpuissante). */ cantrip?: boolean }
 ) & {
   /** V4-106 (E7) : les faits du jet (allié au contact de la cible, états de la cible…) ; absents, aucun modificateur en situation ne joue. */
   faits?: FaitsDuJet;
@@ -1182,7 +1182,7 @@ export function characterSheet(
         featureKey: f.key,
         label: f.label,
         alwaysPrepared: s.alwaysPrepared,
-        // V4-157 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
+        // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
         ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? { freeCast: s.freeCast } : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }

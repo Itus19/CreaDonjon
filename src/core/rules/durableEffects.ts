@@ -38,7 +38,7 @@ export interface ActiveDurableEffect {
   remainingRounds: number | null;
   /** Fin de tour : de qui, et combien de fins de tour avant de partir. */
   untilTurnEnd: { actor: string; left: number } | null;
-  /** Jusqu'au prochain repos ; `"long"` (V4-157, Compagnon sauvage) : seulement un repos long. */
+  /** Jusqu'au prochain repos ; `"long"` (V4-167, Compagnon sauvage) : seulement un repos long. */
   untilRest: boolean | "long";
   /** Jeton : l'activation accordée et les usages restants. */
   tokenGrants: string | null;
@@ -67,7 +67,7 @@ export interface ActiveDurableEffect {
    */
   item?: string;
   /**
-   * V4-157 (ADR 0164) : la fiche de bête que l'effet donne à son porteur (Forme sauvage). Le serveur la lit
+   * V4-167 (ADR 0164) : la fiche de bête que l'effet donne à son porteur (Forme sauvage). Le serveur la lit
    * et en pose le profil sur la fiche (`modificateursDeForme`) tant que l'effet dure.
    */
   form?: string;
@@ -106,9 +106,9 @@ export function instantiateDurableEffect(
     /** V4-108 : la zone et l'effet de chaque tour, déjà figés avec les nombres de la source (`figerZone`, `figerPeriodiques`). */
     zone?: ZoneFigee;
     periodic?: PeriodiqueFige[];
-    /** V4-157 : la durée déjà calculée avec les nombres de la source (`amount_formula`), dans l'unité de la durée. */
+    /** V4-167 : la durée déjà calculée avec les nombres de la source (`amount_formula`), dans l'unité de la durée. */
     durationAmount?: number;
-    /** V4-157 : la forme que l'activation donne au porteur (Forme sauvage). */
+    /** V4-167 : la forme que l'activation donne au porteur (Forme sauvage). */
     form?: string;
   },
 ): ActiveDurableEffect {
@@ -423,7 +423,7 @@ export const zStoredEffectPayload = z.object({
   periodic: z.array(zPeriodiqueFige).optional(),
   /** V4-146 : absent des lignes antérieures. */
   item: z.string().regex(/^item:/).optional(),
-  /** V4-157 : absent des lignes antérieures. */
+  /** V4-167 : absent des lignes antérieures. */
   form: z.string().min(1).optional(),
 });
 

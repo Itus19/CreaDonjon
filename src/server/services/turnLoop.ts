@@ -526,7 +526,7 @@ async function applyResolvedTurn(
       ? null
       : await sourceDeMagieSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const sourceEnCombat = source?.geste ? { geste: source.geste, fait: source.fait, aide: null } : null;
-  // V4-157 : la Forme sauvage par la phrase (prendre une forme, la quitter, Regain sauvage) ; hors combat, le fait seul.
+  // V4-167 : la Forme sauvage par la phrase (prendre une forme, la quitter, Regain sauvage) ; hors combat, le fait seul.
   const druide =
     ordre || lutte || rage || source || params.choiceKind !== "free"
       ? null

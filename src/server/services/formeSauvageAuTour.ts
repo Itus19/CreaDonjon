@@ -9,7 +9,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 type TypedClient = SupabaseClient<Database>;
 
 /**
- * V4-157 (ADR 0164) — la Forme sauvage tombe quand le druide est Neutralisé
+ * V4-167 (ADR 0164) — la Forme sauvage tombe quand le druide est Neutralisé
  * (ou sous un état qui l'implique), à 0 PV, ou mort. Vérifié à chaque bascule
  * de tour (table) et après le tour des PNJ (solo), pour les personnages nommés :
  * un coup qui fait tomber un druide ne passe pas par un seul chemin.

@@ -24,7 +24,7 @@ const loup = {
   ],
 };
 
-describe("Forme sauvage : paliers et formes permises (V4-157)", () => {
+describe("Forme sauvage : paliers et formes permises (V4-167)", () => {
   it("suit la table 2024 : 4 formes FP 1/4, 6 formes FP 1/2, 8 formes FP 1 et le vol", () => {
     expect(paliersDeFormeSauvage(2)).toEqual({ connues: 4, frMax: 0.25, vol: false });
     expect(paliersDeFormeSauvage(5)).toEqual({ connues: 6, frMax: 0.5, vol: false });

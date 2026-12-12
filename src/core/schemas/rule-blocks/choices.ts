@@ -28,11 +28,11 @@ export const zFreeCast = z.object({
   /** V4-110 (Maître des ombres) : gratuit seulement dans cette lumière, à la place du lanceur. */
   in_lighting: z.array(z.enum(["bright", "dim", "dark"])).min(1).optional(),
   /**
-   * V4-157 (Ressourcement, Cercle de la Terre) : un compteur partagé par tous les sorts qui portent ce nom
+   * V4-167 (Ressourcement, Cercle de la Terre) : un compteur partagé par tous les sorts qui portent ce nom
    * (« l'un de ces sorts, une fois par repos long ») ; absent, chaque sort a le sien.
    */
   pool: z.string().regex(/^[a-z0-9-]+$/).optional(),
-  /** V4-157 : le niveau (de classe, comme `at_level`) à partir duquel le lancer gratuit existe ; absent : avec le sort. */
+  /** V4-167 : le niveau (de classe, comme `at_level`) à partir duquel le lancer gratuit existe ; absent : avec le sort. */
   from_level: z.number().int().min(1).max(20).optional(),
 });
 export type FreeCast = z.infer<typeof zFreeCast>;

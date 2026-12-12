@@ -594,7 +594,7 @@ export type TargetedRollErrorReason =
   | "no_free_cast"
   /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
-  /** V4-157 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
+  /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
   | "not_a_weapon"
@@ -992,7 +992,7 @@ export async function resolveTargetedRoll(
   // V3.1-169 (ADR 0077) : l'arme du jet, pour `when.wielding` et les étiquettes `weapon:` / `property:` des événements.
   const armeDuJet = (() => {
     if (action.kind !== "weapon" || !ctx) return null;
-    // V4-157 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
+    // V4-167 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
     const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
     if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
