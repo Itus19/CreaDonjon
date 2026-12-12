@@ -13,6 +13,8 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { faitsDeSauvegarde, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Avantage } from "@/src/core/rules/etats";
+import type { CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
+import { resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -26,7 +28,7 @@ export interface MonsterBlocks {
   statBlock: StatBlockBlockData | null;
   actions: { name: string; description?: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[] }[];
   /** V4-119 : ses traits (le trait « Maîtrise des armes » donne les bottes), lus dans la même entrée. */
-  traits: { name: string }[];
+  traits: { id?: string; name: string; description?: string; usage?: CreatureUsage }[];
 }
 
 export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId: string; ruleKey: string; locale: Locale }): Promise<MonsterBlocks | null> {
@@ -60,7 +62,7 @@ const SANS_SITUATION: SituationDeSauvegarde = { avantage: "normal", bonus: 0, ra
 export async function targetSaveBonus(
   supabase: TypedClient,
   params: { target: CombatParticipantRow; isPc: boolean; ability: string; campaignId: string; worldId: string; locale: Locale; source?: SourceDeSauvegarde }
-): Promise<{ bonus: number; hint: string | null; dice: BonusDie[]; situation: SituationDeSauvegarde }> {
+): Promise<{ bonus: number; hint: string | null; dice: BonusDie[]; situation: SituationDeSauvegarde; /** V4-115 (F3) : ses Résistances légendaires restantes (un monstre qui a le trait). */ legendaire?: number }> {
   const ability = params.ability.toLowerCase();
   const etats = Array.isArray(params.target.conditions) ? params.target.conditions.filter((c): c is string => typeof c === "string") : [];
   const faits = params.source ? faitsDeSauvegarde(params.source, etats) : null;
@@ -76,7 +78,8 @@ export async function targetSaveBonus(
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     if (monster?.statBlock) {
       const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
-      return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation };
+      const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })));
+      return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
     }
   }
   return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [], situation: SANS_SITUATION };

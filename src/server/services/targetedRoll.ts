@@ -94,6 +94,8 @@ import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import type { TenueDEtat } from "@/src/core/rules/saveRequest";
 import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { revientDeZero } from "@/src/server/services/creaturesLegendaires";
+import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
 import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/rules/bottesDesPnj";
 import { maitriseDuFp } from "@/src/core/rules/lutte";
@@ -317,6 +319,8 @@ export async function applyResolvedEffects(
       resources: {},
       budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 },
       ...(isPc && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
+      // V4-115 (F5) : une créature garde le type des dégâts subis jusqu'au début de son tour (Régénération du troll).
+      ...(!isPc ? { memoireDesDegats: true } : {}),
     };
     names[key] = p.label;
   }
@@ -351,6 +355,23 @@ export async function applyResolvedEffects(
   const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
   for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
   const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
+  // V4-115 (D11 + F5) : une créature qui régénère encore à 0 PV (le troll) en porte la marque : elle garde son tour,
+  // où elle régénère, ou meurt. Une fiche lue par créature tombée, jamais à chaque coup.
+  for (const who of Object.keys(applied.state.actors)) {
+    const avant = actors[who];
+    const apres = applied.state.actors[who];
+    if (!who.startsWith("participant:") || !avant?.memoireDesDegats || !apres || avant.hp.current <= 0 || apres.hp.current > 0) continue;
+    const row = participants.find((x) => `participant:${x.id}` === who);
+    if (!row || apres.conditions.includes(MARQUE_REGENERE_A_ZERO)) continue;
+    try {
+      const campagne = await getCampaign(supabase, params.campaignId);
+      if (campagne && (await revientDeZero(supabase, row, { worldId: campagne.worldId, locale: "fr" }))) {
+        (applied.state.actors as Record<string, TurnActor>)[who] = { ...apres, conditions: [...apres.conditions, MARQUE_REGENERE_A_ZERO] };
+      }
+    } catch (err) {
+      console.error("Régénération à 0 PV non lue", who, err);
+    }
+  }
   const hintsRompues: string[] = [];
 
   const persisted: string[] = [];
@@ -1744,6 +1765,7 @@ export async function resolveTargetedRoll(
       const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       const joue = await jouerSortDeZoneALaTable(supabase, {
         castBase,
+        peutEcrireLesMonstres: !joueur,
         campaignId: params.campaignId,
         worldId: campaign.worldId,
         locale: params.locale,

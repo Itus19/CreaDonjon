@@ -13,6 +13,7 @@ import { getCombatById, listCombatParticipants } from "@/src/server/repos/combat
 import { getCampaign } from "@/src/server/services/campaigns";
 import { zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -140,6 +141,16 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   }
   const entrant = orderParticipants(participants)[combat.turn_index];
   const pj = entrant?.entity_id ? personnages.find((c) => c.is_pc && c.entity_id === entrant.entity_id) : undefined;
+  // V4-115 (F3, D11 + F5) : au début du tour d'une créature, sa Régénération, ses marques de dégâts, son budget
+  // d'actions légendaires ; après les zones, qui lisent encore les dégâts subis. Une panne n'emporte pas la bascule.
+  if (entrant && !pj && avant && avant.status === "running") {
+    try {
+      const campagne = await getCampaign(supabase, combat.campaign_id);
+      if (campagne) await debutDeTourDeCreature(supabase, { row: entrant, isPc: false, worldId: campagne.worldId, actorUserId: params.actorUserId, locale: "fr" });
+    } catch (err) {
+      console.error("Début du tour d'une créature impossible (régénération, actions légendaires)", entrant.id, err);
+    }
+  }
   if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });
   return combat;
 }

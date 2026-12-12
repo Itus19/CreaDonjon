@@ -5,13 +5,14 @@ import { effectFromRow, effectsDueForRepeatSave, rollRepeatSave } from "@/src/co
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { serverRng } from "@/src/server/services/rng";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
+import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -45,20 +46,33 @@ export async function rollRepeatSavesAtTurnEnd(
   const dus = effectsDueForRepeatSave(effets, bearer);
   if (dus.length === 0) return [];
 
-  const jets: { label: string; roll: number; total: number; dc: number; passed: boolean }[] = [];
+  const jets: { label: string; roll: number; total: number; dc: number; passed: boolean; legendaire?: true }[] = [];
   const reussis: string[] = [];
+  let resistancesEmployees = 0;
   for (const e of dus) {
     const ability = e.repeatSave!.ability;
     const save = await targetSaveBonus(supabase, { target: params.ending, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: "fr" });
     const r = rollRepeatSave(e, save, serverRng);
-    jets.push({ label: e.label, ...r });
-    if (r.passed) reussis.push(e.instanceId);
+    // V4-115 (F3) : ratée, le monstre emploie une Résistance légendaire qui lui reste (d'office, annulable).
+    const legendaire = !r.passed && (save.legendaire ?? 0) > resistancesEmployees;
+    if (legendaire) resistancesEmployees += 1;
+    jets.push({ label: e.label, ...r, ...(legendaire ? { passed: true, legendaire: true as const } : {}) });
+    if (r.passed || legendaire) reussis.push(e.instanceId);
+  }
+  if (resistancesEmployees > 0) {
+    await decompterResistancesLegendaires(supabase, {
+      resolus: jets.filter((j) => j.legendaire).map((j) => ({ action: "saving_throw" as const, who: `participant:${params.ending.id}`, ability: "con", dc: j.dc, roll: j.roll, total: j.total, passed: true, legendary_resistance: true as const })),
+      // Le dépôt seul : la bascule de tour (`combats.ts`) mène ce service, qui ne peut l'importer.
+      ecrire: (id, resourcesUsed) => updateCombatParticipant(supabase, id, { resourcesUsed }),
+      peutEcrire: true,
+      note: "JS répété",
+    });
   }
 
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   if (sessionId) {
     const note = jets
-      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.passed ? "réussi, l'effet prend fin" : "raté"}`)
+      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.legendaire ? "raté, puis réussi par sa Résistance légendaire, l'effet prend fin" : j.passed ? "réussi, l'effet prend fin" : "raté"}`)
       .join(" ; ");
     await insertSessionEvent(supabase, {
       sessionId,

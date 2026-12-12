@@ -9,7 +9,7 @@ import { faitDAide } from "@/src/core/rules/familier";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
@@ -83,6 +83,8 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { MARQUE_REGENERE_A_ZERO, attaquesCitees, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
+import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -182,9 +184,15 @@ export async function jouerTourDesPnj(
   const capacites = new Map<string, NpcSaveAction[]>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
+  /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
+  const legendairesDe = new Map<string, (ActionLegendaire & ActionDeFiche)[]>();
+  const regenerations = new Map<string, Regeneration>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
+    if (parsed.data.legendary_actions.length > 0) legendairesDe.set(b.entity_id, parsed.data.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })));
+    const regen = regenerationDesTraits(parsed.data.traits);
+    if (regen) regenerations.set(b.entity_id, regen);
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
     statblocks.set(b.entity_id, parsed.data);
     actionsDesFiches.set(b.entity_id, parsed.data.actions);
@@ -764,7 +772,11 @@ export async function jouerTourDesPnj(
     if (lumiere && (await enPleinSoleil())) out.push("in_sunlight");
     return out;
   };
-  const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number): Promise<boolean> => {
+  /**
+   * `sansFenetre` (V4-115) : une action légendaire, jouée entre deux tours, n'ouvre pas de fenêtre de réaction
+   * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
+   */
+  const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
     let avant = avantDepart;
     for (const [i, attaque] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
@@ -834,7 +846,7 @@ export async function jouerTourDesPnj(
         ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),
       ].join("");
       // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
-      if (cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
+      if (!sansFenetre && cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
         const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
         const fenetre = await fenetreSurAttaqueDePnj(supabase, {
           campaignId: params.campaignId,
@@ -884,7 +896,7 @@ export async function jouerTourDesPnj(
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
       // V4-109 (esquisse A) : touché au contact, le personnage peut rendre le coup (Représailles) ; le tour attend.
-      if (jet.touche && jet.degats > 0 && cible.id === pj.id && attaque.melee && (pv.get(pj.id) ?? 0) > 0) {
+      if (!sansFenetre && jet.touche && jet.degats > 0 && cible.id === pj.id && attaque.melee && (pv.get(pj.id) ?? 0) > 0) {
         const offre = await reactionOfferteAuPj(pnj, "damaged");
         if (offre) {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1056,7 +1068,100 @@ export async function jouerTourDesPnj(
     if (lanceur && sortOublie.concentration) concentrationsApres.set(lanceur.id, { label: sortOublie.concentration });
   }
 
+  /**
+   * V4-115 (F3) — à la fin du tour d'une autre créature, chaque créature légendaire debout et libre d'agir joue
+   * une action légendaire si son budget le permet (`choisirActionLegendaire` : une attaque contre un ennemi, sinon
+   * une capacité à sauvegarde). Le budget dépensé, et le verrou d'une action « pas avant son prochain tour »,
+   * s'écrivent avec ses autres usages. Rien n'ouvre de fenêtre de réaction ici (`frapper(…, sansFenetre)`).
+   */
+  const actionsLegendairesApres = async (finissantId: string): Promise<void> => {
+    for (const l of lignes) {
+      if (l.id === finissantId || !l.entity_id || !auCombat(l)) continue;
+      const liste = legendairesDe.get(l.entity_id);
+      const fiche = statblocks.get(l.entity_id);
+      if (!liste || !fiche || empecheDAgir(etatsActuels(l))) continue;
+      const cible = [pj, ...lignes].find((x) => x.is_ally !== l.is_ally && auCombat(x));
+      if (!cible) continue;
+      const attaquesDeLaFiche = fiches.get(l.entity_id) ?? [];
+      const sequenceDe = (a: ActionDeFiche): NpcAttack[] => {
+        const directe = npcAttackFromAction(a);
+        if (directe) return [directe];
+        return (attaquesCitees(a.text, fiche.actions.map((x) => x.name)) ?? []).flatMap((nom) => attaquesDeLaFiche.filter((x) => x.name === nom).slice(0, 1));
+      };
+      const contact = () => contactEntre(l, cible) ?? true;
+      const bougeDe = (a: ActionDeFiche) => a.play?.moves ?? deplacementDuTexte(a.text);
+      const jouable = (a: ActionLegendaire & ActionDeFiche): "attaque" | "sauvegarde" | null => {
+        const seq = sequenceDe(a);
+        if (seq.length > 0) return !seq.every((x) => x.melee && !x.ranged) || contact() || bougeDe(a) ? "attaque" : null;
+        const cap = npcSaveActionFromAction(a);
+        if (!cap) return null;
+        const zone = l.id === pj.id ? "engaged" : surLePlanPnj(l) && at[pj.id] ? zoneFromDistance(distance(at[l.id]!, at[pj.id]!)) : (zones.get(l.entity_id!) ?? "engaged");
+        return zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18 ? null : "sauvegarde";
+      };
+      const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
+      const choix = choisirActionLegendaire(liste, utilises, budgetLegendaire({ nbActions: liste.length }), jouable);
+      if (!choix) continue;
+      const a = choix.action;
+      usagesApres.set(l.id, depenserActionLegendaire(utilises, a));
+      const nom = abilityName(a.name);
+      if (choix.genre === "attaque") {
+        const seq = sequenceDe(a);
+        const bouge = bougeDe(a);
+        if (seq.every((x) => x.melee && !x.ranged) && !contact() && bouge) {
+          if (surLePlanPnj(l)) {
+            const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
+            const m = moveToward(plan!, at, l.id, cible.id, portee);
+            if (m) deplacer(l, m.point);
+          } else {
+            present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "engaged" } : p));
+            zones.set(l.entity_id, "engaged");
+          }
+          if (!contact()) {
+            faits.push(`${l.label} s'approche de ${cible.label} (action légendaire : ${nom}).`);
+            continue;
+          }
+        }
+        const bonus = surLePlanPnj(l) && at[cible.id] ? abriContre(l, cible) : 0;
+        if (bonus === null) {
+          faits.push(`${l.label} n'a aucune ligne d'attaque sur ${cible.label} (action légendaire : ${nom}).`);
+          continue;
+        }
+        await frapper(l, cible, seq, ` (action légendaire : ${nom})`, bonus, true);
+        continue;
+      }
+      const cap = npcSaveActionFromAction(a)!;
+      const autres = lignes
+        .filter((p) => p.id !== l.id && (pv.get(p.id) ?? 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          pos: plan ? (at[p.id] ?? null) : null,
+          ennemi: p.is_ally !== l.is_ally,
+          zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+        }));
+      const prises = areaTargetsInScene({ zone: cap.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }).flatMap((id) => lignes.filter((x) => x.id === id));
+      const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
+      const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
+      const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
+      faits.push(`${l.label} utilise ${nom} (action légendaire${cap.failDamage ? ` ; dégâts : ${r.degatsLances} ${type}` : ""}).`);
+      for (const issue of r.issues) {
+        const p = prises.find((x) => x.id === issue.id)!;
+        faits.push(
+          `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${ABILITY_LABELS[cap.ability]} (${issue.total} contre DD ${cap.dc})` +
+            `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
+        );
+        await toucher(p, issue.degats, issue.etats);
+      }
+    }
+  };
+  /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
+  let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
+
   for (const pnj of suite) {
+    // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
+    if (!(aSauter && enAttente)) {
+      if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant);
+      finissant = pnj.id;
+    } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
     if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
@@ -1143,6 +1248,26 @@ export async function jouerTourDesPnj(
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
       continue;
+    }
+    // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
+    // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
+    {
+      const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
+      const etatsDebut = etatsDe(pnj);
+      const aZero = (pv.get(pnj.id) ?? 0) <= 0;
+      if (regen && (!aZero || etatsDebut.includes(MARQUE_REGENERE_A_ZERO)) && etat(pnj) === "combat") {
+        const subis = typesSubis(etatsDebut);
+        const d = regenererAuDebutDuTour(regen, { qui: pnj.label, pv: pv.get(pnj.id) ?? 0, pvMax: pnj.hp_max ?? 0, subis });
+        if (d.soin > 0) {
+          pv.set(pnj.id, (pv.get(pnj.id) ?? 0) + d.soin);
+          effets.push({ action: "heal", who: `participant:${pnj.id}`, amount: d.soin });
+        }
+        if (d.soin > 0 || d.meurt || periodiqueEmpeche(regen.brique, subis)) faits.push(d.fait);
+      }
+      for (const m of [...marquesDeDegats(etatsDebut), ...(etatsDebut.includes(MARQUE_REGENERE_A_ZERO) ? [MARQUE_REGENERE_A_ZERO] : [])]) retirerMarque(pnj, m);
+      // V4-115 (F3) : son budget d'actions légendaires revient entier, ses verrous tombent.
+      const utilisesL = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      if (pnj.entity_id && legendairesDe.has(pnj.entity_id) && budgetEntame(utilisesL)) usagesApres.set(pnj.id, rendreLeBudgetLegendaire(utilisesL));
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER) retirerMarque(pnj, key);
@@ -1865,6 +1990,8 @@ export async function jouerTourDesPnj(
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.
     await seCacherApres(pnj);
   }
+  // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
+  if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant);
 
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;

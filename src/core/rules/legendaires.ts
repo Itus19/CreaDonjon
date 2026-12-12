@@ -149,6 +149,18 @@ export function resistanceLegendaireDesTraits(traits: readonly TraitLu[], dansLA
   return null;
 }
 
+/** Les usages d'une ligne de combat (`resources_used`, JSON) : on rétrécit, on ne suppose pas. */
+export function usagesDeLaLigne(brut: unknown): Record<string, number> {
+  if (typeof brut !== "object" || brut === null || Array.isArray(brut)) return {};
+  return Object.fromEntries(Object.entries(brut).filter((e): e is [string, number] => typeof e[1] === "number"));
+}
+
+/** Les Résistances légendaires qui restent à une ligne, d'après les traits de sa fiche ; `undefined` sans le trait. */
+export function resistancesDeLaLigne(resourcesUsed: unknown, traits: readonly TraitLu[]): number | undefined {
+  const r = resistanceLegendaireDesTraits(traits);
+  return r ? resistancesRestantes(usagesDeLaLigne(resourcesUsed), r.parJour) : undefined;
+}
+
 /** Les Résistances légendaires qui restent aujourd'hui. */
 export function resistancesRestantes(used: Usages, parJour: number): number {
   return Math.max(0, parJour - (used[CLE_RESISTANCE_LEGENDAIRE] ?? 0));
@@ -168,6 +180,12 @@ function nomSansUsage(nom: string): string {
 // ---------------------------------------------------------------------------
 
 const MARQUE_DEGATS = "subi:";
+
+/**
+ * La marque d'une créature tombée à 0 PV qui régénère encore (« The troll dies only if it starts its turn with
+ * 0 Hit Points and doesn't regenerate ») : elle garde sa place dans l'ordre jusqu'au début de son tour.
+ */
+export const MARQUE_REGENERE_A_ZERO = "regeneration_a_zero";
 
 /** La marque d'un type de dégâts subi (`subi:fire`), posée dans les états de la créature. */
 export function marqueDeDegats(type: string): string {
@@ -191,6 +209,7 @@ const TYPES_FR: Record<string, string> = {
 
 /** Le nom d'une marque à l'écran (« Feu subi ») ; `null` pour un autre état. */
 export function libelleDeMarqueDeDegats(condition: string): string | null {
+  if (condition === MARQUE_REGENERE_A_ZERO) return "Régénère à 0 PV";
   if (!condition.startsWith(MARQUE_DEGATS)) return null;
   const t = condition.slice(MARQUE_DEGATS.length);
   const fr = TYPES_FR[t] ?? t;

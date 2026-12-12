@@ -29,6 +29,7 @@ import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
+import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -248,6 +249,12 @@ export async function zonesALaBascule(
       const effets: ResolvedEffect[] = [];
       const dites: string[] = [];
       for (const per of periodiques) {
+        // V4-115 (F5) : un effet de chaque tour qui ne joue pas après certains dégâts subis depuis son dernier tour.
+        const empeche = m.moment === "turn_start" ? periodiqueEmpeche(per.effet, typesSubis(Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [])) : null;
+        if (empeche) {
+          dites.push(`${ligne.label} (${per.label}) : sans effet ce tour, il a subi des dégâts (${empeche})`);
+          continue;
+        }
         const n = lancerPeriodique(per.effet, serverRng);
         if (per.effet.kind === "heal") effets.push({ action: "heal", who, amount: n });
         else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });

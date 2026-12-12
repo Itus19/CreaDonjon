@@ -43,6 +43,7 @@ import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/camp
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
+import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -602,7 +603,9 @@ async function moveTurn(
   const pcEntityIds = new Set(campaignCharacters.filter((c) => c.is_pc).map((c) => c.entity_id));
   // V4-107 : un objet de sort (l'Arme spirituelle) n'a pas de tour ; sa frappe est une action Bonus du lanceur.
   const out = orderParticipants(participants).map((p) =>
-    estObjetDeSort(p) || isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max })
+    estObjetDeSort(p) ||
+    // V4-115 : le troll tombé à 0 PV garde son tour, où il régénère, ou meurt (sa marque, posée à sa chute).
+    (isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max }) && !(Array.isArray(p.conditions) && p.conditions.includes(MARQUE_REGENERE_A_ZERO)))
   );
   const next = params.direction === "next" ? advanceTurnSkipping(current, out) : retreatTurnSkipping(current, out);
   const updated = await updateCombat(supabase, params.combatId, { round: next.round, turnIndex: next.turnIndex });
