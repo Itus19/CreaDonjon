@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  creaturesDansLeurAntre,
+  type ProfilLegendaire,
   CLE_BUDGET_LEGENDAIRE,
   CLE_RESISTANCE_LEGENDAIRE,
   actionLegendairePossible,
@@ -20,6 +22,8 @@ import {
   resistanceLegendaireDesTraits,
   resistancesRestantes,
   profilLegendaire,
+  dansSonAntre,
+  valeursLegendaires,
   sortDeLegendaire,
   typesSubis,
   type ActionLegendaire,
@@ -121,9 +125,20 @@ describe("F3 — le budget d'actions légendaires", () => {
 describe("F3 — la Résistance légendaire", () => {
   it("le profil d'une fiche : budget et Résistances par jour ; rien pour une créature ordinaire", () => {
     const traits = [{ name: "Legendary Resistance (3/Day, or 4/Day in Lair)", text: "If the dragon fails a saving throw, it can choose to succeed instead." }];
-    expect(profilLegendaire({ nbActions: 3, uses: { count: 3, lair_count: 4 }, traits })).toEqual({ budget: 3, resistance: 3 });
-    expect(profilLegendaire({ nbActions: 0, traits })).toEqual({ budget: 0, resistance: 3 });
+    expect(profilLegendaire({ nbActions: 3, uses: { count: 3, lair_count: 4 }, traits })).toEqual({ budget: 3, resistance: 3, antre: { budget: 4, resistance: 4 } });
+    // Un bloc du wiki sans usages écrits : la Résistance « 4/Day in Lair » dit l'antre, et l'action de plus.
+    expect(profilLegendaire({ nbActions: 3, traits })).toEqual({ budget: 3, resistance: 3, antre: { budget: 4, resistance: 4 } });
+    expect(profilLegendaire({ nbActions: 3, traits: [{ name: "Legendary Resistance (3/Day)", text: "…" }] })).toEqual({ budget: 3, resistance: 3 });
+    expect(profilLegendaire({ nbActions: 0, traits })).toEqual({ budget: 0, resistance: 3, antre: { budget: 0, resistance: 4 } });
     expect(profilLegendaire({ nbActions: 0, traits: [] })).toBeNull();
+  });
+
+  it("dans son antre (la marque de sa ligne), les valeurs de l'antre jouent", () => {
+    const p = profilLegendaire({ nbActions: 3, uses: { count: 3, lair_count: 4 }, traits })!;
+    expect(dansSonAntre(["dans_son_antre"])).toBe(true);
+    expect(dansSonAntre(null)).toBe(false);
+    expect(valeursLegendaires(p, true)).toEqual({ budget: 4, resistance: 4 });
+    expect(valeursLegendaires(p, false)).toEqual({ budget: 3, resistance: 3 });
   });
 
   const traits = [{ name: "Legendary Resistance (3/Day, or 4/Day in Lair)", text: "If the dragon fails a saving throw, it can choose to succeed instead." }];
@@ -255,5 +270,23 @@ describe("D11 + F5 — la Régénération", () => {
   it("le Vampire à 0 PV ne régénère pas", () => {
     const r = regenerationDesTraits([VAMPIRE_2014_REGEN])!;
     expect(regenererAuDebutDuTour(r, { qui: "Le vampire", pv: 0, pvMax: 144, subis: [] })).toMatchObject({ soin: 0, meurt: false });
+  });
+});
+
+describe("creaturesDansLeurAntre", () => {
+  const antre = { budget: 3, resistance: 3, antre: { budget: 4, resistance: 4 } };
+  it("garde la créature à antre liée au lieu du combat", () => {
+    const profils = new Map<string, ProfilLegendaire | null>([["dragon", antre], ["liche", { budget: 3, resistance: 3 }], ["garde", null]]);
+    const liens = [
+      { source: "dragon", target: "grotte" },
+      { source: "liche", target: "grotte" },
+      { source: "garde", target: "grotte" },
+    ];
+    expect(creaturesDansLeurAntre({ profils, liens, lieuId: "grotte" })).toEqual(["dragon"]);
+  });
+  it("hors de son lieu, ou sans lieu, personne", () => {
+    const profils = new Map([["dragon", antre]]);
+    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "ailleurs" }], lieuId: "grotte" })).toEqual([]);
+    expect(creaturesDansLeurAntre({ profils, liens: [{ source: "dragon", target: "grotte" }], lieuId: null })).toEqual([]);
   });
 });

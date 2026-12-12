@@ -18,6 +18,9 @@ import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listRelationsOfTypeFromSources } from "@/src/server/repos/relations";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { creaturesDansLeurAntre, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -144,13 +147,13 @@ export async function ouvrirCombatSolo(
   // En série : `addEntityParticipant` calcule l'ordre d'affichage d'après les lignes déjà écrites.
   let cibleAc: number | null = null;
   let initiativePj: CombatOuvert["initiativePj"];
-  const entres: { id: string; participantId: string; label: string }[] = [];
+  const entres: { id: string; participantId: string; label: string; conditions: unknown }[] = [];
   const auJet: string[] = [];
   for (const [id, allie] of [...camps.agresseurs.map((i) => [i, true] as const), ...camps.defenseurs.map((i) => [i, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: params.campaignId, locale: params.locale, isAlly: allie });
     if (!ligne) continue;
     if (id === params.targetEntityId) cibleAc = ligne.ac;
-    entres.push({ id, participantId: ligne.id, label: ligne.label });
+    entres.push({ id, participantId: ligne.id, label: ligne.label, conditions: ligne.conditions });
     const init = await initiativeForParticipant(supabase, ligne, params.campaignId, params.locale);
     const avantage = surpris.has(id) ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     // V3.2-127 : chacun entre au combat là où il se tenait dans le plan de la pièce.
@@ -164,6 +167,13 @@ export async function ouvrirCombatSolo(
     // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
     if (id === params.actorEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: params.locale })));
   }
+
+  // V4-115 (antre, esquisse A) : une créature que le wiki lie au lieu du combat y est dans son antre.
+  const antres = await poserLesAntres(supabase, {
+    worldId: params.worldId,
+    lieuId: scene.locationId ?? null,
+    entres: entres.filter((e) => e.id !== params.actorEntityId),
+  });
 
   // ADR 0122 : le but et le moral de chaque PNJ entré, fixés une fois pour tout le combat.
   const esprits: Record<string, EspritDeCombat> = {};
@@ -198,8 +208,49 @@ export async function ouvrirCombatSolo(
     `Le combat commence : ${liste(camps.agresseurs)} contre ${liste(camps.defenseurs)}.` +
     (surprisNoms.length > 0 ? ` Pris par surprise${cache ? `, ${nom.get(params.actorEntityId) ?? "l'agresseur"} frappant depuis sa cachette` : ""} : ${liste(surprisNoms)}.` : "") +
     (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "") +
-    (auJet.length > 0 ? ` ${auJet.join(" ")}` : "");
+    (auJet.length > 0 ? ` ${auJet.join(" ")}` : "") +
+    antres.map((a) => ` ${a.label} se bat dans son antre : ${a.budget} actions légendaires par round.`).join("");
   return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
+}
+
+/**
+ * V4-115 (antre en solo, esquisse A) — le moteur décide qui est dans son antre : une créature dont la fiche
+ * change dans son antre (« 4/Day in Lair », budget d'antre) et que le wiki lie au lieu du combat par
+ * « situé dans » ou « possède ». Sa ligne reçoit la marque `dans_son_antre` ; budget et Résistances la lisent.
+ *
+ * Coût : une lecture des fiches des PNJ entrés ; deux lectures de liens seulement si l'une a un antre ;
+ * une écriture par créature dans son antre. Une fois par combat.
+ */
+async function poserLesAntres(
+  supabase: TypedClient,
+  p: { worldId: string; lieuId: string | null; entres: { id: string; participantId: string; label: string; conditions: unknown }[] }
+): Promise<{ label: string; budget: number }[]> {
+  if (!p.lieuId || p.entres.length === 0) return [];
+  const ids = p.entres.map((e) => e.id);
+  const fiches = await listBlocksByTypeForEntities(supabase, ids, "statblock");
+  const profils = new Map<string, ProfilLegendaire | null>();
+  for (const b of fiches) {
+    const fiche = zStatblockBlockData.safeParse(b.data);
+    if (fiche.success) profils.set(b.entity_id, profilLegendaire({ nbActions: fiche.data.legendary_actions.length, traits: fiche.data.traits }));
+  }
+  const candidats = [...profils].filter(([, profil]) => profil?.antre).map(([id]) => id);
+  if (candidats.length === 0) return [];
+  const [situes, possedes] = await Promise.all([
+    listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "located_in", sourceIds: candidats }),
+    listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "owns", sourceIds: candidats }),
+  ]);
+  const liens = [...situes, ...possedes].map((r) => ({ source: r.source_entity_id, target: r.target_entity_id }));
+  const dedans = creaturesDansLeurAntre({ profils, liens, lieuId: p.lieuId });
+  const out: { label: string; budget: number }[] = [];
+  for (const id of dedans) {
+    const e = p.entres.find((x) => x.id === id);
+    const antre = profils.get(id)?.antre;
+    if (!e || !antre) continue;
+    const etats = Array.isArray(e.conditions) ? e.conditions.filter((c): c is string => typeof c === "string") : [];
+    await updateCombatParticipant(supabase, e.participantId, { conditions: [...etats.filter((c) => c !== MARQUE_ANTRE), MARQUE_ANTRE] });
+    out.push({ label: e.label, budget: antre.budget });
+  }
+  return out;
 }
 
 /**

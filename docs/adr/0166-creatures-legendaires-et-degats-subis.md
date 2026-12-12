@@ -20,6 +20,8 @@ Option 2, sans migration.
 - **Dégâts subis (F5)** : `applyEffects` pose `subi:<type>` sur une créature (une ligne qui n'est pas un PJ, `memoireDesDegats`) qui subit des dégâts typés ; la marque tombe au début de son tour. L'effet de chaque tour (D11) dit `unless_damaged_by`.
 - **Régénération** : lue dans le texte du trait en effet de chaque tour (`regenerationDesTraits`). « Il ne meurt que s'il commence son tour à 0 PV sans régénérer » : à sa chute, la marque `regeneration_a_zero` le garde dans l'ordre d'initiative jusqu'à son tour.
 
+- **Antre** : la marque `dans_son_antre` sur la ligne choisit les valeurs d'antre du profil (`profilLegendaire().antre`). À la table, le MJ la bascule ; en solo, le moteur la pose à l'ouverture du combat d'après les liens du wiki (`located_in`, `owns`) vers le lieu du combat.
+
 ## Conséquences
 
 - Une marque est un état comme un autre : signée par une joueuse, montrée sous un nom lisible (« Feu subi »), effacée sans écriture de plus.

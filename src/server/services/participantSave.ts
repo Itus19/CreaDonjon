@@ -15,7 +15,7 @@ import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { faitsDeSauvegarde, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Avantage } from "@/src/core/rules/etats";
 import type { CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
-import { resistancesDeLaLigne } from "@/src/core/rules/legendaires";
+import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -79,7 +79,7 @@ export async function targetSaveBonus(
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     if (monster?.statBlock) {
       const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
-      const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })));
+      const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })), dansSonAntre(params.target.conditions));
       return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
     }
   }

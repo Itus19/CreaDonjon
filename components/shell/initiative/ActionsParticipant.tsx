@@ -40,7 +40,7 @@ export type DetailsParticipant =
  * V4-115 (F3, esquisse A) : ce que la ligne d'une créature montre de légendaire (budget, Résistances,
  * actions), lu dans sa fiche dépliée et les usages de sa ligne ; `null` pour une créature ordinaire.
  */
-export function legendairesDesDetails(details: DetailsParticipant | "chargement" | "erreur" | undefined, resourcesUsed: unknown): LegendairesDeLaLigne | null {
+export function legendairesDesDetails(details: DetailsParticipant | "chargement" | "erreur" | undefined, resourcesUsed: unknown, conditions?: unknown): LegendairesDeLaLigne | null {
   if (details === undefined || details === "chargement" || details === "erreur") return null;
   if (details.kind === "monstre") {
     const c = details.caracteristiques;
@@ -51,12 +51,13 @@ export function legendairesDesDetails(details: DetailsParticipant | "chargement"
       uses: c.legendaryActions?.uses,
       traits: (c.traits?.traits ?? []).map((x) => ({ name: x.name, text: x.description, ...(x.id ? { id: x.id } : {}), ...(x.usage ? { usage: x.usage } : {}) })),
       resourcesUsed,
+      conditions,
     });
   }
   if (details.kind === "personnage") {
     const fiche = zStatblockBlockData.safeParse(details.blocs.find((b) => b.blockType === "statblock")?.data);
     if (!fiche.success) return null;
-    return legendairesDeLaLigne({ actions: fiche.data.actions, legendaires: fiche.data.legendary_actions, traits: fiche.data.traits, resourcesUsed });
+    return legendairesDeLaLigne({ actions: fiche.data.actions, legendaires: fiche.data.legendary_actions, traits: fiche.data.traits, resourcesUsed, conditions });
   }
   return null;
 }
@@ -153,7 +154,7 @@ export default function ActionsParticipant({ details, contexte }: { details: Det
   const t = useTranslations("initiative");
   if (details === undefined || details === "chargement") return <p className="text-xs text-ink-muted">{t("chargement")}</p>;
   if (details === "erreur") return <p className="text-xs text-danger">{t("erreurActions")}</p>;
-  const legendaires = legendairesDesDetails(details, contexte.acteur.resources_used);
+  const legendaires = legendairesDesDetails(details, contexte.acteur.resources_used, contexte.acteur.conditions);
   if (details.kind === "monstre") return <ActionsMonstre actions={details.actions} ecrites={details.ecrites} legendaires={legendaires} contexte={contexte} />;
   if (details.kind === "personnage") return <ActionsPersonnage blocs={details.blocs} legendaires={legendaires} contexte={contexte} />;
   return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;

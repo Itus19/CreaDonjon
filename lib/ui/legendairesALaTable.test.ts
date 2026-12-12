@@ -53,4 +53,11 @@ describe("V4-115 — la créature légendaire à l'écran d'initiative (esquisse
     expect(legendairesDuProfil({ budget: 3, resistance: 3 }, { "legendary-actions": 1, "legendary-resistance": 2 })).toMatchObject({ budget: 3, restant: 2, resistance: { max: 3, reste: 1 } });
     expect(legendairesDuProfil(undefined, {})).toBeNull();
   });
+
+  it("dans son antre (bouton « Antre »), le budget et les Résistances d'antre jouent", () => {
+    const profil = { budget: 3, resistance: 3, antre: { budget: 4, resistance: 4 } };
+    expect(legendairesDuProfil(profil, {})).toMatchObject({ budget: 3, aUnAntre: true, resistance: { max: 3 } });
+    expect(legendairesDuProfil(profil, { "legendary-actions": 3 }, ["dans_son_antre"])).toMatchObject({ budget: 4, restant: 1, resistance: { max: 4, reste: 4 } });
+    expect(legendairesDuProfil({ budget: 3, resistance: null }, {})).toMatchObject({ aUnAntre: false });
+  });
 });

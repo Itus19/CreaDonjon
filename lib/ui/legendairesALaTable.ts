@@ -3,12 +3,14 @@ import { idDeCreature } from "@/src/core/rules/creatureRecharge";
 import {
   actionLegendairePossible,
   attaquesCitees,
-  budgetLegendaire,
   budgetRestant,
+  dansSonAntre,
+  profilLegendaire,
+  valeursLegendaires,
+  type ProfilLegendaire,
   coutLegendaire,
   depenserActionLegendaire,
   estVerrouillee,
-  resistanceLegendaireDesTraits,
   resistancesRestantes,
   usagesDeLaLigne,
   type TraitLu,
@@ -56,6 +58,8 @@ export interface LegendairesDeLaLigne {
   actions: ActionLegendaireAffichee[];
   /** Ses Résistances légendaires (`null` : le trait manque). */
   resistance: { max: number; reste: number } | null;
+  /** Ses valeurs changent dans son antre : le bouton « Antre » de sa ligne a un sens. */
+  aUnAntre: boolean;
 }
 
 function degatsLus(a: NpcAttack): string | null {
@@ -95,11 +99,13 @@ export function legendairesDeLaLigne(p: {
   uses?: { count: number; lair_count?: number } | undefined;
   traits: readonly TraitLu[];
   resourcesUsed: unknown;
+  /** Les états de sa ligne : la marque « dans son antre » y est. */
+  conditions?: unknown;
 }): LegendairesDeLaLigne | null {
   const used = usagesDeLaLigne(p.resourcesUsed);
-  const r = resistanceLegendaireDesTraits(p.traits);
-  if (p.legendaires.length === 0 && !r) return null;
-  const budget = budgetLegendaire({ nbActions: p.legendaires.length, uses: p.uses });
+  const profil = profilLegendaire({ nbActions: p.legendaires.length, uses: p.uses, traits: p.traits });
+  if (!profil) return null;
+  const { budget, resistance } = valeursLegendaires(profil, dansSonAntre(p.conditions));
   const actions = p.legendaires.map((brute): ActionLegendaireAffichee => {
     const a = { ...brute, id: brute.id ?? idDeCreature(brute.name) };
     const possible = actionLegendairePossible(a, used, budget);
@@ -116,7 +122,8 @@ export function legendairesDeLaLigne(p: {
     budget,
     restant: budgetRestant(used, budget),
     actions,
-    resistance: r ? { max: r.parJour, reste: resistancesRestantes(used, r.parJour) } : null,
+    resistance: resistance === null ? null : { max: resistance, reste: resistancesRestantes(used, resistance) },
+    aUnAntre: profil.antre !== undefined,
   };
 }
 
@@ -126,14 +133,16 @@ export function usagesApresLegendaire(resourcesUsed: unknown, a: ActionDeFiche):
 }
 
 /** Les compteurs d'une ligne d'après son profil (budget, Résistances par jour) et ses usages, sans ses actions. */
-export function legendairesDuProfil(profil: { budget: number; resistance: number | null } | undefined, resourcesUsed: unknown): LegendairesDeLaLigne | null {
+export function legendairesDuProfil(profil: ProfilLegendaire | undefined, resourcesUsed: unknown, conditions?: unknown): LegendairesDeLaLigne | null {
   if (!profil) return null;
   const used = usagesDeLaLigne(resourcesUsed);
+  const { budget, resistance } = valeursLegendaires(profil, dansSonAntre(conditions));
   return {
-    budget: profil.budget,
-    restant: budgetRestant(used, profil.budget),
+    budget,
+    restant: budgetRestant(used, budget),
     actions: [],
-    resistance: profil.resistance === null ? null : { max: profil.resistance, reste: resistancesRestantes(used, profil.resistance) },
+    resistance: resistance === null ? null : { max: resistance, reste: resistancesRestantes(used, resistance) },
+    aUnAntre: profil.antre !== undefined,
   };
 }
 

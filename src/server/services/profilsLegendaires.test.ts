@@ -43,7 +43,7 @@ const { lireProfilsLegendaires } = await import("./profilsLegendaires");
 describe("V4-115 — les profils légendaires d'un combat", () => {
   it("un lot pour le catalogue, un pour le wiki ; rien pour une créature ordinaire ni pour un personnage", async () => {
     const profils = await lireProfilsLegendaires({} as SupabaseClient<Database>, { campaignId: "camp", combatId: "c" });
-    expect(profils).toEqual({ "l-dragon": { budget: 3, resistance: 3 }, "l-liche": { budget: 3, resistance: 4 } });
+    expect(profils).toEqual({ "l-dragon": { budget: 3, resistance: 3, antre: { budget: 4, resistance: 4 } }, "l-liche": { budget: 3, resistance: 4 } });
     expect(lots).toEqual([["adult-red-dragon", "goblin"]]);
   });
 });

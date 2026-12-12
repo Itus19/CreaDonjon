@@ -48,11 +48,63 @@ export function budgetLegendaire(p: { nbActions: number; uses?: { count: number;
  * Ce qu'une fiche dit une fois pour toutes de légendaire : son budget par round et ses Résistances par jour
  * (`null` : le trait manque). Le reste se lit dans la ligne (`resources_used`). `null` : rien de légendaire.
  */
-export function profilLegendaire(p: { nbActions: number; uses?: { count: number; lair_count?: number } | undefined; traits: readonly TraitLu[]; dansLAntre?: boolean }): { budget: number; resistance: number | null } | null {
-  const r = resistanceLegendaireDesTraits(p.traits, p.dansLAntre);
-  const budget = budgetLegendaire({ nbActions: p.nbActions, uses: p.uses, ...(p.dansLAntre ? { dansLAntre: true } : {}) });
+export function profilLegendaire(p: { nbActions: number; uses?: { count: number; lair_count?: number } | undefined; traits: readonly TraitLu[] }): ProfilLegendaire | null {
+  const uses = usesLegendaires(p.uses, p.traits, p.nbActions);
+  const r = resistanceLegendaireDesTraits(p.traits);
+  const budget = budgetLegendaire({ nbActions: p.nbActions, uses });
   if (budget === 0 && !r) return null;
-  return { budget, resistance: r ? r.parJour : null };
+  const rAntre = resistanceLegendaireDesTraits(p.traits, true);
+  const budgetAntre = budgetLegendaire({ nbActions: p.nbActions, uses, dansLAntre: true });
+  const resistanceAntre = rAntre ? rAntre.parJour : null;
+  const resistance = r ? r.parJour : null;
+  return { budget, resistance, ...(budgetAntre !== budget || resistanceAntre !== resistance ? { antre: { budget: budgetAntre, resistance: resistanceAntre } } : {}) };
+}
+
+/** Budget et Résistances par jour ; `antre` : les valeurs dans son antre, quand elles diffèrent. */
+export interface ProfilLegendaire {
+  budget: number;
+  resistance: number | null;
+  antre?: { budget: number; resistance: number | null };
+}
+
+/** Les valeurs qui jouent, dans son antre ou non. */
+export function valeursLegendaires(p: ProfilLegendaire, dansLAntre: boolean): { budget: number; resistance: number | null } {
+  return dansLAntre && p.antre ? p.antre : { budget: p.budget, resistance: p.resistance };
+}
+
+/**
+ * V4-115 — la créature est dans son antre : une marque sur sa ligne (bouton « Antre » à la table, posée par le
+ * moteur à l'ouverture d'un combat solo dans le lieu où le wiki la relie). Esquisses A et A de l'auteur.
+ */
+export const MARQUE_ANTRE = "dans_son_antre";
+
+export function dansSonAntre(conditions: unknown): boolean {
+  return Array.isArray(conditions) && conditions.includes(MARQUE_ANTRE);
+}
+
+/**
+ * V4-115 (antre en solo, esquisse A) : les créatures entrées au combat qui sont dans leur antre — celles qui ont
+ * une différence d'antre et que le wiki lie au lieu du combat (« situé dans » ou « possède »). Le moteur décide.
+ */
+export function creaturesDansLeurAntre(p: {
+  profils: ReadonlyMap<string, ProfilLegendaire | null>;
+  liens: readonly { source: string; target: string }[];
+  lieuId: string | null;
+}): string[] {
+  if (!p.lieuId) return [];
+  const liees = new Set(p.liens.filter((l) => l.target === p.lieuId).map((l) => l.source));
+  return [...p.profils].flatMap(([id, profil]) => (profil?.antre && liees.has(id) ? [id] : []));
+}
+
+/**
+ * Les usages légendaires écrits de la fiche ; sans eux (bloc de stats du wiki), une Résistance « 3/Day, or
+ * 4/Day in Lair » dit que la créature a un antre, où elle a aussi une action de plus (règles 2024).
+ */
+export function usesLegendaires(uses: { count: number; lair_count?: number } | undefined, traits: readonly TraitLu[], nbActions: number): { count: number; lair_count?: number } | undefined {
+  if (uses || nbActions === 0) return uses;
+  const hors = resistanceLegendaireDesTraits(traits);
+  const dedans = resistanceLegendaireDesTraits(traits, true);
+  return hors && dedans && dedans.parJour > hors.parJour ? { count: 3, lair_count: 4 } : undefined;
 }
 
 /** Ce qui reste du budget. */
@@ -191,8 +243,8 @@ export function usagesDeLaLigne(brut: unknown): Record<string, number> {
 }
 
 /** Les Résistances légendaires qui restent à une ligne, d'après les traits de sa fiche ; `undefined` sans le trait. */
-export function resistancesDeLaLigne(resourcesUsed: unknown, traits: readonly TraitLu[]): number | undefined {
-  const r = resistanceLegendaireDesTraits(traits);
+export function resistancesDeLaLigne(resourcesUsed: unknown, traits: readonly TraitLu[], dansLAntre = false): number | undefined {
+  const r = resistanceLegendaireDesTraits(traits, dansLAntre);
   return r ? resistancesRestantes(usagesDeLaLigne(resourcesUsed), r.parJour) : undefined;
 }
 

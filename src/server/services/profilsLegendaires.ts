@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { profilLegendaire, type TraitLu } from "@/src/core/rules/legendaires";
+import { profilLegendaire, type ProfilLegendaire, type TraitLu } from "@/src/core/rules/legendaires";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zLegendaryActionsBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -11,7 +11,7 @@ import { listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
 
-export type ProfilsLegendaires = Record<string, { budget: number; resistance: number | null }>;
+export type ProfilsLegendaires = Record<string, ProfilLegendaire>;
 
 /**
  * V4-115 (F3, esquisse A) — ce que chaque ligne d'un combat a de légendaire (budget par round, Résistances

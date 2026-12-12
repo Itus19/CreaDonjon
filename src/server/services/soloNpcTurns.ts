@@ -85,7 +85,7 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
-import { MARQUE_REGENERE_A_ZERO, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
+import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
 type TypedClient = SupabaseClient<Database>;
@@ -1182,7 +1182,7 @@ export async function jouerTourDesPnj(
         const zone = l.id === pj.id ? "engaged" : surLePlanPnj(l) && at[pj.id] ? zoneFromDistance(distance(at[l.id]!, at[pj.id]!)) : (zones.get(l.entity_id!) ?? "engaged");
         return zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18 ? null : "sauvegarde";
       };
-      const choix = choisirActionLegendaire(liste, utilises, budgetLegendaire({ nbActions: liste.length }), jouable);
+      const choix = choisirActionLegendaire(liste, utilises, budgetLegendaire({ nbActions: liste.length, uses: usesLegendaires(undefined, fiche.traits, liste.length), dansLAntre: dansSonAntre(l.conditions) }), jouable);
       if (!choix) continue;
       const a = choix.action;
       usagesApres.set(l.id, depenserActionLegendaire(utilises, a));

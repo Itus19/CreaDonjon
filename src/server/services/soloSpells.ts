@@ -41,7 +41,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages } from "@/src/server/services/ecrireUsages";
-import { resistancesDeLaLigne } from "@/src/core/rules/legendaires";
+import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
@@ -240,7 +240,7 @@ async function saveBonusOf(
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (fiche?.success) {
       const situation = jetEnSituation(modificateursDesTraits(fiche.data.traits), ["save", `save.${params.ability}`], faits);
-      const legendaire = participant ? resistancesDeLaLigne(participant.resources_used, fiche.data.traits) : undefined;
+      const legendaire = participant ? resistancesDeLaLigne(participant.resources_used, fiche.data.traits, dansSonAntre(participant.conditions)) : undefined;
       return {
         bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }) + situation.bonus,
         hint: null,

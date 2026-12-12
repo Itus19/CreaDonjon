@@ -40,7 +40,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { serverRng } from "@/src/server/services/rng";
-import { actionLegendairePossible, budgetLegendaire, budgetRestant, depenserActionLegendaire, type ActionLegendaire } from "@/src/core/rules/legendaires";
+import { actionLegendairePossible, budgetLegendaire, budgetRestant, dansSonAntre, depenserActionLegendaire, usesLegendaires, type ActionLegendaire } from "@/src/core/rules/legendaires";
 import { idDeCreature } from "@/src/core/rules/creatureRecharge";
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
@@ -77,7 +77,8 @@ interface FicheDeLanceur {
   actions: { name: string; text: string }[];
   /** V4-115 (F3) : ses actions légendaires seules, et son budget par round. */
   legendaires: ActionLegendaire[];
-  budgetLegendaire: number;
+  /** Son budget par round, plus grand dans son antre (la marque de sa ligne). */
+  budgetLegendaire: (dansLAntre: boolean) => number;
   abilities: Record<Ability, number>;
   sauvegarde: (a: Ability) => number;
 }
@@ -93,7 +94,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
     return {
       actions: [...f.actions, ...f.legendary_actions],
       legendaires: f.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })),
-      budgetLegendaire: budgetLegendaire({ nbActions: f.legendary_actions.length }),
+      budgetLegendaire: (dansLAntre) => budgetLegendaire({ nbActions: f.legendary_actions.length, uses: usesLegendaires(undefined, f.traits, f.legendary_actions.length), dansLAntre }),
       abilities: f.abilities,
       sauvegarde: (a) => f.saving_throws?.[a] ?? abilityModifier(f.abilities[a]),
     };
@@ -109,7 +110,11 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
     return {
       actions: entrees.map(actionDeFiche),
       legendaires: (car.legendaryActions?.actions ?? []).map(actionDeFiche).map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })),
-      budgetLegendaire: budgetLegendaire({ nbActions: car.legendaryActions?.actions.length ?? 0, uses: car.legendaryActions?.uses }),
+      budgetLegendaire: (dansLAntre) => {
+        const n = car.legendaryActions?.actions.length ?? 0;
+        const traits = (car.traits?.traits ?? []).map((t) => ({ name: t.name, text: t.description, ...(t.id ? { id: t.id } : {}), ...(t.usage ? { usage: t.usage } : {}) }));
+        return budgetLegendaire({ nbActions: n, uses: usesLegendaires(car.legendaryActions?.uses, traits, n), dansLAntre });
+      },
       abilities: car.statBlock.abilities,
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
     };
@@ -195,12 +200,12 @@ async function jouer(
     const a = fiche.legendaires.find((x) => x.name === p.legendaire);
     // Jamais pendant son propre tour (« at the end of another creature's turn »).
     const sonTour = orderParticipants(p.lignes)[p.combat.turn_index]?.id === acteur.id;
-    if (!a || sonTour || !actionLegendairePossible(a, utilises, fiche.budgetLegendaire)) return { ok: false, reason: "legendaire_impossible" };
+    if (!a || sonTour || !actionLegendairePossible(a, utilises, fiche.budgetLegendaire(dansSonAntre(acteur.conditions)))) return { ok: false, reason: "legendaire_impossible" };
     utilises = depenserActionLegendaire(utilises, a);
     legendaireJouee = a.name;
   }
   const faits: string[] = [...(p.avant ?? [])];
-  if (legendaireJouee) faits.push(`${acteur.label} joue une action légendaire : ${legendaireJouee} (reste ${budgetRestant(utilises, fiche.budgetLegendaire)} sur ${fiche.budgetLegendaire}).`);
+  if (legendaireJouee) faits.push(`${acteur.label} joue une action légendaire : ${legendaireJouee} (reste ${budgetRestant(utilises, fiche.budgetLegendaire(dansSonAntre(acteur.conditions)))} sur ${fiche.budgetLegendaire(dansSonAntre(acteur.conditions))}).`);
 
   // Les fiches du wiki des cibles qui ne sont pas des personnages, lues une fois (sauvegarde).
   const pnjDuWiki = cibles.filter((c) => c.source_kind === "entity" && c.entity_id && !estPj(c)).map((c) => c.entity_id!);
