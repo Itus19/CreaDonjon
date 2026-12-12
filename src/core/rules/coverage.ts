@@ -126,6 +126,12 @@ export function playedByEngineCode(key: string): boolean {
  *   les sorts préparés comme toute classe lanceuse ; sous Forme sauvage, un sort
  *   ne part qu'avec Incantation animale et sans composante coûteuse
  *   (`sortPermisSousForme`, `druide.ts`), au solo et à la table.
+ * - **Incantation du rôdeur**, **Tueur implacable** (Rôdeur 20) et **Proie
+ *   supérieure** (Chasseur 11), V4-173 : la Sagesse et les emplacements d'un
+ *   demi-lanceur comme toute classe lanceuse ; le d10 de la Marque du chasseur
+ *   (`has_feature` figé par la fiche) ; la force de la Marque portée aussi à une
+ *   autre créature à 9 m de la proie, une fois par tour (`secondeProie`,
+ *   `rodeur.ts`), au solo et à la table.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -152,6 +158,9 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "paladin-spellcasting",
   "druid-spellcasting",
   "druid-beast-spells",
+  "ranger-spellcasting",
+  "ranger-foe-slayer",
+  "hunter-superior-hunters-prey",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

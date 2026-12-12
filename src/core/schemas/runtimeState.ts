@@ -62,7 +62,8 @@ const zPendingRequestBase = z.object({
    * la pose comme `modifier`. Le serveur les lance à la résolution, quelle que
    * soit l'origine du naturel (règle 8). Absent des demandes d'avant : aucun.
    */
-  bonus_dice: z.array(z.object({ count: z.number().int().min(1), faces: z.number().int().min(1), label: z.string() })).optional(),
+  // V4-173 : `damage_type`, un dé d'un autre type que l'arme (la force de la Marque du chasseur), lancé et appliqué à part.
+  bonus_dice: z.array(z.object({ count: z.number().int().min(1), faces: z.number().int().min(1), label: z.string(), damage_type: z.string().max(40).optional() })).optional(),
   /**
    * ADR 0119 — une demande de dégâts dont chaque dé compte au moins cette
    * valeur (Armes à deux mains : 3). Le serveur l'applique aux dés qu'il lance

@@ -23,7 +23,7 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { canUserEditEntityById, isWorldAdmin } from "@/src/server/services/permissions";
 import { getEntityById, type EntitySummary } from "@/src/server/repos/entities";
-import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getCampaignById, getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { insertDiceRoll, type DiceRollVisibility } from "@/src/server/repos/diceRolls";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
@@ -32,6 +32,10 @@ import { combinerTous, demandeUneSource, immunitesDEtat, profilDEtats, raisonsDe
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { getCombatParticipantById } from "@/src/server/repos/combats";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { lisLesMarques, marquesDe, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { receivedAurasFor } from "@/src/server/services/combatAuras";
 
@@ -406,9 +410,38 @@ export async function rollAbilityCheck(
   return { ok: true, roll };
 }
 
+/**
+ * V4-173 (ex-V4-141) — les faits d'un test qui vise une créature : les marques que le personnage lui a posées
+ * (Marque du chasseur), ses états. Lus seulement si une règle de la fiche demande une marque (`lisLesMarques`).
+ * `cible` : une ligne de combat (`participant:<id>`) ou une entité présente (`<id>`, hors combat).
+ * Coût (docs/QUOTAS.md) : les effets de la ligne ou de l'entité visée (une lecture), la ligne en combat.
+ */
+export async function faitsDuTestVise(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; cible: string; callerIsGm: boolean }): Promise<{ faits: FaitsDuJet; label: string | null } | null> {
+  if (!lisLesMarques(p.ctx.sheet.situationalModifiers)) return null;
+  if (p.cible.startsWith("participant:")) {
+    const ligne = await getCombatParticipantById(supabase, p.cible.slice("participant:".length));
+    if (!ligne) return null;
+    // Les effets du combat comme pour une attaque : directement pour le MJ, par une demande signée pour un joueur.
+    const lignes = await listCombatParticipants(supabase, ligne.combat_id);
+    const pcEntityIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: ligne.combat_id, participants: lignes, pcEntityIds, callerIsGm: p.callerIsGm });
+    const { marques, situations } = marquesSurLaCible(effets, ligne, p.ctx.entityId, pcEntityIds);
+    const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+    return { faits: { situations, marques, cible: etats }, label: ligne.label };
+  }
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [p.cible], participantIds: [] });
+  const effets = rows.flatMap((row) => effectFromRow(row, p.cible) ?? []);
+  const { marques, situations } = marquesDe(effets, p.ctx.entityId);
+  return { faits: { situations, marques }, label: null };
+}
+
 export async function rollSkillCheck(
   supabase: TypedClient,
-  params: RollParams & { skill: Skill }
+  params: RollParams & {
+    skill: Skill;
+    /** V4-173 (ex-V4-141) : la créature cherchée ou pistée (`participant:<id>` ou l'id de son entité). */
+    cible?: string | null;
+  }
 ): Promise<CheckRollResult> {
   const check = await requireCanRollForEntity(supabase, params);
   if (!check.ok) return check;
@@ -419,16 +452,21 @@ export async function rollSkillCheck(
   const skillResult = ctx.sheet.skills[params.skill];
   const governingAbility = ABILITY_LABELS[SKILL_ABILITIES[params.skill]];
   const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability: SKILL_ABILITIES[params.skill] });
+  // V4-173 (ex-V4-141) : contre la créature visée, les modificateurs en situation de la fiche (la Marque du chasseur).
+  const vise = params.cible && params.campaignId ? await faitsDuTestVise(supabase, { ctx, campaignId: params.campaignId, cible: params.cible, callerIsGm: isAdmin }) : null;
+  const enSituation = vise ? testEnSituation(ctx.sheet, params.skill, SKILL_ABILITIES[params.skill], vise.faits) : null;
+  const contre = vise?.label ? ` contre ${vise.label}` : "";
+  const parLaSituation = enSituation && enSituation.avantage !== "normal" ? mentionDesEtats(enSituation.avantage, enSituation.raisons) : "";
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
     kind: "check",
     who: check.entity.name,
-    what: `${SKILL_LABELS_FR[params.skill]} — test de ${governingAbility}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
+    what: `${SKILL_LABELS_FR[params.skill]} — test de ${governingAbility}${contre}` + mentionDesEtats(etats.avantage, etats.raisons) + parLaSituation + (params.reroll ? REROLL_SUFFIX : ""),
     chips: skillResult.sources,
     dice: skillResult.dice,
     proficient: usesProficiency(skillResult),
-    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill })),
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal"),
     ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
     dc: params.dc,
     hidden: params.hidden,

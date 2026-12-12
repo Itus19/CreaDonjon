@@ -1,7 +1,9 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
-import { allieAuContact, jetEnSituation } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { expirerApresGeste } from "@/src/server/services/effectExpiry";
@@ -42,7 +44,7 @@ import { autoSuccess, dcForTier, type CheckTier } from "@/src/core/rules/checkDi
 import { dcDetailFr, type DcDetail } from "@/src/core/rules/fineDc";
 import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
-import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
+import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
 import { rollDice } from "@/src/core/dice/roll";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
@@ -67,11 +69,14 @@ import {
   rollAbilityCheck,
   rollSavingThrow,
   rollSkillCheck,
+  faitsDuTestVise,
   type CheckRollErrorReason,
   type RollOutcome,
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
+import { secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
 import { cleDUsage } from "@/src/core/rules/npcSpells";
@@ -248,14 +253,46 @@ async function etatsPourLAttaque(
   if (params.ctx.sheet.situationalModifiers.length === 0 || !lignePj) return parSesEtats;
   const posDe = (row: CombatParticipantRow) => (row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
   const allies = lignes.filter((p) => p.id !== lignePj.id && p.id !== ligneCible.id && p.is_ally === lignePj.is_ally && (p.hp_current ?? 1) > 0);
+  // V4-173 : Chasseur précis, les marques qu'il a posées sur sa cible (Marque du chasseur), lues seulement si sa fiche en demande une.
+  const pcIds = new Set([params.entityId]);
+  const marquesLues =
+    lisLesMarques(params.ctx.sheet.situationalModifiers) && params.ctx.campaignId
+      ? marquesSurLaCible(
+          await effetsDuCombat(supabase, { campaignId: params.ctx.campaignId, combatId: ligneCible.combat_id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true }),
+          ligneCible,
+          params.entityId,
+          pcIds,
+        )
+      : null;
   const enSituation = jetEnSituation(params.ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], {
-    situations: allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? ["ally_adjacent_to_target"] : [],
+    ...(marquesLues ? { marques: marquesLues.marques } : {}),
+    situations: [
+      ...(allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
+      ...(marquesLues?.situations ?? []),
+    ],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
     definitions,
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
+}
+
+/**
+ * V4-173 — les marques que le personnage a posées sur la cible d'une attaque
+ * solo qui touche (la Marque du chasseur), pour les dés de dégâts en situation.
+ * Rien n'est lu sans règle de sa fiche qui demande une marque, ni hors combat.
+ * Coût : la ligne de la cible, les lignes du combat, ses effets.
+ */
+async function marquesDeLaCibleSolo(supabase: TypedClient, p: { ctx: CharacterActionContext; targetId: string | null }): Promise<FaitsDuJet | undefined> {
+  if (!p.targetId?.startsWith("participant:") || !p.ctx.campaignId || !lisLesMarques(p.ctx.sheet.situationalModifiers)) return undefined;
+  const cible = await getCombatParticipantById(supabase, p.targetId.slice("participant:".length));
+  if (!cible) return undefined;
+  const lignes = await listCombatParticipants(supabase, cible.combat_id);
+  const pcIds = new Set([p.ctx.entityId]);
+  const effets = await effetsDuCombat(supabase, { campaignId: p.ctx.campaignId, combatId: cible.combat_id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+  const { marques, situations } = marquesSurLaCible(effets, cible, p.ctx.entityId, pcIds);
+  return { marques, situations, cible: Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [] };
 }
 
 /**
@@ -1137,7 +1174,12 @@ export async function executeIntent(
   };
   const outcome =
     choice.kind === "skill_check"
-      ? await rollSkillCheck(supabase, { ...rollParams, skill: choice.actionId })
+      ? await rollSkillCheck(supabase, {
+          ...rollParams,
+          skill: choice.actionId,
+          // V4-173 (ex-V4-141) : la créature cherchée ou pistée.
+          cible: params.campaignId === null ? null : await cibleDuTestSolo(supabase, { ctx, campaignId: params.campaignId, skill: choice.actionId, text: params.text, targetId: target?.id ?? null }),
+        })
       : choice.kind === "ability_check"
         ? await rollAbilityCheck(supabase, { ...rollParams, ability: choice.actionId })
         : await rollSavingThrow(supabase, { ...rollParams, ability: choice.actionId });
@@ -1224,7 +1266,7 @@ interface PendingBasis {
   chips: Source[];
   what: string;
   /** V3.1-156 : dés de bonus de la fiche, lancés par le serveur à la résolution. */
-  bonus_dice: { count: number; faces: number; label: string }[];
+  bonus_dice: { count: number; faces: number; label: string; damage_type?: string }[];
   /** ADR 0119 : le plancher de chaque dé de dégâts (Armes à deux mains). */
   die_min?: number;
   /** Combat à deux armes : l'attaque en plus d'une arme Légère, transmise aux dégâts chaînés. */
@@ -1236,6 +1278,11 @@ interface PendingBasis {
 }
 
 const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+/** V4-173 : les dés d'un autre type que l'arme gardent leur type ; la résolution les lance et les applique à part. */
+const desDeBonusTypes = (dice: readonly BonusDie[], typeDuJet: string | undefined) => {
+  const { avecLeJet, aPart } = separerDesTypes(dice, typeDuJet);
+  return [...desDeBonus(avecLeJet), ...aPart.map((d) => ({ count: d.count, faces: d.faces, label: d.label, damage_type: d.damageType! }))];
+};
 
 /**
  * "1d6" -> 6, "2d6" -> 12 — jamais un modificateur, deja separe dans
@@ -1349,13 +1396,14 @@ function buildPendingBasis(
  * déjà fixée par l'attaque). `critical` double `die_max`, jamais le
  * modificateur (même règle que `doubleDiceCounts`, action.ts).
  */
-function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical: boolean, lightExtra = false): PendingBasis | { error: IntentErrorReason } {
+function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical: boolean, lightExtra = false, faits?: FaitsDuJet): PendingBasis | { error: IntentErrorReason } {
   const tenue = armeDuPersonnage(ctx, itemId);
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   // V3.1-156 (ADR 0074) : la Rage et les bonus de dégâts d'arme, comme `rollWeaponDamage`.
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}) });
+  // V4-173 : avec les marques posées sur la cible (le d6 ou le d10 de la Marque du chasseur, en force).
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(faits ? { faits } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
   const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
@@ -1365,7 +1413,7 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   const what = plancher ? `${libelle} (chaque dé sous ${plancher} compte ${plancher})` : libelle;
   const dieMax = diceFormulaMax(weapon.damageDice) * (critical ? 2 : 1);
   // Les dés de bonus doublent au critique, comme les dés de l'arme.
-  const bonus = desDeBonus(extra.dice).map((d) => ({ ...d, count: d.count * (critical ? 2 : 1) }));
+  const bonus = desDeBonusTypes(extra.dice, weapon.damageType ?? undefined).map((d) => ({ ...d, count: d.count * (critical ? 2 : 1) }));
   return { kind: "weapon_damage", action_id: itemId, dc: null, die_max: dieMax, modifier, chips: [{ label: libelle, value: modifier }], what, bonus_dice: bonus, ...(plancher ? { die_min: plancher } : {}), ...(lightExtra ? { light_extra: true } : {}) };
 }
 
@@ -1438,6 +1486,18 @@ export async function proposeIntentRequest(
   // V4-125 : en combat, la Discrétion est l'action Se cacher : DD 15 (règles 2024), jamais de réussite automatique.
   const cacheEnCombat = choice.kind === "skill_check" && choice.actionId === "stealth" && choice.dc === null && (await getSceneState(supabase, params.campaignId))?.activeCombatId != null;
   if (cacheEnCombat) basis.what = `${basis.what}, pour se cacher (DD ${DD_SE_CACHER})`;
+
+  // V4-173 (ex-V4-141) : chercher ou pister une créature (la cible, ou « ma proie ») : les modificateurs en situation
+  // de la fiche contre elle (l'Avantage de la Marque du chasseur), posés avec le jet.
+  if (choice.kind === "skill_check") {
+    const cibleVisee = await cibleDuTestSolo(supabase, { ctx, campaignId: params.campaignId, skill: choice.actionId, text: params.text, targetId: target?.id ?? null });
+    const vise = cibleVisee ? await faitsDuTestVise(supabase, { ctx, campaignId: params.campaignId, cible: cibleVisee, callerIsGm: true }) : null;
+    const enSituation = vise ? testEnSituation(ctx.sheet, choice.actionId, SKILL_ABILITIES[choice.actionId], vise.faits) : null;
+    if (enSituation && enSituation.avantage !== "normal") {
+      basis.advantage = combinerTous(basis.advantage ?? choice.advantage, enSituation.avantage);
+      basis.what = `${basis.what}${vise?.label ? ` contre ${vise.label}` : ""} (${enSituation.raisons.join(", ") || "situation"} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"})`;
+    }
+  }
 
   // V3.2-82 : mentir à un présent, se cacher de lui, lui faire les poches — son jet devient le DD, à la place
   // du palier. Un DD saisi à la main l'emporte. Réussite automatique seulement si le pire jet atteint son total.
@@ -1808,10 +1868,19 @@ async function finishResolution(
   // V3.1-156 (ADR 0074) : les dés de bonus sont lancés ICI par le serveur, quelle que soit l'origine du naturel (règle 8).
   // À la reprise, ils l'ont déjà été avant la fenêtre : leur somme est dans `preset.total`.
   let bonusDice = 0;
+  const desAPart: { damageType: string; total: number }[] = [];
   if (!preset && !tranche) {
     for (const d of pending.bonus_dice ?? []) {
       // ADR 0119 : le plancher des dés de dégâts vaut aussi pour les dés de bonus de l'attaque.
       const r = rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min));
+      // V4-173 : un dé d'un autre type (la force de la Marque) s'applique à part, selon son type.
+      if (d.damage_type) {
+        const deja = desAPart.find((x) => x.damageType === d.damage_type);
+        if (deja) deja.total += r.total;
+        else desAPart.push({ damageType: d.damage_type, total: r.total });
+        trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")}), à part`, value: r.total });
+        continue;
+      }
       bonusDice += r.total;
       trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
     }
@@ -1830,10 +1899,11 @@ async function finishResolution(
   let reglesJouees: readonly string[] = preset?.rules ?? [];
   let degatsTypes: { damageType: string; total: number }[] = [...(preset?.extras ?? [])];
   if (!preset && ctx) {
-    const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin });
+    const fenetre = await soloRollWindow(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, pending, natural, total, origin, ajouts: desAPart });
     if (fenetre.kind === "window") return { window: fenetre.windowId };
     reglesJouees = fenetre.rules ?? [];
-    degatsTypes = [...(fenetre.extras ?? [])];
+    // La fenêtre rend les dégâts à part qu'on lui a confiés (multipliés avec le reste) ; sans réaction, ils restent tels quels.
+    degatsTypes = fenetre.names !== null ? [...(fenetre.extras ?? [])] : [...desAPart];
     if (fenetre.names !== null) {
       natural = fenetre.natural ?? natural;
       total = fenetre.total;
@@ -1964,7 +2034,8 @@ async function finishResolution(
 
     let chained: PendingRequest | null = null;
     if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
-      const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
+      const faitsDesDegats = ctx ? await marquesDeLaCibleSolo(supabase, { ctx, targetId: pending.target_id ?? null }) : undefined;
+      const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true, faitsDesDegats) : { error: "not_found" as const };
       if (!("error" in basis)) {
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
         // V4-130 : les d10 du Coup brutal et les d6 de la Frénésie (doublés au critique, comme les dés de l'arme).
@@ -2013,6 +2084,27 @@ async function finishResolution(
       if (x.total <= 0 || !pending.target_id) continue;
       facts.push(`Dégâts en plus sur ${pending.target_label ?? "la cible"} : ${x.total} (${x.damageType}).`);
       ajoutsTypes.push({ action: "deal_damage", who: pending.target_id, amount: x.total, damage_type: x.damageType, ...(pending.critical ? { critical: true } : {}) });
+    }
+    // V4-173 (Proie supérieure) : la force de la Marque touche aussi une autre créature vue à 9 m de la proie, une fois par tour.
+    const forceDeLaMarque = degatsTypes.find((x) => x.damageType === "force")?.total ?? 0;
+    if (ctx && forceDeLaMarque > 0 && pending.target_id?.startsWith("participant:") && ctx.sheet.features.some((f) => f.key === PROIE_SUPERIEURE)) {
+      const faitsMarque = await marquesDeLaCibleSolo(supabase, { ctx, targetId: pending.target_id });
+      const proie = faitsMarque?.marques?.includes(MARQUE_DU_CHASSEUR) ? await getCombatParticipantById(supabase, pending.target_id.slice("participant:".length)) : null;
+      if (proie) {
+        const ligne = await secondeProie(supabase, {
+          campaignId: params.campaignId,
+          entityId: ctx.entityId,
+          proie,
+          lignes: await listCombatParticipants(supabase, proie.combat_id),
+          pcEntityIds: new Set([ctx.entityId]),
+          callerIsGm: true,
+          nommee: null,
+        });
+        if (ligne) {
+          facts.push(`Proie supérieure : ${ligne.label} subit aussi ${forceDeLaMarque} dégâts de force.`);
+          ajoutsTypes.push({ action: "deal_damage", who: `participant:${ligne.id}`, amount: forceDeLaMarque, damage_type: "force" });
+        }
+      }
     }
     const intent = {
       text: pending.player_action_text,

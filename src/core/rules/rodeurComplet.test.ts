@@ -11,6 +11,7 @@ import { instantiateDurableEffect } from "./durableEffects";
 import { advantageFromMarkers, expiredMasteryMarkers } from "./weaponMastery";
 import { EMPTY_TURN_BUDGET } from "./turnBudget";
 import { lancerSansEmplacement } from "./magicien";
+import { depenserGeste } from "./tourSolo";
 import {
   briseurDeHordesPermis,
   cibleDeLaProieSuperieure,
@@ -179,6 +180,22 @@ describe("le Chasseur", () => {
     const fait = depenserBriseurDeHordes(apres, "gobelin-2");
     expect(fait).toMatchObject({ action: 0, attacks: 0, hordeBreaker: true, derniereCible: "gobelin-2" });
     expect(briseurDeHordesPermis({ aLOption: true, budget: fait, cible: "gobelin-3", distanceM: 1 })).toBe(false);
+  });
+
+  it("Briseur de hordes en solo : le geste d'attaque retient sa cible, et l'attaque en trop se joue gratuitement une fois", () => {
+    const debut = { ...EMPTY_TURN_BUDGET, at: "1:0" };
+    const horde = (cible: string, distanceM: number | null = null) => ({ kind: "attack" as const, horde: { aLOption: true, cible, distanceM } });
+    const un = depenserGeste(debut, horde("gobelin-1"), 1);
+    expect(un.over).toBe(false);
+    expect(un.budget.derniereCible).toBe("gobelin-1");
+    const deux = depenserGeste(un.budget, horde("gobelin-2", 1.5), 1);
+    expect(deux).toMatchObject({ over: false, hordeBreaker: true });
+    expect(deux.budget.hordeBreaker).toBe(true);
+    // Une fois par tour : la suivante dépasse le compte.
+    expect(depenserGeste(deux.budget, horde("gobelin-1", 1), 1).over).toBe(true);
+    // Trop loin de la cible initiale, ou sans l'option : le compte habituel.
+    expect(depenserGeste(un.budget, horde("gobelin-2", 4.5), 1).over).toBe(true);
+    expect(depenserGeste(un.budget, { kind: "attack", horde: { aLOption: false, cible: "gobelin-2", distanceM: 1 } }, 1).over).toBe(true);
   });
 
   it("Cauchemar de la horde : le drapeau sur l'option ; Défense contre les attaques multiples : le Désavantage aux autres attaques de l'assaillant ce tour", () => {

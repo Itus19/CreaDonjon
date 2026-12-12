@@ -232,6 +232,16 @@ export function sauvegardeEnSituation(sheet: Pick<DerivedSheet, "situationalModi
 }
 
 /**
+ * V4-173 (ex-V4-141) — un test de compétence qui vise une créature (chercher une
+ * créature cachée, pister) : les modificateurs en situation de la fiche pour
+ * `skill.<compétence>` et `check.<car>`, avec les faits de la cible (les marques
+ * que le personnage lui a posées : l'Avantage de la Marque du chasseur).
+ */
+export function testEnSituation(sheet: Pick<DerivedSheet, "situationalModifiers">, skill: string, ability: Ability, faits: FaitsDuJet): { avantage: Avantage; bonus: number; raisons: string[] } {
+  return jetEnSituation(sheet.situationalModifiers, [`skill.${skill}`, `check.${ability}`], faits);
+}
+
+/**
  * L'issue d'une sauvegarde selon ses états (`sauvegardeSelonEtats` : ratée
  * d'office, avantage, désavantage, `null`), complétée de l'avantage en
  * situation. L'échec d'office l'emporte ; un avantage et un désavantage s'annulent.

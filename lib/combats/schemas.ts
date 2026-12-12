@@ -182,6 +182,8 @@ const BARBARE_AU_JET = {
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
   /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
   sacred: z.boolean().optional(),
+  /** V4-173 (Proie supérieure) : la seconde créature qui subit la Marque ; absente, le service prend la plus proche. */
+  proieSuperieure: z.string().uuid().optional(),
 } as const;
 
 /**

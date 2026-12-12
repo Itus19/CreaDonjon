@@ -164,6 +164,8 @@ export async function soloRollWindow(
     total: number;
     /** D'où vient le naturel ; la reprise rejouera ce même chemin. */
     origin: "volet" | "a_la_main" | "fiche";
+    /** V4-173 : les dégâts d'un autre type déjà lancés (la force de la Marque), gardés à part dans le jet. */
+    ajouts?: readonly { damageType: string; total: number }[];
   },
 ): Promise<SoloRollWindowResult> {
   const sansReaction = { kind: "continue" as const, natural: params.natural, total: params.total, names: null };
@@ -200,7 +202,15 @@ export async function soloRollWindow(
     ac: kind === "attack" ? params.pending.dc : null,
     dc: kind === "attack" ? null : params.pending.dc,
     acBonus: 0,
-    damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
+    damage:
+      kind === "damage"
+        ? {
+            base: params.total,
+            multiplier: 1,
+            ...weaponDiceOf(params.ctx, params.pending, params.natural),
+            ...((params.ajouts ?? []).length > 0 ? { ajouts: (params.ajouts ?? []).map((x) => ({ damageType: x.damageType, amount: x.total })) } : {}),
+          }
+        : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
     // V4-167 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
     ...proprietesDeLArme(params.ctx, params.pending),

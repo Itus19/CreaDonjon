@@ -23,6 +23,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { gatherReactors, interveneOnRoll } from "@/src/server/services/rollWindows";
 import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
+import { cauchemarDeLaHorde } from "@/src/server/services/rodeurEnCombat";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -166,9 +167,11 @@ export async function repondreOpportuniteALaTable(
     const actions = await actionsDe(supabase, attaquant, params.campaignId, params.locale);
     const attaque = actions ? meilleureAuContact(actions) : null;
     if (attaque) {
-      const jet = resoudreAttaquePnj(attaque, partant.ac, serverRng);
+      // V4-173 (Cauchemar de la horde) : un rôdeur Chasseur qui l'a choisi impose le Désavantage.
+      const horde = await cauchemarDeLaHorde(supabase, { entityId: partant.entity_id, campaignId: params.campaignId, locale: params.locale });
+      const jet = resoudreAttaquePnj(attaque, partant.ac, serverRng, {}, horde ? "disadvantage" : "normal");
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-      const phrase = `${attaquant.label} frappe ${partant.label} au passage (attaque d'opportunité) avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})`;
+      const phrase = `${attaquant.label} frappe ${partant.label} au passage (attaque d'opportunité${horde ? ", Cauchemar de la horde : désavantage" : ""}) avec ${attaque.name} : ${jet.total} (dé : ${jet.naturel})`;
       let touche = jet.touche;
       let enAttente = false;
       // Touché, et la cible est un personnage : peut-il réagir (Bouclier) ? La fenêtre de réaction de la table (ADR 0075).

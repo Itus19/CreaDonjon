@@ -1392,6 +1392,8 @@ export async function takeShortRest(
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé (un seul).
     choices_to_refresh: [
@@ -1510,6 +1512,8 @@ export async function takeLongRest(
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
     choices_to_refresh: [
