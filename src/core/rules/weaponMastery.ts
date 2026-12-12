@@ -2,6 +2,7 @@ import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
+import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
@@ -184,7 +185,8 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
   const duMoine = new Set(marquesDuMoineEteintes(conditions, { startingSource: p.startingSource, ...(p.bearer !== undefined ? { bearer: p.bearer } : {}) }));
   return conditions.filter((c) => {
     if (brutales.has(c) || duMoine.has(c)) return true;
-    if (c === DODGE_MARKER || c === SHIELD_MARKER) return p.bearer !== undefined && p.bearer === p.startingSource;
+    // V4-152 : le Châtiment de protection tombe lui aussi au début du tour suivant de son porteur.
+    if (c === DODGE_MARKER || c === SHIELD_MARKER || c === MARQUE_CHATIMENT_DE_PROTECTION) return p.bearer !== undefined && p.bearer === p.startingSource;
     // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
     if (c === STEADY_AIM_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
     const aide = parseAideMarker(c);
@@ -199,6 +201,7 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
 /** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
   if (condition === DODGE_MARKER) return "Esquive";
+  if (condition === MARQUE_CHATIMENT_DE_PROTECTION) return "Châtiment de protection";
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (condition === MARQUE_ANTRE) return "Dans son antre";

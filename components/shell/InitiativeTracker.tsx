@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -38,7 +38,7 @@ import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import RappelPret from "./combat/RappelPret";
 import { pretsARappeler } from "@/lib/ui/pretsTable";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
-import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale } from "@/lib/ui/ecranBataille";
+import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
@@ -65,6 +65,8 @@ export default function InitiativeTracker({
   monsters,
   conditions,
   etatsASource,
+  rendreLeFil,
+  enPause,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -75,6 +77,10 @@ export default function InitiativeTracker({
   conditions: string[];
   /** V4-124 : les états qui demandent leur source (« par qui ? »), d'après leur fiche. */
   etatsASource?: readonly string[];
+  /** V4-165 : le jeu à distance. Le « Journal » de l'écran de bataille devient le « Fil » que cette fonction dessine. */
+  rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
+  /** V4-165 : l'écran est masqué par la vue « Récit » : le fil du combat ne se relit pas. */
+  enPause?: boolean;
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
@@ -677,6 +683,8 @@ export default function InitiativeTracker({
           cleJournal={`${combat.round}:${combat.turn_index}:${relectures}`}
           onDeplacer={deplacerSurLePlan}
           corrections={corrections}
+          {...(rendreLeFil ? { rendreLeFil } : {})}
+          {...(enPause !== undefined ? { enPause } : {})}
           nombreEnAttente={nbReponses}
           enAttente={
             <div className="flex flex-col gap-3">
@@ -823,6 +831,13 @@ export default function InitiativeTracker({
           </ul>
         )}
       </section>
+
+      {/* V4-165 : à distance, sur un écran étroit, le fil (messages et saisie) suit la liste ; les événements du combat y sont déjà dans la liste. */}
+      {rendreLeFil && (
+        <section className="flex h-[26rem] min-h-0 flex-col rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={tBataille("onglets.fil")}>
+          {rendreLeFil({ entrees: [], erreur: null, cartes: null })}
+        </section>
+      )}
 
       <ListeCombats combats={combatsList} actifId={combat.id} onChoisir={choisirCombat} onSupprimer={setASupprimer} />
       {dialogues}

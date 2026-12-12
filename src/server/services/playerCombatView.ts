@@ -21,7 +21,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; lighting: string };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string };
       participants: PlayerCombatParticipant[];
     };
 
@@ -69,6 +69,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
     reactions: ally ? reactionsOf(row.opportunities, stamp) : [],
     spellObject: row.spell_object === true,
     dansLAuraDe: ally && Array.isArray(row.in_aura_of) ? row.in_aura_of : [],
+    ...(ally && row.reaction_at !== undefined ? { reactionAt: row.reaction_at } : {}),
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }
@@ -104,6 +105,8 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       round: combat.round,
       turnIndex: combat.turn_index,
       updatedAt: combat.updated_at,
+      // V4-163 : le début du combat borne l'historique des joueuses (ce qui s'est passé depuis).
+      createdAt: combat.created_at,
       lighting: combat.lighting,
     },
     participants: orderPlayerCombatView(rows.map((r) => toRow(r, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),

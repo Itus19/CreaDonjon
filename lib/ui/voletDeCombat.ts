@@ -119,3 +119,16 @@ const BRANCHES: Record<CleActionDeBase, BrancheAction> = {
 export function actionsDeBaseDuVolet(p: { enCombat: boolean }): { cle: CleActionDeBase; branche: BrancheAction }[] {
   return (Object.keys(BRANCHES) as CleActionDeBase[]).map((cle) => ({ cle, branche: p.enCombat ? BRANCHES[cle] : "aucune" }));
 }
+
+/**
+ * Ce qu'il reste à faire quand on finit son tour : de quoi décider d'afficher la confirmation « Finir le tour ? ».
+ * Vide : tout est dépensé (ou rien n'est lisible), on finit sans demander.
+ */
+export function resteAFaire(c: Pick<CapsuleTour, "action" | "bonus" | "attaques" | "metresRestants">): Array<"action" | "bonus" | "attaques" | "mouvement"> {
+  const reste: Array<"action" | "bonus" | "attaques" | "mouvement"> = [];
+  if (c.action) reste.push("action");
+  if (c.attaques > 0) reste.push("attaques");
+  if (c.bonus) reste.push("bonus");
+  if (c.metresRestants > 0) reste.push("mouvement");
+  return reste;
+}

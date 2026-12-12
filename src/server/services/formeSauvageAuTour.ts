@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { EFFET_FORME_SAUVAGE, FORME_SAUVAGE, formeSauvageInterrompue } from "@/src/core/rules/druide";
+import { EFFETS_QUI_TOMBENT_SI_NEUTRALISE, formeSauvageInterrompue } from "@/src/core/rules/druide";
 import { DEFENSE_SUPERIEURE, EFFET_DEFENSE_SUPERIEURE } from "@/src/core/rules/moine";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -9,18 +9,14 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
 
-/**
- * Les effets qui durent et tombent sous Neutralisé (ou un état qui l'implique), à 0 PV ou mort :
- * la Forme sauvage (V4-167), la Défense supérieure du moine (V4-172).
- */
-const FINS_SOUS_NEUTRALISE: readonly { source: string; effect: string; phrase: (nom: string | undefined) => string }[] = [
-  { source: FORME_SAUVAGE, effect: EFFET_FORME_SAUVAGE, phrase: (nom) => `${nom ?? "Le druide"} reprend sa forme : la Forme sauvage prend fin.` },
-  { source: DEFENSE_SUPERIEURE, effect: EFFET_DEFENSE_SUPERIEURE, phrase: (nom) => `${nom ?? "Le moine"} est neutralisé : la Défense supérieure prend fin.` },
-];
+/** V4-172 : la Défense supérieure du moine tombe elle aussi sous Neutralisé, à 0 PV ou mort. */
+const FINS_SOUS_NEUTRALISE = [...EFFETS_QUI_TOMBENT_SI_NEUTRALISE, { ruleKey: DEFENSE_SUPERIEURE, effectId: EFFET_DEFENSE_SUPERIEURE, fin: "est neutralisé : la Défense supérieure prend fin" }];
 
 /**
- * V4-167 (ADR 0164) — la Forme sauvage (et, V4-172, la Défense supérieure du moine) tombe quand son porteur est Neutralisé
- * (ou sous un état qui l'implique), à 0 PV, ou mort. Vérifié à chaque bascule
+ * V4-167 (ADR 0164) — la Forme sauvage tombe quand le druide est Neutralisé
+ * (ou sous un état qui l'implique), à 0 PV, ou mort ; le Sanctuaire de dame
+ * Nature aussi (« si vous subissez l'état Neutralisé ou mourez »), et son Cube
+ * quitte le plan avec lui. Vérifié à chaque bascule
  * de tour (table) et après le tour des PNJ (solo), pour les personnages nommés :
  * un coup qui fait tomber un druide ne passe pas par un seul chemin.
  *
@@ -34,8 +30,9 @@ export async function formesSauvagesInterrompues(
 ): Promise<string[]> {
   if (p.entityIds.length === 0) return [];
   const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: p.entityIds, participantIds: [] });
-  const finDe = (r: (typeof rows)[number]) => FINS_SOUS_NEUTRALISE.find((f) => r.source_key === f.source && (r.payload as { effectId?: unknown } | null)?.effectId === f.effect);
-  const formes = rows.filter((r) => r.entity_id && finDe(r));
+  const regleDe = (r: (typeof rows)[number]) =>
+    FINS_SOUS_NEUTRALISE.find((x) => x.ruleKey === r.source_key && (r.payload as { effectId?: unknown } | null)?.effectId === x.effectId);
+  const formes = rows.filter((r) => r.entity_id && regleDe(r));
   const phrases: string[] = [];
   for (const forme of formes) {
     const entityId = forme.entity_id!;
@@ -49,7 +46,7 @@ export async function formesSauvagesInterrompues(
       onlyBearer: entityId,
       ownEntityId: entityId,
     });
-    phrases.push(finDe(forme)!.phrase(p.noms?.get(entityId)));
+    phrases.push(`${p.noms?.get(entityId) ?? "Le druide"} ${regleDe(forme)!.fin}.`);
   }
   return phrases;
 }

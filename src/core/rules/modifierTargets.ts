@@ -48,6 +48,7 @@ export type ModifierTargetCategory =
   | "death_save"
   /** V4-125 : Esquive totale, Insaisissable (des drapeaux lus par le moteur). */
   | "defense_trait"
+  | "cover"
   /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
   | "jump"
   /** V4-125 (Utilisation d'objets magiques) : le nombre d'objets harmonisés à la fois. */
@@ -58,6 +59,8 @@ export type ModifierTargetCategory =
   | "condition_immunity"
   /** V4-134 : le DD des sauvegardes de sort (Sorcellerie innée : +1). */
   | "spell_dc"
+  /** V4-167 (Fureur élémentaire améliorée) : des mètres de portée en plus pour les sorts mineurs (`porteeDuSortMineur`). */
+  | "spell_range"
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
   | "world"
   /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
@@ -124,6 +127,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
   { target: "spell_dc", category: "spell_dc" },
+  { target: "spell_range.cantrip", category: "spell_range" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },
   { target: "light_extra.ability_damage", category: "light_extra", kind: "weapon" },
   { target: "death_save", category: "death_save" },
@@ -134,6 +138,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.
   { target: "danger_sense", category: "defense_trait" },
+  // V4-152 : l'abri reçu d'une règle (2 partiel, 5 important), le plus fort l'emporte.
+  { target: "cover", category: "cover" },
   { target: "indomitable_might", category: "defense_trait" },
   ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
@@ -173,11 +179,13 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   light_extra: ["set"],
   death_save: ["advantage", "set"],
   defense_trait: ["set"],
+  cover: ["max"],
   jump: ["set"],
   attunement: ["set", "max"],
   skill_str: ["set"],
   condition_immunity: ["set"],
   spell_dc: ["add"],
+  spell_range: ["add"],
   world: ["set", "max"],
   martial_arts: ["set", "max"],
 };

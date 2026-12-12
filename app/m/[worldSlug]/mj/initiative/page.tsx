@@ -1,18 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { listEtatsASource } from "@/src/server/services/definitionsDEtats";
 import { getLocale, getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
-import { listCampaigns, getCampaignCharacters } from "@/src/server/services/campaigns";
-import { getEntityById } from "@/src/server/repos/entities";
-import {
-  getActiveCombatForCampaign,
-  getCombatDetail,
-  listCombatsForCampaign,
-  listConditionNames,
-} from "@/src/server/services/combats";
-import { listMonstersForInitiative } from "@/src/server/services/encounters";
+import { listCampaigns } from "@/src/server/services/campaigns";
+import { loadInitiativeScreen } from "@/src/server/services/initiativeScreen";
 import type { Locale } from "@/src/i18n/request";
 import InitiativeTracker from "@/components/shell/InitiativeTracker";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
@@ -45,33 +37,13 @@ export default async function MjInitiativePage({
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("initiative");
 
-  let activeCombat = null;
-  let combats: Awaited<ReturnType<typeof listCombatsForCampaign>> = [];
-  let pcOptions: { id: string; name: string }[] = [];
-  let monsters: Awaited<ReturnType<typeof listMonstersForInitiative>> = [];
-  let conditions: string[] = [];
-  let etatsASource: string[] = [];
-
-  if (selected) {
-    const [active, combatList, characters, monsterList, conditionList, aSource] = await Promise.all([
-      getActiveCombatForCampaign(supabase, selected.id),
-      listCombatsForCampaign(supabase, selected.id),
-      getCampaignCharacters(supabase, selected.id),
-      listMonstersForInitiative(supabase, selected.rulesetId, locale),
-      listConditionNames(supabase, selected.rulesetId, locale),
-      listEtatsASource(supabase, selected.rulesetId),
-    ]);
-    combats = combatList;
-    monsters = monsterList;
-    conditions = conditionList;
-    etatsASource = aSource;
-
-    const pcs = characters.filter((c) => c.is_pc);
-    const entities = await Promise.all(pcs.map((c) => getEntityById(supabase, c.entity_id)));
-    pcOptions = entities.filter((e): e is NonNullable<typeof e> => e !== null).map((e) => ({ id: e.id, name: e.name }));
-
-    activeCombat = active ? await getCombatDetail(supabase, active.id) : null;
-  }
+  const ecran = selected ? await loadInitiativeScreen(supabase, { campaignId: selected.id, rulesetId: selected.rulesetId, locale }) : null;
+  const activeCombat = ecran?.activeCombat ?? null;
+  const combats = ecran?.combats ?? [];
+  const pcOptions = ecran?.pcOptions ?? [];
+  const monsters = ecran?.monsters ?? [];
+  const conditions = ecran?.conditions ?? [];
+  const etatsASource = ecran?.etatsASource ?? [];
 
   return (
     <div className="flex flex-col gap-4">

@@ -42,7 +42,7 @@ describe("les effets passifs SRD écrits à la main", () => {
     expect(RAW["paladin-aura-of-protection"].auras).toMatchObject([{ radius: 3, affects: "allies", self: false }]);
     // V4-131 : les Auras de dévotion et de courage suivent le rayon de l'Aura de protection.
     expect(RAW["paladin-aura-expansion"].patches).toEqual(
-      ["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage"].map((rule) => ({ rule, field: "aura.radius", value: 9 }))
+      ["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "devotion-smite-of-protection"].map((rule) => ({ rule, field: "aura.radius", value: 9 }))
     );
   });
 

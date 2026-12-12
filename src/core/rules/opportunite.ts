@@ -203,6 +203,8 @@ export function placeDeRecul(p: { places: readonly Point[]; depuis: Point; ennem
  * Elle ne vaut que ce tour-là ; la réponse la retire. Aucune colonne neuve.
  */
 const OFFRE = "opportunite:";
+/** V4-169 : la clé de l'offre d'attaque d'opportunité sur ce partant, dans `turn_usage.once`. */
+export const cleDOpportunite = (partantId: string): string => `${OFFRE}${partantId}`;
 
 /** Pose l'offre, et retire au passage celles des tours passés (le compte ne grossit pas). */
 export function poserOffre(usage: TurnUsage, partantId: string, stamp: string): TurnUsage {

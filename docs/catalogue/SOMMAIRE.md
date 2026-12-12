@@ -149,11 +149,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, ADR 0133 | 2 |
 | `solo-telephone` | Solo sur téléphone | PlayerShell.tsx · SoloScreen.tsx · QuetesTelephone.tsx | 4 |
 
-## Surfaces.dc.html (60 Ko, 10 sections)
+## Surfaces.dc.html (61 Ko, 10 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `confirmation` | Fenêtre de confirmation | components/shared/ConfirmDialog.tsx | 6 |
+| `confirmation` | Fenêtre de confirmation | components/shared/ConfirmDialog.tsx | 7 |
 | `fenetre-deplacement` | Fenêtre de déplacement | components/shell/combat/FenetreDeplacement.tsx | 3 |
 | `surfaces` | Panneaux, cartes, état vide | Recettes CHARTE-UI §3 · EmptyState.tsx · Panel.tsx | 3 |
 | `ascenseur` | Ascenseur (barre de défilement) | app/globals.css (::-webkit-scrollbar, .no-scrollbar) | 4 |
@@ -164,7 +164,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `volets` | Volets à onglets | components/shell/VoletsLayer.tsx · lib/ui/volets.ts | 12 |
 | `pastille` | Pastille chrome | components/shell/ChromePill.tsx | 4 |
 
-## Telephone.dc.html (64 Ko, 4 sections)
+## Telephone.dc.html (91 Ko, 6 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -172,6 +172,8 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `barre-flottante` | Barre flottante (téléphone) | components/shell/BarreFlottante.tsx · BarreTelephoneMj.tsx · PlayerShell.tsx | 15 |
 | `accueil-lecteur` | Accueil du lecteur (téléphone) | components/shell/AccueilLecteur.tsx · components/shell/ListeRecents.tsx (liste et SectionRecemment) | 9 |
 | `editeur-plein-ecran` | Éditeur plein écran (téléphone) | components/blocks/EditeurPleinEcran.tsx · EditEntityForm.tsx (crayon « Modifier la fiche ») | 16 |
+| `combat-joueuse` | Combat de la joueuse (téléphone) | components/shell/combat/OrdreDuTourBande.tsx · ResumeDeMonPerso.tsx · FenetreTonTour.tsx · components/shell/BarreFlottante.tsx (prop pastille) · PlayerShell.tsx | 13 |
+| `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 
 ## WikiVisuel.dc.html (141 Ko, 17 sections)
 

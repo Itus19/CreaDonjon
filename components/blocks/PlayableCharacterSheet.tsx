@@ -497,6 +497,7 @@ export default function PlayableCharacterSheet({
             cha: fiche.abilities.cha.mod,
           },
           ddDeSort: fiche.spellcasting?.saveDc ?? null,
+          porteeSortMineur: fiche.cantripRangeBonusM,
         }),
         effets: remote?.effects ?? [],
         sorts: sortsJouables(remote?.spellActivations, nomDuSort),

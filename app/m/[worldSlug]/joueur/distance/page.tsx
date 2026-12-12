@@ -17,6 +17,7 @@ import SoloShell from "@/components/solo/SoloShell";
 import { TableADistanceProvider } from "@/components/distance/TableADistanceContexte";
 import JeuJoueurDistance from "@/components/distance/JeuJoueurDistance";
 import ColonneFicheJoueur from "@/components/distance/ColonneFicheJoueur";
+import VueJoueuseDistance from "@/components/distance/VueJoueuseDistance";
 import type { Locale } from "@/src/i18n/request";
 
 /**
@@ -25,6 +26,9 @@ import type { Locale } from "@/src/i18n/request";
  * la barre d'intention — et la colonne droite, qui gagne l'onglet
  * « MJ, en privé ». Tout ce qu'affiche l'écran arrive avec la page (C1) ;
  * le fil se relit ensuite par le temps réel.
+ *
+ * V4-165 : pendant un combat, une bascule « Récit » / « Bataille » apparaît (l'écran
+ * de combat des joueuses, dont le journal est le fil) ; sans combat, l'écran d'avant.
  */
 export default async function JoueurDistancePage({ params }: { params: Promise<{ worldSlug: string }> }) {
   const { worldSlug } = await params;
@@ -81,19 +85,26 @@ export default async function JoueurDistancePage({ params }: { params: Promise<{
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TableADistanceProvider initial={table.view}>
-        <SoloShell
+        <VueJoueuseDistance
           worldSlug={worldSlug}
-          entete={
-            <span className="flex min-w-0 items-center gap-2">
-              <strong className="truncate font-semibold text-ink">{scene?.locationName ?? campaign.name}</strong>
-              <span className="text-xs text-ink-muted">Jeu à distance</span>
-            </span>
+          entityId={entityId}
+          entityName={(entityId ? noms.get(entityId) : undefined) ?? ""}
+          recit={
+            <SoloShell
+              worldSlug={worldSlug}
+              entete={
+                <span className="flex min-w-0 items-center gap-2">
+                  <strong className="truncate font-semibold text-ink">{scene?.locationName ?? campaign.name}</strong>
+                  <span className="text-xs text-ink-muted">Jeu à distance</span>
+                </span>
+              }
+              monde={<ColonneMonde worldSlug={worldSlug} campaignId={campaign.id} wiki={wiki} quests={quests} present={scene?.present ?? []} sketches={scene?.sketches ?? []} />}
+              mondeTelephone={<ColonneMondeTelephone worldSlug={worldSlug} campaignId={campaign.id} wiki={wiki} present={scene?.present ?? []} sketches={scene?.sketches ?? []} />}
+              quetes={<QuetesTelephone quests={quests} />}
+              jeu={<JeuJoueurDistance />}
+              fiche={<ColonneFicheJoueur campaignId={campaign.id} fiche={fiche} />}
+            />
           }
-          monde={<ColonneMonde worldSlug={worldSlug} campaignId={campaign.id} wiki={wiki} quests={quests} present={scene?.present ?? []} sketches={scene?.sketches ?? []} />}
-          mondeTelephone={<ColonneMondeTelephone worldSlug={worldSlug} campaignId={campaign.id} wiki={wiki} present={scene?.present ?? []} sketches={scene?.sketches ?? []} />}
-          quetes={<QuetesTelephone quests={quests} />}
-          jeu={<JeuJoueurDistance />}
-          fiche={<ColonneFicheJoueur campaignId={campaign.id} fiche={fiche} />}
         />
       </TableADistanceProvider>
     </div>

@@ -12,7 +12,7 @@ import { apercuZone, ciblesAEnvoyer, etapeSuivante, etapesZone, type EtapeZone, 
  * (sphère, cube, origine « point ») et/ou la direction (cône, ligne) sur le
  * plan, voit qui est dedans AVANT de valider. Le serveur recalcule les cibles
  * à partir de la même géométrie ; le MJ peut en décocher, et envoie alors
- * celles qu'il garde. Aucun chargement ici : les jetons viennent de l'appelant.
+ * celles qu'il garde (la joueuse aussi, pour une zone à créatures choisies). Aucun chargement ici : les jetons viennent de l'appelant.
  */
 
 const BOUTON_PRINCIPAL =
@@ -25,6 +25,7 @@ export default function PoseZone({
   spec,
   portee,
   estMj,
+  choisir = estMj,
   envoi,
   onValider,
   onAnnuler,
@@ -34,6 +35,8 @@ export default function PoseZone({
   spec: AreaPlacement;
   portee?: number;
   estMj: boolean;
+  /** V4-167 (Aval de la terre) : décocher des créatures du dedans, pour la joueuse aussi quand la zone vise « les créatures choisies ». Par défaut : le MJ seul. */
+  choisir?: boolean;
   envoi: boolean;
   onValider: (area: { point?: Point; aim?: Point }, ciblesRetenues: string[]) => void;
   onAnnuler: () => void;
@@ -50,7 +53,7 @@ export default function PoseZone({
   const apercu = apercuZone({ zone, jetons, point, aim });
   const dedans = apercu.etat === "ok" ? apercu.ids : [];
   const gardees = dedans.filter((id) => !retirees.includes(id));
-  const envoyer = ciblesAEnvoyer(dedans, estMj ? gardees : dedans);
+  const envoyer = ciblesAEnvoyer(dedans, choisir ? gardees : dedans);
   const nom = (id: string) => jetons.find((j) => j.id === id)?.label ?? id;
 
   function poser(e: EtapeZone, p: Point) {
@@ -88,7 +91,7 @@ export default function PoseZone({
           <span className="text-xs font-bold uppercase tracking-widest text-ink-muted">{t("dedansTitre", { n: dedans.length })}</span>
           {dedans.length === 0 && <p className="text-xs text-ink-muted">{t("personneDedans")}</p>}
           {dedans.map((id) =>
-            estMj ? (
+            choisir ? (
               <div key={id} className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={!retirees.includes(id)}

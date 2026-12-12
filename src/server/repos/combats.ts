@@ -309,6 +309,8 @@ export interface PlayerCombatViewRow {
   spell_object?: boolean | null;
   /** V4-146 (esquisse A) : les porteurs d'aura dans l'aura desquels le MJ a dit cet allié ; absente avant la migration du 11 décembre 2026 (12 h). */
   in_aura_of?: string[] | null;
+  /** V4-163 : le tour où la réaction d'un allié a été dépensée ; absente avant la migration du 12 décembre 2026 (12 h). */
+  reaction_at?: string | null;
 }
 
 /**
