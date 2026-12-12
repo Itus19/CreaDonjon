@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -18,7 +19,7 @@ import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
-import { cleDEtat, interditParEtats, profilDEtats, SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
+import { cleDEtat, interditParEtats, nomDEtat, profilDEtats } from "@/src/core/rules/etats";
 import { TAILLE_PJ_PAR_DEFAUT, tailleDe, vitesseEnTrainant, type Taille } from "@/src/core/rules/lutte";
 import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
 import { walkPath } from "@/src/core/rules/planPaths";
@@ -420,7 +421,7 @@ async function deplacerEnCombat(
     const peur = await approcheDeSaPeur(supabase, { campaignId: campagne, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point, immunites });
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
-  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId });
+  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
@@ -480,7 +481,7 @@ async function reculerEnCombat(
     const ennemis = rows.filter((r) => r.is_ally !== pj.is_ally && (r.hp_current ?? 0) > 0 && at[r.id]).map((r) => at[r.id]!);
     const dest = placeDeRecul({ places: freePlaces(lu.plan, at, pj.id), depuis: at[pj.id]!, ennemis, portee: vitesse });
     if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
-    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId });
+    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
     if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
@@ -490,8 +491,9 @@ async function reculerEnCombat(
   // Sans plan : ceux du combat qui étaient au contact passent à « proche » (un familier suit son maître).
   // V4-68 : empoigné, il ne recule pas ; ceux qu'il empoigne le suivent (il les traîne), et restent à son contact.
   const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
-  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })) }), "movement", EMPTY_TURN_BUDGET);
-  if (immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${(SRD_CONDITION_EFFECTS[immobile]?.label.fr ?? "un effet").toLowerCase()} : Vitesse 0).`] };
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.opportunite.campaignId);
+  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })), definitions }), "movement", EMPTY_TURN_BUDGET);
+  if (immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${(immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions)).toLowerCase()} : Vitesse 0).`] };
   const tenus = new Set(
     (await empoignadesTenues(supabase, { campaignId: params.opportunite.campaignId, lignes: rows }))
       .filter((x) => x.sourceId === pj.id)
@@ -535,15 +537,16 @@ export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], a
  */
 export async function pasDuPjEnCombat(
   supabase: TypedClient,
-  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; taille?: Taille; pcId: string },
+  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; taille?: Taille; pcId: string; /** V4-124 : la partie, pour lire ses états sur leurs fiches. */ campaignId?: string },
 ): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
   // V4-68 : Vitesse 0 (empoigné, entravé…) : il ne bouge pas.
   const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
-  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })) }), "movement", EMPTY_TURN_BUDGET);
-  if (immobile) return { point: at[pj.id]!, metres: 0, reached: false, reste: 0, immobile: SRD_CONDITION_EFFECTS[immobile]?.label.fr ?? "un effet" };
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })), definitions }), "movement", EMPTY_TURN_BUDGET);
+  if (immobile) return { point: at[pj.id]!, metres: 0, reached: false, reste: 0, immobile: immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions) };
   // V4-119 : Ralenti (botte Ralentissement), 3 m de moins, sans cumul.
   const vitesse = vitesseRalentie(params.vitesse, Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   const combat = await getCombatById(supabase, params.combatId);

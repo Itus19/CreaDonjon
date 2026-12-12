@@ -1,7 +1,9 @@
 import "server-only";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
+import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -68,7 +70,7 @@ import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsP
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, profilDEtats, sauvegardeSelonEtats, situationDAttaque, SRD_CONDITION_EFFECTS, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise } from "@/src/core/rules/roublard";
@@ -166,7 +168,12 @@ export async function jouerTourDesPnj(
 ): Promise<string[]> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return [];
-  const [combat, lignesLues] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  // V4-124 : les états se lisent sur les fiches du ruleset de la partie (en mémoire : aucune lecture par tour).
+  const [combat, lignesLues, definitions] = await Promise.all([
+    getCombatById(supabase, scene.activeCombatId),
+    listCombatParticipants(supabase, scene.activeCombatId),
+    definitionsDEtatsDeLaCampagne(supabase, params.campaignId),
+  ]);
   if (!combat || combat.status !== "running") return [];
   let lignes = lignesLues;
   // V4-154 : la fin du tour du personnage, juste avant ceux des PNJ : ses sauvegardes refaites (un sort de PNJ qui
@@ -436,6 +443,7 @@ export async function jouerTourDesPnj(
     profilDEtats({
       conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
       ...(row.id === pj.id && briquesDuPj.length > 0 ? { effets: briquesDuPj } : {}),
+      definitions,
     });
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
 
@@ -464,7 +472,7 @@ export async function jouerTourDesPnj(
     const source = lignes.find((l) => l.id === x.sourceId);
     const cible = lignes.find((l) => l.id === x.cibleId);
     if (!cible) continue;
-    if (!source || empoignadeRompue({ sourcePv: pv.get(source.id) ?? 0, sourceEtats: clesDEtats(source), auContact: contactEntre(source, cible) })) {
+    if (!source || empoignadeRompue({ sourcePv: pv.get(source.id) ?? 0, sourceEtats: clesDEtats(source), auContact: contactEntre(source, cible), definitions })) {
       finirPrise(x);
       faits.push(`${cible.label} n'est plus empoigné${source ? ` par ${source.label}` : ""}.`);
     }
@@ -555,7 +563,7 @@ export async function jouerTourDesPnj(
   const usagePj = zTurnUsage.safeParse(pj.turn_usage);
   let pjPeutFrapper =
     (pv.get(pj.id) ?? 0) > 0 &&
-    empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []) === null &&
+    empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions) === null &&
     reactionLibreCeRound(usagePj.success ? usagePj.data : EMPTY_TURN_USAGE, combat.round);
   const reponseOpportunite = enAttente?.opportunite ? (params.reprise?.opportunite ?? { frappe: false, faits: [] }) : null;
   if (reponseOpportunite) faits.push(...reponseOpportunite.faits);
@@ -778,7 +786,7 @@ export async function jouerTourDesPnj(
    * La fiche du personnage n'est lue ici que si elle l'est déjà.
    */
   const situationDeSauvegarde = (ligne: CombatParticipantRow, ability: Ability, source: SourceDeSauvegarde): Avantage => {
-    const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne));
+    const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne), definitions);
     if (ligne.id === pj.id) return ficheDuPj ? sauvegardeEnSituation(ficheDuPj.sheet, ability, faitsDuJet).avantage : "normal";
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     return fiche ? jetEnSituation(modificateursDesTraits(fiche.traits), ["save", `save.${ability}`], faitsDuJet).avantage : "normal";
@@ -808,7 +816,7 @@ export async function jouerTourDesPnj(
     const allies = lignes.filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && (pv.get(l.id) ?? 0) > 0);
     const surLePlan = plan !== null && at[cible.id] !== undefined;
     const contact = surLePlan
-      ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })))
+      ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })), definitions)
       : cible.id === pj.id && allies.some((l) => l.entity_id !== null && present.find((x) => x.entityId === l.entity_id)?.zone === "engaged" && !estNeutralise(etatsActuels(l)));
     if (contact) out.push("ally_adjacent_to_target");
     if (lumiere && (await enPleinSoleil())) out.push("in_sunlight");
@@ -1390,7 +1398,7 @@ export async function jouerTourDesPnj(
     const convoque = convoques.find((x) => x.participantId === pnj.id);
     if (convoque) {
       if (!auCombat(pnj)) continue;
-      const empecheC = empecheDAgir(etatsDe(pnj));
+      const empecheC = empecheDAgir(etatsDe(pnj), [], definitions);
       if (empecheC) {
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
@@ -1431,7 +1439,7 @@ export async function jouerTourDesPnj(
     // V4-67 : ce qu'il tenait prêt depuis son tour d'avant, et qui n'est pas parti, est perdu.
     if (preparationDe(preparees, combat.id, pnj.id)) retirerPrep(pnj.id);
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
-    const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : []);
+    const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions);
     if (empeche) {
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
@@ -1440,7 +1448,7 @@ export async function jouerTourDesPnj(
     let demiVitesse = false;
     if (clesDEtats(pnj).includes("prone") && (pv.get(pnj.id) ?? 0) > 0) {
       const immobile = interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET);
-      if (immobile) faits.push(`${pnj.label} reste à terre : ${SRD_CONDITION_EFFECTS[immobile]?.label.fr.toLowerCase() ?? "il ne peut pas bouger"}, il ne peut pas se relever.`);
+      if (immobile) faits.push(`${pnj.label} reste à terre : ${immobile === "effect" ? "il ne peut pas bouger" : nomDEtat(immobile, definitions).toLowerCase()}, il ne peut pas se relever.`);
       else {
         retirerMarque(pnj, "prone");
         demiVitesse = true;
@@ -1690,7 +1698,7 @@ export async function jouerTourDesPnj(
         faits.push(
           effraye
             ? `${pnj.label} n'ose pas s'approcher de ${ligneVisee.label}.`
-            : `${pnj.label} ne peut pas bouger (${SRD_CONDITION_EFFECTS[immobile!]?.label.fr ?? "un effet"}).`
+            : `${pnj.label} ne peut pas bouger (${immobile === null || immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions)}).`
         );
       }
     }
@@ -2336,6 +2344,11 @@ export async function jouerTourDesPnj(
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
   if (coupsSurPj.length > 0 && pj.entity_id) {
     faits.push(...(await jetsDeConcentration(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: pj.entity_id, pjLabel: pj.label, coups: coupsSurPj, aTerre: (pv.get(pj.id) ?? 0) <= 0, locale: params.locale ?? "fr" })));
+  }
+
+  // V4-167 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
+  if (coupsSurPj.length > 0 && pj.entity_id) {
+    faits.push(...(await formesSauvagesInterrompues(supabase, { campaignId: params.campaignId, entityIds: [pj.entity_id], callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).

@@ -24,12 +24,15 @@ export interface EncumbranceResult {
   disadvantageAbilities: readonly Ability[];
 }
 
-export function computeEncumbrance(strScore: number, carried: number, rules: EncumbranceRules): EncumbranceResult {
-  const capacity = strScore * rules.capacity_per_strength_lb;
+export function computeEncumbrance(strScore: number, carried: number, rules: EncumbranceRules, forceDesPorteurs = 0): EncumbranceResult {
+  // V4-97 : des porteurs à gages prennent leur part, jusqu'à leur propre capacité (leur Force × le même facteur).
+  const aide = Math.max(0, forceDesPorteurs) * rules.capacity_per_strength_lb;
+  const capacity = strScore * rules.capacity_per_strength_lb + aide;
+  const surSoi = Math.max(0, carried - aide);
   const tiers = [...rules.tiers].sort((a, b) => a.above_per_strength_lb - b.above_per_strength_lb);
   let reached = -1;
   tiers.forEach((tier, index) => {
-    if (carried > strScore * tier.above_per_strength_lb) reached = index;
+    if (surSoi > strScore * tier.above_per_strength_lb) reached = index;
   });
   if (reached < 0) return { carried, capacity, tier: "none", speedPenalty: 0, disadvantageAbilities: [] };
   const tier = tiers[reached];

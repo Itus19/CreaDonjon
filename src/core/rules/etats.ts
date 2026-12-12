@@ -17,9 +17,11 @@ import { lireMarqueDeCoupBrutal } from "./barbare";
  * sauvegardes, la concentration et le tour des PNJ, de la même façon pour un
  * PNJ et un PJ (`docs/CAP.md` §2 ter).
  *
- * Les définitions des quinze états du SRD vivent ici, en briques et sans
- * prose, tant que leurs fiches restent en prose (`condition_effects`) : V4-56
- * les reportera sur les fiches, et le moteur lira alors la fiche d'abord.
+ * V4-124 : le moteur lit les états sur leur FICHE (`condition_effects.effect`,
+ * chargée une fois par ruleset côté serveur, `definitionsDEtats.ts`) ; le
+ * profil garde ces définitions, et tout ce qui en découle (noms, sauvegardes,
+ * tests, attaques) les relit là. `SRD_CONDITION_EFFECTS` n'est plus que le
+ * repli d'une fiche sans briques, et la source de l'import du SRD.
  * Les dés restent au serveur (règle 8) : rien ici ne lance un dé.
  */
 
@@ -108,6 +110,50 @@ const CLE_PAR_LIBELLE: ReadonlyMap<string, string> = new Map([
   ["epuisement", "exhaustion"],
 ]);
 
+/** V4-124 — les définitions des états d'un ruleset, par clé (`poisoned`, ou la clé d'une fiche maison). */
+export type DefinitionsDEtats = Readonly<Record<string, DurableEffect>>;
+
+/**
+ * V4-124 — les définitions d'un ruleset, d'après ses fiches d'états : une
+ * fiche qui porte ses briques (`effect`) l'emporte ; une fiche sans briques
+ * retombe sur le SRD quand il connaît l'état, et ce repli est rendu
+ * (`replis`) pour être signalé. Un état du SRD sans fiche du tout dans le
+ * ruleset reste joué d'après le SRD, signalé de même. Une fiche maison sans
+ * briques n'est que décrite. Un état que la variante a désactivé (`desactivees`)
+ * n'est plus joué du tout, même s'il est au SRD.
+ */
+export function definitionsDesFiches(
+  fiches: readonly { key: string; name?: string; effect?: DurableEffect | null }[],
+  desactivees: readonly string[] = []
+): { definitions: DefinitionsDEtats; replis: string[] } {
+  const horsJeu = new Set(desactivees.map(cleDEtat));
+  const definitions: Record<string, DurableEffect> = {};
+  const replis: string[] = [];
+  for (const f of fiches) {
+    const key = cleDEtat(f.key);
+    // Sans nom français sur ses briques, l'état prend le nom de sa fiche (celui que le menu « + État » pose).
+    if (f.effect) definitions[key] = f.effect.label.fr || !f.name ? f.effect : { ...f.effect, label: { ...f.effect.label, fr: f.name } };
+  }
+  for (const f of fiches) {
+    const key = cleDEtat(f.key);
+    if (definitions[key] || !SRD_CONDITION_EFFECTS[key]) continue;
+    definitions[key] = SRD_CONDITION_EFFECTS[key]!;
+    replis.push(key);
+  }
+  for (const [key, def] of Object.entries(SRD_CONDITION_EFFECTS)) {
+    if (definitions[key] || horsJeu.has(key)) continue;
+    definitions[key] = def;
+    replis.push(key);
+  }
+  return { definitions, replis };
+}
+
+/** Le nom français d'un état, d'après ses définitions (une fiche maison comprise) ; la clé à défaut. */
+export function nomDEtat(key: string, definitions: DefinitionsDEtats = SRD_CONDITION_EFFECTS): string {
+  const def = definitions[key] ?? SRD_CONDITION_EFFECTS[key];
+  return def?.label.fr ?? Object.values(def?.label ?? {}).find((v): v is string => typeof v === "string") ?? key;
+}
+
 /** Les états qui ont une source (D10) : Charmé, Effrayé, Empoigné. Posés à la main, le MJ dit par qui (esquisse A, 9 décembre 2026). */
 export const ETATS_A_SOURCE: ReadonlySet<string> = new Set(
   Object.values(SRD_CONDITION_EFFECTS)
@@ -115,9 +161,21 @@ export const ETATS_A_SOURCE: ReadonlySet<string> = new Set(
     .map((d) => d.id)
 );
 
-/** Cet état (clé ou nom lisible) a-t-il une source à demander ? */
-export function demandeUneSource(etat: string): boolean {
-  return ETATS_A_SOURCE.has(cleDEtat(etat));
+/** Cet état (clé ou nom lisible) a-t-il une source à demander ? V4-124 : avec les définitions du ruleset, d'après sa fiche (D10). */
+export function demandeUneSource(etat: string, definitions?: DefinitionsDEtats): boolean {
+  if (!definitions) return ETATS_A_SOURCE.has(cleDEtat(etat));
+  return definitions[cleDansLesDefinitions(etat, definitions)]?.source_link !== undefined;
+}
+
+/** V4-124 — les noms (toutes langues) des états du ruleset dont la fiche porte un lien à la source : le menu « par qui ? » s'ouvre pour eux. */
+export function nomsDesEtatsASource(definitions: DefinitionsDEtats): string[] {
+  const noms = new Set<string>();
+  for (const [key, def] of Object.entries(definitions)) {
+    if (def.source_link === undefined) continue;
+    noms.add(key);
+    for (const l of Object.values(def.label)) if (typeof l === "string" && l.length > 0) noms.add(l);
+  }
+  return [...noms];
 }
 
 /** La clé de l'effet qui tient un état posé à la main avec sa source, sur une ligne de combat. */
@@ -132,6 +190,21 @@ export function cleDEtat(texte: string): string {
   const net = sansAccents(texte);
   if ((SRD_CONDITION_KEYS as readonly string[]).includes(net)) return net;
   return CLE_PAR_LIBELLE.get(net) ?? texte;
+}
+
+/**
+ * V4-124 — la clé d'un état d'après les définitions d'un ruleset : celles du
+ * SRD d'abord (`cleDEtat`), puis un état maison posé par son nom (« Maudit »)
+ * ou par sa clé (« maudit »).
+ */
+export function cleDansLesDefinitions(texte: string, definitions: DefinitionsDEtats): string {
+  const srd = cleDEtat(texte);
+  if (srd !== texte || definitions[texte]) return srd;
+  const net = sansAccents(texte);
+  for (const [key, def] of Object.entries(definitions)) {
+    if (sansAccents(key) === net || Object.values(def.label).some((l) => typeof l === "string" && sansAccents(l) === net)) return key;
+  }
+  return texte;
 }
 
 // ---------------------------------------------------------------------------
@@ -168,13 +241,15 @@ export interface ProfilDEtats {
   liens: { sourceId: string; lien: SourceLinkBrick }[];
   /** Les modificateurs déclarés des ÉTATS (ses propres jets) : sur la fiche d'un PJ, ou lus ici pour un PNJ. */
   modificateurs: DeclaredModifier[];
+  /** V4-124 : les définitions lues (celles des fiches du ruleset, ou le SRD), pour nommer les états et relire leurs briques. */
+  definitions: DefinitionsDEtats;
 }
 
 export function profilDEtats(p: {
   conditions: readonly EtatPorte[];
   effets?: readonly BriquesDEffet[];
-  /** Les définitions des états ; par défaut celles du SRD (V4-56 y mettra celles des fiches). */
-  definitions?: Readonly<Record<string, DurableEffect>>;
+  /** Les définitions des états : celles des fiches du ruleset (V4-124, `definitionsDEtats.ts`) ; par défaut le SRD. */
+  definitions?: DefinitionsDEtats;
   /** Vrai quand l'appelant calcule la perception (ADR 0078) : Aveuglé et Invisible ne changent pas l'attaque ici. */
   sansPerception?: boolean;
   /**
@@ -193,6 +268,7 @@ export function profilDEtats(p: {
     sauvegardes: {},
     liens: [],
     modificateurs: [],
+    definitions: defs,
   };
   const restreindre = (rs: readonly ActionRestriction[] | undefined, origine: Origine) => {
     for (const r of rs ?? []) {
@@ -217,11 +293,11 @@ export function profilDEtats(p: {
   // Les états, puis ceux qu'ils incluent, avec la source de l'état qui les inclut.
   const file: EtatPorte[] = [...p.conditions, ...(p.effets ?? []).flatMap((e) => (e.conditions ?? []).map((key) => ({ key, sourceId: e.sourceId })))];
   const vus = new Set<string>();
-  const immunes = new Set((p.immunites ?? []).map(cleDEtat));
+  const immunes = new Set((p.immunites ?? []).map((i) => cleDansLesDefinitions(i, defs)));
   while (file.length > 0) {
     const porte = file.shift()!;
     // « Empoisonné », « Poisoned » et « poisoned » sont le même état.
-    const key = cleDEtat(porte.key);
+    const key = cleDansLesDefinitions(porte.key, defs);
     const sourceId = porte.sourceId;
     const def = defs[key];
     // Un même état venu de deux sources : chaque source garde son lien.
@@ -314,10 +390,14 @@ const NOMS_SANS_TOUR: readonly (readonly [string, string])[] = [
  * créature ? Rend le nom de l'état pour le récit, ou `null`. Lu dans le
  * profil (D8), plus dans une liste écrite en dur.
  */
-export function empecheDAgir(conditions: readonly string[], effets: readonly BriquesDEffet[] = []): string | null {
-  const profil = profilDEtats({ conditions: conditions.map((key) => ({ key, sourceId: null })), effets });
+export function empecheDAgir(conditions: readonly string[], effets: readonly BriquesDEffet[] = [], definitions?: DefinitionsDEtats): string | null {
+  const profil = profilDEtats({ conditions: conditions.map((key) => ({ key, sourceId: null })), effets, ...(definitions ? { definitions } : {}) });
   if (!nePeutRienFaire(profil)) return null;
-  return NOMS_SANS_TOUR.find(([cle]) => profil.etats.includes(cle))?.[1] ?? "un effet qui l'en empêche";
+  const connu = NOMS_SANS_TOUR.find(([cle]) => profil.etats.includes(cle))?.[1];
+  if (connu) return connu;
+  // V4-124 : un état maison qui retire le tour se dit par son nom.
+  const maison = profil.etats.find((k) => !(k in SRD_CONDITION_EFFECTS) && (profil.definitions[k]?.restrictions ?? []).includes("no_action"));
+  return maison ? nomDEtat(maison, profil.definitions).toLowerCase() : "un effet qui l'en empêche";
 }
 
 // ---------------------------------------------------------------------------
@@ -358,7 +438,7 @@ export function situationDAttaque(p: {
   let avantages = 0;
   let desavantages = 0;
   const raisons: string[] = [];
-  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  const nom = (k: string) => nomDEtat(k, p.cible.definitions);
   for (const a of p.cible.attaquesContre) {
     const joue = a.range === "any" || (a.range === "contact") === p.auContact;
     if (!joue) continue;
@@ -437,9 +517,9 @@ export function sauvegardeSelonEtats(profil: ProfilDEtats, ability: Ability): "f
 
 /** Les états qui pèsent sur une sauvegarde du porteur (ratée d'office ou avec l'avantage, le désavantage), par leur nom français. */
 export function raisonsDeSauvegarde(profil: ProfilDEtats, ability: Ability): string[] {
-  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  const nom = (k: string) => nomDEtat(k, profil.definitions);
   return profil.etats.filter((k) => {
-    const def = SRD_CONDITION_EFFECTS[k];
+    const def = profil.definitions[k];
     if (!def) return false;
     return (def.rolls?.saves ?? []).some((s) => s.abilities.includes(ability)) || def.modifiers.some((m) => m.target === "save" || m.target === `save.${ability}`);
   }).map(nom);
@@ -460,10 +540,10 @@ export function testSelonEtats(
   const cibles = new Set(["check", `check.${p.ability}`, ...(p.initiative ? ["initiative"] : [])]);
   const sources: Avantage[] = [];
   const raisons = new Set<string>();
-  const nom = (k: string) => SRD_CONDITION_EFFECTS[k]?.label.fr ?? k;
+  const nom = (k: string) => nomDEtat(k, profil.definitions);
   const joue = (m: DeclaredModifier) => cibles.has(m.target) && (m.op === "advantage" || m.op === "disadvantage");
   for (const m of profil.modificateurs) if (joue(m)) sources.push(m.op === "advantage" ? "advantage" : "disadvantage");
-  for (const k of profil.etats) if (SRD_CONDITION_EFFECTS[k]?.modifiers.some(joue)) raisons.add(nom(k));
+  for (const k of profil.etats) if (profil.definitions[k]?.modifiers.some(joue)) raisons.add(nom(k));
   const enVue = p.sourceEnVue ?? (() => true);
   for (const { sourceId, lien } of profil.liens) {
     if (!lien.disadvantage_in_sight?.includes("check") || !enVue(sourceId)) continue;

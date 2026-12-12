@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { validateBlockData } from "../schemas/rule-blocks/blocks";
+import { zActivationBlockData } from "../schemas/rule-blocks/playable";
+import { resolveChoices, type ChoiceSource } from "./choices";
+import { clesDesAptitudes, resolveChoiceTarget } from "./sheet";
+import { initiativeUtile } from "./reactionsAuxEvenements";
+import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "./rollWindow";
+import { instantiateDurableEffect, expireEffects } from "./durableEffects";
+import { freeCastKey, freeCastTrackers, lancerSansEmplacement } from "./magicien";
+import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
+import type { Rng } from "../dice/rng";
+
+/**
+ * V4-167 — le druide complet : les règles saisies à la main se lisent comme le
+ * moteur les lira après l'import (`ingest-srd.ts`), et font ce que dit le SRD 5.2.1.
+ */
+
+const lire = (fichier: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${fichier}`), "utf-8")) as Record<string, Record<string, unknown>>;
+const PLAYABLE = lire("playable-2024.json");
+const MODIFIERS = lire("modifiers-2024.json");
+const CHOICES = lire("choices-2024.json");
+const GRANTED = lire("granted-spells-2024.json");
+
+const bloc = (cle: string) => zActivationBlockData.parse((PLAYABLE[cle] as { activation: unknown }).activation);
+const ressources = (cle: string) => (validateBlockData("resources", (PLAYABLE[cle] as { resources: unknown }).resources) as { resources: { key: string; recharge: string }[] }).resources;
+const choix = (cle: string) => validateBlockData("choices", { grants: CHOICES[cle]!.grants }) as { grants: ChoiceGrant[] };
+const source = (cle: string, classKey = "druid"): ChoiceSource => ({ key: cle, label: cle, layer: 3, grants: choix(cle).grants, classKey });
+const des = (...valeurs: number[]): Rng => {
+  let i = 0;
+  return { nextInt: () => valeurs[i++] ?? 0 };
+};
+const degats = (p: Partial<PendingRoll> = {}): PendingRoll => ({
+  kind: "damage",
+  roller: "sylve",
+  target: "loup",
+  natural: null,
+  total: 6,
+  critRange: 20,
+  ac: null,
+  dc: null,
+  acBonus: 0,
+  damage: { base: 6, multiplier: 1 },
+  weaponProperties: ["finesse", "melee"],
+  ...p,
+});
+
+describe("les fiches du druide se lisent", () => {
+  it("Druidique : Communication avec les animaux toujours préparé", () => {
+    expect(GRANTED["druid-druidic"]!.spells).toEqual([{ key: "speak-with-animals", always_prepared: true }]);
+  });
+
+  it("Ordre primitif : Magicien (un sort mineur de plus, la Sagesse au moins +1 en Arcanes et Nature) ou Gardien (armes de guerre, armure intermédiaire)", () => {
+    const magicien = resolveChoices({ sources: [source("druid-primal-order")], choices: { "druid-primal-order.order": ["magician"], "druid-primal-order.order.magician.cantrip": ["shillelagh"] }, characterLevel: 1, classLevels: { druid: 1 } });
+    const option = magicien.features.find((f) => f.option === "magician")!;
+    expect(option.modifiers.map((m) => m.target)).toEqual(["skill.arcana", "skill.nature"]);
+    expect(magicien.features.some((f) => f.spells?.some((s) => s.key === "shillelagh"))).toBe(true);
+    const gardien = resolveChoices({ sources: [source("druid-primal-order")], choices: { "druid-primal-order.order": ["warden"] }, characterLevel: 1, classLevels: { druid: 1 } });
+    expect(gardien.features.find((f) => f.option === "warden")!.modifiers.map((m) => m.target)).toEqual(["prof.weapon.martial", "prof.armor.medium"]);
+  });
+
+  it("Compagnon sauvage : la forme au choix comme Appel de familier, jusqu'au repos LONG seulement", () => {
+    const b = bloc("druid-wild-companion");
+    for (const v of b.activations[0]!.variants!) expect(v.effects[0]).toMatchObject({ action: "summon", replaces: true, creature_choices: { keys: expect.arrayContaining(["owl", "cat"]) } });
+    expect(b.durable_effects[0]!.duration).toEqual({ unit: "until_rest", rest: "long" });
+    expect(PLAYABLE["druid-wild-companion"]!.coverage).toEqual({ gaps: [] });
+    const familier = instantiateDurableEffect(b.durable_effects[0]!, { activationId: "wild-companion", bearer: "sylve", source: "sylve", locale: "fr", round: null, currentTurn: null });
+    expect(familier.untilRest).toBe("long");
+    expect(expireEffects([familier], { kind: "rest", rest: "short" }).kept).toHaveLength(1);
+    expect(expireEffects([familier], { kind: "rest", rest: "long" }).expired.map((x) => x.reason)).toEqual(["rest"]);
+  });
+
+  it("Regain sauvage : un emplacement rend une Forme sauvage s'il n'en reste plus (une fois par tour) ; une Forme sauvage rend un emplacement de niveau 1 (repos long)", () => {
+    const [versForme, versEmplacement] = bloc("druid-wild-resurgence").activations;
+    expect(versForme!.cost).toEqual({ action: "none", resources: [], slot: { level: 1 } });
+    expect(versForme!.limit).toEqual({ per: "turn" });
+    expect(JSON.stringify(versForme!.requires)).toContain("resource.wild-shape.left");
+    expect(versEmplacement!.cost.resources.map((r) => r.key)).toEqual(["wild-shape", "wild-resurgence"]);
+    expect(versEmplacement!.effects[0]).toMatchObject({ action: "restore_resource", key: "spell_slot.1" });
+    expect(ressources("druid-wild-resurgence")[0]).toMatchObject({ key: "wild-resurgence", recharge: "long_rest" });
+  });
+
+  it("Archidruide : à l'Initiative, une Forme sauvage revient seulement s'il n'en reste aucune ; Magicien de la nature, 2 niveaux d'emplacement par utilisation", () => {
+    const [eternelle, magicienDeLaNature] = bloc("druid-archdruid").activations;
+    const maxima = [{ key: "wild-shape", max: 4 }];
+    expect(initiativeUtile(eternelle!, { "wild-shape": 4 }, maxima)).toBe(true);
+    expect(initiativeUtile(eternelle!, { "wild-shape": 3 }, maxima)).toBe(false);
+    expect(magicienDeLaNature!.variants!.map((v) => [v.cost!.resources[0]!.amount, (v.effects[0] as { key: string }).key])).toEqual([
+      [{ op: "num", value: 1 }, "spell_slot.2"],
+      [{ op: "num", value: 2 }, "spell_slot.4"],
+      [{ op: "num", value: 3 }, "spell_slot.6"],
+      [{ op: "num", value: 4 }, "spell_slot.8"],
+    ]);
+  });
+});
+
+describe("Fureur élémentaire (Druide 7 et 15)", () => {
+  const fureur = (option: string) => resolveChoices({ sources: [source("druid-elemental-fury")], choices: { "druid-elemental-fury.fury": [option] }, characterLevel: 7, classLevels: { druid: 7 } });
+
+  it("Incantation puissante : la Sagesse aux dégâts des sorts mineurs", () => {
+    expect(fureur("potent-spellcasting").features[0]!.modifiers).toMatchObject([{ target: "damage.spell.cantrip", op: "add" }]);
+  });
+
+  it("Attaques primitives : offerte seulement avec l'option, sur une attaque d'arme ou de bête, 1d8 du type choisi ; 2d8 au niveau 15", () => {
+    const a = bloc("druid-elemental-fury").activations[0]!;
+    const candidat = { actorId: "sylve", ruleKey: "druid-elemental-fury", activation: a, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 };
+    const pour = (features: string[]) => eligibleReactions({ roll: degats(), candidates: [candidat], ctx: { actors: { sylve: { conditions: [], features, numbers: {} } } }, teams: { sylve: "pj" }, stamp: null, rng: des() }).choices;
+    expect(pour([])).toEqual([]);
+    expect(pour(clesDesAptitudes(fureur("primal-strike").features)).map((c) => c.ruleKey)).toEqual(["druid-elemental-fury"]);
+    expect(a.variants!.map((v) => v.id)).toEqual(["cold", "fire", "lightning", "thunder"]);
+    const feu = a.variants!.find((v) => v.id === "fire")!;
+    const au7 = applyRollOperations(degats(), [{ actorId: "sylve", operations: feu.roll_operations!, numbers: { "class.level": 7 } }], des(7, 7)).roll;
+    expect(au7.total).toBe(6 + 8);
+    const au15 = applyRollOperations(degats(), [{ actorId: "sylve", operations: feu.roll_operations!, numbers: { "class.level": 15 } }], des(7, 7)).roll;
+    expect(au15.total).toBe(6 + 16);
+  });
+});
+
+describe("Cercle de la Terre", () => {
+  it("Aval de la terre : une Forme sauvage, Sphère de 3 m à 18 m, JS Con, 2d6 nécrotiques (3d6 au 10, 4d6 au 14), puis un soin ouvert par le jeton", () => {
+    const b = bloc("land-lands-aid");
+    const [aide, soin] = b.activations;
+    expect(aide!.cost).toEqual({ action: "magic", resources: [{ key: "wild-shape", amount: { op: "num", value: 1 } }] });
+    expect(aide!.targets).toMatchObject({ kind: "area", area: { shape: "sphere", size: 3, origin: "point" }, range: { value: 18 } });
+    expect(aide!.effects[0]).toMatchObject({ action: "saving_throw", ability: "con" });
+    expect(b.durable_effects[0]!.token).toMatchObject({ grants: soin!.id, uses: 1 });
+    expect(soin!.effects[0]).toMatchObject({ action: "heal", who: "target" });
+  });
+
+  it("Protégé de dame Nature : immunité au poison ; la Résistance suit le terrain choisi", () => {
+    const mods = (validateBlockData("modifiers", { modifiers: MODIFIERS["land-natures-ward"]!.modifiers }) as { modifiers: { target: string }[] }).modifiers;
+    expect(mods[0]!.target).toBe("immune_condition.poisoned");
+    const t = mods[1]!.target;
+    expect(resolveChoiceTarget(t, { "land-circle-of-the-land-spells.land": ["polar"] })).toBe("resist.cold");
+    expect(resolveChoiceTarget(t, { "land-circle-of-the-land-spells.land": "arid" })).toBe("resist.fire");
+    expect(resolveChoiceTarget(t, { "land-circle-of-the-land-spells.land": ["tropical"] })).toBe("resist.poison");
+    expect(resolveChoiceTarget(t, {})).toBeNull();
+  });
+
+  it("Ressourcement : un seul lancer gratuit par repos long pour tous les sorts du cercle, à partir du niveau 6", () => {
+    const terre = choix("land-circle-of-the-land-spells").grants[0]!;
+    if (terre.from.kind !== "option") throw new Error("option attendue");
+    const aride = terre.from.options.find((o) => o.id === "arid")!.spells!;
+    expect(aride.find((s) => s.key === "fire-bolt")!.free_cast).toBeUndefined();
+    const fc = aride.find((s) => s.key === "fireball")!.free_cast!;
+    expect(fc).toEqual({ uses: 1, refresh: "long_rest", pool: "natural-recovery", from_level: 6 });
+    expect(freeCastKey("fireball", fc)).toBe(freeCastKey("blur", fc));
+    expect(freeCastTrackers([{ key: "blur", freeCast: fc }, { key: "fireball", freeCast: fc }])).toEqual([{ key: "free-cast:natural-recovery", recharge: "long_rest" }]);
+    const lancer = (utilises: number) => lancerSansEmplacement({ accorde: { key: "fireball", freeCast: fc }, utilises, niveauDuSort: 3, niveauEmplacement: 3, emplacementDemande: false, maitrise: 3 });
+    expect(lancer(0)).toEqual({ gratuit: true, ressource: "free-cast:natural-recovery" });
+    expect(lancer(1).gratuit).toBe(false);
+    expect(ressources("land-natural-recovery")[0]).toMatchObject({ key: "natural-recovery-slots", recharge: "long_rest" });
+  });
+});

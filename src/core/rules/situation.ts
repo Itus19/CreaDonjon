@@ -1,6 +1,6 @@
 import type { ModifierCondition, Situation } from "../schemas/rule-blocks/primitives";
 import type { FormulaNode } from "../formula/ast";
-import { cleDEtat, combinerTous, profilDEtats, type Avantage } from "./etats";
+import { cleDansLesDefinitions, combinerTous, profilDEtats, SRD_CONDITION_EFFECTS, type Avantage, type DefinitionsDEtats } from "./etats";
 import { CONTACT_METRES, distance, type Point } from "./geometry";
 import { effectBranches, type EffectNode } from "./triggers";
 import type { Ability } from "./abilities";
@@ -28,6 +28,8 @@ export interface FaitsDuJet {
   etatsEnJeu?: readonly string[];
   /** V4-107 (B5) : les effets qui durent que le porteur a posés sur la cible (leur `id` de fiche) ; absent : aucun connu. */
   marques?: readonly string[];
+  /** V4-124 : les états du ruleset (leur fiche) ; absent : le SRD. */
+  definitions?: DefinitionsDEtats;
 }
 
 /** La condition d'un modificateur est-elle vraie pour ce jet ? Les états se comparent par leur clé (« Empoisonné » = `poisoned`). */
@@ -42,12 +44,12 @@ export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
     case "has_condition": {
       // Les états inclus comptent : Étourdi est aussi Neutralisé.
       const etats = c.who === "self" ? f.porteur : f.cible;
-      return etats !== undefined && avecInclus(etats).includes(cleDEtat(c.key));
+      return etats !== undefined && avecInclus(etats, f.definitions).includes(cleDansLesDefinitions(c.key, f.definitions ?? SRD_CONDITION_EFFECTS));
     }
     case "situation":
       return f.situations.includes(c.key);
     case "save_vs_condition":
-      return (f.etatsEnJeu ?? []).some((e) => cleDEtat(e) === cleDEtat(c.key));
+      return (f.etatsEnJeu ?? []).some((e) => cleDansLesDefinitions(e, f.definitions ?? SRD_CONDITION_EFFECTS) === cleDansLesDefinitions(c.key, f.definitions ?? SRD_CONDITION_EFFECTS));
     case "target_bears_effect":
       return (f.marques ?? []).includes(c.key);
   }
@@ -71,8 +73,8 @@ export function lisLesMarques(mods: readonly { if?: ModifierCondition }[]): bool
 }
 
 /** Les clés des états portés, ceux qu'ils incluent compris (Paralysé → Neutralisé). */
-function avecInclus(etats: readonly string[]): string[] {
-  return profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })) }).etats;
+function avecInclus(etats: readonly string[], definitions?: DefinitionsDEtats): string[] {
+  return profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), ...(definitions ? { definitions } : {}) }).etats;
 }
 
 /** D'où vient une sauvegarde : un sort (donc un effet magique), un autre effet magique, les états qu'elle évite ou finit, une source que le porteur voit. */
@@ -84,12 +86,12 @@ export interface SourceDeSauvegarde {
 }
 
 /** Les faits d'une sauvegarde, d'après sa source et les états du porteur. */
-export function faitsDeSauvegarde(src: SourceDeSauvegarde, porteur?: readonly string[]): FaitsDuJet {
+export function faitsDeSauvegarde(src: SourceDeSauvegarde, porteur?: readonly string[], definitions?: DefinitionsDEtats): FaitsDuJet {
   const situations: Situation[] = [];
   if (src.sort) situations.push("save_vs_spell");
   if (src.sort || src.magique) situations.push("save_vs_magic");
   if (src.sourceVue) situations.push("save_vs_seen_source");
-  return { situations, ...(porteur ? { porteur } : {}), etatsEnJeu: src.etats ?? [] };
+  return { situations, ...(porteur ? { porteur } : {}), etatsEnJeu: src.etats ?? [], ...(definitions ? { definitions } : {}) };
 }
 
 /** Les états que pose l'échec d'une sauvegarde (`apply_condition`), branches imbriquées comprises : ceux qu'elle évite. */
@@ -186,9 +188,9 @@ export function modificateursDesTraits(traits: readonly { name: string }[] | und
  * sur le plan) ? `null` : la position de la cible est inconnue. Un allié sans
  * position ne compte pas.
  */
-export function allieAuContact(cible: Point | null, allies: readonly { pos: Point | null; conditions: readonly string[] }[]): boolean | null {
+export function allieAuContact(cible: Point | null, allies: readonly { pos: Point | null; conditions: readonly string[] }[], definitions?: DefinitionsDEtats): boolean | null {
   if (!cible) return null;
-  return allies.some((a) => a.pos !== null && distance(a.pos, cible) <= CONTACT_METRES + 1e-9 && !avecInclus(a.conditions).includes("incapacitated"));
+  return allies.some((a) => a.pos !== null && distance(a.pos, cible) <= CONTACT_METRES + 1e-9 && !avecInclus(a.conditions, definitions).includes("incapacitated"));
 }
 
 /**

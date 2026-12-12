@@ -1,4 +1,7 @@
 import "server-only";
+import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
+import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
+import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
@@ -49,6 +52,7 @@ import {
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
+import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
@@ -211,6 +215,8 @@ export interface CharacterActionContext {
   openChoices: OpenChoice[];
   /** V3.1-119 : les mêmes choix résolus avec d'AUTRES réponses, pour valider une réponse avant de l'écrire. */
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
+  /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
+  formeSauvage: FormePortee | null;
 }
 
 /**
@@ -301,6 +307,8 @@ export async function resolveCharacterActionContext(
   ]);
   const ruleNameByKey: Record<string, string> = Object.fromEntries(ruleNames);
   const carriedWeight = totalCarriedWeight(inventoryData?.items ?? [], weightByKey);
+  // V4-97 : en solo, les porteurs à gages prennent leur part de la charge (leur Force). Une lecture de la scène, en solo seulement.
+  const porteurs = campaign?.mode === "solo" && campaignId ? forceDesPorteurs((await getSceneState(supabase, campaignId))?.gages?.[entityId] ?? []) : 0;
 
   const dexScore = characterData.abilities.base.dex;
   const dexMod = Math.floor((dexScore - 10) / 2);
@@ -394,6 +402,8 @@ export async function resolveCharacterActionContext(
     if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
     return e ? [e] : [];
   });
+  // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
+  const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const sheet = characterSheet(
     build,
     // V3.1-115 : plafond de caracteristique et charge lus dans les regles du ruleset.
@@ -404,8 +414,9 @@ export async function resolveCharacterActionContext(
       proficiencyKeys: assembled.proficiencies.map((p) => p.key),
     },
     equippedItems,
-    [...activeEffectsForSheet(activeEffects, entityId), ...(options?.receivedAuras ?? [])],
-    carriedWeight
+    [...activeEffectsForSheet(activeEffects, entityId), ...(formeSauvage ? [effetDuProfil(formeSauvage)] : []), ...(options?.receivedAuras ?? [])],
+    carriedWeight,
+    porteurs
   );
 
   const hitDiceTotals: Record<string, number> = {};
@@ -439,6 +450,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     activeEffects,
+    formeSauvage,
   };
 }
 
@@ -544,6 +556,26 @@ async function lancerLesDegatsAPart(
   return parts;
 }
 
+
+/**
+ * V4-167 (ADR 0164) — l'arme d'un jet : un objet équipé du sac, ou, sous Forme
+ * sauvage, une attaque de la bête (`forme:<action>`). Sous forme, les armes du
+ * sac ne se tiennent plus : seules celles de la bête répondent.
+ */
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+  if (ctx.formeSauvage) {
+    const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
+    return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
+  }
+  const item = ctx.inventoryData?.items.find((i) => i.id === id);
+  if (!item) return { error: "item_not_found" };
+  const ref = itemRef(item);
+  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  if (!weapon) return { error: "not_a_weapon" };
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon };
+}
+
+
 /** Jet d'attaque d'une arme equipee (V1-B5). Le serveur relance la fiche derivee, jamais confiance en un modificateur envoye par le client. */
 export async function rollWeaponAttack(
   supabase: TypedClient,
@@ -567,17 +599,15 @@ export async function rollWeaponAttack(
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
 
-  const item = ctx.inventoryData?.items.find((i) => i.id === params.itemId);
-  if (!item) return { error: "item_not_found" };
-  const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  if (!weapon) return { error: "not_a_weapon" };
+  const tenue = armeDuPersonnage(ctx, params.itemId);
+  if ("error" in tenue) return tenue;
+  const weapon = tenue.weapon;
 
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${item.id}`, ...(params.faits ? { faits: params.faits } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${params.itemId}`, ...(params.faits ? { faits: params.faits } : {}) });
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.
@@ -603,7 +633,7 @@ export async function rollWeaponAttack(
     attribution: { entityId: ctx.entityId, kind: "attack", naturalD20: naturalD20FromTrace(attack.trace) },
     detail: {
       who: ctx.entityName,
-      what: `Attaque — ${itemLabel(item, ctx.ruleNameByKey)}`,
+      what: `Attaque — ${tenue.label}`,
       trace: attack.trace,
       isCritical: attack.isCritical,
       isCriticalFail: attack.isCriticalFail,
@@ -611,7 +641,7 @@ export async function rollWeaponAttack(
     },
   });
 
-  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), attack, recorded: params.campaignId !== null };
+  return { weaponLabel: tenue.label, attack, recorded: params.campaignId !== null };
 }
 
 /** Jet de degats d'une arme equipee — `critical` vient du jet d'attaque precedent (l'appelant le sait deja). */
@@ -633,11 +663,9 @@ export async function rollWeaponDamage(
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
 
-  const item = ctx.inventoryData?.items.find((i) => i.id === params.itemId);
-  if (!item) return { error: "item_not_found" };
-  const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-  if (!weapon) return { error: "not_a_weapon" };
+  const tenue = armeDuPersonnage(ctx, params.itemId);
+  if ("error" in tenue) return tenue;
+  const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
@@ -646,7 +674,7 @@ export async function rollWeaponDamage(
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
-  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${item.id}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+  const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${params.itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(params.faits ? { faits: params.faits } : {}) });
   // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
   const des = separerDesTypes(extra.dice, weapon.damageType ?? undefined);
 
@@ -660,16 +688,16 @@ export async function rollWeaponDamage(
     attribution: { entityId: ctx.entityId, kind: "damage" },
     detail: {
       who: ctx.entityName,
-      what: `Degats — ${itemLabel(item, ctx.ruleNameByKey)}${params.lightExtra ? " (attaque en plus)" : ""}`,
+      what: `Degats — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
       trace: damage.trace,
       damageType: weapon.damageType,
       critical: params.critical,
     },
   });
 
-  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${itemLabel(item, ctx.ruleNameByKey)}`, dice: des.aPart, critical: params.critical });
+  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${tenue.label}`, dice: des.aPart, critical: params.critical });
 
-  return { weaponLabel: itemLabel(item, ctx.ruleNameByKey), damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
+  return { weaponLabel: tenue.label, damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
 }
 
 export interface CastSpellOutcome {
@@ -829,7 +857,7 @@ export async function castSpell(
      */
     jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
@@ -845,6 +873,15 @@ export async function castSpell(
   const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
+  // V4-167 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
+  // Un sort lancé par l'effet d'une aptitude (`free`) n'est pas « lancé par le druide » sous forme : il passe.
+  if (ctx.formeSauvage && !params.free) {
+    const permis = sortPermisSousForme({
+      sortsDeBete: ctx.sheet.features.some((f) => f.key === SORTS_DE_BETE),
+      materielCouteux: casting?.success ? composanteCouteuse(casting.data.material) !== null : false,
+    });
+    if (!permis.ok) return { error: permis.reason };
+  }
   // V4-129 : un sort accordé avec un lancer gratuit (Maîtrise des sorts, Sorts de prédilection), à son niveau.
   // Une lecture de l'état de jeu de plus, seulement pour un sort qui a un lancer gratuit.
   const accorde = ctx.sheet.grantedSpells.find((g) => g.key === params.spellKey && g.freeCast);
@@ -852,7 +889,7 @@ export async function castSpell(
   const gratuit = runtimeAvant
     ? lancerSansEmplacement({
         accorde,
-        utilises: runtimeAvant.resources[freeCastKey(params.spellKey)] ?? 0,
+        utilises: runtimeAvant.resources[freeCastKey(params.spellKey, accorde?.freeCast)] ?? 0,
         niveauDuSort,
         niveauEmplacement: params.slotLevel,
         emplacementDemande: params.freeCastMode === "never",
@@ -932,7 +969,7 @@ export async function castSpell(
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
         const damageType = info.damageType ?? transmute ?? summary.damageType;
-        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
@@ -1209,6 +1246,8 @@ export interface RestOutcome {
 const SHORT_REST_MINUTES = 60;
 /** V3.2-218 : la ressource que déclare Restauration magique (`data/srd/playable-2024.json`). */
 const ARCANE_RECOVERY_RESOURCE = "arcane-recovery";
+/** V4-167 : la ressource de Ressourcement (playable-2024.json, `land-natural-recovery`). */
+const NATURAL_RECOVERY_RESOURCE = "natural-recovery-slots";
 const LONG_REST_MINUTES = 8 * 60;
 
 async function advanceSceneClockForRest(supabase: TypedClient, campaignId: string | null, minutes: number, callerId: string): Promise<void> {
@@ -1355,18 +1394,26 @@ export async function takeShortRest(
     ],
   };
   // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
+  // V4-167 — Ressourcement (Cercle de la Terre) : la même règle, au niveau de Druide, avec sa propre ressource.
   let slotsRecovered: Record<string, number> | undefined;
-  const restauration = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === ARCANE_RECOVERY_RESOURCE) : undefined;
-  const niveauMagicien = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard")?.level ?? 0;
-  if (restauration && niveauMagicien > 0 && (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) < restauration.max) {
-    const rendus = arcaneRecoverySlots({ used: state.spell_slots_used, wizardLevel: niveauMagicien });
-    if (Object.keys(rendus).length > 0) {
-      slotsRecovered = rendus;
-      const utilises = { ...state.spell_slots_used };
-      for (const [niveau, n] of Object.entries(rendus)) utilises[niveau] = Math.max(0, (utilises[niveau] ?? 0) - n);
-      basePatch.spell_slots_used = utilises;
-      basePatch.resources = { ...basePatch.resources, [ARCANE_RECOVERY_RESOURCE]: (basePatch.resources?.[ARCANE_RECOVERY_RESOURCE] ?? 0) + 1 };
+  for (const { ressource, classe } of [
+    { ressource: ARCANE_RECOVERY_RESOURCE, classe: "wizard" },
+    { ressource: NATURAL_RECOVERY_RESOURCE, classe: "druid" },
+  ]) {
+    const restauration = params.arcaneRecovery ? ctx.sheet.resources.find((r) => r.key === ressource) : undefined;
+    const niveauDeClasse = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === classe)?.level ?? 0;
+    if (!restauration || niveauDeClasse === 0 || (basePatch.resources?.[ressource] ?? 0) >= restauration.max) continue;
+    const dejaUtilises = basePatch.spell_slots_used ?? state.spell_slots_used;
+    const rendus = arcaneRecoverySlots({ used: dejaUtilises, wizardLevel: niveauDeClasse });
+    if (Object.keys(rendus).length === 0) continue;
+    slotsRecovered = { ...slotsRecovered };
+    const utilises = { ...dejaUtilises };
+    for (const [niveau, n] of Object.entries(rendus)) {
+      utilises[niveau] = Math.max(0, (utilises[niveau] ?? 0) - n);
+      slotsRecovered[niveau] = (slotsRecovered[niveau] ?? 0) + n;
     }
+    basePatch.spell_slots_used = utilises;
+    basePatch.resources = { ...basePatch.resources, [ressource]: (basePatch.resources?.[ressource] ?? 0) + 1 };
   }
   // V4-134 — Restauration ensorcelée : des points de sorcellerie dépensés, une fois par repos long (même drapeau d'office que le solo).
   let pointsRestaures = 0;
@@ -1384,7 +1431,7 @@ export async function takeShortRest(
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, Restauration magique (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,
@@ -1461,6 +1508,8 @@ export async function takeLongRest(
         ...state.choices_to_refresh,
         ...choicesToRefresh(ctx.openChoices, "long_rest"),
         ...(hasSpellbook(ctx.spellcastingData) ? [PREPARED_SPELLS_REFRESH_KEY] : []),
+        // V4-167 (esquisse A) : un druide peut échanger une forme connue de Forme sauvage au réveil.
+        ...(ctx.sheet.features.some((f) => f.key === FORME_SAUVAGE) ? [CHOIX_FORMES_CONNUES] : []),
       ]),
     ],
   };

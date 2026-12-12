@@ -1,4 +1,5 @@
 import "server-only";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -263,7 +264,7 @@ export async function gatherReactors(
     }
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
-    const actor: TriggerActorState = { conditions: [...state.conditions], features: ctx.sheet.features.map((f) => f.key), numbers: numbersByRule[premiere] ?? {} };
+    const actor: TriggerActorState = { conditions: [...state.conditions], features: clesDesAptitudes(ctx.sheet.features), numbers: numbersByRule[premiere] ?? {} };
     pool.ctx = { actors: { ...pool.ctx.actors, [pc.entity_id]: actor } };
   }
   // V4-125 : les états des autres participants (un monstre Invisible ou Caché), pour qu'une réaction qui exige de voir

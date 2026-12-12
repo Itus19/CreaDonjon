@@ -12,6 +12,8 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_slot_available: { status: 409, error: "Plus d'emplacement de ce niveau." },
   no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },
   metamagic_refused: { status: 409, error: "Cette Métamagie ne joue pas : option non choisie, sort qui ne s’y prête pas, une option de trop, ou plus assez de points de sorcellerie." },
+  wild_shape_no_spell: { status: 409, error: "Sous Forme sauvage, pas de sort : il faut d'abord reprendre sa forme." },
+  wild_shape_costly_material: { status: 409, error: "Même avec Sorts de bête, un sort à composante coûteuse ou consumée ne se lance pas sous forme de Bête." },
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },
   not_a_spellcaster: { status: 400, error: "Ce personnage ne lance pas de sorts." },

@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import {
@@ -88,7 +89,7 @@ export async function initiativeForParticipant(
   // V4-105 (suite) — les états de sa ligne, pour un PJ comme pour un PNJ (CAP §2 ter) : Neutralisé, Empoisonné (désavantage), Invisible (avantage).
   const cles = Array.isArray(participant.conditions) ? participant.conditions.filter((c): c is string => typeof c === "string") : [];
   if (cles.length === 0) return lu;
-  const etats = testSelonEtats(profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })) }), { ability: "dex", initiative: true });
+  const etats = testSelonEtats(profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, campaignId) }), { ability: "dex", initiative: true });
   return { mod: lu.mod, advantage: combinerTous(lu.advantage, etats.avantage) };
 }
 
@@ -682,6 +683,16 @@ async function moveTurn(
         await rageEnFinDeTour(supabase, { campaignId: combat.campaign_id, ligne: sortant, stampDeSonTour: `${combat.round}:${combat.turn_index}`, callerId: params.actorUserId, callerIsGm: true, locale: "fr" });
       } catch (err) {
         console.error("Fin de Rage au tour impossible", sortant.id, err);
+      }
+    }
+    // V4-167 (ADR 0164) : une Forme sauvage tombe sous un état qui neutralise, à 0 PV, ou à la mort.
+    const druides = participants.filter((p) => p.entity_id && !p.summoned_by);
+    if (druides.length > 0) {
+      try {
+        const { formesSauvagesInterrompues } = await import("@/src/server/services/formeSauvageAuTour");
+        await formesSauvagesInterrompues(supabase, { campaignId: combat.campaign_id, entityIds: [...new Set(druides.map((p) => p.entity_id!))], callerId: params.actorUserId, callerIsGm: true, noms: new Map(druides.map((p) => [p.entity_id!, p.label])) });
+      } catch (err) {
+        console.error("Fin de Forme sauvage au tour impossible", err);
       }
     }
   }

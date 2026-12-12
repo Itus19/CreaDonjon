@@ -38,6 +38,11 @@ let gratuitAccorde = false;
 const metamagiesDemandees: string[][] = [];
 const effetsPoses: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }[] = [];
 
+// V4-124 : les états du ruleset, sans base : ceux du SRD.
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { spell_slots_used: {} } }) }));
 /** V3.2-222 : le réglage « Composantes coûteuses » de la partie, et l'inventaire réécrit quand une composante est consumée. */

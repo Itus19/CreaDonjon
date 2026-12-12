@@ -100,7 +100,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-94](backlog-v4/05-toutes-les-regles-jouables/94-poisons-contagions-peur.md) | ☐ | Opus | sans | Poisons, contagions magiques, peur et tension mentale | — |
 | [V4-95](backlog-v4/05-toutes-les-regles-jouables/95-maledictions-et-identifier-un-objet.md) | ☐ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique | — |
 | [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
-| [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☐ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
+| [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☑ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) | ☑ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures | — |
 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
 | [V4-106](backlog-v4/05-toutes-les-regles-jouables/106-l-avantage-selon-la-situation.md) | ☑ | Opus | sans | L'avantage selon la situation, la sauvegarde contre une source | — |
@@ -121,7 +121,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-les-convocations-du-manuel-jouables.md) | ☑ | Opus | sans | Les convocations du Manuel jouables : huit sorts, huit esprits, leurs variantes | — |
 | [V4-122](backlog-v4/05-toutes-les-regles-jouables/122-appel-de-familier-une-forme-du-wiki.md) | ☑ | Opus | sans | Appel de familier : une forme choisie parmi les bêtes du wiki | — |
 | [V4-123](backlog-v4/05-toutes-les-regles-jouables/123-les-convocations-en-solo.md) | ☑ | Opus | sans | Les convocations en solo : une créature alliée que le moteur fait jouer | — |
-| [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☐ | Opus | sans | Le moteur lit les états sur leur fiche | — |
+| [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☑ | Opus | sans | Le moteur lit les états sur leur fiche | — |
 | [V4-125](backlog-v4/05-toutes-les-regles-jouables/125-le-roublard-complet.md) | ☑ | Opus | sans | Le roublard complet, niveaux 1 à 20, Voleur compris | — |
 | [V4-126](backlog-v4/05-toutes-les-regles-jouables/126-reflexes-de-voleur.md) | ☐ | Opus | sans | Réflexes de voleur : deux tours au premier round | V4-125 |
 | [V4-127](backlog-v4/05-toutes-les-regles-jouables/127-les-monstres-lancent-sorts-et-actions-a-la-table.md) | ☑ | Opus | sans | Les monstres lancent leurs sorts et leurs actions à sauvegarde par le moteur, à la table | — |
@@ -151,7 +151,20 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-151](backlog-v4/05-toutes-les-regles-jouables/151-les-mots-de-pouvoir.md) | ☑ | Opus | sans | Les mots de pouvoir jouables et la seconde cible du Verbe de la création | V4-145, V4-120, V4-144 |
 | [V4-153](backlog-v4/05-toutes-les-regles-jouables/153-les-reactions-sur-les-jets-d-un-autre.md) | ☑ | Opus | sans | Réagir aux sauvegardes imposées par un PNJ et aux jets d'un allié à la table | V4-150, V4-120 |
 | [V4-154](backlog-v4/05-toutes-les-regles-jouables/154-les-reactions-sur-les-autres-jets-de-pnj.md) | ☑ | Opus | sans | Réagir aux sauvegardes des coups et sorts de PNJ en solo, et aux jets de monstres à la table | V4-153, V4-120 |
+| [V4-155](backlog-v4/05-toutes-les-regles-jouables/155-poser-vite-les-jetons-a-la-table.md) | ☑ | Sonnet | sans | Poser vite les jetons du combat à la table, sur une grille de 1,50 m | V3 |
 | [V4-156](backlog-v4/05-toutes-les-regles-jouables/156-les-tests-de-monstre-a-la-table.md) | ☑ | Opus | sans | Lancer par le moteur les tests d'un monstre à la table, et y offrir les réactions des PJ | V4-154, V4-68 |
+| [V4-157](backlog-v4/05-toutes-les-regles-jouables/157-le-volet-de-combat-commun.md) | ☐ | Sonnet | sans | Le volet de combat commun : la fiche façon solo, pour le MJ et les joueuses | V4-155 |
+| [V4-158](backlog-v4/05-toutes-les-regles-jouables/158-l-ecran-de-bataille-du-mj.md) | ☐ | Sonnet | sans | L'écran de bataille du MJ : mener tout un combat depuis l'outil Initiative | V4-155, V4-157 |
+| [V4-159](backlog-v4/05-toutes-les-regles-jouables/159-le-de-de-la-table.md) | ☐ | Opus | sans | Le dé de la table : saisir le dé seul, l'app applique les règles | V4-158 |
+| [V4-160](backlog-v4/05-toutes-les-regles-jouables/160-corriger-a-la-main.md) | ☐ | Opus | sans | Corriger à la main en combat : PV, épuisement, inspiration, CA, tour | V4-157 |
+| [V4-161](backlog-v4/05-toutes-les-regles-jouables/161-obstacles-et-abris-sur-le-plan.md) | ☐ | Opus | sans | Obstacles et abris sur le plan du combat | V4-152, V4-155 |
+| [V4-162](backlog-v4/05-toutes-les-regles-jouables/162-les-fenetres-de-reaction-des-deux-cotes.md) | ☐ | Opus | sans | Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ | V4-158, V4-159 |
+| [V4-163](backlog-v4/05-toutes-les-regles-jouables/163-l-ecran-de-combat-des-joueuses.md) | ☐ | Sonnet | sans | L'écran de combat des joueuses : téléphone, tablette, ordinateur | V4-155, V4-157, V4-162 |
+| [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☐ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
+| [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☐ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
+| [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
+| [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
+| [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☐ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

@@ -86,7 +86,9 @@ export async function moveSceneAfterNarration(
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene || scene.activeCombatId || scene.locationId === params.locationId) return false;
   // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
-  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])]);
+  // V4-97 : les personnes à gages suivent qui les paie, sans que le récit ait à le dire.
+  const aGages = (scene.gages?.[params.playerEntityId] ?? []).map((e) => e.entityId);
+  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });

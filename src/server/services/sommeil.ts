@@ -32,7 +32,7 @@ export interface NuitDuSommeil extends NuitCoupee {
  */
 export async function nuitDuSommeil(
   supabase: TypedClient,
-  p: { scene: SceneState; minutes: number; campaignId: string; perceptionPassive: number; /** V4-110 : Assourdi, aucun bruit ne le réveille. */ sourd?: boolean }
+  p: { scene: SceneState; minutes: number; campaignId: string; perceptionPassive: number; /** V4-110 : Assourdi, aucun bruit ne le réveille. */ sourd?: boolean; /** V4-97 : une garde à gages veille. */ veille?: boolean }
 ): Promise<NuitDuSommeil | null> {
   const { scene } = p;
   const voyage = scene.voyage;
@@ -55,7 +55,7 @@ export async function nuitDuSommeil(
       }
       return { phrase: type.phrase, reveil: type.reveil ?? REVEIL_VILLE };
     };
-    const nuit = premierReveil({ debut: scene.time, minutes: p.minutes, perceptionPassive: p.perceptionPassive, sourd: p.sourd, tirer });
+    const nuit = premierReveil({ debut: scene.time, minutes: p.minutes, perceptionPassive: p.perceptionPassive, sourd: p.sourd, veille: p.veille, tirer });
     // `rencontre` n'est gardée que si c'est elle qui a réveillé (un tirage d'une heure plus tôt a pu dormir).
     return nuit ? { ...nuit, ...(nuit.evenement.reveil === null && rencontre ? { rencontre } : {}) } : null;
   }
@@ -70,6 +70,7 @@ export async function nuitDuSommeil(
     minutes: p.minutes,
     perceptionPassive: p.perceptionPassive,
     sourd: p.sourd,
+    veille: p.veille,
     tirer: (fin) => {
       const ev = eventsAt(ville, regime, fin.day, fin.hour).find((e) => perceivedBy(e, ici, ville));
       return ev ? { phrase: eventPhrase(ev), reveil: ev.visibility === "stifled" ? REVEIL_ETOUFFE : REVEIL_VILLE } : null;

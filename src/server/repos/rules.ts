@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { OverrideAction } from "@/src/core/rules/resolve";
+import { marquerReglesEcrites } from "@/src/server/repos/epoqueDesRegles";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -322,6 +323,7 @@ export async function upsertRulesetOverride(
     p_note: params.note as unknown as string,
   });
   if (error) throw new Error(error.message);
+  marquerReglesEcrites();
   return data;
 }
 
@@ -333,6 +335,7 @@ export async function upsertRulesetOverride(
 export async function copyRulesetForWorld(supabase: TypedClient, sourceId: string, name: string): Promise<string> {
   const { data, error } = await supabase.rpc("copy_ruleset_for_world", { p_source_id: sourceId, p_name: name });
   if (error) throw new Error(error.message);
+  marquerReglesEcrites();
   return data;
 }
 
@@ -363,6 +366,7 @@ export async function syncRulesetCopyEntry(
     p_expected_digest: params.expectedDigest as unknown as string,
   });
   if (error) throw new Error(error.message);
+  marquerReglesEcrites();
   return data;
 }
 
@@ -370,6 +374,7 @@ export async function syncRulesetCopyEntry(
 export async function publishRuleset(supabase: TypedClient, rulesetId: string): Promise<void> {
   const { error } = await supabase.rpc("publish_ruleset", { p_ruleset_id: rulesetId });
   if (error) throw new Error(error.message);
+  marquerReglesEcrites();
 }
 
 export interface RulesetEntryRow {

@@ -128,6 +128,35 @@ export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id:
 }
 
 /**
+ * V4-97 — Un sort payé : le PNJ le lance sur le personnage, hors combat, par
+ * l'exécuteur unique (comme ses soins). Les dés au serveur (règle 8). Rend
+ * les effets qui touchent le personnage, que la boucle du tour applique.
+ */
+export function lancerUnSortPaye(p: { m: MecaniqueSort; niveau: number; modIncantation: number; incantation: IncantationPnj; pjId: string }): ResolvedEffect[] {
+  if (!p.m.effets) return [];
+  const charge = chargeDuSort({ effects: p.m.effets, scaling: p.m.scaling, level: p.niveau });
+  const numbers: Record<string, number> = { "slot.level": p.niveau, [SPELL_MOD_REF]: p.modIncantation };
+  if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
+  if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
+  const joue = runEffectList({
+    effects: charge.effects,
+    durableEffects: charge.durable_effects,
+    actorId: "pnj:lanceur",
+    targetIds: [p.pjId],
+    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers }, [p.pjId]: { conditions: [], features: [], numbers: {} } } },
+    originId: `npc-spell:${p.m.key}`,
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+  });
+  if (!joue.ok) {
+    console.error("Sort payé injouable par l'exécuteur", p.m.key, joue.reason, joue.detail);
+    return [];
+  }
+  return joue.effects.filter((e) => !("who" in e) || e.who === p.pjId);
+}
+
+/**
  * V3.2-161 — La mécanique des sorts que les PNJ du combat savent lancer, en
  * une lecture groupée de leurs fiches de règle (et de leurs noms). Rien n'est
  * lu sans PNJ lanceur de sorts.

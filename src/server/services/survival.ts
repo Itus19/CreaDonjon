@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
 import type { PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import {
@@ -42,6 +43,12 @@ export const SURVIVAL_SOURCE = "survival";
  */
 export async function survieActive(supabase: TypedClient, campaignId: string): Promise<boolean> {
   return parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).solo_hunger_thirst;
+}
+
+/** V4-97 — les réglages de la vie quotidienne du tour, en une lecture : la faim et la soif, et le train de vie. */
+export async function reglagesDeVie(supabase: TypedClient, campaignId: string): Promise<{ survie: boolean; trainDeVie: PalierDeVie | null }> {
+  const reglages = parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId));
+  return { survie: reglages.solo_hunger_thirst, trainDeVie: reglages.solo_lifestyle };
 }
 
 /** La sauvegarde de Constitution de la malnutrition : le dé du serveur, le modificateur de la fiche. */

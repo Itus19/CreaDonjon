@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
+import { listEtatsASource } from "@/src/server/services/definitionsDEtats";
 import { loadNotebookWorkspace } from "@/src/server/services/sharedNotes";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
@@ -131,17 +132,20 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       let pcOptions: { id: string; name: string }[] = [];
       let monsters: Awaited<ReturnType<typeof listMonstersForInitiative>> = [];
       let conditions: string[] = [];
+      let etatsASource: string[] = [];
       if (selected) {
-        const [active, combatList, characters, monsterList, conditionList] = await Promise.all([
+        const [active, combatList, characters, monsterList, conditionList, aSource] = await Promise.all([
           getActiveCombatForCampaign(supabase, selected.id),
           listCombatsForCampaign(supabase, selected.id),
           getCampaignCharacters(supabase, selected.id),
           listMonstersForInitiative(supabase, selected.rulesetId, locale),
           listConditionNames(supabase, selected.rulesetId, locale),
+          listEtatsASource(supabase, selected.rulesetId),
         ]);
         combats = combatList;
         monsters = monsterList;
         conditions = conditionList;
+        etatsASource = aSource;
         const pcs = characters.filter((c) => c.is_pc);
         // V3.1-62 (docs/CABLAGE.md, C4) : les PJ en un lot, plus une lecture par PJ ; en meme temps que le detail du combat actif.
         const [resolvedEntities, activeDetail] = await Promise.all([
@@ -164,6 +168,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         pcOptions,
         monsters,
         conditions,
+        etatsASource,
       };
       break;
     }

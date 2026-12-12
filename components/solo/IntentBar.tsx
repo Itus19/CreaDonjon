@@ -137,10 +137,21 @@ const TRADE_LABELS: Record<TradeDirection, { chip: string; verb: string; button:
   sell: { chip: "Vente", verb: "Vendre", button: "Vendre" },
   give: { chip: "Don", verb: "Donner", button: "Donner" },
   settle: { chip: "Ardoise", verb: "Régler", button: "Payer" },
+  // V4-97 : les personnes à gages et les sorts payants.
+  hire: { chip: "Engager", verb: "Engager", button: "Engager" },
+  dismiss: { chip: "Congédier", verb: "Congédier", button: "Congédier" },
+  spell_service: { chip: "Sort payant", verb: "Payer un sort", button: "Payer" },
 };
 
 /** « « Une nuit à l'auberge », à Mabelle — 5 pa », ce que le moteur a compris de l'échange. */
 function tradeSentence(trade: TradeReading): string {
+  // V4-97 : « Brann — porter les bagages · 2 pa par jour » ; « Mère Ilse lance « Soins » — 50 po ».
+  if (trade.direction === "hire") return `${trade.label}${trade.detail ? ` — ${trade.detail}` : ""}${trade.priceCp !== null ? ` · ${formatCpFr(trade.priceCp)} par jour` : ""}`;
+  if (trade.direction === "dismiss") return trade.label;
+  if (trade.direction === "spell_service") {
+    const qui = trade.target ? `${trade.target.label} lance ` : "";
+    return `${qui}« ${trade.label} »${trade.priceCp === null ? ` — ${trade.detail ?? "pas ici"}` : ` — ${formatCpFr(trade.priceCp)}`}`;
+  }
   const what = trade.direction === "buy" ? `« ${trade.label} »` : trade.direction === "settle" ? trade.label.toLowerCase() : trade.label;
   const to = trade.target ? `, à ${trade.target.label}` : "";
   const price = trade.direction === "give" ? "" : trade.priceCp === null ? " — prix inconnu" : ` — ${trade.priceCp === 0 ? "gratuit" : formatCpFr(trade.priceCp)}`;
@@ -234,7 +245,7 @@ export default function IntentBar({
   const tradeReading = useMemo(() => interpretTrade(text, tradeCatalog, data.catalog.targets), [text, tradeCatalog, data.catalog.targets]);
   const trade = !tradeDismissed && tradeReading?.kind === "trade" ? tradeReading : null;
   const tradeShortCp =
-    (trade?.direction === "buy" || trade?.direction === "settle") && trade.priceCp !== null && trade.priceCp > tradeCatalog.purseCp ? trade.priceCp - tradeCatalog.purseCp : 0;
+    (trade?.direction === "buy" || trade?.direction === "settle" || trade?.direction === "spell_service") && trade.priceCp !== null && trade.priceCp > tradeCatalog.purseCp ? trade.priceCp - tradeCatalog.purseCp : 0;
   const tradeBlocked = trade?.direction === "sell" && trade.priceCp === null;
   // V3.2-11 : ce qui se consomme sur place (une offre sans fiche de règle) peut aller sur l'ardoise, en campagne seulement.
   const canPutOnTab =

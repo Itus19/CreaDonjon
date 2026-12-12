@@ -147,6 +147,7 @@ export async function loadSceneView(
       ? { name: nearestCityEntity.name, slug: nearestCityEntity.slug }
       : null;
 
+  const aGages = new Set((params.perceivedBy ? (scene.gages?.[params.perceivedBy] ?? []) : []).map((e) => e.entityId));
   return {
     ...(scene.voyage ? { voyage: resumeDuVoyage(scene.voyage) } : {}),
     locationId: scene.locationId,
@@ -177,6 +178,8 @@ export async function loadSceneView(
             // Sans combat passé : indemne, sans condition. Les PV ne sortent jamais d'ici (règle 5), seul le mot.
             etat: etatVisible(lignesDeCombat.get(p.entityId) ?? { hpCurrent: null, hpMax: null, conditions: [] }),
             inconnu: inconnus.has(p.entityId),
+            // V4-97 (esquisse A) : engagé à gages par le personnage.
+            ...(aGages.has(p.entityId) ? { aGages: true } : {}),
           }
         : {}),
     })),

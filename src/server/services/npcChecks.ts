@@ -1,4 +1,5 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
@@ -48,10 +49,11 @@ export async function jouerJetDePnj(
 ): Promise<string | null> {
   // La fiche est un secret de MJ : en solo, la personne qui joue est MJ de son monde.
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return null;
-  const [blocs, entites, runtime] = await Promise.all([
+  const [blocs, entites, runtime, definitions] = await Promise.all([
     listBlocksByTypeForEntities(supabase, [params.npcId], "statblock"),
     listEntitiesByIds(supabase, [params.npcId]),
     params.campaignId ? getEntityRuntimeState(supabase, params.npcId, params.campaignId) : null,
+    definitionsDEtatsDeLaCampagne(supabase, params.campaignId),
   ]);
   const fiche = blocs.map((b) => zStatblockBlockData.safeParse(b.data)).find((p) => p.success)?.data;
   // Une esquisse ou un PNJ sans fiche allégée : pas de jet, la narration a déjà dit la tentative.
@@ -60,7 +62,7 @@ export async function jouerJetDePnj(
   const jet = NPC_CHECK_ACTIONS[params.action];
   const dc = dcForTier(params.tier);
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
-  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })) });
+  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage;
   const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng, selonEtats);
   const nom = entites[0]?.name ?? "Le PNJ";
@@ -111,13 +113,14 @@ export async function ddOpposeDuPnj(
 ): Promise<{ dc: number; label: string } | null> {
   const jet = jetOppose(params.skill);
   if (!jet || jet.kind !== "skill") return null;
-  const [blocs, runtime] = await Promise.all([
+  const [blocs, runtime, definitions] = await Promise.all([
     listBlocksByTypeForEntities(supabase, [params.npcId], "statblock"),
     params.campaignId ? getEntityRuntimeState(supabase, params.npcId, params.campaignId) : null,
+    definitionsDEtatsDeLaCampagne(supabase, params.campaignId),
   ]);
   const fiche = blocs.map((b) => zStatblockBlockData.safeParse(b.data)).find((p) => p.success)?.data;
   if (!fiche) return null;
-  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })) });
+  const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const dc = ddOppose(fiche, params.skill, serverRng, testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage);
   return dc === null ? null : { dc, label: jet.label };
 }

@@ -1,8 +1,9 @@
 import "server-only";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { approchesInterdites, cleDEtat, profilDEtats } from "@/src/core/rules/etats";
+import { approchesInterdites, cleDansLesDefinitions, profilDEtats } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 
@@ -37,16 +38,20 @@ export async function approcheDeSaPeur(
     immunites?: () => Promise<readonly string[]>;
   }
 ): Promise<string[]> {
-  const cles = (Array.isArray(p.porteur.conditions) ? p.porteur.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
-  if (!cles.includes("frightened")) return [];
+  // V4-124 : un état dont la fiche interdit d'approcher sa source (D10), Effrayé ou un état maison.
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
+  const cles = (Array.isArray(p.porteur.conditions) ? p.porteur.conditions.filter((c): c is string => typeof c === "string") : []).map((c) => cleDansLesDefinitions(c, definitions));
+  const peurs = cles.filter((k) => definitions[k]?.source_link?.no_approach === true);
+  if (peurs.length === 0) return [];
   // V4-146 : sous l'Aura de courage, la peur déjà posée n'a plus d'effet.
-  if (p.immunites && (await p.immunites()).map(cleDEtat).includes("frightened")) return [];
+  const immunes = p.immunites ? (await p.immunites()).map((c) => cleDansLesDefinitions(c, definitions)) : [];
+  if (peurs.every((k) => immunes.includes(k))) return [];
   const effets = await listFeatureEffectsForBearers(supabase, {
     campaignId: p.campaignId,
     entityIds: p.porteur.entity_id ? [p.porteur.entity_id] : [],
     participantIds: [p.porteur.id],
   });
-  const profil = profilDEtats({ conditions: conditionsWithSource(cles, effets) });
+  const profil = profilDEtats({ conditions: conditionsWithSource(cles, effets), definitions, immunites: immunes });
   const creatures = p.lignes
     .filter((l) => l.id !== p.porteur.id && l.pos_x != null && l.pos_y != null)
     .map((l) => ({ ids: [l.id, `participant:${l.id}`, ...(l.entity_id ? [l.entity_id] : [])], pos: { x: Number(l.pos_x), y: Number(l.pos_y) } }));

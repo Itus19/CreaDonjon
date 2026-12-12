@@ -9,6 +9,10 @@ import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableE
  * que la pause garde de quoi reprendre, et que la reprise applique les dégâts ou l'issue modifiés.
  */
 
+vi.mock("@/src/server/services/definitionsDEtats", async () => {
+  const { SRD_CONDITION_EFFECTS } = await import("@/src/core/rules/etats");
+  return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
 
