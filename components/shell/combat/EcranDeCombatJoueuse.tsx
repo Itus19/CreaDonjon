@@ -1,0 +1,240 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
+import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
+import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
+import { useMatchMedia } from "@/components/shell/useMatchMedia";
+import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
+import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX } from "@/lib/ui/ecranBataille";
+import {
+  BORNES_JOUEUSE_REPOS,
+  BORNES_JOUEUSE_TABLETTE,
+  BORNES_JOUEUSE_TOUR,
+  CLES_POIGNEE_JOUEUSE,
+  jetonsDeplacables,
+  lignesCompactesJoueuse,
+  ongletValide,
+  ongletsDeLaZone,
+  zonesEtEffetsJoueuse,
+  type OngletBataille,
+  type ReperesFiche,
+} from "@/lib/ui/ecranJoueuse";
+import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
+import { cleBlessure } from "@/lib/ui/combatJoueur";
+import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
+import { deplacerJeton } from "@/lib/ui/planCombatApi";
+import JournalDuCombat from "./JournalDuCombat";
+import OrdreDuTourBande from "./OrdreDuTourBande";
+import OrdreDuTourCompact from "./OrdreDuTourCompact";
+import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
+import PlanCombat from "./PlanCombat";
+import ResumeDeMonPerso from "./ResumeDeMonPerso";
+import VoletDeCombat from "./VoletDeCombat";
+import ZoneAOnglets from "./ZoneAOnglets";
+import { useFilDuCombat } from "./useFilDuCombat";
+import { useLargeurElement } from "./useLargeurElement";
+import { useZonesDurables } from "./useZonesDurables";
+
+/**
+ * V4-163 (maquette du 12 décembre 2026, esquisse C) — l'écran de combat des
+ * joueuses, bâti avec les pièces de l'écran de bataille du MJ (V4-158) : le plan,
+ * la poignée, la zone à onglets, l'ordre du tour compact, le volet de combat.
+ *
+ * - Téléphone, à son tour : l'ordre du tour en bande, le plan, la poignée, puis
+ *   la zone à onglets « Combat » (le volet de SA fiche), « Zones », « Règles ».
+ * - Téléphone, hors de son tour : le plan en grand, une ligne (bouclier, anneau
+ *   de PV, « Ma fiche »), puis « Ce qui vient de se passer » ; « Ma fiche » ouvre
+ *   le volet dans une feuille du bas.
+ * - Tablette en paysage et ordinateur : les trois colonnes de l'écran du MJ, sans
+ *   ce qui lui est réservé ; le volet est toujours sa fiche. En portrait : le
+ *   téléphone.
+ *
+ * Lectures (docs/QUOTAS.md), aucune en boucle : les zones qui durent se relisent
+ * quand `cleZones` change (le tour, les jetons, un pas fait ici) ; l'historique
+ * (`/fil`) se lit onglet ouvert, puis à chaque signal du combat (`updatedAt`) ;
+ * le volet charge sa fiche à son montage (à son tour, ou à l'ouverture de « Ma
+ * fiche ») ; le reste vient de la vue que le temps réel tient à jour.
+ */
+
+const PANNEAU = "rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]";
+/** Quand le serveur ne dit pas le début du combat : tout le fil visible. */
+const DEPUIS_TOUJOURS = "1970-01-01T00:00:00.000Z";
+
+export default function EcranDeCombatJoueuse({
+  worldSlug,
+  campaignId,
+  entityId,
+  entityName,
+  combat,
+  participants,
+  moi,
+  reperes,
+  onRelire,
+}: {
+  worldSlug: string;
+  campaignId: string;
+  /** La fiche réclamée : celle du volet. */
+  entityId: string;
+  entityName: string;
+  combat: InfosCombatJoueur;
+  participants: PlayerCombatParticipant[];
+  moi: PlayerCombatParticipant | null;
+  reperes: ReperesFiche | null;
+  /** Relire la vue du combat après un geste (le budget et les états viennent du serveur). */
+  onRelire: () => void;
+}) {
+  const t = useTranslations("combatJoueur.ecran");
+  const tb = useTranslations("bataille");
+  const tj = useTranslations("combatJoueur");
+  const moiId = moi?.id ?? null;
+  const centre = useRef<HTMLDivElement | null>(null);
+
+  // Trois colonnes : écran large EN PAYSAGE et conteneur assez large ; sinon la disposition du téléphone.
+  const ecranLarge = useMatchMedia(`(min-width: ${LARGEUR_GRAND_ECRAN_PX}px) and (orientation: landscape)`);
+  const [largeur, mesurer] = useLargeurElement();
+  const colonnes = estGrandEcran(ecranLarge, largeur);
+  const monTour = moi?.isCurrent === true;
+  const surTelephoneAMonTour = !colonnes && monTour;
+
+  const [pas, setPas] = useState(0);
+  const [vitesseApprise, setVitesseApprise] = useState<number | null>(null);
+  const [selectionId, setSelectionId] = useState<string | null>(null);
+  const [onglet, setOnglet] = useState<OngletBataille>("combat");
+  const [ficheOuverte, setFicheOuverte] = useState(false);
+
+  const bornes = colonnes ? BORNES_JOUEUSE_TABLETTE : monTour ? BORNES_JOUEUSE_TOUR : BORNES_JOUEUSE_REPOS;
+  const cle = colonnes ? CLES_POIGNEE_JOUEUSE.tablette : monTour ? CLES_POIGNEE_JOUEUSE.tour : CLES_POIGNEE_JOUEUSE.repos;
+  const [fraction, definirFraction] = usePositionPoignee(cle, bornes.defaut, bornes.min, bornes.max);
+
+  const cleZones = `${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`;
+  const zones = useZonesDurables(campaignId, combat.id, cleZones);
+  const ongletActif = ongletValide(onglet, ongletsDeLaZone({ mode: "joueuse", avecCombat: surTelephoneAMonTour }));
+  const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
+  const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
+  const effets = zonesEtEffetsJoueuse({ zones, participants });
+  const lignes = lignesCompactesJoueuse(participants, moiId, (w) => {
+    const c = cleBlessure(w);
+    return c ? tj(c) : "";
+  });
+
+  /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
+  const deplacer = moiId
+    ? async (id: string, position: Point | null) => {
+        const r = await deplacerJeton(campaignId, combat.id, id, position, tj("planErreurDeplacement"));
+        setPas((n) => n + 1);
+        if (id === moiId && r.movement) setVitesseApprise(r.movement.speed);
+        return r.movement;
+      }
+    : undefined;
+
+  const plan = (
+    <PlanCombat
+      remplir
+      jetons={jetonsDepuisVue(participants)}
+      lumiere={combat.lighting}
+      deplacables={jetonsDeplacables(participants, moiId)}
+      onDeplacer={deplacer}
+      moiId={moiId}
+      opaquesParDessus
+      zonesDurables={zones}
+      selectionId={selectionId}
+      onSelection={setSelectionId}
+    />
+  );
+
+  const volet: ReactNode = moi ? (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <GestesDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moi={moi} onFait={onRelire} />
+      <div className="min-h-0 flex-1">
+        <VoletDeCombat
+          worldSlug={worldSlug}
+          campaignId={campaignId}
+          cible={{ kind: "pj", entityId, entityName }}
+          estMj={false}
+          etatsDisponibles={[]}
+          tour={{
+            combatId: combat.id,
+            participantId: moi.id,
+            combat: { round: combat.round, turnIndex: combat.turnIndex },
+            rang: moi.order,
+            budget: moi.budget,
+            vitesseMetres: vitesseApprise ?? reperes?.vitesseMetres ?? 0,
+          }}
+          allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
+          apresGeste={onRelire}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const journal = <JournalDuCombat entrees={entrees} erreur={erreur} />;
+  const offres = <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />;
+
+  const poignee = (
+    <PoigneeVerticale conteneur={centre} fraction={fraction} min={bornes.min} max={bornes.max} onChange={definirFraction} etiquette={tb("poignee")} />
+  );
+  const zoneDuBas = (combatTel: ReactNode | undefined, tete?: ReactNode) => (
+    <div className="flex min-h-0 flex-col gap-2" style={{ flex: `${1 - fraction} 1 0` }}>
+      {tete}
+      <div className="min-h-0 flex-1">
+        <ZoneAOnglets
+          mode="joueuse"
+          onglet={onglet}
+          onChangerOnglet={setOnglet}
+          journal={journal}
+          effets={effets}
+          worldSlug={worldSlug}
+          {...(combatTel !== undefined ? { combat: combatTel } : {})}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <section
+      ref={mesurer}
+      aria-label={t("aria")}
+      data-testid="ecran-combat-joueuse"
+      className="@container flex h-[calc(100dvh-1rem-96px-env(safe-area-inset-bottom))] min-h-[28rem] flex-col gap-2 md:h-[calc(100dvh-3rem)]"
+    >
+      {offres}
+      {colonnes ? (
+        <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
+          <aside className={`min-h-0 overflow-y-auto ${PANNEAU}`} aria-label={tb("ordreDuTour")}>
+            <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => participants.find((p) => p.id === id)?.side === "ally"} onSelection={setSelectionId} />
+          </aside>
+          <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
+            <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
+              {plan}
+            </section>
+            {poignee}
+            {zoneDuBas(undefined)}
+          </div>
+          <aside className={`min-h-0 overflow-hidden ${PANNEAU}`} aria-label={t("maFicheTitre")}>
+            {volet}
+          </aside>
+        </div>
+      ) : (
+        <>
+          <OrdreDuTourBande participants={participants} moiId={moiId} />
+          <div ref={centre} className="flex min-h-0 flex-1 flex-col">
+            <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
+              {plan}
+            </section>
+            {poignee}
+            {surTelephoneAMonTour
+              ? zoneDuBas(volet)
+              : zoneDuBas(undefined, moi ? <ResumeDeMonPerso moi={moi} ca={reperes?.ca ?? null} onOuvrirFiche={() => setFicheOuverte(true)} /> : null)}
+          </div>
+          {ficheOuverte && !surTelephoneAMonTour && (
+            <FeuilleDuBas titre={t("maFicheTitre")} titreVisible onFermer={() => setFicheOuverte(false)}>
+              <div className="h-[70dvh]">{volet}</div>
+            </FeuilleDuBas>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
