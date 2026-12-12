@@ -1005,7 +1005,7 @@ export async function jouerTourDesPnj(
       if (!sansFenetre && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);

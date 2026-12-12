@@ -9385,6 +9385,865 @@
           "passages": {
             "cost": "vous pouvez jouer votre Réaction pour réduire contre vous les dégâts totaux de l’attaque"
           }
+        },
+        {
+          "id": "deflect-redirect",
+          "label": {
+            "fr": "Déviation d'assaut : renvoyer",
+            "en": "Deflect Attacks: redirect"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "focus",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 8
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "ref",
+                    "name": "proficiency"
+                  }
+                ]
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": 2,
+                        "faces": {
+                          "op": "ref",
+                          "name": "martial_arts_die"
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.dex"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "variants": [
+            {
+              "id": "acid",
+              "label": {
+                "fr": "Renvoi (acide)",
+                "en": "Redirect (acid)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "acid"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "bludgeoning",
+              "label": {
+                "fr": "Renvoi (contondant)",
+                "en": "Redirect (bludgeoning)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "bludgeoning"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Renvoi (froid)",
+                "en": "Redirect (cold)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "cold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Renvoi (feu)",
+                "en": "Redirect (fire)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "fire"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "force",
+              "label": {
+                "fr": "Renvoi (force)",
+                "en": "Redirect (force)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "force"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Renvoi (foudre)",
+                "en": "Redirect (lightning)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "lightning"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Renvoi (nécrotique)",
+                "en": "Redirect (necrotic)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "piercing",
+              "label": {
+                "fr": "Renvoi (perforant)",
+                "en": "Redirect (piercing)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "piercing"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "poison",
+              "label": {
+                "fr": "Renvoi (poison)",
+                "en": "Redirect (poison)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "poison"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Renvoi (psychique)",
+                "en": "Redirect (psychic)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "psychic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Renvoi (radiant)",
+                "en": "Redirect (radiant)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "slashing",
+              "label": {
+                "fr": "Renvoi (tranchant)",
+                "en": "Redirect (slashing)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "slashing"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "thunder",
+              "label": {
+                "fr": "Renvoi (tonnerre)",
+                "en": "Redirect (thunder)"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "dex",
+                  "dc": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 8
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": 2,
+                            "faces": {
+                              "op": "ref",
+                              "name": "martial_arts_die"
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.dex"
+                          }
+                        ]
+                      },
+                      "damage_type": "thunder"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Si vous réduisez ainsi les dégâts à 0, vous pouvez dépenser 1 point de Credo pour dévier une partie de l’impact à votre guise."
+          }
         }
       ],
       "durable_effects": []
@@ -10222,7 +11081,6 @@
             }
           ],
           "variants": null,
-          "requires": null,
           "passages": {
             "cost": "lorsque vous entreprenez l’action Attaque à votre tour, vous pouvez renoncer à l’une des attaques pour mettre un terme aux vibrations"
           }

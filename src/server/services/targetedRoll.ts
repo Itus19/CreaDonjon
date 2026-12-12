@@ -1503,6 +1503,8 @@ export async function resolveTargetedRoll(
         acBonus: 0,
         damage: { base: total, multiplier: 1, ...(weaponDice ? { weaponDice } : {}) },
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
+        // V4-172 (Déviation des attaques) : le type des dégâts, pour les réactions filtrées par type.
+        ...(damageType ? { damageType } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
       };
