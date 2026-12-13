@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 242 | 25 | 124 | 391 | 62 % |
+| Aptitudes et dons | 254 | 24 | 113 | 391 | 65 % |
 | Sorts | 109 | 4 | 226 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 7 | 5 | 0 | 12 | 58 % |
+| Sous-classes | 8 | 4 | 0 | 12 | 67 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 557 | 300 | 633 | 1490 | 37 % |
+| **Ensemble** | 570 | 298 | 622 | 1490 | 38 % |
 
 ## Lacunes par brique
 
@@ -33,8 +33,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
 | `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 5 |
-| `scaling` (Progression par niveau) | 1 |
+| `target_filter` (Cibles filtrées) | 4 |
+| `scaling` (Progression par niveau) | 0 |
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
@@ -53,17 +53,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 5
+### `target_filter` (Cibles filtrées) — 4
 
-- Conduit divin (`cleric-channel-divinity`) : Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.
 - Nimbe sacré (`devotion-holy-nimbus`) : Vous bénéficiez de l’Avantage à tout jet de sauvegarde que vous contraint d’effectuer un Fiélon ou un Mort-vivant
 - Traversée des enfers (`fiend-patron-hurl-through-hell`) : si elle n’est pas un Fiélon
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
-
-### `scaling` (Progression par niveau) — 1
-
-- Conduit divin (`cleric-channel-divinity`) : Vous ajoutez un d8 lorsque vous atteignez les niveaux 7 (2d8), 13 (3d8) et 18 (4d8) de Clerc.
 
 ### `area_damage` (Dégâts de zone) — 6
 
@@ -548,15 +543,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 21
+### Aptitudes non jouables, niveaux 1 à 5 — 15
 
-- niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
-- niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
-- niveau 5 : Calcination de Mort-vivant (`cleric-sear-undead`), non évaluée
-- niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
-- niveau 3 : Disciple de la Vie (`life-disciple-of-life`), non évaluée
-- niveau 3 : Survivance (`life-preserve-life`), non évaluée
 - niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
 - niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
 - niveau 3 : Sort renforcé (`metamagic-empowered-spell`), non évaluée
@@ -761,22 +750,22 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 31 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 4 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 0 | 0 | 2 | Ordre divin, Incantation |
-| 2 | 0 | 1 | 0 | Conduit divin |
-| 3 | 2 | 0 | 2 | Disciple de la Vie (Domaine de la Vie), Survivance (Domaine de la Vie) |
+| 1 | 2 | 0 | 0 | – |
+| 2 | 1 | 0 | 0 | – |
+| 3 | 4 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
-| 5 | 0 | 0 | 1 | Calcination de Mort-vivant |
-| 6 | 0 | 0 | 1 | Guérisseur béni (Domaine de la Vie) |
-| 7 | 0 | 0 | 1 | Impacts bénis |
-| 10 | 0 | 0 | 1 | Intervention divine |
-| 14 | 0 | 0 | 1 | Impacts bénis améliorés |
-| 17 | 0 | 0 | 1 | Guérison suprême (Domaine de la Vie) |
+| 5 | 1 | 0 | 0 | – |
+| 6 | 1 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 17 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Intervention divine suprême |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
