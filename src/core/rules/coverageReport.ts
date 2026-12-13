@@ -1,6 +1,7 @@
 import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
 import { estIncantation, incantationDuPnj } from "./npcSpells";
 import { reactionDeCa } from "./opportunite";
+import { actionADeclencheur } from "./declencheursDeMonstre";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
   COVERAGE_BRICKS,
@@ -125,7 +126,9 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
             played:
               actionJouee(jeuDe(fiches[i]!, fiches)) ||
               (incantation !== null && estIncantation(fiches[i]!.name)) ||
-              (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null),
+              (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
+              // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.
+              actionADeclencheur(fiches[i]!),
           }));
         })(),
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),
