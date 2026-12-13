@@ -1278,7 +1278,17 @@ export async function jouerTourDesPnj(
         if (decision.jet && chuteDuPj.sauvegarde) chuteDuPj = { ...chuteDuPj, sauvegarde: { ...chuteDuPj.sauvegarde, d20s: chuteDuPj.sauvegarde.d20s.slice(1) } };
         if (decision.fait) faits.push(decision.fait);
         pv.set(id, decision.reste ? (chuteDuPj.pv ?? 1) : 0);
-        return { ...effet, at_zero: { stays: decision.reste, text: decision.fait, depense: decision.depense, ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}) } };
+        return {
+          ...effet,
+          at_zero: {
+            stays: decision.reste,
+            text: decision.fait,
+            depense: decision.depense,
+            ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}),
+            // V4-138 : le Présent des sauveurs se paie sur la fiche de l'occultiste.
+            ...(decision.depense && chuteDuPj.ressource?.entityId ? { depensePar: chuteDuPj.ressource.entityId } : {}),
+          },
+        };
       }
     }
     pv.set(id, apres);

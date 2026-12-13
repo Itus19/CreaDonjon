@@ -66,7 +66,15 @@ export interface TurnActor {
    * le début de son dernier tour : une marque `subi:<type>` dans ses états (`legendaires.ts`), qu'une Régénération lit.
    */
   memoireDesDegats?: boolean;
-  chuteAZero?: { label: string; /** Son nom, pour le fait. */ nom: string; op: OpResterA1; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number; ressource?: { key: string; disponible: boolean }; sauvegarde?: { bonus: number; d20s: number[] } };
+  chuteAZero?: {
+    label: string;
+    /** Son nom, pour le fait. */ nom: string;
+    op: OpResterA1;
+    /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number;
+    /** V4-138 : `entityId`, l'entité qui porte la ressource (Présent des sauveurs : l'occultiste) ; absente, celle qui tombe. */
+    ressource?: { key: string; disponible: boolean; entityId?: string };
+    sauvegarde?: { bonus: number; d20s: number[] };
+  };
 }
 
 /**
@@ -203,7 +211,7 @@ export type TurnChange =
   | { kind: "roll"; label: string; value: number; note?: string }
   | { kind: "hint"; text: string }
   /** V4-109 (A10) : la chute à 0 PV tranchée par sa règle ; `depense` : la ressource à écrire. */
-  | { kind: "drop_to_zero"; who: string; stayed: boolean; text: string | null; depense: string | null }
+  | { kind: "drop_to_zero"; who: string; stayed: boolean; text: string | null; depense: string | null; /** V4-138 : l'entité qui paie `depense` ; absente, celle qui tombe. */ depensePar?: string }
   | { kind: "ignored"; action: ResolvedEffect["action"]; who?: string; reason: string };
 
 export interface ApplyResult {
@@ -271,7 +279,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const tranche = effect.at_zero;
           if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: Math.min(tranche.pv ?? 1, updated.hp.max) } };
-          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense });
+          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense, ...(tranche.depensePar ? { depensePar: tranche.depensePar } : {}) });
         } else if (effect.action === "deal_damage" && actor.chuteAZero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const chute = actor.chuteAZero;
           const d20 = chute.sauvegarde?.d20s[0];
@@ -293,7 +301,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           updated = decision.reste
             ? { ...actor, hp: { ...updated.hp, current: Math.min(chute.pv ?? 1, updated.hp.max) }, chuteAZero: suite }
             : { ...updated, chuteAZero: suite };
-          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: decision.reste, text: decision.fait, depense: decision.depense });
+          changes.push({ kind: "drop_to_zero", who: effect.who, stayed: decision.reste, text: decision.fait, depense: decision.depense, ...(decision.depense && chute.ressource?.entityId ? { depensePar: chute.ressource.entityId } : {}) });
         }
         // V4-115 (F5) : le type des dégâts subis reste en mémoire jusqu'au début de son prochain tour.
         if (effect.action === "deal_damage" && actor.memoireDesDegats && effect.damage_type && ajuste.amount > 0) {

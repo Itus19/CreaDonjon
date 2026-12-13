@@ -465,7 +465,8 @@ export async function applyResolvedEffects(
   // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
   for (const c of applied.changes) {
     if (c.kind !== "drop_to_zero" || !c.depense) continue;
-    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    // V4-138 : le Présent des sauveurs se paie sur la fiche de l'occultiste, pas de celui qui tombe.
+    const entite = c.depensePar ?? (c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who);
     if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
     if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
       nonSignables.push(`${names[c.who] ?? entite} : ${c.depense} dépensé, à décompter par le MJ.`);

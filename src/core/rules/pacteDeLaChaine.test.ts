@@ -11,6 +11,7 @@ import {
   PACTE_DE_LA_CHAINE,
   PERCEPTION_TRANSFEREE,
   attaqueDuFamilierDemandee,
+  gesteDeLaPage,
   attaqueInvestie,
   CHOIX_PAGE_DES_NOMS,
   inscrireSurLaPage,
@@ -132,5 +133,16 @@ describe("V4-138 — les fiches des manifestations se lisent et se jouent", () =
 
   it("l'attaque du familier est dite sur la fiche du pacte", () => {
     expect(bloc(PACTE_DE_LA_CHAINE).activations[0]!.id).toBe(ACTIVATION_ATTAQUE_DU_FAMILIER);
+  });
+});
+
+describe("V4-138 — la phrase de la page des noms", () => {
+  const noms = [{ id: "b", name: "Brann Pied-d'Acier" }, { id: "i", name: "Ilyse" }, { id: "v", name: "Vesper" }];
+  it("inscrit, efface, ou soi-même", () => {
+    expect(gesteDeLaPage("J'inscris le nom de Brann dans mon grimoire", noms, "v")).toEqual({ geste: "inscrire", id: "b" });
+    expect(gesteDeLaPage("Ilyse écrit son nom sur la page", noms, "v")).toEqual({ geste: "inscrire", id: "i" });
+    expect(gesteDeLaPage("j'efface le nom d'Ilyse de mon codex", noms, "v")).toEqual({ geste: "effacer", id: "i" });
+    expect(gesteDeLaPage("j'écris mon nom sur la page des noms", noms, "v")).toEqual({ geste: "inscrire", id: "v" });
+    expect(gesteDeLaPage("je lis mon grimoire", noms, "v")).toBeNull();
   });
 });

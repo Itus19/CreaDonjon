@@ -131,3 +131,19 @@ export function refusDuFamilier(raison: string, nom: string, familier: string): 
   if (raison === "sans_pacte") return `${familier} est un familier : il ne peut pas attaquer (seul le Pacte de la chaîne de ${nom} le permet).`;
   return `${familier} ne peut pas attaquer.`;
 }
+
+/**
+ * La phrase de la page des noms : « j'inscris le nom de Brann dans mon grimoire »,
+ * « Brann écrit son nom sur la page », « j'efface le nom d'Ilyse ». `noms` :
+ * les créatures qu'on peut nommer (id, nom) ; `soi` : l'occultiste lui-même
+ * (« j'écris mon nom »). `null` : pas une phrase de la page.
+ */
+export function gesteDeLaPage(texte: string, noms: readonly { id: string; name: string }[], soi: string): { geste: "inscrire" | "effacer"; id: string } | null {
+  const t = sansAccents(texte);
+  if (!/\b(nom|noms)\b/.test(t) || !/(page|grimoire|codex|livre)/.test(t)) return null;
+  const geste = /effac/.test(t) ? "effacer" : /(inscri|ecri)/.test(t) ? "inscrire" : null;
+  if (!geste) return null;
+  const nomme = noms.find((n) => n.id !== soi && n.name.split(/[\s'’\-,]+/).some((m) => m.length >= 3 && new RegExp(`\\b${sansAccents(m).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t)));
+  if (nomme) return { geste, id: nomme.id };
+  return /\b(mon nom|mon propre nom)\b/.test(t) ? { geste, id: soi } : null;
+}

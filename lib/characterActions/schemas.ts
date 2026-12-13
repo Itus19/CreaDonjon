@@ -354,3 +354,10 @@ export const pactWeaponSchema = z.discriminatedUnion("geste", [
   z.object({ geste: z.literal("lier"), campaignId: z.string().uuid(), itemId: z.string().min(1).max(100), type: z.enum(["necrotic", "psychic", "radiant"]).nullable().default(null) }),
   z.object({ geste: z.literal("rompre"), campaignId: z.string().uuid() }),
 ]);
+
+/** V4-138 (esquisse 2A) : la page des noms du Présent des sauveurs. */
+export const namesPageSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("lire"), campaignId: z.string().uuid() }).strict(),
+  z.object({ geste: z.literal("inscrire"), campaignId: z.string().uuid(), nameEntityId: z.string().uuid() }).strict(),
+  z.object({ geste: z.literal("effacer"), campaignId: z.string().uuid(), nameEntityId: z.string().uuid() }).strict(),
+]);
