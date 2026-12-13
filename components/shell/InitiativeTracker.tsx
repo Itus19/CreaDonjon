@@ -761,6 +761,8 @@ export default function InitiativeTracker({
       />
 
       {messagesUI}
+      {/* V4-174 : l'interrupteur « Montrer le plan » reste à portée sur petit écran. */}
+      {barrePlan}
 
       <div className="flex gap-1" role="group" aria-label={t("plan.affichage")}>
         {(["liste", "plan"] as const).map((v) => (

@@ -26,4 +26,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Barrière serveur (règle 5) : `getPlayerCombatView` retire les positions, `lireZonesDuPlan` rend aucune zone, tant que le plan est caché.
 - Route `PUT /api/campaigns/{id}/plan-aux-joueuses` (MJ seul) : écrit le réglage et touche le combat en cours pour que les joueuses relisent leur vue.
 - Interrupteur « Montrer le plan aux joueuses » dans la barre au-dessus du plan de la vue Bataille du MJ à distance ; bouton « Plan ▾ / ▴ » chez la joueuse, repli retenu sur l'appareil.
-- Limites : l'interrupteur n'existe que sur l'écran de bataille large du MJ (le MJ sur petit écran garde la liste) ; le déplacement d'un jeton par une joueuse reste accepté plan caché ; pas de test avec deux vrais comptes.
+- Complété sur demande de l'auteur : l'interrupteur est aussi au-dessus de la liste du MJ sur petit écran ; plan caché, une joueuse ne peut plus poser son jeton (`deplacerJetonSurLePlan` refuse, 403).
+- Limite : pas de test avec deux vrais comptes.
