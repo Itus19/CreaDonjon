@@ -2707,6 +2707,7 @@
       "decider": "Décider"
     },
     "aria": "Écran de bataille",
+    "ajoutTitre": "Ajouter une créature",
     "ordreDuTour": "Ordre du tour",
     "creatureSelectionnee": "Créature sélectionnée",
     "selectionner": "Sélectionner {nom}",

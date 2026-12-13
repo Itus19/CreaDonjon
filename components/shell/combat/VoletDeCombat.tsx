@@ -391,7 +391,7 @@ function LigneActionDeBase({
   const [ouverte, setOuverte] = useState(false);
   const appui = useAppuiLong(true, () => setOuverte(true));
   return (
-    <li className="relative flex select-none items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
+    <li className="relative flex select-none flex-wrap items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
       {children}
       <BoutonInfo nom={regle.nom} onOuvrir={() => setOuverte(true)} />
       {ouverte && <FicheCourte regle={regle} {...(onLancer ? { onLancer } : {})} lancerDesactive={lancerDesactive} onFermer={() => setOuverte(false)} />}
@@ -456,7 +456,8 @@ function ActionsDeBase(props: VoletDeCombatProps) {
             onLancer={tour && branche === "commune" ? () => void jouer(cle as ActionCommune) : tour && branche === "cacher" ? () => void cacher() : undefined}
             lancerDesactive={occupe}
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* V4-166 : une largeur plancher ; les contrôles larges (« Se tenir prêt… » ouvert) passent dessous au lieu d'écraser le nom. */}
+            <span className="flex min-w-36 flex-1 flex-col gap-0.5">
               <b className="text-sm text-ink">{t(`base.${cle}.nom`)}</b>
               <span className="text-xs leading-relaxed text-ink-muted">{t(`base.${cle}.texte`)}</span>
             </span>

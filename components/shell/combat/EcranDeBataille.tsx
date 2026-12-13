@@ -174,7 +174,8 @@ export default function EcranDeBataille({
           </div>
         </div>
 
-        <aside className="min-h-0 overflow-hidden rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("creatureSelectionnee")}>
+        {/* V4-166 : le volet défile en entier ; borné à la colonne, la fiche d'un PJ écrasait ses onglets (Actions, Sac…). */}
+        <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("creatureSelectionnee")}>
           {volet}
         </aside>
       </div>

@@ -698,7 +698,7 @@ export default function InitiativeTracker({
           {erreur}
         </p>
       )}
-      {ajoutOuvert && <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />}
+      {ajoutOuvert && !grandEcran && <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />}
     </>
   );
 
@@ -789,6 +789,12 @@ export default function InitiativeTracker({
         />
         <ListeCombats combats={combatsList} actifId={combat.id} onChoisir={choisirCombat} onSupprimer={setASupprimer} />
         {dialogues}
+        {/* V4-166 : « + Créature » ouvre une fenêtre ; dans la colonne, le formulaire écrasait le plan. */}
+        {ajoutOuvert && (
+          <FenetreDeDemande variante="modale" titre={tBataille("ajoutTitre")} refus={null} termine onPlusTard={() => setAjoutOuvert(false)}>
+            <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />
+          </FenetreDeDemande>
+        )}
         {fenetreDemande && (() => {
           const { demande, refus, termine } = fenetreDemande;
           const offre = offres.find((o) => idDOffre(o) === demande.id);

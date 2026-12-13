@@ -3,6 +3,7 @@ import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
 import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks";
 import { spellGenre } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -218,7 +219,8 @@ export function actionsDeMonstre(caracteristiques: ParticipantCharacteristics): 
     nom: a.name,
     description: a.description,
     touche: a.attack_bonus ?? null,
-    degats: a.damage && a.damage.length > 0 ? a.damage.map((d) => `${formatFormulaNode(d.dice)}${d.type ? ` ${d.type}` : ""}`).join(" + ") : null,
+    // V4-166 : le type de dégâts en français (« tranchants »), la donnée du SRD l'écrit en anglais (« Slashing »).
+    degats: a.damage && a.damage.length > 0 ? a.damage.map((d) => `${formatFormulaNode(d.dice)}${d.type ? ` ${(DAMAGE_TYPE_LABELS_FR[d.type.toLowerCase()] ?? d.type).toLowerCase()}` : ""}`).join(" + ") : null,
     dd: a.attack_bonus === undefined ? ddDeLaDescription(a.description) : null,
   }));
 }

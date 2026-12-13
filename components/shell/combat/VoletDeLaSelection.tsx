@@ -94,7 +94,7 @@ export default function VoletDeLaSelection({
   const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex min-h-full flex-col gap-2">
       <div className="min-h-0 flex-1">
         {/* La clé refait le volet à chaque créature : la fiche d'un PJ se recharge pour lui seul. */}
         <VoletDeCombat

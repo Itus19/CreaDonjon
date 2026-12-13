@@ -55,6 +55,8 @@ import { caseDe, type Obstacle, type ObstacleKind } from "@/src/core/rules/obsta
 /** Cible de toucher d'un jeton : 44 px de diamètre au moins (charte, §4). */
 const RAYON_TOUCHER = 22;
 const RAYON_JETON = 16;
+/** V4-166 : en deçà de cet écart horizontal (px) entre deux jetons à la même hauteur, leurs noms se chevauchent. */
+const ECART_DES_NOMS = 96;
 /** En dessous de ce déplacement (pixels), un appui est un toucher, pas un glissé. */
 const SEUIL_GLISSE = 6;
 
@@ -667,6 +669,15 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             const s = ecran(j.pos);
             const c = COULEURS[j.camp];
             const enGlisse = glisse?.id === j.id;
+            // V4-166 : deux jetons voisins (plan dézoomé, téléphone) mêlaient leurs noms. Le nom d'un jeton qui a un
+            // voisin trop proche se tait, sauf s'il est actif, choisi ou survolé ; l'initiale et la bulle restent.
+            const nomVisible =
+              j.actif || choisi === j.id || survol === j.id || enGlisse ||
+              !poses.some((o) => {
+                if (o.id === j.id) return false;
+                const v = ecran(o.pos);
+                return Math.abs(v.x - s.x) < ECART_DES_NOMS && Math.abs(v.y - s.y) < RAYON_JETON * 2 + 8;
+              });
             return (
               <g
                 key={j.id}
@@ -699,9 +710,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                     {restant < 0 ? t("casesAuDela", { n: -restant }) : t("casesRestantes", { n: restant })}
                   </text>
                 )}
-                <text y={RAYON_JETON + 13} textAnchor="middle" className="pointer-events-none fill-ink text-xs">
-                  {j.label}
-                </text>
+                {nomVisible && (
+                  <text y={RAYON_JETON + 13} textAnchor="middle" className="pointer-events-none fill-ink text-xs">
+                    {j.label}
+                  </text>
+                )}
               </g>
             );
           })}

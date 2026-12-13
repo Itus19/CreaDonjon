@@ -2706,6 +2706,7 @@
       "decider": "Decide"
     },
     "aria": "Battle screen",
+    "ajoutTitre": "Add a creature",
     "ordreDuTour": "Turn order",
     "creatureSelectionnee": "Selected creature",
     "selectionner": "Select {nom}",
