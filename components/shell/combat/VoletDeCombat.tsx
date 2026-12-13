@@ -6,11 +6,13 @@ import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES } from "@/lib/ui/commandesFiche";
-import { jouerActionCommune, modifierParticipant, seCacher, type ActionCommune } from "@/lib/ui/initiativeApi";
+import { jouerActionCommune, jouerActionRestante, lireOptionsDesActions, modifierParticipant, seCacher, type ActionCommune, type ActionRestanteCorps } from "@/lib/ui/initiativeApi";
+import type { OptionsDesActions } from "@/src/server/services/combatActionsRestantes";
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, resteAFaire, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SeTenirPret from "./SeTenirPret";
+import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
 /**
@@ -263,14 +265,45 @@ function LigneActionDeBase({
 /**
  * Les actions de base, l'une sous l'autre, chacune avec sa phrase. Celles que
  * le code sait jouer (Esquiver, Foncer, Se désengager, Aider, Se cacher, Se
- * tenir prêt) ont leur bouton, par les routes du combat ; les autres
- * n'affichent que leur phrase (aucune route ne les joue encore).
+ * tenir prêt ; V4-90 : Étudier, Influencer, Utiliser) ont leur bouton, par
+ * les routes du combat ; les autres n'affichent que leur phrase.
  */
 function ActionsDeBase(props: VoletDeCombatProps) {
   const { campaignId, tour, allies = [], apresGeste } = props;
   const t = useTranslations("voletCombat");
   const [occupe, setOccupe] = useState(false);
   const [retour, setRetour] = useState<{ texte: string; erreur: boolean } | null>(null);
+  // V4-90 : les options des menus (créatures, outils), lues à la première ouverture d'un menu, pour la créature affichée.
+  const [options, setOptions] = useState<{ participantId: string; valeur: OptionsDesActions } | null>(null);
+  const optionsDuTour = tour && options?.participantId === tour.participantId ? options.valeur : null;
+
+  async function chargerOptions() {
+    if (!tour) return;
+    const participantId = tour.participantId;
+    try {
+      const r = await lireOptionsDesActions(campaignId, tour.combatId, participantId, t("restantes.erreur"));
+      setOptions({ participantId, valeur: r.options });
+    } catch (e) {
+      console.error("Options des actions qui restent en échec", e);
+      setRetour({ texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
+    }
+  }
+
+  async function jouerRestante(action: ActionRestanteCorps) {
+    if (!tour) return;
+    setOccupe(true);
+    setRetour(null);
+    try {
+      const r = await jouerActionRestante(campaignId, tour.combatId, tour.participantId, action, t("restantes.erreur"));
+      setRetour({ texte: r.interdit ? t("actionInterdite", { nom: t("restantes.nomInteraction"), etat: r.interdit }) : r.over ? `${r.texte} ${t("restantes.horsBudget")}` : r.texte, erreur: r.interdit !== null });
+      apresGeste?.();
+    } catch (e) {
+      console.error("Action qui reste en échec", e);
+      setRetour({ texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
+    } finally {
+      setOccupe(false);
+    }
+  }
 
   async function jouer(action: ActionCommune, allie?: { id: string; label: string }) {
     if (!tour) return;
@@ -338,6 +371,18 @@ function ActionsDeBase(props: VoletDeCombatProps) {
               <button type="button" disabled={occupe} onClick={() => void cacher()} className={BOUTON_ACTION}>
                 {t("base.hide.nom")}
               </button>
+            )}
+            {tour && (branche === "influencer" || branche === "etudier" || branche === "utiliser") && (
+              <ChoixDeLActionRestante
+                branche={branche}
+                nom={t(`base.${cle}.nom`)}
+                estMj={props.estMj}
+                occupe={occupe}
+                classeBouton={BOUTON_ACTION}
+                options={optionsDuTour}
+                onOuvrir={() => void chargerOptions()}
+                onJouer={(action) => void jouerRestante(action)}
+              />
             )}
             {tour && branche === "pret" && (
               <SeTenirPret campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} nom={t("base.ready.nom")} taille="sm" classeBouton={BOUTON_ACTION} {...(apresGeste ? { onPrepare: apresGeste } : {})} />

@@ -25,11 +25,11 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Se tenir prêt | Jouée | solo : « je me tiens prêt à… » lu sans modèle en combat (déclencheur en liste fermée : approche, attaque, sort, sortie ; action : attaque, recul, sort), l'action payée, un sort préparé dépense son emplacement et tient par la concentration ; le tour des PNJ surveille et joue la réaction ; perdue au début du tour suivant ; un garde qui défend se tient prêt et frappe le personnage qui entre dans son allonge (`actionPreparee.ts`) ; table : bouton « Se tenir prêt… » et rappel au MJ « frapper / pas encore » (`sePreparerTable.ts`) | V4-67 |
 | Lutte, bousculade, attaque à mains nues | Jouée | solo : « je l'empoigne », « je le pousse (à terre) », « je me dégage », « je me relève », « je le lâche », reconnus sans modèle en combat ; sauvegarde de Force ou de Dextérité (la meilleure) contre 8 + Force + maîtrise, dés du serveur ; Empoigné garde sa source ; traîner sa prise à demi-vitesse, ramper à terre ; un garde qui veut arrêter empoigne puis jette à terre, un PNJ empoigné se dégage, un PNJ à terre se relève (`lutte.ts`, `lutteSolo.ts`) ; table : états posés à la main par le MJ | V4-68 |
 | Attaquer, Magie, Chercher | Jouée | | — |
-| Se cacher | En partie | hors combat en solo ; pas en combat | **V4-90** |
-| Influencer | En partie | test de Charisme ; pas la règle 2024 (l'attitude fixe le DD) | **V4-90** |
-| Étudier | En partie | un test d'Intelligence comme un autre | **V4-90** |
-| Utilisation, interaction gratuite avec un objet | En partie | manger, boire, activer ; l'interaction gratuite n'est pas comptée | **V4-90** |
-| Effets simultanés (qui choisit l'ordre) | Rien | | **V4-90** |
+| Se cacher | Jouée | solo et table : refusé en mots quand aucun ennemi n'est privé de la vue par un abri aux trois quarts ou total ou par l'obscurité (`cache.ts` `conditionPourSeCacher`), sinon Discrétion contre DD 15 (`data/srd/actions-2024.json`) ; l'action n'est pas encore payée sur le tour | V4-90, V4-183 |
+| Influencer | Jouée | solo : la demande lue en liste fermée (`DEMANDES_FR`) × l'attitude (amitié ressentie, camp) × le but et l'état de combat (`influence.ts`) : accordée ou refusée sans test, sinon DD 15 ou l'Intelligence, avantage si amicale, désavantage si hostile ; Dressage sur Bête ou Monstruosité. Table : bouton « Influencer… », attitude d'après le camp, le MJ accorde ou refuse sans test. Le délai de 24 heures après un échec et la langue comprise ne sont pas suivis | V4-90, V4-183 |
+| Étudier | Jouée | la compétence de savoir suit le type de la créature (`etudier.ts`, table des domaines dans les données) ; un test réussi découvre ses traits, actions puis CA et PV dans la fiche découverte ; table : bouton « Étudier… » (DD moyen) | V4-90 |
+| Utilisation, interaction gratuite avec un objet | Jouée | l'interaction gratuite est comptée dans le budget du tour (clé `interaction`), la seconde paie l'action ; solo : phrases en liste fermée (`INTERACTIONS_FR`) ; table : case « Interaction » de la capsule du tour et menu « Utiliser… ». Changer d'arme depuis la fiche ne la coche pas encore | V4-90, V4-183 |
+| Effets simultanés (qui choisit l'ordre) | En partie | ordre fixe et documenté (`effetsSimultanes.ts` : le choix s'il est donné, puis les soins, puis l'ordre d'arrivée), appliqué aux effets périodiques des zones à la table ; la personne dont c'est le tour ne choisit pas encore | V4-90, V4-183 |
 | Lumière vive, faible, ténèbres ; visibilité réduite ou nulle | Jouée | `perception.ts`, `planView.ts` (V3.2-139) | — |
 | Vision dans le noir, vision aveugle, perception des vibrations, vision véritable | Jouée | `perception.ts` | — |
 | Abri | En partie | calculé quand un plan existe ; sans plan, rien | **V4-93** |
@@ -63,7 +63,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Acheter, vendre, revendre à moitié prix | Jouée | `trade.ts` (ADR 0110) | prix selon le lieu : V4-83 à V4-88 |
 | Armes et bottes d'arme | Jouée | `weaponMastery.ts` | — |
 | Armure : sans formation, Force minimale, désavantage en Discrétion, temps pour l'enfiler | Rien | les champs sont sur la fiche, le moteur ne les lit pas | **V4-93** |
-| Outils : test avec un outil, maîtrise, avantage si la compétence est maîtrisée, DD de l'entrée « Utilisation » | En partie | les outils de voleur et la corde changent le DD (`fineDc.ts`) | **V4-90** |
+| Outils : test avec un outil, maîtrise, avantage si la compétence est maîtrisée, DD de l'entrée « Utilisation » | Jouée | `outils.ts` : maîtrise de l'outil (fiche dérivée `toolProficiencies`) ajoute le bonus, avantage si la compétence l'est aussi ; les 36 outils et leurs DD d'utilisation dans `data/srd/actions-2024.json` ; solo : les outils de voleur jouent sur le jet, plus sur le DD ; table : menu « Utiliser… » | V4-90 |
 | Capacité de charge | Jouée | `encumbrance.ts` | — |
 | Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts` | V4-80 |
 | Faim et soif | Jouée | `survival.ts` (V3.2-106) | — |

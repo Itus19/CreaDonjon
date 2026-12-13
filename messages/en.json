@@ -2831,6 +2831,22 @@
     "actionHorsBudget": "{nom}: played, but the turn's action was already spent.",
     "actionInterdite": "{nom}: not possible, {etat}.",
     "discretion": "Hide: Stealth check {total}.",
+    "interaction": "Interaction",
+    "restantes": {
+      "ouvrir": "{nom}…",
+      "chargement": "Reading creatures and tools…",
+      "aucuneCible": "No creature fits.",
+      "accepte": "agrees without a test",
+      "refuse": "refuses without a test",
+      "etudierQui": "{nom} ({competence})",
+      "interactionGratuite": "Interaction (draw, open a door)",
+      "aucunOutil": "No tool in the pack has a listed use.",
+      "maitrise": "proficient",
+      "usage": "{nom} (DC {dd})",
+      "erreur": "The action could not be played.",
+      "nomInteraction": "This action",
+      "horsBudget": "The turn's action was already taken."
+    },
     "noteVolet": "Combat panel",
     "base": {
       "attack": {

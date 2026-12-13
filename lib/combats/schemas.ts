@@ -139,6 +139,30 @@ export const commonActionSchema = z
   .refine((v) => v.allyParticipantId !== v.participantId, { message: "On n'aide pas soi-même." });
 
 /**
+ * V4-90 — les actions qui restent à la table (esquisse A) : l'interaction
+ * gratuite, Influencer (une compétence d'Influence, le MJ peut accorder ou
+ * refuser sans test), Étudier une créature, Utiliser un outil. Listes fermées.
+ */
+export const remainingActionSchema = z.object({
+  participantId: z.string().uuid(),
+  action: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("interaction") }).strict(),
+    z
+      .object({
+        kind: z.literal("influence"),
+        cibleId: z.string().uuid(),
+        skill: z.enum(["persuasion", "deception", "intimidation", "performance", "animal_handling"]),
+        disposition: z.enum(["disposee", "reticente"]).optional(),
+      })
+      .strict(),
+    z.object({ kind: z.literal("study"), cibleId: z.string().uuid() }).strict(),
+    z.object({ kind: z.literal("utilize"), outil: z.string().min(1).max(80), usage: z.string().min(1).max(80) }).strict(),
+  ]),
+}).strict();
+
+export type RemainingActionInput = z.infer<typeof remainingActionSchema>;
+
+/**
  * V4-67 — Se tenir prêt à la table : préparer (déclencheur et action en listes
  * fermées, règle 8), ou déclencher depuis le rappel du MJ, contre celui dont c'est le tour.
  */

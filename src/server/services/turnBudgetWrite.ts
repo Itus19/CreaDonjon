@@ -3,7 +3,7 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
-import { actionPrise, budgetForTurn, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
+import { actionPrise, budgetForTurn, interagirAvecUnObjet, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -119,6 +119,28 @@ export async function jouerActionCommunePour(
     return { budget: joue.budget, over: joue.over };
   });
   return r ? { ...r, enBonus } : null;
+}
+
+/**
+ * V4-90 — l'interaction gratuite avec un objet à la table : la première du
+ * tour ne coûte rien (`interaction` sur le budget), la suivante paie l'action
+ * (un état qui interdit l'action la refuse alors, rien n'est payé).
+ */
+export async function interagirPour(
+  supabase: TypedClient,
+  params: { campaignId: string; actor: { participantId: string }; gratuitesParTour: number; callerIsGm: boolean; callerId?: string },
+): Promise<({ over: boolean; budget: TurnBudget; payee: "gratuite" | "action" } & Interdit) | null> {
+  let payee: "gratuite" | "action" = "gratuite";
+  const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
+    const x = interagirAvecUnObjet(initial, { gratuitesParTour: params.gratuitesParTour });
+    payee = x.payee;
+    if (x.payee === "action") {
+      const interdit = interditParEtats(ctx.profil, "action", initial);
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+    }
+    return { budget: x.budget, over: x.over };
+  });
+  return r ? { ...r, payee } : null;
 }
 
 /**
