@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveDeclaredModifiers, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { activationsDeSoin, attaqueDeLArme, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
+import { activationsDeRelance, activationsDeSoin, activationsOffensives, attaqueDeLArme, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
+import { resoudreAttaquePnj } from "./npcRolls";
+import playable from "../../../data/srd/playable-2024.json";
 import type { WeaponData } from "./srdMapping";
 
 /** V4-177 — un compagnon bâti comme un personnage, traduit pour le tour des PNJ du solo. */
@@ -88,8 +90,57 @@ describe("profilDuCompagnon (V4-177)", () => {
       { key: "x", activation: { activations: [act("riposte", "reaction", "self")], durable_effects: [] } },
     ] as unknown as Parameters<typeof activationsDeSoin>[0];
     expect(activationsDeSoin(features)).toEqual([
-      { ruleKey: "fighter-second-wind", activationId: "second-wind", label: "second-wind", cout: "bonus", surSoi: true },
-      { ruleKey: "life-preserve-life", activationId: "preserve-life", label: "preserve-life", cout: "action", surSoi: false },
+      { ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "second-wind", cout: "bonus", surSoi: true },
+      { ruleKey: "life-preserve-life", activationId: "preserve-life", variantId: null, label: "preserve-life", cout: "action", surSoi: false },
+    ]);
+  });
+
+  /** Les fiches du SRD telles qu'importées : Conduit divin du clerc, Fougue du guerrier. */
+  const duSrd = (key: "cleric-channel-divinity" | "fighter-action-surge") =>
+    [{ key, activation: (playable as unknown as Record<string, { activation: unknown }>)[key]!.activation }] as unknown as Parameters<typeof activationsDeSoin>[0];
+
+  it("Conduit divin : l'Étincelle divine soigne (variante « Soin ») ou blesse (nécrotique, radiant) ; le Renvoi vise les morts-vivants autour de lui", () => {
+    const cd = duSrd("cleric-channel-divinity");
+    expect(activationsDeSoin(cd)).toEqual([{ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: "heal", label: "Étincelle divine (soin)", cout: "action", surSoi: false }]);
+    expect(activationsOffensives(cd)).toEqual([
+      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, typesDeCreature: null, portee: 9, variantId: "necrotic", label: "Étincelle divine (nécrotique)", typeDeDegats: "necrotic" },
+      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, typesDeCreature: null, portee: 9, variantId: "radiant", label: "Étincelle divine (radiant)", typeDeDegats: "radiant" },
+      { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", zone: true, typesDeCreature: ["undead"], portee: null, variantId: null, label: "Renvoi des morts-vivants", typeDeDegats: null },
+    ]);
+    expect(activationsDeRelance(cd)).toEqual([]);
+  });
+
+  it("Fougue donne une action de plus ; ce n'est ni un soin ni une attaque", () => {
+    const fougue = duSrd("fighter-action-surge");
+    expect(activationsDeRelance(fougue)).toEqual([{ ruleKey: "fighter-action-surge", activationId: "action-surge", label: "Fougue" }]);
+    expect(activationsOffensives(fougue)).toEqual([]);
+    expect(activationsDeSoin(fougue)).toEqual([]);
+  });
+
+  it("les dés de bonus de la fiche : Bénédiction au jet, Marque du chasseur aux dégâts contre la proie marquée seulement", () => {
+    const rs = ruleset({}, "fighter");
+    const benie = characterSheet(build("fighter", 3), rs, [], [
+      { key: "e1", label: "Bénédiction", modifiers: resolveDeclaredModifiers([{ target: "attack", op: "add", value: { op: "dice", count: 1, faces: 4 } }], "effect:e1", "Bénédiction", 7) },
+    ]);
+    const a = attaqueDeLArme(benie, { id: "i1", label: "Épée longue", weapon: epee });
+    expect(a.attackDice).toEqual([{ count: 1, faces: 4, label: "Bénédiction" }]);
+    expect(a.attackBonus).toBe(3 + 2);
+    // Le d4 se lance avec le d20 : chaque dé fait son maximum.
+    expect(resoudreAttaquePnj(a, 30, { nextInt: (max) => max - 1 }).total).toBe(20 + 5 + 4);
+
+    const marque = characterSheet(build("fighter", 3), rs, [], [
+      {
+        key: "e2",
+        label: "Marque du chasseur",
+        modifiers: resolveDeclaredModifiers([{ target: "damage", op: "add", value: { op: "dice", count: 1, faces: 6 }, if: { op: "target_bears_effect", key: "hunters-mark" }, damage_type: "force" }], "effect:e2", "Marque du chasseur", 7),
+      },
+    ]);
+    const sansProie = attaqueDeLArme(marque, { id: "i1", label: "Épée longue", weapon: epee });
+    expect(sansProie.damage).toHaveLength(1);
+    const surLaProie = attaqueDeLArme(marque, { id: "i1", label: "Épée longue", weapon: epee }, { situations: [], marques: ["hunters-mark"] });
+    expect(surLaProie.damage).toEqual([
+      { count: 1, faces: 8, bonus: 3, type: "slashing" },
+      { count: 1, faces: 6, bonus: 0, type: "force" },
     ]);
   });
 

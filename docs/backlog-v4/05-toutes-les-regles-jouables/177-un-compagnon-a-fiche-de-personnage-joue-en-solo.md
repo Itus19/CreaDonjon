@@ -25,18 +25,25 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - une attaque par arme équipée, avec la caractéristique, la maîtrise et les bonus des règles du personnage ; sans arme, la frappe à mains nues ;
   - une multiattaque, d'après Attaque supplémentaire ;
   - une incantation : DD et bonus de la fiche, sorts mineurs à volonté. Les emplacements se comptent par niveau (`emplacement:<n>`, `emplacement:pacte`), et chaque sort de niveau prend le plus petit emplacement qui reste, donc un niveau au-dessus quand les petits sont épuisés ;
-  - ses activations de soin (`activationsDeSoin` : Second souffle, Survivance).
+  - ses activations de soin (`activationsDeSoin` : Second souffle, Survivance, la variante « Soin » de l'Étincelle divine) ;
+  - ses activations offensives (`activationsOffensives` : Renvoi des morts-vivants, Étincelle divine nécrotique ou radiante) et celles qui donnent une action (`activationsDeRelance` : Fougue) ;
+  - les dés de bonus de sa fiche : au jet d'attaque (Bénédiction, champ `attackDice` de l'attaque d'un PNJ, lancé avec le d20) et aux dégâts, de leur type (Marque du chasseur, 1d6 de force contre la proie marquée, d'après les faits du jet).
 
   `emplacementsDuPassage` calcule ce qui reste à partir de l'état de jeu de la fiche et de la ligne. Tests : `compagnonAFiche.test.ts`.
-- `src/server/services/compagnonsAFiche.ts` : il trouve les entités du passage qui n'ont pas de fiche allégée mais ont un bloc `character`, puis lit le contexte de leur fiche, leur grimoire et leur état de jeu.
+- `src/server/services/compagnonsAFiche.ts` : il trouve les entités du passage qui n'ont pas de fiche allégée mais ont un bloc `character`, puis lit le contexte de leur fiche, leur grimoire et leur état de jeu. Les effets que porte leur ligne de combat (une Bénédiction reçue en combat) s'ajoutent à leur fiche.
 - `soloNpcTurns.ts` :
   - le profil remplit les mêmes tables que la fiche allégée ;
   - les composantes sont vérifiées comme pour un PNJ (une focalisation tenue en main, le sac) ;
   - un sort de soin en action (Soins) va à l'allié le plus mal en point, même tombé à 0 PV, et cela vaut aussi pour les PNJ à bloc de stats ;
   - les activations de soin de la fiche se jouent par `activateFeature`, sur soi en péril ou sur les alliés en péril : les usages se dépensent sur la fiche, sans budget du tour ;
+  - une aptitude offensive se joue par `activateFeature`, après les soins et avant les sorts : le Renvoi seulement si un mort-vivant ennemi est debout, l'Étincelle sur la cible du tour, avec la variante de dégâts qu'elle ne réduit pas (une immunité l'écarte, une résistance la fait passer après) ;
+  - Fougue : son attaque faite, il reprend une action et attaque encore, la même cible si elle tient, sinon un ennemi à portée ;
+  - contre une cible qu'il a marquée, son attaque est refaite avec les faits du jet (une lecture des effets du combat, seulement si sa fiche a une règle qui lit les marques) ;
   - à la fin du passage, les emplacements dépensés sont recopiés dans l'état de jeu de la fiche.
 
   Tests : `soloNpcTurnsCompagnon.test.ts`.
 
 **Limites**
-- Seules les activations de soin sont jouées. Les aptitudes offensives à activer (Renvoi des morts-vivants, Étincelle divine, Fougue) et les dés de bonus de la fiche (Marque du chasseur, Bénédiction) ne le sont pas.
+- Une aptitude offensive de zone sans filtre de créature (le souffle d'un drakéide) n'est pas jouée : elle prendrait les alliés, et le moteur ne choisit pas encore où la poser.
+- L'Étincelle divine qui blesse part dès qu'elle est disponible et qu'aucun allié n'est en péril : le moteur ne garde pas d'usage en réserve pour soigner plus tard.
+- L'action de Fougue sert toujours à attaquer, jamais à lancer un sort.

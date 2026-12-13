@@ -23,6 +23,8 @@ let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 let actions: { name: string; text: string; play?: unknown }[] = [];
 let skills: Record<string, number> = {};
+let typeDuGarde = "Humanoid";
+let defenses: Record<string, string[]> | undefined;
 let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
@@ -55,8 +57,9 @@ vi.mock("@/src/server/repos/blocks", () => ({
     ids.filter((id) => id === "garde").map((id) => ({
       entity_id: id,
       data: {
-        __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
+        __v: 1, size: "Medium", creature_type: typeDuGarde, ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
         abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits, actions, skills, reactions: [], legendary_actions: [],
+        ...(defenses ? { defenses } : {}),
       },
     })),
   updateBlockWithVersionCheck: async () => true,
@@ -102,13 +105,24 @@ vi.mock("@/src/server/services/runtimeState", () => ({
     etatsEcrits.push({ entityId: p.entityId, patch: p.patch });
   },
 }));
-const activations: { ruleKey: string; targetParticipantIds: readonly string[] }[] = [];
+const activations: { ruleKey: string; activationId: string; variantId: string | null; targetParticipantIds: readonly string[] }[] = [];
 vi.mock("@/src/server/services/featureActivation", () => ({
-  activateFeature: async (_s: unknown, p: { ruleKey: string; targetParticipantIds: readonly string[] }) => {
+  activateFeature: async (_s: unknown, p: { ruleKey: string; activationId: string; variantId: string | null; targetParticipantIds: readonly string[] }) => {
     activations.push(p);
-    // Le Second souffle rend 9 PV au compagnon : l'état de jeu recopie ses PV sur sa ligne.
-    lignes = lignes.map((l) => (l.entity_id === "compagnon" ? { ...l, hp_current: l.hp_current + 9 } : l));
-    return { ok: true, changes: ["Frère Aldric récupère 9 PV."], applied: [], used: {}, overBudget: false, targets: [] };
+    if (p.ruleKey === "fighter-second-wind") {
+      // Le Second souffle rend 9 PV au compagnon : l'état de jeu recopie ses PV sur sa ligne.
+      lignes = lignes.map((l) => (l.entity_id === "compagnon" ? { ...l, hp_current: l.hp_current + 9 } : l));
+      return { ok: true, changes: ["Frère Aldric récupère 9 PV."], applied: [], used: {}, overBudget: false, targets: [] };
+    }
+    if (p.activationId === "turn-undead") {
+      lignes = lignes.map((l) => (p.targetParticipantIds.includes(l.id) ? { ...l, conditions: [...l.conditions, "frightened", "incapacitated"] } : l));
+      return { ok: true, changes: ["le gobelin rate sa sauvegarde : renvoyé."], applied: [], used: {}, overBudget: false, targets: [] };
+    }
+    if (p.activationId === "divine-spark") {
+      lignes = lignes.map((l) => (p.targetParticipantIds.includes(l.id) ? { ...l, hp_current: l.hp_current - 12 } : l));
+      return { ok: true, changes: ["le gobelin subit 12 dégâts."], applied: [], used: {}, overBudget: false, targets: [] };
+    }
+    return { ok: true, changes: [], applied: [], used: {}, overBudget: false, targets: [] };
   },
 }));
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
@@ -146,7 +160,8 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
 /** Le profil du compagnon : ce que `profilDuCompagnon` tire d'une fiche de clerc ou de guerrier. */
 let profil: ProfilDeCompagnon | null = null;
 vi.mock("@/src/server/services/compagnonsAFiche", () => ({
-  profilsDesCompagnonsAFiche: async (_s: unknown, p: { entityIds: string[] }) => new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", { profil, usesFiche: {}, pacteFiche: 0 }]] : []),
+  profilsDesCompagnonsAFiche: async (_s: unknown, p: { entityIds: string[] }) =>
+    new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", { profil, usesFiche: {}, pacteFiche: 0, sheet: { situationalModifiers: [] }, armes: [] }]] : []),
 }));
 
 import type { ProfilDeCompagnon } from "@/src/core/rules/compagnonAFiche";
@@ -173,6 +188,8 @@ const clerc = (): ProfilDeCompagnon => ({
   vitesse: 9,
   medecine: 3,
   soins: [],
+  offensives: [],
+  relances: [],
 });
 const epee = { name: "Épée longue", melee: true, ranged: false, attackBonus: 6, damage: [{ count: 1, faces: 8, bonus: 3, type: "slashing" }] };
 const guerrier = (): ProfilDeCompagnon => ({
@@ -182,8 +199,12 @@ const guerrier = (): ProfilDeCompagnon => ({
   incantation: null,
   vitesse: 9,
   medecine: 0,
-  soins: [{ ruleKey: "fighter-second-wind", activationId: "second-wind", label: "Second souffle", cout: "bonus", surSoi: true }],
+  soins: [{ ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "Second souffle", cout: "bonus", surSoi: true }],
+  offensives: [],
+  relances: [],
 });
+const renvoi = { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", variantId: null, label: "Renvoi des morts-vivants", zone: true, typesDeCreature: ["undead"], portee: null, typeDeDegats: null };
+const etincelle = (type: string) => ({ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: type, label: `Étincelle divine (${type})`, zone: false, typesDeCreature: null, portee: 9, typeDeDegats: type });
 
 beforeEach(() => {
   zone = "engaged";
@@ -191,6 +212,8 @@ beforeEach(() => {
   traits = [];
   actions = [];
   skills = {};
+  typeDuGarde = "Humanoid";
+  defenses = undefined;
   effetsEnBase = [];
   effetsAppliques = [];
   profil = null;
@@ -244,6 +267,49 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
     lignes = [pj(20), compagnon(), gobelin()];
     await jouer();
     expect(activations).toEqual([]);
+  });
+
+  it("Fougue : son attaque faite, le guerrier reprend une action et frappe encore", async () => {
+    profil = { ...guerrier(), relances: [{ ruleKey: "fighter-action-surge", activationId: "action-surge", label: "Fougue" }] };
+    lignes = [pj(20), compagnon(), { ...gobelin(), hp_current: 200, hp_max: 200 }];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([expect.objectContaining({ ruleKey: "fighter-action-surge", activationId: "action-surge" })]);
+    expect(faits).toContain("Frère Aldric : Fougue, une action de plus.");
+    expect(faits.match(/avec Épée longue/g)?.length).toBe(4);
+  });
+
+  it("Renvoi des morts-vivants contre un mort-vivant, au lieu de frapper", async () => {
+    profil = { ...clerc(), offensives: [renvoi] };
+    typeDuGarde = "Undead";
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([expect.objectContaining({ activationId: "turn-undead", targetParticipantIds: ["p-garde"] })]);
+    expect(faits).toContain("Frère Aldric : Renvoi des morts-vivants, sur le gobelin. le gobelin rate sa sauvegarde : renvoyé.");
+    expect(faits).not.toContain("Masse d'armes");
+  });
+
+  it("pas de Renvoi sans mort-vivant en face : il frappe", async () => {
+    profil = { ...clerc(), offensives: [renvoi] };
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([]);
+    expect(faits).toContain("Masse d'armes");
+  });
+
+  it("Étincelle divine : la variante de dégâts que la cible ne réduit pas", async () => {
+    profil = { ...clerc(), offensives: [etincelle("necrotic"), etincelle("radiant")] };
+    defenses = { damage_resistances: ["Necrotic"] };
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([expect.objectContaining({ activationId: "divine-spark", variantId: "radiant", targetParticipantIds: ["p-garde"] })]);
+    expect(faits).toContain("le gobelin subit 12 dégâts.");
+  });
+
+  it("les dés de bonus de sa fiche se lancent avec son attaque (Bénédiction)", async () => {
+    profil = { ...clerc(), attaques: [{ ...masse, attackDice: [{ count: 1, faces: 4, label: "Bénédiction" }] }] };
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("Bénédiction : +1d4");
   });
 
   it("sans profil lisible, il ne fait rien", async () => {

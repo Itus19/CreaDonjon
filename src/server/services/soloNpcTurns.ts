@@ -91,8 +91,9 @@ import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
-import { cleDEmplacement, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
+import { attaqueDeLArme, cleDEmplacement, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
+import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
@@ -101,7 +102,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
-import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, marquesDe, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
@@ -315,7 +316,8 @@ export async function jouerTourDesPnj(
   // V4-177 : un compagnon bâti comme un personnage (fiche de classe, sans fiche allégée) joue avec le profil tiré de sa fiche.
   const sansFiche = entites.filter((id) => !statblocks.has(id) && id !== params.pcEntityId);
   const usagesDesLignes = new Map(lignes.flatMap((l) => (l.entity_id && sansFiche.includes(l.entity_id) ? [[l.entity_id, (l.resources_used ?? {}) as Record<string, number>] as const] : [])));
-  const compagnons = await profilsDesCompagnonsAFiche(supabase, { entityIds: sansFiche, campaignId: params.campaignId, locale: params.locale ?? "fr", usagesDesLignes });
+  const lignesDesEntites = new Map(lignes.flatMap((l) => (l.entity_id && sansFiche.includes(l.entity_id) ? [[l.entity_id, l.id] as const] : [])));
+  const compagnons = await profilsDesCompagnonsAFiche(supabase, { entityIds: sansFiche, campaignId: params.campaignId, locale: params.locale ?? "fr", usagesDesLignes, lignesDesEntites });
   for (const [id, { profil }] of compagnons) {
     statblocks.set(id, profil.statblock);
     fiches.set(id, profil.attaques);
@@ -529,8 +531,9 @@ export async function jouerTourDesPnj(
         campaignId: params.campaignId,
         ruleKey: a.ruleKey,
         activationId: a.activationId,
-        variantId: null,
-        targetParticipantIds: a.surSoi ? [] : cibles.map((c) => c.id),
+        variantId: a.variantId,
+        // Une seule cible pour un soin qui en vise une (Étincelle divine) : la plus mal en point.
+        targetParticipantIds: a.surSoi ? [] : a.variantId ? [cibles.sort((x, y) => (pv.get(x.id) ?? 0) / (x.hp_max ?? 1) - (pv.get(y.id) ?? 0) / (y.hp_max ?? 1))[0]!.id] : cibles.map((c) => c.id),
         callerId: params.callerId,
         callerIsGm: true,
         locale: params.locale ?? "fr",
@@ -538,15 +541,124 @@ export async function jouerTourDesPnj(
       });
       if (!r.ok) continue;
       if (cout === "bonus") depenserActionBonus(pnj, null);
-      const relues = await listCombatParticipants(supabase, combat.id);
-      for (const c of cibles) {
-        const x = relues.find((l) => l.id === c.id);
-        if (x?.hp_current !== undefined && x.hp_current !== null) pv.set(c.id, x.hp_current);
-      }
+      await relireApresActivation(cibles);
       faits.push(`${pnj.label} : ${a.label}${cout === "bonus" ? " (action bonus)" : ""}.${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`);
       return true;
     }
     return false;
+  };
+  /** V4-177 — après une activation de la fiche d'un compagnon, ce qu'elle a écrit : les PV et les états des lignes touchées. */
+  const relireApresActivation = async (touchees: readonly CombatParticipantRow[]) => {
+    const relues = await listCombatParticipants(supabase, combat.id);
+    for (const c of touchees) {
+      const x = relues.find((l) => l.id === c.id);
+      if (!x) continue;
+      if (x.hp_current !== null) pv.set(c.id, x.hp_current);
+      c.conditions = x.conditions;
+    }
+  };
+  /** Le type de créature d'une ligne, lu sur sa fiche allégée (`undead`), en minuscules ; `null` : inconnu. */
+  const typeDeCreature = (l: CombatParticipantRow): string | null => {
+    const t = l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
+    return t ? t.trim().split(/\s|\(/)[0]!.toLowerCase() : null;
+  };
+  /** Une défense de la fiche allégée d'une ligne contre un type de dégâts (`resistant`, `immune`) ; rien : aucune connue. */
+  const defenseContre = (l: CombatParticipantRow, type: string): "immune" | "resistant" | null => {
+    const d = l.entity_id ? statblocks.get(l.entity_id)?.defenses : undefined;
+    const lit = (liste: readonly string[] | undefined) => (liste ?? []).some((x) => x.toLowerCase().includes(type.toLowerCase()));
+    return lit(d?.damage_immunities) ? "immune" : lit(d?.damage_resistances) ? "resistant" : null;
+  };
+  /**
+   * V4-177 — une aptitude offensive de la fiche d'un compagnon, en action (Renvoi des morts-vivants, Étincelle divine
+   * qui blesse), jouée par `activateFeature` comme le personnage la jouerait : ses usages se dépensent sur sa fiche,
+   * les sauvegardes des cibles sont lancées par le serveur. Une zone filtrée par type (Renvoi) ne se joue que si un
+   * ennemi de ce type est debout ; une aptitude qui vise une créature, sur la cible du tour, avec la variante de
+   * dégâts qu'elle ne réduit pas. Rend `true` si elle a été jouée. Coût : l'activation, puis une lecture des lignes.
+   */
+  const aptitudeOffensive = async (pnj: CombatParticipantRow, ennemis: readonly CombatParticipantRow[], visee: CombatParticipantRow | undefined): Promise<boolean> => {
+    const lu = pnj.entity_id ? compagnons.get(pnj.entity_id) : undefined;
+    if (!lu || !pnj.entity_id || ennemis.length === 0) return false;
+    const essais = lu.profil.offensives.flatMap((a) => {
+      if (a.zone) {
+        const prises = a.typesDeCreature ? ennemis.filter((e) => a.typesDeCreature!.includes(typeDeCreature(e) ?? "")) : [];
+        // Une zone sans filtre prendrait les alliés aussi : elle n'est pas jouée par le moteur.
+        return prises.length > 0 ? [{ a, cibles: prises, rang: 0 }] : [];
+      }
+      const cible = visee && ennemis.some((e) => e.id === visee.id) ? visee : ennemis[0]!;
+      if (a.typesDeCreature && !a.typesDeCreature.includes(typeDeCreature(cible) ?? "")) return [];
+      const defense = a.typeDeDegats ? defenseContre(cible, a.typeDeDegats) : null;
+      if (defense === "immune") return [];
+      return [{ a, cibles: [cible], rang: defense === "resistant" ? 2 : 1 }];
+    });
+    for (const { a, cibles } of essais.sort((x, y) => x.rang - y.rang)) {
+      const r = await activateFeature(supabase, {
+        entityId: pnj.entity_id,
+        campaignId: params.campaignId,
+        ruleKey: a.ruleKey,
+        activationId: a.activationId,
+        variantId: a.variantId,
+        targetParticipantIds: cibles.map((c) => c.id),
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale ?? "fr",
+        skipBudget: true,
+      });
+      if (!r.ok) continue;
+      await relireApresActivation(cibles);
+      faits.push(`${pnj.label} : ${a.label}, sur ${cibles.map((c) => c.label).join(", ")}.${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`);
+      return true;
+    }
+    return false;
+  };
+  /**
+   * V4-177 — Fougue : son action faite, un compagnon qui en a l'usage reprend une action, une fois par tour, et la
+   * passe à attaquer encore, si un ennemi est à portée de ses armes. `activateFeature` refuse sans usage. Rend la
+   * cible de la seconde attaque, ou `null`.
+   */
+  const fougueDe = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, auContact: boolean): Promise<CombatParticipantRow | null> => {
+    const lu = pnj.entity_id ? compagnons.get(pnj.entity_id) : undefined;
+    if (!lu || !pnj.entity_id || lu.profil.relances.length === 0 || (pv.get(pnj.id) ?? 0) <= 0) return null;
+    const debout = (l: CombatParticipantRow) => l.is_ally !== pnj.is_ally && (pv.get(l.id) ?? 0) > 0 && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l);
+    const suivante = debout(cible) ? cible : (lignes.find((l) => debout(l) && (!auContact || contactEntre(pnj, l) === true)) ?? null);
+    if (!suivante) return null;
+    for (const a of lu.profil.relances) {
+      const r = await activateFeature(supabase, {
+        entityId: pnj.entity_id,
+        campaignId: params.campaignId,
+        ruleKey: a.ruleKey,
+        activationId: a.activationId,
+        variantId: null,
+        targetParticipantIds: [],
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale ?? "fr",
+        skipBudget: true,
+      });
+      if (!r.ok) continue;
+      faits.push(`${pnj.label} : ${a.label}, une action de plus.`);
+      return suivante;
+    }
+    return null;
+  };
+  /** V4-107 (B5) : les effets du combat, lus une fois, seulement si un compagnon a une règle qui lit les marques de sa cible. */
+  let effetsDuCombatLus: Awaited<ReturnType<typeof effetsDuCombat>> | undefined;
+  /**
+   * V4-177 — l'attaque d'un compagnon contre cette cible, refaite avec les faits du jet quand sa fiche a une règle qui
+   * les lit (Marque du chasseur : 1d6 de force contre la proie qu'il a marquée). Sinon, l'attaque telle quelle.
+   */
+  const attaqueContre = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaque: NpcAttack): Promise<NpcAttack> => {
+    const lu = pnj.entity_id ? compagnons.get(pnj.entity_id) : undefined;
+    const arme = lu?.armes.find((a) => a.label === attaque.name);
+    if (!lu || !arme || !pnj.entity_id || !lisLesMarques(lu.sheet.situationalModifiers ?? [])) return attaque;
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+    const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+    // Posée par sa fiche (son entité) ou par le tour des PNJ (sa ligne).
+    const parFiche = marquesSurLaCible(effetsDuCombatLus, cible, pnj.entity_id, pcIds);
+    const porteur = cible.entity_id && pcIds.has(cible.entity_id) ? cible.entity_id : `participant:${cible.id}`;
+    const parLigne = marquesDe(effetsDuCombatLus.filter((e) => e.bearer === porteur), `participant:${pnj.id}`);
+    const marques = [...new Set([...parFiche.marques, ...parLigne.marques])];
+    if (marques.length === 0) return attaque;
+    return attaqueDeLArme(lu.sheet, arme, { situations: [...new Set([...parFiche.situations, ...parLigne.situations])], cible: etatsActuels(cible), marques });
   };
   if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
@@ -1015,8 +1127,10 @@ export async function jouerTourDesPnj(
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
     const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
-    for (const [i, attaque] of attaques.entries()) {
+    for (const [i, attaqueLue] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
+      // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
+      const attaque = await attaqueContre(pnj, cible, attaqueLue);
       const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
@@ -1047,6 +1161,8 @@ export async function jouerTourDesPnj(
         ...(aide ? ["aidé : avantage"] : []),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
+        // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
+        ...(attaque.attackDice ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
         ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
         ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
       ];
@@ -2277,6 +2393,16 @@ export async function jouerTourDesPnj(
     // V4-177 : un sort de soin en action (Soins) sur l'allié le plus mal en point, lui compris, tombé à 0 PV compris.
     // V4-177 : d'abord une aptitude de soin de sa fiche (Survivance), qui ne coûte pas d'emplacement.
     if (esprit?.but !== "survivre" && (await soinParAptitude(pnj, allies, "action"))) continue;
+    // V4-177 : une aptitude offensive de sa fiche (Renvoi des morts-vivants, Étincelle divine), sur la cible du tour.
+    if (
+      esprit?.but !== "survivre" &&
+      (await aptitudeOffensive(
+        pnj,
+        ennemis.flatMap((e) => lignes.filter((l) => l.id === e.id)),
+        lignes.find((l) => l.id === (action.kind === "attack" ? action.targetId : ennemis[0]?.id)),
+      ))
+    )
+      continue;
     const soinEnAction = esprit?.but !== "survivre" ? soinBonus(pnj, allies, "action") : null;
     if (soinEnAction) {
       const utilisesSoin = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -2833,6 +2959,9 @@ export async function jouerTourDesPnj(
     }
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
+    // V4-177 : Fougue, une seconde action d'attaque, sur la même cible si elle tient, sinon sur un ennemi à portée.
+    const relance = await fougueDe(pnj, cible, action.attack.melee && !action.attack.ranged);
+    if (relance && (await frapper(pnj, relance, sequenceDuTour(pnj.entity_id, action.attack, zone), "", relance.id === cible.id ? bonusAbri : 0))) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).
     if (await surveiller("attaque", pnj)) break;
     // V4-142 : son attaque faite, il engloutit en action bonus ce qu'il tient (ver pourpre).

@@ -3,7 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { emplacementsDuPassage, profilDuCompagnon, type ArmeTenue, type ProfilDeCompagnon, type SortPrepare } from "@/src/core/rules/compagnonAFiche";
+import { activeEffectsForSheet, effectFromRow } from "@/src/core/rules/durableEffects";
+import type { DerivedSheet } from "@/src/core/rules/sheet";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { armeDuPersonnage, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { loadSpellBook } from "@/src/server/services/soloSpells";
@@ -19,14 +22,19 @@ type TypedClient = SupabaseClient<Database>;
  * Coût : une lecture des blocs `character` des entités sans fiche allégée ;
  * puis, par compagnon trouvé, le contexte de sa fiche (comme un jet du
  * personnage) et son grimoire (deux lectures, seulement s'il lance des sorts)
- * avec son état de jeu (une lecture), pour les emplacements déjà dépensés.
- * Rien sans compagnon de ce genre.
+ * avec son état de jeu (une lecture), pour les emplacements déjà dépensés ;
+ * et une lecture des effets que portent leurs lignes de combat (Bénédiction
+ * posée sur le compagnon en combat), ajoutés à sa fiche comme ceux qu'il
+ * porte hors combat. Rien sans compagnon de ce genre.
  */
 export interface CompagnonLu {
   profil: ProfilDeCompagnon;
   /** Les emplacements dépensés sur sa fiche (état de jeu) à la lecture, pour y recopier ceux du passage. */
   usesFiche: Record<string, number>;
   pacteFiche: number;
+  /** Sa fiche dérivée et ses armes en main, pour refaire une attaque contre une cible marquée (Marque du chasseur). */
+  sheet: DerivedSheet;
+  armes: ArmeTenue[];
 }
 
 export async function profilsDesCompagnonsAFiche(
@@ -37,13 +45,25 @@ export async function profilsDesCompagnonsAFiche(
     locale: Locale;
     /** Les usages déjà comptés sur la ligne de combat de chaque compagnon (`resources_used`), par entité. */
     usagesDesLignes: ReadonlyMap<string, Readonly<Record<string, number>>>;
+    /** La ligne de combat de chaque compagnon, par entité : les effets qu'elle porte vont sur sa fiche. */
+    lignesDesEntites?: ReadonlyMap<string, string>;
   },
 ): Promise<Map<string, CompagnonLu>> {
   const out = new Map<string, CompagnonLu>();
   if (p.entityIds.length === 0) return out;
   const blocs = await listBlocksByTypeForEntities(supabase, [...p.entityIds], "character");
-  for (const id of new Set(blocs.map((b) => b.entity_id))) {
-    const ctx = await resolveCharacterActionContext(supabase, id, p.campaignId, p.locale);
+  const ids = [...new Set(blocs.map((b) => b.entity_id))];
+  const participantIds = ids.flatMap((id) => (p.lignesDesEntites?.get(id) ? [p.lignesDesEntites.get(id)!] : []));
+  const rows = participantIds.length > 0 ? await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds }) : [];
+  const effetsDesLignes = rows.flatMap((row) => {
+    const e = row.combat_participant_id ? effectFromRow(row, `participant:${row.combat_participant_id}`) : null;
+    if (!e && row.combat_participant_id) console.error("Effet actif mal formé sur la ligne d'un compagnon, ignoré", row.id);
+    return e ? [e] : [];
+  });
+  for (const id of ids) {
+    const ligne = p.lignesDesEntites?.get(id);
+    const portes = ligne ? activeEffectsForSheet(effetsDesLignes, `participant:${ligne}`) : [];
+    const ctx = await resolveCharacterActionContext(supabase, id, p.campaignId, p.locale, portes.length > 0 ? { receivedAuras: portes } : undefined);
     if (!ctx) continue;
     const armes: ArmeTenue[] = [];
     for (const item of ctx.inventoryData?.items ?? []) {
@@ -66,7 +86,7 @@ export async function profilsDesCompagnonsAFiche(
       .map((s) => ({ key: s.key, label: s.label, level: s.level, cost: s.cost === "long" ? "other" : s.cost }));
     const niveau = ctx.characterData.classes.reduce((n, c) => n + c.level, 0);
     const capacite = sc ? emplacementsDuPassage({ slots: sc.slots, pacte: sc.pactSlots ?? null, usesFiche, pacteFiche, usesLigne: p.usagesDesLignes.get(id) ?? {} }) : undefined;
-    out.set(id, { profil: profilDuCompagnon({ sheet: ctx.sheet, niveau, armes, sorts, ...(capacite ? { capacite } : {}) }), usesFiche, pacteFiche });
+    out.set(id, { profil: profilDuCompagnon({ sheet: ctx.sheet, niveau, armes, sorts, ...(capacite ? { capacite } : {}) }), usesFiche, pacteFiche, sheet: ctx.sheet, armes });
   }
   return out;
 }

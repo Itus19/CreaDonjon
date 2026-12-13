@@ -3,6 +3,8 @@ import { weaponAttackAbility } from "@/src/core/rules/action";
 import type { IncantationPnj, SortDePnj } from "@/src/core/rules/npcSpells";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import { rollBonus, type DerivedSheet, type ResolvedFeature } from "@/src/core/rules/sheet";
+import type { FaitsDuJet } from "@/src/core/rules/situation";
+import { effectBranches, type EffectNode } from "@/src/core/rules/triggers";
 import { weaponRollProperties, type WeaponData } from "@/src/core/rules/srdMapping";
 import type { Multiattack } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -70,8 +72,12 @@ export interface ProfilDeCompagnon {
   incantation: IncantationPnj | null;
   vitesse: number;
   medecine: number;
-  /** Ses activations de soin (Second souffle, Survivance), jouées par le tour des PNJ. */
+  /** Ses activations de soin (Second souffle, Survivance, Étincelle divine qui soigne), jouées par le tour des PNJ. */
   soins: ActivationDeSoin[];
+  /** Ses activations contre l'ennemi (Renvoi des morts-vivants, Étincelle divine qui blesse). */
+  offensives: ActivationOffensive[];
+  /** Ses activations qui donnent une action de plus (Fougue). */
+  relances: ActivationDeRelance[];
 }
 
 type FicheLue = Pick<DerivedSheet, "abilities" | "ac" | "hitPoints" | "speed" | "savingThrows" | "skills" | "proficiencyBonus" | "attacksPerAction" | "spellcasting" | "rollModifiers" | "size" | "features"> &
@@ -83,22 +89,33 @@ function desDeLArme(formule: string): { count: number; faces: number } {
   return m ? { count: Number(m[1]), faces: Number(m[2]) } : { count: 0, faces: 0 };
 }
 
-/** L'attaque d'une arme tenue, avec les bonus de la fiche (caractéristique, maîtrise, règles du personnage). */
-export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue): NpcAttack {
+/**
+ * L'attaque d'une arme tenue, avec les bonus de la fiche (caractéristique, maîtrise, règles du personnage).
+ * Les dés de bonus de la fiche s'y lancent aussi : au jet (Bénédiction, 1d4), aux dégâts (Marque du chasseur,
+ * 1d6 de force, à part, de leur type). `faits` : ceux du jet contre une cible (ses états, les marques que le
+ * compagnon y a posées) ; absents, seuls les dés sans condition comptent.
+ */
+export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue, faits?: FaitsDuJet): NpcAttack {
   const w = arme.weapon;
   const ability = weaponAttackAbility(w.properties, w.isRanged, sheet.abilities.str.mod, sheet.abilities.dex.mod);
   const mod = sheet.abilities[ability].mod;
   const properties = weaponRollProperties(w);
-  const jet = rollBonus(sheet, { roll: "attack", kind: "weapon", properties, ability, item: `item:${arme.id}` });
-  const degats = rollBonus(sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${arme.id}`, ...(w.damageType ? { damageType: w.damageType } : {}) });
+  const situation = faits ? { faits } : {};
+  const jet = rollBonus(sheet, { roll: "attack", kind: "weapon", properties, ability, item: `item:${arme.id}`, ...situation });
+  const degats = rollBonus(sheet, { roll: "damage", kind: "weapon", ability, properties, item: `item:${arme.id}`, ...(w.damageType ? { damageType: w.damageType } : {}), ...situation });
   const des = desDeLArme(w.damageDice);
   const lancer = w.properties.includes("thrown");
+  const type = w.damageType ?? "bludgeoning";
   return {
     name: arme.label,
     melee: !w.isRanged,
     ranged: w.isRanged || lancer,
     attackBonus: mod + sheet.proficiencyBonus + jet.value,
-    damage: [{ ...des, bonus: Math.max(des.count === 0 ? 1 : 0, mod + degats.value), type: w.damageType ?? "bludgeoning" }],
+    ...(jet.dice.length > 0 ? { attackDice: jet.dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label })) } : {}),
+    damage: [
+      { ...des, bonus: Math.max(des.count === 0 ? 1 : 0, mod + degats.value), type },
+      ...degats.dice.map((d) => ({ count: d.count, faces: d.faces, bonus: 0, type: (d.damageType ?? type).toLowerCase() })),
+    ],
   };
 }
 
@@ -162,35 +179,134 @@ export function profilDuCompagnon(p: {
     reactions: [],
     legendary_actions: [],
   };
-  return { statblock, attaques, multiattaque, incantation, vitesse: sheet.speed.value, medecine, soins: activationsDeSoin(sheet.features) };
+  return {
+    statblock,
+    attaques,
+    multiattaque,
+    incantation,
+    vitesse: sheet.speed.value,
+    medecine,
+    soins: activationsDeSoin(sheet.features),
+    offensives: activationsOffensives(sheet.features),
+    relances: activationsDeRelance(sheet.features),
+  };
 }
 
 function moyenne(a: NpcAttack): number {
   return a.damage.reduce((s, d) => s + (d.count * (d.faces + 1)) / 2 + d.bonus, 0);
 }
 
-/** V4-177 — une activation de la fiche qui soigne : sur soi (Second souffle) ou sur des alliés (Survivance). */
+/** V4-177 — une activation de la fiche qui soigne : sur soi (Second souffle) ou sur des alliés (Survivance, Étincelle divine). */
 export interface ActivationDeSoin {
   ruleKey: string;
   activationId: string;
+  /** La variante qui soigne (Étincelle divine : « Soin ») ; `null` : l'activation elle-même. */
+  variantId: string | null;
   label: string;
   cout: "bonus" | "action";
   surSoi: boolean;
 }
 
+type ActivationLue = NonNullable<ResolvedFeature["activation"]>["activations"][number];
+const libelle = (l: { fr?: string; en?: string }, repli: string) => l.fr ?? l.en ?? repli;
+
+/** Le coût d'action d'une activation jouée à son tour : action Bonus, ou action (Magie comprise). Le reste : `null`. */
+function coutDuTour(a: Pick<ActivationLue, "cost">, v?: { cost?: ActivationLue["cost"] }): "bonus" | "action" | null {
+  const c = (v?.cost ?? a.cost).action;
+  return c === "bonus" ? "bonus" : c === "action" || c === "magic" ? "action" : null;
+}
+
+/** Tous les effets d'une liste, branches de sauvegarde comprises. */
+function tousLesEffets(effects: readonly EffectNode[]): EffectNode[] {
+  return effects.flatMap((e) => [e, ...effectBranches(e).flatMap((b) => tousLesEffets(b))]);
+}
+
 /**
  * Les activations de soin que le compagnon peut jouer à son tour : sans
  * déclencheur, en action Bonus ou en action (Magie comprise), dont un effet
- * `heal` est à leur premier niveau. Les ressources se vérifient au jeu
- * (`activateFeature` refuse sans usage).
+ * `heal` est à leur premier niveau, ou dans une de leurs variantes. Les
+ * ressources se vérifient au jeu (`activateFeature` refuse sans usage).
  */
 export function activationsDeSoin(features: readonly Pick<ResolvedFeature, "key" | "activation">[]): ActivationDeSoin[] {
   return features.flatMap((f) =>
     (f.activation?.activations ?? []).flatMap((a): ActivationDeSoin[] => {
-      if (a.trigger || !a.effects.some((e) => e.action === "heal")) return [];
-      const cout = a.cost.action === "bonus" ? "bonus" : a.cost.action === "action" || a.cost.action === "magic" ? "action" : null;
-      if (!cout) return [];
-      return [{ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, cout, surSoi: a.targets.kind === "self" }];
+      if (a.trigger) return [];
+      const surSoi = a.targets.kind === "self";
+      const propre = a.effects.some((e) => e.action === "heal") ? [{ v: null, cout: coutDuTour(a) }] : [];
+      const variantes = (a.variants ?? []).filter((v) => v.effects.some((e) => e.action === "heal")).map((v) => ({ v, cout: coutDuTour(a, v) }));
+      return [...propre, ...variantes].flatMap(({ v, cout }): ActivationDeSoin[] =>
+        cout ? [{ ruleKey: f.key, activationId: a.id, variantId: v?.id ?? null, label: libelle(a.label, a.id) + (v ? ` (${libelle(v.label, v.id).toLowerCase()})` : ""), cout, surSoi }] : [],
+      );
     }),
+  );
+}
+
+/**
+ * V4-177 — une activation de la fiche contre l'ennemi : un jet d'attaque, une
+ * sauvegarde, des dégâts ou un état posé sur la cible (Renvoi des
+ * morts-vivants, Étincelle divine qui blesse, Souffle draconique).
+ */
+export interface ActivationOffensive {
+  ruleKey: string;
+  activationId: string;
+  variantId: string | null;
+  label: string;
+  /** Une zone autour de lui (Renvoi) : les cibles sont toutes celles qu'elle prend ; sinon une créature. */
+  zone: boolean;
+  /** Le filtre des cibles par type de créature (`undead`), s'il y en a un. */
+  typesDeCreature: string[] | null;
+  /** La portée en mètres d'une activation qui vise une créature ; `null` : sans portée lue. */
+  portee: number | null;
+  /** Le type des dégâts qu'elle inflige, s'il y en a. */
+  typeDeDegats: string | null;
+}
+
+const HOSTILES = new Set(["attack", "saving_throw", "deal_damage", "apply_condition", "apply_effect"]);
+const estHostile = (effects: readonly EffectNode[]) => tousLesEffets(effects).some((e) => HOSTILES.has(e.action) && "who" in e && e.who === "target");
+const typeDes = (effects: readonly EffectNode[]) => {
+  const d = tousLesEffets(effects).find((e): e is Extract<EffectNode, { action: "deal_damage" }> => e.action === "deal_damage");
+  return d?.damage_type ?? null;
+};
+
+/**
+ * Les activations offensives jouables à son tour : sans déclencheur ni
+ * condition, en action (Magie comprise), qui visent une créature ou une zone,
+ * et dont les effets (ou ceux d'une variante) frappent la cible. Une variante
+ * qui soigne n'en est pas (`activationsDeSoin`).
+ */
+export function activationsOffensives(features: readonly Pick<ResolvedFeature, "key" | "activation">[]): ActivationOffensive[] {
+  return features.flatMap((f) =>
+    (f.activation?.activations ?? []).flatMap((a): ActivationOffensive[] => {
+      if (a.trigger || a.requires || (a.targets.kind !== "creature" && a.targets.kind !== "area")) return [];
+      const zone = a.targets.kind === "area";
+      const base = {
+        ruleKey: f.key,
+        activationId: a.id,
+        zone,
+        typesDeCreature: a.targets.filter?.creature_types ?? null,
+        portee: !zone && a.targets.range?.unit === "m" ? a.targets.range.value : null,
+      };
+      const propre = coutDuTour(a) === "action" && estHostile(a.effects) ? [{ ...base, variantId: null, label: libelle(a.label, a.id), typeDeDegats: typeDes(a.effects) }] : [];
+      const variantes = (a.variants ?? [])
+        .filter((v) => coutDuTour(a, v) === "action" && estHostile(v.effects))
+        .map((v) => ({ ...base, variantId: v.id, label: `${libelle(a.label, a.id)} (${libelle(v.label, v.id).toLowerCase()})`, typeDeDegats: typeDes(v.effects) }));
+      return [...propre, ...variantes];
+    }),
+  );
+}
+
+/** V4-177 — une activation qui donne une action de plus à son tour (Fougue). */
+export interface ActivationDeRelance {
+  ruleKey: string;
+  activationId: string;
+  label: string;
+}
+
+/** Les activations sans déclencheur qui accordent une action (`grant_budget` d'une action) : Fougue. */
+export function activationsDeRelance(features: readonly Pick<ResolvedFeature, "key" | "activation">[]): ActivationDeRelance[] {
+  return features.flatMap((f) =>
+    (f.activation?.activations ?? []).flatMap((a): ActivationDeRelance[] =>
+      !a.trigger && a.effects.some((e) => e.action === "grant_budget" && e.kind === "action") ? [{ ruleKey: f.key, activationId: a.id, label: libelle(a.label, a.id) }] : [],
+    ),
   );
 }
