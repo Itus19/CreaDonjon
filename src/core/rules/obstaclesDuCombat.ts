@@ -15,7 +15,8 @@ import type { CoverLevel } from "../worldgen/spacePlan";
  */
 
 export const CASE_DU_PLAN_M = 1.5;
-export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult"] as const;
+/** V4-182 (esquisse A) : l'eau (on y nage), la paroi (on y grimpe), le vide (on ne le traverse qu'en volant ou d'un saut). */
+export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void"] as const;
 export type ObstacleKind = (typeof OBSTACLE_KINDS)[number];
 /** Le plan va de −1 000 à +1 000 m (`zMetres`) : les cases restent dans ces bornes. */
 const BORNE_CASES = Math.ceil(1000 / CASE_DU_PLAN_M);
@@ -31,7 +32,7 @@ export const zObstacles = z
   .max(MAX_OBSTACLES)
   .refine((os) => new Set(os.map((o) => `${o.c}:${o.r}`)).size === os.length, { message: "Une case ne porte qu'un obstacle." });
 
-const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none" };
+const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none", water: "none", sheer: "none", void: "none" };
 /** Une ligne qui longe le bord d'une case sans y entrer ne la traverse pas : on la rétrécit d'un rien. */
 const RETRAIT = 0.05;
 
@@ -42,7 +43,7 @@ export function caseDe(p: Point): { c: number; r: number } {
 /** L'abri que les cases peintes et les autres créatures (`creatures`, ni l'attaquant ni la cible) donnent à la cible. */
 export function abriParLesObstacles(obstacles: readonly Obstacle[], de: Point, vers: Point, creatures: readonly Point[] = []): CoverLevel {
   const rects = obstacles
-    .filter((o) => o.k !== "difficult")
+    .filter((o) => ABRI_DE[o.k] !== "none")
     .map((o) => ({ x: o.c * CASE_DU_PLAN_M + RETRAIT, y: o.r * CASE_DU_PLAN_M + RETRAIT, w: CASE_DU_PLAN_M - 2 * RETRAIT, d: CASE_DU_PLAN_M - 2 * RETRAIT, cover: ABRI_DE[o.k] }));
   return coverBetweenRects(rects, de, vers, creatures);
 }
@@ -51,4 +52,32 @@ export function abriParLesObstacles(obstacles: readonly Obstacle[], de: Point, v
 export function surTerrainDifficile(obstacles: readonly Obstacle[], p: Point): boolean {
   const { c, r } = caseDe(p);
   return obstacles.some((o) => o.k === "difficult" && o.c === c && o.r === r);
+}
+
+const surLaCase = (obstacles: readonly Obstacle[], p: Point, k: ObstacleKind) => {
+  const { c, r } = caseDe(p);
+  return obstacles.some((o) => o.k === k && o.c === c && o.r === r);
+};
+
+/** V4-182 — les mètres du pas `avant`→`apres` passés sur des cases de cette sorte (eau, paroi), échantillonnés tous les 10 cm. */
+export function metresSurLesCases(obstacles: readonly Obstacle[], avant: Point, apres: Point, k: ObstacleKind): number {
+  const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
+  if (d === 0 || !obstacles.some((o) => o.k === k)) return 0;
+  const n = Math.max(1, Math.ceil(d / 0.1));
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    if (surLaCase(obstacles, { x: avant.x + (apres.x - avant.x) * t, y: avant.y + (apres.y - avant.y) * t }, k)) m += d / n;
+  }
+  return Math.round(m * 100) / 100;
+}
+
+/** V4-182 — le pas passe-t-il au-dessus du vide (ou y finit-il) ? À pied, il ne le peut pas. */
+export function traverseLeVide(obstacles: readonly Obstacle[], avant: Point, apres: Point): boolean {
+  return surLaCase(obstacles, apres, "void") || metresSurLesCases(obstacles, avant, apres, "void") > 0;
+}
+
+/** V4-182 — le point est-il au-dessus du vide ? (Un saut ne peut pas y retomber.) */
+export function auDessusDuVide(obstacles: readonly Obstacle[], p: Point): boolean {
+  return surLaCase(obstacles, p, "void");
 }

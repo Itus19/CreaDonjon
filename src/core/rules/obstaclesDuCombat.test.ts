@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abriParLesObstacles, caseDe, surTerrainDifficile, zObstacles, type Obstacle } from "./obstaclesDuCombat";
+import { abriParLesObstacles, auDessusDuVide, caseDe, metresSurLesCases, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
 import { coutDuPas } from "./zones";
 
 /**
@@ -62,5 +62,25 @@ describe("les obstacles du plan", () => {
     // Trois cases vers l'est (4,5 m), dont une difficile : 1,5 m de plus.
     expect(coutDuPas([], centre(0, 0), centre(3, 0), (p) => surTerrainDifficile(obstacles, p))).toBeCloseTo(6, 1);
     expect(coutDuPas([], centre(0, 0), centre(3, 0))).toBeCloseTo(4.5, 5);
+  });
+});
+
+describe("V4-182 — l'eau, la paroi et le vide peints", () => {
+  const cases = [
+    { c: 1, r: 0, k: "water" as const },
+    { c: 2, r: 0, k: "water" as const },
+    { c: 4, r: 0, k: "void" as const },
+  ];
+  it("compte les mètres passés dans l'eau, sans abri", () => {
+    expect(metresSurLesCases(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 }, "water")).toBeCloseTo(3, 1);
+    expect(abriParLesObstacles(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe("none");
+  });
+  it("le vide : traversé ou non", () => {
+    expect(traverseLeVide(cases, { x: 0.75, y: 0.75 }, { x: 8.25, y: 0.75 })).toBe(true);
+    expect(traverseLeVide(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe(false);
+    expect(auDessusDuVide(cases, { x: 6.75, y: 0.75 })).toBe(true);
+  });
+  it("les nouvelles sortes passent la validation", () => {
+    expect(zObstacles.safeParse([{ c: 0, r: 0, k: "sheer" }]).success).toBe(true);
   });
 });

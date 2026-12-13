@@ -31,7 +31,8 @@ vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   },
   spendSpellObjectMovement: async () => null,
 }));
-vi.mock("@/src/server/services/obstaclesDuCombat", () => ({ lireObstacles: async () => [], terrainDifficilePeint: () => undefined }));
+let obstacles: { c: number; r: number; k: string }[] = [];
+vi.mock("@/src/server/services/obstaclesDuCombat", () => ({ lireObstacles: async () => obstacles, terrainDifficilePeint: () => undefined }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => null }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [], getClaimedCharacterEntityId: async () => null, getCampaignById: async () => null }));
 vi.mock("@/src/server/services/opportunitesTable", () => ({ proposerOpportunitesALaTable: async () => [] }));
@@ -55,6 +56,7 @@ beforeEach(() => {
   depense.mockReset();
   journal.mockReset();
   budget = null;
+  obstacles = [];
 });
 
 describe("V4-182 — l'allure à la table", () => {
@@ -89,5 +91,27 @@ describe("V4-182 — l'allure à la table", () => {
     expect(r.ok).toBe(true);
     expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 3 }));
     expect(String(journal.mock.calls[0]?.[2]?.note)).toContain("saute en longueur, avec élan");
+  });
+});
+
+describe("V4-182 — l'eau, la paroi et le vide peints, à la table", () => {
+  it("traverser 1,5 m d'eau sans vitesse de nage coûte 1,5 m de plus, sans choisir « Nager »", async () => {
+    fiche = ficheDe({});
+    obstacles = [{ c: 1, r: 0, k: "water" }];
+    await bouger({});
+    expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 4.5 }));
+  });
+  it("avec une vitesse de nage, l'eau ne coûte rien de plus", async () => {
+    fiche = ficheDe({ swim: { value: 30 } });
+    obstacles = [{ c: 1, r: 0, k: "water" }];
+    await bouger({});
+    expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 3 }));
+  });
+  it("le vide refuse le pas à pied, avant d'écrire ; en volant, il passe", async () => {
+    fiche = ficheDe({ fly: { value: 30 } });
+    obstacles = [{ c: 1, r: 0, k: "void" }];
+    expect(await bouger({})).toEqual({ ok: false, reason: "void" });
+    expect(ecrit).not.toHaveBeenCalled();
+    expect((await bouger({ allure: "vol" })).ok).toBe(true);
   });
 });

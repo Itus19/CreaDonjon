@@ -17,6 +17,7 @@ const MESSAGES = {
   too_far: { status: 409, error: "L'arme spirituelle ne va pas si loin ce tour-ci (18 m au lancer, puis 6 m par tour)." },
   no_fly: { status: 409, error: "Ce personnage n'a pas de vitesse de vol." },
   jump_too_far: { status: 409, error: "Trop loin pour un saut." },
+  void: { status: 409, error: "Le vide ne se traverse pas à pied : choisis « Voler » ou saute par-dessus." },
 } as const;
 
 const metresFr = (n: number) => `${new Intl.NumberFormat("fr", { maximumFractionDigits: 1 }).format(n)} m`;

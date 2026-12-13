@@ -140,8 +140,12 @@ const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string;
   three_quarters: { motif: "obstacle-trois-quarts", fond: "", trait: "stroke-accent" },
   half: { motif: "obstacle-moitie", fond: "", trait: "stroke-accent", pointille: "4 3" },
   difficult: { motif: "obstacle-difficile", fond: "", trait: "stroke-success", pointille: "1 3" },
+  // V4-182 (esquisse A) : l'eau en vagues bleues, la paroi en hachures verticales, le vide en noir plein.
+  water: { motif: "obstacle-eau", fond: "", trait: "stroke-hp-temp" },
+  sheer: { motif: "obstacle-paroi", fond: "", trait: "stroke-ink-soft" },
+  void: { motif: null, fond: "fill-bg", trait: "stroke-edge-strong", pointille: "2 2" },
 };
-const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", erase: "gomme" };
+const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", erase: "gomme" };
 
 const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
   ally: { rond: "fill-accent stroke-accent", texte: "fill-accent-ink" },
@@ -606,6 +610,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             <pattern id="obstacle-difficile" width={9} height={9} patternUnits="userSpaceOnUse">
               <circle cx={4.5} cy={4.5} r={1.5} className="fill-success" fillOpacity={0.7} />
             </pattern>
+            <pattern id="obstacle-eau" width={12} height={8} patternUnits="userSpaceOnUse">
+              <path d="M0 4 Q3 1 6 4 T12 4" fill="none" className="stroke-hp-temp" strokeWidth={1.2} strokeOpacity={0.8} />
+            </pattern>
+            <pattern id="obstacle-paroi" width={6} height={6} patternUnits="userSpaceOnUse">
+              <line x1={1.5} y1={0} x2={1.5} y2={6} className="stroke-ink-soft" strokeWidth={1.5} strokeOpacity={0.7} />
+            </pattern>
           </defs>
           {obstacles.map((o) => {
             const m = MOTIF_OBSTACLE[o.k];
@@ -619,7 +629,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 height={casePx}
                 fill={m.motif ? `url(#${m.motif})` : undefined}
                 className={`${m.fond} ${m.trait}`}
-                fillOpacity={o.k === "wall" ? 0.85 : undefined}
+                fillOpacity={o.k === "wall" || o.k === "void" ? 0.85 : undefined}
                 strokeWidth={1}
                 strokeDasharray={m.pointille}
                 pointerEvents="none"
@@ -754,7 +764,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             .map(([k, n]) => (
               <li key={k} className="flex items-center gap-1.5">
                 <svg width={14} height={14} aria-hidden="true" className="shrink-0">
-                  <rect width={14} height={14} fill={MOTIF_OBSTACLE[k].motif ? `url(#${MOTIF_OBSTACLE[k].motif})` : undefined} className={`${MOTIF_OBSTACLE[k].fond} ${MOTIF_OBSTACLE[k].trait}`} fillOpacity={k === "wall" ? 0.85 : undefined} strokeWidth={1} strokeDasharray={MOTIF_OBSTACLE[k].pointille} />
+                  <rect width={14} height={14} fill={MOTIF_OBSTACLE[k].motif ? `url(#${MOTIF_OBSTACLE[k].motif})` : undefined} className={`${MOTIF_OBSTACLE[k].fond} ${MOTIF_OBSTACLE[k].trait}`} fillOpacity={k === "wall" || k === "void" ? 0.85 : undefined} strokeWidth={1} strokeDasharray={MOTIF_OBSTACLE[k].pointille} />
                 </svg>
                 {t(`obstacles.sorte.${k}`, { n })}
               </li>

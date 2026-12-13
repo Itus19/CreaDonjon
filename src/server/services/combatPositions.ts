@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
+import { auDessusDuVide, metresSurLesCases, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
@@ -42,7 +43,7 @@ export type MoveResult =
     }
   | {
       ok: false;
-      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far";
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void";
       /** V4-182 : la portée du saut refusé, en mètres. */
       portee?: number;
     };
@@ -79,7 +80,8 @@ const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(
  *
  * Coût (QUOTAS) : une lecture du combat et du participant, une écriture, une
  * ligne de journal ; pendant le tour d'un PJ seulement, une fiche et le
- * compte de tour en plus.
+ * compte de tour en plus. V4-182 : les cases peintes, lues une fois par pas
+ * en combat (le vide se refuse avant d'écrire).
  */
 /**
  * V4-91 — les espaces des autres créatures non alliées posées, en terrain
@@ -131,7 +133,15 @@ export async function moveParticipant(
    * V4-182 — avant d'écrire : voler demande une vitesse de vol ; un saut ne va pas au-delà de sa portée.
    * Seulement pendant le tour de ce PJ (le budget du tour dit ce qu'il a déjà couru, pour l'élan).
    */
+  /** V4-182 : les cases peintes, lues une fois (avant d'écrire pour le vide, puis pour le coût du pas). */
+  let obstaclesLus: Obstacle[] | undefined;
+  const obstaclesDuPlan = async () => (obstaclesLus ??= await lireObstacles(supabase, combat.id));
   const verifierLaManiere = async (avant: Point | null, entite: string | null, budgetBrut: unknown): Promise<MoveResult | null> => {
+    // V4-182 (esquisse A) : le vide peint ne se traverse ni ne se gagne à pied ; un saut ne peut pas y retomber.
+    if (avant && params.position && combat.status === "running" && autrement !== "vol") {
+      const obstacles = await obstaclesDuPlan();
+      if (params.saut ? auDessusDuVide(obstacles, params.position) : traverseLeVide(obstacles, avant, params.position)) return { ok: false, reason: "void" };
+    }
     if ((autrement !== "vol" && !params.saut) || !avant || !params.position || !entite || combat.status !== "running") return null;
     ficheLue = await resolveCharacterActionContext(supabase, entite, params.campaignId, params.locale);
     if (!ficheLue) return null;
@@ -155,7 +165,8 @@ export async function moveParticipant(
     label = row.label;
     etats = row.conditions;
     objetDeSort = estObjetDeSort(row);
-    const refus = await verifierLaManiere(before, entityId, turnUsageOf(row.turn_usage).budget);
+    // L'objet de sort (l'Arme spirituelle) flotte : ni vide, ni allure.
+    const refus = objetDeSort ? null : await verifierLaManiere(before, entityId, turnUsageOf(row.turn_usage).budget);
     if (refus) return refus;
     const after = await updateCombatParticipant(supabase, row.id, { position: params.position });
     written = { before: row, after };
@@ -214,7 +225,8 @@ export async function moveParticipant(
   if (before && params.position && entityId && combat.status === "running") {
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
     // V4-161 : et un mètre sur une case de terrain difficile peinte par le MJ.
-    const peint = terrainDifficilePeint(await lireObstacles(supabase, combat.id));
+    const obstacles = await obstaclesDuPlan();
+    const peint = terrainDifficilePeint(obstacles);
     // V4-182 : en volant, le sol peint ne gêne pas (les zones et les espaces des autres, si).
     const terrainPeint = autrement === "vol" ? undefined : peint;
     // V4-91 : l'espace d'une autre créature (non alliée) qu'on traverse est un terrain difficile ;
@@ -231,7 +243,12 @@ export async function moveParticipant(
     // V4-182 : grimper ou nager sans la vitesse qui va avec coûte un mètre de plus par mètre.
     const ctx = distance(before, params.position) > 0 ? (ficheLue !== undefined ? ficheLue : await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale)) : null;
     const allure: Allure = { mode: autrement ?? "marche", aTerre: etatsBouge.includes("prone"), traine: false, vitesses: ctx ? vitessesSpecialesEnMetres(ctx.sheet) : {} };
-    const surcout = surcoutDeLAllure(allure) * distance(before, params.position);
+    // V4-182 (esquisse A) : l'eau peinte se nage, la paroi peinte se grimpe, sans choisir l'allure (un mètre de plus
+    // par mètre sans la vitesse qui va avec) ; l'allure déjà choisie (Nager, Grimper) les paie déjà ; en vol, rien.
+    const surLesCases = (k: "water" | "sheer", mode: "nage" | "escalade", v: number | undefined) =>
+      autrement === "vol" || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
+    const surcout =
+      surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb);
     // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.
     const metres = sautCompte
       ? sautCompte.cout

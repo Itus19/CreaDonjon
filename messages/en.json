@@ -2824,6 +2824,9 @@
         "troisQuarts": "Three-quarters cover · +5",
         "moitie": "Half cover · +2",
         "difficile": "Difficult terrain",
+        "eau": "Water · swim",
+        "paroi": "Sheer wall · climb",
+        "vide": "Void · fly or jump",
         "gomme": "Eraser"
       },
       "termine": "Done",
@@ -2834,7 +2837,10 @@
         "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
         "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
         "half": "{n, plural, one {# half cover} other {# half covers}}",
-        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}"
+        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}",
+        "water": "{n, plural, one {# water square} other {# water squares}}",
+        "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
+        "void": "{n, plural, one {# void square} other {# void squares}}"
       }
     }
   },
