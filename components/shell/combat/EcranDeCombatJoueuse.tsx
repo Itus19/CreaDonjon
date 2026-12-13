@@ -46,6 +46,8 @@ import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
+import { useLienDePerception } from "./useLienDePerception";
+import { texteBandeauPerception } from "@/lib/ui/pacteDeLaChaine";
 
 /**
  * V4-163 (maquette du 12 décembre 2026, esquisse C) — l'écran de combat des
@@ -84,6 +86,7 @@ export default function EcranDeCombatJoueuse({
   onRelire,
   aDistance,
   savoirDuChasseur = false,
+  perceptionTransferee = false,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -105,6 +108,8 @@ export default function EcranDeCombatJoueuse({
   aDistance?: { feed: readonly RemoteFeedMessage[]; rendreLeFil: (p: { entrees: EntreeJournal[]; erreur: string | null }) => ReactNode };
   /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur ; la ligne d'une proie marquée dit ce qu'on en sait. */
   savoirDuChasseur?: boolean;
+  /** V4-138 (esquisse 3A) : la fiche porte la Perception transférée ; un bandeau dit le lien en cours. */
+  perceptionTransferee?: boolean;
 }) {
   const t = useTranslations("combatJoueur.ecran");
   const tb = useTranslations("bataille");
@@ -147,6 +152,9 @@ export default function EcranDeCombatJoueuse({
   const effets = zonesEtEffetsJoueuse({ zones, participants });
   // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.
   const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
+  // V4-138 (esquisse 3A) : le lien de la Perception transférée, relu quand le round ou le tour change.
+  const lienDePerception = useLienDePerception(entityId, campaignId, perceptionTransferee && combat.status === "running", combat.round, combat.turnIndex);
+  const bandeauPerception = texteBandeauPerception(lienDePerception, (label) => tj("perceptionTransferee", { label }));
   const lignes = avecSecondsToursCompacts(
     lignesCompactesJoueuse(participants, moiId, (w) => {
       const c = cleBlessure(w);
@@ -283,6 +291,11 @@ export default function EcranDeCombatJoueuse({
       className="@container flex h-[calc(100dvh-1rem-96px-env(safe-area-inset-bottom))] min-h-[28rem] flex-col gap-2 md:h-[calc(100dvh-3rem)]"
     >
       {offres}
+      {bandeauPerception && (
+        <p role="status" data-testid="bandeau-perception" className="shrink-0 rounded-xl border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs text-ink">
+          {bandeauPerception}
+        </p>
+      )}
       {colonnes ? (
         <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
           <aside className={`min-h-0 overflow-y-auto ${PANNEAU}`} aria-label={tb("ordreDuTour")}>

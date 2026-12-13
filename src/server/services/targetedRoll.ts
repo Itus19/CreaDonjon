@@ -11,6 +11,9 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
+import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
+import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -22,6 +25,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
@@ -465,7 +469,8 @@ export async function applyResolvedEffects(
   // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
   for (const c of applied.changes) {
     if (c.kind !== "drop_to_zero" || !c.depense) continue;
-    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    // V4-138 : le Présent des sauveurs se paie sur la fiche de l'occultiste, pas de celui qui tombe.
+    const entite = c.depensePar ?? (c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who);
     if (!entite || !(pcEntityIds.has(entite) || entite === params.actor?.entityId)) continue;
     if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
       nonSignables.push(`${names[c.who] ?? entite} : ${c.depense} dépensé, à décompter par le MJ.`);
@@ -704,6 +709,11 @@ export type TargetedRollErrorReason =
   | "untargetable"
   /** V4-161 : un mur sur la ligne, la cible a un abri total. */
   | "total_cover"
+  /** V4-138 : un familier sans le Pacte de la chaîne de son maître, ou plus rien pour payer son attaque. */
+  | "familiar_cannot_attack"
+  /** V4-138 : lancer depuis une créature sans le lien de la Perception transférée, ou à plus de 18 m. */
+  | "gaze_link_missing"
+  | "gaze_too_far"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only"
   /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
@@ -1061,6 +1071,8 @@ export async function resolveTargetedRoll(
    * `"total"` : un mur sur la ligne, la cible ne peut pas être visée.
    * Coût (QUOTAS) : la colonne des obstacles, seulement quand l'attaquant et la cible sont posés ; aucune fiche lue sans PJ marqué.
    */
+  /** V4-138 : la ligne d'où part le sort (Perception transférée) ; `null` : du lanceur. */
+  let origineDuSort: CombatParticipantRow | null = null;
   const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
     const choix = !joueur ? (input.cover ?? "auto") : "auto";
     if (choix !== "auto") {
@@ -1070,7 +1082,8 @@ export async function resolveTargetedRoll(
     }
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
-    const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    const attaquantRow =
+      origineDuSort ?? (input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId));
     // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
     const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
     if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
@@ -1132,6 +1145,20 @@ export async function resolveTargetedRoll(
   };
   const effects: ResolvedEffect[] = [];
   const hintsBefore: string[] = [];
+  // V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée ;
+  // l'abri se lit alors depuis elle. Vérifié avant tout jet : le lien de ce lanceur, 18 m au plus.
+  if (input.depuis && ctx && (input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const lie = lignes.find((p) => p.id === input.depuis);
+    const moi = lignes.find((p) => p.entity_id === ctx!.entityId);
+    if (!lie || !moi) return { ok: false, reason: "gaze_link_missing" };
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const distanceM = lie.pos_x !== null && lie.pos_y !== null && moi.pos_x !== null && moi.pos_y !== null ? Math.hypot(Number(lie.pos_x) - Number(moi.pos_x), Number(lie.pos_y) - Number(moi.pos_y)) : null;
+    const r = lancerDepuis({ effets: effetsLus, porteur: porteurDeLaLigne(lie, pcEntityIds), lanceur: ctx.entityId, distanceM });
+    if (!r.ok) return { ok: false, reason: r.raison === "trop_loin" ? "gaze_too_far" : "gaze_link_missing" };
+    origineDuSort = lie;
+    fait(`${ctx.entityName} lance depuis l'espace de ${lie.label} (Perception transférée).`);
+  }
   /** V4-171 : le sort lancé (niveau, listes), pour Incantation puissante améliorée après les dégâts. */
   let sortLance: { level?: number; lists?: string[] } | null = null;
   let verdict: AttackVerdict | null = null;
@@ -1214,6 +1241,24 @@ export async function resolveTargetedRoll(
     const abriLuAuJet = await caAvecAbri(tousParticipants);
     if (abriLuAuJet === "total") return { ok: false, reason: "total_cover" };
     const caCible = abriLuAuJet;
+    // V4-138 (esquisse 1A) : un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui paie l'attaque
+    // (une attaque cédée et la Réaction du familier, ou son action Bonus avec l'Engagement). Payé avant le jet, une fois.
+    let familierPaye: PaiementALaTable | null = null;
+    if (!params.preset && actorParticipant && estUnFamilier(actorParticipant) && action.kind === "monster_action") {
+      familierPaye = await payerAttaqueDuFamilierALaTable(supabase, {
+        campaignId: params.campaignId,
+        familier: actorParticipant,
+        participants: tousParticipants,
+        demande: action.familier,
+        round: combat.round,
+        callerIsGm: !joueur,
+        callerId: params.callerId,
+        locale: params.locale,
+      });
+      // Refusé pour tous, MJ compris (choix de l'auteur, « Compléter d'abord ») : l'Appel de familier interdit l'attaque.
+      if (!familierPaye.ok) return { ok: false, reason: "familiar_cannot_attack" };
+      fait(familierPaye.fait);
+    }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -1380,7 +1425,7 @@ export async function resolveTargetedRoll(
       // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
       const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
       if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
-      const budget = frappeDuMoine?.cout.kind === "none" ? null : await spendTurnBudgetFor(supabase, {
+      const budget = frappeDuMoine?.cout.kind === "none" || familierPaye?.ok ? null : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: frappeDuMoine ? "bonus" : "attack",
@@ -1660,13 +1705,45 @@ export async function resolveTargetedRoll(
       for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
+      // V4-138 : l'Engagement du maître des chaînes rend radiants ou nécrotiques les dégâts physiques du familier (vérifié sur la fiche du maître).
+      const engagement =
+        actorParticipant && estUnFamilier(actorParticipant)
+          ? await engagementDuFamilier(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier?.type ?? null, locale: params.locale })
+          : null;
+      const investi = engagement?.type ?? null;
+      // V4-138 : la sauvegarde que la touche impose (« Constitution Saving Throw: DC 12… Failure: Poisoned ») est demandée
+      // à la cible comme celle d'un sort, ses dégâts lancés par le serveur ; un familier investi impose le DD de son maître.
+      const attaqueLue = npcAttackFromAction(actionDeFiche(monsterAction));
+      const sauvegarde = sauvegardeALaTouche((attaqueLue && engagement?.dd != null ? attaqueInvestie(attaqueLue, { type: null, dd: engagement.dd }) : attaqueLue)?.onHit);
+      if (sauvegarde) {
+        const issueLancee = (i: IssueALaTouche) => {
+          let degats = 0;
+          for (const d of i.degats) {
+            const r = resolveDamageRoll({ formula: formatFormulaNode(d.formule), critical: false }, rngDegats);
+            degats += r.total;
+            shown.push(r);
+          }
+          const type = i.degats.find((d) => d.type)?.type;
+          return { damage: degats, ...(type ? { damage_type: type } : {}), conditions: i.etats };
+        };
+        const etatsImposes = [...new Set([...sauvegarde.echec.etats, ...sauvegarde.reussite.etats])];
+        const libelle = `${monsterAction.name} · JS ${ABILITY_LABELS[sauvegarde.ability]} DD ${sauvegarde.dc}`;
+        demandesDeZone.push({
+          cible: target,
+          label: libelle,
+          ability: sauvegarde.ability,
+          dc: sauvegarde.dc,
+          effect: zSaveRequestEffect.parse({ on_fail: issueLancee(sauvegarde.echec), on_success: issueLancee(sauvegarde.reussite), ...(etatsImposes.length > 0 ? { source: { conditions: etatsImposes } } : {}) }),
+        });
+        fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[sauvegarde.ability]} DD ${sauvegarde.dc} demandée (${monsterAction.name})${engagement?.dd != null ? `, au DD de ${engagement.maitre} (Engagement du maître des chaînes)` : ""}.`);
+      }
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;
         const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);
         await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}`, byHand: rngDegats.servis().length > avant });
         total += roll.total;
         shown.push(roll);
-        damageType ??= part.type;
+        damageType ??= investi && ["bludgeoning", "piercing", "slashing"].includes((part.type ?? "").toLowerCase()) ? investi : part.type;
       }
       // V4-107 (B5) : un PNJ qui porte la Marque du chasseur frappe sa proie : le d6 en plus, de son type (force), à part.
       if (actorParticipant) {
@@ -1688,6 +1765,9 @@ export async function resolveTargetedRoll(
     }
     // V3.1-160 (ADR 0075) : les dégâts sont lancés, rien n'est écrit — quelqu'un peut-il réagir ?
     if (!params.preset) {
+      // V4-138 : la clé de réacteur du maître d'un familier visé (son entité pour un PJ, sa ligne sinon).
+      const maitreDuFamilier = estUnFamilier(target) ? (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.id === target.summoned_by) : undefined;
+      const cleDuMaitre = maitreDuFamilier ? (maitreDuFamilier.entity_id && pcEntityIds.has(maitreDuFamilier.entity_id) ? maitreDuFamilier.entity_id : `participant:${maitreDuFamilier.id}`) : null;
       let roll: PendingRoll = {
         kind: "damage",
         roller: ctx ? ctx.entityId : `participant:${actorParticipant?.id ?? ""}`,
@@ -1704,6 +1784,8 @@ export async function resolveTargetedRoll(
         ...(damageType ? { damageType } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
+        // V4-138 (Engagement du maître des chaînes) : la cible est un familier ; son maître peut lui donner la Résistance.
+        ...(cleDuMaitre ? { targetFamiliarOf: cleDuMaitre } : {}),
         // V4-173 (Pourfendeur de colosses) : la cible est-elle déjà blessée ?
         ...(target.hp_current !== null && target.hp_max !== null ? { targetWounded: target.hp_current < target.hp_max } : {}),
         // V4-173 (Défense du chasseur supérieure) : la résistance se choisit d'après le type des dégâts.

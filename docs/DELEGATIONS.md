@@ -135,3 +135,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-13 | V4-161 (écran) | dev-sonnet | 126 538 | corrigé | arrêté à raison sur la vue joueuse ; Opus a ajouté les obstacles à playerCombatView |
 | 2026-12-12 | V4-126 | dev-sonnet | ~50 000 | corrigé (pointillés de la bande à l'état actif) | câblage de la ligne « 2e tour » sur quatre écrans, d'après un helper pur écrit par Opus |
 | 2026-12-13 | V4-137 (carte Arme de pacte) | dev-sonnet | 81 518 | corrigé (touche au Charisme dans l'affichage de l'arme) | carte, étiquette « Pacte », dictionnaire des armes ; Opus a fait passer le Charisme jusqu'à ItemCard et armeFiche |
+| 2026-12-13 | V4-138 (familier, page des noms, Perception transférée) | dev-sonnet | 117 064 | accepté tel quel | trois écrans d'après les esquisses A + A + A et les routes écrites par Opus ; relus sans correction |

@@ -38,6 +38,8 @@ import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
 import RangeeFormesSauvages from "./RangeeFormesSauvages";
 import CarteArmeDePacte, { type ArmeTenue } from "./CarteArmeDePacte";
+import CartePageDesNoms from "./CartePageDesNoms";
+import { PRESENT_DES_SAUVEURS } from "@/src/core/rules/pacteDeLaChaine";
 import { FORME_SAUVAGE, porteeDuSortMineur } from "@/src/core/rules/druide";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
@@ -117,7 +119,10 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
   // V4-137 : la carte « Arme de pacte » remplace la carte générique de l'activation `pact-weapon`.
   const aPacte = props.campaignId !== null && features.some((f) => f.key === PACTE_DE_LA_LAME);
 
-  if (ressources.length === 0 && capacites.length === 0 && !aPacte && effets.length === 0 && sorts.length === 0 && actionsBonus.length === 0) return null;
+  // V4-138 : la page des noms du Présent des sauveurs.
+  const aPageDesNoms = props.campaignId !== null && features.some((f) => f.key === PRESENT_DES_SAUVEURS);
+
+  if (ressources.length === 0 && capacites.length === 0 && !aPacte && !aPageDesNoms && effets.length === 0 && sorts.length === 0 && actionsBonus.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -136,12 +141,13 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
         </p>
       )}
 
-      {(capacites.length > 0 || aPacte) && (
+      {(capacites.length > 0 || aPacte || aPageDesNoms) && (
         <section className="flex flex-col gap-1.5" aria-label={t("capacites")}>
           <span className={ETIQUETTE}>{t("capacites")}</span>
           {aPacte && props.campaignId !== null && (
             <CarteArmeDePacte entityId={props.entityId} campaignId={props.campaignId} armes={props.armesTenues ?? []} effets={effets} apres={props.apresActivation} busy={props.busy} />
           )}
+          {aPageDesNoms && props.campaignId !== null && <CartePageDesNoms entityId={props.entityId} campaignId={props.campaignId} />}
           {capacites.map(({ feature, bloc, activation }) => (
             <CarteCapacite key={`${feature.key}:${activation.id}`} {...props} ruleKey={feature.key} nomRegle={feature.label} bloc={bloc} activation={activation} />
           ))}

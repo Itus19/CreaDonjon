@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statBlockV1ToV2, vitesseDeDeplacement, vitessesDe, vitessesDuTexte, vitessesEnPhrase, zCreatureSpeeds } from "./vitessesCreature";
+import { statBlockV1ToV2, vitesseDeDeplacement, vitessesDe, vitessesDeLaPhrase, vitessesDuTexte, vitessesEnPhrase, zCreatureSpeeds } from "./vitessesCreature";
 
 describe("vitesses typées (V4-60)", () => {
   it("relit les textes du SRD en mètres, vol stationnaire compris", () => {
@@ -42,5 +42,11 @@ describe("vitesses typées (V4-60)", () => {
     expect(v2.speed).toEqual({ walk: { value: 9, unit: "m" } });
     expect(v2.profile_formulas.variants[0]!.speed).toEqual({ fly: { value: 12, unit: "m" }, hover: true });
     expect(statBlockV1ToV2(v2)).toEqual(v2);
+  });
+});
+
+describe("V4-138 — une virgule décimale ne coupe pas la phrase", () => {
+  it("« 1,5 m, vol 18 m » : marche 1,5 m, vol 18 m", () => {
+    expect(vitessesDeLaPhrase("1,5 m, vol 18 m")).toMatchObject({ walk: { value: 1.5, unit: "m" }, fly: { value: 18, unit: "m" } });
   });
 });
