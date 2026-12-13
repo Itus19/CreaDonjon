@@ -1,0 +1,159 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { planActivation } from "@/src/core/rules/activation";
+import { effectToRow } from "@/src/core/rules/durableEffects";
+
+vi.mock("server-only", () => ({}));
+const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
+const { getOrOpenSessionForCampaign } = await import("./sessions");
+const { lireZonesDuPlan } = await import("./zonesDuPlan");
+const { poserUnMur } = await import("./poserUnMur");
+const { murEntreLesLignes } = await import("./zonesLecture");
+const { lanceurSousSilence } = await import("./silenceAuLancer");
+const { castSpell } = await import("./characterActions");
+const { listCombatParticipants } = await import("@/src/server/repos/combats");
+
+/**
+ * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
+ * brûle le gobelin qui finit son tour du côté brûlant, pas le mercenaire de
+ * l'autre côté ; le MJ le pose par deux touches ; un Mur de force donne
+ * l'abri total ; dans le Silence, un sort à composante verbale ne part pas.
+ * Comptes du groupe fixe, monde supprimé à la fin.
+ */
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY && ANON_KEY);
+
+const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+
+describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)", () => {
+  let admin: SupabaseClient<Database>;
+  let gm: ReusableAccount;
+  let a: ReusableAccount;
+  let worldId: string;
+  let campaignId: string;
+  let combatId: string;
+  let mira: string;
+  const ligne: Record<string, string> = {};
+  const client = (u: ReusableAccount) => u.client as unknown as SupabaseClient<Database>;
+  const pv = async (id: string) => (await admin.from("combat_participants").select("hp_current").eq("id", id).single()).data?.hp_current ?? null;
+
+  /** Pose l'effet du sort sur Mira, comme l'activation, et son objet de sort au point donné. */
+  async function lancer(cle: string, slotLevel: number, objet: { x: number; y: number }): Promise<string> {
+    const { data: o, error: oe } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: cle, display_order: 9, is_ally: false, conditions: [], temp_hp: 0, pos_x: objet.x, pos_y: objet.y, rule_key: cle, source_rule_key: cle, summoned_by: ligne.Mira })
+      .select("id")
+      .single();
+    if (oe || !o) throw new Error(oe?.message ?? "objet");
+    const bloc = zActivationBlockData.parse(PLAYABLE[cle]?.activation);
+    const r = planActivation({
+      block: bloc, activationId: cle, actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const row = effectToRow(r.plan.applied[0]!, cle);
+    const { data: e, error: ee } = await admin
+      .from("entity_active_effects")
+      .insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json })
+      .select("id")
+      .single();
+    if (ee || !e) throw new Error(ee?.message ?? "effet");
+    return e.id;
+  }
+
+  beforeAll(async () => {
+    admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    [gm, a] = await Promise.all([getReusableTestAccount(admin, "gm"), getReusableTestAccount(admin, "player")]);
+    const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
+    const { data: world, error } = await admin
+      .from("worlds")
+      .insert({ name: "Monde de test murs", slug: `integration-test-murs-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id })
+      .select("id")
+      .single();
+    if (error || !world) throw new Error(error?.message ?? "monde");
+    worldId = world.id;
+    const { data: campaign } = await admin.from("campaigns").insert({ world_id: worldId, name: "Campagne", ruleset_id: official!.id, mode: "campaign", gm_user_id: gm.id }).select("id").single();
+    campaignId = campaign!.id;
+    await admin.from("campaign_members").insert([
+      { campaign_id: campaignId, user_id: gm.id, role: "gm" },
+      { campaign_id: campaignId, user_id: a.id, role: "player" },
+    ]);
+    const { data: e } = await admin.from("entities").insert({ world_id: worldId, slug: `mira-${Date.now()}`, name: "Mira", entity_kind: "character", created_by: gm.id }).select("id").single();
+    mira = e!.id;
+    const { error: be } = await admin.from("blocks").insert({
+      entity_id: mira, block_type: "character", display: { label: "Personnage", layout: "character" }, visibility_level: "players", created_by: gm.id,
+      data: { __v: 1, species: { kind: "rule", key: "human" }, background: null, classes: [{ class: { kind: "rule", key: "cleric" }, level: 5, subclass: null }], abilities: { method: "manual", base: { str: 10, dex: 12, con: 14, int: 10, wis: 16, cha: 10 } }, choices: {}, hp_method: "fixed", portrait_asset_id: null },
+    });
+    if (be) throw new Error(be.message);
+    await admin.from("campaign_characters").insert({ campaign_id: campaignId, entity_id: mira, user_id: a.id, is_pc: true });
+    const sessionId = await getOrOpenSessionForCampaign(client(gm), campaignId);
+    const { data: combat } = await admin.from("combats").insert({ campaign_id: campaignId, session_id: sessionId, name: "Défilé", status: "running", round: 1, turn_index: 0 }).select("id").single();
+    combatId = combat!.id;
+    const { data: rows, error: re } = await admin
+      .from("combat_participants")
+      .insert([
+        { combat_id: combatId, source_kind: "entity", entity_id: mira, label: "Mira", initiative: 15, display_order: 1, ac: 16, hp_max: 38, hp_current: 38, temp_hp: 0, is_ally: false, conditions: [], pos_x: 40, pos_y: 40 },
+        { combat_id: combatId, source_kind: "custom", label: "Gobelin", initiative: 10, display_order: 2, ac: 13, hp_max: 200, hp_current: 200, temp_hp: 0, is_ally: false, conditions: [], pos_x: 5, pos_y: 7 },
+        { combat_id: combatId, source_kind: "custom", label: "Mercenaire", initiative: 5, display_order: 3, ac: 12, hp_max: 200, hp_current: 200, temp_hp: 0, is_ally: false, conditions: [], pos_x: 5, pos_y: 3 },
+      ])
+      .select("id, label");
+    if (re || !rows) throw new Error(re?.message ?? "participants");
+    for (const r of rows) ligne[r.label] = r.id;
+  }, 120000);
+
+  afterAll(async () => {
+    if (worldId) await admin.from("worlds").delete().eq("id", worldId);
+  });
+
+  it("Mur de feu : brûle le gobelin qui finit son tour du côté brûlant, pas le mercenaire de l'autre côté", async () => {
+    const zoneId = await lancer("wall-of-fire", 4, { x: 5, y: 5 });
+    // Le plan reçoit le mur, que le MJ peut poser ; la joueuse aussi (son personnage l'a lancé).
+    const mj = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(mj.ok && mj.zones.find((z) => z.id === zoneId)?.mur).toMatchObject({ forme: "ligne", angle: 0, taille: 18, cote: "right", portee: 3, bloqueVue: true, posable: true });
+    // Tour du gobelin, puis fin de son tour à 2 m du côté brûlant (vers le bas du plan) : 5d8 feu.
+    await advanceCombatTurnWithPcStart(client(gm), { combatId, actorUserId: gm.id });
+    await advanceCombatTurnWithPcStart(client(gm), { combatId, actorUserId: gm.id });
+    const gobelin = (await pv(ligne.Gobelin))!;
+    expect(gobelin).toBeLessThanOrEqual(200 - 5);
+    expect(gobelin).toBeGreaterThanOrEqual(200 - 40);
+    // Fin du tour du mercenaire, de l'autre côté : rien.
+    await advanceCombatTurnWithPcStart(client(gm), { combatId, actorUserId: gm.id });
+    expect(await pv(ligne.Mercenaire)).toBe(200);
+
+    // Le MJ le pose par deux touches, vertical, puis retourne son côté : le jeton du sort va au centre.
+    const pose = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: 20, y: 0 }, b: { x: 20, y: 12 } } });
+    expect(pose.ok).toBe(true);
+    const objet = (await listCombatParticipants(client(gm), combatId)).find((l) => l.rule_key === "wall-of-fire");
+    expect({ x: Number(objet?.pos_x), y: Number(objet?.pos_y) }).toEqual({ x: 20, y: 6 });
+    expect((await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { retourner: true } })).ok).toBe(true);
+    const apres = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(apres.ok && apres.zones.find((z) => z.id === zoneId)?.mur).toMatchObject({ angle: 90, taille: 12, cote: "left" });
+  }, 120000);
+
+  it("Mur de force : abri total derrière lui", async () => {
+    await lancer("wall-of-force", 5, { x: 5, y: 20 });
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const pcEntityIds = new Set([mira]);
+    const base = { campaignId, combatId, lignes, pcEntityIds, callerIsGm: true };
+    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 5, y: 23 } })).toBe("Mur de force");
+    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 8, y: 17 } })).toBeNull();
+  }, 60000);
+
+  it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
+    await lancer("silence", 2, { x: 40, y: 42 });
+    expect(await lanceurSousSilence(client(a), { campaignId, entityId: mira, callerIsGm: false })).toBe(true);
+    const r = await castSpell(client(a), { entityId: mira, campaignId, spellKey: "sacred-flame", slotLevel: 0, critical: false, actorUserId: a.id, locale: "fr", free: true });
+    expect(r).toEqual({ error: "mouth_not_free" });
+    // Sortie de la sphère, la bouche est libre.
+    await admin.from("combat_participants").update({ pos_x: 60, pos_y: 60 }).eq("id", ligne.Mira);
+    expect(await lanceurSousSilence(client(a), { campaignId, entityId: mira, callerIsGm: false })).toBe(false);
+  }, 60000);
+});
