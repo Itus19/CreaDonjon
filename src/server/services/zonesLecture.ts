@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, liberationsPossibles, modificateursDesZones, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -127,6 +127,27 @@ export interface ZoneDuPlan {
   epargnes?: string[];
   /** Ce qui reste de la zone (MJ seulement : une joueuse ne reçoit pas la durée, règle 5). */
   duree?: DureeDeLaZone;
+  /** V4-143 : la zone est un mur, centré sur son jeton. */
+  mur?: MurDuPlan;
+}
+
+/** V4-143 (esquisse A) — un mur tel que le plan le peint, et ce qu'on peut en faire. */
+export interface MurDuPlan {
+  forme: "ligne" | "anneau";
+  /** Degrés, 0 : vers la droite du plan. */
+  angle: number;
+  /** Longueur d'une ligne ou rayon d'un anneau, posés (mètres). */
+  taille: number;
+  /** La plus grande taille que permet la fiche. */
+  tailleMax: number;
+  epaisseur: number;
+  /** Le côté actif (Mur de feu) et sa portée ; `null` : aucun. */
+  cote: "left" | "right" | "inside" | "outside" | null;
+  portee: number | null;
+  bloquePassage: boolean;
+  bloqueVue: boolean;
+  /** Celle ou celui qui regarde peut le poser ou retourner son côté (le MJ ; la joueuse dont le personnage l'a lancé). */
+  posable: boolean;
 }
 
 /** La durée d'une zone telle que l'écran du MJ l'affiche ; tout `null`/`false` : durée non chiffrée. */
@@ -141,7 +162,7 @@ export interface DureeDeLaZone {
 }
 
 /** Le participant au centre d'une zone : le porteur, ou l'objet du sort de son lanceur. */
-function ancreDe(e: ActiveDurableEffect & { zone: NonNullable<ActiveDurableEffect["zone"]> }, lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): string | null {
+export function ancreDeLaZone(e: ActiveDurableEffect & { zone: NonNullable<ActiveDurableEffect["zone"]> }, lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): string | null {
   const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
   const porteur = ligneDe(e.bearer);
   if (e.zone.anchor === "bearer") return porteur?.id ?? null;
@@ -155,11 +176,19 @@ function ancreDe(e: ActiveDurableEffect & { zone: NonNullable<ActiveDurableEffec
  * Coût : les effets du combat (une lecture), seulement à l'ouverture du plan
  * et après un geste ou une bascule de tour.
  */
-export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, visibles?: ReadonlySet<string>, avecDuree = false): ZoneDuPlan[] {
+export function zonesDuPlan(
+  effets: readonly ActiveDurableEffect[],
+  lignes: readonly CombatParticipantRow[],
+  pcEntityIds: ReadonlySet<string>,
+  visibles?: ReadonlySet<string>,
+  avecDuree = false,
+  /** V4-143 : qui peut poser un mur ; absent, personne. */
+  peutPoser?: (e: ActiveDurableEffect) => boolean,
+): ZoneDuPlan[] {
   const out: ZoneDuPlan[] = [];
   for (const e of effets) {
     if (!e.zone) continue;
-    const ancreId = ancreDe({ ...e, zone: e.zone }, lignes, pcEntityIds);
+    const ancreId = ancreDeLaZone({ ...e, zone: e.zone }, lignes, pcEntityIds);
     if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
     const carre = e.zone.area.shape === "cube";
     const epargnes = (e.zone.spared ?? []).flatMap((cle) => {
@@ -174,6 +203,22 @@ export function zonesDuPlan(effets: readonly ActiveDurableEffect[], lignes: read
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
       ...(epargnes.length > 0 ? { epargnes } : {}),
+      ...(e.zone.wall
+        ? {
+            mur: {
+              forme: e.zone.area.shape === "line" ? ("ligne" as const) : ("anneau" as const),
+              angle: e.zone.wall.angle,
+              taille: tailleDuMur({ zone: e.zone }),
+              tailleMax: e.zone.area.size,
+              epaisseur: e.zone.area.width ?? 0.3,
+              cote: e.zone.wall.active_side ?? null,
+              portee: e.zone.wall.active_side ? (e.zone.wall.side_reach ?? null) : null,
+              bloquePassage: e.zone.wall.blocks_movement === true,
+              bloqueVue: e.zone.wall.blocks_sight === true,
+              posable: peutPoser ? peutPoser(e) : false,
+            },
+          }
+        : {}),
       ...(avecDuree
         ? {
             duree: {
@@ -211,4 +256,33 @@ export async function effetsDesZonesPour(
     label: z.label,
     modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
   }));
+}
+
+/**
+ * V4-143 — un mur qui bloque le passage (Mur de force, Mur de pierre) entre
+ * deux points : son nom, ou `null`. L'attaque n'atteint pas ce qui est derrière
+ * (abri total). Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ;
+ * sinon une lecture des effets du combat.
+ */
+export async function murEntreLesLignes(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
+): Promise<string | null> {
+  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
+  const { zones } = await lireLesZones(supabase, p);
+  return murEntre(zones, p.de, p.vers)?.label ?? null;
+}
+
+/**
+ * V4-143 (Silence) — les états que la scène donne à cette ligne là où elle se
+ * tient (Assourdi, `silenced`). Même coût que `murEntreLesLignes`.
+ */
+export async function etatsDeLaSceneDeLaLigne(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; ligne: CombatParticipantRow },
+): Promise<string[]> {
+  const pos = posOf(p.ligne);
+  if (!pos || !p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
+  const { zones } = await lireLesZones(supabase, p);
+  return etatsDeLaScene(zones, pos);
 }

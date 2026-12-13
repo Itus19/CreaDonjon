@@ -11216,7 +11216,7 @@
     }
   },
   "wall-of-fire": {
-    "_regle": "Mur de feu (sort, niveau 4, concentration 1 minute) : un mur opaque droit de 18 m (ou un anneau de 6 m de diamètre), 30 cm d'épaisseur, posé sur l'objet du sort ; le côté choisi au lancement inflige 5d8 feu à qui termine son tour à 3 m ou moins de ce côté ; entrer dans le mur ou y finir son tour inflige les mêmes dégâts ; +1d8 par niveau au-delà du 4e (V4-143 : mur, côté actif, vue coupée).",
+    "_regle": "Mur de feu (sort, niveau 4, concentration 1 minute) : un mur opaque droit de 18 m (ou un anneau de 6 m de diamètre), 30 cm d'épaisseur, posé sur l'objet du sort ; le côté choisi au lancement inflige 5d8 feu à qui termine son tour à 3 m ou moins de ce côté ; entrer dans le mur ou y finir son tour inflige les mêmes dégâts ; +1d8 par niveau au-delà du 4e (V4-143 : mur posé par deux touches sur le plan, côté brûlant retourné d'une touche, vue coupée).",
     "activation": {
       "activations": [
         {
@@ -11250,10 +11250,10 @@
           ],
           "variants": [
             {
-              "id": "line-right",
+              "id": "line",
               "label": {
-                "fr": "Mur droit, côté droit brûlant",
-                "en": "Straight wall, right side burns"
+                "fr": "Mur droit",
+                "en": "Straight wall"
               },
               "effects": [
                 {
@@ -11270,10 +11270,10 @@
               ]
             },
             {
-              "id": "line-left",
+              "id": "ring",
               "label": {
-                "fr": "Mur droit, côté gauche brûlant",
-                "en": "Straight wall, left side burns"
+                "fr": "Anneau",
+                "en": "Ringed wall"
               },
               "effects": [
                 {
@@ -11285,47 +11285,7 @@
                 {
                   "action": "apply_effect",
                   "who": "self",
-                  "effect": "wall-of-fire-left"
-                }
-              ]
-            },
-            {
-              "id": "ring-inside",
-              "label": {
-                "fr": "Anneau, brûlant dedans",
-                "en": "Ring, burning inside"
-              },
-              "effects": [
-                {
-                  "action": "summon",
-                  "who": "self",
-                  "creature": "wall-of-fire",
-                  "replaces": true
-                },
-                {
-                  "action": "apply_effect",
-                  "who": "self",
-                  "effect": "wall-of-fire-ring-inside"
-                }
-              ]
-            },
-            {
-              "id": "ring-outside",
-              "label": {
-                "fr": "Anneau, brûlant dehors",
-                "en": "Ring, burning outside"
-              },
-              "effects": [
-                {
-                  "action": "summon",
-                  "who": "self",
-                  "creature": "wall-of-fire",
-                  "replaces": true
-                },
-                {
-                  "action": "apply_effect",
-                  "who": "self",
-                  "effect": "wall-of-fire-ring-outside"
+                  "effect": "wall-of-fire-ring"
                 }
               ]
             }
@@ -11424,94 +11384,7 @@
           }
         },
         {
-          "id": "wall-of-fire-left",
-          "label": {
-            "fr": "Mur de feu",
-            "en": "Wall of Fire"
-          },
-          "conditions": [],
-          "modifiers": [],
-          "duration": {
-            "unit": "minute",
-            "amount": 1
-          },
-          "concentration": true,
-          "ends_on": [],
-          "token": null,
-          "zone": {
-            "area": {
-              "shape": "line",
-              "size": 18,
-              "width": 0.3,
-              "height": 6,
-              "origin": "point"
-            },
-            "anchor": "spell_object",
-            "affects": "all",
-            "self": true,
-            "hits": [
-              {
-                "when": [
-                  "enter",
-                  "turn_end"
-                ],
-                "damage": {
-                  "amount": {
-                    "op": "dice",
-                    "count": {
-                      "op": "add",
-                      "args": [
-                        {
-                          "op": "ref",
-                          "name": "slot.level"
-                        },
-                        {
-                          "op": "num",
-                          "value": 1
-                        }
-                      ]
-                    },
-                    "faces": 8
-                  },
-                  "damage_type": "fire"
-                }
-              },
-              {
-                "when": [
-                  "turn_end"
-                ],
-                "where": "active_side",
-                "damage": {
-                  "amount": {
-                    "op": "dice",
-                    "count": {
-                      "op": "add",
-                      "args": [
-                        {
-                          "op": "ref",
-                          "name": "slot.level"
-                        },
-                        {
-                          "op": "num",
-                          "value": 1
-                        }
-                      ]
-                    },
-                    "faces": 8
-                  },
-                  "damage_type": "fire"
-                }
-              }
-            ],
-            "wall": {
-              "blocks_sight": true,
-              "active_side": "left",
-              "side_reach": 3
-            }
-          }
-        },
-        {
-          "id": "wall-of-fire-ring-inside",
+          "id": "wall-of-fire-ring",
           "label": {
             "fr": "Mur de feu",
             "en": "Wall of Fire"
@@ -11596,93 +11469,6 @@
               "side_reach": 3
             }
           }
-        },
-        {
-          "id": "wall-of-fire-ring-outside",
-          "label": {
-            "fr": "Mur de feu",
-            "en": "Wall of Fire"
-          },
-          "conditions": [],
-          "modifiers": [],
-          "duration": {
-            "unit": "minute",
-            "amount": 1
-          },
-          "concentration": true,
-          "ends_on": [],
-          "token": null,
-          "zone": {
-            "area": {
-              "shape": "cylinder",
-              "size": 3,
-              "width": 0.3,
-              "height": 6,
-              "origin": "point"
-            },
-            "anchor": "spell_object",
-            "affects": "all",
-            "self": true,
-            "hits": [
-              {
-                "when": [
-                  "enter",
-                  "turn_end"
-                ],
-                "damage": {
-                  "amount": {
-                    "op": "dice",
-                    "count": {
-                      "op": "add",
-                      "args": [
-                        {
-                          "op": "ref",
-                          "name": "slot.level"
-                        },
-                        {
-                          "op": "num",
-                          "value": 1
-                        }
-                      ]
-                    },
-                    "faces": 8
-                  },
-                  "damage_type": "fire"
-                }
-              },
-              {
-                "when": [
-                  "turn_end"
-                ],
-                "where": "active_side",
-                "damage": {
-                  "amount": {
-                    "op": "dice",
-                    "count": {
-                      "op": "add",
-                      "args": [
-                        {
-                          "op": "ref",
-                          "name": "slot.level"
-                        },
-                        {
-                          "op": "num",
-                          "value": 1
-                        }
-                      ]
-                    },
-                    "faces": 8
-                  },
-                  "damage_type": "fire"
-                }
-              }
-            ],
-            "wall": {
-              "blocks_sight": true,
-              "active_side": "outside",
-              "side_reach": 3
-            }
-          }
         }
       ]
     },
@@ -11691,11 +11477,6 @@
         {
           "text": "Quand le mur apparaît, chaque créature prise dans sa zone effectue un jet de sauvegarde de Dextérité",
           "missing": "Les dégâts à l'apparition du mur se jouent à la main (la pose n'est pas une entrée).",
-          "brick": "other"
-        },
-        {
-          "text": "un mur droit long d'un maximum de 18 m",
-          "missing": "Le mur a toujours sa longueur et son rayon maximaux.",
           "brick": "other"
         }
       ]

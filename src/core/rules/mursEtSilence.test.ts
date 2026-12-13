@@ -11,12 +11,14 @@ import { refusComposantes } from "./composantes";
 import type { TriggerContext } from "./triggers";
 import {
   boutsDuMur,
+  coteOppose,
   coupsALEntree,
   coupsDuMoment,
   dansLeMur,
   etatsDeLaScene,
   figerZone,
   murEntre,
+  murPoseParDeuxPoints,
   murQuiBloqueLePas,
   normaliserAngle,
   presDuCoteActif,
@@ -56,7 +58,7 @@ function lancer(cle: string, slotLevel: number, variantId?: string): ActiveDurab
 
 /** La zone posée au centre donné (l'objet du sort), relue comme en base. */
 function poser(effets: ActiveDurableEffect[], centre: Point, angle = 0): ZonePosee {
-  const relus = effets.map((e) => effectFromRow(effectToRow(e))!);
+  const relus = effets.map((e, i) => effectFromRow({ id: `row-${i}`, ...effectToRow(e, e.instanceId) }, MAGE)!);
   const z = zonesPosees(relus, () => centre)[0]!;
   return angle === 0 ? z : { ...z, zone: { ...z.zone, wall: { ...z.zone.wall!, angle } } };
 }
@@ -109,10 +111,24 @@ describe("V4-143 — un mur en ligne", () => {
     expect(coupsALEntree({ zones: [feu], creature: ogre, avant: { x: 2, y: 7 }, apres: { x: 18, y: 7 }, campDe: camp, dejaFrappe: jamais })).toHaveLength(0);
   });
 
-  it("la variante gauche brûle de l'autre côté", () => {
-    const gauche = poser(lancer("wall-of-fire", 4, "line-left"), { x: 10, y: 10 });
+  it("retourné, il brûle de l'autre côté", () => {
+    const gauche = { ...feu, zone: { ...feu.zone, wall: { ...feu.zone.wall!, active_side: coteOppose(feu.zone.wall!.active_side!) } } };
     expect(presDuCoteActif(gauche, { x: 5, y: 8 })).toBe(true);
     expect(presDuCoteActif(gauche, { x: 5, y: 12 })).toBe(false);
+  });
+
+  it("posé par deux touches : centre au milieu, longueur bornée à 18 m, angle du tracé", () => {
+    const { centre, wall } = murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, { x: 0, y: 0 }, { x: 0, y: 12 });
+    expect(centre).toEqual({ x: 0, y: 6 });
+    expect(wall).toMatchObject({ angle: 90, size: 12 });
+    const borne = murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, { x: 0, y: 0 }, { x: 30, y: 0 }, "left");
+    expect(borne.centre).toEqual({ x: 9, y: 0 });
+    expect(borne.wall).toMatchObject({ angle: 0, size: 18, active_side: "left" });
+    const pose = { ...feu, centre: borne.centre, zone: { ...feu.zone, wall: borne.wall } };
+    expect(dansLeMur(pose, { x: 17, y: 0 })).toBe(true);
+    expect(dansLeMur(pose, { x: 20, y: 0 })).toBe(false);
+    // Un côté qui ne va pas avec la forme est ignoré.
+    expect(murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, { x: 0, y: 0 }, { x: 5, y: 0 }, "inside").wall.active_side).toBe("right");
   });
 
   it("tourné, il suit son angle", () => {
@@ -123,7 +139,7 @@ describe("V4-143 — un mur en ligne", () => {
 });
 
 describe("V4-143 — un mur en anneau", () => {
-  const anneau = poser(lancer("wall-of-fire", 5, "ring-inside"), { x: 0, y: 0 });
+  const anneau = poser(lancer("wall-of-fire", 5, "ring"), { x: 0, y: 0 });
 
   it("brûle dedans, pas dehors, et un niveau de plus ajoute un dé", () => {
     expect(dansLeMur(anneau, { x: 3, y: 0 })).toBe(true);

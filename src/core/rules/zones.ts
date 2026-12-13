@@ -36,6 +36,8 @@ export interface CoupFige {
 /** V4-143 — un mur figé : ce qu'il bloque, son côté actif, et son orientation sur le plan (degrés, 0 : vers +x). */
 export interface MurFige extends ZoneWall {
   angle: number;
+  /** La longueur (ligne) ou le rayon (anneau) posé sur le plan, au plus celui de la fiche ; absent, celui de la fiche. */
+  size?: number;
 }
 
 export interface ZoneFigee {
@@ -94,7 +96,7 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
-  wall: zZoneWall.extend({ angle: z.number().min(-360).max(360) }).optional(),
+  wall: zZoneWall.extend({ angle: z.number().min(-360).max(360), size: z.number().positive().max(300).optional() }).optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -252,12 +254,14 @@ const EPS_MUR = 1e-6;
 const estUnMur = (z: ZonePosee): z is ZonePosee & { zone: ZoneFigee & { wall: MurFige } } => z.zone.wall !== undefined;
 const enAnneau = (z: ZonePosee) => z.zone.area.shape !== "line";
 const demiBande = (z: ZonePosee) => Math.max((z.zone.area.width ?? 0.3) / 2, DEMI_CASE);
+/** La longueur (ligne) ou le rayon (anneau) du mur tel qu'il est posé. */
+export const tailleDuMur = (z: { zone: ZoneFigee }) => Math.min(z.zone.wall?.size ?? z.zone.area.size, z.zone.area.size);
 
 /** Les deux bouts d'un mur en ligne, de part et d'autre de son centre, selon son angle ; `null` pour un anneau ou une zone qui n'est pas un mur. */
 export function boutsDuMur(z: ZonePosee): [Point, Point] | null {
   if (!estUnMur(z) || enAnneau(z)) return null;
   const r = (z.zone.wall.angle * Math.PI) / 180;
-  const h = z.zone.area.size / 2;
+  const h = tailleDuMur(z) / 2;
   const ux = Math.cos(r);
   const uy = Math.sin(r);
   return [
@@ -302,7 +306,7 @@ function croiseLeCercle(p: Point, q: Point, c: Point, r: number): boolean {
 export function dansLeMur(z: ZonePosee, p: Point): boolean {
   if (!estUnMur(z)) return false;
   const bande = demiBande(z) - EPS_MUR;
-  if (enAnneau(z)) return Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - z.zone.area.size) < bande;
+  if (enAnneau(z)) return Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande;
   const [a, b] = boutsDuMur(z)!;
   return distanceAuSegment(p, a, b) < bande;
 }
@@ -316,7 +320,7 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
   const portee = (z.zone.wall.side_reach ?? 0) + EPS_MUR;
   const cote0 = z.zone.wall.active_side;
   if (enAnneau(z)) {
-    const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - z.zone.area.size;
+    const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z);
     return cote0 === "inside" ? d < 0 && -d <= portee : cote0 === "outside" ? d > 0 && d <= portee : false;
   }
   const [a, b] = boutsDuMur(z)!;
@@ -333,7 +337,7 @@ export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): bool
 /** Le trajet ou la ligne [de, vers] traverse-t-il le tracé du mur ? */
 export function traverseLeMur(z: ZonePosee, de: Point, vers: Point): boolean {
   if (!estUnMur(z)) return false;
-  if (enAnneau(z)) return croiseLeCercle(de, vers, z.centre, z.zone.area.size);
+  if (enAnneau(z)) return croiseLeCercle(de, vers, z.centre, tailleDuMur(z));
   const [a, b] = boutsDuMur(z)!;
   return seCoupent(de, vers, a, b);
 }
@@ -672,4 +676,28 @@ export const ETAT_SOUS_SILENCE = "silenced";
 export function etatsDeLaScene(zones: readonly ZonePosee[], pos: Point | null): string[] {
   if (!pos) return [];
   return sceneEn(zones, pos).silence ? ["deafened", ETAT_SOUS_SILENCE] : [];
+}
+
+/**
+ * V4-143 (esquisse A) — un mur posé par deux touches sur le plan : une ligne
+ * du premier point au second (centre au milieu, longueur bornée à celle de la
+ * fiche), ou un anneau centré sur le premier point et passant par le second
+ * (rayon borné). Rend le centre où va l'objet du sort, et le mur figé à jour.
+ */
+export function murPoseParDeuxPoints(mur: MurFige, area: ZoneFigee["area"], a: Point, b: Point, cote?: ZoneWall["active_side"]): { centre: Point; wall: MurFige } {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const taille = Math.round(Math.min(Math.max(d, 0.5), area.size) * 100) / 100;
+  const angle = d === 0 ? mur.angle : normaliserAngle((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
+  const coteOk = cote && (area.shape === "line" ? cote === "left" || cote === "right" : cote === "inside" || cote === "outside") ? cote : mur.active_side;
+  const wall: MurFige = { ...mur, angle, size: taille, ...(coteOk ? { active_side: coteOk } : {}) };
+  if (area.shape !== "line") return { centre: a, wall };
+  // La ligne part de `a` vers `b`, coupée à la longueur de la fiche : son centre est au milieu de ce qui reste.
+  const ux = d === 0 ? 1 : (b.x - a.x) / d;
+  const uy = d === 0 ? 0 : (b.y - a.y) / d;
+  return { centre: { x: Math.round((a.x + (ux * taille) / 2) * 100) / 100, y: Math.round((a.y + (uy * taille) / 2) * 100) / 100 }, wall };
+}
+
+/** Le côté opposé (retourner la flèche du côté brûlant). */
+export function coteOppose(c: NonNullable<ZoneWall["active_side"]>): NonNullable<ZoneWall["active_side"]> {
+  return c === "left" ? "right" : c === "right" ? "left" : c === "inside" ? "outside" : "inside";
 }

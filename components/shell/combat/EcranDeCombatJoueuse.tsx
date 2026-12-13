@@ -30,7 +30,7 @@ import {
 import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleBlessure } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
-import { deplacerJeton } from "@/lib/ui/planCombatApi";
+import { deplacerJeton, gesteDeMur } from "@/lib/ui/planCombatApi";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -159,6 +159,7 @@ export default function EcranDeCombatJoueuse({
       moiId={moiId}
       opaquesParDessus
       zonesDurables={zones}
+      onMur={gesteDeMur(campaignId, combat.id)}
       selectionId={selectionId}
       onSelection={setSelectionId}
     />

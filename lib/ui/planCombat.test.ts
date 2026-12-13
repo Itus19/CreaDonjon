@@ -33,6 +33,9 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
   type JetonPlan,
+  type MurDurable,
+  boutsDUnMur,
+  murPeint,
 } from "@/lib/ui/planCombat";
 
 const CADRE = { largeur: 400, hauteur: 300 };
@@ -364,5 +367,32 @@ describe("la grille de 1,50 m (V4-155)", () => {
     expect(casesRestantes(9, 3, 1)).toBe(3);
     expect(casesRestantes(9, 0, 8)).toBe(-2);
     expect(casesRestantes(9, 9, 0)).toBe(0);
+  });
+});
+
+describe("V4-143 — les murs peints sur le plan", () => {
+  const mur: MurDurable = { forme: "ligne", angle: 0, taille: 12, tailleMax: 18, epaisseur: 0.3, cote: "right", portee: 3, bloquePassage: false, bloqueVue: true, posable: true };
+
+  it("une ligne autour de son jeton, et sa bande brûlante à droite du tracé (vers le bas du plan)", () => {
+    expect(boutsDUnMur(mur, { x: 10, y: 10 })).toEqual([
+      { x: 4, y: 10 },
+      { x: 16, y: 10 },
+    ]);
+    const peint = murPeint(mur, { x: 10, y: 10 });
+    expect(peint.contour.type).toBe("polygone");
+    expect(peint.bande).toEqual({ type: "polygone", points: [{ x: 4, y: 10 }, { x: 16, y: 10 }, { x: 16, y: 13 }, { x: 4, y: 13 }] });
+    const gauche = murPeint({ ...mur, cote: "left" }, { x: 10, y: 10 });
+    expect(gauche.bande?.type === "polygone" && gauche.bande.points[2]).toEqual({ x: 16, y: 7 });
+  });
+
+  it("un anneau se peint d'un trait, sans bande sans côté actif", () => {
+    const peint = murPeint({ ...mur, forme: "anneau", taille: 3, cote: null, portee: null }, { x: 0, y: 0 });
+    expect(peint).toMatchObject({ contour: { type: "cercle", rayon: 3 }, traitSeul: true });
+    expect(peint.bande).toBeUndefined();
+  });
+
+  it("la zone d'un mur se peint par son jeton central", () => {
+    const peintes = zonesPeintes([{ id: "z", label: "Mur de feu", forme: "cercle", taille: 18, ancreId: "o", opaque: false, mur }], [{ id: "o", pos: { x: 10, y: 10 } }]);
+    expect(peintes[0]?.bande).toBeDefined();
   });
 });

@@ -71,6 +71,7 @@ import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type Blo
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
 import type { RulesetEntryRow } from "@/src/server/repos/rules";
@@ -890,7 +891,7 @@ export async function castSpell(
     /** V4-159 : les dés de la formule principale saisis à la table (`rngDeLaTable`) ; le reste se lance au serveur. */
     rngDegats?: Rng;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   if (!params.free && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, params.spellKey)) {
@@ -935,6 +936,11 @@ export async function castSpell(
   // V4-134 — la Métamagie : connue, applicable, permise et payable, avant tout dé et tout emplacement.
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
+  // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
+  const verbal = casting?.success ? casting.data.components.includes("V") : false;
+  if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
+    return { error: "mouth_not_free" };
+  }
   const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
