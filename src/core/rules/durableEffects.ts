@@ -1,4 +1,5 @@
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
+import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
@@ -76,11 +77,17 @@ export interface ActiveDurableEffect {
   spellLevel?: number;
   /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
   tags?: EffectTag[];
+  /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
+  conduct?: ConductBrick;
+  /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
+  tirage?: TirageDeConduite;
 }
 
 export interface RepeatSave {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   dc: number;
+  /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
+  on?: "damage_taken";
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -148,7 +155,7 @@ export function instantiateDurableEffect(
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
-    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc } } : {}),
+    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
@@ -158,6 +165,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
+    ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
 
@@ -179,7 +187,8 @@ export type ExpiryEvent =
   | { kind: "round_end" }
   | { kind: "rest"; rest: "short" | "long" }
   | { kind: "time"; minutes: number }
-  | { kind: "game_event"; event: TriggerEvent; subject: string }
+  /** V4-114 : `by`, l'auteur de l'événement et son camp (ses alliés), sous les clés des effets ; absent : inconnu. */
+  | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[] }
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
   /** V3.1-195 : le porteur a réussi son JS répété contre CETTE instance. */
@@ -224,7 +233,12 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
     }
     case "game_event": {
       const fin = e.endsOn.find(
-        (f) => f.event !== "dismissed" && f.event === ev.event && (f.subject === "bearer" ? e.bearer : e.source) === ev.subject,
+        (f) =>
+          f.event !== "dismissed" &&
+          f.event === ev.event &&
+          (f.subject === "bearer" ? e.bearer : e.source) === ev.subject &&
+          // V4-114 : d'un autre camp que la source, l'événement ne compte pas ; d'un auteur inconnu, si (comme avant).
+          (f.by !== "source_side" || !ev.by || ev.by.includes(e.source)),
       );
       return fin ? { reason: `ends_on:${ev.event}` } : { next: e };
     }
@@ -259,8 +273,8 @@ export function activationUnlocked(
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
-export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string): ActiveDurableEffect[] {
-  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined);
+export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" = "turn_end"): ActiveDurableEffect[] {
+  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
 }
 
 /**
@@ -424,7 +438,7 @@ export const zStoredEffectPayload = z.object({
   tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
-  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
+  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), on: z.literal("damage_taken").optional() }).optional(),
   /** V3.1-163 : absent des lignes antérieures. */
   tokenValues: z.record(z.string(), z.number()).optional(),
   /** V4-105 : absents des lignes antérieures. */
@@ -441,6 +455,9 @@ export const zStoredEffectPayload = z.object({
   /** V4-112 : absents des lignes antérieures. */
   spellLevel: z.number().int().min(0).max(9).optional(),
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
+  /** V4-114 : absent des lignes antérieures. */
+  conduct: zConductBrick.optional(),
+  tirage: zTirageDeConduite.optional(),
 });
 
 export interface StoredEffectRow {
@@ -481,6 +498,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.form ? { form: e.form } : {}),
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
+      ...(e.conduct ? { conduct: e.conduct } : {}),
+      ...(e.tirage ? { tirage: e.tirage } : {}),
     },
   };
 }

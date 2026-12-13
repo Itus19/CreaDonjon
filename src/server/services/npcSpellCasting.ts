@@ -9,9 +9,10 @@ import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
 import { runEffectList } from "@/src/core/rules/effectList";
 import type { EffectNode, ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { ORDRE_FR } from "@/src/core/rules/conduite";
 import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
-import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
+import { issueSiCombattue, spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -228,6 +229,8 @@ export function sortsJouables(
         ...(m.impose ? { etats: spellSummary(m.effets).conditions } : {}),
         ...(touches !== 1 ? { touches } : {}),
         ...(allies > 0 ? { allies } : {}),
+        // V4-114 (C18) : il impose une conduite (Injonction, Suggestion, Confusion) ; `sortDuTour` le fait passer d'abord.
+        ...(m.effets?.durable_effects?.some((d) => d.conduct) ? { conduite: true as const } : {}),
       },
     ];
   });
@@ -260,6 +263,11 @@ export interface SortLance {
    * les effets qui durent qu'il pose (Étourdi avec sa sauvegarde répétée, Vitesse 0), porteur = l'identifiant de la cible.
    */
   motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[] };
+  /**
+   * V4-114 (C18) — les effets qui portent une conduite imposée (l'ordre d'Injonction, la table de Confusion), posés
+   * sur ceux qui ont raté, porteur = l'identifiant de la cible ; le tour des PNJ les range sur leur ligne.
+   */
+  conduites?: ActiveDurableEffect[];
 }
 
 export interface CibleDeSort {
@@ -297,6 +305,8 @@ export function resoudreSortDePnj(p: {
   nomVu: string | null;
   /** Le modificateur de sa caractéristique d'incantation (le « MOD » d'une formule du SRD). */
   modIncantation: number;
+  /** V4-114 : la variante choisie (l'ordre d'Injonction, `ordreDuPnj`) ; absente : la charge de base. */
+  variante?: string | null;
 }): SortLance {
   const m = p.mecanique;
   const niveau = p.niveauLance ?? m.niveau;
@@ -305,16 +315,22 @@ export function resoudreSortDePnj(p: {
   const degats = new Map<string, number>();
   const premiere = p.cibles[0]!;
   // V4-120 : la charge de la fiche, montée au niveau du lancer, jouée par l'exécuteur unique. Un sort d'attaque ne vise que la première.
-  const charge = m.effets ? chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau }) : null;
+  const charge = m.effets ? chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau, damageType: p.variante ?? null }) : null;
   const sauvegarde = m.genre === "save" ? m.sauvegarde : null;
+  // V4-114 : l'ordre se prononce à voix haute ; il s'entend, qu'il prenne ou non.
+  const ordre = m.effets ? spellSummary(m.effets).orders.find((o) => o.variant === (p.variante ?? null)) : undefined;
+  const ordreDit = ordre ? ` — « ${ORDRE_FR[ordre.order]} »` : "";
   const visees = m.genre === "save" ? p.cibles : [premiere];
+  const avantageSiCombattue = m.effets ? spellSummary(m.effets).save?.advantageIfFighting === true : false;
   const lanceurId = "pnj:lanceur";
   const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };
   for (const c of visees) {
-    const issue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
+    const issueLue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
+    // V4-180 (Domination) : le PNJ lance en combat ; la cible qu'il combat fait son jet avec l'Avantage.
+    const issue = sauvegarde && !c.demandee && avantageSiCombattue ? issueSiCombattue(issueLue) : issueLue;
     actors[c.id] = {
       conditions: c.derobade?.conditions ?? [],
       features: [],
@@ -345,6 +361,7 @@ export function resoudreSortDePnj(p: {
     : null;
   if (joue && !joue.ok) console.error("Sort de PNJ injouable par l'exécuteur", m.key, joue.reason, joue.detail);
   const resolus = joue?.ok ? joue.effects : [];
+  const conduites = (joue?.ok ? joue.applied : []).filter((a) => a.conduct).map((a) => ({ ...a, label: p.nomVu ?? a.label }));
   for (const e of resolus) if (e.action === "deal_damage" && e.amount > 0) degats.set(e.who, (degats.get(e.who) ?? 0) + Math.max(0, e.amount));
 
   // V4-151 : un mot de pouvoir — la branche de chaque cible selon ses PV (mort, 12d12, Étourdi, Vitesse 0).
@@ -403,13 +420,14 @@ export function resoudreSortDePnj(p: {
     const subis = degats.get(c.id) ?? 0;
     return `${jet?.automatic ? "ratée d'office (ses états)" : `${reussi ? "réussie" : "ratée"} (${jet?.total ?? 0}, dé : ${jet?.roll ?? 0})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
-  const entete = `${p.lanceur} lance ${quoi} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
+  const entete = `${p.lanceur} lance ${quoi}${ordreDit} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
+  const avecConduites = conduites.length > 0 ? { conduites } : {};
   if (p.cibles.length === 1) {
     const fait = `${entete} — ${issue(premiere)}.`;
-    return { faits: [fait], degats, niveau, ratees, jets, figes };
+    return { faits: [fait], degats, niveau, ratees, jets, figes, ...avecConduites };
   }
   const faits = [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)];
-  return { faits, degats, niveau, ratees, jets, figes };
+  return { faits, degats, niveau, ratees, jets, figes, ...avecConduites };
 }
 
 /**

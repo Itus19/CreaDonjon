@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ZoneDurable } from "@/lib/ui/planCombat";
-import { lireZonesDurables } from "@/lib/ui/planCombatApi";
+import { lireZonesDurables, type ConduiteDeLigne } from "@/lib/ui/planCombatApi";
 import { EFFETS_POSES } from "@/lib/ui/activationApi";
 
 /**
@@ -13,7 +13,15 @@ import { EFFETS_POSES } from "@/lib/ui/activationApi";
  * Un effet posé depuis cette fenêtre (un sort lancé) les relit aussi, une fois.
  */
 export function useZonesDurables(campaignId: string, combatId: string | null, cle: string): ZoneDurable[] {
-  const [zones, setZones] = useState<ZoneDurable[]>([]);
+  return useZonesEtConduites(campaignId, combatId, cle).zones;
+}
+
+/**
+ * V4-114 (esquisse table A) — la même lecture, avec les pastilles de conduite
+ * des lignes (le MJ seul les reçoit) : aucune requête de plus.
+ */
+export function useZonesEtConduites(campaignId: string, combatId: string | null, cle: string): { zones: ZoneDurable[]; conduites: ConduiteDeLigne[] } {
+  const [lu, setLu] = useState<{ zones: ZoneDurable[]; conduites: ConduiteDeLigne[] }>({ zones: [], conduites: [] });
   const [poses, setPoses] = useState(0);
   useEffect(() => {
     const relire = () => setPoses((n) => n + 1);
@@ -23,12 +31,12 @@ export function useZonesDurables(campaignId: string, combatId: string | null, cl
   useEffect(() => {
     if (!combatId) return;
     let vivant = true;
-    void lireZonesDurables(campaignId, combatId).then((z) => {
-      if (vivant) setZones(z);
+    void lireZonesDurables(campaignId, combatId).then((r) => {
+      if (vivant) setLu(r);
     });
     return () => {
       vivant = false;
     };
   }, [campaignId, combatId, cle, poses]);
-  return combatId ? zones : [];
+  return combatId ? lu : { zones: [], conduites: [] };
 }

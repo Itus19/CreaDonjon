@@ -53,7 +53,6 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
       "dispel-magic": "end_effect",
       "remove-curse": "end_effect",
       "greater-restoration": "end_effect",
-      "lesser-restoration": "end_effect",
-    });
+      "lesser-restoration": "end_effect", command: "save", suggestion: "save", confusion: "save", "dominate-beast": "save", "dominate-person": "save", "dominate-monster": "save" });
   });
 });

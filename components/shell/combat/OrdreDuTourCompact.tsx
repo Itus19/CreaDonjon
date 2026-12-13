@@ -9,6 +9,8 @@ import AnneauPv from "@/components/shell/initiative/AnneauPv";
  * V4-158 — l'ordre du tour compact de l'écran de bataille : rang, jeton
  * entouré de l'anneau de PV, nom, CA, premier état, PV chiffrés. Toucher une
  * ligne choisit la créature (le volet et le plan la suivent). Ne charge rien.
+ * V4-114 (esquisse table A) : sous le nom, la conduite imposée qu'elle suit
+ * (l'ordre d'Injonction, ou le d10 de Confusion tiré à la bascule de tour).
  */
 export default function OrdreDuTourCompact({
   lignes,
@@ -69,6 +71,11 @@ export default function OrdreDuTourCompact({
                     </span>
                   )}
                 </span>
+                {l.conduite && (
+                  <span className="mt-0.5 min-w-0 truncate rounded-full border border-gm px-1.5 text-xs text-gm" title={l.conduite} data-testid="pastille-conduite">
+                    {l.conduite}
+                  </span>
+                )}
               </span>
               <span className="text-right font-mech text-xs text-ink-soft">{l.pv ?? ""}</span>
             </button>

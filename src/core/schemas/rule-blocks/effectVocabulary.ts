@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
 import { EFFECT_TAGS } from "../../rules/dissiper";
+import { zConductBrick } from "../../rules/conduite";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
 
 /**
@@ -136,7 +137,12 @@ export type DurableEffectDuration = z.infer<typeof zEffectDuration>;
 
 /** Une fin sur événement : un événement du vocabulaire fermé, pour le porteur ou la source ; `dismissed` : au choix. */
 export const zEndsOn = z.union([
-  z.object({ event: z.enum(TRIGGER_EVENTS), subject: z.enum(["bearer", "source"]) }),
+  z.object({
+    event: z.enum(TRIGGER_EVENTS),
+    subject: z.enum(["bearer", "source"]),
+    /** V4-114 : seulement si l'auteur de l'événement est la source ou un de ses alliés (Suggestion : « toi ou tes alliés »). */
+    by: z.literal("source_side").optional(),
+  }),
   z.object({ event: z.literal("dismissed") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
@@ -336,7 +342,8 @@ export const zDurableEffect = z.object({
     })
     .nullable(),
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
+  /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
+  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.literal("damage_taken").optional() }).optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
@@ -353,6 +360,11 @@ export const zDurableEffect = z.object({
   periodic: z.array(zPeriodicBrick).max(4).optional(),
   /** V4-112 (C20) : ses étiquettes, liste fermée (`curse` : une malédiction, que Délivrance des malédictions lève). */
   tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
+  /**
+   * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
+   * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
+   */
+  conduct: zConductBrick.optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 
