@@ -245,6 +245,13 @@ export async function listCampaignCharacters(supabase: TypedClient, campaignId: 
   return data;
 }
 
+/** V4-183 : les campagnes où joue ce personnage (une ligne par campagne ; la RLS ne montre que celles de l'appelant). */
+export async function listCampaignIdsForCharacter(supabase: TypedClient, entityId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("campaign_characters").select("campaign_id").eq("entity_id", entityId);
+  if (error) throw new Error(error.message);
+  return data.map((r) => r.campaign_id);
+}
+
 /** `campaign_characters` a pour cle primaire litterale (campaign_id, entity_id) — un upsert direct fonctionne ici, contrairement a `entity_runtime_state` (index sur une expression, V1-B3). */
 export async function upsertCampaignCharacter(
   supabase: TypedClient,

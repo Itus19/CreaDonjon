@@ -142,7 +142,7 @@ export default function SelecteurDAllure({
       </div>
       {lHauteurSeVoit && (
         <div className="flex items-center gap-1.5" data-testid="ligne-hauteur">
-          <span className="tabular-nums text-ink">{enLAir ? t("enLAir", { m: nombre.format(h) }) : t("auSol")}</span>
+          <span className="whitespace-nowrap tabular-nums text-ink">{enLAir ? t("enLAir", { m: nombre.format(h) }) : t("auSol")}</span>
           <button
             type="button"
             disabled={occupe || h >= HAUTEUR_MAX}

@@ -84,7 +84,7 @@ export default function FenetreDeChute({ campaignId, combatId, chutes, onResolue
                     onChange={(e) => setTotal(e.target.value)}
                     aria-label={t("total")}
                     placeholder={t("total")}
-                    className="min-h-11 w-24 rounded-lg border border-edge bg-panel px-2 text-sm text-ink"
+                    className="min-h-11 w-36 rounded-lg border border-edge bg-panel px-2 text-sm text-ink"
                   />
                   <button type="button" disabled={occupe || !totalValide} onClick={() => void resoudre({ resolution: "saisir", total: saisi })} className={BOUTON}>
                     {t("valider")}

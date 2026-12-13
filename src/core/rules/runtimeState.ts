@@ -36,6 +36,8 @@ export interface RuntimeStatePatch {
   choices_to_refresh?: string[];
   /** V4-111 — l'heure jusqu'où les aubes sont comptées ; remplacée entière. */
   dawn_checked_at?: RuntimeState["dawn_checked_at"];
+  /** V4-183 — l'ordre des effets simultanés posé d'avance ; remplacé entier. */
+  ordre_des_effets?: RuntimeState["ordre_des_effets"];
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -55,5 +57,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     concentration: patch.concentration !== undefined ? patch.concentration : current.concentration,
     choices_to_refresh: patch.choices_to_refresh ?? current.choices_to_refresh,
     ...(patch.dawn_checked_at !== undefined ? { dawn_checked_at: patch.dawn_checked_at } : current.dawn_checked_at !== undefined ? { dawn_checked_at: current.dawn_checked_at } : {}),
+    ...(patch.ordre_des_effets !== undefined ? { ordre_des_effets: patch.ordre_des_effets } : current.ordre_des_effets !== undefined ? { ordre_des_effets: current.ordre_des_effets } : {}),
   };
 }

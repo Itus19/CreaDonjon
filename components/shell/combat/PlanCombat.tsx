@@ -715,15 +715,19 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 <text textAnchor="middle" dominantBaseline="central" className={`${c.texte} pointer-events-none text-xs font-semibold`}>
                   {initiales(j.label)}
                 </text>
-                {/* V4-182 (esquisse A) : en l'air, sa hauteur en badge (« ↑6 »). */}
-                {j.hauteur != null && j.hauteur > 0 && (
-                  <g transform={`translate(${RAYON_JETON * 0.85} ${-RAYON_JETON * 0.85})`} className="pointer-events-none" data-testid="badge-hauteur">
-                    <rect x={-13} y={-9} width={26} height={18} rx={9} className="fill-panel stroke-accent" strokeWidth={1} />
-                    <text textAnchor="middle" dominantBaseline="central" className="fill-accent text-xs font-semibold">
-                      {t("badgeHauteur", { m: j.hauteur })}
-                    </text>
-                  </g>
-                )}
+                {/* V4-182 (esquisse A) : en l'air, sa hauteur en badge (« ↑6 », « ↑4,5 »). */}
+                {j.hauteur != null && j.hauteur > 0 && (() => {
+                  const texte = t("badgeHauteur", { m: String(j.hauteur).replace(".", ",") });
+                  const largeur = 10 + texte.length * 7;
+                  return (
+                    <g transform={`translate(${RAYON_JETON * 0.85} ${-RAYON_JETON * 0.85})`} className="pointer-events-none" data-testid="badge-hauteur">
+                      <rect x={-largeur / 2} y={-9} width={largeur} height={18} rx={9} className="fill-panel stroke-accent" strokeWidth={1} />
+                      <text textAnchor="middle" dominantBaseline="central" className="fill-accent text-xs font-semibold">
+                        {texte}
+                      </text>
+                    </g>
+                  );
+                })()}
                 {enGlisse && restant !== null && (
                   <text y={-RAYON_JETON - 10} textAnchor="middle" className={`pointer-events-none text-xs font-semibold ${restant < 0 ? "fill-danger" : "fill-ink"}`} data-testid="plan-restant">
                     {restant < 0 ? t("casesAuDela", { n: -restant }) : t("casesRestantes", { n: restant })}

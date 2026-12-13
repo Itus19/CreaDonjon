@@ -66,6 +66,8 @@ const zTurnUsageChange = z
             // V4-173 (Briseur de hordes, migration `20261213120000`) : l'attaque en plus est faite, et l'id de la dernière cible d'arme.
             hordeBreaker: z.boolean().optional(),
             derniereCible: z.string().max(100).optional(),
+            // V4-90 (migration `20261213170000`) : l'interaction gratuite du tour est prise.
+            interaction: z.boolean().optional(),
           })
           .strict()
           .optional(),

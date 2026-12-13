@@ -1,14 +1,20 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { peutSeCacherEnCombat, DD_SE_CACHER } from "@/src/core/rules/cache";
+import { conditionPourSeCacher, peutSeCacherEnCombat, DD_SE_CACHER, raisonSansAbri } from "@/src/core/rules/cache";
+import { coverBetween } from "@/src/core/rules/planCover";
+import type { Point } from "@/src/core/rules/geometry";
+import { vuesPourSeCacher } from "@/src/server/services/combatPerception";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import type { Locale } from "@/src/i18n/request";
 import { aLaCapacite, type WorldCapabilities } from "@/src/core/rules/capacitesDeMonde";
 import { TAILLES, tailleDe, type Taille } from "@/src/core/rules/tailles";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { estNeutralise } from "@/src/core/rules/roublard";
 import { perceptionConditions } from "@/src/core/rules/perception";
-import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 
@@ -69,4 +75,46 @@ export async function seCacherEnCombatSolo(
     return `${pj.label} se glisse derrière ${abri} (Discrétion naturelle) et se cache : les adversaires devront le chercher (attaquer le révélera).`;
   }
   return `${pj.label} est caché : les adversaires devront le chercher (attaquer le révélera).`;
+}
+
+/**
+ * V4-90 — avant le dé : sur le plan de la pièce, le personnage doit être
+ * derrière un abri important ou total, ou dans une visibilité nulle, face à
+ * chaque ennemi debout ; sinon, refusé, avec la raison en mots. Sans plan ou
+ * sans positions : `null`, le récit trouve l'abri (V4-125). Coût : la scène,
+ * le combat et ses lignes, le plan de la pièce ; les blocs de stats des
+ * ennemis seulement hors plein jour.
+ */
+export async function refusDeSeCacherSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; entityId: string; worldId: string; locale: Locale; fiche: CharacterActionContext },
+): Promise<string | null> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  const moi = lignes.find((l) => l.entity_id === p.entityId);
+  if (!combat || !moi || moi.pos_x === null || moi.pos_y === null) return null;
+  const lu = await planDeLaPiece(supabase, scene);
+  if (!lu) return null;
+  const posDe = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+  const vues = await vuesPourSeCacher(supabase, {
+    combat,
+    rows: lignes,
+    who: moi,
+    campaignId: p.campaignId,
+    worldId: p.worldId,
+    locale: p.locale,
+    pcEntityIds: new Set([p.entityId]),
+    callerIsGm: true,
+    fiche: p.fiche,
+    abri: (ennemi) => {
+      const de = posDe(ennemi);
+      const vers = posDe(moi);
+      if (!de || !vers) return "none";
+      const autres = lignes.filter((l) => l.id !== ennemi.id && l.id !== moi.id && (l.hp_current ?? 1) > 0).flatMap((l) => posDe(l) ?? []);
+      return coverBetween(lu.plan, de, vers, autres);
+    },
+  });
+  const condition = conditionPourSeCacher(vues);
+  return condition.ok ? null : raisonSansAbri(moi.label, condition.vuPar);
 }

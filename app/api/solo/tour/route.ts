@@ -389,7 +389,12 @@ export async function POST(request: NextRequest) {
     common.choice =
       outcome.kind === "auto_fail"
         ? { kind: "free", sansJet: { raison: "echec_automatique", what: outcome.what, pourquoi: outcome.pourquoi } }
-        : { kind: "free", sansJet: { raison: "automatique", what: outcome.what, dc: outcome.dc } };
+        : // V4-90 : aucun test n'est dû (Influence accordée ou refusée, se cacher à découvert) ; le fait du moteur le dit.
+          outcome.kind === "sans_test"
+          ? { kind: "free", sansJet: { raison: "sans_test", fait: outcome.fait } }
+          : outcome.kind === "refus"
+          ? { kind: "free", sansJet: { raison: "refus", fait: outcome.fait } }
+          : { kind: "free", sansJet: { raison: "automatique", what: outcome.what, dc: outcome.dc } };
   }
 
   // Hors campagne, il n'y a ni scene, ni etat de jeu, ni session ou

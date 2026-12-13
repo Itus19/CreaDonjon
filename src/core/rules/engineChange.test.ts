@@ -36,7 +36,7 @@ describe("le changement signé du moteur (V3.1-104, ADR 0041)", () => {
   it("V4-173 : le budget signé accepte toutes les clés du budget du tour, Briseur de hordes compris (la liste blanche SQL doit suivre)", () => {
     const budget: Required<TurnBudget> = {
       at: "2:1", action: 0, bonus: 1, attacks: 1, extraNotMagic: 0, moved: 6, extraMovement: 0, lightAttack: true,
-      gestures: 2, disengaged: false, hordeBreaker: true, derniereCible: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      gestures: 2, disengaged: false, hordeBreaker: true, derniereCible: "7c9e6679-7425-40de-944b-e07fc1f90ae7", interaction: true,
     };
     // Une clé ajoutée à `zTurnBudget` sans l'être ici fait rougir ce test : sinon chaque attaque d'une joueuse échoue (régression de V4-173).
     expect(Object.keys(budget).sort()).toEqual(Object.keys(zTurnBudget.shape).sort());

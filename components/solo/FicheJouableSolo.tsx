@@ -49,6 +49,8 @@ import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { MOTS_FAIM, MOTS_SOIF, type JaugeFaim, type JaugeSoif } from "@/src/core/rules/survival";
+import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
+import OrdreDesEffets from "@/components/shell/combat/OrdreDesEffets";
 
 /**
  * V3-D5 — La colonne droite de l'écran solo : la fiche jouable, au format
@@ -131,7 +133,7 @@ export interface ContexteEnTete {
   /** V4-182 : les vitesses d'escalade, de nage et de vol (en mètres du plan), absentes sans elles ; le saut de la fiche, en pieds. */
   vitesses: { climb?: number; swim?: number; fly?: number };
   saut: { long: number; high: number };
-  ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
+  ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions" | "effect-order", corps: Record<string, unknown>) => Promise<boolean>;
   /** V4-160 : relit l'état de jeu après une écriture faite hors de la fiche (correction à la main du MJ). */
   relire: () => Promise<void>;
   /** V4-166 : le sort tenu en concentration (état de jeu), et la rompre (route de la fiche). */
@@ -139,6 +141,8 @@ export interface ContexteEnTete {
   rompreConcentration: () => Promise<void>;
   /** V4-166 : à 0 PV, le bloc des jets contre la mort (dé lancé par le serveur) ; `null` sinon. */
   mourant: ReactNode;
+  /** V4-183 : l'ordre des effets simultanés posé d'avance (absent : soins d'abord). */
+  ordreDesEffets: PreferenceDOrdre | undefined;
 }
 
 const SANS_CLASSES: CharacterBlockData["classes"] = [];
@@ -613,6 +617,7 @@ export default function FicheJouableSolo({
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
           vitesses: Object.fromEntries((["climb", "swim", "fly"] as const).flatMap((k) => ((sheet.speeds[k]?.value ?? 0) > 0 ? [[k, feetToPlanMetres(sheet.speeds[k]!.value)]] : []))),
           saut: sheet.jump,
+          ordreDesEffets: runtimeState?.ordre_des_effets,
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
           relire: reloadRemote,
           concentration: runtimeState?.concentration?.label ?? null,
@@ -631,6 +636,10 @@ export default function FicheJouableSolo({
           proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
           inspiration={inspiration}
         />
+      )}
+      {/* V4-183 (esquisse A) : l'ordre des effets simultanés, posé d'avance ; en solo, sous l'en-tête. */}
+      {!enTete && (
+        <OrdreDesEffets valeur={runtimeState?.ordre_des_effets} occupe={busy} permis onChoisir={(preference) => void postAction("effect-order", { campaignId, preference })} />
       )}
 
       {survie && <JaugesSurvie faim={survie.faim} soif={survie.soif} />}
