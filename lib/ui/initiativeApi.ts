@@ -2,6 +2,7 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { ReponseJetCible } from "@/lib/ui/initiative";
+import type { Correction } from "@/src/core/rules/correctionsALaMain";
 
 /**
  * Appels de l'outil Initiative (V3.1-38), sortis des composants : ils partent
@@ -128,6 +129,18 @@ export function modifierParticipant(
     { method: "PATCH", headers: ENTETES_JSON, body: JSON.stringify({ ...correctif, note }) },
     parDefaut
   );
+}
+
+/** V4-160 : corriger un chiffre à la main (MJ). Valeur absolue ; aucune règle jouée ; le serveur écrit « À la main » au journal et rend la phrase. */
+export async function corrigerALaMain(
+  campaignId: string,
+  combatId: string,
+  participantId: string,
+  correction: Correction,
+  parDefaut: string
+): Promise<string> {
+  const r = await post<{ note: string }>(`${base(campaignId)}/${combatId}/participants/${participantId}/correction`, correction, parDefaut);
+  return r.note;
 }
 
 /** V3.1-129 : « Recharge d6 » d'une capacité dépensée ; le serveur lance le dé et rend le jet (vide si rien à lancer). */

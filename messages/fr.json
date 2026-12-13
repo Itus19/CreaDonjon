@@ -2777,7 +2777,7 @@
     "plus": "Augmenter : {jauge}",
     "moins": "Diminuer : {jauge}",
     "corrections": "Corrections rares",
-    "correctionsTitre": "Corrections rares (CA du combat, PV temporaires)",
+    "correctionsTitre": "Corrections rares (CA, PV temporaires, initiative, rendre une action)",
     "tourAria": "Ce qui reste du tour",
     "action": "Action",
     "bonus": "Bonus",
@@ -2802,6 +2802,14 @@
     "actionHorsBudget": "{nom} : jouée, mais l'action du tour était déjà prise.",
     "actionInterdite": "{nom} : impossible, {etat}.",
     "discretion": "Se cacher : test de Discrétion {total}.",
+    "correctionsSection": "Corrections rares · aucune règle ne se déclenche",
+    "correctionCa": "CA (correction du combat)",
+    "correctionPvTemp": "PV temporaires",
+    "correctionInitiative": "Rang d'initiative",
+    "correctionOk": "OK",
+    "rendre": {"action": "Rendre l'action", "bonus": "Rendre l'action bonus", "reaction": "Rendre la réaction", "movement": "Rendre le mouvement"},
+    "correctionsAide": "Les PV, l'épuisement et l'inspiration se corrigent par leurs flèches. Chaque correction s'écrit au journal, avec « à la main ».",
+    "erreurCorrection": "La correction n'a pas pu être enregistrée.",
     "noteVolet": "Volet de combat",
     "base": {
       "attack": {

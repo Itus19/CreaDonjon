@@ -120,6 +120,8 @@ export interface ContexteEnTete {
   /** Vitesse au sol de la fiche calculée, en mètres du plan (5 pieds = 1,5 m) ; pas de rechargement. */
   vitesseMetres: number;
   ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
+  /** V4-160 : relit l'état de jeu après une écriture faite hors de la fiche (correction à la main du MJ). */
+  relire: () => Promise<void>;
 }
 
 export default function FicheJouableSolo({
@@ -538,6 +540,7 @@ export default function FicheJouableSolo({
           busy,
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
+          relire: reloadRemote,
         })
       ) : (
         <FicheJouableEnTete

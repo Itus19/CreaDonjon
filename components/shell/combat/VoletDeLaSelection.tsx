@@ -76,6 +76,8 @@ export default function VoletDeLaSelection({
         vitesseMetres: vitesse,
         reactionDepensee: !reactionAvailable(usage, turnStamp(combat.round, combat.turn_index), rang - 1),
         ...(actif ? { onFinir } : {}),
+        initiative: p.initiative,
+        caDuCombat: p.ac,
       }
     : null;
 

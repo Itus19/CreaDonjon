@@ -2772,7 +2772,7 @@
     "plus": "Increase: {jauge}",
     "moins": "Decrease: {jauge}",
     "corrections": "Rare corrections",
-    "correctionsTitre": "Rare corrections (combat AC, temporary HP)",
+    "correctionsTitre": "Rare corrections (AC, temporary HP, initiative, give back an action)",
     "tourAria": "What is left of the turn",
     "action": "Action",
     "bonus": "Bonus",
@@ -2797,6 +2797,14 @@
     "actionHorsBudget": "{nom}: played, but the turn's action was already spent.",
     "actionInterdite": "{nom}: not possible, {etat}.",
     "discretion": "Hide: Stealth check {total}.",
+    "correctionsSection": "Rare corrections · no rule is triggered",
+    "correctionCa": "AC (combat correction)",
+    "correctionPvTemp": "Temporary HP",
+    "correctionInitiative": "Initiative rank",
+    "correctionOk": "OK",
+    "rendre": {"action": "Give back the action", "bonus": "Give back the bonus action", "reaction": "Give back the reaction", "movement": "Give back the movement"},
+    "correctionsAide": "HP, exhaustion and inspiration are corrected with their arrows. Each correction is written to the log, marked \"by hand\".",
+    "erreurCorrection": "The correction could not be saved.",
     "noteVolet": "Combat panel",
     "base": {
       "attack": {
