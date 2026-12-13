@@ -42,6 +42,8 @@ import {
   type ContourZone,
 } from "@/lib/ui/planCombat";
 import { abonnerAuPanVise, panVise, viserUnPan } from "@/lib/ui/panDeMurVise";
+import { apercuDeLaPoussee } from "@/src/core/rules/zones";
+import type { CorpsDeMur } from "@/lib/ui/planCombatApi";
 
 /**
  * V3.1-170 (ADR 0077) — le plan du combat : une surface sans grille où les
@@ -101,7 +103,9 @@ export interface PlanCombatProps {
    * V4-143 (esquisse A) : poser un mur par deux touches (ligne : début puis fin ; anneau : centre puis bord), ou
    * retourner son côté actif. Sans cette fonction, les murs se peignent sans boutons. Lève une erreur dont le message s'affiche.
    */
-  onMur?: (corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) => Promise<void>;
+  onMur?: (corps: CorpsDeMur) => Promise<void>;
+  /** V4-181 (esquisse A) : la personne qui mène ; elle seule fait s'effondrer les pans voisins d'un pan tombé. */
+  mj?: boolean;
   /** V4-179 (esquisse A) : le combat du plan ; avec lui, toucher un pan de mur ouvre sa carte (CA, PV) et « Attaquer ce pan ». */
   combatId?: string;
 }
@@ -125,7 +129,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, onMur, combatId }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, onMur, combatId, mj = false }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -145,8 +149,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [survol, setSurvol] = useState<string | null>(null);
   /** V4-143 : le mur en cours de pose (sa première touche, une fois posée). */
   const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point } | null>(null);
+  /** V4-181 (esquisse A) : le mur tracé mais pas encore validé, quand il repousse des créatures ; `retournes` : celles poussées de l'autre côté. */
+  const [poussee, setPoussee] = useState<{ zoneId: string; label: string; a: Point; b: Point; mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number }; retournes: string[] } | null>(null);
   /** Un outil de pose occupe le plan : les jetons ne se glissent pas. */
-  const outilActif = Boolean(zone) || murEnPose !== null;
+  const outilActif = Boolean(zone) || murEnPose !== null || poussee !== null;
   const [erreur, setErreur] = useState<string | null>(null);
   const [mouvement, setMouvement] = useState<{ id: string; nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
   const [selectionVue, setSelectionVue] = useState<string | null>(selectionId);
@@ -180,6 +186,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     return { ...j, pos: glisse?.id === j.id ? glisse.pos : base };
   });
   const { poses, reserve } = repartir(affiches);
+  // V4-181 : les créatures du plan (sans les jetons qui portent un mur ou une zone).
+  const creaturesDuPlan = affiches.filter((j) => !zonesDurables.some((z) => z.ancreId === j.id));
+  const prisDansLeMur = poussee ? apercuDeLaPoussee(poussee.mur, poussee.a, poussee.b, creaturesDuPlan, poussee.retournes) : [];
 
   // Le mouvement lu vaut pour le tour d'une créature : il s'efface quand la main passe à une autre.
   const actifId = affiches.find((j) => j.actif)?.id ?? null;
@@ -258,7 +267,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   // V4-143 : le mur posé ou retourné ; le plan relit ses zones (l'appelant) et le jeton suit au temps réel.
-  async function envoyer(corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) {
+  async function envoyer(corps: CorpsDeMur) {
     if (!onMur) return;
     setErreur(null);
     try {
@@ -275,6 +284,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   function toucherJeton(id: string) {
+    // V4-181 : pendant l'aperçu de la poussée, toucher une créature prise dans le mur retourne son côté.
+    if (poussee) {
+      if (prisDansLeMur.some((x) => x.id === id)) setPoussee({ ...poussee, retournes: poussee.retournes.includes(id) ? poussee.retournes.filter((r) => r !== id) : [...poussee.retournes, id] });
+      return;
+    }
     annoncer(id);
     if (choisi !== null && choisi !== id) {
       setCibleToucher(id);
@@ -293,9 +307,16 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       }
       const corps = { zoneId: murEnPose.id, a: murEnPose.a, b: point };
       setMurEnPose(null);
+      // V4-181 : un mur qui repousse qui est pris dedans attend que le lanceur choisisse le côté de chacun.
+      const mur = zonesDurables.find((z) => z.id === murEnPose.id)?.mur;
+      if (mur?.repousseALaPose && apercuDeLaPoussee(mur, corps.a, corps.b, creaturesDuPlan, []).length > 0) {
+        setPoussee({ zoneId: corps.zoneId, label: murEnPose.label, a: corps.a, b: corps.b, mur, retournes: [] });
+        return;
+      }
       void envoyer(corps);
       return;
     }
+    if (poussee) return;
     if (zone?.etape) {
       zone.onPoser(zone.etape, arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current)));
       return;
@@ -476,6 +497,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         )}
         {onMur &&
           !zone &&
+          !poussee &&
           (murEnPose ? (
             <button type="button" className={BOUTON_PETIT} onClick={() => setMurEnPose(null)}>
               {t("murAnnuler")}
@@ -565,6 +587,37 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             ) : null;
           })()}
           {murEnPose?.a && <circle cx={ecran(murEnPose.a).x} cy={ecran(murEnPose.a).y} r={5} className="fill-accent" data-testid="plan-mur-a" />}
+          {poussee && (() => {
+            // V4-181 (esquisse A) : le mur tracé, pas encore posé, et une flèche par créature prise dedans vers le côté où elle sera poussée.
+            const d = Math.hypot(poussee.b.x - poussee.a.x, poussee.b.y - poussee.a.y);
+            const l = Math.min(Math.max(d, 0.5), poussee.mur.tailleMax);
+            const fin = d === 0 ? poussee.a : { x: poussee.a.x + ((poussee.b.x - poussee.a.x) / d) * l, y: poussee.a.y + ((poussee.b.y - poussee.a.y) / d) * l };
+            const large = Math.max(3, poussee.mur.epaisseur * k);
+            return (
+              <g pointerEvents="none" data-testid="plan-poussee">
+                {poussee.mur.forme === "ligne" ? (
+                  <line x1={ecran(poussee.a).x} y1={ecran(poussee.a).y} x2={ecran(fin).x} y2={ecran(fin).y} className="stroke-ink-muted" strokeWidth={large} strokeOpacity={0.6} />
+                ) : (
+                  <circle cx={ecran(poussee.a).x} cy={ecran(poussee.a).y} r={l * k} className="fill-none stroke-ink-muted" strokeWidth={large} strokeOpacity={0.6} />
+                )}
+                {prisDansLeMur.map((x) => {
+                  const de = ecran(x.de);
+                  const vers = ecran(x.vers);
+                  const n = Math.hypot(vers.x - de.x, vers.y - de.y) || 1;
+                  const ux = (vers.x - de.x) / n;
+                  const uy = (vers.y - de.y) / n;
+                  const bout = { x: de.x + ux * (RAYON_JETON + 22), y: de.y + uy * (RAYON_JETON + 22) };
+                  const pointe = `${bout.x + ux * 8},${bout.y + uy * 8} ${bout.x - uy * 6},${bout.y + ux * 6} ${bout.x + uy * 6},${bout.y - ux * 6}`;
+                  return (
+                    <g key={x.id} data-fleche={x.id}>
+                      <line x1={de.x + ux * (RAYON_JETON + 2)} y1={de.y + uy * (RAYON_JETON + 2)} x2={bout.x} y2={bout.y} className="stroke-accent" strokeWidth={3} />
+                      <polygon points={pointe} className="fill-accent" />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })()}
           {zone?.point && <circle cx={ecran(zone.point).x} cy={ecran(zone.point).y} r={5} className="fill-accent" />}
           {zone?.aim && (
             <circle cx={ecran(zone.aim).x} cy={ecran(zone.aim).y} r={5} className="fill-none stroke-accent" strokeWidth={2} />
@@ -670,7 +723,30 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {mouvement.depasse && ` ${t("mouvementDepasse")}`}
           </p>
         )}
-        {panTouche && combatId && (
+        {panTouche?.tombe && combatId && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="plan-pan-tombe">
+            <span className="text-ink">{t("panTombeCarte", { nom: panTouche.label })}</span>
+            {mj && onMur && panTouche.tombe.voisins.length > 0 && (
+              <>
+                <span className="text-ink-soft">{t("panVoisinsQuestion")}</span>
+                {panTouche.tombe.voisins.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={BOUTON_PETIT}
+                    onClick={() => {
+                      setPanTouche(null);
+                      void envoyer({ objetId: panTouche.objetId, faireTomber: r });
+                    }}
+                  >
+                    {t("panFaireTomber", { n: r + 1 })}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        {panTouche && !panTouche.tombe && combatId && (
           <div className="flex flex-wrap items-center gap-2" data-testid="plan-pan">
             <span className="text-ink">
               {panTouche.ca === null ? t("panTombe", { nom: panTouche.label }) : t("panCarte", { nom: panTouche.label, ca: panTouche.ca, restants: panTouche.restants, pv: panTouche.pv })}
@@ -687,6 +763,25 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               {t("panOublier")}
             </button>
           </p>
+        )}
+        {poussee && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="plan-poussee-consigne">
+            <span className="text-ink-soft">{t("pousseeConsigne", { nom: poussee.label, n: prisDansLeMur.length })}</span>
+            <button
+              type="button"
+              className={`${BOUTON_PETIT} border-accent bg-accent text-accent-ink`}
+              onClick={() => {
+                const { zoneId, a, b, retournes } = poussee;
+                setPoussee(null);
+                void envoyer({ zoneId, a, b, ...(retournes.length > 0 ? { retournes } : {}) });
+              }}
+            >
+              {t("pousseeValider")}
+            </button>
+            <button type="button" className={BOUTON_PETIT} onClick={() => setPoussee(null)}>
+              {t("murAnnuler")}
+            </button>
+          </div>
         )}
         {murEnPose && (
           <p className="text-ink-soft" data-testid="plan-mur-consigne">

@@ -90,8 +90,14 @@ export async function seLiberer(campaignId: string, combatId: string, corps: { p
   return lu as { reussi: boolean | null; phrase: string; over: boolean };
 }
 
+/**
+ * Le geste de mur du plan : le poser par deux touches (V4-181 : `retournes`, les créatures prises dedans que le
+ * lanceur pousse de l'autre côté), retourner son côté actif, ou (le MJ) faire s'effondrer un pan.
+ */
+export type CorpsDeMur = { zoneId: string; a: Point; b: Point; retournes?: string[] } | { zoneId: string; retourner: true } | { objetId: string; faireTomber: number };
+
 /** V4-143 (esquisse A) — poser un mur par deux touches, ou retourner son côté actif. Lève une erreur dont le message s'affiche. */
-export async function envoyerMur(campaignId: string, combatId: string, corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }): Promise<void> {
+export async function envoyerMur(campaignId: string, combatId: string, corps: CorpsDeMur): Promise<void> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/wall`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
   if (!res.ok) {
     const lu: unknown = await res.json().catch(() => null);
@@ -102,7 +108,7 @@ export async function envoyerMur(campaignId: string, combatId: string, corps: { 
 
 /** V4-143 — le geste de mur du plan pour ce combat : envoie, puis fait relire les zones (une lecture, au geste). */
 export function gesteDeMur(campaignId: string, combatId: string) {
-  return async (corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) => {
+  return async (corps: CorpsDeMur) => {
     await envoyerMur(campaignId, combatId, corps);
     if (typeof window !== "undefined") window.dispatchEvent(new Event(EFFETS_POSES));
   };

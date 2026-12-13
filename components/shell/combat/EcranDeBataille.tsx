@@ -126,6 +126,7 @@ export default function EcranDeBataille({
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
               combatId={combat.id}
+              mj
               selectionId={selectionId}
               onSelection={onSelection}
             />

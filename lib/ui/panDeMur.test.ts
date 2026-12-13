@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { panDeMurSous, traitsDesPans, type ZoneDurable } from "@/lib/ui/planCombat";
+import { panDeMurSous, traitsDesPans, voisinsDebout, type ZoneDurable } from "@/lib/ui/planCombat";
+import { apercuDeLaPoussee } from "@/src/core/rules/zones";
 import { cibleEtPan, corpsJetCible, idDuPan } from "@/lib/ui/initiative";
 import { cibleDuPanVise, viserUnPan } from "@/lib/ui/panDeMurVise";
 
@@ -21,7 +22,7 @@ const jetons = [{ id: "objet", pos: { x: 15, y: 10 } }];
 describe("V4-179 — un pan de mur sur le plan", () => {
   it("le doigt sur le tracé touche le pan le plus proche ; une brèche ou le vide, rien", () => {
     expect(panDeMurSous([glace], jetons, { x: 7.5, y: 10.3 })).toMatchObject({ objetId: "objet", rang: 2, label: "Mur de glace, pan 3", ca: 12, restants: 6, pv: 30 });
-    expect(panDeMurSous([glace], jetons, { x: 13, y: 10 })).toBeNull();
+    expect(panDeMurSous([glace], jetons, { x: 13, y: 10 })).toMatchObject({ rang: 4, tombe: { voisins: [3, 5] } });
     expect(panDeMurSous([glace], jetons, { x: 7.5, y: 12 })).toBeNull();
   });
 
@@ -48,5 +49,24 @@ describe("V4-179 — un pan de mur sur le plan", () => {
     const corps = corpsJetCible({ kind: "attack", acteur: { kind: "character", entityId: "e" }, action: { kind: "weapon", itemId: "w" }, cibleId: cible!.id });
     expect(corps).toMatchObject({ targetId: "objet", pan: 2 });
     viserUnPan(null);
+  });
+});
+
+describe("V4-181 (esquisses A et A) — la poussée choisie, l'effondrement proposé", () => {
+  it("un pan tombé propose ses voisins debout ; un anneau se referme", () => {
+    expect(voisinsDebout({ nombre: 10, breches: [4, 5] }, 4, false)).toEqual([3]);
+    expect(voisinsDebout({ nombre: 10, breches: [0] }, 0, false)).toEqual([1]);
+    expect(voisinsDebout({ nombre: 10, breches: [0] }, 0, true)).toEqual([9, 1]);
+  });
+
+  it("l'aperçu montre qui est pris dans le mur tracé et où il sera poussé ; retourné, de l'autre côté", () => {
+    const mur = { forme: "ligne" as const, tailleMax: 30, epaisseur: 0.3 };
+    const creatures = [{ id: "gob", pos: { x: 5, y: 10.1 } }, { id: "loin", pos: { x: 5, y: 14 } }, { id: "rien", pos: null }];
+    const [gob] = apercuDeLaPoussee(mur, { x: 0, y: 10 }, { x: 20, y: 10 }, creatures, []);
+    expect(apercuDeLaPoussee(mur, { x: 0, y: 10 }, { x: 20, y: 10 }, creatures, [])).toHaveLength(1);
+    expect(gob).toMatchObject({ id: "gob", de: { x: 5, y: 10.1 } });
+    expect(gob!.vers.y).toBeGreaterThan(10.1);
+    const [retourne] = apercuDeLaPoussee(mur, { x: 0, y: 10 }, { x: 20, y: 10 }, creatures, ["gob"]);
+    expect(retourne!.vers.y).toBeLessThan(10);
   });
 });

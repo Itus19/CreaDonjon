@@ -167,6 +167,8 @@ export interface MurDuPlan {
   pans?: PansDuPlan;
   /** V4-179 : un sort le fait tomber d'un coup (Désintégration contre un Mur de force) : son jeton se vise, rang 0. */
   tombeSous?: string[];
+  /** V4-181 : sa première pose repousse qui est pris dedans, du côté que le lanceur choisit (Mur de pierre, de glace, de force). */
+  repousseALaPose?: boolean;
 }
 
 export interface PansDuPlan {
@@ -253,6 +255,7 @@ export function zonesDuPlan(
                     ? { pans: { nombre: nombreDePans({ zone: e.zone }), longueur: pans.length, ca: pans.ac, pv: pans.hp, degats: [...degatsDesPans(etats)], breches: brechesDuMur(e.zone, etats) } }
                     : {}),
                   ...(e.zone.wall.destroyed_by ? { tombeSous: [...e.zone.wall.destroyed_by] } : {}),
+                  ...(e.zone.wall.pushes_out && e.zone.wall.size === undefined ? { repousseALaPose: true } : {}),
                 };
               })(),
             },

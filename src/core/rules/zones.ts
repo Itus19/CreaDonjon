@@ -984,6 +984,26 @@ export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (Cre
 }
 
 /**
+ * V4-181 (esquisse A de l'auteur) — l'aperçu de la poussée avant de valider
+ * un mur posé par deux touches : qui est pris dedans, d'où il part et où il
+ * sera poussé (son côté, ou l'autre s'il est dans `retournes`). Le plan de
+ * l'écran n'a que la forme du mur (pas sa zone figée) : on en refait une.
+ */
+export function apercuDeLaPoussee(
+  mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number },
+  a: Point,
+  b: Point,
+  creatures: readonly { id: string; pos: Point | null }[],
+  retournes: readonly string[],
+): { id: string; de: Point; vers: Point }[] {
+  const area: ZoneFigee["area"] = { shape: mur.forme === "ligne" ? "line" : "sphere", size: mur.tailleMax, width: mur.epaisseur, origin: "point" };
+  const pose = murPoseParDeuxPoints({ angle: 0, pushes_out: true }, area, a, b);
+  const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
+  const depart = new Map(creatures.map((c) => [c.id, c.pos]));
+  return poussesHorsDuMur(z, creatures.map((c) => ({ ...c, retourne: retournes.includes(c.id) }))).map((x) => ({ id: x.id, de: depart.get(x.id)!, vers: x.point }));
+}
+
+/**
  * V4-181 — le côté que choisit un lanceur sans geste (le solo) : ses adversaires
  * pris dans le mur sont poussés du côté opposé au sien, ses alliés de son côté.
  * Rend les créatures à retourner (celles qui se tiennent du mauvais côté).

@@ -414,6 +414,8 @@ export interface MurDurable {
   pans?: { nombre: number; longueur: number; ca: number; pv: number; degats: [number, number][]; breches: number[] };
   /** V4-179 : les sorts qui le font tomber d'un coup. */
   tombeSous?: string[];
+  /** V4-181 : sa première pose repousse qui est pris dedans ; le lanceur choisit le côté de chacun. */
+  repousseALaPose?: boolean;
 }
 
 /** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
@@ -523,6 +525,8 @@ export interface PanDeMurTouche {
   pv: number;
   restants: number;
   tombeSous?: string[];
+  /** V4-181 (esquisse A) : un pan tombé (une brèche) et ses voisins encore debout, que le MJ peut faire s'effondrer. */
+  tombe?: { voisins: number[] };
 }
 
 /** La place d'un point le long du tracé d'un mur : sa distance au tracé et son abscisse (mètres, depuis le premier bout ; l'angle × rayon pour un anneau). */
@@ -566,7 +570,9 @@ export function panDeMurSous(zones: readonly ZoneDurable[], jetons: readonly Pic
     if (trace.distance > Math.max(mur.epaisseur / 2, 0.75)) continue;
     if (!mur.pans) return { zoneId: z.id, objetId: z.ancreId, rang: 0, label: z.label, ca: null, pv: 0, restants: 0, tombeSous: mur.tombeSous ?? [] };
     const rang = Math.min(mur.pans.nombre - 1, Math.max(0, Math.floor(trace.abscisse / mur.pans.longueur)));
-    if (mur.pans.breches.includes(rang)) continue;
+    if (mur.pans.breches.includes(rang)) {
+      return { zoneId: z.id, objetId: z.ancreId, rang, label: `${z.label}, pan ${rang + 1}`, ca: mur.pans.ca, pv: mur.pans.pv, restants: 0, tombe: { voisins: voisinsDebout(mur.pans, rang, mur.forme === "anneau") } };
+    }
     const subis = mur.pans.degats.find(([r]) => r === rang)?.[1] ?? 0;
     return {
       zoneId: z.id,
@@ -580,6 +586,13 @@ export function panDeMurSous(zones: readonly ZoneDurable[], jetons: readonly Pic
     };
   }
   return null;
+}
+
+/** V4-181 — les pans contigus d'un pan, encore debout (un anneau se referme : le dernier touche le premier). */
+export function voisinsDebout(pans: { nombre: number; breches: number[] }, rang: number, anneau: boolean): number[] {
+  const n = pans.nombre;
+  const autour = [rang - 1, rang + 1].map((r) => (anneau ? (r + n) % n : r)).filter((r) => r >= 0 && r < n && r !== rang);
+  return [...new Set(autour)].filter((r) => !pans.breches.includes(r));
 }
 
 /** Le dessin des pans : un trait à chaque jointure, et le tracé de chaque brèche (des points le long du tracé, pour un anneau). */
