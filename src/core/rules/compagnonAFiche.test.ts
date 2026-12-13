@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveDeclaredModifiers, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { attaqueDeLArme, EMPLACEMENTS_DU_COMPAGNON, profilDuCompagnon } from "./compagnonAFiche";
+import { activationsDeSoin, attaqueDeLArme, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
 import type { WeaponData } from "./srdMapping";
 
 /** V4-177 — un compagnon bâti comme un personnage, traduit pour le tour des PNJ du solo. */
@@ -20,6 +20,14 @@ const build = (classe: "fighter" | "cleric", level: number, featureKeys: string[
 });
 const epee: WeaponData = { damageDice: "1d8", damageType: "slashing", versatileDamageDice: "1d10", properties: ["versatile"], isRanged: false, masteryKey: "sap", category: "martial" };
 const masse: WeaponData = { damageDice: "1d6", damageType: "bludgeoning", versatileDamageDice: null, properties: [], isRanged: false, masteryKey: "sap", category: "simple" };
+
+describe("emplacementsDuPassage (V4-177)", () => {
+  it("le maximum moins ce que la fiche a dépensé hors de ce combat (la ligne recopie les siennes sur la fiche)", () => {
+    const r = emplacementsDuPassage({ slots: { 1: 4, 2: 2 }, pacte: null, usesFiche: { 1: 3, 2: 1 }, pacteFiche: 0, usesLigne: { [cleDEmplacement(1)]: 2 } });
+    expect(r).toEqual({ slots: { 1: 3, 2: 1 }, pacte: 0 });
+    expect(emplacementsDuPassage({ slots: {}, pacte: { count: 2, slotLevel: 3 }, usesFiche: {}, pacteFiche: 2, usesLigne: {} }).pacte).toBe(0);
+  });
+});
 
 describe("profilDuCompagnon (V4-177)", () => {
   it("un guerrier : son épée avec Force et maîtrise, deux attaques avec Attaque supplémentaire", () => {
@@ -49,15 +57,40 @@ describe("profilDuCompagnon (V4-177)", () => {
         { key: "find-traps", label: "Détection des pièges", level: 2, cost: "other" },
       ],
     });
-    const total = Object.values(sheet.spellcasting!.slots).reduce((n, x) => n + x, 0);
-    expect(p.incantation).toMatchObject({ caracteristique: "wis", dd: sheet.spellcasting!.saveDc, bonusAttaque: sheet.spellcasting!.attackBonus, sansMateriel: true });
+    expect(sheet.spellcasting!.slots).toEqual({ 1: 4, 2: 2 });
+    expect(p.incantation).toMatchObject({ caracteristique: "wis", dd: sheet.spellcasting!.saveDc, bonusAttaque: sheet.spellcasting!.attackBonus });
+    expect(p.incantation!.sansMateriel).toBeUndefined();
     expect(p.incantation!.sorts).toEqual([
       { key: "sacred-flame", nom: "Flamme sacrée", usages: null, niveauLance: null },
-      { key: "cure-wounds", nom: "Soins", usages: total, niveauLance: 1, cleUsage: EMPLACEMENTS_DU_COMPAGNON },
-      { key: "healing-word", nom: "Mot de guérison", usages: total, niveauLance: 1, cleUsage: EMPLACEMENTS_DU_COMPAGNON, cout: "bonus" },
+      { key: "cure-wounds", nom: "Soins", usages: 4, niveauLance: 1, cleUsage: "emplacement:1" },
+      { key: "healing-word", nom: "Mot de guérison", usages: 4, niveauLance: 1, cleUsage: "emplacement:1", cout: "bonus" },
     ]);
     expect(p.multiattaque).toBeNull();
     expect(p.medecine).toBe(sheet.skills.medicine.mod);
+  });
+
+  it("les emplacements du niveau du sort épuisés, il le lance plus haut ; plus rien, il ne le propose plus", () => {
+    const sheet = characterSheet(build("cleric", 3), ruleset({}, "cleric"), [], []);
+    const soins = [{ key: "cure-wounds", label: "Soins", level: 1, cost: "action" as const }];
+    const haut = profilDuCompagnon({ sheet, niveau: 3, armes: [], sorts: soins, capacite: { slots: { 1: 0, 2: 1 }, pacte: 0 } });
+    expect(haut.incantation!.sorts).toEqual([{ key: "cure-wounds", nom: "Soins", usages: 1, niveauLance: 2, cleUsage: "emplacement:2" }]);
+    expect(profilDuCompagnon({ sheet, niveau: 3, armes: [], sorts: soins, capacite: { slots: { 1: 0, 2: 0 }, pacte: 0 } }).incantation).toBeNull();
+  });
+
+  it("ses activations de soin : Second souffle sur soi en action Bonus, Survivance sur des alliés en action Magie ; pas une réaction", () => {
+    const heal = { action: "heal" as const, who: "self", amount: { op: "num" as const, value: 5 } };
+    const act = (id: string, action: "bonus" | "magic" | "reaction", kind: "self" | "creature") => ({
+      id, label: { fr: id }, cost: { action, resources: [] }, targets: { kind }, effects: [heal], variants: null,
+    });
+    const features = [
+      { key: "fighter-second-wind", activation: { activations: [act("second-wind", "bonus", "self")], durable_effects: [] } },
+      { key: "life-preserve-life", activation: { activations: [act("preserve-life", "magic", "creature")], durable_effects: [] } },
+      { key: "x", activation: { activations: [act("riposte", "reaction", "self")], durable_effects: [] } },
+    ] as unknown as Parameters<typeof activationsDeSoin>[0];
+    expect(activationsDeSoin(features)).toEqual([
+      { ruleKey: "fighter-second-wind", activationId: "second-wind", label: "second-wind", cout: "bonus", surSoi: true },
+      { ruleKey: "life-preserve-life", activationId: "preserve-life", label: "preserve-life", cout: "action", surSoi: false },
+    ]);
   });
 
   it("une arme sans dé (frappe à mains nues) inflige au moins 1", () => {

@@ -91,6 +91,8 @@ import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
+import { cleDEmplacement, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
+import { activateFeature } from "@/src/server/services/featureActivation";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
@@ -312,7 +314,9 @@ export async function jouerTourDesPnj(
 
   // V4-177 : un compagnon bâti comme un personnage (fiche de classe, sans fiche allégée) joue avec le profil tiré de sa fiche.
   const sansFiche = entites.filter((id) => !statblocks.has(id) && id !== params.pcEntityId);
-  for (const [id, profil] of await profilsDesCompagnonsAFiche(supabase, { entityIds: sansFiche, campaignId: params.campaignId, locale: params.locale ?? "fr" })) {
+  const usagesDesLignes = new Map(lignes.flatMap((l) => (l.entity_id && sansFiche.includes(l.entity_id) ? [[l.entity_id, (l.resources_used ?? {}) as Record<string, number>] as const] : [])));
+  const compagnons = await profilsDesCompagnonsAFiche(supabase, { entityIds: sansFiche, campaignId: params.campaignId, locale: params.locale ?? "fr", usagesDesLignes });
+  for (const [id, { profil }] of compagnons) {
     statblocks.set(id, profil.statblock);
     fiches.set(id, profil.attaques);
     actionsDesFiches.set(id, []);
@@ -506,6 +510,43 @@ export async function jouerTourDesPnj(
     const m = mecaniques.get(sort.key)!;
     const montant = cible ? lancerUnSoin(m, sort.niveauLance ?? m.niveau, abilityModifier(fiche.abilities[incantation.caracteristique])) : null;
     return cible && montant !== null && montant > 0 ? { sort, cible, montant, nom: m.nom } : null;
+  };
+  /**
+   * V4-177 — une activation de soin de la fiche d'un compagnon (Second souffle, Survivance), jouée par
+   * `activateFeature` comme le personnage la jouerait : usages dépensés sur sa fiche, sans budget du tour
+   * (le passage des PNJ tient le sien). Sur soi s'il est en péril, sinon sur les alliés en péril. Rend
+   * `true` si elle a été jouée. Coût : l'activation, puis une lecture des lignes pour les PV rendus.
+   */
+  const soinParAptitude = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[], cout: ActivationDeSoin["cout"]): Promise<boolean> => {
+    const lu = pnj.entity_id ? compagnons.get(pnj.entity_id) : undefined;
+    if (!lu || !pnj.entity_id || (cout === "bonus" && bonusJoues.has(pnj.id))) return false;
+    const enPeril = (l: CombatParticipantRow) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max;
+    for (const a of lu.profil.soins.filter((x) => x.cout === cout)) {
+      const cibles = a.surSoi ? (enPeril(pnj) ? [pnj] : []) : [pnj, ...allies].filter(enPeril);
+      if (cibles.length === 0) continue;
+      const r = await activateFeature(supabase, {
+        entityId: pnj.entity_id,
+        campaignId: params.campaignId,
+        ruleKey: a.ruleKey,
+        activationId: a.activationId,
+        variantId: null,
+        targetParticipantIds: a.surSoi ? [] : cibles.map((c) => c.id),
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale ?? "fr",
+        skipBudget: true,
+      });
+      if (!r.ok) continue;
+      if (cout === "bonus") depenserActionBonus(pnj, null);
+      const relues = await listCombatParticipants(supabase, combat.id);
+      for (const c of cibles) {
+        const x = relues.find((l) => l.id === c.id);
+        if (x?.hp_current !== undefined && x.hp_current !== null) pv.set(c.id, x.hp_current);
+      }
+      faits.push(`${pnj.label} : ${a.label}${cout === "bonus" ? " (action bonus)" : ""}.${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`);
+      return true;
+    }
+    return false;
   };
   if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
@@ -1994,7 +2035,7 @@ export async function jouerTourDesPnj(
       effets.push({ action: "heal", who: `participant:${soin.cible.id}`, amount: soin.montant });
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
-    }
+    } else await soinParAptitude(pnj, allies, "bonus");
 
     // Le test de moral, au début de son tour (ADR 0122, point 3).
     const esprit = esprits.get(pnj.entity_id);
@@ -2234,6 +2275,8 @@ export async function jouerTourDesPnj(
     }
 
     // V4-177 : un sort de soin en action (Soins) sur l'allié le plus mal en point, lui compris, tombé à 0 PV compris.
+    // V4-177 : d'abord une aptitude de soin de sa fiche (Survivance), qui ne coûte pas d'emplacement.
+    if (esprit?.but !== "survivre" && (await soinParAptitude(pnj, allies, "action"))) continue;
     const soinEnAction = esprit?.but !== "survivre" ? soinBonus(pnj, allies, "action") : null;
     if (soinEnAction) {
       const utilisesSoin = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -2929,6 +2972,30 @@ export async function jouerTourDesPnj(
     if (!ventre.entity_id || !engloutissements.has(ventre.entity_id) || (pv.get(ventre.id) ?? 0) <= 0) continue;
     if (!engloutiesPar(ventre).some((l) => l.id === pj.id)) continue;
     usagesApres.set(ventre.id, { ...(usagesApres.get(ventre.id) ?? ((ventre.resources_used ?? {}) as Record<string, number>)), [MARQUE_PV_ENGLOUTISSEMENT]: pv.get(ventre.id) ?? 0 });
+  }
+  // V4-177 : les emplacements qu'un compagnon à fiche a dépensés dans ce passage, recopiés dans l'état de jeu de sa fiche.
+  for (const l of lignes) {
+    const lu = l.entity_id ? compagnons.get(l.entity_id) : undefined;
+    const apres = usagesApres.get(l.id);
+    if (!lu || !apres || !l.entity_id) continue;
+    const avant = (l.resources_used ?? {}) as Record<string, number>;
+    const delta = (cle: string) => Math.max(0, (apres[cle] ?? 0) - (avant[cle] ?? 0));
+    const slots = Object.fromEntries(
+      Object.keys(apres)
+        .flatMap((k) => (/^emplacement:\d+$/.test(k) ? [k.slice("emplacement:".length)] : []))
+        .map((n) => [n, (lu.usesFiche[n] ?? 0) + delta(cleDEmplacement(Number(n)))] as const)
+        .filter(([n, v]) => v !== (lu.usesFiche[n] ?? 0)),
+    );
+    const pacte = delta(cleDEmplacement("pacte"));
+    if (Object.keys(slots).length === 0 && pacte === 0) continue;
+    await applyRuntimeStateChange(supabase, {
+      entityId: l.entity_id,
+      campaignId: params.campaignId,
+      patch: { ...(Object.keys(slots).length > 0 ? { spell_slots_used: slots } : {}), ...(pacte > 0 ? { pact_slots_used: lu.pacteFiche + pacte } : {}) },
+      note: `Emplacements de sorts dépensés en combat par ${l.label}`,
+      actor: "system",
+      actorUserId: null,
+    });
   }
   for (const participantId of new Set([...usagesApres.keys(), ...concentrationsApres.keys()])) {
     const resourcesUsed = usagesApres.get(participantId);

@@ -95,7 +95,22 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
     effetsRetires.push(id);
   },
 }));
-vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
+const etatsEcrits: { entityId: string; patch: unknown }[] = [];
+vi.mock("@/src/server/services/runtimeState", () => ({
+  getEntityRuntimeState: async () => ({ concentration: null }),
+  applyRuntimeStateChange: async (_s: unknown, p: { entityId: string; patch: unknown }) => {
+    etatsEcrits.push({ entityId: p.entityId, patch: p.patch });
+  },
+}));
+const activations: { ruleKey: string; targetParticipantIds: readonly string[] }[] = [];
+vi.mock("@/src/server/services/featureActivation", () => ({
+  activateFeature: async (_s: unknown, p: { ruleKey: string; targetParticipantIds: readonly string[] }) => {
+    activations.push(p);
+    // Le Second souffle rend 9 PV au compagnon : l'état de jeu recopie ses PV sur sa ligne.
+    lignes = lignes.map((l) => (l.entity_id === "compagnon" ? { ...l, hp_current: l.hp_current + 9 } : l));
+    return { ok: true, changes: ["Frère Aldric récupère 9 PV."], applied: [], used: {}, overBudget: false, targets: [] };
+  },
+}));
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
@@ -131,7 +146,7 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
 /** Le profil du compagnon : ce que `profilDuCompagnon` tire d'une fiche de clerc ou de guerrier. */
 let profil: ProfilDeCompagnon | null = null;
 vi.mock("@/src/server/services/compagnonsAFiche", () => ({
-  profilsDesCompagnonsAFiche: async (_s: unknown, p: { entityIds: string[] }) => new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", profil]] : []),
+  profilsDesCompagnonsAFiche: async (_s: unknown, p: { entityIds: string[] }) => new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", { profil, usesFiche: {}, pacteFiche: 0 }]] : []),
 }));
 
 import type { ProfilDeCompagnon } from "@/src/core/rules/compagnonAFiche";
@@ -154,9 +169,10 @@ const clerc = (): ProfilDeCompagnon => ({
   statblock: fiche({ str: 14, dex: 10, con: 14, int: 10, wis: 16, cha: 10 }),
   attaques: [masse],
   multiattaque: null,
-  incantation: { caracteristique: "wis", dd: 13, bonusAttaque: 5, sansMateriel: true, sorts: [{ key: "cure-wounds", nom: "Soins", usages: 2, niveauLance: 1, cleUsage: "compagnon:emplacements" }] },
+  incantation: { caracteristique: "wis", dd: 13, bonusAttaque: 5, sansMateriel: true, sorts: [{ key: "cure-wounds", nom: "Soins", usages: 2, niveauLance: 1, cleUsage: "emplacement:1" }] },
   vitesse: 9,
   medecine: 3,
+  soins: [],
 });
 const epee = { name: "Épée longue", melee: true, ranged: false, attackBonus: 6, damage: [{ count: 1, faces: 8, bonus: 3, type: "slashing" }] };
 const guerrier = (): ProfilDeCompagnon => ({
@@ -166,6 +182,7 @@ const guerrier = (): ProfilDeCompagnon => ({
   incantation: null,
   vitesse: 9,
   medecine: 0,
+  soins: [{ ruleKey: "fighter-second-wind", activationId: "second-wind", label: "Second souffle", cout: "bonus", surSoi: true }],
 });
 
 beforeEach(() => {
@@ -177,6 +194,8 @@ beforeEach(() => {
   effetsEnBase = [];
   effetsAppliques = [];
   profil = null;
+  etatsEcrits.length = 0;
+  activations.length = 0;
 });
 
 describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo", () => {
@@ -202,6 +221,29 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
     lignes = [pj(20), compagnon(), gobelin()];
     const faits = (await jouer()).join(" ");
     expect(faits.match(/Épée longue/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it("l'emplacement dépensé est recopié dans l'état de jeu de sa fiche", async () => {
+    profil = clerc();
+    lignes = [pj(6), compagnon(), gobelin()];
+    await jouer();
+    expect(etatsEcrits).toContainEqual({ entityId: "compagnon", patch: { spell_slots_used: { "1": 1 } } });
+  });
+
+  it("un guerrier en péril prend son Second souffle en action bonus, puis frappe", async () => {
+    profil = guerrier();
+    lignes = [pj(20), { ...compagnon(), hp_current: 6 }, gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([expect.objectContaining({ ruleKey: "fighter-second-wind", targetParticipantIds: [] })]);
+    expect(faits).toContain("Frère Aldric : Second souffle (action bonus). Frère Aldric récupère 9 PV.");
+    expect(faits).toContain("Épée longue");
+  });
+
+  it("sans péril, pas de Second souffle", async () => {
+    profil = guerrier();
+    lignes = [pj(20), compagnon(), gobelin()];
+    await jouer();
+    expect(activations).toEqual([]);
   });
 
   it("sans profil lisible, il ne fait rien", async () => {

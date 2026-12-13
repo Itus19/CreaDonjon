@@ -20,11 +20,23 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Dépend de.** V4-171.
 
 **Ce qui a été fait** (13 décembre 2026, sans migration)
-- `src/core/rules/compagnonAFiche.ts` : `profilDuCompagnon` traduit la fiche dérivée dans la forme du tour des PNJ. Fiche allégée (caractéristiques, sauvegardes, Médecine, CA, PV, vitesse, taille, niveau porté comme FP pour que la maîtrise soit la sienne), une attaque par arme équipée (caractéristique, maîtrise, bonus des règles du personnage ; sinon la frappe à mains nues), une multiattaque d'après Attaque supplémentaire, une incantation (DD et bonus de la fiche, sorts mineurs à volonté, sorts de niveau sur une réserve commune d'emplacements `compagnon:emplacements`, coût bonus ou réaction gardé). Tests : `compagnonAFiche.test.ts`.
-- `src/server/services/compagnonsAFiche.ts` : les entités du passage sans fiche allégée mais avec un bloc `character` ; leur contexte de fiche et leur grimoire (`loadSpellBook`). Coût : une lecture des blocs `character`, puis, par compagnon, le contexte de sa fiche et deux lectures du grimoire s'il lance des sorts.
-- `soloNpcTurns.ts` : le profil remplit les mêmes tables que la fiche allégée ; un sort de soin en action (Soins) se lance sur l'allié le plus mal en point, tombé à 0 PV compris (aussi pour les PNJ à bloc de stats). Tests : `soloNpcTurnsCompagnon.test.ts`.
+- `src/core/rules/compagnonAFiche.ts` : `profilDuCompagnon` traduit la fiche dérivée dans la forme du tour des PNJ. Ce qu'il en tire :
+  - une fiche allégée : caractéristiques, sauvegardes, Médecine, CA, PV, vitesse et taille. Le niveau est porté comme FP, pour que la maîtrise soit la sienne ;
+  - une attaque par arme équipée, avec la caractéristique, la maîtrise et les bonus des règles du personnage ; sans arme, la frappe à mains nues ;
+  - une multiattaque, d'après Attaque supplémentaire ;
+  - une incantation : DD et bonus de la fiche, sorts mineurs à volonté. Les emplacements se comptent par niveau (`emplacement:<n>`, `emplacement:pacte`), et chaque sort de niveau prend le plus petit emplacement qui reste, donc un niveau au-dessus quand les petits sont épuisés ;
+  - ses activations de soin (`activationsDeSoin` : Second souffle, Survivance).
+
+  `emplacementsDuPassage` calcule ce qui reste à partir de l'état de jeu de la fiche et de la ligne. Tests : `compagnonAFiche.test.ts`.
+- `src/server/services/compagnonsAFiche.ts` : il trouve les entités du passage qui n'ont pas de fiche allégée mais ont un bloc `character`, puis lit le contexte de leur fiche, leur grimoire et leur état de jeu.
+- `soloNpcTurns.ts` :
+  - le profil remplit les mêmes tables que la fiche allégée ;
+  - les composantes sont vérifiées comme pour un PNJ (une focalisation tenue en main, le sac) ;
+  - un sort de soin en action (Soins) va à l'allié le plus mal en point, même tombé à 0 PV, et cela vaut aussi pour les PNJ à bloc de stats ;
+  - les activations de soin de la fiche se jouent par `activateFeature`, sur soi en péril ou sur les alliés en péril : les usages se dépensent sur la fiche, sans budget du tour ;
+  - à la fin du passage, les emplacements dépensés sont recopiés dans l'état de jeu de la fiche.
+
+  Tests : `soloNpcTurnsCompagnon.test.ts`.
 
 **Limites**
-- Les emplacements dépensés se comptent sur la ligne de combat du compagnon, pas dans l'état de jeu de sa fiche : un combat suivant les retrouve pleins.
-- Un sort se lance à son niveau de base ; les dés de bonus de la fiche (Marque du chasseur, Bénédiction) et les aptitudes à activer (Second souffle, Conduit divin) ne sont pas joués.
-- Les composantes ne sont pas vérifiées (une focalisation est supposée).
+- Seules les activations de soin sont jouées. Les aptitudes offensives à activer (Renvoi des morts-vivants, Étincelle divine, Fougue) et les dés de bonus de la fiche (Marque du chasseur, Bénédiction) ne le sont pas.

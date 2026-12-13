@@ -2,7 +2,7 @@ import type { Ability } from "@/src/core/rules/abilities";
 import { weaponAttackAbility } from "@/src/core/rules/action";
 import type { IncantationPnj, SortDePnj } from "@/src/core/rules/npcSpells";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
-import { rollBonus, type DerivedSheet } from "@/src/core/rules/sheet";
+import { rollBonus, type DerivedSheet, type ResolvedFeature } from "@/src/core/rules/sheet";
 import { weaponRollProperties, type WeaponData } from "@/src/core/rules/srdMapping";
 import type { Multiattack } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -15,12 +15,39 @@ import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
  * vitesse), ses attaques d'arme, sa multiattaque (Attaque supplémentaire) et
  * son incantation. Rien n'est stocké (règle 16) : la vue se refait au tour.
  *
- * Les emplacements de sorts deviennent une réserve commune (`cleUsage`
- * `EMPLACEMENTS_DU_COMPAGNON`), comptée sur sa ligne de combat comme les
- * usages d'un PNJ ; un sort se lance à son niveau de base.
+ * Ses emplacements se comptent par niveau (`cleUsage` `emplacement:<n>`, ou
+ * `emplacement:pacte`) sur sa ligne de combat, comme les usages d'un PNJ ;
+ * le service les recopie dans l'état de jeu de sa fiche. Un sort de niveau
+ * se lance avec le plus petit emplacement qui reste : au-dessus de son
+ * niveau quand les petits sont épuisés.
  */
 
-export const EMPLACEMENTS_DU_COMPAGNON = "compagnon:emplacements";
+/** La clé où se comptent, sur la ligne de combat, les emplacements d'un niveau (ou de pacte). */
+export function cleDEmplacement(niveau: number | "pacte"): string {
+  return `emplacement:${niveau}`;
+}
+
+/**
+ * Ce qui reste de chaque emplacement pour ce passage, ce que la ligne a déjà
+ * dépensé dans ce combat compris : `max − (dépensés sur la fiche − dépensés
+ * sur la ligne)`, puisque la ligne recopie ses dépenses sur la fiche.
+ */
+export function emplacementsDuPassage(p: {
+  slots: Readonly<Record<number, number>>;
+  pacte: { count: number; slotLevel: number } | null;
+  usesFiche: Readonly<Record<string, number>>;
+  pacteFiche: number;
+  usesLigne: Readonly<Record<string, number>>;
+}): { slots: Record<number, number>; pacte: number } {
+  const slots: Record<number, number> = {};
+  for (const [n, max] of Object.entries(p.slots)) {
+    const surLaFiche = p.usesFiche[n] ?? 0;
+    const surLaLigne = p.usesLigne[cleDEmplacement(Number(n))] ?? 0;
+    slots[Number(n)] = Math.max(0, max - Math.max(0, surLaFiche - surLaLigne));
+  }
+  const pacte = p.pacte ? Math.max(0, p.pacte.count - Math.max(0, p.pacteFiche - (p.usesLigne[cleDEmplacement("pacte")] ?? 0))) : 0;
+  return { slots, pacte };
+}
 
 export interface ArmeTenue {
   id: string;
@@ -43,9 +70,11 @@ export interface ProfilDeCompagnon {
   incantation: IncantationPnj | null;
   vitesse: number;
   medecine: number;
+  /** Ses activations de soin (Second souffle, Survivance), jouées par le tour des PNJ. */
+  soins: ActivationDeSoin[];
 }
 
-type FicheLue = Pick<DerivedSheet, "abilities" | "ac" | "hitPoints" | "speed" | "savingThrows" | "skills" | "proficiencyBonus" | "attacksPerAction" | "spellcasting" | "rollModifiers" | "size"> &
+type FicheLue = Pick<DerivedSheet, "abilities" | "ac" | "hitPoints" | "speed" | "savingThrows" | "skills" | "proficiencyBonus" | "attacksPerAction" | "spellcasting" | "rollModifiers" | "size" | "features"> &
   Partial<Pick<DerivedSheet, "situationalModifiers">>;
 
 /** « 1d8 » → { count: 1, faces: 8 } ; une arme sans dé (frappe sans Arts martiaux) : aucun dé. */
@@ -78,7 +107,14 @@ export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue): NpcAttack {
  * comme indice de dangerosité pour que la maîtrise lue par le tour des PNJ
  * (`maitriseDuFp`) soit la sienne.
  */
-export function profilDuCompagnon(p: { sheet: FicheLue; niveau: number; armes: readonly ArmeTenue[]; sorts: readonly SortPrepare[] }): ProfilDeCompagnon {
+export function profilDuCompagnon(p: {
+  sheet: FicheLue;
+  niveau: number;
+  armes: readonly ArmeTenue[];
+  sorts: readonly SortPrepare[];
+  /** La capacité de chaque emplacement pour ce passage (`emplacementsDuPassage`) ; absente : la fiche pleine. */
+  capacite?: { slots: Readonly<Record<number, number>>; pacte: number };
+}): ProfilDeCompagnon {
   const { sheet } = p;
   const attaques = p.armes.map((a) => attaqueDeLArme(sheet, a));
   // Attaque supplémentaire : la meilleure arme, autant de fois que l'action Attaque le permet.
@@ -87,20 +123,25 @@ export function profilDuCompagnon(p: { sheet: FicheLue; niveau: number; armes: r
     meilleure && sheet.attacksPerAction > 1 ? { options: [{ steps: [{ attacks: [meilleure.name], count: sheet.attacksPerAction }] }] } : null;
 
   const sc = sheet.spellcasting;
-  const emplacements = sc ? Object.values(sc.slots).reduce((n, x) => n + x, 0) + (sc.pactSlots?.count ?? 0) : 0;
+  const capacite = p.capacite ?? { slots: sc?.slots ?? {}, pacte: sc?.pactSlots?.count ?? 0 };
+  /** Le plus petit emplacement qui reste pour un sort de ce niveau, ordinaire ou de pacte. */
+  const emplacementPour = (niveau: number): { niveau: number; cle: string; reste: number } | null => {
+    const ordinaires = Object.entries(capacite.slots)
+      .map(([n, reste]) => ({ niveau: Number(n), cle: cleDEmplacement(Number(n)), reste }))
+      .filter((x) => x.niveau >= niveau && x.reste > 0);
+    const pacte = sc?.pactSlots && sc.pactSlots.slotLevel >= niveau && capacite.pacte > 0 ? [{ niveau: sc.pactSlots.slotLevel, cle: cleDEmplacement("pacte"), reste: capacite.pacte }] : [];
+    return [...ordinaires, ...pacte].sort((a, b) => a.niveau - b.niveau)[0] ?? null;
+  };
   const sorts: SortDePnj[] = sc
-    ? p.sorts
-        .filter((s) => s.cost !== "other" && (s.level === 0 || emplacements > 0))
-        .map((s) => ({
-          key: s.key,
-          nom: s.label,
-          usages: s.level === 0 ? null : emplacements,
-          niveauLance: s.level === 0 ? null : s.level,
-          ...(s.level === 0 ? {} : { cleUsage: EMPLACEMENTS_DU_COMPAGNON }),
-          ...(s.cost === "bonus" || s.cost === "reaction" ? { cout: s.cost } : {}),
-        }))
+    ? p.sorts.flatMap((s): SortDePnj[] => {
+        if (s.cost === "other") return [];
+        const cout = s.cost === "bonus" || s.cost === "reaction" ? { cout: s.cost } : {};
+        if (s.level === 0) return [{ key: s.key, nom: s.label, usages: null, niveauLance: null, ...cout }];
+        const e = emplacementPour(s.level);
+        return e ? [{ key: s.key, nom: s.label, usages: e.reste, niveauLance: e.niveau, cleUsage: e.cle, ...cout }] : [];
+      })
     : [];
-  const incantation: IncantationPnj | null = sc && sorts.length > 0 ? { caracteristique: sc.ability, dd: sc.saveDc, bonusAttaque: sc.attackBonus, sorts, sansMateriel: true } : null;
+  const incantation: IncantationPnj | null = sc && sorts.length > 0 ? { caracteristique: sc.ability, dd: sc.saveDc, bonusAttaque: sc.attackBonus, sorts } : null;
 
   const abilities = Object.fromEntries((Object.keys(sheet.abilities) as Ability[]).map((a) => [a, sheet.abilities[a].score])) as StatblockBlockData["abilities"];
   const saving_throws = Object.fromEntries((Object.keys(sheet.savingThrows) as Ability[]).map((a) => [a, sheet.savingThrows[a].mod]));
@@ -121,9 +162,35 @@ export function profilDuCompagnon(p: { sheet: FicheLue; niveau: number; armes: r
     reactions: [],
     legendary_actions: [],
   };
-  return { statblock, attaques, multiattaque, incantation, vitesse: sheet.speed.value, medecine };
+  return { statblock, attaques, multiattaque, incantation, vitesse: sheet.speed.value, medecine, soins: activationsDeSoin(sheet.features) };
 }
 
 function moyenne(a: NpcAttack): number {
   return a.damage.reduce((s, d) => s + (d.count * (d.faces + 1)) / 2 + d.bonus, 0);
+}
+
+/** V4-177 — une activation de la fiche qui soigne : sur soi (Second souffle) ou sur des alliés (Survivance). */
+export interface ActivationDeSoin {
+  ruleKey: string;
+  activationId: string;
+  label: string;
+  cout: "bonus" | "action";
+  surSoi: boolean;
+}
+
+/**
+ * Les activations de soin que le compagnon peut jouer à son tour : sans
+ * déclencheur, en action Bonus ou en action (Magie comprise), dont un effet
+ * `heal` est à leur premier niveau. Les ressources se vérifient au jeu
+ * (`activateFeature` refuse sans usage).
+ */
+export function activationsDeSoin(features: readonly Pick<ResolvedFeature, "key" | "activation">[]): ActivationDeSoin[] {
+  return features.flatMap((f) =>
+    (f.activation?.activations ?? []).flatMap((a): ActivationDeSoin[] => {
+      if (a.trigger || !a.effects.some((e) => e.action === "heal")) return [];
+      const cout = a.cost.action === "bonus" ? "bonus" : a.cost.action === "action" || a.cost.action === "magic" ? "action" : null;
+      if (!cout) return [];
+      return [{ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, cout, surSoi: a.targets.kind === "self" }];
+    }),
+  );
 }
