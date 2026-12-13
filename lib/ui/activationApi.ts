@@ -1,4 +1,5 @@
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
+import type { EtatPageDesNoms, LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { CibleResultat } from "@/lib/ui/activationFiche";
 
@@ -64,4 +65,19 @@ export type DemandeArmeDePacte =
 
 export async function armeDePacte(entityId: string, corps: DemandeArmeDePacte, parDefaut: string): Promise<{ ok: true; itemId: string | null; changes: string[] }> {
   return posterActionFiche(entityId, "pact-weapon", corps, parDefaut);
+}
+
+/** V4-138 : la page des noms du Présent des sauveurs. Lire rend l'état complet ; inscrire et effacer rendent les noms, puis la carte relit. Un refus lève une `ErreurLancer`. */
+export async function lirePageDesNoms(entityId: string, campaignId: string, parDefaut: string): Promise<EtatPageDesNoms> {
+  return posterActionFiche(entityId, "names-page", { geste: "lire", campaignId }, parDefaut);
+}
+
+export async function gestePageDesNoms(entityId: string, corps: { geste: "inscrire" | "effacer"; campaignId: string; nameEntityId: string }, parDefaut: string): Promise<{ ok: boolean; noms: { id: string; name: string }[] }> {
+  return posterActionFiche(entityId, "names-page", corps, parDefaut);
+}
+
+/** V4-138 : le lien de la Perception transférée de ce personnage (`null` : aucun), lu à la demande. */
+export async function lienDePerception(entityId: string, campaignId: string, parDefaut: string): Promise<LienDePerception | null> {
+  const r = await posterActionFiche<{ lie: LienDePerception | null }>(entityId, "gaze-link", { campaignId }, parDefaut);
+  return r.lie;
 }

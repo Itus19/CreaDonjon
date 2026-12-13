@@ -151,7 +151,7 @@ export function statBlockV1ToV2(data: unknown): unknown {
 /** « 9 m, vol 18 m (stationnaire), nage 6 m » ou « 30 ft., fly 60 ft. » : une phrase de vitesses, mode par mode (le premier sans mot : la marche). */
 export function vitessesDeLaPhrase(phrase: string): CreatureSpeeds {
   const parMode: Record<string, string> = {};
-  for (const morceau of phrase.split(/[;,]/).map((x) => x.trim()).filter(Boolean)) {
+  for (const morceau of phrase.split(/;|,(?!\d)/).map((x) => x.trim()).filter(Boolean)) {
     const m = /^(\p{L}+)\s+(.+)$/u.exec(morceau);
     const mot = m && MODE_DU_MOT[m[1]!.toLowerCase()] ? m[1]!.toLowerCase() : "walk";
     parMode[mot] = m && MODE_DU_MOT[m[1]!.toLowerCase()] ? m[2]! : morceau;

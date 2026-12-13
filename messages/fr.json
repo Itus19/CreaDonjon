@@ -204,7 +204,8 @@
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
-    "ouvertureImpossible": "L'outil de dés n'a pas pu s'ouvrir."
+    "ouvertureImpossible": "L'outil de dés n'a pas pu s'ouvrir.",
+    "depuis": "Depuis :"
   },
   "monde": {
     "nouvellesAventures": "Nouvelles aventures",
@@ -3012,6 +3013,15 @@
     "faireAgir": "Faire agir {nom}",
     "creatureSansAttaque": "Cette créature n'a pas d'attaque à lancer ; le MJ joue ses autres actions.",
     "erreurCreature": "Impossible de lire cette créature.",
+    "familierSansPacte": "Un familier n'attaque pas (seul le Pacte de la chaîne de {maitre} le permet).",
+    "familierPaiement": "Comment payer l'attaque",
+    "familierCederAttaque": "Céder une attaque de {maitre}",
+    "familierActionBonus": "Action Bonus de {maitre}",
+    "familierTypeDegats": "Type de dégâts",
+    "familierDegatsOrigine": "Dégâts d'origine",
+    "familierRadiants": "radiants",
+    "familierNecrotiques": "nécrotiques",
+    "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
     "seCacher": "Se cacher",
     "discretionCache": "Discrétion {total} : caché",
@@ -3251,6 +3261,7 @@
     },
     "activation": {
       "pacte": {"titre": "Arme de pacte", "action": "Action Bonus", "invoquer": "Invoquer", "lier": "Lier une arme du sac", "choisirArme": "Choisir une arme", "choisirArmeSac": "Choisir une arme du sac", "aucuneArme": "Aucune arme de corps à corps en main.", "typeDegats": "Type de dégâts", "typeArme": "Type de l'arme", "necrotic": "Nécrotique", "psychic": "Psychique", "radiant": "Radiant", "liee": "Liée : {arme}", "rompre": "Rompre", "note": "Le lien se rompt seul : une autre arme de pacte, l'arme quitte la main, ou Rompre.", "etiquette": "Pacte", "mode": "Façon de prendre l'arme", "armeLiee": "une arme", "armes": {"battleaxe": "Hache d'armes", "club": "Gourdin", "dagger": "Dague", "flail": "Fléau d'armes", "glaive": "Coutille", "greataxe": "Grande hache", "greatclub": "Massue", "greatsword": "Épée à deux mains", "halberd": "Hallebarde", "handaxe": "Hachette", "javelin": "Javeline", "lance": "Lance d'arçon", "light-hammer": "Marteau léger", "longsword": "Épée longue", "mace": "Masse d'armes", "maul": "Maillet d'armes", "morningstar": "Morgenstern", "pike": "Pique", "quarterstaff": "Bâton", "rapier": "Rapière", "scimitar": "Cimeterre", "shortsword": "Épée courte", "sickle": "Faucille", "spear": "Lance", "trident": "Trident", "war-pick": "Pic de guerre", "warhammer": "Marteau de guerre", "whip": "Fouet"}},
+      "pageDesNoms": {"titre": "Page des noms · {n} sur {places}", "titreSimple": "Page des noms", "lecture": "Lecture de la page…", "vide": "Aucun nom inscrit.", "effacer": "Effacer", "choisir": "Choisir un nom à inscrire", "inscrire": "Inscrire", "disponible": "Disponible · une fois par repos long", "utilise": "Utilisé jusqu'au repos long", "erreur": "La page des noms n'a pas pu être lue ou changée."},
       "quantite": "Quantité",
       "retraits": "Retirer aussi",
       "coutDuGeste": "{montants} au total",
