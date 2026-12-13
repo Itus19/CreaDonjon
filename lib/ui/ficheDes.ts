@@ -38,10 +38,12 @@ export function armeFiche(params: {
   weapon: WeaponData;
   strMod: number;
   dexMod: number;
+  /** V4-137 : l'arme de pacte (propriété `pact`) frappe au Charisme s'il est meilleur. */
+  chaMod?: number;
   proficiencyBonus: number;
 }): ArmeFiche {
   const { weapon } = params;
-  const mod = weaponAttackAbilityMod(weapon.properties, weapon.isRanged, params.strMod, params.dexMod);
+  const mod = weaponAttackAbilityMod(weapon.properties, weapon.isRanged, params.strMod, params.dexMod, params.chaMod);
   return {
     itemId: params.itemId,
     nom: params.nom,

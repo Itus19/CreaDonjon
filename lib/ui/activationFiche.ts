@@ -2,6 +2,7 @@ import { evaluate } from "@/src/core/formula/evaluate";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { activationUnlocked, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { SheetResource } from "@/src/core/rules/sheet";
+import { ACTIVATION_ARME_DE_PACTE, PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
 import { ARME_SACREE, ARME_SACREE_ACTIVATION } from "@/src/core/rules/armeSacree";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { Activation, ActivationBlockData, DurableEffectDuration } from "@/src/core/schemas/rule-blocks/playable";
@@ -132,9 +133,10 @@ export function resumeActivation(
 export function activationsVisibles(bloc: ActivationBlockData, effets: readonly ActiveDurableEffect[], ruleKey: string): Activation[] {
   // V3.1-197 : la règle est celle du noyau, partagée avec le serveur ; le jeton doit venir de la même règle.
   // V4-146 (esquisse A) : l'Arme sacrée se prend dans l'outil d'attaque, plus par une carte à part.
+  // V4-137 : l'arme de pacte a sa carte (`CarteArmeDePacte`), plus la carte générique.
   // V4-137 : une activation enchaînée par une autre (`follow_up`) n'a pas de carte : elle suit la réaction.
   return bloc.activations.filter(
-    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !bloc.activations.some((b) => b.follow_up === a.id),
+    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !(ruleKey === PACTE_DE_LA_LAME && a.id === ACTIVATION_ARME_DE_PACTE) && !bloc.activations.some((b) => b.follow_up === a.id),
   );
 }
 

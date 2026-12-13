@@ -27,6 +27,7 @@ import ActivationsPanel, { type ActivationsPanelProps } from "./ActivationsPanel
 import { rollBonus, type Modifier } from "@/src/core/rules/sheet";
 import { complementDes, plageCritique, sourcesDesTexte } from "@/lib/ui/valeursCalculees";
 import { useTranslations } from "next-intl";
+import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 
 function findBlock<T>(blocks: RuleEntryBlockData[] | undefined, blockType: string): T | null {
   const found = blocks?.find((b) => b.blockType === blockType);
@@ -245,6 +246,7 @@ export default function ActionsTab({
   weaponByKey,
   masteredWeaponKeys,
   strMod,
+  chaMod,
   dexMod,
   proficiencyBonus,
   rollModifiers = [],
@@ -282,6 +284,8 @@ export default function ActionsTab({
   masteredWeaponKeys: Set<string>;
   strMod: number;
   dexMod: number;
+  /** V4-137 : le Charisme, pour l'arme de pacte (au Charisme s'il est meilleur). Absent : 0, jamais choisi. */
+  chaMod?: number;
   proficiencyBonus: number;
   /** V3.1-157 : `sheet.rollModifiers`, pour montrer bonus, dés de bonus et plage de critique sur les attaques. Absent : rien de plus qu'avant. */
   rollModifiers?: readonly Modifier[];
@@ -315,6 +319,7 @@ export default function ActionsTab({
   /** V3.1-131 : ressources calculées, capacités jouables et effets du personnage. `null` tant que la fiche calculée n'est pas arrivée. */
   activations?: ActivationsPanelProps | null;
 }) {
+  const tPacte = useTranslations("fiche.activation.pacte");
   const cantripSpells = preparedSpells.filter((s) => s.level === 0);
   const leveledSpells = preparedSpells.filter((s) => s.level > 0);
   const preparedSpellKeys = preparedSpells.map((s) => (s.ref.kind === "rule" ? s.ref.key : null)).filter((k): k is string => k !== null);
@@ -361,7 +366,17 @@ export default function ActionsTab({
         ))}
       </div>
 
-      {activations && <ActivationsPanel {...activations} />}
+      {activations && (
+        <ActivationsPanel
+          {...activations}
+          armesTenues={equippedWeapons.map((item) => {
+            const ref = itemRef(item);
+            const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
+            const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+            return { id: item.id, nom: chip?.found ? chip.name : itemLabel(item), distance: weapon?.isRanged ?? true };
+          })}
+        />
+      )}
 
       <Egaliseur groupes={groupes} onGeste={geste} desactive={busy} emplacementsDesactives={emplacementsDesactives} />
 
@@ -381,23 +396,28 @@ export default function ActionsTab({
           ref?.kind === "rule" && weapon?.masteryKey && masteredWeaponKeys.has(ref.key) ? weapon.masteryKey : null;
         // V3.1-106 : l'outil de dés s'ouvre pré-rempli avec cette arme (nom, touche, formule de dégâts).
         const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
-        const arme = weapon ? armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon, strMod, dexMod, proficiencyBonus }) : null;
+        // V4-137 : l'arme liée par le pacte porte la propriété `pact` et son type, comme le serveur la lit (même fonction).
+        const lienDePacte = activations ? armeDePacteLiee(activations.effets, item.id) : null;
+        const armeTenue = weapon ? avecLePacte(weapon, lienDePacte) : null;
+        const arme = armeTenue ? armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }) : null;
         return (
           <div key={item.id} className="flex flex-col gap-1">
             <ItemCard
               worldSlug={worldSlug}
               item={item}
               chip={chip}
-              weapon={weapon}
+              weapon={armeTenue}
               armor={null}
               weightLb={null}
               cost={null}
               strMod={strMod}
               dexMod={dexMod}
+              chaMod={chaMod ?? 0}
               proficiencyBonus={proficiencyBonus}
               isMonk={isMonk}
               rollModifiers={rollModifiers}
               masteryKey={masteryKey}
+              etiquette={lienDePacte ? tPacte("etiquette") : undefined}
               showAttackInfo={true}
               collapsible={false}
               busy={busy}

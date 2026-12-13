@@ -3092,6 +3092,7 @@
       "inconnue": "Pièce inconnue de ce monde : comptée à 0, jamais dépensée."
     },
     "activation": {
+      "pacte": {"titre": "Arme de pacte", "action": "Action Bonus", "invoquer": "Invoquer", "lier": "Lier une arme du sac", "choisirArme": "Choisir une arme", "choisirArmeSac": "Choisir une arme du sac", "aucuneArme": "Aucune arme de corps à corps en main.", "typeDegats": "Type de dégâts", "typeArme": "Type de l'arme", "necrotic": "Nécrotique", "psychic": "Psychique", "radiant": "Radiant", "liee": "Liée : {arme}", "rompre": "Rompre", "note": "Le lien se rompt seul : une autre arme de pacte, l'arme quitte la main, ou Rompre.", "etiquette": "Pacte", "mode": "Façon de prendre l'arme", "armeLiee": "une arme", "armes": {"battleaxe": "Hache d'armes", "club": "Gourdin", "dagger": "Dague", "flail": "Fléau d'armes", "glaive": "Coutille", "greataxe": "Grande hache", "greatclub": "Massue", "greatsword": "Épée à deux mains", "halberd": "Hallebarde", "handaxe": "Hachette", "javelin": "Javeline", "lance": "Lance d'arçon", "light-hammer": "Marteau léger", "longsword": "Épée longue", "mace": "Masse d'armes", "maul": "Maillet d'armes", "morningstar": "Morgenstern", "pike": "Pique", "quarterstaff": "Bâton", "rapier": "Rapière", "scimitar": "Cimeterre", "shortsword": "Épée courte", "sickle": "Faucille", "spear": "Lance", "trident": "Trident", "war-pick": "Pic de guerre", "warhammer": "Marteau de guerre", "whip": "Fouet"}},
       "quantite": "Quantité",
       "retraits": "Retirer aussi",
       "coutDuGeste": "{montants} au total",

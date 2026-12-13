@@ -850,6 +850,7 @@ export default function PlayableCharacterSheet({
                 weaponByKey={weaponByKey}
                 masteredWeaponKeys={masteredWeaponKeys}
                 strMod={sheet.abilities.str.mod}
+                chaMod={sheet.abilities.cha.mod}
                 dexMod={sheet.abilities.dex.mod}
                 proficiencyBonus={sheet.proficiencyBonus}
                 rollModifiers={sheet.rollModifiers}
