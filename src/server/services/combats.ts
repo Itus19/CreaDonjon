@@ -47,7 +47,7 @@ import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rule
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
-import { ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { CLE_DECALAGE_SECOND_TOUR, ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { noterLesSecondsTours, secondsToursDuRound } from "@/src/server/services/reflexesDeVoleur";
@@ -329,7 +329,7 @@ export async function addEntityParticipant(
     });
   }
 
-  return insertCombatParticipant(supabase, {
+  const ligne = await insertCombatParticipant(supabase, {
     combatId: params.combatId,
     sourceKind: "entity",
     entityId: params.entityId,
@@ -343,6 +343,15 @@ export async function addEntityParticipant(
     isAlly: params.isAlly,
     displayOrder: await nextDisplayOrder(supabase, params.combatId),
   });
+  // V4-126 : un Voleur ajouté en cours de combat a sa seconde ligne du round 1 aussitôt : son décalage se note
+  // avec la fiche déjà lue (une écriture, seulement s'il a la règle). Sans elle, rien : le « Tour suivant » note 0.
+  if (ctx.sheet.secondTurnOffset > 0) {
+    const usage = turnUsageOf(ligne.turn_usage);
+    const turnUsage = { ...usage, once: { ...usage.once, [CLE_DECALAGE_SECOND_TOUR]: String(ctx.sheet.secondTurnOffset) } };
+    await updateCombatParticipant(supabase, ligne.id, { turnUsage: turnUsage as unknown as Json });
+    return { ...ligne, turn_usage: turnUsage as unknown as Json };
+  }
+  return ligne;
 }
 
 /** Ajoute un monstre du ruleset (hors composition initiale — un renfort en cours de combat). */
@@ -747,7 +756,8 @@ async function moveTurn(
     const events = [
       ...(sortant ? [{ kind: "turn_end" as const, actor: `participant:${sortant.id}` }] : []),
       ...(next.round !== combat.round ? [{ kind: "round_end" as const }] : []),
-      ...(entrant ? [{ kind: "turn_start" as const, actor: `participant:${entrant.id}` }] : []),
+      // V4-126 : le second tour du Voleur ne décompte pas une seconde fois ses durées : un round, un décompte.
+      ...(entrant && !(avecReflexes && avecReflexes.ouvrir !== null) ? [{ kind: "turn_start" as const, actor: `participant:${entrant.id}` }] : []),
     ];
     try {
       await expireFeatureEffects(supabase, { campaignId: combat.campaign_id, events, callerId: params.actorUserId, callerIsGm: true, combatId: combat.id, participants: participantsApresJets });

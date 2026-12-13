@@ -17,7 +17,7 @@ type TypedClient = SupabaseClient<Database>;
  * round 1 se lit sur les comptes, sans fiche (`secondsToursDuRound`).
  *
  * Coût (docs/QUOTAS.md) : au début du combat (et à un « Tour suivant » du
- * round 1 pour un personnage ajouté après), une fiche et une écriture par
+ * round 1 pour un personnage ajouté après sans la règle ; avec, l'ajout la note), une fiche et une écriture par
  * personnage ; rien d'autre, et rien à partir du round 2. Rend les lignes à jour.
  */
 export async function noterLesSecondsTours(
