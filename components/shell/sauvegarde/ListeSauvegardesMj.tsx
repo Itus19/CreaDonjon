@@ -6,6 +6,7 @@ import { attenteDeReponse, issueDepuisReponse, type DemandeSauvegarde, type Issu
 import { repondreSauvegarde } from "@/lib/ui/sauvegardesApi";
 import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import SaisieVraiDe from "./SaisieVraiDe";
 
 const BTN = "rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
@@ -23,6 +24,8 @@ export default function ListeSauvegardesMj({
   demandes,
   nomDeLaCible,
   onRepondue,
+  onDejaRepondue,
+  deDeLaTable = false,
 }: {
   campaignId: string;
   demandes: DemandeSauvegarde[];
@@ -30,6 +33,10 @@ export default function ListeSauvegardesMj({
   nomDeLaCible: (demande: DemandeSauvegarde) => string | null;
   /** La réponse est enregistrée : l'écran relit ce qu'elle a changé (PV, états de la cible). */
   onRepondue?: (demande: DemandeSauvegarde) => void;
+  /** V4-162 : l'autre côté a répondu le premier (409) ; la fenêtre qui porte la ligne affiche le refus et se ferme. */
+  onDejaRepondue?: (demande: DemandeSauvegarde) => void;
+  /** V4-162 : ajoute « Dé de la table » (le d20 saisi seul, sans modificateur ; le serveur ajoute le reste). */
+  deDeLaTable?: boolean;
 }) {
   const t = useTranslations("sauvegardes");
   const [occupee, setOccupee] = useState<string | null>(null);
@@ -53,6 +60,10 @@ export default function ListeSauvegardesMj({
     const res = await repondreSauvegarde(campaignId, demande.id, corps, t("erreurEnvoi"));
     setOccupee(null);
     if (!res.ok) {
+      if (res.dejaRepondu && onDejaRepondue) {
+        onDejaRepondue(demande);
+        return;
+      }
       setErreur(res.erreur);
       return;
     }
@@ -91,6 +102,14 @@ export default function ListeSauvegardesMj({
                     {t("saisir")}
                   </button>
                 </div>
+                {deDeLaTable && (
+                  <SaisieDeLaTable
+                    saisie={{ faces: 20, nombre: 1, d20: true }}
+                    avantage="normal"
+                    desactive={occupee !== null}
+                    onValider={(des) => void repondre(d, { mode: "die", natural: des[0]?.value ?? 0, modifierIncluded: false })}
+                  />
+                )}
                 {saisie === d.id && (
                   <SaisieVraiDe
                     desactive={occupee !== null}

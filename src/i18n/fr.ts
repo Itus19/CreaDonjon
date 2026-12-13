@@ -231,6 +231,35 @@ export const APPROACH_VERBS_FR: string[] = [
 ];
 
 /**
+ * V4-91 — les allures que la phrase dit en combat (« je grimpe vers la
+ * galerie », « je saute par-dessus la table ») : lexique fermé, lu sans modèle
+ * (`allureDuTexte`). Elles déplacent comme « je m'approche », à leur coût.
+ */
+export const MOVEMENT_MODE_VERBS_FR: Readonly<Record<"escalade" | "nage" | "vol" | "saut", readonly string[]>> = {
+  escalade: ["je grimpe", "j'escalade", "j escalade", "je me hisse", "je monte sur", "je grimpe sur"],
+  nage: ["je nage", "je plonge et nage", "je traverse a la nage"],
+  vol: ["je vole", "je m'envole", "je m envole", "je survole"],
+  saut: ["je saute", "je bondis", "je m'elance", "je m elance", "je prends mon elan"],
+};
+
+/** V4-91 — « par-dessus la table » : le saut franchit le meuble nommé au lieu de le contourner. */
+export const JUMP_OVER_WORDS_FR: readonly string[] = ["par-dessus", "par dessus", "au-dessus", "au dessus"];
+
+/** V4-91 — « je prends mon élan » : le saut se fait avec élan (3 m courus d'abord). */
+export const RUN_UP_WORDS_FR: readonly string[] = ["elan", "course d'elan"];
+
+/**
+ * V4-91 — les mots d'un lieu (son nom, celui de la pièce) dont le sol est un
+ * terrain difficile (SRD : « gravats, taillis, escaliers raides, neige, boue »).
+ */
+export const DIFFICULT_GROUND_WORDS_FR: readonly string[] = [
+  "marais", "marecage", "marecages", "tourbiere", "fondriere", "bourbier", "boue", "vase",
+  "eboulis", "gravats", "ruines", "decombres", "caillasse", "pierrier",
+  "broussailles", "taillis", "fourre", "fourres", "ronces", "roncier", "hallier", "maquis",
+  "neige", "congeres", "glacier", "dunes", "sables mouvants", "escalier raide",
+];
+
+/**
  * V4-65 — les mots du recul en combat (`estRetraite`) : le personnage quitte le
  * contact. Sans plan, les présents au contact passent à « proche » ; ceux dont
  * il quitte l'allonge sans s'être désengagé lui portent une attaque d'opportunité.

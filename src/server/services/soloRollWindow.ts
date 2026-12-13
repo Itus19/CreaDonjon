@@ -340,6 +340,8 @@ export async function fenetreSurDegatsDePnj(
     horsAttaque?: boolean;
     /** V4-172 (Déviation des attaques) : le type des dégâts du coup, pour les réactions filtrées par type ; absent : non filtré. */
     typeDeDegats?: string | null;
+    /** V4-138 : les dégâts frappent le familier du personnage (son entité) : seules les réactions sur son familier s'offrent (Engagement du maître des chaînes). */
+    familier?: string;
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
   const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
@@ -353,7 +355,7 @@ export async function fenetreSurDegatsDePnj(
   const roll: PendingRoll = {
     kind: "damage",
     roller: `participant:${params.pnjParticipantId}`,
-    target: params.pc.entityId,
+    target: params.familier ?? params.pc.entityId,
     natural: null,
     total: params.degats,
     critRange: 20,
@@ -361,6 +363,7 @@ export async function fenetreSurDegatsDePnj(
     dc: null,
     acBonus: 0,
     damage: { base: params.degats, multiplier: 1 },
+    ...(params.familier ? { targetFamiliarOf: params.pc.entityId } : {}),
     ...(params.type ?? params.typeDeDegats ? { damageType: (params.type ?? params.typeDeDegats)! } : {}),
     ...(params.horsAttaque ? { fromAttack: false as const } : {}),
   };

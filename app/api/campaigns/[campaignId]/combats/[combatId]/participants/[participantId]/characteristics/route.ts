@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
-import { getCombatParticipantById } from "@/src/server/repos/combats";
+import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
+import { avecLEngagement, estUnFamilier } from "@/src/server/services/familierALaTable";
 import { getParticipantCharacteristics } from "@/src/server/services/combats";
 import type { Locale } from "@/src/i18n/request";
 
@@ -19,6 +20,10 @@ export async function GET(
     return NextResponse.json({ error: "Participant introuvable." }, { status: 404 });
   }
   const locale = (await getLocale()) as Locale;
-  const characteristics = await getParticipantCharacteristics(supabase, { participant, campaignId, locale });
+  const lues = await getParticipantCharacteristics(supabase, { participant, campaignId, locale });
+  // V4-138 : le familier d'un occultiste à l'Engagement du maître des chaînes vole ou nage à 12 m.
+  const characteristics = estUnFamilier(participant)
+    ? await avecLEngagement(supabase, { caracteristiques: lues, ligne: participant, participants: await listCombatParticipants(supabase, participant.combat_id), campaignId, locale })
+    : lues;
   return NextResponse.json(characteristics, { status: 200 });
 }

@@ -20,14 +20,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Avec 9 m de vitesse, un personnage grimpe 4,5 m ; avec une vitesse d'escalade, 9 m (tests).
-- [ ] Le saut en longueur d'un personnage de Force 14 avec élan suit la règle ; sans élan, la moitié (tests).
-- [ ] Ramper en terrain difficile coûte trois mètres par mètre (test).
-- [ ] Sur un plan, un chemin qui traverse un terrain difficile coûte plus que le détour quand le détour est plus court en coût (test).
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Avec 9 m de vitesse, un personnage grimpe 4,5 m ; avec une vitesse d'escalade, 9 m (tests).
+- [x] Le saut en longueur d'un personnage de Force 14 avec élan suit la règle ; sans élan, la moitié (tests).
+- [x] Ramper en terrain difficile coûte trois mètres par mètre (test).
+- [x] Sur un plan, un chemin qui traverse un terrain difficile coûte plus que le détour quand le détour est plus court en coût (test).
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-64.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (13 décembre 2026, sans migration ni changement d'écran).
+- **Le noyau** `src/core/rules/deplacement.ts`, chiffres dans `data/srd/deplacement-2024.json` : un mètre coûte le facteur du terrain (1, 2 en terrain difficile, plus pour un mur lent) plus un mètre par gêne de l'allure (grimper ou nager sans la vitesse, ramper à terre, traîner sa prise) : ramper en terrain difficile coûte 3, grimper en terrain difficile le triple (`coutParMetre`, `surcoutDeLAllure`, `vitesseDeLAllure`). Le saut (`porteeDuSaut`, d'après `sheet.jump` ; `elanDuSaut` : 3 m déjà courus ce tour, ou l'élan pris exprès et payé ; `atterrissageDuSaut` en ligne droite, par-dessus un meuble ou vers un point). Le vol (`tombeEnVol`). L'espace des autres (`peutTraverser`, `espaceDifficilePour`, `rayonDeLEspace`). Le sol du lieu (`terrainDifficileDuLieu`), et `terrainPourLePas` qui réunit tout pour le plan.
+- **Le plan** : `walkDistances`, `walkPath` et `stepToward` prennent un `TerrainDuPlan` (facteur par point, surcoût de l'allure, points barrés) ; entrer dans une case coûte sa longueur fois son facteur, le plus court chemin évite le terrain difficile quand le détour coûte moins. Un meuble `difficult` (tas de charbon, d'ordures, de filets) ou brisé se traverse à double coût au lieu de barrer. L'article « une » se lit enfin en entier (« une table » était lue « e table »).
+- **Le solo** : `pasDuPjEnCombat` compte le terrain (zones du combat, sol du lieu, espace des autres : un ennemi de sa taille barre le passage) et l'allure ; « je grimpe vers… », « je nage… », « je vole… » (vitesse de vol : au-dessus des meubles) déplacent à leur coût, le fil dit les mètres de mouvement dépensés. « Je saute par-dessus la table », « je prends mon élan et je saute… » : saut en ligne droite payé sur le mouvement, trop court il ne part pas, à terre il ne saute pas, retomber en terrain difficile demande Acrobaties DD 10 (dés du serveur) ou À terre. Le sol du lieu (`solDifficileDuLieu` : nom du lieu ou de la pièce dans `DIFFICULT_GROUND_WORDS_FR`, ou la neige dehors) compte aussi au toucher du plan, au recul et pour les PNJ (la moitié de leur vitesse sur le plan).
+- **La table** : à terre, chaque mètre coûte un mètre de plus ; l'espace d'une créature non alliée traversé en ligne droite compte en terrain difficile.
+- Tests : `deplacement`, `planPaths`, `scenePlanAutrement` ; `vueDuPlan` simule le sol.
+- **Reste** (V4-182) : l'allure choisie à la table (un bouton, esquisses d'abord), le terrain des PNJ au pas près (zones, espaces, ramper), l'état « en vol » et la chute (avec V4-92), le saut en hauteur et la hauteur des obstacles, l'eau sur le plan, le Mur d'épines (V4-181) dans le coût du pas en solo.

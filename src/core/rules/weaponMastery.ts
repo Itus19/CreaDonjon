@@ -1,3 +1,4 @@
+import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
@@ -220,7 +221,8 @@ export function conditionLabel(condition: string): string {
   const brutale = nomDeMarqueDeCoupBrutal(condition);
   if (brutale) return brutale;
   const m = parseMasteryMarker(condition);
-  if (!m) return condition;
+  // V4-166 : un état de la SRD se lit en français (« Entravé »), jamais par sa clé (« restrained ») ; un état maison reste tel quel.
+  if (!m) return CONDITION_LABELS_FR[condition.charAt(0).toUpperCase() + condition.slice(1)] ?? condition;
   return m.kind === "sap" ? "Sapé" : m.kind === "vex" ? "Vexé" : m.kind === "slow" ? "Ralenti" : "Étudié";
 }
 

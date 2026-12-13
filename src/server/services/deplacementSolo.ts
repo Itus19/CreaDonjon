@@ -1,0 +1,98 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { SceneState } from "@/src/core/rules/scene";
+import { pieceCourante } from "@/src/core/rules/scenePresence";
+import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, type Allure, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import type { Point } from "@/src/core/rules/geometry";
+import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
+import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
+import { sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
+import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
+import { weatherForScene } from "@/src/core/weather/sceneWeather";
+import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { getEntityById } from "@/src/server/repos/entities";
+import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { loadWeatherContext } from "@/src/server/services/sceneWeather";
+import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
+import { campDeLaLigne, lireLesZones } from "@/src/server/services/zonesLecture";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-91 — le sol du lieu est-il un terrain difficile ? Le nom du lieu et de la
+ * pièce (marais, éboulis, broussailles…), ou la neige qui tombe quand on est
+ * dehors. Faute de mieux, c'est tout le plan qui l'est (le sol d'un plan n'a
+ * pas encore de cases à lui).
+ *
+ * Coût : l'entité du lieu (une lecture) ; dehors seulement, le contexte de la
+ * météo (`loadWeatherContext`, comme le DD fin d'une escalade).
+ */
+export async function solDifficileDuLieu(
+  supabase: TypedClient,
+  p: { scene: SceneState; exposure: RoomExposure | null; worldId: string; campaignId: string },
+): Promise<boolean> {
+  const lieu = await getEntityById(supabase, p.scene.locationId);
+  const piece = pieceCourante(p.scene);
+  let neigeDehors = false;
+  if (p.exposure === "outdoor") {
+    const ctx = await loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: p.scene.locationId, ...(p.scene.voyage ? { voyage: p.scene.voyage } : {}) });
+    const meteo = weatherForScene(ctx, p.scene.time, piece);
+    neigeDehors = meteo.exposure === "outdoor" && meteo.weather.precipitation === "snow";
+  }
+  return terrainDifficileDuLieu({ noms: [lieu?.name ?? "", piece ?? ""], mots: DIFFICULT_GROUND_WORDS_FR, neigeDehors });
+}
+
+/**
+ * V4-91 — le terrain d'un pas du personnage sur le plan du combat : les zones
+ * qui le touchent (terrain difficile, D6), le sol du lieu, l'espace des autres
+ * (barré ou difficile selon la taille et le camp), et les gênes de son allure.
+ *
+ * Coût : les fiches (taille) des autres lignes, les personnages de la partie,
+ * les effets du combat (les zones). Une fois par pas.
+ */
+export async function terrainDuPjEnCombat(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    combatId: string;
+    rows: readonly CombatParticipantRow[];
+    pj: CombatParticipantRow;
+    at: Readonly<Record<string, Point>>;
+    taille: Taille;
+    allure: Allure;
+    lieuDifficile: boolean;
+  },
+): Promise<TerrainDuPlan> {
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
+  const autresLignes = p.rows.filter((r) => r.id !== p.pj.id && p.at[r.id]);
+  const fiches = autresLignes.length > 0 ? await listBlocksByTypesForEntities(supabase, autresLignes.flatMap((r) => (r.entity_id ? [r.entity_id] : [])), ["statblock"]) : [];
+  const tailleDeLaLigne = (r: CombatParticipantRow): Taille => {
+    const bloc = fiches.find((b) => b.entity_id === r.entity_id);
+    const size = bloc && typeof bloc.data === "object" && bloc.data !== null && !Array.isArray(bloc.data) ? bloc.data.size : undefined;
+    return tailleDe(typeof size === "string" ? size : null) ?? TAILLE_PJ_PAR_DEFAUT;
+  };
+  const autres: AutreSurLePlan[] = autresLignes.map((r) => ({
+    point: p.at[r.id]!,
+    taille: tailleDeLaLigne(r),
+    allie: r.is_ally === p.pj.is_ally,
+    neutralise: (r.hp_current ?? 1) <= 0 || etatsDeLaLigne(r, undefined, definitions).etats.includes("incapacitated"),
+  }));
+
+  // Les zones qui le touchent : une panne ne bloque pas le pas, il se compte sans elles.
+  let facteurDesZones: ((pt: Point) => number) | undefined;
+  try {
+    const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.rows, pcEntityIds: pcIds, callerIsGm: true });
+    const creature = { id: porteurDeLaLigne(p.pj, pcIds), team: campDeLaLigne(p.pj, pcIds) };
+    const touchent = scene.zones.filter((z) => z.zone.scene?.difficult_terrain && toucheParLaZone(z, creature, scene.campDe));
+    if (touchent.length > 0) facteurDesZones = (pt) => (sceneEn(touchent, pt).difficultTerrain ? FACTEUR_TERRAIN_DIFFICILE : 1);
+  } catch (e) {
+    console.error("Zones du combat illisibles pour le coût du pas", p.combatId, e);
+  }
+  return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
+}

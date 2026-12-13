@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { abriAffiche, cleDAbri, coverDuChoix, type ChoixDAbri } from "@/lib/ui/obstaclesPlan";
 import Tabs from "@/components/shared/Tabs";
 import { DIE_TYPES, type DieType } from "@/src/core/dice/roll";
 import { verdictTone } from "@/src/core/dice/diceTool";
@@ -40,6 +41,8 @@ import { useMatchMedia } from "./useMatchMedia";
 import { CarreDe as Carre, useBruit } from "@/components/shared/DeAnime";
 import { ATTENTE_MIN_MS, PAS_FIGE_MS, REDUIT_QUERY } from "@/lib/ui/animationDe";
 import { useSauvegardes } from "./SauvegardesProvider";
+import SaisieDeLaTable from "./SaisieDeLaTable";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import FenetreDeplacement from "./combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
@@ -210,6 +213,13 @@ export default function OutilDes({
   const multiple = actif?.ciblesMultiples;
   const cocheesZone = ciblesZone.pour === actif ? ciblesZone.ids : [];
   const cibleEff = multiple ? (cocheesZone[0] ?? null) : cibleId;
+  /** V4-161 : l'abri corrigé par le MJ, pour CE préréglage et CETTE cible ; changer de cible ou de jet reprend ce que lit le plan. */
+  const [reglageAbri, setReglageAbri] = useState<{ pour: PreReglage | null; cible: string | null; choix: ChoixDAbri }>({ pour: null, cible: null, choix: "auto" });
+  const choixAbri: ChoixDAbri = reglageAbri.pour === actif && reglageAbri.cible === cibleEff ? reglageAbri.choix : "auto";
+  const abriLu = actif?.abri && cibleEff ? actif.abri(cibleEff) : null;
+  // Pour la joueuse (aperçu figé), « aucun abri » ne s'affiche pas : il n'y a rien à corriger.
+  const abriMontre = abriLu === null || (actif?.abriFige === true && abriLu === "none") ? null : abriAffiche(abriLu, choixAbri);
+  const abriReglable = actif?.abriFige !== true;
   /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné », quand une pastille d'épargne est cochée. */
   const [epargnees, setEpargnees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const epargnePossible = multiple !== undefined && (actif?.epargnePar ?? []).some((id) => cochees.includes(id));
@@ -258,7 +268,7 @@ export default function OutilDes({
   }
 
   /** V3.1-38 (suite) : le geste proposé par le jet précédent (« Lancer les dégâts »), même cible. */
-  async function lancerSuite(attendue?: SuiteDeJet) {
+  async function lancerSuite(attendue?: SuiteDeJet, desSaisis?: readonly DeSaisiUi[]) {
     const suite = attendue ?? resultat?.suite;
     if (!suite || enCours) return;
     // V3.1-106 : la grille passe aux dés des dégâts (et non plus le d20 de l'attaque) ; la cible reste.
@@ -281,7 +291,7 @@ export default function OutilDes({
     setErreur(null);
     try {
       const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-      const [sortie] = await Promise.all([suite.lancer(attendue ? cochees : undefined), attente]);
+      const [sortie] = await Promise.all([suite.lancer({ ...(desSaisis ? { des: desSaisis } : {}), ...(attendue ? { pastilles: cochees } : {}) }), attente]);
       if (sortie === null) {
         setErreur(t("erreurJet"));
         return;
@@ -304,10 +314,11 @@ export default function OutilDes({
     setResultat({ jet: jetDepuisSortie(refus.sortie), contexte: { dc: null, avantage: "normal", secret: false, ddPrive: false }, relance: false });
   }
 
-  async function lancer(relance: boolean) {
+  async function lancer(relance: boolean, desSaisis?: readonly DeSaisiUi[]) {
     if (enCours) return;
     if (suiteAttendue && !relance) {
-      await lancerSuite(suiteAttendue);
+      // V4-159 (limite comblée) : les dés des dégâts saisis à la table partent avec les pastilles cochées.
+      await lancerSuite(suiteAttendue, desSaisis);
       return;
     }
     let url: string;
@@ -329,7 +340,7 @@ export default function OutilDes({
         setErreur(null);
         try {
           const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}), ...(protegees.length > 0 ? { protegees } : {}) }), attente]);
+          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}), ...(protegees.length > 0 ? { protegees } : {}), ...(desSaisis ? { desDeLaTable: desSaisis } : {}), ...(coverDuChoix(choixAbri) ? { cover: coverDuChoix(choixAbri) } : {}) }), attente]);
           if (sortie === null) {
             setErreur(t("erreurJet"));
             return;
@@ -422,7 +433,8 @@ export default function OutilDes({
   const cibles = actif?.cibles;
   const cibleChoisie = cibles?.find((c) => c.id === cibleEff) ?? null;
   const nbCibles = multiple ? cocheesZone.length : cibleChoisie ? 1 : 0;
-  const lancerDesactive = enCours || (!verrouille && !peutLancer(reserve)) || (cibles !== undefined && cibleChoisie === null);
+  // V4-161 : un mur entre les deux cache la cible : on ne lance pas (le serveur refuse aussi).
+  const lancerDesactive = enCours || abriMontre === "total" || (!verrouille && !peutLancer(reserve)) || (cibles !== undefined && cibleChoisie === null);
 
   return (
     // Planche « Outil de dés — ordinateur » : les commandes ne se coupent jamais ;
@@ -587,6 +599,7 @@ export default function OutilDes({
           </button>
         )}
         {!afficheBande && termine && resultat?.suite && (
+          <div className="flex flex-col gap-2">
           <div className={resultat.suite.refus ? "grid grid-cols-2 gap-2" : ""}>
             <button
               type="button"
@@ -606,6 +619,11 @@ export default function OutilDes({
                 {resultat.suite.refus.libelle}
               </button>
             )}
+          </div>
+          {/* V4-159 : les dés des dégâts lus sur le vrai dé ; un dé laissé vide est lancé par l'app. */}
+          {resultat.suite.preReglage?.saisieTable && (
+            <SaisieDeLaTable saisie={resultat.suite.preReglage.saisieTable} avantage="normal" desactive={enCours} onValider={(des) => void lancerSuite(undefined, des)} />
+          )}
           </div>
         )}
       </div>
@@ -726,6 +744,43 @@ export default function OutilDes({
         </ul>
       )}
 
+      {/* V4-161 : l'abri que le plan donne à la cible, que le MJ peut ignorer ou compléter ; un mur interdit le jet. */}
+      {abriMontre !== null && abriLu !== null && (
+        <div className="flex flex-col gap-1.5" data-testid="abri-du-plan">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${abriMontre === "none" ? "border-edge text-ink-soft" : "border-accent bg-accent/10 text-accent"}`}>
+              {t(`abri.${cleDAbri(abriMontre)}`)}
+            </span>
+            {abriMontre !== "none" && <span className="text-xs text-ink-muted">{choixAbri === "auto" ? t("abri.luSurLePlan") : t("abri.aLaMain")}</span>}
+            {abriReglable && abriLu !== "total" && abriLu !== "none" && choixAbri === "auto" && (
+              <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "ignorer" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
+                {t("abri.ignorer")}
+              </button>
+            )}
+            {abriReglable && abriLu !== "total" && abriMontre === "none" && (
+              <>
+                <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "half" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
+                  {t("abri.ajouterPartiel")}
+                </button>
+                <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "three_quarters" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
+                  {t("abri.ajouterImportant")}
+                </button>
+              </>
+            )}
+            {choixAbri !== "auto" && (
+              <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "auto" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
+                {t("abri.reprendre")}
+              </button>
+            )}
+          </div>
+          {abriMontre === "total" && (
+            <p role="alert" className="text-xs text-danger">
+              {t("abri.mur")}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Cibler · Lancer · Effacer. */}
       <div className="flex gap-2">
         <button
@@ -760,6 +815,11 @@ export default function OutilDes({
           {t("effacer")}
         </button>
       </div>
+
+      {/* V4-159 : « Dé de la table » à côté de « Lancer » : le d20 de l'attaque, lu sur le vrai dé (jamais le total). */}
+      {lancerFourni && actif?.saisieTable && (
+        <SaisieDeLaTable key={actif.saisieTable.faces + ":" + actif.saisieTable.nombre} saisie={actif.saisieTable} avantage={avantageEff} desactive={lancerDesactive} onValider={(des) => void lancer(false, des)} />
+      )}
 
       {/* Derniers jets (30), avec l'ascenseur fin de globals.css. */}
       <ListeJets jets={jets} etat={etatHistorique} onReessayer={onReessayer} />

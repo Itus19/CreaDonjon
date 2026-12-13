@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { abonnerFeuilles, feuilleOuverte } from "@/lib/ui/feuillesOuvertes";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useSauvegardes } from "@/components/shell/SauvegardesProvider";
@@ -26,7 +27,9 @@ export default function BandeauSauvegarde({ campaignId, worldSlug }: { campaignI
   const { aRepondre, fenetres } = useSauvegardes();
   // V3.1-161 : une fenêtre de réaction tient un jet en suspens ; elle passe devant. Le bandeau reste monté
   // (caché, pas démonté) pour qu'une saisie en cours ne se perde pas, et revient quand la fenêtre se ferme.
-  const masque = fenetres.length > 0;
+  // V4-162 (limite comblée) : une offre de réaction ouverte passe devant aussi (une seule feuille à la fois).
+  const offreOuverte = useSyncExternalStore(abonnerFeuilles, () => feuilleOuverte("offre"), () => false);
+  const masque = fenetres.length > 0 || offreOuverte;
   // Côté MJ, la liste vit dans les outils Initiative et Table, pas dans un bandeau.
   const horsMj = !pathname.startsWith(`/m/${worldSlug}/mj`);
   const [retenue, setRetenue] = useState<{ demande: DemandeSauvegarde; issue: IssueSauvegarde; changes: string[]; enAttenteReactions: boolean } | null>(null);

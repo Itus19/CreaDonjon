@@ -288,6 +288,33 @@ describe("techniquesPourLaFrappe (V4-172, esquisse 2A)", () => {
   });
 });
 
+describe("preReglageCible — l'abri du plan (V4-161)", () => {
+  const posee = (id: string, label: string, x: number, y: number, allie: boolean) => ({ ...participant(id, label, allie), pos_x: x, pos_y: y }) as unknown as CombatParticipantRow;
+  const sur = [posee("worg", "Worg", 0.75, 0.75, false), posee("leonie", "Léonie", 6.75, 0.75, true)];
+  const caisse = [{ c: 2, r: 0, k: "half" as const }];
+
+  it("lit l'abri entre l'attaquant et la cible, seulement pour une attaque du MJ", () => {
+    expect(preReglageCible(parametres({ participants: sur, obstacles: caisse })).abri?.("leonie")).toBe("half");
+    expect(preReglageCible(parametres({ participants: sur, obstacles: [{ c: 2, r: 0, k: "wall" }] })).abri?.("leonie")).toBe("total");
+    expect(preReglageCible(parametres({ participants: sur })).abri).toBeUndefined();
+    expect(preReglageCible(parametres({ participants: sur, obstacles: caisse, kind: "damage", touche: false })).abri).toBeUndefined();
+  });
+
+  it("un jeton non posé : rien à lire", () => {
+    const nonPosees = participants.map((x) => ({ ...x, pos_x: null, pos_y: null }));
+    expect(preReglageCible(parametres({ participants: nonPosees, obstacles: caisse })).abri?.("leonie")).toBeNull();
+  });
+
+  it("sans réglage, le corps n'a pas de cover ; avec, il le porte", async () => {
+    const f = reponduPar({ ...reponseTouche("leonie"), chained: null });
+    await preReglageCible(parametres({ participants: sur, obstacles: caisse })).lancer?.("leonie", { avantage: "normal" });
+    const corps = (n: number) => JSON.parse(String((f.mock.calls[n] as unknown as [string, RequestInit])[1].body)) as Record<string, unknown>;
+    expect(corps(0)).not.toHaveProperty("cover");
+    await preReglageCible(parametres({ participants: sur, obstacles: caisse })).lancer?.("leonie", { avantage: "normal", cover: "none" });
+    expect(corps(1).cover).toBe("none");
+  });
+});
+
 describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)", () => {
   const rodeur = { briseur: true, proieSuperieure: true, briseurTitre: "Briseur de hordes · une fois par tour", proieTitre: "Proie supérieure" };
   const vue = [
@@ -337,14 +364,42 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
     expect(pastilles?.[0]).toMatchObject({ groupe: "proie", titreGroupe: "Proie supérieure" });
 
     const fetchSimule = reponduPar({ ...touche, verdict: null, chained: null });
-    await sortie?.suite?.lancer(["proie:hob"]);
+    await sortie?.suite?.lancer({ pastilles: ["proie:hob"] });
     const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { kind: "weapon", itemId: "arc", proieSuperieure: "hob" } });
+  });
+
+  it("Proie supérieure et dé de la table : les dés saisis partent avec la pastille (V4-159)", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse()).lancer?.("gob1", { avantage: "normal" });
+    const fetchSimule = reponduPar({ ...touche, verdict: null, chained: null });
+    await sortie?.suite?.lancer({ pastilles: ["proie:hob"], des: [{ faces: 8, value: 6 }] });
+    const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { proieSuperieure: "hob" }, tableDice: [{ faces: 8, value: 6 }] });
   });
 
   it("Savoir du chasseur : une étiquette dans la liste des cibles de la joueuse", () => {
     const cibles = preReglageCible(rodeuse({ savoir: { gob1: "Résiste : froid" } })).cibles;
     expect(cibles?.find((c) => c.id === "gob1")?.savoir).toBe("Résiste : froid");
     expect(cibles?.find((c) => c.id === "gob2")).not.toHaveProperty("savoir");
+  });
+});
+
+describe("preReglageCible — l'abri en aperçu chez la joueuse (V4-161)", () => {
+  const vue = [
+    { id: "moi", label: "Ilyane", side: "ally", entityId: "e", conditions: [], wound: null, hp: null, position: { x: 0.75, y: 0.75 } },
+    { id: "worg", label: "Worg", side: "enemy", entityId: null, conditions: [], wound: null, hp: null, position: { x: 6.75, y: 0.75 } },
+  ] as unknown as PlayerCombatParticipant[];
+  const joueuse = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur: { kind: "character", entityId: "e" }, nomActeur: "Ilyane", action: { kind: "weapon", itemId: "arc" }, participants: [], joueur: vue, ...extra });
+
+  it("lu sur sa vue, figé (ni ignorer, ni ajouter)", () => {
+    const r = preReglageCible(joueuse({ obstacles: [{ c: 2, r: 0, k: "half" }] }));
+    expect(r.abriFige).toBe(true);
+    expect(r.abri?.("worg")).toBe("half");
+  });
+
+  it("sans obstacles lus, ou pour des dégâts : rien", () => {
+    expect(preReglageCible(joueuse()).abri).toBeUndefined();
+    expect(preReglageCible(joueuse({ obstacles: [], kind: "damage", touche: false })).abri).toBeUndefined();
   });
 });

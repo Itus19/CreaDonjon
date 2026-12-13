@@ -1,3 +1,5 @@
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
@@ -29,6 +31,8 @@ export async function posterActionFiche<T>(entityId: string, chemin: string, cor
 export interface CombatEnCours {
   combatId: string;
   participants: CombatParticipantRow[];
+  /** V4-161 : les cases peintes du plan, lues avec le combat (aucune requête de plus). */
+  obstacles: Obstacle[];
 }
 
 /**
@@ -42,7 +46,7 @@ export async function lireCombatEnCours(campaignId: string, parDefaut: string): 
     const enCours = combats.find((c) => c.status === "running");
     if (!enCours) return null;
     const detail = await lireCombat(campaignId, enCours.id, parDefaut);
-    return { combatId: enCours.id, participants: detail.participants };
+    return { combatId: enCours.id, participants: detail.participants, obstacles: lireObstacles(detail.combat.obstacles) };
   } catch (e) {
     // Le combat n'a pas pu être lu : le jet reste un simple jet, et la raison reste dans la console.
     console.error("Combat en cours non lu", e);
@@ -53,6 +57,8 @@ export async function lireCombatEnCours(campaignId: string, parDefaut: string): 
 export interface CombatEnCoursJoueur {
   combatId: string;
   participants: PlayerCombatParticipant[];
+  /** V4-161 : les cases peintes, déjà dans la vue de la joueuse (vides si le plan lui est caché). */
+  obstacles: Obstacle[];
 }
 
 /**
@@ -64,9 +70,9 @@ export async function lireCombatEnCoursJoueur(campaignId: string): Promise<Comba
   try {
     const res = await fetch(`/api/campaigns/${campaignId}/combats/active/player`);
     if (!res.ok) throw new Error(`Vue du combat refusée (${res.status})`);
-    const vue = (await res.json()) as { combat: { id: string; status: string } | null; participants: PlayerCombatParticipant[] };
+    const vue = (await res.json()) as { combat: { id: string; status: string; obstacles?: unknown } | null; participants: PlayerCombatParticipant[] };
     if (!vue.combat || vue.combat.status !== "running") return null;
-    return { combatId: vue.combat.id, participants: vue.participants };
+    return { combatId: vue.combat.id, participants: vue.participants, obstacles: lireObstacles(vue.combat.obstacles) };
   } catch (e) {
     // Le combat n'a pas pu être lu : le jet reste un simple jet, et la raison reste dans la console.
     console.error("Combat en cours non lu (joueuse)", e);

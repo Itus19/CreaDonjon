@@ -7,6 +7,8 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import type { AdvantageState, AttackRollResult, DamageRollResult } from "@/src/core/rules/action";
 import { degatsProposes, genreCiblableDuLancer, sortieAttaque, sortieDegats, sortieSort, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { lireSavoirDuChasseur } from "@/lib/ui/combatJoueur";
+import { lienDePerception } from "@/lib/ui/activationApi";
+import type { LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
 import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
@@ -41,14 +43,28 @@ export function useJetsDeLaFiche(params: {
   rodeur?: { rodeur: ParametresJetCible["rodeur"]; savoir: boolean };
   /** V4-172 (esquisses 1A et 2A) : la frappe du moine au jet à mains nues, ses techniques aux dégâts qui suivent la touche. */
   moine?: { frappe: PastilleDeJet[]; techniques: PastilleDeJet[] };
+  /** V4-138 (esquisse 3A) : la fiche porte la Perception transférée ; son lien se lit au toucher d'un jet de combat, jamais au montage. */
+  perception?: boolean;
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur, moine } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur, moine, perception } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
   const occupe = useRef(false);
   /** V4-173 (esquisse 4A) : le Savoir du chasseur lu au toucher du bouton, pour les cibles de ce jet. */
   const savoirLu = useRef<Record<string, string>>({});
+  /** V4-138 (esquisse 3A) : le lien de la Perception transférée lu au toucher, pour le sort ciblé de ce jet. */
+  const lienLu = useRef<LienDePerception | null>(null);
+
+  /** Le lien se lit au toucher ; un échec ne bloque pas le jet (il part alors du personnage). */
+  async function lireLien(campagne: string): Promise<LienDePerception | null> {
+    try {
+      return await lienDePerception(entityId, campagne, t("ouvertureImpossible"));
+    } catch (e) {
+      console.error("Lecture du lien de la Perception transférée en échec", e);
+      return null;
+    }
+  }
 
   /**
    * Ouvre l'outil : le préréglage ciblé si un combat est en cours, sinon le simple jet.
@@ -63,14 +79,17 @@ export function useJetsDeLaFiche(params: {
     occupe.current = true;
     try {
       let preReglage: PreReglage | null = null;
+      lienLu.current = null;
       if (campaignId !== null) {
         if (estMj && cibler) {
           const combat = await lireCombatEnCours(campaignId, t("ouvertureImpossible"));
+          lienLu.current = combat && perception ? await lireLien(campaignId) : null;
           preReglage = combat ? cibler(combat, campaignId) : null;
         } else if (!estMj && ciblerJoueur) {
           const combat = await lireCombatEnCoursJoueur(campaignId);
           // Les deux lectures sont au toucher d'un geste ; le Savoir ne se lit que si la fiche le porte, et qu'un combat tourne.
           savoirLu.current = combat && rodeur?.savoir ? await lireSavoirDuChasseur(campaignId) : {};
+          lienLu.current = combat && perception ? await lireLien(campaignId) : null;
           preReglage = combat ? ciblerJoueur(combat, campaignId) : null;
         }
       }
@@ -81,14 +100,16 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
       nomActeur: nom,
       participants: [],
       joueur: combat.participants,
+      obstacles: combat.obstacles,
       savoir: savoirLu.current,
+      ...(lienLu.current ? { depuisLie: { lien: lienLu.current, titre: t("depuis") } } : {}),
       campaignId: campagne,
       combatId: combat.combatId,
       textes,
@@ -97,12 +118,14 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
       nomActeur: nom,
       participants: combat.participants,
+      ...(lienLu.current ? { depuisLie: { lien: lienLu.current, titre: t("depuis") } } : {}),
+      obstacles: combat.obstacles,
       campaignId: campagne,
       combatId: combat.combatId,
       textes,

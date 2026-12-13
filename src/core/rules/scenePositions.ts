@@ -204,7 +204,8 @@ export function zoneBetween(at: Record<string, Point>, a: string, b: string): "e
   return pa && pb ? zoneFromDistance(distance(pa, pb)) : null;
 }
 
-const ARTICLE = /^(le|la|les|l'|un|une|des|du|de la|de l')\s*/;
+// V4-91 : l'article entier (« une », pas « un » suivi de « e table ») ; « l' » se colle au nom.
+const ARTICLE = /^(?:(?:de la|les|le|la|une|un|des|du)\s+|(?:de l'|l')\s*)/;
 
 function containsWord(haystack: string, needle: string, from: number): number {
   let i = haystack.indexOf(needle, from);

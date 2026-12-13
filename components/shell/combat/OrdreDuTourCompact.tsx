@@ -17,12 +17,15 @@ export default function OrdreDuTourCompact({
   selectionId,
   campDe,
   onSelection,
+  aRepondre,
 }: {
   lignes: readonly LigneCompacte[];
   selectionId: string | null;
   /** `true` : camp des joueuses (la teinte du jeton). */
   campDe: (id: string) => boolean;
   onSelection: (id: string) => void;
+  /** V4-162 : les lignes de PJ à qui une réponse est demandée (pastille dorée). */
+  aRepondre?: ReadonlySet<string>;
 }) {
   const t = useTranslations("bataille");
   if (lignes.length === 0) return <p className="px-2 py-3 text-xs italic text-ink-muted">{t("aucunParticipant")}</p>;
@@ -62,6 +65,11 @@ export default function OrdreDuTourCompact({
                   {l.premierEtat && <span className="min-w-0 truncate rounded-full border border-gm px-1.5 text-gm">{l.premierEtat}</span>}
                   {l.autresEtats > 0 && <span>{t("etatsEnPlus", { n: l.autresEtats })}</span>}
                   {l.horsCombat && <span className="text-danger">{t("horsDeCombat")}</span>}
+                  {aRepondre?.has(l.id) && (
+                    <span className="min-w-0 truncate rounded-full border border-accent bg-accent/15 px-1.5 text-accent" data-testid="pastille-reponse">
+                      {t("demandes.pastille")}
+                    </span>
+                  )}
                 </span>
                 {l.conduite && (
                   <span className="mt-0.5 min-w-0 truncate rounded-full border border-gm px-1.5 text-xs text-gm" title={l.conduite} data-testid="pastille-conduite">

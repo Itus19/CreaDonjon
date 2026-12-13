@@ -1,3 +1,5 @@
+import { aLaManifestation } from "@/lib/ui/pacteDeLaChaine";
+import { PERCEPTION_TRANSFEREE } from "@/src/core/rules/pacteDeLaChaine";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -118,6 +120,9 @@ export default async function JoueurPersonnagePage({
   const fiche = zCharacterBlockData.safeParse(blocks.find((b) => b.blockType === "character")?.data);
   const savoirDuChasseur = fiche.success && choixDuRodeur({ classes: fiche.data.classes, choices: fiche.data.choices }).savoir;
 
+  // V4-138 : le bandeau de la Perception transférée ne se lit que pour une fiche qui porte la manifestation.
+  const perceptionTransferee = fiche.success && aLaManifestation(fiche.data.choices, PERCEPTION_TRANSFEREE);
+
   // V4-163 : la CA et la vitesse de l'écran de combat, tirées de la fiche déjà lancée (aucune lecture de plus).
   const reperes: Promise<ReperesFiche | null> | null = ficheAvecPage
     ? ficheAvecPage.then(
@@ -143,7 +148,7 @@ export default async function JoueurPersonnagePage({
           {t("reclame", { prenom: entity.name.split(" ")[0] })}
         </p>
       )}
-      <CombatJoueur worldSlug={worldSlug} campaignId={campaign.id} entityId={entityId} entityName={entity.name} reperes={reperes} savoirDuChasseur={savoirDuChasseur}>
+      <CombatJoueur worldSlug={worldSlug} campaignId={campaign.id} entityId={entityId} entityName={entity.name} reperes={reperes} savoirDuChasseur={savoirDuChasseur} perceptionTransferee={perceptionTransferee}>
         <ParticipantCharacterSheet
           worldSlug={worldSlug}
           campaignId={campaign.id}

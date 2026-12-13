@@ -34,6 +34,8 @@ export const zFurnitureSpec = z.object({
   minWealth: z.enum(SETTLEMENT_WEALTH).optional(),
   glyph: z.object({ char: z.string().refine((c) => [...c].length === 1, { message: "Un seul signe." }), ink: zHex, ground: zHex }).optional(),
   light: z.object({ bright: z.number().min(0).max(30), dim: z.number().min(0).max(30) }).optional(),
+  /** V4-91 : un tas bas qu'on enjambe, terrain difficile. */
+  difficult: z.boolean().optional(),
 });
 
 export const zSpaceTemplate = z.object({
@@ -143,7 +145,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("l'enclume", 1, 0.5, "⊥", METAL, { cover: "half" }),
       meuble("le baquet", 1, 1, "~", EAU, { cover: "half" }),
       meuble("un râtelier à outils", 2, 0.5, "‡", METAL, { against: "wall" }),
-      meuble("un tas de charbon", 1.5, 1, "%", PIERRE, { cover: "half", against: "wall" }),
+      meuble("un tas de charbon", 1.5, 1, "%", PIERRE, { cover: "half", against: "wall", difficult: true }),
     ],
   },
   {
@@ -220,7 +222,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
     depth: [2, 3.5],
     furniture: [
       meuble("une caisse", 1, 1, "▫", BOIS, { cover: "half", count: [1, 3], against: "wall" }),
-      meuble("un tas d'ordures", 1, 0.5, "%", VERT, { cover: "half", count: [0, 2], against: "wall" }),
+      meuble("un tas d'ordures", 1, 0.5, "%", VERT, { cover: "half", count: [0, 2], against: "wall", difficult: true }),
     ],
   },
   {
@@ -243,7 +245,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("une bitte d'amarrage", 0.5, 0.5, "ı", METAL, { count: [2, 5], against: "wall" }),
       meuble("une caisse", 1, 1, "▫", BOIS, { cover: "half", count: [2, 6] }),
       meuble("un tonneau", 1, 1, "o", BOIS, { cover: "three_quarters", count: [1, 4] }),
-      meuble("un tas de filets", 1.5, 1, "≈", PAILLE, { cover: "half", count: [0, 2], against: "wall" }),
+      meuble("un tas de filets", 1.5, 1, "≈", PAILLE, { cover: "half", count: [0, 2], against: "wall", difficult: true }),
     ],
   },
   {

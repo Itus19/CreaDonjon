@@ -54,6 +54,12 @@ describe("entreesDuJournal", () => {
     expect(e.map((x) => x.id)).toEqual(["j", "m1", "e"]);
     expect(e[1]!.marque).toBe("main");
   });
+
+  it("V4-166 : montre la note de monde d'un jet contre la mort comme un effet", () => {
+    const mort: FilItem = { ...base, id: "m", seq: 4, createdAt: "2026-12-12T10:02:00.000Z", kind: "world_update", note: "Jet contre la mort : 15" };
+    const e = entreesDuJournal([jet, mort], "2026-12-12T09:00:00.000Z", []);
+    expect(e.map((x) => [x.id, x.marque, x.texte])).toEqual([["j", "jet", "Lyra attaque : touche"], ["m", "effet", "Jet contre la mort : 15"]]);
+  });
 });
 
 describe("zonesEtEffets", () => {
