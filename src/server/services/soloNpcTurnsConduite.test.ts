@@ -82,6 +82,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
   resolveCharacterActionContext: async () => ({
     sheet: {
       proficiencyBonus: 2,
+      features: [],
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
