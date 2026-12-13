@@ -12,7 +12,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { ORDRE_FR } from "@/src/core/rules/conduite";
 import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
-import { spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
+import { issueSiCombattue, spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 import { zEffectsBlockData, zScalingBlockData, zSpellCastingBlockData, type EffectsBlockData, type ScalingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -321,13 +321,16 @@ export function resoudreSortDePnj(p: {
   const ordre = m.effets ? spellSummary(m.effets).orders.find((o) => o.variant === (p.variante ?? null)) : undefined;
   const ordreDit = ordre ? ` — « ${ORDRE_FR[ordre.order]} »` : "";
   const visees = m.genre === "save" ? p.cibles : [premiere];
+  const avantageSiCombattue = m.effets ? spellSummary(m.effets).save?.advantageIfFighting === true : false;
   const lanceurId = "pnj:lanceur";
   const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };
   for (const c of visees) {
-    const issue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
+    const issueLue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
+    // V4-180 (Domination) : le PNJ lance en combat ; la cible qu'il combat fait son jet avec l'Avantage.
+    const issue = sauvegarde && !c.demandee && avantageSiCombattue ? issueSiCombattue(issueLue) : issueLue;
     actors[c.id] = {
       conditions: c.derobade?.conditions ?? [],
       features: [],

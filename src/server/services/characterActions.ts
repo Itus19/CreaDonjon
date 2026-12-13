@@ -1278,14 +1278,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none" } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,

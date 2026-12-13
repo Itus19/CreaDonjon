@@ -51,7 +51,8 @@ export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
  */
 export interface SpellSummary {
   genre: SpellGenre;
-  save: { ability: string; half: boolean } | null;
+  /** `advantageIfFighting` (V4-180) : la cible a l'Avantage si le camp du lanceur la combat (Domination). */
+  save: { ability: string; half: boolean; advantageIfFighting?: true } | null;
   formula: FormulaNode | null;
   damageType: string | undefined;
   conditions: string[];
@@ -142,7 +143,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "end_effect", endEffect: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
-      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
+      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage"), ...(first.advantage_if_fighting ? { advantageIfFighting: true as const } : {}) }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
     }
     case "temp_hp":
       return { ...empty, ...common, genre: "temp_hp", formula: first.amount };
@@ -163,6 +164,17 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     default:
       return { ...empty, ...common };
   }
+}
+
+/**
+ * V4-180 — l'issue d'une sauvegarde quand le camp du lanceur combat la cible
+ * (Domination) : l'Avantage s'ajoute, un Désavantage l'annule, un échec
+ * d'office (un état) reste.
+ */
+export function issueSiCombattue(issue: "fail" | "advantage" | "disadvantage" | null): "fail" | "advantage" | null {
+  if (issue === "fail") return "fail";
+  if (issue === "disadvantage") return null;
+  return "advantage";
 }
 
 /** Un soin peut se lancer sur soi ; un effet laissé au récit n'a besoin de personne. Le reste vise quelqu'un. */

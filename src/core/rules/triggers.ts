@@ -177,7 +177,16 @@ export type CreatureChoices = z.infer<typeof zCreatureChoices>;
 
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
 export type EffectNode =
-  | { action: "saving_throw"; who: string; ability: string; dc: FormulaNode; on_fail?: EffectNode[]; on_pass?: EffectNode[] }
+  | {
+      action: "saving_throw";
+      who: string;
+      ability: string;
+      dc: FormulaNode;
+      on_fail?: EffectNode[];
+      on_pass?: EffectNode[];
+      /** V4-180 (Domination) : la cible a l'Avantage si le lanceur ou ses alliés la combattent (lu par le lanceur, en combat). */
+      advantage_if_fighting?: true;
+    }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
    * Le bonus se lit dans les nombres de l'attaquant ; la CA, dans ceux de la
@@ -492,6 +501,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       dc: zFormulaNode,
       on_fail: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+      advantage_if_fighting: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("attack"),

@@ -68,3 +68,17 @@ describe("resoudreSortDePnj — V4-114, l'ordre part par la variante", () => {
     expect(lance.conduites?.[0]?.conduct?.table?.die).toBe(10);
   });
 });
+
+describe("resoudreSortDePnj — V4-180, Domination en combat", () => {
+  it("la cible qu'il combat jette deux d20 et garde le meilleur", () => {
+    des = [2, 18];
+    const lance = resoudreSortDePnj({ lanceur: "Le prêtre", cibles: [ysolde], incantation: pretre, mecanique: mecanique("dominate-person", "Domination", 5), niveauLance: null, nomVu: null, modIncantation: 3 });
+    expect(lance.ratees).toEqual([]);
+    expect(lance.conduites ?? []).toEqual([]);
+  });
+  it("Injonction, sans la mention : un seul d20", () => {
+    des = [2, 18];
+    const lance = resoudreSortDePnj({ lanceur: "Le prêtre", cibles: [ysolde], incantation: pretre, mecanique: mecanique("command", "Injonction", 1), niveauLance: null, nomVu: null, modIncantation: 3, variante: "grovel" });
+    expect(lance.ratees).toEqual(["pj"]);
+  });
+});

@@ -10,6 +10,7 @@ import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
+import { issueSiCombattue } from "@/src/core/rules/spellCast";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
@@ -791,13 +792,17 @@ export async function castSoloSpell(
       indices.set(cible.id, lu.hint);
       lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats, ...("legendaire" in lu && lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) });
     }
+    // V4-180 : les cibles combattues par le camp du lanceur : en combat, celles qui ont une ligne de combat (hors le lanceur).
+    const combattues = new Set(mechanics?.save?.advantageIfFighting && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
     let intensifiee: string | null = null;
     const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
       const jouees = lues.filter((l) => !(payee.includes("careful") && prudentsVoulus.includes(l.id)));
       intensifiee = payee.includes("heightened") ? (jouees[0]?.id ?? null) : null;
       return jouees.map((l) => {
-        const issue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
+        const issueLue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
+        // V4-180 (Domination) : en combat, la cible que le camp du lanceur combat fait son jet avec l'Avantage.
+        const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue) : issueLue;
         const etat: TriggerActorState = {
           conditions: [],
           features: [],
