@@ -98,6 +98,16 @@ FICHES.quasit = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.pretre = {
+  __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 13 }, hp: { value: 38 }, speed: "9 m",
+  abilities: { str: 16, dex: 10, con: 12, int: 13, wis: 16, cha: 13 }, traits: [],
+  actions: [
+    { name: "Mace", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Bludgeoning damage." },
+    { name: "Spellcasting", text: "The priest casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 13): At Will: Light, Thaumaturgy" },
+    { name: "Divine Aid (3/Day)", text: "The priest casts Bless, Sanctuary, or Lesser Restoration, using the same spellcasting ability as Spellcasting.", play: { cost: "bonus", usage: { kind: "per_day", times: 3 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -144,6 +154,12 @@ vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: as
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
+// V4-176 : un lanceur de sorts (le prêtre) lit aussi la mécanique de ses sorts et ce que le personnage en sait.
+vi.mock("@/src/server/services/bottesDesPnj", () => ({ armesAvecBottes: async () => [] }));
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => "not_found" }));
+vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async () => undefined }));
+vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => ({ ...(await importOriginal<typeof import("./npcSpellCasting")>()), chargerSortsDesPnj: async () => new Map() }));
 /** Un dé qui fait toujours 10. */
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
 
@@ -255,5 +271,27 @@ describe("V4-176 — l'Effroi du quasit, une sauvegarde refaite", () => {
     expect(effetsPoses).toHaveLength(1);
     expect(effetsPoses[0]!.bearer).toEqual({ entityId: "pj" });
     expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "wis", dc: 12 }, conditions: ["frightened"] });
+  });
+});
+
+const pretre = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-pretre", entity_id: "pretre", label: "le prêtre", is_ally: false, initiative: 10, display_order: 1, hp_current: 38, hp_max: 38, ac: 13, conditions: [], pos_x: null, pos_y: null, ...p });
+
+describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () => {
+  it("Bénédiction sur lui et son allié : la marque, tenue par sa concentration, et le d4 à leurs attaques", async () => {
+    lignes = [pj(), pretre(), gnoll({ initiative: 5 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Bénédiction (action bonus) sur lui-même, le gnoll");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "benediction:p-pretre" });
+    expect(effetsPoses.map((e) => e.bearer)).toEqual([{ participantId: "p-pretre" }, { participantId: "p-gnoll" }]);
+    expect(effetsPoses[0]!.payload).toMatchObject({ concentration: true, source: "participant:p-pretre" });
+    expect(faits).toContain("le gnoll attaque Ysolde avec Rend (Bénédiction : +1d4)");
+    expect(ecrits).toContainEqual({ id: "p-pretre", patch: expect.objectContaining({ concentration: { label: "Bénédiction" }, resourcesUsed: expect.objectContaining({ "divine-aid": 1 }) }) });
+  });
+
+  it("déjà concentré : Sanctuaire sur l'allié en péril ; qui veut le frapper rate sa sauvegarde et perd son attaque", async () => {
+    lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ hp_current: 10, initiative: 5 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Sanctuaire (action bonus) sur le gnoll");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13" });
   });
 });

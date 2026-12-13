@@ -41,6 +41,8 @@ import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
 import { allieDuDetournement, detournementDe, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { sanctuaireDe } from "@/src/core/rules/renfortsPnj";
+import { deNom } from "@/src/core/rules/conduite";
 
 /** V4-130 : une créature stupéfiée par un Coup brutal ne fait pas d'attaque d'opportunité. */
 function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1], definitions: DefinitionsDEtats): boolean {
@@ -424,4 +426,31 @@ export async function detournerLAttaque(
     await updateCombatParticipant(supabase, cible.id, { position: ici });
   }
   return { fait: `${gobelin.label} réagit (${profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
+}
+
+/**
+ * V4-176 — Sanctuaire (posé par un PNJ lanceur, marque `sanctuaire:<lanceur>:<DD>`) : le personnage qui attaque
+ * la créature protégée fait d'abord une sauvegarde de Sagesse (d20 du serveur) ; ratée, il perd son attaque
+ * (en solo, le dé déjà jeté, il ne peut plus choisir une autre cible). `null` : pas de Sanctuaire, ou réussie
+ * sans rien à dire. Coût : une lecture de la scène et des lignes du combat.
+ */
+export async function sanctuaireContreLePj(
+  supabase: TypedClient,
+  params: { campaignId: string; targetId: string; actorName: string; saveBonus: number }
+): Promise<{ fait: string; perdue: boolean } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const lignes = await listCombatParticipants(supabase, scene.activeCombatId);
+  const cible = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  const etats = cible && Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [];
+  const sanctuaire = sanctuaireDe(etats);
+  if (!cible || !sanctuaire) return null;
+  const naturel = serverRng.nextInt(20) + 1;
+  const total = naturel + params.saveBonus;
+  const lu = `sauvegarde de Sagesse : ${total} (dé : ${naturel}) contre DD ${sanctuaire.dd}`;
+  return total >= sanctuaire.dd
+    ? { fait: `Le Sanctuaire ${deNom(cible.label)} ne retient pas ${params.actorName} (${lu}).`, perdue: false }
+    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : l'attaque est perdue.`, perdue: true };
 }

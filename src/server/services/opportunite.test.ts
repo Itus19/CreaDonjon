@@ -132,7 +132,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
-const { detournerLAttaque, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
+const { detournerLAttaque, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -334,5 +334,24 @@ describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
     expect((await detourner())?.cible.id).toBe("lb");
     lignes = [pj(), chef({ turn_usage: { reaction_at: "2:0", once: {} } }), bandit()];
     expect(await detourner()).toBeNull();
+  });
+});
+
+describe("V4-176 — Sanctuaire contre l'attaque du personnage", () => {
+  const attaquer = (saveBonus: number) => sanctuaireContreLePj(supabase, { campaignId: "camp", targetId: "entity:b", actorName: "Kaëlis", saveBonus });
+
+  it("une sauvegarde de Sagesse ratée : l'attaque est perdue ; réussie, elle passe", async () => {
+    scene = { activeCombatId: "c", present: [] };
+    lignes = [pj(), bandit({ conditions: ["sanctuaire:lp:13"] })];
+    naturels = [10];
+    expect(await attaquer(0)).toEqual({ fait: "Le Sanctuaire du brigand retient Kaëlis (sauvegarde de Sagesse : 10 (dé : 10) contre DD 13) : l'attaque est perdue.", perdue: true });
+    naturels = [10];
+    expect((await attaquer(3))?.perdue).toBe(false);
+  });
+
+  it("sans Sanctuaire : rien", async () => {
+    scene = { activeCombatId: "c", present: [] };
+    lignes = [pj(), bandit()];
+    expect(await attaquer(0)).toBeNull();
   });
 });

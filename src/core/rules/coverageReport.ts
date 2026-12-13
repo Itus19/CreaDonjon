@@ -2,6 +2,7 @@ import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
 import { estIncantation, incantationDuPnj } from "./npcSpells";
 import { reactionDeCa } from "./opportunite";
 import { actionADeclencheur } from "./declencheursDeMonstre";
+import { abilityKey } from "./creatureRecharge";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
   COVERAGE_BRICKS,
@@ -107,6 +108,9 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
   return estObjet(sourceRaw) && estObjet(sourceRaw.subclass) ? chaine(sourceRaw.subclass.index) : undefined;
 }
 
+/** V4-176 : les sorts qu'un PNJ lance en action bonus en solo (le soin de `soinBonus`, les renforts de `renfortBonus`). */
+const SORTS_DE_RENFORT_JOUES: readonly string[] = ["bless", "sanctuary", "cure-wounds", "healing-word"];
+
 function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
     case "monster": {
@@ -128,7 +132,9 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
               (incantation !== null && estIncantation(fiches[i]!.name)) ||
               (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
               // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.
-              actionADeclencheur(fiches[i]!),
+              actionADeclencheur(fiches[i]!) ||
+              // V4-176 : l'Aide divine (action bonus) dont un sort est joué en solo : un soin, Bénédiction ou Sanctuaire.
+              (incantation !== null && incantation.sorts.some((s) => s.cout === "bonus" && s.cleUsage === abilityKey(fiches[i]!.name) && SORTS_DE_RENFORT_JOUES.includes(s.key))),
           }));
         })(),
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),

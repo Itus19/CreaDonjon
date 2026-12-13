@@ -144,9 +144,12 @@ export function incantationDuPnj(
   const action = actions.find((a) => estIncantation(a.name));
   const principale = enBriques?.play?.spellcasting ? incantationDuJeu(enBriques.play.spellcasting) : action ? incantationDuTexte(action.text) : null;
   // V4-139 : les sorts lancés en action bonus ou en réaction, avec leur coût ; leurs usages sont ceux de l'action (« 3/Day »).
+  // V4-176 : « casts Bless, …, using the same spellcasting ability as Spellcasting » (Aide divine) : la caractéristique
+  // et le DD de l'incantation, quand l'import n'a pas pu les mettre dans ses briques.
+  const baseLue: CreatureSpellcasting | undefined = principale ? { ability: principale.caracteristique, ...(principale.dd !== null ? { dc: principale.dd } : {}), spells: [] } : undefined;
   const autres = actions.flatMap((a) => {
-    const sc = a.play?.spellcasting;
     const cout = a.play?.cost;
+    const sc = a.play?.spellcasting ?? (baseLue && (cout === "bonus" || cout === "reaction") && /same spellcasting ability as Spellcasting/i.test(a.text) ? (sortsLancesDuTexte(a.text, baseLue) ?? undefined) : undefined);
     if (!sc || (cout !== "bonus" && cout !== "reaction")) return [];
     const usages = a.play?.usage?.kind === "per_day" ? (a.play.usage.times ?? null) : null;
     // V4-140 : un usage par jour de l'action est partagé entre les sorts qu'elle lance (clé de l'action).

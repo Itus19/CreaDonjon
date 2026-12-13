@@ -28,3 +28,5 @@ V4-140 (ADR 0160) avait laissé « décrites » les actions de monstres qui dema
 ## Amendement V4-176 (13 décembre 2026)
 
 Même principe, deux règles de plus lues dans le texte : le **Moulinet** (gnoll, hyène géante) s'ouvre sur un coup de dégâts porté à une créature déjà En péril, et se joue en action bonus après les attaques du tour (demi-Vitesse, puis l'attaque nommée) ; **Détourner l'attaque** (chef gobelin) se joue à la résolution de l'attaque du personnage en solo, avant la Parade, et seulement si le coup l'aurait touché : l'allié prend sa place sur le plan et le jet est relu contre sa CA. Limites et suite : V4-184.
+
+Plus tard le même jour (« Compléter d'abord ») : Effroi et Visage troublant, état tenu par un effet à sauvegarde refaite (`npcSaveActionFromText` avec l'option `repetee`, lecture inchangée sans elle) ; Bénédiction et Sanctuaire lancés en action bonus par un PNJ, en marques `benediction:<lanceur>` (effet de concentration) et `sanctuaire:<lanceur>:<DD>` (`renfortsPnj.ts`).

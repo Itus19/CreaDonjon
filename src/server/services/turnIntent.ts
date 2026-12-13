@@ -110,7 +110,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
-import { detournerLAttaque, paradeDuPnj } from "@/src/server/services/opportunite";
+import { detournerLAttaque, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1944,6 +1944,9 @@ async function finishResolution(
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
     let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-176 : la cible sous Sanctuaire (posé par un PNJ) : une sauvegarde de Sagesse d'abord ; ratée, l'attaque est perdue.
+    const sanctuaire = hit !== null && pending.target_id && ctx ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: pending.target_id, actorName: pending.actor_name, saveBonus: ctx.sheet.savingThrows.wis.mod }) : null;
+    if (sanctuaire?.perdue) hit = false;
     // V4-176 : la cible détourne l'attaque sur un allié (chef gobelin) ; le jet est relu contre la CA de l'allié.
     const detour =
       hit === true && pending.dc !== null && pending.target_id ? await detournerLAttaque(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: pending.target_id }) : null;
@@ -1977,6 +1980,7 @@ async function finishResolution(
     const facts = [
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       ...(relance ? [relance] : []),
+      ...(sanctuaire ? [sanctuaire.fait] : []),
       ...(detour ? [detour.fait] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +

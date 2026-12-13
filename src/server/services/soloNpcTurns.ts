@@ -26,6 +26,7 @@ import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
+import { ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
@@ -1146,7 +1147,9 @@ export async function jouerTourDesPnj(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
-    return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
+    // V4-176 : Bénédiction (marque posée par un PNJ lanceur) : +1d4, lancé par le serveur avec la sauvegarde.
+    const beni = desDeBenediction(clesDEtats(ligne)).length > 0 ? serverRng.nextInt(4) + 1 : 0;
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + beni;
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -1241,10 +1244,23 @@ export async function jouerTourDesPnj(
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
     const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
+    // V4-176 : il attaque, son Sanctuaire tombe ; la cible sous Sanctuaire exige d'abord une sauvegarde de Sagesse, ratée il perd ses attaques sur elle.
+    for (const key of sansSanctuaire(clesDEtats(pnj))) retirerMarque(pnj, key);
+    const sanctuaire = sanctuaireDe(clesDEtats(cible));
+    if (sanctuaire && sanctuaire.lanceurId !== pnj.id && attaques.length > 0) {
+      const jet = resoudreJetPnj(await sauvegardeDe(pnj, "wis"), sanctuaire.dd, serverRng);
+      if (!jet.reussi) {
+        faits.push(`${pnj.label} veut frapper ${cible.label}, mais le Sanctuaire le retient (sauvegarde de Sagesse : ${jet.total} contre DD ${sanctuaire.dd}) : il perd son attaque.`);
+        return false;
+      }
+    }
     for (const [i, attaqueLue] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
       // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
-      const attaque = await attaqueContre(pnj, cible, attaqueLue);
+      const attaqueDeBase = await attaqueContre(pnj, cible, attaqueLue);
+      // V4-176 : Bénédiction (marque posée par un PNJ lanceur) : +1d4 au jet, une fois, sauf si sa fiche la compte déjà.
+      const beni = desDeBenediction(clesDEtats(pnj)).filter((d) => !(attaqueDeBase.attackDice ?? []).some((x) => x.label === d.label));
+      const attaque = beni.length > 0 ? { ...attaqueDeBase, attackDice: [...(attaqueDeBase.attackDice ?? []), ...beni] } : attaqueDeBase;
       const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
@@ -1781,6 +1797,48 @@ export async function jouerTourDesPnj(
     prisesPosees.push({ cibleId: cible.id, sourceId: pnj.id });
     prises = [...prises, { cibleId: cible.id, sourceId: pnj.id, effetId: "" }];
     faits.push(`${cible.label} est empoigné par ${pnj.label} (évasion DD ${prise.dd})${prise.entrave ? ", et entravé tant que dure la prise" : ""}.`);
+  };
+  /**
+   * V4-176 — un sort de renfort en action bonus (Aide divine du prêtre, de l'acolyte, du couatl), quand un ennemi
+   * se bat encore : Bénédiction (lui et deux alliés à 9 m, sa concentration ; jamais le personnage, que sa fiche
+   * lit), sinon Sanctuaire sur l'allié debout le plus blessé, en péril. Marques `benediction:` et `sanctuaire:`.
+   */
+  const renfortBonus = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[]) => {
+    const incantation = pnj.entity_id ? incantations.get(pnj.entity_id) : undefined;
+    if (!incantation || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
+    if (!lignes.some((l) => campDe(l) !== campDe(pnj) && auCombat(l))) return;
+    const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+    const dispo = (key: string) => incantation.sorts.find((x) => x.key === key && x.cout === "bonus" && (x.usages === null || (utilises[cleDUsage(x)] ?? 0) < x.usages));
+    const depenser = (sort: (typeof incantation.sorts)[number]) => {
+      depenserActionBonus(pnj, null);
+      if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
+    };
+    const aPortee = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
+    const concentre = (pnj.concentration ?? null) !== null || concentrationsApres.has(pnj.id);
+    const benediction = concentre ? undefined : dispo("bless");
+    if (benediction) {
+      const ids = ciblesDeBenediction(pnj.id, allies.filter((l) => l.id !== pj.id && auCombat(l)).map((l) => ({ id: l.id, pv: pv.get(l.id) ?? 0, distance: aPortee(l) })));
+      const cibles = ids.flatMap((id) => lignes.filter((l) => l.id === id));
+      for (const l of cibles) {
+        const marque = marqueDeBenediction(pnj.id);
+        await toucher(l, 0, [marque]);
+        await tenirLEtatDuSort(l, { sortKey: "bless", nom: "Bénédiction", etats: [marque], concentration: true, repete: null, lanceurId: pnj.id });
+      }
+      concentrationsApres.set(pnj.id, { label: "Bénédiction" });
+      depenser(benediction);
+      faits.push(`${pnj.label} lance Bénédiction (action bonus) sur ${cibles.map((l) => (l.id === pnj.id ? "lui-même" : l.label)).join(", ")} : +1d4 à leurs attaques et sauvegardes, tant qu'il se concentre.`);
+      return;
+    }
+    const sanctuaire = incantation.dd !== null ? dispo("sanctuary") : undefined;
+    if (!sanctuaire) return;
+    const protege = [pnj, ...allies]
+      .filter((l) => l.id !== pj.id && auCombat(l) && l.hp_max !== null && (pv.get(l.id) ?? 0) * 2 <= l.hp_max && !sanctuaireDe(clesDEtats(l)))
+      .filter((l) => l.id === pnj.id || (aPortee(l) ?? 0) <= 9.01)
+      .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1))[0];
+    if (!protege) return;
+    await toucher(protege, 0, [marqueDeSanctuaire(pnj.id, incantation.dd!)]);
+    depenser(sanctuaire);
+    faits.push(`${pnj.label} lance Sanctuaire (action bonus) sur ${protege.id === pnj.id ? "lui-même" : protege.label} : qui veut le frapper doit d'abord réussir une sauvegarde de Sagesse (DD ${incantation.dd}).`);
   };
   /** V4-176 : ceux dont un coup a blessé une créature déjà En péril pendant ce tour (leur Moulinet peut suivre). */
   const moulinetsOuverts = new Set<string>();
@@ -2604,7 +2662,7 @@ export async function jouerTourDesPnj(
       effets.push({ action: "heal", who: `participant:${soin.cible.id}`, amount: soin.montant });
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
-    } else await soinParAptitude(pnj, allies, "bonus");
+    } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus) await renfortBonus(pnj, allies);
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);

@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 101 | 233 | 0 | 334 | 30 % |
+| Monstres | 103 | 231 | 0 | 334 | 31 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 605 | 286 | 599 | 1490 | 41 % |
+| **Ensemble** | 607 | 284 | 599 | 1490 | 41 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 93 |
+| `monster_action` (Action de monstre) | 86 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,10 +65,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 93
+### `monster_action` (Action de monstre) — 86
 
 - Aboleth (`aboleth`) : Dominate Mind
-- Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
 - Dragon de bronze adulte (`adult-bronze-dragon`) : Repulsion Breath
 - Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
@@ -91,10 +90,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Manteleur (`cloaker`) : Moan
 - Géant des nuages (`cloud-giant`) : Misty Step
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
-- Couatl (`couatl`) : Divine Aid (2/Day)
 - Fanatique de secte (`cult-fanatic`) : Spiritual Weapon (2/Day)
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
-- Déva (`deva`) : Divine Aid (2/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Dryade (`dryad`) : Tree Stride
@@ -126,8 +123,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Monture d’outre-monde (`otherworldly-steed`) : Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)
 - Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
 - Araignée de phase (`phase-spider`) : Ethereal Jaunt
-- Planétar (`planetar`) : Divine Aid (2/Day)
-- Prêtre (`priest`) : Divine Aid (3/Day)
 - Quasit (`quasit`) : Shape-Shift
 - Rukh (`roc`) : Swoop (Recharge 5-6)
 - Enlaceur (`roper`) : Reel
@@ -138,13 +133,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Garde animé (`shield-guardian`) : Protection
 - Criard (`shrieker`) : Shriek
 - Dragonnet d’argent (`silver-dragon-wyrmling`) : Paralyzing Breath
-- Solar (`solar`) : Divine Aid (3/Day)
 - Sphinx merveilleux (`sphinx-of-wonder`) : Burst of Ingenuity (2/Day)
 - Esprit follet (`sprite`) : Heart Sight
 - Géant des pierres (`stone-giant`) : Deflect Missile (Recharge 5-6)
 - Succube (`succubus`) : Shape-Shift
 - Sylvanien (`treant`) : Animate Trees (1/Day)
-- Licorne (`unicorn`) : Unicorn's Blessing (3/Day)
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
 - Vampire (`vampire`) : Shape-Shift
 - Ours-garou (`werebear`) : Multiattack

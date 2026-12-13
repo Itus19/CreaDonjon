@@ -44,6 +44,22 @@ describe("incantationDuPnj — V3.2-161", () => {
     expect(cleDeSort("Long- strider")).toBe("longstrider");
   });
 
+  it("V4-176 : Aide divine, lue avec la caractéristique et le DD de l'incantation (l'import ne les avait pas)", () => {
+    const pretre = {
+      name: "Spellcasting",
+      text: "The priest casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 13): At Will: Light, Thaumaturgy 1/Day Each: Spirit Guardians",
+    };
+    const aide = { name: "Divine Aid (3/Day)", text: "The priest casts Bless, Dispel Magic, Healing Word, or Lesser Restoration, using the same spellcasting ability as Spellcasting.", play: { cost: "bonus", usage: { kind: "per_day", times: 3 } } };
+    const lu = incantationDuPnj([pretre, aide]);
+    expect(lu?.dd).toBe(13);
+    expect(lu?.sorts.filter((s) => s.cout === "bonus").map((s) => [s.key, s.usages, s.cleUsage])).toEqual([
+      ["bless", 3, "divine-aid"],
+      ["dispel-magic", 3, "divine-aid"],
+      ["healing-word", 3, "divine-aid"],
+      ["lesser-restoration", 3, "divine-aid"],
+    ]);
+  });
+
   it("sans action d'incantation : rien", () => {
     expect(incantationDuPnj([{ name: "Scimitar", text: "Melee Attack Roll: +4" }])).toBeNull();
   });
