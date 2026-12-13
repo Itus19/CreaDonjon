@@ -16034,7 +16034,7 @@
       "gaps": [
         {
           "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse",
-          "missing": "Bourrasque n'est pas encore jouée par le moteur : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
+          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
           "brick": "other"
         }
       ]
@@ -16137,7 +16137,7 @@
       "gaps": [
         {
           "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) le disperse",
-          "missing": "Bourrasque n'est pas encore jouée par le moteur : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
+          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
           "brick": "other"
         }
       ]
@@ -16248,7 +16248,7 @@
       "gaps": [
         {
           "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse et mette fin au sort",
-          "missing": "Bourrasque n'est pas encore jouée par le moteur : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
+          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
           "brick": "other"
         }
       ]
