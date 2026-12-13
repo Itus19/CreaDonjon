@@ -148,6 +148,9 @@ const REASON_STATUS = {
   item_not_found: 404,
   not_a_weapon: 400,
   total_cover: 409,
+  // V4-93 : le tir, refusé avant tout dé.
+  beyond_range: 409,
+  no_ammunition: 409,
   charmed_by_target: 409,
   not_a_spellcaster: 400,
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
@@ -195,6 +198,8 @@ const REASON_MESSAGE = {
   item_not_found: "Cet objet n'est plus dans l'inventaire.",
   not_a_weapon: "Cet objet n'est pas une arme.",
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
+  beyond_range: "La cible est au-delà de la longue portée de ton arme : rapproche-toi d'abord.",
+  no_ammunition: "Tu n'as plus de munitions pour cette arme.",
   charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",

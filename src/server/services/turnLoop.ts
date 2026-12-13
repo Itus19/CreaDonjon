@@ -736,7 +736,7 @@ async function applyResolvedTurn(
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
   // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
-  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
+  const damage = record.detail.damage as { total: number; damage_type?: string; knock_out?: boolean } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -757,7 +757,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}), ...(damage.knock_out === true ? { knock_out: true } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));

@@ -2,6 +2,7 @@ import donnees from "../../../data/srd/armes-et-armures-2024.json";
 import { SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
 import type { ArmorTraining } from "../schemas/rule-blocks/featBlocks";
 import type { Modifier } from "./sheet";
+import type { InventoryBlockData } from "../schemas/blocks/inventory";
 
 /**
  * V4-93 — l'emploi des armes et des armures (SRD 5.2.1), en fonctions PURES.
@@ -131,28 +132,6 @@ export function cleDeMunition(cleArme: string, proprietes: readonly string[], de
   return (donnees.munitions.parArme as Record<string, string>)[cleArme] ?? null;
 }
 
-/** La marque des munitions tirées pendant le combat, sur la ligne du tireur : `munitions:<ligne du sac>:<nombre>`. */
-export const MARQUE_MUNITIONS = "munitions:";
-
-/** Les munitions tirées d'après les marques d'une ligne : par ligne du sac. */
-export function munitionsTirees(conditions: readonly string[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const c of conditions) {
-    if (!c.startsWith(MARQUE_MUNITIONS)) continue;
-    const reste = c.slice(MARQUE_MUNITIONS.length);
-    const i = reste.lastIndexOf(":");
-    const n = Number(reste.slice(i + 1));
-    if (i > 0 && Number.isInteger(n) && n > 0) out.set(reste.slice(0, i), (out.get(reste.slice(0, i)) ?? 0) + n);
-  }
-  return out;
-}
-
-/** Les marques après un tir de plus avec la munition de cette ligne du sac. */
-export function marquerUnTir(conditions: readonly string[], ligneDuSac: string): string[] {
-  const avant = munitionsTirees(conditions).get(ligneDuSac) ?? 0;
-  return [...conditions.filter((c) => !c.startsWith(`${MARQUE_MUNITIONS}${ligneDuSac}:`)), `${MARQUE_MUNITIONS}${ligneDuSac}:${avant + 1}`];
-}
-
 // --- Propriétés ------------------------------------------------------------
 
 /**
@@ -247,4 +226,41 @@ export function frapperUnObjet(o: ProfilDObjet, dejaSubis: number, coup: readonl
   const total = o.seuil !== null && brut < o.seuil ? 0 : coup.reduce((s, d) => s + degatsSurLObjet(sansSeuil, d.type, d.montant), 0);
   const degats = Math.min(o.hp, dejaSubis + total);
   return { subis: degats - dejaSubis, degats, restants: o.hp - degats, cede: degats >= o.hp };
+}
+
+/** Une munition tirée pendant le combat : la ligne du sac d'où elle vient, la clé de sa fiche, le nombre. */
+export interface MunitionsTirees {
+  cle: string;
+  nombre: number;
+}
+
+/**
+ * Retire une munition de la ligne du sac : `null` si la ligne n'est plus là
+ * ou vide (le tir est refusé avant, ce cas ne se voit qu'en course). La ligne
+ * vidée quitte le sac, comme une composante consumée.
+ */
+export function retirerUneMunition(inv: InventoryBlockData, ligne: string): InventoryBlockData | null {
+  const l = inv.items.find((i) => i.id === ligne);
+  if (!l || l.qty < 1) return null;
+  const reste = l.qty - 1;
+  return { ...inv, items: reste > 0 ? inv.items.map((i) => (i.id === ligne ? { ...i, qty: reste } : i)) : inv.items.filter((i) => i.id !== ligne) };
+}
+
+/**
+ * Après le combat, la moitié de chaque munition tirée revient au sac : sur sa
+ * ligne si elle y est encore, sinon une ligne neuve de la même fiche (le
+ * carquois vidé). Rend le sac et ce qui est revenu, par clé.
+ */
+export function rendreLesMunitions(inv: InventoryBlockData, tirees: Readonly<Record<string, MunitionsTirees>>, nouvelId: () => string): { inventaire: InventoryBlockData; rendues: { cle: string; tirees: number; rendues: number }[] } {
+  let items = inv.items;
+  const rendues: { cle: string; tirees: number; rendues: number }[] = [];
+  for (const [ligne, t] of Object.entries(tirees)) {
+    const n = munitionsRecuperees(t.nombre);
+    rendues.push({ cle: t.cle, tirees: t.nombre, rendues: n });
+    if (n === 0) continue;
+    const memeLigne = items.find((i) => i.id === ligne);
+    const memeCle = memeLigne ?? items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === t.cle && !i.magic);
+    items = memeCle ? items.map((i) => (i.id === memeCle.id ? { ...i, qty: i.qty + n } : i)) : [...items, { id: nouvelId(), qty: n, ref: { kind: "rule", key: t.cle } }];
+  }
+  return { inventaire: { ...inv, items }, rendues };
 }

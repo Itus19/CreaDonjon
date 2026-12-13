@@ -13,7 +13,11 @@ import {
   profilDObjet,
   proprietesDeJetLourdes,
   tirLanceDemande,
+  rendreLesMunitions,
+  retirerUneMunition,
 } from "./armesEtArmures";
+import type { InventoryBlockData } from "../schemas/blocks/inventory";
+import { applyEffects, type TurnState } from "./turn";
 import { characterSheet, rollBonus, type CharacterBuild, type EquippedItem, type ResolvedRuleset } from "./sheet";
 import { weaponRollProperties } from "./srdMapping";
 
@@ -200,5 +204,40 @@ describe("V4-93 — la fiche calculée lit l'armure (rien n'est stocké)", () =>
     const grandeHache = weaponRollProperties({ properties: ["heavy", "two-handed"], isRanged: false });
     expect(rollBonus(s, { roll: "attack", kind: "weapon", ability: "str", properties: grandeHache }).rollState).toBe("disadvantage");
     expect(rollBonus(characterSheet(build("fighter", 13), guerrier, [], []), { roll: "attack", kind: "weapon", ability: "str", properties: grandeHache }).rollState).toBe("normal");
+  });
+});
+
+describe("V4-93 — les munitions dans le sac", () => {
+  const sac = (qty: number): InventoryBlockData => ({ __v: 1, items: [{ id: "f", qty, ref: { kind: "rule", key: "arrows" } }, { id: "a", qty: 1, ref: { kind: "rule", key: "shortbow" }, equipped: true }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
+
+  it("vingt flèches tirées une à une : le carquois se vide, puis dix reviennent après le combat", () => {
+    let inv: InventoryBlockData | null = sac(20);
+    for (let i = 0; i < 20; i++) inv = retirerUneMunition(inv!, "f");
+    expect(inv!.items.find((i) => i.id === "f")).toBeUndefined();
+    expect(retirerUneMunition(inv!, "f")).toBeNull();
+    const { inventaire, rendues } = rendreLesMunitions(inv!, { f: { cle: "arrows", nombre: 20 } }, () => "neuve");
+    expect(inventaire.items.find((i) => i.id === "neuve")).toEqual({ id: "neuve", qty: 10, ref: { kind: "rule", key: "arrows" } });
+    expect(rendues).toEqual([{ cle: "arrows", tirees: 20, rendues: 10 }]);
+  });
+
+  it("la ligne encore là reçoit ce qui revient", () => {
+    const { inventaire } = rendreLesMunitions(sac(5), { f: { cle: "arrows", nombre: 7 } }, () => "x");
+    expect(inventaire.items.find((i) => i.id === "f")?.qty).toBe(8);
+  });
+});
+
+describe("V4-93 — assommer, appliqué par le cœur commun du tour", () => {
+  const scene = { __v: 4, locationId: "x", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", zones: {}, budgets: {} } as unknown as TurnState["scene"];
+  const etat: TurnState = { scene, actors: { g: { hp: { current: 5, max: 7, temp: 0 }, conditions: [], resources: {}, budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 } } } };
+
+  it("« je l'assomme » sur le coup qui mettrait à 0 PV : 1 PV, Inconscient", () => {
+    const r = applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 8, knock_out: true }]);
+    expect(r.state.actors.g).toMatchObject({ hp: { current: 1 }, conditions: ["unconscious"] });
+    expect(r.changes).toContainEqual(expect.objectContaining({ kind: "condition", who: "g", key: "unconscious", added: true }));
+  });
+
+  it("un coup qui ne met pas à 0 : rien de plus ; sans assommer, 0 PV", () => {
+    expect(applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 3, knock_out: true }]).state.actors.g).toMatchObject({ hp: { current: 2 }, conditions: [] });
+    expect(applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 8 }]).state.actors.g!.hp.current).toBe(0);
   });
 });
