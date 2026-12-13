@@ -62,7 +62,9 @@ export type ModifierTargetCategory =
   /** V4-167 (Fureur élémentaire améliorée) : des mètres de portée en plus pour les sorts mineurs (`porteeDuSortMineur`). */
   | "spell_range"
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
-  | "world";
+  | "world"
+  /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
+  | "martial_arts";
 
 export interface ModifierTargetOption {
   target: string;
@@ -143,6 +145,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).
   ...WORLD_CAPABILITIES.map((c): ModifierTargetOption => ({ target: c, category: "world" })),
+  // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
+  { target: "martial_arts.die", category: "martial_arts" },
+  { target: "empowered_strikes", category: "defense_trait" },
+  { target: "jump.double", category: "jump" },
+  { target: "speed_halved", category: "defense_trait" },
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -180,6 +187,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   spell_dc: ["add"],
   spell_range: ["add"],
   world: ["set", "max"],
+  martial_arts: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

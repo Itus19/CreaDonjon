@@ -18,6 +18,7 @@ import {
 } from "@/lib/ui/initiative";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
+import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 import { ErreurLancer, sortieSansDes, type CibleDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
@@ -87,6 +88,12 @@ export interface ParametresJetCible {
    */
   pastillesCoupBrutal?: PastilleDeJet[];
   /**
+   * V4-172 (esquisse 2A) : les techniques du moine, proposées dans l'outil des dégâts qui suit une touche ;
+   * filtrées selon la frappe (`techniquesPourLaFrappe`) : la Technique de la Paume sur une frappe du Déluge,
+   * la Paume vibratoire à mains nues.
+   */
+  pastillesDuMoine?: PastilleDeJet[];
+  /**
    * V4-134 (esquisse 2A) : le libellé du bouton « Relancer l'attaque · Sort ciblé · 1 pt », proposé dans le
    * résultat d'une attaque de sort ratée quand l'ensorceleur a choisi Sort ciblé. Le serveur revérifie tout.
    */
@@ -137,18 +144,41 @@ export const PASTILLE_COUP_BRUTAL = "brutal";
 export const PREFIXE_EFFET_BRUTAL = "brutal:";
 /** V4-146 (esquisse A) — l'Arme sacrée prise avec l'attaque, sur l'action d'arme. */
 export const PASTILLE_ARME_SACREE = "sacred";
+/** V4-172 (esquisse 1A) — la frappe du moine prise au jet : action Bonus (Arts martiaux) ou Déluge de coups. */
+export const PASTILLE_FRAPPE_BONUS = "monk:bonus";
+export const PASTILLE_DELUGE = "monk:flurry";
+/** V4-172 (esquisse 2A) — une technique du moine cochée aux dégâts (`monk-tech:<technique>`). */
+export const PREFIXE_TECHNIQUE = "monk-tech:";
+
+/** Les pastilles des techniques que la frappe permet : la Paume (hésiter, bourrade, renverser) sur une frappe du Déluge, la Paume vibratoire à mains nues. */
+export function techniquesPourLaFrappe(pastilles: readonly PastilleDeJet[] | undefined, action: DemandeJetCible["action"]): PastilleDeJet[] {
+  if (!pastilles || action.kind !== "weapon") return [];
+  return pastilles.filter((p) => {
+    const t = p.id.slice(PREFIXE_TECHNIQUE.length);
+    if (t === "addle" || t === "push" || t === "topple") return action.monkStrike === "flurry";
+    if (t === "quivering") return action.itemId === "unarmed";
+    return true;
+  });
+}
 
 function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
   if (!cochees || cochees.length === 0) return action;
   if (action.kind === "weapon") {
     const effets = cochees.filter((c) => c.startsWith(PREFIXE_EFFET_BRUTAL)).map((c) => c.slice(PREFIXE_EFFET_BRUTAL.length));
     const connus = effets.filter((e): e is (typeof COUPS_BRUTAUX)[number] => (COUPS_BRUTAUX as readonly string[]).includes(e));
+    const techniques = cochees
+      .filter((c) => c.startsWith(PREFIXE_TECHNIQUE))
+      .map((c) => c.slice(PREFIXE_TECHNIQUE.length))
+      .filter((x): x is TechniqueDuMoine => (TECHNIQUES_DU_MOINE as readonly string[]).includes(x));
     return {
       ...action,
       ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
+      // Le Déluge l'emporte sur la frappe d'action Bonus si les deux sont cochées.
+      ...(cochees.includes(PASTILLE_DELUGE) ? { monkStrike: "flurry" as const } : cochees.includes(PASTILLE_FRAPPE_BONUS) ? { monkStrike: "bonus" as const } : {}),
+      ...(techniques.length > 0 ? { monkTechniques: techniques.slice(0, 3) } : {}),
     };
   }
   if (action.kind !== "spell") return action;
@@ -236,7 +266,11 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             critique: degats.critique,
             avantageInitial: undefined,
             // V4-130 (esquisse B) : le Coup brutal pris au jet propose ses effets ici, après la touche.
-            pastilles: degats.demande.action.kind === "weapon" && degats.demande.action.brutal ? p.pastillesCoupBrutal : undefined,
+            // V4-172 (esquisse 2A) : les techniques du moine que la frappe permet, avec.
+            pastilles: [
+              ...(degats.demande.action.kind === "weapon" && degats.demande.action.brutal ? (p.pastillesCoupBrutal ?? []) : []),
+              ...techniquesPourLaFrappe(p.pastillesDuMoine, degats.demande.action),
+            ],
           });
           const suite: SuiteDeJet = { libelle: textes.lancerDegats(p.formule), lancer: lancerDegats, preReglage };
           if (validationMjRequise(p.acteur, cible)) {

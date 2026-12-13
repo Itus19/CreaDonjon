@@ -307,6 +307,24 @@ export function choixDuBarbare(p: { classes: readonly { class: { kind: string; k
 }
 type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
 
+/**
+ * V4-172 (esquisses 1A et 2A) — ce que le moine choisit à la table, d'après ses niveaux : la frappe à mains
+ * nues (Arts martiaux, niveau 1) et sa frappe d'action Bonus, le Déluge de coups (2), Étourdir (5), les
+ * Techniques de la Paume (Credo de la Paume, 3) et la Paume vibratoire (17). Le serveur revérifie tout.
+ */
+export function choixDuMoine(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): {
+  mainsNues: boolean;
+  deluge: boolean;
+  etourdir: boolean;
+  paume: boolean;
+  vibratoire: boolean;
+} {
+  const moine = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "monk");
+  const niveau = moine?.level ?? 0;
+  const paume = moine?.subclass?.kind === "rule" && moine.subclass.key === "warrior-of-the-open-hand";
+  return { mainsNues: niveau >= 1, deluge: niveau >= 2, etourdir: niveau >= 5, paume: paume && niveau >= 3, vibratoire: paume && niveau >= 17 };
+}
+
 /** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
 export function armeSacreeOfferte(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): boolean {
   const paladin = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "paladin");

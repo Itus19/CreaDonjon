@@ -276,6 +276,13 @@ export const wildShapeSchema = z.discriminatedUnion("geste", [
   z.object({ geste: z.literal("redevenir"), campaignId: z.string().uuid() }),
 ]);
 
+/** V4-172 (esquisse 3A) : la Paume vibratoire à la table — lire les créatures qui vibrent, achever ou laisser. */
+export const quiveringPalmSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("lire"), campaignId: z.string().uuid() }),
+  z.object({ geste: z.literal("achever"), campaignId: z.string().uuid(), participantId: z.string().uuid() }),
+  z.object({ geste: z.literal("laisser"), campaignId: z.string().uuid(), participantId: z.string().uuid() }),
+]);
+
 export const activateFeatureSchema = z.object({
   campaignId: z.string().uuid(),
   ruleKey: z.string().min(1).max(200),

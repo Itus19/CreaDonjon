@@ -1,4 +1,5 @@
 import "server-only";
+import { modDeLutte } from "@/src/core/rules/moine";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -257,7 +258,7 @@ async function jouerEmpoignadeOuPoussee(
   const lu2 = { ...lu, budget: paye.budget };
   const fini = (fait: string, zone?: LutteJouee["zone"]): LutteJouee => ({ geste: { budget: paye.budget, over: paye.over, neuf: p.neuf, lu: lu2 }, fait, ...(zone ? { zone } : {}) });
 
-  const dd = ddDeLutte({ forMod: ctx.sheet.abilities.str.mod, maitrise: ctx.sheet.proficiencyBonus });
+  const dd = ddDeLutte({ forMod: modDeLutte(ctx.sheet), maitrise: ctx.sheet.proficiencyBonus });
   const etatsCible = etatsDe(cible);
   const profilCible = profilDEtats({ conditions: etatsCible.map((key) => ({ key: cleDEtat(key), sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsCible);
