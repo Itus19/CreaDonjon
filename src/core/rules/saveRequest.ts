@@ -35,6 +35,8 @@ export const zSaveRequestEffect = z.object({
       spell: z.boolean().optional(),
       magic: z.boolean().optional(),
       conditions: z.array(z.string().min(1)).max(15).optional(),
+      /** V4-149 : le type de la créature qui impose la sauvegarde (`fiend`, `undead`) : le Périmètre sacré du Nimbe. */
+      creature_types: z.array(z.string().min(1).max(40)).max(4).optional(),
     })
     .strict()
     .optional(),
@@ -89,10 +91,10 @@ export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 export type TenueDEtat = NonNullable<SaveRequestEffect["hold"]>;
 
 /** V4-106 : la source figée d'une demande, dans la forme du noyau (`SourceDeSauvegarde`). */
-export function sourceDeLaDemande(effect: SaveRequestEffect): { sort?: boolean; magique?: boolean; etats?: string[] } | undefined {
+export function sourceDeLaDemande(effect: SaveRequestEffect): { sort?: boolean; magique?: boolean; etats?: string[]; typesDeCreature?: string[] } | undefined {
   const s = effect.source;
   if (!s) return undefined;
-  return { ...(s.spell ? { sort: true } : {}), ...(s.magic ? { magique: true } : {}), ...(s.conditions ? { etats: s.conditions } : {}) };
+  return { ...(s.spell ? { sort: true } : {}), ...(s.magic ? { magique: true } : {}), ...(s.conditions ? { etats: s.conditions } : {}), ...(s.creature_types ? { typesDeCreature: s.creature_types } : {}) };
 }
 
 /**

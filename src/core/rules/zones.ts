@@ -484,6 +484,24 @@ export function coupsDuMoment(p: {
 }
 
 /**
+ * V4-149 — sans plan (le solo qui se joue par zones : au contact, proche,
+ * loin), les zones qui SUIVENT un porteur se lisent à la distance de la
+ * créature à ce porteur : chacune est reposée au centre, la créature à cette
+ * distance (l'Aura du Nimbe sacré, 3 m : au contact, oui ; proche, à 9 m,
+ * seulement avec Aura étendue). Les zones posées sur un objet et les murs ne
+ * se lisent pas ainsi. Rend des zones posées, à passer à `coupsDuMoment` ou
+ * `enPleinSoleilDansLesZones` avec `pointADistance`.
+ */
+export function zonesDuPorteurADistance(effects: readonly EffetAZone[], porteur: string): ZonePosee[] {
+  return zonesPosees(
+    effects.filter((e) => e.bearer === porteur && e.zone?.anchor === "bearer" && e.zone.wall === undefined),
+    () => ({ x: 0, y: 0 }),
+  );
+}
+/** Le point où se tient, pour `zonesDuPorteurADistance`, une créature à `metres` du porteur. */
+export const pointADistance = (metres: number): Point => ({ x: metres, y: 0 });
+
+/**
  * Les états qui tombent quand une créature sort d'une zone : ceux des coups
  * `while_inside` (Toile d'araignée : Entravé « tant qu'elle est dans la
  * toile »). Dedans au départ, dehors à l'arrivée. L'appelant ne retire que
@@ -602,9 +620,11 @@ export interface SceneEnUnPoint {
   darkness: "normal" | "magical" | null;
   difficultTerrain: boolean;
   silence: boolean;
+  /** V4-149 : une zone de lumière du soleil couvre le point (Nimbe sacré). */
+  sunlight: boolean;
 }
 
-const SCENE_NEUTRE: SceneEnUnPoint = { obscured: null, darkness: null, difficultTerrain: false, silence: false };
+const SCENE_NEUTRE: SceneEnUnPoint = { obscured: null, darkness: null, difficultTerrain: false, silence: false, sunlight: false };
 
 /** La scène en un point : la plus forte de chaque zone qui le couvre (lourd l'emporte sur léger, magique sur normal). */
 export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
@@ -616,8 +636,18 @@ export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
     if (sc.darkness === "magical" || (sc.darkness === "normal" && s.darkness === null)) s.darkness = sc.darkness;
     if (sc.difficult_terrain) s.difficultTerrain = true;
     if (sc.silence) s.silence = true;
+    if (sc.sunlight) s.sunlight = true;
   }
   return s;
+}
+
+/**
+ * V4-149 — la créature est-elle en plein soleil par une zone (l'aura du Nimbe
+ * sacré) ? La situation `in_sunlight` vaut alors pour elle, comme sous le
+ * soleil du combat. Sans position : non (un fait qu'on ne sait pas établir est faux).
+ */
+export function enPleinSoleilDansLesZones(zones: readonly ZonePosee[], pos: Point | null): boolean {
+  return pos !== null && zones.some((z) => z.zone.scene?.sunlight === true && dansLaZone(z, pos));
 }
 
 /**

@@ -22,7 +22,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
-import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { campDeLaLigne, effetsDesZonesPour, zonesDesLignes } from "@/src/server/services/zonesLecture";
+import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesDuPorteurADistance, type ZonePosee } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -102,7 +103,7 @@ import { resolveCharacterActionContext, type CharacterActionContext } from "@/sr
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
-import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
+import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
@@ -1187,6 +1188,15 @@ export async function jouerTourDesPnj(
    * (Résistance naine, Ascendance féerique), ou les traits de la fiche allégée d'un PNJ (Résistance à la magie).
    * La fiche du personnage n'est lue ici que si elle l'est déjà.
    */
+  /** V4-149 : le type d'une ligne en clé du SRD, pour les sauvegardes qu'elle impose (le Périmètre sacré contre un Fiélon ou un Mort-vivant). */
+  const typesDeLaSource = (l: CombatParticipantRow): Pick<SourceDeSauvegarde, "typesDeCreature"> => {
+    const brut = l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
+    const cle = brut ? typeDeCreatureSrd(brut) : null;
+    return cle ? { typesDeCreature: [cle] } : {};
+  };
+  /** V4-149 : l'avantage en situation d'une cible contre le souffle ou la capacité d'une créature (son type seul compte ici). */
+  const avantageContreLaCreature = (cible: CombatParticipantRow, ability: Ability, source: CombatParticipantRow): Ability[] =>
+    typesDeLaSource(source).typesDeCreature && situationDeSauvegarde(cible, ability, typesDeLaSource(source)) === "advantage" ? [ability] : [];
   const situationDeSauvegarde = (ligne: CombatParticipantRow, ability: Ability, source: SourceDeSauvegarde): Avantage => {
     const faitsDuJet = faitsDeSauvegarde(source, etatsActuels(ligne), definitions);
     if (ligne.id === pj.id) return ficheDuPj ? sauvegardeEnSituation(ficheDuPj.sheet, ability, faitsDuJet).avantage : "normal";
@@ -1221,7 +1231,8 @@ export async function jouerTourDesPnj(
       ? allieAuContact(at[cible.id]!, allies.map((l) => ({ pos: at[l.id] ?? null, conditions: etatsActuels(l) })), definitions)
       : cible.id === pj.id && allies.some((l) => l.entity_id !== null && present.find((x) => x.entityId === l.entity_id)?.zone === "engaged" && !estNeutralise(etatsActuels(l)));
     if (contact) out.push("ally_adjacent_to_target");
-    if (lumiere && (await enPleinSoleil())) out.push("in_sunlight");
+    // V4-149 : ou dans une zone de lumière du soleil (l'aura du Nimbe sacré).
+    if (lumiere && ((await enPleinSoleil()) || (await auSoleilDUneZone(pnj)))) out.push("in_sunlight");
     return out;
   };
   /**
@@ -1288,7 +1299,8 @@ export async function jouerTourDesPnj(
       const saveOutcomes = issuesAvecEsquive(
         Object.fromEntries(ABILITIES.flatMap((a) => {
           const parSesEtats = sauvegardeSelonEtats(profilCible, a);
-          const enSituationSave = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)! })) : parSesEtats;
+          // V4-149 : et contre le type de l'assaillant (Périmètre sacré contre un Fiélon ou un Mort-vivant).
+          const enSituationSave = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)!, ...typesDeLaSource(pnj) })) : parSesEtats;
           const issue = ficheCible ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : enSituationSave;
           return issue ? [[a, issue] as const] : [];
         })),
@@ -1561,6 +1573,64 @@ export async function jouerTourDesPnj(
     }
     pv.set(id, apres);
     return effet;
+  };
+  /**
+   * V4-149 (D5) — les zones qui durent autour d'une ligne (le Nimbe sacré d'un paladin) : sur le plan, à leurs places
+   * (les jetons tels que ce tour les a déplacés) ; sans plan, les zones qui suivent le personnage, lues à la distance
+   * de la zone de combat de la ligne (`zonesDuPorteurADistance`). Coût (QUOTAS) : les effets du combat, une lecture
+   * partagée par tout le tour des PNJ (`effetsDuCombatLus`), puis rien.
+   */
+  const pcIdsDesZones = new Set(pj.entity_id ? [pj.entity_id] : []);
+  const zonesAutourDe = async (ligne: CombatParticipantRow): Promise<{ zones: ZonePosee[]; pos: Point | null; campDe: (id: string) => string | null }> => {
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+    const avecZone = effetsDuCombatLus.filter((e) => e.zone !== undefined);
+    if (avecZone.length === 0) return { zones: [], pos: null, campDe: () => null };
+    if (surLePlanPnj(ligne)) {
+      const placees = lignes.map((l) => (at[l.id] ? { ...l, pos_x: at[l.id]!.x, pos_y: at[l.id]!.y } : l));
+      const lu = zonesDesLignes(avecZone, placees, pcIdsDesZones);
+      return { zones: lu.zones, pos: at[ligne.id]!, campDe: lu.campDe };
+    }
+    const metres = distanceDeZone(ligne.entity_id ? (zones.get(ligne.entity_id) ?? null) : null);
+    if (metres === null || !pj.entity_id) return { zones: [], pos: null, campDe: () => null };
+    return { zones: zonesDuPorteurADistance(avecZone, pj.entity_id), pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
+  };
+  /** V4-149 (E7) — la ligne est-elle en plein soleil par une zone (l'aura du Nimbe sacré) ? */
+  const auSoleilDUneZone = async (ligne: CombatParticipantRow): Promise<boolean> => {
+    const z = await zonesAutourDe(ligne);
+    return enPleinSoleilDansLesZones(z.zones, z.pos);
+  };
+  /**
+   * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
+   * de dégâts radiants), dés et sauvegardes du serveur (règle 8). Rend les phrases du journal.
+   */
+  const coupsDeZoneAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
+    const { zones: autour, pos, campDe } = await zonesAutourDe(pnj);
+    if (!pos || autour.length === 0) return [];
+    const dus = coupsDuMoment({ zones: autour, creature: { id: porteurDeLaLigne(pnj, pcIdsDesZones), team: campDeLaLigne(pnj, pcIdsDesZones), pos }, moment: "turn_start", campDe, dejaFrappe: () => false });
+    const dits: string[] = [];
+    for (const du of dus) {
+      if ((pv.get(pnj.id) ?? 0) <= 0) break;
+      let total: number | null = null;
+      if (du.coup.save) {
+        const carac = du.coup.save.ability;
+        const parSesEtats = sauvegardeSelonEtats(profilDe(pnj), carac);
+        if (parSesEtats !== "fail") {
+          const d1 = serverRng.nextInt(20) + 1;
+          const d2 = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
+          const d20 = parSesEtats === "advantage" ? Math.max(d1, d2) : parSesEtats === "disadvantage" ? Math.min(d1, d2) : d1;
+          total = d20 + (await sauvegardeDe(pnj, carac));
+        }
+      }
+      const issue = resoudreCoup(du.coup, total, serverRng);
+      await toucher(pnj, issue.degats?.amount ?? 0, issue.conditions, issue.degats ? [issue.degats.damage_type] : []);
+      const morceaux = [
+        ...(du.coup.save ? [`sauvegarde de ${ABILITY_LABELS[du.coup.save.ability]} ${issue.sauvegarde === null ? "ratée d'office" : `${issue.sauvegarde} contre DD ${du.coup.save.dc}, ${issue.reussie ? "réussie" : "ratée"}`}`] : []),
+        ...(issue.degats ? [`${issue.degats.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[issue.degats.damage_type] ?? issue.degats.damage_type}`] : []),
+        ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
+      ];
+      if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);
+    }
+    return dits;
   };
   /**
    * V4-119 — la botte de l'arme d'un PNJ qui a le trait « Maîtrise des armes » (`bottesDesPnj.ts`), jouée par le même
@@ -1846,7 +1916,7 @@ export async function jouerTourDesPnj(
   ): Promise<void> => {
     const { incantation, sort, mecanique } = lu;
     const ids = mecanique.zone ? areaTargetsInScene({ zone: mecanique.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }) : [cible.id];
-    const source: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
+    const source: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource(l) };
     const cibles: CibleDeSort[] = [];
     for (const id of ids) {
       const p = lignes.find((x) => x.id === id);
@@ -1971,7 +2041,7 @@ export async function jouerTourDesPnj(
       }
       const cap = npcSaveActionFromAction(a)!;
       const prises = areaTargetsInScene({ zone: cap.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }).flatMap((id) => lignes.filter((x) => x.id === id));
-      const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: sauvegardesAvecAvantage(etatsActuels(p)) })));
+      const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: [...sauvegardesAvecAvantage(etatsActuels(p)), ...avantageContreLaCreature(p, cap.ability, l)] })));
       const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
       const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
       faits.push(`${l.label} utilise ${nom} (action légendaire${cap.failDamage ? ` ; dégâts : ${r.degatsLances} ${type}` : ""}).`);
@@ -2265,6 +2335,14 @@ export async function jouerTourDesPnj(
         for (const x of parts) await toucher(dedans, x.montant, [], [x.type]);
         const lu = parts.map((x) => `${x.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[x.type] ?? x.type}`).join(" et ");
         if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
+      }
+    }
+    // V4-149 (D5) : les zones où il débute son tour (le Nimbe sacré d'un paladin). Une panne n'emporte pas le tour.
+    if (auCombat(pnj)) {
+      try {
+        faits.push(...(await coupsDeZoneAuDebutDuTour(pnj)));
+      } catch (err) {
+        console.error("Coups de zone au début du tour d'un PNJ impossibles", pnj.id, err);
       }
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
@@ -2869,7 +2947,7 @@ export async function jouerTourDesPnj(
             }
             const profilCibleDuSort = profilDe(ligne);
             // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
-            const sourceDuSort: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
+            const sourceDuSort: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource(pnj) };
             cibles.push({
               id: ligne.id,
               label: ligne.label,
@@ -3172,6 +3250,8 @@ export async function jouerTourDesPnj(
             avantage: [
               ...sauvegardesAvecAvantage(etatsActuels(p)),
               ...(p.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, cap.ability, etatsActuels(p)) === "advantage" ? [cap.ability] : []),
+              // V4-149 : le Périmètre sacré contre le souffle d'un Fiélon ou d'un Mort-vivant.
+              ...avantageContreLaCreature(p, cap.ability, pnj),
             ],
             // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
             ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),

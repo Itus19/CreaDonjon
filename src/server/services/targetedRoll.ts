@@ -47,7 +47,7 @@ import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
-import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -1314,6 +1314,15 @@ export async function resolveTargetedRoll(
     const alliesDeLAssaillant = attaquant ? tousParticipants.filter((p) => p.id !== attaquant.id && p.id !== target.id && p.is_ally === attaquant.is_ally && (p.hp_current ?? 1) > 0) : [];
     // V4-173 : Chasseur précis, les marques que le PJ a posées sur sa cible comptent dans les faits de l'attaque.
     const marquesDuJet = action.kind === "weapon" ? await faitsDesMarques() : undefined;
+    // V4-149 : l'assaillant dans une zone de lumière du soleil (l'aura du Nimbe sacré) ; lu seulement si une de ses
+    // règles lit le soleil (Sensibilité au soleil) et que le combat n'est pas déjà en plein soleil.
+    const litLeSoleil = (mods: readonly { if?: unknown }[]) => mods.some((m) => JSON.stringify(m.if ?? null).includes('"in_sunlight"'));
+    const soleilDeZone =
+      !enPleinSoleil(combat.lighting) &&
+      attaquant !== undefined &&
+      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(monster.traits))) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers)))
+        ? await enPleinSoleilParUneZone(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, ligne: attaquant, callerIsGm: !joueur })
+        : false;
     const faitsDuJet: FaitsDuJet = {
       ...(marquesDuJet?.marques ? { marques: marquesDuJet.marques } : {}),
       situations: [
@@ -1321,7 +1330,7 @@ export async function resolveTargetedRoll(
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
-        ...(enPleinSoleil(combat.lighting) ? (["in_sunlight"] as const) : []),
+        ...(enPleinSoleil(combat.lighting) || soleilDeZone ? (["in_sunlight"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),

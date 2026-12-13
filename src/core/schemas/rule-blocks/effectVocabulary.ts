@@ -246,6 +246,8 @@ export const zZoneScene = z.object({
   darkness: z.enum(["normal", "magical"]).optional(),
   difficult_terrain: z.boolean().optional(),
   silence: z.boolean().optional(),
+  /** V4-149 (Nimbe sacré) : la zone est inondée d'une Lumière vive qui est la lumière du soleil (Sensibilité au soleil). */
+  sunlight: z.boolean().optional(),
 });
 
 /**

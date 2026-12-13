@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -256,6 +256,22 @@ export async function effetsDesZonesPour(
     label: z.label,
     modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
   }));
+}
+
+/**
+ * V4-149 — la ligne est-elle en plein soleil par une zone (l'aura du Nimbe
+ * sacré) ? Pour la situation `in_sunlight` (Sensibilité au soleil). Sans
+ * position : non. Coût (QUOTAS) : une lecture des effets du combat ;
+ * l'appelant ne la demande que si une règle lit le soleil.
+ */
+export async function enPleinSoleilParUneZone(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; ligne: CombatParticipantRow; callerIsGm: boolean },
+): Promise<boolean> {
+  const pos = posOf(p.ligne);
+  if (!pos) return false;
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.ligne.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  return enPleinSoleilDansLesZones(scene.zones, pos);
 }
 
 /**
