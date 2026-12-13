@@ -180,6 +180,11 @@
     "titreDegats": "{nom} · Dégâts",
     "titreLancer": "{nom} · Lancer",
     "sortLance": "Sort lancé, sans dégâts à montrer.",
+    "chercherTitre": "Qui cherchez-vous ?",
+    "chercherPersonne": "Personne en particulier",
+    "revelee": "{nom} est trouvé, il n'est plus Caché.",
+    "briseurTitre": "Briseur de hordes · une fois par tour",
+    "proieTitre": "Proie supérieure",
     "ouvertureImpossible": "L'outil de dés n'a pas pu s'ouvrir."
   },
   "monde": {
@@ -404,7 +409,7 @@
         "deQui": "De qui",
         "quand": "Quand",
         "jets": { "attack": "Une attaque", "save": "Une sauvegarde", "check": "Un test", "d20": "Un d20 (attaque, sauvegarde ou test)", "damage": "Des dégâts" },
-        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui" },
+        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "damage_against_self": "Des dégâts contre moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui" },
         "moments": { "rolled": "Le dé est lancé", "hit": "L'attaque touche", "failed": "Le jet est raté", "succeeded": "Le jet est réussi", "natural": "Le d20 donne une valeur précise", "critical": "L'attaque est un coup critique" },
         "valeurDuD20": "Valeur du d20 (1 à 20)",
         "seuilDuD20": "Seuil du d20 (cette valeur ou moins)",
@@ -577,7 +582,8 @@
       "tourSuivant": "Le prochain tour",
       "sujet": {
         "bearer": "Le porteur",
-        "source": "La source"
+        "source": "La source",
+        "current": "La créature dont c’est le tour"
       },
       "concentration": "Concentration de la source",
       "priseFinSi": "Prend fin si",
@@ -2491,6 +2497,7 @@
     "annulerAide": "Annuler la dernière action",
     "aucunCombat": "Aucun combat pour cette campagne.",
     "aucunParticipant": "Aucun participant — ajoutez-en avec « + Ajouter ».",
+    "secondTourLigne": "{nom} · 2e tour",
     "aucuneAction": "Aucune action disponible pour ce participant.",
     "aucuneFiche": "Aucune fiche disponible pour cette entrée.",
     "ca": "CA",
@@ -2657,6 +2664,7 @@
     "ordreDuTour": "Ordre du tour",
     "creatureSelectionnee": "Créature sélectionnée",
     "selectionner": "Sélectionner {nom}",
+    "secondTour": "2e tour",
     "tourEnCours": "tour en cours",
     "caCourt": "CA {n}",
     "etatsEnPlus": "+{n}",
@@ -2939,6 +2947,7 @@
       "planAfficher": "Afficher le plan",
       "aria": "Écran de combat",
       "ordreAria": "Ordre du tour",
+      "secondTourLigne": "{nom} · 2e tour",
       "tourDe": "Tour de {nom}",
       "aToi": "à toi",
       "maFiche": "Ma fiche",

@@ -5,6 +5,7 @@ import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
+import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -67,6 +68,8 @@ import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
 import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
 import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
+import { BRISEUR_DE_HORDES } from "@/src/core/rules/rodeur";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
@@ -163,7 +166,10 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const item = ctx.inventoryData?.items.find((i) => i.id === intent?.action_id);
       const ref = (item as { ref?: { kind?: string; key?: string } } | undefined)?.ref;
       const legere = ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
-      return legere ? { kind: "attack", light: "weapon" } : { kind: "attack" };
+      // V4-173 : la cible de l'attaque, pour Briseur de hordes (la distance est lue sur le plan au moment de payer).
+      const cible = (intent as { target_id?: unknown } | undefined)?.target_id;
+      const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde } : { kind: "attack", ...horde };
     }
     case "cast_spell": {
       const c = spellCost(detail);
@@ -594,10 +600,16 @@ async function applyResolvedTurn(
       ? null
       : await clercSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
   const clercEnCombat = clerc?.geste ? { geste: clerc.geste, fait: clerc.fait, aide: null } : null;
+  // V4-173 : le rôdeur par la phrase (Voile de la nature, Infatigable) ; hors combat, le fait seul.
+  const rodeur =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || params.choiceKind !== "free"
+      ? null
+      : await rodeurSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const rodeurEnCombat = rodeur?.geste ? { geste: rodeur.geste, fait: rodeur.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -814,6 +826,7 @@ async function applyResolvedTurn(
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
+  if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);
   if (moineLibre && !moineLibre.geste) faitsDuPlan.push(moineLibre.fait);
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (milieu) faitsDuPlan.push(...milieu.faits);
@@ -1373,7 +1386,9 @@ async function applyResolvedTurn(
     ? [`${ctx.entityName} ne peut pas faire ce geste (${geste.interdit}) : hors règle.`]
     : geste?.over
       ? [`${ctx.entityName} : ce geste dépasse ce qui reste du tour (hors budget).`]
-      : [];
+      : geste && "hordeBreaker" in geste && geste.hordeBreaker
+        ? [`${ctx.entityName} enchaîne sur une autre créature de la horde (Briseur de hordes) : cette attaque ne coûte rien au tour.`]
+        : [];
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
     changes: [...changes, ...extra, ...horsBudget],

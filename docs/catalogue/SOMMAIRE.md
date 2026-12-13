@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (81 Ko, 13 sections)
+## Ecrans.dc.html (83 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `curseur` | Curseur de plage horaire | components/shell/scheduling/TimeRangeSlider.tsx | 2 |
 | `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 2 |
 | `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
-| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 12 |
+| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 15 |
 | `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
 | `frise-du-calcul` | Frise du calcul de l'histoire | components/shared/FriseDuCalcul.tsx | 8 |
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |

@@ -8,7 +8,8 @@ import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { avecSecondsToursCompacts, entreesDuJournal, estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { secondsToursDeLaVue } from "@/lib/ui/secondTour";
 import type { RemoteFeedMessage } from "@/src/core/remote/feed";
 import { dernierMessage } from "@/lib/ui/filMele";
 import { useNonLusDuFil } from "@/components/distance/useNonLusDuFil";
@@ -43,6 +44,7 @@ import ZoneAOnglets from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
+import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 
 /**
  * V4-163 (maquette du 12 décembre 2026, esquisse C) — l'écran de combat des
@@ -80,6 +82,7 @@ export default function EcranDeCombatJoueuse({
   reperes,
   onRelire,
   aDistance,
+  savoirDuChasseur = false,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -99,6 +102,8 @@ export default function EcranDeCombatJoueuse({
    * seulement à son tour.
    */
   aDistance?: { feed: readonly RemoteFeedMessage[]; rendreLeFil: (p: { entrees: EntreeJournal[]; erreur: string | null }) => ReactNode };
+  /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur ; la ligne d'une proie marquée dit ce qu'on en sait. */
+  savoirDuChasseur?: boolean;
 }) {
   const t = useTranslations("combatJoueur.ecran");
   const tb = useTranslations("bataille");
@@ -139,10 +144,17 @@ export default function EcranDeCombatJoueuse({
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
   const effets = zonesEtEffetsJoueuse({ zones, participants });
-  const lignes = lignesCompactesJoueuse(participants, moiId, (w) => {
-    const c = cleBlessure(w);
-    return c ? tj(c) : "";
-  });
+  // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.
+  const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
+  const lignes = avecSecondsToursCompacts(
+    lignesCompactesJoueuse(participants, moiId, (w) => {
+      const c = cleBlessure(w);
+      return c ? tj(c) : "";
+    }),
+    participants,
+    secondsToursDeLaVue(participants),
+    { turnIndex: combat.turnIndex, enCours: combat.status === "running" }
+  ).map((l) => (savoir[l.id] ? { ...l, savoir: savoir[l.id] } : l));
 
   /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
@@ -282,7 +294,7 @@ export default function EcranDeCombatJoueuse({
         </div>
       ) : (
         <>
-          <OrdreDuTourBande participants={participants} moiId={moiId} />
+          <OrdreDuTourBande participants={participants} moiId={moiId} combat={combat} />
           <div ref={centre} className="flex min-h-0 flex-1 flex-col">
             {hautDeLEcran}
             {voletEnOnglet

@@ -31,6 +31,8 @@ export const skillCheckSchema = z.object({
   dc: dcField,
   hidden: z.boolean(),
   dcPrivate: dcPrivateField,
+  /** V4-173 (esquisse 1A) : la créature cherchée ou pistée, une ligne du combat. */
+  cible: z.string().regex(/^participant:[0-9a-f-]{36}$/).optional(),
 });
 
 export const savingThrowSchema = z.object({

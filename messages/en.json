@@ -179,6 +179,11 @@
     "titreDegats": "{nom} · Damage",
     "titreLancer": "{nom} · Cast",
     "sortLance": "Spell cast, no damage to show.",
+    "chercherTitre": "Who are you looking for?",
+    "chercherPersonne": "Nobody in particular",
+    "revelee": "{nom} is found and is no longer Hidden.",
+    "briseurTitre": "Horde Breaker · once per turn",
+    "proieTitre": "Superior Hunter's Prey",
     "ouvertureImpossible": "The dice tool could not open."
   },
   "monde": {
@@ -403,7 +408,7 @@
         "deQui": "Rolled by",
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
-        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
+        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
         "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
@@ -576,7 +581,8 @@
       "tourSuivant": "The next turn",
       "sujet": {
         "bearer": "The bearer",
-        "source": "The source"
+        "source": "The source",
+        "current": "Whoever’s turn it is"
       },
       "concentration": "Tied to the source's concentration",
       "priseFinSi": "Ends if",
@@ -2490,6 +2496,7 @@
     "annulerAide": "Undo the last action",
     "aucunCombat": "No combat for this campaign.",
     "aucunParticipant": "No participant — add some with “+ Add”.",
+    "secondTourLigne": "{nom} · 2nd turn",
     "aucuneAction": "No action available for this participant.",
     "aucuneFiche": "No sheet available for this entry.",
     "ca": "AC",
@@ -2656,6 +2663,7 @@
     "ordreDuTour": "Turn order",
     "creatureSelectionnee": "Selected creature",
     "selectionner": "Select {nom}",
+    "secondTour": "2nd turn",
     "tourEnCours": "current turn",
     "caCourt": "AC {n}",
     "etatsEnPlus": "+{n}",
@@ -2934,6 +2942,7 @@
       "planAfficher": "Show the map",
       "aria": "Combat screen",
       "ordreAria": "Turn order",
+      "secondTourLigne": "{nom} · 2nd turn",
       "tourDe": "{nom}'s turn",
       "aToi": "yours",
       "maFiche": "My sheet",

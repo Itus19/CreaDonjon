@@ -23,7 +23,11 @@ const zChoiceId = z.string().regex(/^[a-z0-9_-]+$/, "Identifiant en minuscules, 
  * ou à volonté (V4-129, Maîtrise des sorts : toujours au niveau le plus bas du sort).
  */
 export const zFreeCast = z.object({
-  uses: z.union([z.number().int().positive(), z.literal("proficiency"), z.literal("at_will")]),
+  /**
+   * V4-173 (Ennemi juré) : `{ column }` lit le nombre dans une colonne de la classe qui accorde le sort
+   * (`class_specific_favored_enemies` : 2 au niveau 1, 6 au niveau 17) ; la fiche calculée le remplace par le nombre.
+   */
+  uses: z.union([z.number().int().positive(), z.literal("proficiency"), z.literal("at_will"), z.object({ column: z.string().regex(/^[a-z0-9_]+$/) })]),
   refresh: z.enum(["short_rest", "long_rest"]),
   /** V4-110 (Maître des ombres) : gratuit seulement dans cette lumière, à la place du lanceur. */
   in_lighting: z.array(z.enum(["bright", "dim", "dark"])).min(1).optional(),
@@ -36,6 +40,8 @@ export const zFreeCast = z.object({
   from_level: z.number().int().min(1).max(20).optional(),
 });
 export type FreeCast = z.infer<typeof zFreeCast>;
+/** Le lancer gratuit tel que la fiche calculée le porte : la colonne de classe déjà lue. */
+export type FreeCastResolu = Omit<FreeCast, "uses"> & { uses: number | "proficiency" | "at_will" };
 
 /** Un sort qu'une option accorde d'office, à partir d'un niveau de personnage (lignage : niveaux 1, 3, 5). */
 export const zGrantedSpell = z.object({

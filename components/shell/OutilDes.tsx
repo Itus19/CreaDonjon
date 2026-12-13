@@ -23,11 +23,13 @@ import {
   pasDd,
   pasModificateur,
   peutLancer,
+  rangeesDePastilles,
   reserveDepuis,
   reserveLibre,
   testARelancer,
   titreOutil,
   type JetAffiche,
+  type OuvertureDeJet,
   type PreReglage,
   type Reserve,
   type SortieJet,
@@ -143,6 +145,10 @@ interface ResultatLocal {
   suite?: SuiteDeJet;
   /** V3.1-112 : la sauvegarde que ce jet a demandée, dont le verdict s'affiche sous le jet. */
   sauvegardeId?: string;
+  /** V4-173 (esquisse 1A) : la créature Cachée que ce test a trouvée. */
+  revelee?: string;
+  /** V4-173 (esquisse 2A) : les attaques proposées sous le résultat (Briseur de hordes). */
+  ouvertures?: OuvertureDeJet;
 }
 
 export default function OutilDes({
@@ -191,6 +197,11 @@ export default function OutilDes({
   /** V3.1-38 : la cible choisie parmi `actif.cibles`, et la liste des cibles ouverte ou non. */
   const [cibleId, setCibleId] = useState<string | null>(null);
   const [listeCibles, setListeCibles] = useState(false);
+  /** V4-173 (esquisse 1A) : la créature cherchée (Perception ou Survie), valable pour le préréglage qui la propose ; `null` : personne en particulier. */
+  const [chercheeChoisie, setChercheeChoisie] = useState<{ pour: PreReglage | null; id: string | null }>({ pour: null, id: null });
+  const chercheeId = chercheeChoisie.pour === actif ? chercheeChoisie.id : null;
+  /** V4-173 (esquisse 3A) : des dégâts qui attendent leurs pastilles (Proie supérieure) ; « Lancer » les envoie avec les cochées. */
+  const [suiteAttendue, setSuiteAttendue] = useState<SuiteDeJet | null>(null);
   /** V4-129 : les pastilles cochées, valables pour le préréglage qui les propose (un autre les oublie, sans effet de montage). */
   const [pastillesCochees, setPastillesCochees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const cochees = pastillesCochees.pour === actif ? pastillesCochees.ids : [];
@@ -228,30 +239,54 @@ export default function OutilDes({
     setCiblesZone({ pour: null, ids: [] });
     setEpargnees({ pour: null, ids: [] });
     setListeCibles(false);
+    setChercheeChoisie({ pour: null, id: null });
+    setSuiteAttendue(null);
+  }
+
+  /** V4-173 (esquisse 2A) : une pastille de Briseur de hordes ouvre l'outil sur la même arme, la nouvelle cible déjà choisie. */
+  function ouvrirUneAutreAttaque(choix: OuvertureDeJet["choix"][number]) {
+    if (enCours) return;
+    setActif(choix.preReglage);
+    setReserve(reserveDepuis(choix.preReglage.dice));
+    setModificateur(choix.preReglage.modifier);
+    setAvantage(choix.preReglage.advantage ?? "normal");
+    setCibleId(choix.cibleId);
+    setListeCibles(false);
+    setResultat(null);
+    setErreur(null);
+    setSuiteAttendue(null);
   }
 
   /** V3.1-38 (suite) : le geste proposé par le jet précédent (« Lancer les dégâts »), même cible. */
-  async function lancerSuite() {
-    const suite = resultat?.suite;
+  async function lancerSuite(attendue?: SuiteDeJet) {
+    const suite = attendue ?? resultat?.suite;
     if (!suite || enCours) return;
     // V3.1-106 : la grille passe aux dés des dégâts (et non plus le d20 de l'attaque) ; la cible reste.
-    if (suite.preReglage) {
+    if (suite.preReglage && !attendue) {
       setActif(suite.preReglage);
       setReserve(reserveDepuis(suite.preReglage.dice));
       setModificateur(suite.preReglage.modifier);
       setAvantage("normal");
+      // V4-173 (esquisse 3A) : des pastilles à choisir (Proie supérieure, effets du Coup brutal) : les dégâts attendent « Lancer ».
+      if (suite.preReglage.pastilles && suite.preReglage.pastilles.length > 0) {
+        setSuiteAttendue(suite);
+        setResultat(null);
+        setErreur(null);
+        return;
+      }
     }
+    setSuiteAttendue(null);
     setResultat(null);
     setEnCours(true);
     setErreur(null);
     try {
       const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-      const [sortie] = await Promise.all([suite.lancer(), attente]);
+      const [sortie] = await Promise.all([suite.lancer(attendue ? cochees : undefined), attente]);
       if (sortie === null) {
         setErreur(t("erreurJet"));
         return;
       }
-      setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: "normal", secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId });
+      setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: "normal", secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId, ...(sortie.ouvertures ? { ouvertures: sortie.ouvertures } : {}) });
       setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
     } catch (e) {
       console.error("Jet de dés non lancé", e);
@@ -271,6 +306,10 @@ export default function OutilDes({
 
   async function lancer(relance: boolean) {
     if (enCours) return;
+    if (suiteAttendue && !relance) {
+      await lancerSuite(suiteAttendue);
+      return;
+    }
     let url: string;
     let corps: object;
     let contexte: ContexteJet;
@@ -295,7 +334,7 @@ export default function OutilDes({
             setErreur(t("erreurJet"));
             return;
           }
-          setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: avantageEff, secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId });
+          setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: avantageEff, secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId, ...(sortie.ouvertures ? { ouvertures: sortie.ouvertures } : {}) });
       setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
         } catch (e) {
           console.error("Jet de dés non lancé", e);
@@ -309,7 +348,7 @@ export default function OutilDes({
         url = `/api/entities/${action.entityId}/actions/${cheminAction(action)}`;
         corps = {
           campaignId,
-          ...corpsAction(action),
+          ...corpsAction(action, actif?.chercher ? chercheeId : null),
           advantage: avantageEff,
           dc: contexte.dc,
           hidden: secret,
@@ -347,7 +386,7 @@ export default function OutilDes({
         return;
       }
       const sortie = (await res.json()) as SortieJet;
-      setResultat({ jet: jetDepuisSortie(sortie), contexte, relance });
+      setResultat({ jet: jetDepuisSortie(sortie), contexte, relance, ...(sortie.revealed ? { revelee: sortie.revealed } : {}) });
       if (relance) actif?.apresRelance?.();
       else actif?.apresJet?.();
     } catch (e) {
@@ -509,6 +548,25 @@ export default function OutilDes({
       <div className="flex min-h-[3.25rem] flex-col gap-1 text-xs text-ink-soft [@media(max-height:700px)]:min-h-0" aria-live="polite">
         {termine && jetAffiche && <DetailsJet jet={jetAffiche} ton={ton} />}
         {termine && resultat?.sauvegardeId && <VerdictSauvegarde requestId={resultat.sauvegardeId} />}
+        {/* V4-173 (esquisse 1A) : la créature Cachée trouvée n'est plus Cachée. */}
+        {termine && resultat?.revelee && <p className="font-semibold text-success">{t("revelee", { nom: resultat.revelee })}</p>}
+        {/* V4-173 (esquisse 2A) : Briseur de hordes, une pastille par créature à 1,5 m de la cible. */}
+        {termine && resultat?.ouvertures && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{resultat.ouvertures.titre}</span>
+            {resultat.ouvertures.choix.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => ouvrirUneAutreAttaque(c)}
+                disabled={enCours}
+                className="shrink-0 whitespace-nowrap rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+              >
+                {c.libelle} ▸
+              </button>
+            ))}
+          </div>
+        )}
         {erreur && (
           <p role="alert" className="text-danger">
             {erreur}
@@ -573,7 +631,10 @@ export default function OutilDes({
                       setCiblesZone({ pour: actif, ids });
                     }}
                   />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-semibold">{c.label}</span>
+                    {c.savoir && <small className="truncate text-ink-soft">{c.savoir}</small>}
+                  </span>
                   {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
                 </label>
                 {/* V4-144 (esquisse A) : « Épargné » au bout d'une ligne cochée, avec le Façonneur de sorts ou le Sort prudent. */}
@@ -602,7 +663,10 @@ export default function OutilDes({
                   c.id === cibleId ? "border border-accent text-accent" : "border border-transparent text-ink"
                 }`}
               >
-                <span className="min-w-0 truncate font-semibold">{c.label}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{c.label}</span>
+                  {c.savoir && <small className="truncate font-normal text-ink-soft">{c.savoir}</small>}
+                </span>
                 {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
               </button>
             </li>
@@ -610,25 +674,55 @@ export default function OutilDes({
         </ul>
       )}
 
-      {/* V4-129 : les choix à cocher avant le lancer (Surcharge, épargne du Façonneur de sorts). */}
-      {actif?.pastilles && actif.pastilles.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
-          {actif.pastilles.map((pa) => {
-            const on = cochees.includes(pa.id);
-            return (
-              <li key={pa.id} className="flex flex-wrap items-center gap-2">
+      {/* V4-173 (esquisse 1A) : « Qui cherchez-vous ? », seulement pour Perception ou Survie pendant un combat. */}
+      {actif?.chercher && actif.chercher.cibles.length > 0 && (
+        <div role="group" aria-label={t("chercherTitre")} className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("chercherTitre")}</span>
+          <div className="flex flex-wrap gap-1">
+            {[{ id: null, label: t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
+              const on = chercheeId === c.id;
+              return (
                 <button
+                  key={c.id ?? "personne"}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => setPastillesCochees({ pour: actif, ids: on ? cochees.filter((id) => id !== pa.id) : [...cochees, pa.id] })}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-edge-strong"}`}
+                  onClick={() => setChercheeChoisie({ pour: actif, id: c.id })}
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink-soft hover:border-edge-strong"}`}
                 >
-                  {pa.libelle}
+                  {c.label}
                 </button>
-                {pa.detail && <span className="text-xs text-ink-muted">{pa.detail}</span>}
-              </li>
-            );
-          })}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* V4-129 : les choix à cocher avant le lancer (Surcharge, épargne du Façonneur de sorts). */}
+      {/* V4-173 (esquisse 3A) : les pastilles d'un même groupe (Proie supérieure) se lisent sur une rangée sous leur titre, une seule cochée. */}
+      {actif?.pastilles && actif.pastilles.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {rangeesDePastilles(actif.pastilles).map((rangee) => (
+            <li key={rangee[0]!.id} className="flex flex-wrap items-center gap-2">
+              {rangee[0]!.titreGroupe && <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{rangee[0]!.titreGroupe}</span>}
+              {rangee.map((pa) => {
+                const on = cochees.includes(pa.id);
+                const memeGroupe = pa.groupe ? rangee.map((x) => x.id) : [];
+                return (
+                  <span key={pa.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setPastillesCochees({ pour: actif, ids: on ? cochees.filter((id) => id !== pa.id) : [...cochees.filter((id) => !memeGroupe.includes(id)), pa.id] })}
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-edge-strong"}`}
+                    >
+                      {pa.libelle}
+                    </button>
+                    {pa.detail && <span className="text-xs text-ink-muted">{pa.detail}</span>}
+                  </span>
+                );
+              })}
+            </li>
+          ))}
         </ul>
       )}
 

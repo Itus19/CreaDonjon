@@ -133,6 +133,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
+  // V4-126 : Réflexes de voleur, un second tour au round 1 à l'Initiative moins la valeur.
+  { target: "initiative.second_turn", category: "initiative" },
   { target: "spell_dc", category: "spell_dc" },
   { target: "spell_range.cantrip", category: "spell_range" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },
@@ -148,6 +150,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-152 : l'abri reçu d'une règle (2 partiel, 5 important), le plus fort l'emporte.
   { target: "cover", category: "cover" },
   { target: "indomitable_might", category: "defense_trait" },
+  // V4-173 : Cauchemar de la horde, Infatigable, Chasseur implacable (des drapeaux lus par le moteur).
+  { target: "opportunity_attacks_against.disadvantage", category: "defense_trait" },
+  { target: "short_rest.exhaustion", category: "defense_trait" },
+  { target: "concentration_kept.hunters-mark", category: "defense_trait" },
   ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).
