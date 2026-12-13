@@ -15,6 +15,8 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { fenetreSurAttaqueDePnj, fenetreSurDegatsDePnj, fenetreSurSauvegardeDuPj, fenetreSurTestDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
+import { ENGAGEMENT_DU_MAITRE, vitesseDuFamilier } from "@/src/core/rules/pacteDeLaChaine";
+import { vitessesDeLaPhrase, type CreatureSpeeds } from "@/src/core/rules/vitessesCreature";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -268,6 +270,8 @@ export async function jouerTourDesPnj(
   const medecine = new Map<string, number>();
   /** V3.2-127 : la vitesse au sol de chaque fiche allégée, en mètres. */
   const vitesses = new Map<string, number>();
+  /** V4-138 : toutes les vitesses de la fiche (marche, vol, nage), pour le familier qui rejoint l'ennemi de son maître. */
+  const vitessesDesFiches = new Map<string, CreatureSpeeds>();
   /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
   const statblocks = new Map<string, StatblockBlockData>();
   const incantations = new Map<string, IncantationPnj>();
@@ -315,6 +319,7 @@ export async function jouerTourDesPnj(
     // V4-115 (F3) : une action légendaire qui lance un sort de l'incantation (« uses Spellcasting to cast Scorching Ray »).
     if (incantation && parsed.data.legendary_actions.some((a) => sortDeLegendaire(a.text, incantation))) incantationsLegendaires.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
+    vitessesDesFiches.set(b.entity_id, vitessesDeLaPhrase(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
@@ -2338,6 +2343,24 @@ export async function jouerTourDesPnj(
     if (maitre !== undefined) {
       const ligneMaitre = lignes.find((p) => p.entity_id === maitre);
       if (ligneMaitre && auCombat(ligneMaitre)) {
+        // V4-138 : sur le plan, il rejoint l'ennemi le plus proche de son maître (vol ou nage de l'Engagement compris) ;
+        // l'Aide sur une attaque vise une créature à 1,5 m de lui : hors de portée, il approche sans aider.
+        const ennemi = surLePlanPnj(pnj) && at[ligneMaitre.id]
+          ? lignes.filter((l) => l.is_ally !== pj.is_ally && auCombat(l) && at[l.id]).sort((a, b) => distance(at[a.id]!, at[ligneMaitre.id]!) - distance(at[b.id]!, at[ligneMaitre.id]!))[0]
+          : undefined;
+        if (ennemi && distance(at[pnj.id]!, at[ennemi.id]!) > CONTACT_METRES + 0.01) {
+          if (pj.entity_id === maitre) ficheDuPj ??= await resolveCharacterActionContext(supabase, maitre, params.campaignId, params.locale ?? "fr");
+          const engage = pj.entity_id === maitre && (ficheDuPj?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ?? false);
+          const v = vitesseDuFamilier(vitessesDesFiches.get(pnj.entity_id) ?? {}, engage);
+          const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1)) : null;
+          const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
+          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (!m?.contact) {
+            faits.push(m && m.metres > 0 ? `${pnj.label} ${verbe} vers ${ennemi.label} (${metresFr(m.metres)}) sans l'atteindre.` : `${pnj.label} ne trouve pas de chemin jusqu'à ${ennemi.label}.`);
+            continue;
+          }
+          faits.push(`${pnj.label} ${verbe} et rejoint ${ennemi.label} (${metresFr(m.metres)}).`);
+        }
         faits.push(faitDAide(pnj.label, ligneMaitre.label));
         if (!aideRecue.includes(maitre)) {
           aideRecue = [...aideRecue, maitre];

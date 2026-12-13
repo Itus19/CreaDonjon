@@ -16,8 +16,8 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
 });
 vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
 
-type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; resources_used?: Record<string, number> };
-type Fiche = { traits: { name: string; text: string }[]; actions: { name: string; text: string }[]; legendary_actions: { name: string; text: string }[] };
+type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: number | null; pos_y: number | null; resources_used?: Record<string, number> };
+type Fiche = { speed?: string; traits: { name: string; text: string }[]; actions: { name: string; text: string }[]; legendary_actions: { name: string; text: string }[] };
 let lignes: Ligne[] = [];
 let fiches: Record<string, Fiche> = {};
 let effetsAppliques: { action: string; who?: string; key?: string; amount?: number }[] = [];
@@ -68,7 +68,10 @@ vi.mock("@/src/server/repos/blocks", () => ({
     })),
   updateBlockWithVersionCheck: async () => true,
 }));
-vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => null }));
+/** V4-138 : une cour de 30 × 10 m, sans meuble, pour le familier qui rejoint l'ennemi. */
+const cour = { width: 30, depth: 10, exits: [], furniture: [], unplaced: [] };
+let surLePlan = false;
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (surLePlan ? { plan: cour } : null) }));
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
   endCombat: async () => undefined,
@@ -133,6 +136,7 @@ beforeEach(() => {
   fenetres = [];
   pauseStockee = undefined;
   fenetreOuverte = false;
+  surLePlan = false;
 });
 
 describe("V4-138 — le familier touché en solo", () => {
@@ -150,5 +154,27 @@ describe("V4-138 — le familier touché en solo", () => {
     expect(apres.join(" ")).toMatch(/Dégâts : 3 .*\(\d+ avant la réaction\)/);
     const degats = effetsAppliques.filter((e) => e.action === "deal_damage");
     expect(degats.map((e) => e.who)).toEqual(["participant:p-chouette"]);
+  });
+
+  describe("sur le plan", () => {
+    const placer = (chouetteVitesse: string) => {
+      surLePlan = true;
+      fiches.chouette = { speed: chouetteVitesse, traits: [], actions: [], legendary_actions: [] };
+      lignes = [{ ...pj(), pos_x: 2, pos_y: 2 }, { ...chouette(), pos_x: 3, pos_y: 2 }, { ...gobelin(), pos_x: 20, pos_y: 2 }];
+    };
+
+    it("la chouette vole et rejoint le gobelin (18 m) et aide son maître", async () => {
+      placer("1,5 m, vol 18 m");
+      const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+      expect(faits.join(" ")).toMatch(/Grisaille vole et rejoint le gobelin \(\d+(,\d)? m\)/);
+      expect(faits.join(" ")).toMatch(/Grisaille .*aide/i);
+    });
+
+    it("trop lente, elle approche sans aider", async () => {
+      placer("1,5 m");
+      const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+      expect(faits.join(" ")).toMatch(/Grisaille file vers le gobelin \(1(,\d)? m\) sans l'atteindre/);
+      expect(faits.join(" ")).not.toMatch(/Grisaille .*aide/i);
+    });
   });
 });

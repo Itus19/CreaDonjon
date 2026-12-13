@@ -105,6 +105,22 @@ export function vitesseInvestie(vitesses: CreatureSpeeds): { mode: "fly" | "swim
   return null;
 }
 
+/**
+ * La vitesse du familier sur le plan en solo : la meilleure de ses vitesses
+ * (marche, vol, nage), le vol ou la nage de l'Engagement compris. À égalité,
+ * la marche d'abord. Le plan ne sépare pas encore l'air et l'eau du sol.
+ */
+export function vitesseDuFamilier(vitesses: CreatureSpeeds, engagement: boolean): { metres: number; mode: "walk" | "fly" | "swim" } {
+  const plus = engagement ? vitesseInvestie(vitesses) : null;
+  const avec: CreatureSpeeds = plus ? { ...vitesses, [plus.mode]: { value: plus.metres, unit: "m" } } : vitesses;
+  let best: { metres: number; mode: "walk" | "fly" | "swim" } = { metres: avec.walk?.value ?? 0, mode: "walk" };
+  for (const mode of ["fly", "swim"] as const) {
+    const v = avec[mode]?.value ?? 0;
+    if (v > best.metres) best = { metres: v, mode };
+  }
+  return best;
+}
+
 /** Le type de dégâts que la phrase donne à l'attaque du familier : « radiants », « nécrotiques ». */
 export function typeInvestiDemande(texte: string): TypeInvesti | null {
   const t = sansAccents(texte);

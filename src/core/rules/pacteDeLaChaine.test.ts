@@ -6,6 +6,7 @@ import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingR
 import type { Rng } from "@/src/core/dice/rng";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import {
+  vitesseDuFamilier,
   vitesseInvestie,
   lancerDepuisDemande,
   ACTIVATION_ATTAQUE_DU_FAMILIER,
@@ -177,5 +178,16 @@ describe("V4-138 — le vol ou la nage du familier investi (12 m)", () => {
   });
   it("rien si la forme vole et nage déjà à 12 m", () => {
     expect(vitesseInvestie({ fly: { value: 12, unit: "m" }, swim: { value: 12, unit: "m" } })).toBeNull();
+  });
+});
+
+describe("V4-138 — la vitesse du familier sur le plan", () => {
+  it("la meilleure de ses vitesses (la chouette vole à 18 m)", () => {
+    expect(vitesseDuFamilier({ walk: { value: 1.5, unit: "m" }, fly: { value: 18, unit: "m" } }, false)).toEqual({ metres: 18, mode: "fly" });
+  });
+  it("avec l'Engagement, au moins 12 m de vol (le chat marche à 12 m, vole à 12 m)", () => {
+    expect(vitesseDuFamilier({ walk: { value: 12, unit: "m" }, climb: { value: 9, unit: "m" } }, true)).toEqual({ metres: 12, mode: "walk" });
+    expect(vitesseDuFamilier({ walk: { value: 6, unit: "m" } }, true)).toEqual({ metres: 12, mode: "fly" });
+    expect(vitesseDuFamilier({ walk: { value: 6, unit: "m" } }, false)).toEqual({ metres: 6, mode: "walk" });
   });
 });

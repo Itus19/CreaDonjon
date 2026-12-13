@@ -33,4 +33,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Complété une 4e fois.** À la table, la sauvegarde qu'une attaque de créature impose à la touche (briques `play` ou texte du SRD) est demandée à la cible comme celle d'un sort, dégâts lancés par le serveur ; un familier investi impose le DD des sorts de son maître (`src/core/rules/sauvegardeALaTouche.ts`).
 
-**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas.
+**Complété une 5e fois.** En solo, sur le plan, le familier rejoint à son tour l'ennemi le plus proche de son maître, à la meilleure de ses vitesses (le vol ou la nage de 12 m de l'Engagement compris), et n'aide qu'au contact ; sinon il approche. Au passage, une vitesse écrite « 1,5 m, vol 18 m » se lit avec sa virgule décimale.
+
+**Limites.** Le plan ne sépare pas encore l'air et l'eau du sol : voler ou nager se joue comme une marche plus rapide.
