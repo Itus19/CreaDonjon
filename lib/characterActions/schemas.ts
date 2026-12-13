@@ -361,3 +361,6 @@ export const namesPageSchema = z.discriminatedUnion("geste", [
   z.object({ geste: z.literal("inscrire"), campaignId: z.string().uuid(), nameEntityId: z.string().uuid() }).strict(),
   z.object({ geste: z.literal("effacer"), campaignId: z.string().uuid(), nameEntityId: z.string().uuid() }).strict(),
 ]);
+
+/** V4-138 (esquisse 3A) : la créature liée par la Perception transférée (lecture). */
+export const gazeLinkSchema = z.object({ campaignId: z.string().uuid() }).strict();

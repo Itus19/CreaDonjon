@@ -6,14 +6,19 @@ import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { zTurnUsage } from "@/src/core/rules/rollWindow";
 import {
   APPEL_DE_FAMILIER,
+  EFFET_PERCEPTION,
   ENGAGEMENT_DU_MAITRE,
+  PERCEPTION_TRANSFEREE,
   PACTE_DE_LA_CHAINE,
   paiementDuFamilier,
   refusDuFamilier,
   type PaiementDuFamilier,
   type TypeInvesti,
 } from "@/src/core/rules/pacteDeLaChaine";
-import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { depenserReactionPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -107,4 +112,45 @@ export async function typeInvestiPermis(
   if (!maitre?.entity_id) return null;
   const ctx = await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale);
   return ctx?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ? p.type : null;
+}
+
+/** V4-138 (esquisse 1A) : ce que la carte du familier piloté doit savoir du pacte de son maître. */
+export interface FamilierDuPacte {
+  maitre: string;
+  /** Pacte de la chaîne : il peut attaquer en prenant une attaque de son maître (avec sa Réaction). */
+  pacte: boolean;
+  /** Engagement du maître des chaînes : aussi par l'action Bonus du maître, dégâts radiants ou nécrotiques au choix. */
+  engagement: boolean;
+}
+
+/** Coût : la fiche du maître (une lecture), à l'ouverture de la carte. */
+export async function familierDuPacte(
+  supabase: TypedClient,
+  p: { familier: CombatParticipantRow; participants: readonly CombatParticipantRow[]; campaignId: string; locale: Locale },
+): Promise<FamilierDuPacte | null> {
+  const maitre = p.participants.find((l) => l.id === p.familier.summoned_by);
+  if (!maitre?.entity_id) return null;
+  const ctx = await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale);
+  const cles = new Set(ctx?.sheet.features.map((f) => f.key) ?? []);
+  return { maitre: maitre.label, pacte: cles.has(PACTE_DE_LA_CHAINE), engagement: cles.has(ENGAGEMENT_DU_MAITRE) };
+}
+
+/**
+ * V4-138 (esquisse 3A) — la créature que l'occultiste perçoit par ses sens
+ * (Perception transférée) dans le combat en cours : le bandeau de son écran
+ * et la pastille « Depuis » du lancer. `null` : aucun lien. Coût : le combat,
+ * ses lignes et ses effets (lectures signées pour une joueuse), à la demande.
+ */
+export async function lienDePerception(
+  supabase: TypedClient,
+  p: { entityId: string; campaignId: string; callerIsGm: boolean },
+): Promise<{ participantId: string; label: string } | null> {
+  const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const lignes = p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
+  const pcEntityIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: p.callerIsGm });
+  const lien = effets.find((e) => e.ruleKey === PERCEPTION_TRANSFEREE && e.effectId === EFFET_PERCEPTION && e.source === p.entityId);
+  const ligne = lien ? lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === lien.bearer) : undefined;
+  return ligne ? { participantId: ligne.id, label: ligne.label } : null;
 }

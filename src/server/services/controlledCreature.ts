@@ -4,6 +4,7 @@ import type { Database } from "@/src/types/database";
 import { getParticipantCharacteristics, type ParticipantCharacteristics } from "@/src/server/services/combats";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import type { Locale } from "@/src/i18n/request";
+import { estUnFamilier, familierDuPacte, type FamilierDuPacte } from "@/src/server/services/familierALaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -19,9 +20,12 @@ type TypedClient = SupabaseClient<Database>;
 export async function getControlledCreatureCharacteristics(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; participantId: string; userId: string; locale: Locale },
-): Promise<ParticipantCharacteristics | null> {
+): Promise<(ParticipantCharacteristics & { familier?: FamilierDuPacte }) | null> {
   const rows = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: params.combatId });
   const ligne = rows.find((r) => r.id === params.participantId);
   if (!ligne || ligne.controlled_by !== params.userId || ligne.source_kind !== "statblock") return null;
-  return getParticipantCharacteristics(supabase, { participant: ligne, campaignId: params.campaignId, locale: params.locale });
+  const caracteristiques = await getParticipantCharacteristics(supabase, { participant: ligne, campaignId: params.campaignId, locale: params.locale });
+  // V4-138 (esquisse 1A) : un familier dit ce que le pacte de son maître lui permet (la carte grise ou offre ses attaques).
+  const familier = estUnFamilier(ligne) ? await familierDuPacte(supabase, { familier: ligne, participants: rows, campaignId: params.campaignId, locale: params.locale }) : null;
+  return familier ? { ...caracteristiques, familier } : caracteristiques;
 }
