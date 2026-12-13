@@ -2683,6 +2683,7 @@
   },
   "fenetreChute": {
     "titre": "{nom} falls",
+    "titreJoueuse": "You fall",
     "titreFait": "Fall resolved",
     "degats": "Fall of {m} m: {des}d6 bludgeoning, then Prone.",
     "sansDegats": "Fall of {m} m: under 3 m, no damage.",

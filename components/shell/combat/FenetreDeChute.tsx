@@ -20,8 +20,22 @@ const BOUTON_FORT = "min-h-11 rounded-full border border-accent bg-accent px-4 p
  * (celle des demandes) dit « Chute de 6 m : 2d6 contondants » ; les dés de l'app (lancés par le
  * serveur), le total des vrais dés, ou « se pose sans dommage » (vol stationnaire). « Plus tard »
  * la ferme jusqu'à ce que la chute change. Rien n'est lu ici : les chutes viennent des lignes du combat.
+ * La même fenêtre chez la joueuse (son PJ seulement) : la première réponse compte, l'autre côté lit « déjà résolue ».
  */
-export default function FenetreDeChute({ campaignId, combatId, chutes, onResolue }: { campaignId: string; combatId: string; chutes: readonly ChuteEnAttente[]; onResolue: () => void }) {
+export default function FenetreDeChute({
+  campaignId,
+  combatId,
+  chutes,
+  onResolue,
+  vue = "mj",
+}: {
+  campaignId: string;
+  combatId: string;
+  chutes: readonly ChuteEnAttente[];
+  onResolue: () => void;
+  /** V4-182 (esquisse A) : chez la joueuse, la feuille du bas et « Tu tombes » ; « se pose sans dommage » reste au MJ. */
+  vue?: "mj" | "joueuse";
+}) {
   const t = useTranslations("fenetreChute");
   const [ecartees, setEcartees] = useState<ReadonlySet<string>>(new Set());
   const [total, setTotal] = useState("");
@@ -60,7 +74,7 @@ export default function FenetreDeChute({ campaignId, combatId, chutes, onResolue
   const totalValide = chute !== undefined && total !== "" && Number.isInteger(saisi) && saisi >= chute.des && saisi <= chute.des * 6;
 
   return (
-    <FenetreDeDemande variante="modale" titre={chute && !fait ? t("titre", { nom: chute.label }) : t("titreFait")} refus={null} termine={fait !== null} onPlusTard={fermer}>
+    <FenetreDeDemande variante={vue === "mj" ? "modale" : "feuille"} titre={chute && !fait ? (vue === "mj" ? t("titre", { nom: chute.label }) : t("titreJoueuse")) : t("titreFait")} refus={null} termine={fait !== null} onPlusTard={fermer}>
       {fait ? (
         <p role="status" className="text-sm text-ink">
           {fait}
@@ -91,9 +105,11 @@ export default function FenetreDeChute({ campaignId, combatId, chutes, onResolue
                   </button>
                 </span>
               )}
-              <button type="button" disabled={occupe} onClick={() => void resoudre({ resolution: "poser" })} className={BOUTON}>
-                {t("poser")}
-              </button>
+              {vue === "mj" && (
+                <button type="button" disabled={occupe} onClick={() => void resoudre({ resolution: "poser" })} className={BOUTON}>
+                  {t("poser")}
+                </button>
+              )}
             </div>
             {erreur && (
               <p role="alert" className="text-xs text-danger">

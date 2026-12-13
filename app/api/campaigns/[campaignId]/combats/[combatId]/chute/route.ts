@@ -9,12 +9,12 @@ const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().u
 const MESSAGES = {
   not_found: { status: 404, error: "Combat ou participant introuvable." },
   not_running: { status: 409, error: "Le combat n'est pas en cours." },
-  forbidden: { status: 403, error: "Seul le MJ résout une chute." },
-  not_falling: { status: 409, error: "Cette créature ne tombe pas (elle n'est pas en l'air, ou tient encore)." },
+  forbidden: { status: 403, error: "Tu ne résous que la chute de ton personnage (se poser sans dommage reste au MJ)." },
+  not_falling: { status: 409, error: "Cette chute est déjà résolue (ou la créature tient encore en l'air)." },
   bad_total: { status: 400, error: "Ce total ne sort pas de ces dés." },
 } as const;
 
-/** V4-182 (esquisse A) — la chute d'un jeton en l'air devenu À terre ou neutralisé ; MJ seulement (le service le revérifie). */
+/** V4-182 (esquisse A) — la chute d'un jeton en l'air devenu À terre ou neutralisé ; le MJ, ou la joueuse pour son PJ (le service le revérifie). */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ campaignId: string; combatId: string }> }) {
   const parsedParams = zParams.safeParse(await params);
   if (!parsedParams.success) return NextResponse.json({ error: "Adresse invalide." }, { status: 400 });

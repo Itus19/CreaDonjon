@@ -7,7 +7,7 @@ import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, type
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { applySignedEngineChange } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { spendMovementFor } from "@/src/server/services/turnBudgetWrite";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
@@ -102,10 +102,12 @@ export type ChuteResult =
 
 /**
  * V4-182 (esquisse A) — la chute d'une créature en l'air devenue À terre ou
- * neutralisée : le MJ la lance (dés de l'app, lancés par le serveur), saisit le
- * total de vrais dés, ou la pose sans dommage (vol stationnaire, décision du
- * MJ). 1d6 contondants par 3 m ; la marque tombe, et elle est À terre si les
- * dégâts sont là. MJ seulement.
+ * neutralisée : lancée (dés de l'app, lancés par le serveur), le total de vrais
+ * dés saisi, ou posée sans dommage (vol stationnaire, décision du MJ seul).
+ * 1d6 contondants par 3 m ; la marque tombe, et elle est À terre si les dégâts
+ * sont là. Le MJ pour tout le monde ; une joueuse pour son PJ (la même fenêtre
+ * des deux côtés : la première réponse ôte la marque, l'autre lit « déjà
+ * résolue »). Ses écritures passent par changement signé (ADR 0041).
  */
 export async function resoudreLaChute(
   supabase: TypedClient,
@@ -114,9 +116,23 @@ export async function resoudreLaChute(
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
   if (combat.status !== "running") return { ok: false, reason: "not_running" };
-  if ((await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.participantId })) !== "ok") return { ok: false, reason: "forbidden" };
-  const ligne = await getCombatParticipantById(supabase, params.participantId);
-  if (!ligne || ligne.combat_id !== combat.id) return { ok: false, reason: "not_found" };
+  const callerIsGm = (await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.participantId })) === "ok";
+  let ligne: { id: string; label: string; conditions: unknown };
+  let mine: string | null = null;
+  if (callerIsGm) {
+    const row = await getCombatParticipantById(supabase, params.participantId);
+    if (!row || row.combat_id !== combat.id) return { ok: false, reason: "not_found" };
+    ligne = row;
+  } else {
+    // « Se pose sans dommage » reste au MJ (le vol stationnaire, c'est lui qui le sait).
+    if (params.resolution === "poser") return { ok: false, reason: "forbidden" };
+    mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+    if (!mine) return { ok: false, reason: "forbidden" };
+    const vue = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.participantId);
+    if (!vue) return { ok: false, reason: "not_found" };
+    if (vue.side !== "ally" || vue.entity_id !== mine) return { ok: false, reason: "forbidden" };
+    ligne = vue;
+  }
   const etats = etatsDe(ligne.conditions);
   const chute = chuteALaTable(etats);
   if (!chute) return { ok: false, reason: "not_falling" };
@@ -134,7 +150,17 @@ export async function resoudreLaChute(
   const aTerre = !sansDegats && !etats.includes("prone") ? ["prone"] : [];
   const avec = [...avecHauteur(etats, null), ...aTerre];
   const quoi = params.resolution === "poser" ? "se pose sans dommage" : chute.des === 0 ? "tombe, sans dégâts" : `tombe : ${total} contondants (${chute.des}d6${params.resolution === "saisir" ? ", dés de la table" : ""})`;
-  await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { conditions: avec }, actorUserId: params.userId, note: `${ligne.label} ${quoi} (chute de ${metresFr(chute.metres)})` });
+  const note = `${ligne.label} ${quoi} (chute de ${metresFr(chute.metres)})`;
+  if (callerIsGm) {
+    await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { conditions: avec }, actorUserId: params.userId, note });
+  } else {
+    await applySignedEngineChange(supabase, {
+      campaignId: params.campaignId,
+      changes: [{ kind: "participant", id: ligne.id, conditions: avec }, ...(mine ? [{ kind: "runtime" as const, id: mine, conditions: avec }] : [])],
+    });
+    const vue = { id: ligne.id, label: ligne.label, conditions: etats };
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: vue, after: { ...vue, conditions: avec }, note, actorUserId: params.userId, actor: "player" });
+  }
   if (total > 0) {
     await applyResolvedEffects(supabase, {
       campaignId: params.campaignId,
@@ -146,7 +172,10 @@ export async function resoudreLaChute(
       note: `Chute de ${metresFr(chute.metres)}`,
       fromEventId: null,
       combatId: combat.id,
-      gmJournal: true,
+      // Une joueuse ne lit pas `combat_participants` : les lignes viennent de la lecture signée.
+      ...(callerIsGm
+        ? { gmJournal: true }
+        : { signedWrites: { ownEntityIds: new Set(mine ? [mine] : []) }, participants: await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id }) }),
     });
   }
   return { ok: true, participantId: ligne.id, metres: chute.metres, des: chute.des, total };

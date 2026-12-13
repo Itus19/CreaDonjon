@@ -2684,6 +2684,7 @@
   },
   "fenetreChute": {
     "titre": "{nom} tombe",
+    "titreJoueuse": "Tu tombes",
     "titreFait": "Chute résolue",
     "degats": "Chute de {m} m : {des}d6 contondants, puis À terre.",
     "sansDegats": "Chute de {m} m : moins de 3 m, aucun dégât.",

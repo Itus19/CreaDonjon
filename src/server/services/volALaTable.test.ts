@@ -22,7 +22,7 @@ vi.mock("@/src/server/services/combats", () => ({
   patchCombatParticipant: async (_s: unknown, p: unknown) => patch(p),
 }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => fiche }));
-vi.mock("@/src/server/services/engineSigning", () => ({ applySignedEngineChange: async (_s: unknown, p: unknown) => signe(p) }));
+vi.mock("@/src/server/services/engineSigning", () => ({ applySignedEngineChange: async (_s: unknown, p: unknown) => signe(p), readCombatParticipantsSigned: async () => [] }));
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   spendMovementFor: async (_s: unknown, p: { metres: number }) => {
     depense(p);
@@ -99,9 +99,13 @@ describe("V4-182 — la chute", () => {
     expect(effets).not.toHaveBeenCalled();
   });
 
-  it("seul le MJ résout une chute", async () => {
+  it("la joueuse résout la chute de son PJ (signé, ses PV par l'écriture signée) ; « se pose sans dommage » reste au MJ", async () => {
     mj = false;
     etats = ["en_vol:6", "prone"];
-    expect(await resoudreLaChute({} as never, { ...base, resolution: "rouler" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await resoudreLaChute({} as never, { ...base, resolution: "poser" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await resoudreLaChute({} as never, { ...base, resolution: "saisir", total: 5 })).toMatchObject({ ok: true, total: 5 });
+    expect(signe).toHaveBeenCalledWith(expect.objectContaining({ changes: [expect.objectContaining({ kind: "participant", conditions: ["prone"] }), expect.objectContaining({ kind: "runtime", id: "e1" })] }));
+    expect(effets).toHaveBeenCalledWith(expect.objectContaining({ signedWrites: { ownEntityIds: new Set(["e1"]) }, participants: [] }));
+    expect(patch).not.toHaveBeenCalled();
   });
 });
