@@ -151,6 +151,8 @@ const zJetonDegats = z
     edge: z.boolean().optional(),
     /** V4-133 : le d20 naturel de l'attaque valait 20 (Frappe écrasante). */
     natural20: z.boolean().optional(),
+    /** V4-179 : le pan de mur touché ; les dégâts ne vont qu'à lui. */
+    pan: z.number().int().min(0).max(200).optional(),
     iat: z.string().datetime(),
     nonce: z.string().uuid(),
   })
@@ -160,7 +162,7 @@ export type JetonDegats = z.infer<typeof zJetonDegats>;
 const DUREE_JETON_MS = 10 * 60 * 1000;
 
 export function signDamageToken(
-  params: { actorEntityId: string; action: unknown; targetId: string; critical: boolean; edge?: boolean; natural20?: boolean; now?: Date },
+  params: { actorEntityId: string; action: unknown; targetId: string; critical: boolean; edge?: boolean; natural20?: boolean; pan?: number; now?: Date },
   key: EngineSigningKey
 ): string {
   const jeton: JetonDegats = zJetonDegats.parse({
@@ -171,6 +173,7 @@ export function signDamageToken(
     critical: params.critical,
     ...(params.edge !== undefined ? { edge: params.edge } : {}),
     ...(params.natural20 ? { natural20: true } : {}),
+    ...(params.pan !== undefined ? { pan: params.pan } : {}),
     iat: (params.now ?? new Date()).toISOString(),
     nonce: randomUUID(),
   });

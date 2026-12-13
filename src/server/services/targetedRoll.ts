@@ -1026,6 +1026,8 @@ export async function resolveTargetedRoll(
       jetonDegats !== null &&
       jetonDegats.actor === (input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId) &&
       jetonDegats.target === target.id &&
+      // V4-179 : les dégâts d'une touche sur un pan ne vont qu'à ce pan.
+      jetonDegats.pan === input.pan &&
       // V4-130 : l'effet du Coup brutal se choisit aux dégâts, après la touche : il n'est pas dans l'action signée.
       jetonDegats.action === canonicalJson(sansChoixDesDegats(input.action));
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
@@ -1625,7 +1627,7 @@ export async function resolveTargetedRoll(
         ...(joueur
           ? {
               token: signDamageToken(
-                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}) },
+                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}), ...(panVise ? { pan: panVise.rang } : {}) },
                 engineSigningKeyFromEnv()
               ),
             }

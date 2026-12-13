@@ -166,7 +166,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-174](backlog-v4/05-toutes-les-regles-jouables/174-montrer-le-plan-aux-joueuses-a-distance.md) | ☑ | Sonnet | sans | Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse | V4-165 |
 | [V4-175](backlog-v4/05-toutes-les-regles-jouables/175-la-mort-datee-et-les-sorts-de-fin-a-la-table.md) | ☐ | Opus | sans | La mort datée, le malus du retour, et révéler, relever, dissiper à la table | V4-112 |
 | [V4-176](backlog-v4/05-toutes-les-regles-jouables/176-les-actions-de-monstres-a-declencheur-suite.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts | V4-142 |
-| [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☐ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
+| [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☑ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
+| [V4-181](backlog-v4/05-toutes-les-regles-jouables/181-les-derniers-murs.md) | ☐ | Opus | sans | Les derniers murs : Mur de vent, Mur prismatique et ce que V4-179 laisse à la main | V4-179 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

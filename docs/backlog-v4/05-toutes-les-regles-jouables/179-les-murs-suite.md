@@ -1,4 +1,4 @@
-# ☐ V4-179 — Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-179 — Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -27,5 +27,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **L'abri d'un mur** : `wall.cover` (Barrière de lames : Abri supérieur, +5) ; `abriDesMurs` rend l'abri total d'un mur qui bloque, sinon le plus fort.
 - **Les autres murs** : Barrière de lames (6d10 force, terrain difficile), Mur d'épines (7d8 perforants à l'apparition, tranchants ensuite, vue bloquée), Mur de glace (repousse, 10d6 froid, +2d6 par niveau).
 - **Silence** : immunité au tonnerre dans la sphère (`modificateursDesZones`, lue pour les créatures par `defensesAvecLesZones`) ; un monstre à la table ne lance pas de sort verbal depuis un Silence (`sous_silence`).
-- **Reste à la main** : briser un mur (pans de Mur de pierre et de glace, Désintégration sur un Mur de force), le quadruple du Mur d'épines (joué en terrain difficile), le côté choisi par le lanceur pour la poussée, la nappe d'air glacial, Mur de vent et Mur prismatique.
+- **Briser un mur** (esquisse A de l'auteur, 13 décembre : des pans qu'on vise) : `wall.panels` (longueur, CA, PV, immunités, résistances, vulnérabilités, `broken_by`) et `wall.destroyed_by`. Les dégâts d'un pan sont une marque `pan:<rang>:<dégâts>` sur l'objet du sort du mur (aucune migration) ; un pan à 0 PV est une brèche où le pas et la vue passent (`brechesDuMur`, `dansLeMur`, `traverseLeMur`). À la table, le pan se vise comme une créature (`targeted-roll` avec `pan`, `pansDeMur.ts`) : toucher le pan sur le plan ouvre sa ligne (« CA 12 · PV 6/30 ») et « Attaquer ce pan », qui le met en tête des cibles de l'outil de dés ; la Désintégration ouvre un pan, ou fait tomber un Mur de force entier. En solo, « je frappe le mur » vise le pan debout le plus proche du personnage.
+- **Reste** (ticket V4-181) : Mur de vent et Mur prismatique, le quadruple du Mur d'épines (joué en terrain difficile), le côté choisi par le lanceur pour la poussée, la nappe d'air glacial, l'effondrement des pans voisins, les zones lues par les demandes de sauvegarde.
 
