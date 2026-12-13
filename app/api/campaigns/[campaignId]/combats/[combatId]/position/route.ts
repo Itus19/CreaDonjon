@@ -15,7 +15,11 @@ const MESSAGES = {
   not_yours: { status: 403, error: "Tu ne déplaces que ton personnage." },
   refused: { status: 403, error: "Déplacement refusé." },
   too_far: { status: 409, error: "L'arme spirituelle ne va pas si loin ce tour-ci (18 m au lancer, puis 6 m par tour)." },
+  no_fly: { status: 409, error: "Ce personnage n'a pas de vitesse de vol." },
+  jump_too_far: { status: 409, error: "Trop loin pour un saut." },
 } as const;
+
+const metresFr = (n: number) => `${new Intl.NumberFormat("fr", { maximumFractionDigits: 1 }).format(n)} m`;
 
 /**
  * V3.1-169 (ADR 0077) — déplacer un jeton sur le plan. Pas la garde des
@@ -46,11 +50,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     userId: user.id,
     participantId: parsed.data.participantId,
     position: parsed.data.position,
+    ...(parsed.data.allure ? { allure: parsed.data.allure } : {}),
+    ...(parsed.data.saut ? { saut: parsed.data.saut } : {}),
     locale: (await getLocale()) as Locale,
   });
   if (!result.ok) {
     const { status, error } = MESSAGES[result.reason];
-    return NextResponse.json({ error }, { status });
+    // V4-182 : le saut refusé dit sa portée (« Trop loin pour un saut : 2,1 m au plus. »).
+    const message = result.reason === "jump_too_far" && result.portee !== undefined ? `Trop loin pour un saut : ${metresFr(result.portee)} au plus.` : error;
+    return NextResponse.json({ error: message }, { status });
   }
   return NextResponse.json({ participantId: result.participantId, position: result.position, movement: result.movement }, { status: 200 });
 }

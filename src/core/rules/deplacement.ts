@@ -107,6 +107,29 @@ export function elanDuSaut(p: { dejaParcouru: number; demandeElan: boolean; rest
   return { elan: false, coutElan: 0 };
 }
 
+/**
+ * V4-182 — un saut à la table : le jeton glissé en ligne droite, d'une
+ * longueur `horizontal`. En longueur, il ne va pas au-delà de la portée (le
+ * terrain survolé ne coûte rien de plus) ; en hauteur, la portée est la
+ * hauteur franchie, qui se paie en plus du pas (SRD : chaque mètre franchi
+ * coûte un mètre de mouvement). L'élan suit `elanDuSaut`.
+ */
+export function sautALaTable(p: {
+  saut: { long: number; high: number };
+  genre: "longueur" | "hauteur";
+  demandeElan: boolean;
+  dejaParcouru: number;
+  reste: number;
+  horizontal: number;
+}): { ok: true; cout: number; elan: boolean; portee: number } | { ok: false; elan: boolean; portee: number } {
+  const avecElan = porteeDuSaut({ saut: p.saut, genre: p.genre, elan: true });
+  const prix = (portee: number) => (p.genre === "hauteur" ? p.horizontal + portee : p.horizontal);
+  const { elan, coutElan } = elanDuSaut({ dejaParcouru: p.dejaParcouru, demandeElan: p.demandeElan, reste: p.reste, saut: prix(avecElan) });
+  const portee = elan ? avecElan : porteeDuSaut({ saut: p.saut, genre: p.genre, elan: false });
+  if (p.genre === "longueur" && p.horizontal > portee + 1e-9) return { ok: false, elan, portee };
+  return { ok: true, cout: Math.round((prix(portee) + coutElan) * 100) / 100, elan, portee };
+}
+
 /** Une créature en vol tombe si elle est À terre, Neutralisée ou sans vitesse de vol, sauf en vol stationnaire (glossaire : Vol). */
 export function tombeEnVol(p: { enVol: boolean; stationnaire: boolean; aTerre: boolean; neutralise: boolean; vitesseVol: number }): boolean {
   if (!p.enVol || p.stationnaire) return false;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allureDuTexte,
+  sautALaTable,
   atterrissageDuSaut,
   coutParMetre,
   elanDuSaut,
@@ -195,5 +196,24 @@ describe("V4-91 — où retombe un saut sur le plan", () => {
   it("vers un point : en ligne droite, s'il est à portée", () => {
     expect(atterrissageDuSaut({ plan: salle, at, actorId: "pj", portee: 4.2, vers: { x: 4.25, y: 2.75 } })).toEqual({ point: { x: 4.25, y: 2.75 }, metres: 3 });
     expect(atterrissageDuSaut({ plan: salle, at, actorId: "pj", portee: 2.1, vers: { x: 4.25, y: 2.75 } })).toEqual({ trop: 3 });
+  });
+});
+
+describe("V4-182 — le saut à la table (glisser le jeton, la portée vérifiée)", () => {
+  // Force 15 : 15 pieds en longueur (4,5 m avec élan, 2,1 m sans), 5 pieds en hauteur (1,5 m avec élan).
+  const saut = { long: 15, high: 5 };
+  it("en longueur avec élan déjà couru : coûte la distance franchie, sans surcoût de terrain", () => {
+    expect(sautALaTable({ saut, genre: "longueur", demandeElan: false, dejaParcouru: 3, reste: 6, horizontal: 4 })).toEqual({ ok: true, cout: 4, elan: true, portee: 4.5 });
+  });
+  it("sans élan, la moitié ; au-delà, refusé avec la portée", () => {
+    const r = sautALaTable({ saut, genre: "longueur", demandeElan: false, dejaParcouru: 0, reste: 9, horizontal: 3 });
+    expect(r.ok).toBe(false);
+    expect(r.portee).toBeLessThan(3);
+  });
+  it("l'élan demandé se paie 3 m quand il n'a pas encore été couru", () => {
+    expect(sautALaTable({ saut, genre: "longueur", demandeElan: true, dejaParcouru: 0, reste: 9, horizontal: 4 })).toEqual({ ok: true, cout: 7, elan: true, portee: 4.5 });
+  });
+  it("en hauteur : chaque mètre franchi se paie, en plus du pas", () => {
+    expect(sautALaTable({ saut, genre: "hauteur", demandeElan: false, dejaParcouru: 3, reste: 9, horizontal: 1 })).toEqual({ ok: true, cout: 2.5, elan: true, portee: 1.5 });
   });
 });

@@ -108,6 +108,10 @@ export const moveParticipantSchema = z
   .object({
     participantId: z.string().uuid(),
     position: z.object({ x: zMetres, y: zMetres }).strict().nullable(),
+    /** V4-182 (esquisse A) : l'allure choisie dans la capsule du tour ; absente, à pied. */
+    allure: z.enum(["marche", "escalade", "nage", "vol"]).optional(),
+    /** V4-182 : un saut (« Sauter… ») au lieu d'un pas. */
+    saut: z.object({ genre: z.enum(["longueur", "hauteur"]), elan: z.boolean() }).strict().optional(),
   })
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
