@@ -125,12 +125,24 @@ export function runEffectList(p: {
     const liste = p.sharedDice
       ? figerLesDes(tranche, typeof p.sharedDice === "function" ? p.sharedDice : (f, info) => nombre(info.critical ? doubleDiceCounts(f) : f, refs, p.rng))
       : tranche.map((t) => (t.critical ? critEffects([t.effect])[0]! : t.effect));
+    // V4-171 (Survivance) : un soin à réserve se lance UNE fois ; chaque cible puise dans ce qui reste, dans l'ordre.
+    const reserves = new Map<number, number>();
+    liste.forEach((e, i) => {
+      if (e.action === "heal" && e.pool) reserves.set(i, Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))));
+    });
     for (const cible of p.targetIds) {
-      const lies = bindActors(liste, { self: p.actorId, target: cible });
+      const puisee = reserves.size === 0 ? liste : liste.map((e, i): EffectNode => (reserves.has(i) && e.action === "heal" ? { ...e, amount: { op: "num", value: reserves.get(i)! } } : e));
+      const lies = bindActors(puisee, { self: p.actorId, target: cible });
+      const avant = effects.length;
       try {
         effects.push(...resolveEffectList(lies, p.ctx, fired, p.rng));
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
+      }
+      if (reserves.size > 0) {
+        const recu = effects.slice(avant).reduce((s, e) => s + (e.action === "heal" && e.who === cible ? e.amount : 0), 0);
+        // Une seule réserve par liste en pratique (Survivance) ; s'il y en a plusieurs, chacune perd ce que la cible a reçu.
+        for (const [i, reste] of reserves) reserves.set(i, Math.max(0, reste - recu));
       }
     }
 

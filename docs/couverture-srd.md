@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 252 | 24 | 115 | 391 | 64 % |
+| Aptitudes et dons | 254 | 24 | 113 | 391 | 65 % |
 | Sorts | 109 | 4 | 226 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 568 | 298 | 624 | 1490 | 38 % |
+| **Ensemble** | 570 | 298 | 622 | 1490 | 38 % |
 
 ## Lacunes par brique
 
@@ -543,9 +543,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 16
+### Aptitudes non jouables, niveaux 1 à 5 — 15
 
-- niveau 1 : Incantation (`cleric-spellcasting`), non évaluée
 - niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
 - niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
@@ -751,11 +750,11 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 31 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 14 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 1 | 0 | 1 | Incantation |
+| 1 | 2 | 0 | 0 | – |
 | 2 | 1 | 0 | 0 | – |
 | 3 | 4 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
@@ -766,7 +765,7 @@ aptitudes : 14 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
 | 14 | 1 | 0 | 0 | – |
 | 17 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Intervention divine suprême |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|

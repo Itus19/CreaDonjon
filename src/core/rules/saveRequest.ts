@@ -74,6 +74,11 @@ export const zSaveRequestEffect = z.object({
    */
   allies: z.array(z.unknown()).max(8).optional(),
   /**
+   * V4-171 (Incantation puissante améliorée) : l'entité du clerc dont le sort mineur attend cette sauvegarde.
+   * Si la réponse inflige des dégâts, l'usage du tour du clerc se date et sa carte de PV temporaires s'ouvre.
+   */
+  potent_caster: z.string().uuid().optional(),
+  /**
    * V4-168 : la sauvegarde de Constitution d'un PJ concentré touché à la table, avec le nom de ce qu'il tient.
    * Ratée, la concentration tombe par le point unique (`breakConcentration`) ; réussie, elle tient.
    */

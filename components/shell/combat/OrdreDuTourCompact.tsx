@@ -29,7 +29,7 @@ export default function OrdreDuTourCompact({
       {lignes.map((l) => {
         const choisie = l.id === selectionId;
         return (
-          <li key={l.id}>
+          <li key={l.second ? `${l.id}:second` : l.id}>
             <button
               type="button"
               onClick={() => onSelection(l.id)}
@@ -37,7 +37,7 @@ export default function OrdreDuTourCompact({
               aria-label={t("selectionner", { nom: l.nom })}
               aria-current={l.actif ? "step" : undefined}
               className={`grid min-h-11 w-full grid-cols-[1.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border px-2 py-1 text-left transition-colors hover:bg-panel-sunken ${
-                choisie ? "border-edge-strong bg-panel-raised" : "border-transparent"
+                l.second ? "border-dashed border-accent" : choisie ? "border-edge-strong bg-panel-raised" : "border-transparent"
               } ${l.actif ? "shadow-[inset_3px_0_0_var(--accent)]" : ""} ${l.horsCombat ? "opacity-60" : ""}`}
             >
               <span className="text-center font-mech text-xs text-ink-muted">{l.rang}</span>
@@ -53,6 +53,7 @@ export default function OrdreDuTourCompact({
               </span>
               <span className="flex min-w-0 flex-col">
                 <b className="truncate text-sm font-semibold text-ink">{l.nom}</b>
+                {l.second && <span className="text-xs font-semibold text-accent">{t("secondTour")}</span>}
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
                   {l.ca !== null && <span>{t("caCourt", { n: l.ca })}</span>}
                   {l.premierEtat && <span className="min-w-0 truncate rounded-full border border-gm px-1.5 text-gm">{l.premierEtat}</span>}

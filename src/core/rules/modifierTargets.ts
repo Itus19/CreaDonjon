@@ -3,6 +3,9 @@ import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
 import { SRD_CONDITION_KEYS } from "./etats";
 import { WORLD_CAPABILITIES } from "./capacitesDeMonde";
 
+/** V4-171 : les listes de sorts des classes lanceuses (`classes` du bloc `spell_casting`). */
+export const LISTES_DE_SORTS = ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"] as const;
+
 /**
  * Catalogue FERME des cibles qu'un modificateur declare (bloc `modifiers`,
  * specs/regles-blocs.md) peut viser — jamais une chaine libre saisie par
@@ -63,6 +66,8 @@ export type ModifierTargetCategory =
   | "spell_range"
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
   | "world"
+  /** V4-171 : les soins renforcés (Domaine de la Vie), des drapeaux lus par `castSpell` et l'activation. */
+  | "heal"
   /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
   | "martial_arts";
 
@@ -103,6 +108,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...SPELL_SCHOOLS.map((sc): ModifierTargetOption => ({ target: `damage.spell.school.${sc.toLowerCase()}`, category: "damage", kind: "spell", school: sc })),
   // V4-167 : les dégâts d'un sort mineur (Incantation surpuissante du druide).
   { target: "damage.spell.cantrip", category: "damage", kind: "spell" },
+  // V4-171 : les sorts mineurs d'une liste de classe seulement (Incantation puissante du clerc, du druide).
+  ...LISTES_DE_SORTS.map((l): ModifierTargetOption => ({ target: `damage.spell.cantrip.${l}`, category: "damage", kind: "spell" })),
   { target: "crit_range", category: "crit" },
   { target: "crit_range.weapon", category: "crit", kind: "weapon" },
   ...SPECIAL_SPEEDS.map((sp): ModifierTargetOption => ({ target: `speed.${sp}`, category: "speed_special", speed: sp })),
@@ -126,6 +133,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
   { target: "untargetable.divination", category: "untargetable" },
   { target: "initiative", category: "initiative" },
+  // V4-126 : Réflexes de voleur, un second tour au round 1 à l'Initiative moins la valeur.
+  { target: "initiative.second_turn", category: "initiative" },
   { target: "spell_dc", category: "spell_dc" },
   { target: "spell_range.cantrip", category: "spell_range" },
   { target: "die_min.weapon", category: "die_min", kind: "weapon" },
@@ -145,6 +154,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).
   ...WORLD_CAPABILITIES.map((c): ModifierTargetOption => ({ target: c, category: "world" })),
+  // V4-171 : Disciple de la Vie, Guérisseur béni, Guérison suprême.
+  { target: "heal.slot_bonus", category: "heal" },
+  { target: "heal.self_on_others", category: "heal" },
+  { target: "heal.max_dice", category: "heal" },
   // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
   { target: "martial_arts.die", category: "martial_arts" },
   { target: "empowered_strikes", category: "defense_trait" },
@@ -187,6 +200,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   spell_dc: ["add"],
   spell_range: ["add"],
   world: ["set", "max"],
+  heal: ["set"],
   martial_arts: ["set", "max"],
 };
 

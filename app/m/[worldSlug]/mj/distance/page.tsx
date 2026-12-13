@@ -8,6 +8,7 @@ import { loadSceneView } from "@/src/server/services/soloScene";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { buildQuestColumn } from "@/src/server/services/soloWorldColumn";
 import { loadRemoteTable } from "@/src/server/services/remotePlay";
+import { readTableSettings } from "@/src/server/services/tableSettings";
 import { loadInitiativeScreen } from "@/src/server/services/initiativeScreen";
 import EmptyState from "@/components/shell/EmptyState";
 import SoloShell from "@/components/solo/SoloShell";
@@ -50,12 +51,14 @@ export default async function MjDistancePage({ params }: { params: Promise<{ wor
 
   const locale = (await getLocale()) as Locale;
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-  const [table, scene, quests, bataille] = await Promise.all([
+  const [table, scene, quests, bataille, reglages] = await Promise.all([
     loadRemoteTable(supabase, { campaignId: campaign.id, userId: user.id, locale }),
     loadSceneView(supabase, { campaignId: campaign.id, worldId: world.id }),
     buildQuestColumn(supabase, world.id, viewer),
     // V4-165 : la vue « Bataille » n'existe que s'il y a un combat actif (une lecture légère sinon, rien de plus).
     loadInitiativeScreen(supabase, { campaignId: campaign.id, rulesetId: campaign.rulesetId, locale, seulementSiCombatActif: true }),
+    // V4-174 : l'état de l'interrupteur « Montrer le plan » (une lecture légère de la campagne).
+    readTableSettings(supabase, campaign.id),
   ]);
   if (!table.ok) {
     return (
@@ -111,6 +114,7 @@ export default async function MjDistancePage({ params }: { params: Promise<{ wor
                 monsters={bataille.monsters}
                 conditions={bataille.conditions}
                 etatsASource={bataille.etatsASource}
+                planMontreAuDepart={reglages !== "not_found" && reglages.remote_plan_shown}
               />
             ) : null
           }
