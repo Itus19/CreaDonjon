@@ -13,6 +13,7 @@ const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
 const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { poserUnMur } = await import("./poserUnMur");
+const { faireTomberUnPan } = await import("./pansDeMur");
 const { murEntreLesLignes } = await import("./zonesLecture");
 const { lanceurSousSilence } = await import("./silenceAuLancer");
 const { castSpell } = await import("./characterActions");
@@ -160,6 +161,17 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(encore.ok && encore.phrases).toEqual([]);
   }, 60000);
 
+  it("V4-181 — le lanceur choisit le côté : le mercenaire pris dans le mur est poussé de l'autre côté que le sien", async () => {
+    const zoneId = await lancer("wall-of-force", 5, { x: 40, y: 40 });
+    const avant = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === ligne.Mercenaire)!;
+    const y = Number(avant.pos_y);
+    const pose = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: 0, y: y + 0.1 }, b: { x: 10, y: y + 0.1 }, retournes: [ligne.Mercenaire!] } });
+    expect(pose.ok && pose.phrases.join(" ")).toContain("repousse Mercenaire hors du mur");
+    const apres = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === ligne.Mercenaire);
+    // Il se tenait au-dessus du tracé : retourné, il sort en dessous.
+    expect(Number(apres?.pos_y)).toBeGreaterThan(y + 0.1);
+  }, 60000);
+
   it("V4-179 — Mur de glace : un pan visé prend le feu double, ignore le froid, et cède en ouvrant une brèche", async () => {
     await lancer("wall-of-ice", 6, { x: 60, y: 80 });
     const objet = (await listCombatParticipants(client(gm), combatId)).find((l) => l.rule_key === "wall-of-ice")!;
@@ -184,6 +196,11 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(await frapper(5, "fire")).toEqual({ ok: false, reason: "untargetable" });
     const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
     expect(plan.ok && plan.zones.find((z) => z.label === "Mur de glace")?.mur?.pans).toMatchObject({ nombre: 10, ca: 12, pv: 30, breches: [4] });
+    // V4-181 : le MJ fait s'effondrer le pan voisin, sans jet ; un pan déjà tombé ne retombe pas.
+    expect(await faireTomberUnPan(client(gm), { campaignId, combatId, userId: gm.id, objetId: objet.id, rang: 3 })).toMatchObject({ ok: true, phrase: expect.stringContaining("pan 4 s'effondre") });
+    expect(await faireTomberUnPan(client(gm), { campaignId, combatId, userId: gm.id, objetId: objet.id, rang: 4 })).toEqual({ ok: false, reason: "no_panel" });
+    const effondre = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(effondre.ok && effondre.zones.find((z) => z.label === "Mur de glace")?.mur?.pans?.breches.sort()).toEqual([3, 4]);
   }, 90000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {

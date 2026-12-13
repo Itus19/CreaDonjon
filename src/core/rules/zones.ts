@@ -984,12 +984,28 @@ export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (Cre
 }
 
 /**
+ * V4-181 — le côté que choisit un lanceur sans geste (le solo) : ses adversaires
+ * pris dans le mur sont poussés du côté opposé au sien, ses alliés de son côté.
+ * Rend les créatures à retourner (celles qui se tiennent du mauvais côté).
+ */
+export function retournesParLeLanceur(z: ZonePosee, lanceur: Point, creatures: readonly { id: string; pos: Point | null; allie: boolean }[]): string[] {
+  if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
+  const sonCote = (p: Point): number => {
+    if (enAnneau(z)) return Math.hypot(p.x - z.centre.x, p.y - z.centre.y) < tailleDuMur(z) ? 1 : -1;
+    const [a, b] = boutsDuMur(z)!;
+    return cote(p, a, b) >= 0 ? 1 : -1;
+  };
+  const duLanceur = sonCote(lanceur);
+  return creatures.filter((c) => c.pos && dansLeMur(z, c.pos) && (sonCote(c.pos) === duLanceur) !== c.allie).map((c) => c.id);
+}
+
+/**
  * V4-179 — un mur qui repousse (`pushes_out` : Mur de force, Mur de pierre)
  * apparaît sur des créatures : chacune sort de son épaisseur, du côté où
  * se trouve son centre (le moteur choisit pour le lanceur : le plus court),
  * juste hors du mur. Rend leurs nouvelles places.
  */
-export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string; pos: Point | null }[]): { id: string; point: Point }[] {
+export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string; pos: Point | null; /** V4-181 : le lanceur la pousse de l'autre côté que le sien. */ retourne?: boolean }[]): { id: string; point: Point }[] {
   if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
   const dehors = demiBande(z) + 0.05;
   const arrondi = (n: number) => Math.round(n * 100) / 100;
@@ -1001,7 +1017,8 @@ export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string;
       const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y);
       const ux = d === 0 ? 1 : (p.x - z.centre.x) / d;
       const uy = d === 0 ? 0 : (p.y - z.centre.y) / d;
-      const r = d < tailleDuMur(z) ? tailleDuMur(z) - dehors : tailleDuMur(z) + dehors;
+      const dedans = (d < tailleDuMur(z)) !== (c.retourne === true);
+      const r = dedans ? tailleDuMur(z) - dehors : tailleDuMur(z) + dehors;
       out.push({ id: c.id, point: { x: arrondi(z.centre.x + ux * r), y: arrondi(z.centre.y + uy * r) } });
       continue;
     }
@@ -1012,7 +1029,7 @@ export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string;
     const ny = (b.x - a.x) / l;
     const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l);
     const pied = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
-    const signe = cote(p, a, b) >= 0 ? 1 : -1;
+    const signe = (cote(p, a, b) >= 0 ? 1 : -1) * (c.retourne === true ? -1 : 1);
     out.push({ id: c.id, point: { x: arrondi(pied.x + nx * dehors * signe), y: arrondi(pied.y + ny * dehors * signe) } });
   }
   return out;

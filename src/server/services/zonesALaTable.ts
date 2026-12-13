@@ -357,11 +357,11 @@ export async function zonesAuMomentEnSolo(
  */
 export async function apparitionDuMur(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; zone: ZonePosee; campDe: (id: string) => string | null; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; zone: ZonePosee; campDe: (id: string) => string | null; callerId: string; callerIsGm: boolean; ownEntityId?: string; /** V4-181 : les lignes que le lanceur pousse de l'autre côté que le leur. */ retournes?: readonly string[] },
 ): Promise<string[]> {
   const creatures = p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
   const phrases: string[] = [];
-  const pousses = poussesHorsDuMur(p.zone, creatures.map((l) => ({ id: l.id, pos: posOf(l) })));
+  const pousses = poussesHorsDuMur(p.zone, creatures.map((l) => ({ id: l.id, pos: posOf(l), retourne: p.retournes?.includes(l.id) === true })));
   let lignes = p.lignes;
   if (pousses.length > 0) {
     if (p.callerIsGm) for (const x of pousses) await updateCombatParticipant(supabase, x.id, { position: x.point });

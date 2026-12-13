@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { effectToRow } from "@/src/core/rules/durableEffects";
-import { coteOppose, murPoseParDeuxPoints, zonesPosees } from "@/src/core/rules/zones";
+import { coteOppose, murPoseParDeuxPoints, retournesParLeLanceur, zonesPosees } from "@/src/core/rules/zones";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
 import type { ZoneWall } from "@/src/core/schemas/rule-blocks/effectVocabulary";
@@ -13,7 +13,8 @@ import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
-import { ancreDeLaZone, lireLesZones } from "@/src/server/services/zonesLecture";
+import { ancreDeLaZone, lireLesZones, posOf } from "@/src/server/services/zonesLecture";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -34,7 +35,19 @@ export type PoserUnMurRefus = "not_found" | "not_running" | "not_a_wall" | "not_
  */
 export async function poserUnMur(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; userId: string; zoneId: string; geste: { a: Point; b: Point; cote?: NonNullable<ZoneWall["active_side"]> } | { retourner: true } },
+  p: { campaignId: string; combatId: string; userId: string; zoneId: string; geste:
+    | {
+        a: Point;
+        b: Point;
+        cote?: NonNullable<ZoneWall["active_side"]>;
+        /**
+         * V4-181 — le côté où le mur repousse qui est pris dedans : les lignes à pousser de l'autre côté que le leur
+         * (choisies à l'écran), ou `"lanceur"` (le solo) : ses adversaires loin de lui, ses alliés de son côté.
+         */
+        retournes?: readonly string[] | "lanceur";
+      }
+    | { retourner: true };
+  },
 ): Promise<{ ok: true; /** V4-179 : ce que l'apparition du mur a fait. */ phrases: string[] } | { ok: false; reason: PoserUnMurRefus }> {
   const combat = await getCombatById(supabase, p.combatId);
   if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
@@ -83,7 +96,16 @@ export async function poserUnMur(
       const posee = zonesPosees([{ ...effet, zone: { ...zone, wall } }], () => centre)[0];
       if (campagne && scene && posee) {
         const mine = gm ? null : await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId });
-        apparition = await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: posee, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, ...(mine ? { ownEntityId: mine } : {}) });
+        const choix = "retournes" in p.geste ? p.geste.retournes : undefined;
+        const lanceur = lignes.find((l) => l.entity_id === effet.bearer && !l.summoned_by);
+        const lanceurEn = lanceur ? posOf(lanceur) : null;
+        const retournes =
+          choix === "lanceur"
+            ? lanceur && lanceurEn
+              ? retournesParLeLanceur(posee, lanceurEn, lignes.filter((l) => !estObjetDeSort(l)).map((l) => ({ id: l.id, pos: posOf(l), allie: l.is_ally === lanceur.is_ally })))
+              : []
+            : (choix ?? []);
+        apparition = await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: posee, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, retournes, ...(mine ? { ownEntityId: mine } : {}) });
       }
     } catch (err) {
       console.error("V4-179 : l'apparition du mur n'a pas été jouée", effet.instanceId, err);

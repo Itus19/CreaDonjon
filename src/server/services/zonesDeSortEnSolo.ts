@@ -88,7 +88,7 @@ export async function poserLaZoneEnSolo(
     const face = visees.length > 0 ? visees : plusProcheAdversaire(apres, pj, ici);
     const geste = murEntreLanceurEtCibles(effet.zone.wall, effet.zone.area, ici, face.map((v) => v.pos));
     if (!geste) return { facts: [`${p.spellLabel} est lancé, mais sans cible ni adversaire en vue le moteur ne sait où le dresser : il reste au récit.`] };
-    const pose = await poserUnMur(supabase, { campaignId: p.campaignId, combatId: combat.id, userId: p.callerId, zoneId: effet.instanceId, geste });
+    const pose = await poserUnMur(supabase, { campaignId: p.campaignId, combatId: combat.id, userId: p.callerId, zoneId: effet.instanceId, geste: { ...geste, retournes: "lanceur" } });
     if (!pose.ok) return { facts: [`${p.spellLabel} ne se pose pas sur le plan (${pose.reason}).`] };
     const contre = face.map((v) => v.ligne.label);
     const actif = effet.zone.wall.active_side ? (effet.zone.area.shape === "line" ? `, ${cotes(effet.zone.hits?.some((h) => h.where === "active_side") ?? false)} tourné vers ${listeFr(contre)}` : ` autour de ${listeFr(contre)}`) : "";

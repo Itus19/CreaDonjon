@@ -31,6 +31,7 @@ import {
   murEntre,
   murEntreLanceurEtCibles,
   murQuiDevie,
+  retournesParLeLanceur,
   estUnProjectile,
   murPoseParDeuxPoints,
   modificateursDesZones,
@@ -456,6 +457,22 @@ describe("V4-181 — les derniers détails des murs", () => {
     expect(coupsALEntree({ zones: [prisme], creature: { id: MAGE, team: "allies" }, avant: { x: 10, y: 8 }, apres: { x: 10, y: 12 }, campDe: camp, dejaFrappe: jamais })).toEqual([]);
     expect(murQuiDevie([prisme], { x: 10, y: 5 }, { x: 10, y: 15 })).toBe(prisme);
   });
+  it("Le lanceur choisit le côté de la poussée ; en solo, ses adversaires loin de lui, ses alliés de son côté", () => {
+    const pierre = poser(lancer("wall-of-stone", 5), { x: 10, y: 10 });
+    const [a] = poussesHorsDuMur(pierre, [{ id: "a", pos: { x: 5, y: 10.1 }, retourne: true }]);
+    expect(a!.point.y).toBeLessThan(10);
+    const retournes = retournesParLeLanceur(pierre, { x: 5, y: 4 }, [
+      { id: "loin", pos: { x: 5, y: 10.1 }, allie: false },
+      { id: "pres", pos: { x: 6, y: 9.9 }, allie: false },
+      { id: "ami", pos: { x: 7, y: 10.1 }, allie: true },
+      { id: "dehors", pos: { x: 7, y: 2 }, allie: false },
+    ]);
+    expect(retournes.sort()).toEqual(["ami", "pres"]);
+    const globe = poser(lancer("wall-of-force", 5, "globe"), { x: 0, y: 0 });
+    const [g] = poussesHorsDuMur(globe, [{ id: "in", pos: { x: 2.6, y: 0 }, retourne: true }]);
+    expect(g!.point.x).toBeGreaterThan(3);
+  });
 });
+
 
 

@@ -5,7 +5,9 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { frapperUnPan, nombreDePans, panDeboutLePlusProche, type ZonePosee } from "@/src/core/rules/zones";
 import type { Point } from "@/src/core/rules/geometry";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
-import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -102,4 +104,33 @@ export async function faireTomberLeMur(
   const porteur = p.lignes.find((l) => porteurDeLaLigne(l, p.pcEntityIds) === e.bearer || `participant:${l.id}` === e.bearer);
   if (porteur && e.ruleKey) await endFormsAndSummons(supabase, { campaignId: p.campaignId, combatId: p.combatId, bearerParticipantId: porteur.id, sourceRuleKey: e.ruleKey, callerIsGm: p.callerIsGm });
   return `${e.label} tombe d'un coup.`;
+}
+
+export type FaireTomberRefus = "not_found" | "not_running" | "not_gm" | "no_panel";
+
+/**
+ * V4-181 — l'effondrement d'un pan (Mur de pierre : « ce qui peut en outre
+ * provoquer l'effondrement de pans contigus, à l'appréciation du MJ ») : la
+ * personne qui mène fait tomber un pan debout, sans jet. Réservé au MJ.
+ * Coût (QUOTAS) : au geste seulement ; le combat, ses lignes, les personnages,
+ * les effets (quatre lectures), une écriture et une ligne de journal.
+ */
+export async function faireTomberUnPan(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; userId: string; objetId: string; rang: number },
+): Promise<{ ok: true; phrase: string } | { ok: false; reason: FaireTomberRefus }> {
+  const combat = await getCombatById(supabase, p.combatId);
+  if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
+  if (combat.status !== "running") return { ok: false, reason: "not_running" };
+  if ((await checkCombatAccess(supabase, { userId: p.userId, campaignId: p.campaignId, combatId: p.combatId })) !== "ok") return { ok: false, reason: "not_gm" };
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const objet = lignes.find((l) => l.id === p.objetId);
+  if (!objet) return { ok: false, reason: "not_found" };
+  const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const pan = await lirePanVise(supabase, { campaignId: p.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: true, objet, rang: p.rang });
+  if (!pan || pan.ac === null) return { ok: false, reason: "no_panel" };
+  await frapperLePanVise(supabase, { campaignId: p.campaignId, pan, coup: { ouvrir: true }, callerIsGm: true });
+  const phrase = `${pan.label} s'effondre : une brèche s'ouvre, le passage et la vue y passent.`;
+  await journalCombatEvent(supabase, combat, { target: "participant", targetId: objet.id, before: null, after: null, note: phrase, actorUserId: p.userId, actor: "gm" });
+  return { ok: true, phrase };
 }
