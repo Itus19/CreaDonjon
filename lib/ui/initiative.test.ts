@@ -246,6 +246,10 @@ describe("actionsDeMonstre", () => {
     expect(actions[1]).toMatchObject({ nom: "Souffle", touche: null, degats: null, dd: 13 });
     expect(actions[2]).toMatchObject({ nom: "Posture", touche: null, degats: null, dd: null });
   });
+  it("V4-166 : traduit le type de dégâts écrit en anglais par le SRD", () => {
+    const a = actionsDeMonstre({ ...caracteristiques, actions: { actions: [{ name: "Cimeterre", description: "", attack_bonus: 4, damage: [{ dice: { op: "dice" as const, count: 1, faces: 6 }, type: "Slashing" }] }] } });
+    expect(a[0]!.degats).toBe("1d6 tranchants");
+  });
   it("rien pour un participant sans bloc d'actions", () => {
     expect(actionsDeMonstre({ kind: "none" })).toEqual([]);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { myInitiativeSchema, playerTargetedRollSchema, targetedRollSchema } from "./schemas";
+import { myInitiativeSchema, playerTargetedRollSchema, rollInitiativeSchema, targetedRollSchema } from "./schemas";
 
 /** V3.1-103 — ce qu'une joueuse peut envoyer pour son initiative. */
 describe("myInitiativeSchema", () => {
@@ -62,5 +62,16 @@ describe("V4-159 — le dé de la table dans les jets ciblés", () => {
   });
   it("accepte les dés de dégâts saisis", () => {
     expect(targetedRollSchema.safeParse({ ...base, kind: "damage", tableDice: [{ faces: 6, value: 4 }, { faces: 6, value: 6 }] }).success).toBe(true);
+  });
+});
+
+describe("V4-166 — rollInitiativeSchema, le d20 de la table", () => {
+  it("accepte un d20 de 1 à 20 pour un seul participant", () => {
+    expect(rollInitiativeSchema.parse({ participantId: "p1", natural: 14 })).toEqual({ participantId: "p1", natural: 14 });
+    expect(rollInitiativeSchema.parse({})).toEqual({ participantId: null, natural: null });
+  });
+  it("refuse un dé hors bornes, ou un dé sans participant", () => {
+    expect(rollInitiativeSchema.safeParse({ participantId: "p1", natural: 21 }).success).toBe(false);
+    expect(rollInitiativeSchema.safeParse({ natural: 12 }).success).toBe(false);
   });
 });

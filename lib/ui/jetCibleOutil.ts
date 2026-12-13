@@ -3,6 +3,9 @@ import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
+import { abriLuSurLePlan, abriLuSurLePlanJoueur } from "@/lib/ui/obstaclesPlan";
 import {
   ciblesCocheesDOffice,
   ciblesCocheesDOfficeJoueur,
@@ -16,11 +19,13 @@ import {
   type DemandeJetCible,
   type GenreJetCible,
 } from "@/lib/ui/initiative";
+import { saisieDeLaTable, type DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 import { creaturesAutour, RAYON_BRISEUR_M, RAYON_PROIE_M, type CreatureDuCombat } from "@/lib/ui/rodeurALaTable";
+import { depuisCoche, pastillesDepuis, type LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import { ErreurLancer, sortieSansDes, type CibleDeJet, type OuvertureDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
 /**
@@ -110,6 +115,11 @@ export interface ParametresJetCible {
    */
   ciblesMax?: number;
   /**
+   * V4-161 : les cases peintes du plan, quand le MJ attaque. Données, l'outil montre l'abri qu'elles donnent à la
+   * cible choisie (`abriLuSurLePlan`), sans lecture de plus : les jetons sont ceux de `participants`.
+   */
+  obstacles?: readonly Obstacle[];
+  /**
    * V4-173 (esquisses 2A et 3A) : ce que le rôdeur Chasseur peut proposer. Briseur de hordes : après une attaque à
    * l'arme, une pastille par autre créature à 1,5 m de la cible. Proie supérieure : aux dégâts qui suivent une touche,
    * une pastille par autre créature à 9 m de la cible. Le serveur revérifie tout (aptitude, distance, fois par tour).
@@ -117,6 +127,18 @@ export interface ParametresJetCible {
   rodeur?: { briseur: boolean; proieSuperieure: boolean; briseurTitre: string; proieTitre: string };
   /** V4-173 (esquisse 4A) : le Savoir du chasseur par ligne du combat, lu au serveur ; une étiquette dans la liste des cibles. */
   savoir?: Readonly<Record<string, string>>;
+  /**
+   * V4-138 (esquisse 3A) : le lien de la Perception transférée, rendu en rangée « Depuis : {personnage} / {lié} »
+   * pour un sort ciblé ; choisir le lié ajoute `depuis` au corps du jet. Le serveur revérifie le lien et les 18 m.
+   */
+  depuisLie?: { lien: LienDePerception; titre: string };
+}
+
+/** V4-161 — le participant qui attaque : la ligne de ce personnage, ou celle du monstre. */
+function ligneDeLActeur(p: ParametresJetCible): string | null {
+  const a = p.acteur;
+  const ligne = p.participants.find((x) => (a.kind === "character" ? x.entity_id === a.entityId : x.id === a.participantId));
+  return ligne?.id ?? null;
 }
 
 /** V4-173 — les créatures du combat, vue du MJ ou de la joueuse, pour mesurer les distances autour d'une cible. */
@@ -253,20 +275,48 @@ export function ciblesDuCombatJoueur(
 export function preReglageCible(p: ParametresJetCible): PreReglage {
   const { participants, textes } = p;
   const grille = p.touche ? { dice: { d20: 1 }, modifier: p.modifier ?? 0 } : desDeLaFormule(p.formule);
+  const saisieTable = saisieDeLaTable({ touche: p.touche, kind: p.kind, formule: p.formule, critique: p.critique });
   const zoneDuSort = p.kind === "spell_save" ? (p.zone ?? null) : null;
+  // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
+  const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
+  const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : [])];
 
   return {
     label: p.titre,
     dice: grille.dice,
     modifier: grille.modifier,
     advantage: p.avantageInitial,
+    ...(saisieTable ? { saisieTable } : {}),
     cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes),
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
-    ...(p.pastilles && p.pastilles.length > 0 ? { pastilles: p.pastilles } : {}),
+    ...(pastillesDuJet.length > 0 ? { pastilles: pastillesDuJet } : {}),
     ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere), epargnePar: [PASTILLE_EPARGNE, `${PREFIXE_METAMAGIE}careful`] } : {}),
     // V4-151 : plusieurs cibles cochées à la main, sans zone (la seconde cible du Verbe de la création).
     ...(!zoneDuSort && p.ciblesMax !== undefined && p.ciblesMax > 1 ? { ciblesMultiples: (premiere: string) => [premiere], ciblesMax: p.ciblesMax } : {}),
+    // V4-161 : l'abri du plan pour une attaque du MJ dont l'attaquant et la cible ont un jeton.
+    ...(!p.joueur && p.obstacles !== undefined && (p.kind === "attack" || p.kind === "spell_attack")
+      ? {
+          abri: (cibleId: string): CoverLevel | null => {
+            const acteurId = ligneDeLActeur(p);
+            return acteurId ? abriLuSurLePlan(p.obstacles ?? [], p.participants, acteurId, cibleId) : null;
+          },
+        }
+      : {}),
+    // V4-161 (limite comblée) : la joueuse voit l'abri en aperçu, depuis sa vue du combat ; le serveur relit le plan au jet.
+    ...(p.joueur && p.obstacles !== undefined && p.acteur.kind === "character" && (p.kind === "attack" || p.kind === "spell_attack")
+      ? (() => {
+          const vue = p.joueur;
+          const entite = p.acteur.entityId;
+          return {
+            abriFige: true,
+            abri: (cibleId: string): CoverLevel | null => {
+              const moi = vue.find((x) => x.entityId === entite);
+              return moi ? abriLuSurLePlanJoueur(p.obstacles ?? [], vue, moi.id, cibleId) : null;
+            },
+          };
+        })()
+      : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
@@ -301,7 +351,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       };
 
       /** Un jet ciblé : le serveur lance, tranche et applique ; on affiche ses dés, et la suite qu'il propose. */
-      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean }): Promise<SortieJet> => {
+      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[]; cover?: "none" | "half" | "three_quarters" }): Promise<SortieJet> => {
         try {
           // Une joueuse : le critique des dégâts vient du jeton signé à la touche, jamais d'elle.
           const reponse = p.joueur
@@ -324,7 +374,10 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
           const degats = demandeDegatsApres(reponse);
           if (!degats) return sortie;
 
-          const lancerDegats = (cochees?: readonly string[]) => executer({ ...degats.demande, action: avecPastilles(degats.demande.action, cochees) }, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
+          const lancerDegats = (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[] }) => {
+            const desSaisis = choix?.des;
+            return executer({ ...degats.demande, action: avecPastilles(degats.demande.action, choix?.pastilles) }, { ...(desSaisis && desSaisis.length > 0 ? { tableDice: desSaisis } : {}), critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
+          };
           // La grille de l'outil passe aux dés des dégâts quand la suite est lancée.
           const preReglage = preReglageCible({
             ...p,
@@ -358,7 +411,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique });
+      const depuis = sortCible ? depuisCoche(options.pastilles) : undefined;
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}), ...(depuis ? { depuis } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}), ...(options.cover && !p.joueur && (p.kind === "attack" || p.kind === "spell_attack") ? { cover: options.cover } : {}) });
     },
   };
 }

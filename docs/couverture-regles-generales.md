@@ -44,9 +44,9 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Arme improvisée | Rien | | **V4-93** |
 | Combat monté, combat sous l'eau | Rien | | **V4-93** |
 | Briser un objet (CA, PV, seuil de dégâts) | Rien | seul le DD pour forcer une porte existe (`fineDc.ts`) | **V4-93** |
-| Sauter, grimper, nager, ramper, terrain difficile | Rien | grimper et nager sont de simples tests | **V4-91** |
-| Voler, vol stationnaire, chuter en vol | Rien | la vitesse de vol est sur la fiche | **V4-91** |
-| Se relever, espace occupé, traverser l'espace d'une créature | En partie | se relever et ramper joués en solo (V4-68) ; l'espace occupé, non | **V4-91** |
+| Sauter, grimper, nager, ramper, terrain difficile | Jouée | coût par mètre cumulé (`deplacement.ts`, chiffres dans `data/srd/deplacement-2024.json`) ; solo sur le plan : « je grimpe / nage / saute par-dessus… », plus court chemin au coût (zones, sol du lieu, tas et débris), saut d'après la fiche avec ou sans élan, Acrobaties DD 10 à l'atterrissage en terrain difficile ; table : ramper et terrain difficile comptés au pas. Restent l'allure choisie à la table, le saut en hauteur, l'eau sur le plan | V4-91, **V4-182** |
+| Voler, vol stationnaire, chuter en vol | En partie | solo : « je vole vers… » avec une vitesse de vol, au-dessus des meubles ; `tombeEnVol` existe, mais aucun état ne dit qu'une créature est en l'air | V4-91, **V4-182** |
+| Se relever, espace occupé, traverser l'espace d'une créature | Jouée | se relever et ramper (V4-68) ; traverser : un ennemi de sa taille barre le passage du personnage en solo, une créature non alliée est un terrain difficile (solo et table) ; on ne s'arrête pas sur une place occupée (`freePlaces`) ; les PNJ du solo ne lisent pas encore l'espace du personnage | V4-91, **V4-182** |
 | Les quinze états | En briques (V4-105) | Empoigné et À terre joués en entier (V4-68) | V4-56 |
 | Épuisement | En partie | le niveau se compte (faim, route, repos) ; son effet sur les jets est à vérifier | V4-56 |
 | Concentration | Jouée pour le personnage | absente pour les PNJ lanceurs | V4-60 |
@@ -101,4 +101,4 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 
 ## 5. Les tickets nés de ce relevé
 
-V4-89 (fabriquer), V4-90 (les actions qui restent et les outils), V4-91 (se déplacer autrement), V4-92 (les dangers du milieu), V4-93 (l'emploi des armes et des armures, les combats particuliers), V4-94 (poisons, contagions, peur), V4-95 (malédictions, objets maudits, identifier un objet), V4-96 (pièges), V4-97 (train de vie, personnes à gages, sorts payants).
+V4-89 (fabriquer), V4-90 (les actions qui restent et les outils), V4-91 (se déplacer autrement, suite en V4-182), V4-92 (les dangers du milieu), V4-93 (l'emploi des armes et des armures, les combats particuliers), V4-94 (poisons, contagions, peur), V4-95 (malédictions, objets maudits, identifier un objet), V4-96 (pièges), V4-97 (train de vie, personnes à gages, sorts payants).

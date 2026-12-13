@@ -2,7 +2,7 @@ import "server-only";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { EMPTY_TURN_USAGE, limitAllows, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitAllows, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
 import { actionPrise, budgetForTurn, interagirAvecUnObjet, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
@@ -470,4 +470,27 @@ export async function reecrireLesUsagesDuTour(
 export async function poserRepli(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean> {
   const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: { ...initial, disengaged: true }, over: false }));
   return r !== null;
+}
+
+/**
+ * V4-138 — dépenser la Réaction d'un participant (le familier qui attaque à
+ * la place d'une attaque de son maître). Le MJ écrit directement ; une
+ * joueuse, par le changement signé du moteur. `false` : déjà dépensée ce
+ * round, ou hors combat ; rien n'est écrit.
+ */
+export async function depenserReactionPour(supabase: TypedClient, params: { campaignId: string; participantId: string; callerIsGm: boolean }): Promise<boolean> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return false;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.id === params.participantId);
+  if (!row) return false;
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  if (usage.reaction_at !== null && usage.reaction_at.split(":")[0] === String(combat.round)) return false;
+  const next = recordUse(usage, { key: null, reaction: true, stamp: turnStamp(combat.round, combat.turn_index) });
+  if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
+  else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: row.id, turn_usage: next }] });
+  return true;
 }

@@ -22,6 +22,7 @@ export default function RappelPret({
   declencheur,
   action,
   onJoue,
+  onPasEncore,
 }: {
   campaignId: string;
   combatId: string;
@@ -32,6 +33,8 @@ export default function RappelPret({
   declencheur: DeclencheurPret;
   action: ActionPrete;
   onJoue?: () => void;
+  /** V4-166 : « Pas encore » dit aussi au bandeau de l'écran de bataille de ne plus le proposer ce tour-ci. */
+  onPasEncore?: () => void;
 }) {
   const t = useTranslations("pret");
   const [busy, setBusy] = useState(false);
@@ -72,7 +75,7 @@ export default function RappelPret({
           >
             {t(`jouer.${action}`, { nom: holder, cible })}
           </button>
-          <button type="button" onClick={() => setRange(true)} disabled={busy} className="min-h-11 rounded-lg border border-edge px-3 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
+          <button type="button" onClick={() => { setRange(true); onPasEncore?.(); }} disabled={busy} className="min-h-11 rounded-lg border border-edge px-3 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
             {t("pasEncore")}
           </button>
         </div>

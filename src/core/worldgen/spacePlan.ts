@@ -55,6 +55,8 @@ export interface FurnitureSpec {
   glyph?: FurnitureGlyph;
   /** Une source de lumière (cheminée, lanterne), en mètres, comme `light.bright` et `light.dim` (ADR 0078). */
   light?: FurnitureLight;
+  /** V4-91 : un tas qu'on enjambe (bois, ordures, filets) : un terrain difficile, pas un obstacle (SRD : « gravats »). */
+  difficult?: boolean;
 }
 
 export interface FurnitureGlyph {
@@ -113,6 +115,8 @@ export interface PlanFurniture {
   light?: FurnitureLight;
   /** Brisé par une retouche (V3.2-124) : il reste au sol, sans abri ni masque. */
   broken?: boolean;
+  /** V4-91 : on le traverse comme un terrain difficile (un tas, des gravats) au lieu de le contourner. */
+  difficult?: boolean;
 }
 
 export interface SpacePlan {
@@ -323,6 +327,7 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
         cover: spec.cover,
         glyph: spec.glyph ?? defaultGlyph(landmark),
         ...(spec.light ? { light: spec.light } : {}),
+        ...(spec.difficult ? { difficult: true } : {}),
       });
       return true;
     }

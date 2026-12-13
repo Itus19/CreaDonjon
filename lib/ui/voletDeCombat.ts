@@ -1,3 +1,4 @@
+import { zCorrection, type Correction } from "@/src/core/rules/correctionsALaMain";
 import { budgetForTurn, ownTurnStamp, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { resteDuTour } from "@/src/core/rules/tourSolo";
 import type { FractionsAnneau, TonAnneau } from "@/lib/ui/initiative";
@@ -138,4 +139,26 @@ export function resteAFaire(c: Pick<CapsuleTour, "action" | "bonus" | "attaques"
   if (c.bonus) reste.push("bonus");
   if (c.metresRestants > 0) reste.push("mouvement");
   return reste;
+}
+
+// ---- V4-160 : les corrections à la main ------------------------------------------
+
+/** La valeur absolue que la flèche écrit : l'actuelle plus le delta, bornée de 0 au maximum. */
+export function valeurApresDelta(actuelle: number, delta: number, max: number): number {
+  return Math.max(0, Math.min(max, actuelle + delta));
+}
+
+/** Les trois champs de la section « Corrections rares » ; chacun écrit une valeur absolue. */
+export type ChampCorrection = "ac" | "temp_hp" | "initiative";
+
+/**
+ * Le corps de la route de correction d'après ce qu'on a tapé. `null` : champ
+ * vide, ou pas un entier (rien n'est envoyé). Les bornes sont celles du schéma
+ * `zCorrection`, que le serveur rejoue : ici on ne fait qu'éviter l'aller-retour.
+ */
+export function correctionDepuisSaisie(champ: ChampCorrection, texte: string): Extract<Correction, { kind: ChampCorrection }> | null {
+  const net = texte.trim();
+  if (!/^-?\d+$/.test(net)) return null;
+  const parse = zCorrection.safeParse({ kind: champ, value: Number(net) });
+  return parse.success ? (parse.data as Extract<Correction, { kind: ChampCorrection }>) : null;
 }

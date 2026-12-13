@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES } from "@/lib/ui/commandesFiche";
-import { jouerActionCommune, jouerActionRestante, lireOptionsDesActions, modifierParticipant, seCacher, type ActionCommune, type ActionRestanteCorps } from "@/lib/ui/initiativeApi";
+import { corrigerALaMain, jouerActionCommune, jouerActionRestante, lireOptionsDesActions, modifierParticipant, seCacher, type ActionCommune, type ActionRestanteCorps } from "@/lib/ui/initiativeApi";
 import type { OptionsDesActions } from "@/src/server/services/combatActionsRestantes";
+import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMain";
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
-import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, resteAFaire, type DroitsVolet } from "@/lib/ui/voletDeCombat";
+import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
@@ -47,6 +48,9 @@ export interface TourDuVolet {
   reactionDepensee?: boolean;
   /** « Finir le tour » : présent seulement quand c'est son tour. */
   onFinir?: () => void;
+  /** V4-160 : le rang d'initiative et la CA de la ligne de combat (celle que lit une attaque), pour les corrections du MJ. */
+  initiative?: number | null;
+  caDuCombat?: number | null;
 }
 
 export interface LigneMonstre {
@@ -58,6 +62,8 @@ export interface LigneMonstre {
   hpMax: number;
   tempHp: number;
   conditions: string[];
+  /** V4-166 : le sort tenu en concentration (ligne du combat), affiché dans la capsule des états. */
+  concentration?: string | null;
 }
 
 export type CibleDuVolet =
@@ -78,8 +84,6 @@ export interface VoletDeCombatProps {
   allies?: { id: string; label: string }[];
   /** Relire la vue du combat après un geste (le budget et les états viennent du serveur). */
   apresGeste?: () => void;
-  /** « ··· » : la logique des corrections rares est celle de V4-160. */
-  onCorrections?: () => void;
   /** Monstre : ses attaques et capacités, posées sous les actions de base par l'écran qui monte le volet. */
   children?: ReactNode;
 }
@@ -101,6 +105,7 @@ export default function VoletDeCombat(props: VoletDeCombatProps) {
           entityName={cible.entityName}
           enTete={(contexte) => <EnTetePj contexte={contexte} {...props} />}
           apresActions={actionsDeBase}
+          jetsALaTable={{ estMj: props.estMj, ...(props.apresGeste ? { apres: props.apresGeste } : {}) }}
         />
       </div>
     );
@@ -120,7 +125,12 @@ function HautDuVolet({
   etats,
   tour,
   ordre,
+  corrections,
+  mourant,
 }: {
+  corrections?: ReactNode;
+  /** V4-166 : à 0 PV, le bloc des jets contre la mort, en tête du volet. */
+  mourant?: ReactNode;
   bandeau: Parameters<typeof BandeauDeCombat>[0];
   etats: Parameters<typeof CapsuleDesEtats>[0];
   tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean | undefined } | null;
@@ -130,10 +140,125 @@ function HautDuVolet({
   return (
     <div className="flex shrink-0 flex-col gap-1.5">
       <BandeauDeCombat {...bandeau} {...(tour ? { reste: resteAFaire(tour.capsule) } : {})} />
+      {corrections}
+      {mourant}
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
       {tour && ordre}
       <CapsuleDesEtats {...etats} />
     </div>
+  );
+}
+
+/**
+ * V4-160 — les corrections à la main du MJ : une route, un état « en cours »,
+ * l'erreur lisible, la note du journal. Une correction écrit une valeur
+ * ABSOLUE et ne joue aucune règle (le serveur le garantit).
+ */
+function useCorrections(p: { campaignId: string; tour: TourDuVolet | null; apresGeste: (() => void) | undefined; relire?: () => Promise<void> }) {
+  const t = useTranslations("voletCombat");
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+
+  async function corriger(correction: Correction): Promise<boolean> {
+    if (!p.tour) return false;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      setNote(await corrigerALaMain(p.campaignId, p.tour.combatId, p.tour.participantId, correction, t("erreurCorrection")));
+      p.apresGeste?.();
+      await p.relire?.();
+      return true;
+    } catch (e) {
+      console.error("Correction à la main en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurCorrection"));
+      return false;
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  return { occupe, erreur, note, ouvert, basculer: () => setOuvert((o) => !o), corriger };
+}
+
+type EtatCorrections = ReturnType<typeof useCorrections>;
+
+const CHAMP = "w-full rounded-md border border-edge bg-panel px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none disabled:opacity-50";
+
+/** Un champ à valeur absolue : validé à Entrée, au blur ou par « OK » ; rien n'est envoyé si la valeur n'a pas changé. */
+function ChampDeCorrection({ champ, libelle, valeur, occupe, onCorriger }: { champ: ChampCorrection; libelle: string; valeur: number | null; occupe: boolean; onCorriger: (c: Correction) => Promise<boolean> }) {
+  const t = useTranslations("voletCombat");
+  const [texte, setTexte] = useState(valeur === null ? "" : String(valeur));
+  const dernier = useRef(texte);
+  async function envoyer() {
+    if (texte === dernier.current) return;
+    const c = correctionDepuisSaisie(champ, texte);
+    if (!c) return;
+    dernier.current = texte;
+    if (!(await onCorriger(c))) dernier.current = "";
+  }
+  return (
+    <form
+      className="flex flex-col gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void envoyer();
+      }}
+    >
+      <label className="text-xs text-ink-muted">
+        {libelle}
+        <span className="mt-0.5 flex gap-1">
+          <input type="text" inputMode="numeric" value={texte} disabled={occupe} onChange={(e) => setTexte(e.target.value)} onBlur={() => void envoyer()} className={CHAMP} />
+          <button type="submit" disabled={occupe} className={BOUTON_ACTION}>
+            {t("correctionOk")}
+          </button>
+        </span>
+      </label>
+    </form>
+  );
+}
+
+/** Section repliée : une erreur de flèche ne doit pas se perdre. */
+function ErreurCorrection({ etat }: { etat: EtatCorrections }) {
+  return etat.erreur ? (
+    <p role="alert" className="text-xs text-danger">
+      {etat.erreur}
+    </p>
+  ) : null;
+}
+
+/** La section de la maquette : CA du combat, PV temporaires, rang d'initiative, puis rendre un morceau du tour. */
+function SectionCorrections({ etat, ca, tempHp, initiative }: { etat: EtatCorrections; ca: number; tempHp: number; initiative: number | null }) {
+  const t = useTranslations("voletCombat");
+  const rendre: RenduAuTour[] = ["action", "bonus", "reaction", "movement"];
+  return (
+    <section aria-label={t("correctionsSection")} className="flex shrink-0 flex-col gap-2 rounded-lg border border-edge bg-panel-sunken px-3 py-2">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-accent">{t("correctionsSection")}</h3>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <ChampDeCorrection key={`ac-${ca}`} champ="ac" libelle={t("correctionCa")} valeur={ca} occupe={etat.occupe} onCorriger={etat.corriger} />
+        <ChampDeCorrection key={`pv-${tempHp}`} champ="temp_hp" libelle={t("correctionPvTemp")} valeur={tempHp} occupe={etat.occupe} onCorriger={etat.corriger} />
+        <ChampDeCorrection key={`ini-${initiative}`} champ="initiative" libelle={t("correctionInitiative")} valeur={initiative} occupe={etat.occupe} onCorriger={etat.corriger} />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {rendre.map((what) => (
+          <button key={what} type="button" disabled={etat.occupe} onClick={() => void etat.corriger({ kind: "restore", what })} className={BOUTON_ACTION}>
+            {t(`rendre.${what}`)}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-ink-muted">{t("correctionsAide")}</p>
+      {etat.erreur && (
+        <p role="alert" className="text-xs text-danger">
+          {etat.erreur}
+        </p>
+      )}
+      {etat.note && !etat.erreur && (
+        <p role="status" className="text-xs text-ink-muted">
+          {etat.note}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -144,12 +269,17 @@ function capsule(tour: TourDuVolet | null, vitesseDeLaFiche?: number) {
     : null;
 }
 
-function EnTetePj({ contexte, estMj, etatsDisponibles, tour, onCorrections }: { contexte: ContexteEnTete } & VoletDeCombatProps) {
+function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGeste }: { contexte: ContexteEnTete } & VoletDeCombatProps) {
   const commandes = estMj ? TOUTES_LES_COMMANDES : commandesDeLaFiche(contexte.controls);
   const droits: DroitsVolet = droitsDuVolet({ estMj, commandes });
   const { jauges } = contexte;
+  const corr = useCorrections({ campaignId, tour, apresGeste, relire: contexte.relire });
+  // Le MJ en combat écrit par la route de correction (valeur absolue, « À la main » au journal) ; sinon, les routes de la fiche.
+  const parCorrection = estMj && tour !== null;
+  const occupe = contexte.busy || corr.occupe;
   return (
     <HautDuVolet
+      corrections={parCorrection && corr.ouvert ? <SectionCorrections etat={corr} ca={tour?.caDuCombat ?? jauges.ac} tempHp={contexte.tempHp} initiative={tour?.initiative ?? null} /> : <ErreurCorrection etat={corr} />}
       bandeau={{
         nom: contexte.name,
         identite: contexte.identityLine,
@@ -159,12 +289,12 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, onCorrections }: { 
         // Le plafond de 5 est celui que la fiche large applique déjà aux flèches d'inspiration.
         inspiration: { valeur: contexte.inspiration, max: 5 },
         droits,
-        occupe: contexte.busy,
-        onPv: (delta) => void contexte.ecrire("hp", { delta }),
-        onEpuisement: (delta) => void contexte.ecrire("exhaustion", { delta }),
-        onInspiration: (delta) => void contexte.ecrire("inspiration", { delta }),
+        occupe,
+        onPv: (delta) => void (parCorrection ? corr.corriger({ kind: "hp", value: valeurApresDelta(jauges.hpCurrent, delta, jauges.hpMax) }) : contexte.ecrire("hp", { delta })),
+        onEpuisement: (delta) => void (parCorrection ? corr.corriger({ kind: "exhaustion", value: valeurApresDelta(contexte.exhaustion, delta, 6) }) : contexte.ecrire("exhaustion", { delta })),
+        onInspiration: (delta) => void (parCorrection ? corr.corriger({ kind: "inspiration", value: valeurApresDelta(contexte.inspiration, delta, 5) }) : contexte.ecrire("inspiration", { delta })),
         ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
-        corrections: { visible: estMj, ...(onCorrections ? { onOuvrir: onCorrections } : {}) },
+        corrections: { visible: parCorrection, onOuvrir: corr.basculer },
       }}
       etats={{
         conditions: contexte.conditions,
@@ -173,20 +303,24 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, onCorrections }: { 
         occupe: contexte.busy,
         onRetirer: (nom) => void contexte.ecrire("conditions", { remove: nom }),
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
+        concentration: contexte.concentration ? { sort: contexte.concentration, ...(droits.etats ? { onRompre: () => void contexte.rompreConcentration() } : {}) } : null,
       }}
       tour={capsule(tour, contexte.vitesseMetres)}
       ordre={<OrdreDesEffets valeur={contexte.ordreDesEffets} occupe={contexte.busy} permis={estMj || contexte.controls !== undefined} onChoisir={(preference) => void contexte.ecrire("effect-order", { preference })} />}
+      mourant={contexte.mourant}
     />
   );
 }
 
 /** Un monstre : les mêmes gestes, écrits sur sa ligne du combat par la route de l'initiative (le MJ seul). */
-function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, tour, onCorrections, apresGeste }: VoletDeCombatProps & { ligne: LigneMonstre; combatId: string }) {
+function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, tour, apresGeste }: VoletDeCombatProps & { ligne: LigneMonstre; combatId: string }) {
   const t = useTranslations("voletCombat");
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const droits = droitsDuVolet({ estMj, commandes: TOUTES_LES_COMMANDES });
   const droitsMonstre: DroitsVolet = { ...droits, epuisement: false, inspiration: false };
+  const corr = useCorrections({ campaignId, tour, apresGeste });
+  const parCorrection = estMj && tour !== null;
 
   async function ecrire(correctif: { hpCurrent: number } | { conditions: string[] }) {
     setOccupe(true);
@@ -205,6 +339,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
   return (
     <>
       <HautDuVolet
+        corrections={parCorrection && corr.ouvert ? <SectionCorrections etat={corr} ca={ligne.ca} tempHp={ligne.tempHp} initiative={tour?.initiative ?? null} /> : <ErreurCorrection etat={corr} />}
         bandeau={{
           nom: ligne.label,
           identite: ligne.identite,
@@ -213,12 +348,15 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           epuisement: null,
           inspiration: null,
           droits: droitsMonstre,
-          occupe,
-          onPv: (delta) => void ecrire({ hpCurrent: Math.max(0, Math.min(ligne.hpMax, ligne.hpCurrent + delta)) }),
+          occupe: occupe || corr.occupe,
+          onPv: (delta) => {
+            const valeur = valeurApresDelta(ligne.hpCurrent, delta, ligne.hpMax);
+            void (parCorrection ? corr.corriger({ kind: "hp", value: valeur }) : ecrire({ hpCurrent: valeur }));
+          },
           onEpuisement: () => {},
           onInspiration: () => {},
           ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
-          corrections: { visible: estMj, ...(onCorrections ? { onOuvrir: onCorrections } : {}) },
+          corrections: { visible: parCorrection, onOuvrir: corr.basculer },
         }}
         etats={{
           conditions: ligne.conditions,
@@ -227,6 +365,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           occupe,
           onRetirer: (nom) => void ecrire({ conditions: ligne.conditions.filter((c) => c !== nom) }),
           onAjouter: (nom) => void ecrire({ conditions: [...ligne.conditions, nom] }),
+          concentration: ligne.concentration ? { sort: ligne.concentration } : null,
         }}
         tour={capsule(tour)}
       />
@@ -260,7 +399,7 @@ function LigneActionDeBase({
   const [ouverte, setOuverte] = useState(false);
   const appui = useAppuiLong(true, () => setOuverte(true));
   return (
-    <li className="relative flex select-none items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
+    <li className="relative flex select-none flex-wrap items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
       {children}
       <BoutonInfo nom={regle.nom} onOuvrir={() => setOuverte(true)} />
       {ouverte && <FicheCourte regle={regle} {...(onLancer ? { onLancer } : {})} lancerDesactive={lancerDesactive} onFermer={() => setOuverte(false)} />}
@@ -357,7 +496,8 @@ function ActionsDeBase(props: VoletDeCombatProps) {
             onLancer={tour && branche === "commune" ? () => void jouer(cle as ActionCommune) : tour && branche === "cacher" ? () => void cacher() : undefined}
             lancerDesactive={occupe}
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* V4-166 : une largeur plancher ; les contrôles larges (« Se tenir prêt… » ouvert) passent dessous au lieu d'écraser le nom. */}
+            <span className="flex min-w-36 flex-1 flex-col gap-0.5">
               <b className="text-sm text-ink">{t(`base.${cle}.nom`)}</b>
               <span className="text-xs leading-relaxed text-ink-muted">{t(`base.${cle}.texte`)}</span>
             </span>

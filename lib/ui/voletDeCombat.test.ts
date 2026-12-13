@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   actionsDeBaseDuVolet,
+  correctionDepuisSaisie,
+  valeurApresDelta,
   capsuleDuTour,
   droitsDuVolet,
   fractionsAnneauPv,
@@ -103,5 +105,25 @@ describe("resteAFaire (confirmation de fin de tour)", () => {
   it("liste ce qu'il reste, dans l'ordre du tour", () => {
     expect(resteAFaire({ action: true, bonus: true, attaques: 2, metresRestants: 4.5 })).toEqual(["action", "attaques", "bonus", "mouvement"]);
     expect(resteAFaire({ ...vide, metresRestants: 1.5 })).toEqual(["mouvement"]);
+  });
+});
+
+describe("corrections à la main (V4-160)", () => {
+  it("valeurApresDelta borne de 0 au maximum", () => {
+    expect(valeurApresDelta(5, -1, 10)).toBe(4);
+    expect(valeurApresDelta(0, -1, 10)).toBe(0);
+    expect(valeurApresDelta(10, 1, 10)).toBe(10);
+    expect(valeurApresDelta(3, 1, 6)).toBe(4);
+  });
+  it("correctionDepuisSaisie construit le corps absolu", () => {
+    expect(correctionDepuisSaisie("ac", " 17 ")).toEqual({ kind: "ac", value: 17 });
+    expect(correctionDepuisSaisie("temp_hp", "0")).toEqual({ kind: "temp_hp", value: 0 });
+    expect(correctionDepuisSaisie("initiative", "-2")).toEqual({ kind: "initiative", value: -2 });
+  });
+  it("correctionDepuisSaisie refuse le vide, le non entier et le hors bornes", () => {
+    expect(correctionDepuisSaisie("ac", "")).toBeNull();
+    expect(correctionDepuisSaisie("ac", "12,5")).toBeNull();
+    expect(correctionDepuisSaisie("ac", "41")).toBeNull();
+    expect(correctionDepuisSaisie("temp_hp", "-1")).toBeNull();
   });
 });

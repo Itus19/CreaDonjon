@@ -1,5 +1,14 @@
 "use client";
 
+import BlocMourant from "@/components/blocks/BlocMourant";
+import { etatMourant } from "@/lib/ui/etatMourant";
+import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
+import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
+import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
+import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
+import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
+import type { ArmeFiche } from "@/lib/ui/ficheDes";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
 import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
@@ -122,9 +131,18 @@ export interface ContexteEnTete {
   /** Vitesse au sol de la fiche calculée, en mètres du plan (5 pieds = 1,5 m) ; pas de rechargement. */
   vitesseMetres: number;
   ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions" | "effect-order", corps: Record<string, unknown>) => Promise<boolean>;
+  /** V4-160 : relit l'état de jeu après une écriture faite hors de la fiche (correction à la main du MJ). */
+  relire: () => Promise<void>;
+  /** V4-166 : le sort tenu en concentration (état de jeu), et la rompre (route de la fiche). */
+  concentration: string | null;
+  rompreConcentration: () => Promise<void>;
+  /** V4-166 : à 0 PV, le bloc des jets contre la mort (dé lancé par le serveur) ; `null` sinon. */
+  mourant: ReactNode;
   /** V4-183 : l'ordre des effets simultanés posé d'avance (absent : soins d'abord). */
   ordreDesEffets: PreferenceDOrdre | undefined;
 }
+
+const SANS_CLASSES: CharacterBlockData["classes"] = [];
 
 export default function FicheJouableSolo({
   worldSlug,
@@ -137,6 +155,7 @@ export default function FicheJouableSolo({
   blocsDeLaFiche = [],
   enTete,
   apresActions,
+  jetsALaTable,
 }: {
   worldSlug: string;
   entityId: string;
@@ -159,6 +178,12 @@ export default function FicheJouableSolo({
   enTete?: (contexte: ContexteEnTete) => ReactNode;
   /** V4-157 : posé sous l'onglet Actions, après ses sections (les actions de base du volet de combat). */
   apresActions?: ReactNode;
+  /**
+   * V4-166 : à la table (écran de bataille, MJ ou joueuse), les attaques et les sorts passent par l'outil de dés
+   * ciblé de la fiche de la table (cible, abri lu sur le plan, dé de la table), comme `PlayableCharacterSheet`.
+   * Absent (le solo) : les gestes restent ceux du tour solo.
+   */
+  jetsALaTable?: { estMj: boolean; /** V4-166 : après un jet contre la mort, l'écran de bataille relit son journal. */ apres?: () => void };
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -170,6 +195,7 @@ export default function FicheJouableSolo({
   /** Combat à deux armes : la dernière attaque de cette arme était l'attaque en plus d'une arme Légère ; ses dégâts le savent. */
   const [pendingEnPlus, setPendingEnPlus] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [dernierD20, setDernierD20] = useState<number | null>(null);
 
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
@@ -327,6 +353,23 @@ export default function FicheJouableSolo({
     currencySystem,
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
+
+  // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
+  const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
+  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche);
+  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character?.choices);
+  const pastillesDuRodeur = usePastillesDuRodeur(classesDeLaFiche, character?.choices);
+  const pastillesDuMoine = usePastillesDuMoine(classesDeLaFiche);
+  const jetsDeTable = useJetsDeLaFiche({
+    entityId,
+    campaignId,
+    estMj: jetsALaTable?.estMj ?? false,
+    apresSort: () => void reloadRemote(),
+    barbare: pastillesDuBarbare,
+    ensorceleur: pastillesDeLEnsorceleur,
+    rodeur: pastillesDuRodeur,
+    moine: pastillesDuMoine,
+  });
 
   // V3.1-118 : les sorts accordés partent dans la même requête de noms que les sorts connus.
   const knownSpellRefs = useMemo(
@@ -527,6 +570,34 @@ export default function FicheJouableSolo({
     saveBlock(characterBlock.id, data);
   }
 
+  // V4-166 : à la table, un PJ à 0 PV lance ses jets contre la mort depuis le volet ; le serveur tire le d20, ou reçoit celui jeté à la table.
+  const etatDuMourant = runtimeState ? etatMourant({ current: runtimeState.hp.current }, runtimeState.death_saves) : "vivant";
+  const blocMourant =
+    jetsALaTable && runtimeState && etatDuMourant !== "vivant" ? (
+      <BlocMourant
+        etat={etatDuMourant}
+        deathSaves={runtimeState.death_saves}
+        desactive={busy}
+        dernierD20={dernierD20}
+        onJetDeMort={() =>
+          void (async () => {
+            const r = await postAction<{ natural: number }>("death-save", { campaignId, natural: null });
+            if (r) setDernierD20(r.natural);
+            await reloadRemote();
+            jetsALaTable.apres?.();
+          })()
+        }
+        onDeDeLaTable={(natural) =>
+          void (async () => {
+            const r = await postAction<{ natural: number }>("death-save", { campaignId, natural });
+            if (r) setDernierD20(r.natural);
+            await reloadRemote();
+            jetsALaTable.apres?.();
+          })()
+        }
+      />
+    ) : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {enTete ? (
@@ -543,6 +614,12 @@ export default function FicheJouableSolo({
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
           ordreDesEffets: runtimeState?.ordre_des_effets,
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
+          relire: reloadRemote,
+          concentration: runtimeState?.concentration?.label ?? null,
+          rompreConcentration: async () => {
+            if ((await postAction("concentration", { campaignId })) !== null) await reloadRemote();
+          },
+          mourant: blocMourant,
         })
       ) : (
         <FicheJouableEnTete
@@ -641,9 +718,10 @@ export default function FicheJouableSolo({
               dexMod={sheet.abilities.dex.mod}
               proficiencyBonus={sheet.proficiencyBonus}
               isMonk={isMonk}
-              onAttack={(item) => attack(item)}
-              onDamage={damage}
-              onExtraAttack={(item) => attack(item, true)}
+              onAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage) : attack(item))}
+              onDamage={(item, versatile, arme) => (jetsALaTable ? jetsDeTable.degatsArme(arme, versatile) : damage(item, versatile))}
+              onExtraAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage, { enPlus: true }) : attack(item, true))}
+              {...(jetsALaTable ? { onUnarmed: (arme: ArmeFiche, quoi: "attaque" | "degats") => (quoi === "attaque" ? jetsDeTable.attaquerArme(arme, advantage) : jetsDeTable.degatsArme(arme, false)) } : {})}
               spellcasting={spellcasting}
               preparedSpells={preparedSpells}
               spellSlots={sheet.spellcasting?.slots ?? {}}
@@ -651,8 +729,8 @@ export default function FicheJouableSolo({
               spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
               spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
               spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
-              onCast={cast}
-              onCastAttack={castSpellAttack}
+              onCast={(spellKey, slotLevel, sort) => (jetsALaTable ? jetsDeTable.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) }) : cast(spellKey, slotLevel))}
+              onCastAttack={(spellKey, sort) => (jetsALaTable ? jetsDeTable.attaquerSort(sort, advantage) : castSpellAttack(spellKey))}
               resources={resources}
               resourcesUsed={runtimeState?.resources ?? {}}
               onChangeResource={changeResource}

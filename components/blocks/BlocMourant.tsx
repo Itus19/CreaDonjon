@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { DeathSaves } from "@/src/core/rules/deathSaves";
 import type { EtatMourant } from "@/lib/ui/etatMourant";
 
@@ -36,6 +38,7 @@ export default function BlocMourant({
   desactive,
   dernierD20,
   onJetDeMort,
+  onDeDeLaTable,
   onSoigner,
 }: {
   etat: Exclude<EtatMourant, "vivant">;
@@ -44,6 +47,8 @@ export default function BlocMourant({
   /** Dernier d20 obtenu par « Jet de mort » sur cette fiche, pour le montrer ; `null` avant tout jet. */
   dernierD20: number | null;
   onJetDeMort: () => void;
+  /** V4-166 : à la table, le d20 lancé à la main (sans bonus : un jet contre la mort n'en a pas). Absent : le serveur seul. */
+  onDeDeLaTable?: (natural: number) => void;
   /** Absent : l'interrupteur « PV » du MJ est coupé (V3.1-109), les soins à la main disparaissent ; le jet de mort reste (geste du moteur). */
   onSoigner?: (delta: number) => void;
 }) {
@@ -84,9 +89,46 @@ export default function BlocMourant({
               {dernierD20 !== null ? `d20 : ${dernierD20}` : ""}
             </span>
           </div>
+          {onDeDeLaTable && <DeDeLaTable desactive={desactive} onValider={onDeDeLaTable} />}
         </>
       )}
       {soins}
     </div>
+  );
+}
+
+/** Le d20 jeté à la table, tapé tel quel (1 à 20) : le serveur applique la règle comme pour son propre jet. */
+function DeDeLaTable({ desactive, onValider }: { desactive: boolean; onValider: (natural: number) => void }) {
+  const t = useTranslations("voletCombat");
+  const [saisie, setSaisie] = useState("");
+  const n = Number(saisie);
+  const ok = Number.isInteger(n) && n >= 1 && n <= 20;
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok && !desactive) {
+          onValider(n);
+          setSaisie("");
+        }
+      }}
+    >
+      <label className="flex items-center gap-2 text-xs text-ink-muted">
+        {t("deMortALaTable")}
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={20}
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          className="w-14 rounded-md border border-edge bg-panel px-2 py-1 text-sm text-ink"
+        />
+      </label>
+      <button type="submit" disabled={!ok || desactive} className={BOUTON}>
+        {t("valider")}
+      </button>
+    </form>
   );
 }

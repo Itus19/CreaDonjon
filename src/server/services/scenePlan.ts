@@ -19,6 +19,11 @@ import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
+import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, elanDuSaut, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
+import { solDifficileDuLieu, terrainDuPjEnCombat } from "@/src/server/services/deplacementSolo";
+import { normalizeForMatching } from "@/src/core/linker/normalize";
+import { rollSkillCheck } from "@/src/server/services/checkRolls";
+import { orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { cleDEtat, interditParEtats, nomDEtat, profilDEtats } from "@/src/core/rules/etats";
 import { TAILLE_PJ_PAR_DEFAUT, tailleDe, vitesseEnTrainant, type Taille } from "@/src/core/rules/lutte";
 import { empoignadesTenues } from "@/src/server/services/etatsPosesAvecSource";
@@ -39,7 +44,6 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
-import { orderParticipants } from "@/src/server/services/combats";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { EMPTY_TURN_BUDGET, budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
@@ -48,7 +52,7 @@ import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTempl
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { gabaritDuTroncon, rueDuPlanCourant, sortiesDuTroncon, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
-import { APPROACH_VERBS_FR, RETREAT_VERBS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
+import { APPROACH_VERBS_FR, JUMP_OVER_WORDS_FR, MOVEMENT_MODE_VERBS_FR, RETREAT_VERBS_FR, RUN_UP_WORDS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -277,6 +281,11 @@ export async function placerDansLePlan(
     taille?: Taille;
     /** V4-65 — de quoi jouer les attaques d'opportunité quand le personnage quitte une allonge, en combat. */
     opportunite?: { campaignId: string; callerId: string; locale: Locale };
+    /**
+     * V4-91 — de quoi bouger autrement en combat : ses vitesses spéciales (mètres), son saut (pieds, `sheet.jump`),
+     * et le monde (le sol du lieu, sa météo).
+     */
+    autrement?: { vitesses: Allure["vitesses"]; saut: { long: number; high: number }; worldId: string };
   },
 ): Promise<{ scene: SceneState; faits: string[]; remarques: { seed: number; text: string }[] }> {
   if (scene.activeCombatId) {
@@ -397,10 +406,22 @@ async function deplacer(
 async function deplacerEnCombat(
   supabase: TypedClient,
   scene: SceneState,
-  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; taille?: Taille; combatId: string; opportunite?: { campaignId: string; callerId: string; locale: Locale } },
+  params: {
+    pcId: string;
+    text: string;
+    lu?: PlanDuLieu | null;
+    vitesse?: number;
+    taille?: Taille;
+    combatId: string;
+    opportunite?: { campaignId: string; callerId: string; locale: Locale };
+    autrement?: { vitesses: Allure["vitesses"]; saut: { long: number; high: number }; worldId: string };
+  },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const rien = { scene, faits: [] };
-  if (approachVerbAt(params.text, APPROACH_VERBS_FR) === -1) return rien;
+  // V4-91 : « je grimpe vers… », « je nage jusqu'à… », « je saute par-dessus… » déplacent aussi, à leur coût.
+  const verbes = [...APPROACH_VERBS_FR, ...Object.values(MOVEMENT_MODE_VERBS_FR).flat()];
+  if (approachVerbAt(params.text, verbes) === -1) return rien;
+  const allureLue = allureDuTexte(params.text, MOVEMENT_MODE_VERBS_FR);
   const rows = await listCombatParticipants(supabase, params.combatId);
   const at = positionsDuCombat(rows);
   const pj = rows.find((r) => r.entity_id === params.pcId);
@@ -409,10 +430,36 @@ async function deplacerEnCombat(
   if (!lu) return rien;
   const landmarks = [...new Set(lu.plan.furniture.map((f) => f.landmark))];
   const people = rows.filter((r) => r.id !== pj.id && at[r.id]).map((r) => ({ id: r.id, name: r.label }));
-  const target = readApproach(params.text, APPROACH_VERBS_FR, landmarks, people);
+  const target = readApproach(params.text, verbes, landmarks, people);
   if (!target) return rien;
   const visee = approach(lu.plan, at, pj.id, target);
   if (!visee) return rien;
+  // V4-91 : le sol du lieu (marais, éboulis, neige dehors) ; une panne le laisse ordinaire.
+  let lieuDifficile = false;
+  if (params.opportunite && params.autrement) {
+    try {
+      lieuDifficile = await solDifficileDuLieu(supabase, { scene, exposure: lu.exposure, worldId: params.autrement.worldId, campaignId: params.opportunite.campaignId });
+    } catch (e) {
+      console.error("Sol du lieu illisible pour le coût du pas", scene.locationId, e);
+    }
+  }
+  if (allureLue === "saut" && params.opportunite && params.autrement) {
+    const parDessus = JUMP_OVER_WORDS_FR.some((m) => normalizeForMatching(params.text).includes(m)) && "landmark" in target ? lu.plan.furniture.filter((f) => f.landmark === target.landmark) : [];
+    return sauterEnCombat(supabase, scene, {
+      combatId: params.combatId,
+      rows,
+      plan: lu.plan,
+      pcId: params.pcId,
+      vitesse: params.vitesse ?? 9,
+      saut: params.autrement.saut,
+      demandeElan: RUN_UP_WORDS_FR.some((m) => normalizeForMatching(params.text).includes(m)),
+      ...(parDessus.length > 0 ? { parDessus } : { vers: visee.point }),
+      quoi: "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? ""),
+      lieuDifficile,
+      taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT,
+      ...params.opportunite,
+    });
+  }
   // V4-105 (D10) : Effrayé, il ne s'approche pas volontairement de la source de sa peur ; le moteur refuse le pas.
   if (params.opportunite) {
     const campagne = params.opportunite.campaignId;
@@ -422,7 +469,19 @@ async function deplacerEnCombat(
     const peur = await approcheDeSaPeur(supabase, { campaignId: campagne, lignes: rows, porteur: pj, avant: at[pj.id]!, apres: visee.point, immunites });
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
-  const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
+  const allure = allureLue === "escalade" || allureLue === "nage" || allureLue === "vol" ? allureLue : "marche";
+  const pas = await pasDuPjEnCombat(supabase, {
+    combatId: params.combatId,
+    rows,
+    plan: lu.plan,
+    dest: visee.point,
+    vitesse: params.vitesse ?? 9,
+    taille: params.taille,
+    pcId: params.pcId,
+    ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}),
+    allure: { mode: allure, vitesses: params.autrement?.vitesses ?? {} },
+    lieuDifficile,
+  });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
@@ -440,16 +499,108 @@ async function deplacerEnCombat(
     ? await pretsContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, avant: at[pj.id]!, apres: pas.point, at, scene: next })
     : { faits: [], declenches: [] };
   const apresPrets: SceneState = prets.declenches.reduce((sc, id) => ({ ...sc, actionsPreparees: retirerPreparation(sc.actionsPreparees, id) }), next);
+  const comment = commentIlBouge(allure, params.autrement?.vitesses ?? {});
+  const cout = pas.cout > pas.metres + 0.05 ? `, ${String(pas.cout).replace(".", ",")} m de mouvement` : "";
   return {
     scene: apresPrets,
     faits: [
       pas.reached
-        ? `Le personnage se déplace près ${deLandmark(vers)}${trainant} (${m} m).`
-        : `Le personnage se déplace vers ${vers}${trainant} (${m} m) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+        ? `Le personnage ${comment} près ${deLandmark(vers)}${trainant} (${m} m${cout}).`
+        : `Le personnage ${comment} vers ${vers}${trainant} (${m} m${cout}) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
       ...opportunites,
       ...prets.faits,
     ],
   };
+}
+
+/** V4-91 — le verbe du fait : « se déplace », « grimpe », « nage », « vole » (sans vitesse de vol, il marche). */
+function commentIlBouge(mode: ModeDeDeplacement, vitesses: Allure["vitesses"]): string {
+  if (mode === "escalade") return "grimpe";
+  if (mode === "nage") return "nage";
+  if (mode === "vol" && (vitesses.fly ?? 0) > 0) return "vole";
+  return "se déplace";
+}
+
+/**
+ * V4-91 — « je saute par-dessus la table », « je saute vers Garin » en combat,
+ * sur le plan. La portée vient de la fiche (`sheet.jump`) : avec élan si le
+ * personnage a déjà couru 3 m ce tour ou dit prendre son élan (les 3 m se
+ * paient alors), sinon la moitié. Le saut va en ligne droite et se paie sur
+ * le mouvement ; trop court, il ne part pas. S'il retombe en terrain
+ * difficile, un test de Dextérité (Acrobaties) DD 10, dés du serveur, ou À terre.
+ *
+ * Coût : le combat, une écriture de la ligne, le terrain du point d'arrivée
+ * (`terrainDuPjEnCombat`), et le test s'il retombe en terrain difficile.
+ */
+async function sauterEnCombat(
+  supabase: TypedClient,
+  scene: SceneState,
+  p: {
+    combatId: string;
+    rows: readonly LigneDeCombat[];
+    plan: SpacePlan;
+    pcId: string;
+    vitesse: number;
+    saut: { long: number; high: number };
+    demandeElan: boolean;
+    vers?: Point;
+    parDessus?: readonly { x: number; y: number; w: number; d: number }[];
+    quoi: string;
+    lieuDifficile: boolean;
+    taille: Taille;
+    campaignId: string;
+    callerId: string;
+    locale: Locale;
+  },
+): Promise<{ scene: SceneState; faits: string[] }> {
+  const pj = p.rows.find((r) => r.entity_id === p.pcId);
+  const at = positionsDuCombat(p.rows);
+  if (!pj || !at[pj.id]) return { scene, faits: [] };
+  const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
+  const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })), definitions }), "movement", EMPTY_TURN_BUDGET);
+  if (immobile) return { scene, faits: [`Le personnage ne peut pas sauter (${(immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions)).toLowerCase()} : Vitesse 0).`] };
+  if (etatsPj.includes("prone")) return { scene, faits: ["À terre, le personnage ne peut pas sauter : il doit d'abord se relever."] };
+  const combat = await getCombatById(supabase, p.combatId);
+  if (!combat) return { scene, faits: [] };
+  const vitesse = vitesseRalentie(p.vitesse, etatsPj);
+  const ordre = orderParticipants(p.rows as LigneDeCombat[]);
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === pj.id)));
+  const lu = zTurnUsage.safeParse(pj.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  const budget = budgetForTurn(usage.budget, stamp);
+  const reste = Math.max(0, vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
+
+  const avecElan = porteeDuSaut({ saut: p.saut, genre: "longueur", elan: true });
+  const elan = elanDuSaut({ dejaParcouru: budget.moved ?? 0, demandeElan: p.demandeElan, reste, saut: avecElan });
+  const portee = elan.elan ? avecElan : porteeDuSaut({ saut: p.saut, genre: "longueur", elan: false });
+  const m = (n: number) => String(n).replace(".", ",");
+  const commentElan = elan.elan ? "avec élan" : "sans élan";
+  const chute = atterrissageDuSaut({ plan: p.plan, at, actorId: pj.id, portee, ...(p.vers ? { vers: p.vers } : {}), ...(p.parDessus ? { parDessus: p.parDessus } : {}) });
+  if (!chute) return { scene, faits: [`Le personnage ne trouve pas où retomber de l'autre côté ${deLandmark(p.quoi)}.`] };
+  if ("trop" in chute) return { scene, faits: [`Le saut est trop court : il faudrait ${m(chute.trop)} m, le personnage saute ${m(portee)} m ${commentElan}. Il ne s'élance pas.`] };
+  const cout = Math.round((elan.coutElan + chute.metres) * 100) / 100;
+  if (cout > reste + 1e-9) return { scene, faits: [`Il ne reste au personnage que ${m(reste)} m de mouvement : pas assez pour ce saut (${m(cout)} m${elan.coutElan > 0 ? ", élan compris" : ""}).`] };
+  const depense = spendMovement(budget, cout, vitesse);
+  await updateCombatParticipant(supabase, pj.id, { position: chute.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  const next = zonesDepuis(scene, p.rows, { ...at, [pj.id]: chute.point }, chute.point);
+  const faits = [`Le personnage saute ${p.parDessus ? `par-dessus ${p.quoi}` : `jusqu'${p.quoi ? `à ${p.quoi}` : "au point visé"}`}, ${commentElan} (${m(chute.metres)} m sur ${m(portee)} m possibles${elan.coutElan > 0 ? `, plus ${m(elan.coutElan)} m d'élan` : ""}).`];
+
+  // Retomber en terrain difficile : Acrobaties DD 10, sinon À terre (SRD, Saut en longueur).
+  const terrain = await terrainDuPjEnCombat(supabase, { campaignId: p.campaignId, combatId: p.combatId, rows: p.rows, pj, at: { ...at, [pj.id]: chute.point }, taille: p.taille, allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, lieuDifficile: p.lieuDifficile });
+  const enjambe = p.plan.furniture.some((f) => (f.difficult || f.broken) && chute.point.x > f.x && chute.point.x < f.x + f.w && chute.point.y > f.y && chute.point.y < f.y + f.d);
+  if ((terrain.facteur?.(chute.point) ?? 1) > 1 || enjambe) {
+    const jet = await rollSkillCheck(supabase, { entityId: p.pcId, campaignId: p.campaignId, callerId: p.callerId, advantage: "normal", dc: DD_ATTERRISSAGE_DIFFICILE, hidden: false, locale: p.locale, skill: "acrobatics" });
+    if (!jet.ok) faits.push("Il retombe en terrain difficile ; le test d'Acrobaties n'a pas pu être lancé.");
+    else if (jet.roll.rollWindowId) faits.push(`Il retombe en terrain difficile : test d'Acrobaties en attente d'une réaction.`);
+    else if (jet.roll.verdict === "fail") {
+      await patchCombatParticipant(supabase, { participantId: pj.id, patch: { conditions: [...etatsPj, "prone"] }, actorUserId: p.callerId, note: "Retombé à terre après un saut" });
+      faits.push(`Il retombe en terrain difficile et rate son test d'Acrobaties (${jet.roll.total} contre DD ${DD_ATTERRISSAGE_DIFFICILE}) : il est À terre.`);
+    } else faits.push(`Il retombe en terrain difficile et garde l'équilibre (Acrobaties ${jet.roll.total} contre DD ${DD_ATTERRISSAGE_DIFFICILE}).`);
+  }
+  // V4-65 : en sautant, il peut quitter l'allonge d'un ennemi.
+  const opportunites = await opportunitesContreLePj(supabase, { campaignId: p.campaignId, callerId: p.callerId, locale: p.locale, combatId: p.combatId, pcEntityId: p.pcId, depart: { kind: "plan", avant: at[pj.id]!, apres: chute.point, at, trajet: [at[pj.id]!, chute.point] }, scene: next });
+  return { scene: next, faits: [...faits, ...opportunites] };
 }
 
 /**
@@ -467,7 +618,7 @@ async function deplacerEnCombat(
 async function reculerEnCombat(
   supabase: TypedClient,
   scene: SceneState,
-  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; taille?: Taille; combatId: string; opportunite: { campaignId: string; callerId: string; locale: Locale } },
+  params: { pcId: string; text: string; lu?: PlanDuLieu | null; vitesse?: number; taille?: Taille; combatId: string; opportunite: { campaignId: string; callerId: string; locale: Locale }; autrement?: { worldId: string } },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const rows = await listCombatParticipants(supabase, params.combatId);
   const pj = rows.find((r) => r.entity_id === params.pcId);
@@ -482,7 +633,16 @@ async function reculerEnCombat(
     const ennemis = rows.filter((r) => r.is_ally !== pj.is_ally && (r.hp_current ?? 0) > 0 && at[r.id]).map((r) => at[r.id]!);
     const dest = placeDeRecul({ places: freePlaces(lu.plan, at, pj.id), depuis: at[pj.id]!, ennemis, portee: vitesse });
     if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
-    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
+    // V4-91 : le sol du lieu ralentit aussi le recul ; une panne le laisse ordinaire.
+    let lieuDifficile = false;
+    if (params.autrement) {
+      try {
+        lieuDifficile = await solDifficileDuLieu(supabase, { scene, exposure: lu.exposure, worldId: params.autrement.worldId, campaignId: params.opportunite.campaignId });
+      } catch (e) {
+        console.error("Sol du lieu illisible pour le coût du pas", scene.locationId, e);
+      }
+    }
+    const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId, campaignId: params.opportunite.campaignId, lieuDifficile });
     if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
@@ -538,8 +698,22 @@ export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], a
  */
 export async function pasDuPjEnCombat(
   supabase: TypedClient,
-  params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; taille?: Taille; pcId: string; /** V4-124 : la partie, pour lire ses états sur leurs fiches. */ campaignId?: string },
-): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
+  params: {
+    combatId: string;
+    rows: readonly LigneDeCombat[];
+    plan: SpacePlan;
+    dest: Point;
+    vitesse: number;
+    taille?: Taille;
+    pcId: string;
+    /** V4-124 : la partie, pour lire ses états sur leurs fiches. */
+    campaignId?: string;
+    /** V4-91 : comment il bouge (grimper, nager, voler) et ses vitesses spéciales, en mètres ; à pied par défaut. */
+    allure?: { mode: ModeDeDeplacement; vitesses: Allure["vitesses"] };
+    /** V4-91 : le sol du lieu est difficile (`solDifficileDuLieu`). */
+    lieuDifficile?: boolean;
+  },
+): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
@@ -547,9 +721,11 @@ export async function pasDuPjEnCombat(
   const etatsPj = (Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const immobile = interditParEtats(profilDEtats({ conditions: etatsPj.map((key) => ({ key, sourceId: null })), definitions }), "movement", EMPTY_TURN_BUDGET);
-  if (immobile) return { point: at[pj.id]!, metres: 0, reached: false, reste: 0, immobile: immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions) };
-  // V4-119 : Ralenti (botte Ralentissement), 3 m de moins, sans cumul.
-  const vitesse = vitesseRalentie(params.vitesse, Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
+  if (immobile) return { point: at[pj.id]!, metres: 0, cout: 0, reached: false, reste: 0, immobile: immobile === "effect" ? "un effet" : nomDEtat(immobile, definitions) };
+  // V4-91 : la vitesse de l'allure (escalade, nage, vol) s'il en a une ; V4-119 : Ralenti (botte Ralentissement), 3 m de moins, sans cumul.
+  const mode = params.allure?.mode ?? "marche";
+  const vitessesSpeciales = params.allure?.vitesses ?? {};
+  const vitesse = vitesseRalentie(vitesseDeLAllure({ mode, aTerre: false, traine: false, vitesses: vitessesSpeciales }, params.vitesse), Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat) return null;
   const ordre = orderParticipants(params.rows as LigneDeCombat[]);
@@ -571,10 +747,18 @@ export async function pasDuPjEnCombat(
     return tailleDe(typeof size === "string" ? size : null);
   };
   const ralentit = traines.some((r) => vitesseEnTrainant(vitesse, params.taille ?? TAILLE_PJ_PAR_DEFAUT, tailleDuTraine(r)) < vitesse);
-  const facteur = 1 + (etatsPj.includes("prone") ? 1 : 0) + (ralentit ? 1 : 0);
-  const pas = stepToward(params.plan, at, pj.id, params.dest, reste / facteur);
-  if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };
-  const depense = spendMovement(budget, pas.metres * facteur, vitesse);
+  // V4-91 : chaque mètre coûte un mètre de plus par gêne (ramper, traîner sa prise, grimper ou nager sans la vitesse),
+  // et double en terrain difficile (zones, sol du lieu, espace d'une autre créature) ; un ennemi de sa taille barre le passage.
+  const allure: Allure = { mode, aTerre: etatsPj.includes("prone"), traine: ralentit, vitesses: vitessesSpeciales };
+  const vole = mode === "vol" && (vitessesSpeciales.fly ?? 0) > 0;
+  const terrain = params.campaignId
+    ? await terrainDuPjEnCombat(supabase, { campaignId: params.campaignId, combatId: params.combatId, rows: params.rows, pj, at, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, allure, lieuDifficile: !vole && (params.lieuDifficile ?? false) })
+    : { surcout: surcoutDeLAllure(allure) };
+  // En vol, il passe au-dessus des meubles.
+  const planDuPas = vole ? { ...params.plan, furniture: [] } : params.plan;
+  const pas = stepToward(planDuPas, at, pj.id, params.dest, reste, terrain);
+  if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, cout: 0, reached: pas?.reached ?? false, reste };
+  const depense = spendMovement(budget, pas.metres, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
   const ici = { ...at, [pj.id]: pas.point };
@@ -591,7 +775,7 @@ export async function pasDuPjEnCombat(
     await updateCombatParticipant(supabase, r.id, { position: place });
     suivis.push(r.label);
   }
-  return { ...pas, reste: Math.max(0, reste - pas.metres * facteur), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}) };
+  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}) };
 }
 
 /**
