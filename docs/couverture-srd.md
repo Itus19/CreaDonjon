@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-12.
+Généré le 2026-12-13.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 221 | 25 | 145 | 391 | 57 % |
+| Aptitudes et dons | 242 | 25 | 124 | 391 | 62 % |
 | Sorts | 99 | 4 | 236 | 339 | 29 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 6 | 5 | 1 | 12 | 50 % |
+| Sous-classes | 7 | 5 | 0 | 12 | 58 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 524 | 301 | 665 | 1490 | 35 % |
+| **Ensemble** | 546 | 301 | 643 | 1490 | 37 % |
 
 ## Lacunes par brique
 
@@ -554,7 +554,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 29
+### Aptitudes non jouables, niveaux 1 à 5 — 21
 
 - niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
@@ -571,14 +571,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Sort accéléré (`metamagic-quickened-spell`), non évaluée
 - niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
 - niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
-- niveau 3 : Déviation d’assaut (`monk-deflect-attacks`), non évaluée
-- niveau 1 : Arts martiaux (`monk-martial-arts`), non évaluée
-- niveau 2 : Credo du Moine (`monk-monks-focus`), non évaluée
-- niveau 4 : Chute ralentie (`monk-slow-fall`), non évaluée
-- niveau 5 : Frappe étourdissante (`monk-stunning-strike`), non évaluée
-- niveau 2 : Déplacement sans armure (`monk-unarmored-movement`), non évaluée
-- niveau 2 : Métabolisme surnaturel (`monk-uncanny-metabolism`), non évaluée
-- niveau 3 : Technique de la Paume (`open-hand-technique`), non évaluée
 - niveau 3 : Conduit divin (`paladin-channel-divinity`), partielle
 - niveau 2 : Fin explorateur (`ranger-deft-explorer`), non évaluée
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
@@ -867,27 +859,27 @@ aptitudes : 21 jouable(s) sur 21
 
 ### Moine
 
-aptitudes : 5 jouable(s) sur 26
+aptitudes : 26 jouable(s) sur 26
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 1 | 0 | 1 | Arts martiaux |
-| 2 | 0 | 0 | 3 | Credo du Moine, Déplacement sans armure, Métabolisme surnaturel |
-| 3 | 1 | 0 | 2 | Déviation d’assaut, Technique de la Paume (Credo de la Paume) |
-| 4 | 1 | 0 | 1 | Chute ralentie |
-| 5 | 1 | 0 | 1 | Frappe étourdissante |
-| 6 | 0 | 0 | 2 | Frappes renforcées, Plénitude physique (Credo de la Paume) |
-| 7 | 0 | 0 | 1 | Esquive |
-| 9 | 0 | 0 | 1 | Mouvement acrobatique |
-| 10 | 0 | 0 | 2 | Credo accru, Autosubsistance |
-| 11 | 0 | 0 | 1 | Foulée preste (Credo de la Paume) |
-| 13 | 0 | 0 | 1 | Parade énergétique |
-| 14 | 0 | 0 | 1 | Survivant discipliné |
-| 15 | 0 | 0 | 1 | Credo parachevé |
-| 17 | 0 | 0 | 1 | Paume vibratoire (Credo de la Paume) |
-| 18 | 0 | 0 | 1 | Défense supérieure |
+| 1 | 2 | 0 | 0 | – |
+| 2 | 3 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
+| 4 | 2 | 0 | 0 | – |
+| 5 | 2 | 0 | 0 | – |
+| 6 | 2 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 9 | 1 | 0 | 0 | – |
+| 10 | 2 | 0 | 0 | – |
+| 11 | 1 | 0 | 0 | – |
+| 13 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 17 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Esprit et corps |
+| 20 | 1 | 0 | 0 | – |
 
 ### Paladin
 
