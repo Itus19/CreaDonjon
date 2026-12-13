@@ -379,6 +379,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         preset: { natural: roll.natural, total: partsDesDegats(roll).base, extras: partsDesDegats(roll).extras },
         // Le budget de la scène compte la réaction (V3-A3) : il n'y a pas toujours de ligne de combat en solo.
         reactors: used.filter((c) => c.reaction).map((c) => c.actorId),
+        // V4-137 : À terre de la Frappe occulte, dit dans les faits du tour.
+        faits: suites,
       }),
     };
   }

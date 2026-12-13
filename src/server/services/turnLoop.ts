@@ -419,18 +419,22 @@ export async function playResumedSoloTurn(
     preset: { natural: number | null; total: number; extras?: { damageType: string; total: number }[] };
     /** Qui a joué une réaction : une par acteur, décomptée de son budget de scène. */
     reactors: readonly string[];
+    /** V4-137 : ce que les activations enchaînées des réactions ont fait (À terre de la Frappe occulte). */
+    faits?: readonly string[];
   }
 ): Promise<EncashedTurn> {
   const outcome = await resumeIntentRequest(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, params.reactors);
+  return finishEncashedTurn(supabase, params, outcome, params.reactors, params.faits ?? []);
 }
 
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
   outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext; frappes?: PendingRequest; moine?: PendingRequest },
-  reactors: readonly string[]
+  reactors: readonly string[],
+  /** V4-137 : les faits joués par la fenêtre de réaction, dits avec ceux du geste. */
+  faitsDeLaFenetre: readonly string[] = []
 ): Promise<TurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
   // Les degats chaines par une attaque qui a touche ne sont pas une action
@@ -452,7 +456,7 @@ async function finishEncashedTurn(
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
-  const ajouts = [...faitsDesFrappes, ...faitsDuMoine];
+  const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
   const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
