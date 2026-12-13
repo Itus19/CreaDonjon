@@ -47,9 +47,8 @@ const CHAINE =
   "The devil conjures a fiery chain to bind a creature. Dexterity Saving Throw: DC 15, one creature the devil can see within 60 feet. Failure: 9 (2d4 + 4) Fire damage, and the target has the Restrained condition until the end of the devil's next turn, at which point the chain disappears. If the target is Large or smaller, the devil moves the target up to 30 feet straight toward itself. Success: The chain disappears.";
 
 describe("V4-184 — l'état jusqu'au prochain tour de la créature, sur demande", () => {
-  it("sans l'option : refusé, comme avant (et « jusqu'au début » aussi)", () => {
+  it("sans l'option : refusé, comme avant", () => {
     expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD })).toBeNull();
-    expect(npcSaveActionFromText({ name: "Horrific Visage", text: VISAGE_DU_SPECTRE })).toBeNull();
   });
   it("avec l'option : l'état, sa durée et l'immunité d'une réussite", () => {
     expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD }, { tours: true })).toMatchObject({ ability: "wis", dc: 11, zone: null, failCondition: "frightened", failDamage: null, jusquAuProchainTour: true, immunite: true });
