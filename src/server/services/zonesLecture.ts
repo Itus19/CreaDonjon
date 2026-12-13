@@ -67,7 +67,7 @@ export async function zonesDeLaVue(
 ): Promise<ZonePosee[]> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const { zones } = await lireLesZones(supabase, p);
-  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness);
+  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness || z.zone.wall?.blocks_sight);
 }
 
 /** Les libérations offertes à une ligne (Toile : entravée dedans), d'après les zones déjà lues. */

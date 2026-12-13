@@ -1,5 +1,5 @@
 import "server-only";
-import { coutDuPas } from "@/src/core/rules/zones";
+import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -181,6 +181,10 @@ export async function moveParticipant(
     }
   }
 
+  // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet : signalé au journal, comme la peur ;
+  // le MJ arbitre (le jeton est déjà posé, et le MJ seul peut le reprendre). L'objet de sort qui porte le mur le déplace, lui.
+  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position) : null;
+
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];
   if (zones && params.position && zones.scene.zones.length > 0) {
@@ -231,7 +235,7 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

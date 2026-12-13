@@ -1,0 +1,183 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { Rng } from "../dice/rng";
+import { zActivationBlockData, type ActivationBlockData } from "../schemas/rule-blocks/playable";
+import { zZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { planActivation } from "./activation";
+import { effectFromRow, effectToRow, type ActiveDurableEffect } from "./durableEffects";
+import { canSee, type Perceiver, type PerceptionWorld } from "./perception";
+import { refusComposantes } from "./composantes";
+import type { TriggerContext } from "./triggers";
+import {
+  boutsDuMur,
+  coupsALEntree,
+  coupsDuMoment,
+  dansLeMur,
+  etatsDeLaScene,
+  figerZone,
+  murEntre,
+  murQuiBloqueLePas,
+  normaliserAngle,
+  presDuCoteActif,
+  resoudreCoup,
+  zonesPosees,
+  type ZoneFigee,
+  type ZonePosee,
+} from "./zones";
+import type { Point } from "./geometry";
+
+/**
+ * V4-143 — les murs (Mur de feu, Mur de force, Mur de pierre) et le silence
+ * d'une zone (Silence), sur les fiches jouables du SRD.
+ */
+
+const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+const bloc = (cle: string): ActivationBlockData => zActivationBlockData.parse(PLAYABLE[cle]?.activation);
+
+const des = (): Rng => ({
+  nextInt() {
+    throw new Error("aucun dé prévu");
+  },
+});
+
+/** Chaque dé tombe sur sa plus haute face. */
+const auMax: Rng = { nextInt: (max: number) => max - 1 };
+
+const MAGE = "mage";
+const ctx: TriggerContext = { actors: { [MAGE]: { conditions: [], features: [], numbers: { level: 9, proficiency: 4, spell_save_dc: 16, spell_attack_bonus: 8 } } } };
+const base = { actorId: MAGE, resources: [], used: {}, budget: null, currentTurn: MAGE, round: 1, locale: "fr" };
+
+function lancer(cle: string, slotLevel: number, variantId?: string): ActiveDurableEffect[] {
+  const r = planActivation({ ...base, block: bloc(cle), activationId: cle, targetIds: [MAGE], ctx, slotLevel, rng: des(), ...(variantId ? { variantId } : {}) });
+  if (!r.ok) throw new Error(`${r.reason} ${"detail" in r ? r.detail : ""}`);
+  return r.plan.applied;
+}
+
+/** La zone posée au centre donné (l'objet du sort), relue comme en base. */
+function poser(effets: ActiveDurableEffect[], centre: Point, angle = 0): ZonePosee {
+  const relus = effets.map((e) => effectFromRow(effectToRow(e))!);
+  const z = zonesPosees(relus, () => centre)[0]!;
+  return angle === 0 ? z : { ...z, zone: { ...z.zone, wall: { ...z.zone.wall!, angle } } };
+}
+
+const camp = (id: string) => (id === MAGE ? "allies" : "adversaires");
+const ogre = { id: "ogre", team: "adversaires" };
+const jamais = () => false;
+
+describe("V4-143 — un mur en ligne", () => {
+  // Le Mur de feu horizontal, au centre (10, 10) : de (1, 10) à (19, 10) ; la face droite (vue sur le plan) est vers le bas (+y).
+  const feu = poser(lancer("wall-of-fire", 4), { x: 10, y: 10 });
+
+  it("se fige avec son angle et ses bouts", () => {
+    expect(boutsDuMur(feu)).toEqual([
+      { x: 1, y: 10 },
+      { x: 19, y: 10 },
+    ]);
+    expect(normaliserAngle(270)).toBe(-90);
+    expect(feu.zone.wall).toMatchObject({ blocks_sight: true, active_side: "right", side_reach: 3, angle: 0 });
+  });
+
+  it("une créature dont la case est traversée est dans le mur ; à côté, non", () => {
+    expect(dansLeMur(feu, { x: 5, y: 10 })).toBe(true);
+    expect(dansLeMur(feu, { x: 5, y: 11.5 })).toBe(false);
+    expect(dansLeMur(feu, { x: 25, y: 10 })).toBe(false);
+  });
+
+  it("le côté brûlant : à 3 m ou moins du côté choisi, pas de l'autre", () => {
+    expect(presDuCoteActif(feu, { x: 5, y: 12.5 })).toBe(true);
+    expect(presDuCoteActif(feu, { x: 5, y: 13 })).toBe(true);
+    expect(presDuCoteActif(feu, { x: 5, y: 13.5 })).toBe(false);
+    expect(presDuCoteActif(feu, { x: 5, y: 8 })).toBe(false);
+  });
+
+  it("Mur de feu blesse qui finit son tour près de la face brûlante ou dedans, pas de l'autre côté", () => {
+    const fin = (pos: Point) => coupsDuMoment({ zones: [feu], creature: { ...ogre, pos }, moment: "turn_end", campDe: camp, dejaFrappe: jamais });
+    const pres = fin({ x: 5, y: 12 });
+    expect(pres).toHaveLength(1);
+    expect(pres[0]!.coup.where).toBe("active_side");
+    // 5d8 au niveau 4 : le nombre de dés suit l'emplacement.
+    expect(resoudreCoup(pres[0]!.coup, null, auMax).degats).toEqual({ amount: 40, damage_type: "fire" });
+    expect(fin({ x: 5, y: 10 })).toHaveLength(1);
+    expect(fin({ x: 5, y: 10 })[0]!.coup.where).toBeUndefined();
+    expect(fin({ x: 5, y: 8 })).toHaveLength(0);
+  });
+
+  it("traverser le mur frappe une fois ; longer l'autre côté, jamais", () => {
+    const traverse = coupsALEntree({ zones: [feu], creature: ogre, avant: { x: 5, y: 7 }, apres: { x: 5, y: 14 }, campDe: camp, dejaFrappe: jamais });
+    expect(traverse.map((c) => c.coup.where ?? "inside")).toContain("inside");
+    expect(coupsALEntree({ zones: [feu], creature: ogre, avant: { x: 2, y: 7 }, apres: { x: 18, y: 7 }, campDe: camp, dejaFrappe: jamais })).toHaveLength(0);
+  });
+
+  it("la variante gauche brûle de l'autre côté", () => {
+    const gauche = poser(lancer("wall-of-fire", 4, "line-left"), { x: 10, y: 10 });
+    expect(presDuCoteActif(gauche, { x: 5, y: 8 })).toBe(true);
+    expect(presDuCoteActif(gauche, { x: 5, y: 12 })).toBe(false);
+  });
+
+  it("tourné, il suit son angle", () => {
+    const vertical = poser(lancer("wall-of-fire", 4), { x: 10, y: 10 }, 90);
+    expect(dansLeMur(vertical, { x: 10, y: 3 })).toBe(true);
+    expect(dansLeMur(vertical, { x: 3, y: 10 })).toBe(false);
+  });
+});
+
+describe("V4-143 — un mur en anneau", () => {
+  const anneau = poser(lancer("wall-of-fire", 5, "ring-inside"), { x: 0, y: 0 });
+
+  it("brûle dedans, pas dehors, et un niveau de plus ajoute un dé", () => {
+    expect(dansLeMur(anneau, { x: 3, y: 0 })).toBe(true);
+    expect(presDuCoteActif(anneau, { x: 1, y: 0 })).toBe(true);
+    expect(presDuCoteActif(anneau, { x: 5, y: 0 })).toBe(false);
+    expect(resoudreCoup(anneau.zone.hits![0]!, null, auMax).degats?.amount).toBe(48);
+  });
+});
+
+describe("V4-143 — un mur qui bloque", () => {
+  const force = poser(lancer("wall-of-force", 5), { x: 10, y: 10 });
+  const pierre = poser(lancer("wall-of-stone", 5), { x: 10, y: 10 });
+
+  it("un mur de force bloque le passage, pas la vue", () => {
+    expect(murQuiBloqueLePas([force], { x: 5, y: 7 }, { x: 5, y: 13 })?.instanceId).toBe(force.instanceId);
+    expect(murQuiBloqueLePas([force], { x: 5, y: 7 }, { x: 5, y: 10 })).not.toBeNull();
+    expect(murQuiBloqueLePas([force], { x: 5, y: 7 }, { x: 30, y: 7 })).toBeNull();
+    // Contourner par le bout : le mur fait 30 m, centré en x = 10.
+    expect(murQuiBloqueLePas([force], { x: 27, y: 7 }, { x: 27, y: 13 })).toBeNull();
+    // Pris dedans à la pose, on en sort.
+    expect(murQuiBloqueLePas([force], { x: 5, y: 10 }, { x: 5, y: 13 })).toBeNull();
+    expect(murEntre([force], { x: 5, y: 7 }, { x: 6, y: 13 })).not.toBeNull();
+  });
+
+  const world = (zones: ZonePosee[]): PerceptionWorld => ({ ambient: "bright", sources: [], planned: true, zones });
+  const qui = (id: string, pos: Point): Perceiver => ({ id, pos, conditions: [], senses: {} });
+
+  it("un mur opaque bloque la vue ; le mur de force, invisible, non", () => {
+    expect(canSee(qui("a", { x: 5, y: 7 }), qui("b", { x: 5, y: 13 }), world([pierre]))).toBe("unseen");
+    expect(canSee(qui("a", { x: 5, y: 7 }), qui("b", { x: 5, y: 13 }), world([force]))).toBe("clear");
+    expect(canSee(qui("a", { x: 5, y: 7 }), qui("b", { x: 8, y: 7 }), world([pierre]))).toBe("clear");
+  });
+
+  it("un mur sans coup ni scène est une zone qui dure valable ; une ligne sans mur, non", () => {
+    const mur = { area: { shape: "line", size: 6, width: 0.3, origin: "point" }, anchor: "spell_object", affects: "all", wall: { blocks_movement: true } };
+    expect(zZoneBrick.safeParse(mur).success).toBe(true);
+    expect(zZoneBrick.safeParse({ ...mur, wall: undefined, scene: { silence: true } }).success).toBe(false);
+    const fige: ZoneFigee = figerZone(zZoneBrick.parse(mur), {}, undefined, undefined, 450);
+    expect(fige.wall?.angle).toBe(90);
+  });
+});
+
+describe("V4-143 — Silence", () => {
+  const silence = poser(lancer("silence", 2), { x: 0, y: 0 });
+
+  it("dans la sphère : Assourdi, et aucun sort à composante verbale", () => {
+    const etats = etatsDeLaScene([silence], { x: 4, y: 0 });
+    expect(etats).toEqual(["deafened", "silenced"]);
+    expect(refusComposantes({ composantes: ["V", "S"], mainsOccupees: 0, etats, mageDeGuerre: false })).toBe("bouche");
+    expect(refusComposantes({ composantes: ["S", "M"], mainsOccupees: 0, etats, mageDeGuerre: false })).toBeNull();
+  });
+
+  it("dehors, rien", () => {
+    expect(etatsDeLaScene([silence], { x: 7, y: 0 })).toEqual([]);
+    expect(etatsDeLaScene([silence], null)).toEqual([]);
+  });
+});
