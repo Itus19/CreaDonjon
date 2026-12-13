@@ -157,6 +157,8 @@ export interface SceneView {
    */
   weather: SceneWeatherView | null;
   inCombat: boolean;
+  /** V4-180 (esquisse C) : ce que le personnage a lâché là où il se tient ; absent : rien au sol. */
+  auSol?: { itemId: string; label: string }[];
   /** V3.2-230 — le voyage en cours, résumé par le serveur (`resumeDuVoyage`) ; absent hors voyage. */
   voyage?: { destinationName: string; kmRestants: number; joursRestants: number; moyen: "pied" | "monture" | "charrette" };
   /** V3.2-67 : le combat en cours, pour le volet Combat du rail. `null` ou absent : aucun. */

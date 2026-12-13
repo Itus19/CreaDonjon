@@ -171,6 +171,8 @@ export default function TriggerSandbox() {
         return `Fin ${effect.which === "one" ? "d'un effet" : "des effets"} sur ${effect.who}${effect.spells ? ` (sorts de niveau ${effect.spells.max_level} ou moins)` : ""}`;
       case "transfer_effect":
         return `« ${effect.effect} » passe sur ${effect.who}`;
+      case "roll_table":
+        return `${effect.label} : d${effect.die} = ${effect.roll}${effect.entry ? ` (${effect.entry})` : ""}`;
       case "cast_spell":
         return `${effect.who} lance « ${effect.spell} »${effect.free ? " sans emplacement" : ""}`;
       case "transform":

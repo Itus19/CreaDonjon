@@ -126,16 +126,77 @@ function OngletQuetes({ quests }: { quests: QuestColumnEntry[] }) {
   );
 }
 
+/**
+ * V4-180 (esquisse C) : ce que le personnage a lâché ici (« Lâche » d'une
+ * conduite imposée), avec « Ramasser » qui le remet en main.
+ */
+function AuSolIci({ auSol, entityId, campaignId }: { auSol: NonNullable<SceneView["auSol"]>; entityId: string; campaignId: string }) {
+  // docs/CABLAGE.md C5 : seule cette ligne change, l'objet ramassé disparaît localement (pas de `router.refresh()`) ;
+  // la scène relue au tour suivant ne le porte plus.
+  const [ramasses, setRamasses] = useState<ReadonlySet<string>>(new Set());
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  async function ramasser(itemId: string) {
+    setEnCours(itemId);
+    setErreur(null);
+    try {
+      const res = await fetch(`/api/entities/${entityId}/actions/ramasser`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId, itemId }),
+      });
+      if (res.ok) {
+        setRamasses((avant) => new Set([...avant, itemId]));
+      } else {
+        const corps: unknown = await res.json().catch(() => null);
+        const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" ? corps.error : null;
+        setErreur(message ?? "Impossible de ramasser cet objet.");
+      }
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  const restants = auSol.filter((o) => !ramasses.has(o.itemId));
+  if (restants.length === 0) return null;
+  return (
+    <section aria-label="Au sol, ici" className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Au sol, ici</h3>
+      {restants.map((o) => (
+        <div key={o.itemId} className="flex items-center justify-between gap-2 rounded-md border border-edge p-2">
+          <span className="min-w-0 text-sm text-ink">
+            {o.label} <span className="text-xs text-ink-muted">(lâché par toi)</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void ramasser(o.itemId)}
+            disabled={enCours !== null}
+            className="shrink-0 rounded-md border border-accent px-2 py-0.5 text-xs text-accent hover:bg-panel-sunken disabled:opacity-50"
+          >
+            {enCours === o.itemId ? "…" : "Ramasser"}
+          </button>
+        </div>
+      ))}
+      {erreur && <p className="text-xs text-danger">{erreur}</p>}
+    </section>
+  );
+}
+
 function OngletPresents({
   present,
   sketches,
   worldSlug,
   campaignId,
+  auSol = [],
+  entityId,
 }: {
   present: SceneView["present"];
   sketches: SceneView["sketches"];
   worldSlug: string;
   campaignId: string;
+  auSol?: NonNullable<SceneView["auSol"]>;
+  entityId?: string;
 }) {
   const router = useRouter();
   const [ancrageEnCours, setAncrageEnCours] = useState<string | null>(null);
@@ -165,8 +226,14 @@ function OngletPresents({
     }
   }
 
+  const sol = entityId && auSol.length > 0 ? <AuSolIci auSol={auSol} entityId={entityId} campaignId={campaignId} /> : null;
   if (present.length === 0 && sketches.length === 0) {
-    return <p className="text-sm text-ink-muted">Personne d&apos;autre dans la scène pour l&apos;instant.</p>;
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-muted">Personne d&apos;autre dans la scène pour l&apos;instant.</p>
+        {sol}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-2">
@@ -207,6 +274,7 @@ function OngletPresents({
           </button>
         </div>
       ))}
+      {sol && <div className="mt-1">{sol}</div>}
     </div>
   );
 }
@@ -220,6 +288,8 @@ export default function ColonneMonde({
   sketches,
   reglages,
   ciel,
+  auSol,
+  entityId,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -227,6 +297,9 @@ export default function ColonneMonde({
   quests: QuestColumnEntry[];
   present: SceneView["present"];
   sketches: SceneView["sketches"];
+  /** V4-180 : ce que le personnage a lâché dans cette pièce (déjà lu avec la scène). */
+  auSol?: NonNullable<SceneView["auSol"]>;
+  entityId?: string;
   /** V3.2-105 : les réglages de la partie, déjà lus par la page (aucune requête de plus). */
   reglages?: { valeurs: ValeursReglagesPartie; lecture: LectureReglages };
   /** V3.2-143 : le lieu, l'heure et la météo de la scène, pour les calques de la carte (aucune requête de plus). */
@@ -241,7 +314,7 @@ export default function ColonneMonde({
     <>
       {onglet === "wiki" && <OngletWiki worldSlug={worldSlug} groups={wiki} />}
       {onglet === "quetes" && <OngletQuetes quests={quests} />}
-      {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} />}
+      {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} auSol={auSol} entityId={entityId} />}
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
       {onglet === "carte" && <OngletCarte campaignId={campaignId} ciel={ciel} />}
@@ -295,12 +368,16 @@ export function ColonneMondeTelephone({
   wiki,
   present,
   sketches,
+  auSol,
+  entityId,
 }: {
   worldSlug: string;
   campaignId: string;
   wiki: WikiColumnGroup[];
   present: SceneView["present"];
   sketches: SceneView["sketches"];
+  auSol?: NonNullable<SceneView["auSol"]>;
+  entityId?: string;
 }) {
   const t = useTranslations("solo");
   const [recherche, setRecherche] = useState("");
@@ -311,7 +388,7 @@ export function ColonneMondeTelephone({
     <div className="flex flex-col gap-4">
       <section aria-label={t("presentsTitre")} className="flex flex-col gap-2">
         <h2 className={titre}>{t("presentsTitre")}</h2>
-        <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} />
+        <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} auSol={auSol} entityId={entityId} />
       </section>
 
       <section aria-label={t("wikiTitre")} className="flex flex-col gap-2">

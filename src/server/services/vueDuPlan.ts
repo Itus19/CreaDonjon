@@ -9,6 +9,8 @@ import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { goTo } from "@/src/core/rules/scenePositions";
 import { planLight, planSight } from "@/src/core/rules/planSight";
 import { planViewOf, type PlanView } from "@/src/core/rules/planView";
+import { ARMES_DU_PNJ, auSolDeLaPiece } from "@/src/core/rules/auSol";
+import { deNom } from "@/src/core/rules/conduite";
 import { ambientIn } from "@/src/core/rules/searchReach";
 import type { Point } from "@/src/core/rules/geometry";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
@@ -119,7 +121,9 @@ async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Context
     ...esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, kind: "sketch" as const })),
   ].flatMap((g) => (at[g.id] ? [{ ...g, at: at[g.id]! }] : []));
   const people = [...(from ? [{ id: pcId, name: fiche?.entityName ?? "", kind: "pc" as const, at: from }] : []), ...gens];
-  const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure });
+  // V4-180 : ce que le personnage a lâché ici (hors combat, il ne reste que ses objets à lui).
+  const ground = auSolDeLaPiece(scene).filter((o) => o.itemId !== ARMES_DU_PNJ).map((o) => ({ id: `${o.entityId}:${o.itemId}`, label: o.label, at: o.point }));
+  const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure, ground });
 
   const aNommer = vue.people.filter((p) => p.kind === "present").map((p) => p.id);
   if (aNommer.length > 0) {
@@ -144,7 +148,12 @@ function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPl
     const estPj = r.id === pj?.id;
     return [{ id: estPj ? pcId : r.id, name: estPj ? (fiche?.entityName ?? r.label) : r.label, kind: estPj ? ("pc" as const) : ("present" as const), at: p }];
   });
-  const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure });
+  // V4-180 : ce qui est tombé au sol ; les armes d'un PNJ prennent son étiquette de combat.
+  const ground = auSolDeLaPiece(scene).map((o) => {
+    const ligne = o.itemId === ARMES_DU_PNJ ? rows.find((r) => r.entity_id === o.entityId) : undefined;
+    return { id: `${o.entityId}:${o.itemId}`, label: o.itemId === ARMES_DU_PNJ ? (ligne ? `Armes ${deNom(ligne.label)}` : "Des armes") : o.label, at: o.point };
+  });
+  const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure, ground });
   return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}` };
 }
 

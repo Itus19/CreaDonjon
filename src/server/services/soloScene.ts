@@ -1,4 +1,5 @@
 import "server-only";
+import { auSolIci } from "@/src/core/rules/auSol";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { resumeDuVoyage } from "@/src/core/voyage/recit";
 import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
@@ -162,6 +163,8 @@ export async function loadSceneView(
     weather: { ...meteo.weather, exposure: meteo.exposure },
     inCombat: scene.activeCombatId !== null,
     combatId: scene.activeCombatId,
+    // V4-180 (esquisse C) : ce qu'il a lâché ici, pour « Au sol, ici ».
+    ...(params.perceivedBy && auSolIci(scene, params.perceivedBy).length > 0 ? { auSol: auSolIci(scene, params.perceivedBy) } : {}),
     survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     present: ici.map((p) => ({
       entityId: p.entityId,

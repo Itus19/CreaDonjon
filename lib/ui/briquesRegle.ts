@@ -1112,6 +1112,9 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "teleport":
     case "transfer_effect":
       return { ...base, who: e.who, type: "opaque", effet: e };
+    // V4-114 (G4) : la table tirée, conservée telle quelle (V4-63) ; elle ne vise personne, ses entrées le font.
+    case "roll_table":
+      return { ...base, who: "self", type: "opaque", effet: e };
   }
 }
 

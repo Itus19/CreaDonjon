@@ -119,6 +119,9 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       if (e.spells) return { titre: t("lecture.finDesSorts", { niveau: formatFormulaNode(e.spells.max_level) }), ...(liste ? { detail: liste } : {}) };
       return { titre: t("lecture.finDEffets", { portee: t(e.which === "one" ? "lecture.finUn" : "lecture.finTous"), liste }) };
     }
+    case "roll_table":
+      // V4-114 (G4) : le dé et ses entrées.
+      return { titre: t("lecture.tableTiree", { de: e.die, nom: e.label }), detail: e.entries.map((x) => `${x.from === x.to ? x.from : `${x.from}-${x.to}`} : ${x.label}`).join(" ; ") };
     case "teleport": {
       // V4-113 (C12) : un lieu décrit, l'échange de places, les compagnons.
       const titre = e.swap_with ? t("lecture.echangePlaces", { m: e.range_m }) : t(e.to === "described" ? "lecture.teleporteDecrit" : "lecture.teleporte", { m: e.range_m });
