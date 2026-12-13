@@ -332,7 +332,10 @@ export async function playTurn(
   }
   if (lache.length > 0) {
     const sceneDuSol = await getSceneState(supabase, params.campaignId);
-    if (sceneDuSol) await putSceneState(supabase, { campaignId: params.campaignId, state: poserAuSol(sceneDuSol, params.entityId, lache.map((o) => ({ itemId: o.id, label: o.nom }))), updatedBy: params.callerId });
+    // Sur le plan, à sa place de combat (lâcher ne fait pas bouger).
+    const ligneDuPj = params.sousConduite?.lu.ligne;
+    const ici = ligneDuPj && ligneDuPj.pos_x !== null && ligneDuPj.pos_y !== null ? { x: Number(ligneDuPj.pos_x), y: Number(ligneDuPj.pos_y) } : undefined;
+    if (sceneDuSol) await putSceneState(supabase, { campaignId: params.campaignId, state: poserAuSol(sceneDuSol, params.entityId, lache.map((o) => ({ itemId: o.id, label: o.nom, ...(ici ? { point: ici } : {}) }))), updatedBy: params.callerId });
   }
 
   const turn = await applyResolvedTurn(

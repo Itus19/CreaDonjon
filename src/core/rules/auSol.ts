@@ -58,3 +58,9 @@ export function repriseDesArmes(lacher: Point | undefined, position: Point | und
   if (!lacher || !position) return "a_portee";
   return distance(lacher, position) <= CONTACT_METRES + 0.01 ? "a_portee" : "loin";
 }
+
+/** Ce qui est au sol dans la pièce où se tient le personnage, avec sa place : ce que le plan dessine. */
+export function auSolDeLaPiece(scene: SceneState): (ObjetAuSol & { point: Point })[] {
+  const room = pieceCourante(scene);
+  return (scene.auSol ?? []).filter((o): o is ObjetAuSol & { point: Point } => o.point !== undefined && o.locationId === scene.locationId && o.room === room);
+}

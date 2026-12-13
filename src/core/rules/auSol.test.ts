@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armesDuPnjAuSol, auSolIci, ARMES_DU_PNJ, poserAuSol, repriseDesArmes, retirerDuSol } from "./auSol";
+import { armesDuPnjAuSol, auSolDeLaPiece, auSolIci, ARMES_DU_PNJ, poserAuSol, repriseDesArmes, retirerDuSol } from "./auSol";
 import type { SceneState } from "./scene";
 
 /** V4-180 (esquisse C) — ce qu'un personnage a lâché reste au sol, là où il l'a lâché, jusqu'à ce qu'il le ramasse. */
@@ -41,5 +41,14 @@ describe("les armes lâchées d'un PNJ (V4-180, deuxième temps)", () => {
     expect(repriseDesArmes({ x: 3, y: 4 }, { x: 9, y: 4 })).toBe("loin");
     // Sans place retenue (hors plan), elles sont à ses pieds.
     expect(repriseDesArmes(undefined, { x: 9, y: 4 })).toBe("a_portee");
+  });
+});
+
+describe("ce que le plan dessine (V4-180)", () => {
+  it("seulement ce qui a une place, dans la pièce du personnage", () => {
+    let s = poserAuSol(scene(), "pj", [{ itemId: "i1", label: "Épée longue", point: { x: 1, y: 2 } }, { itemId: "i2", label: "Dague" }]);
+    s = poserAuSol({ ...s, room: { locationId: "auberge", name: "Cuisine" } } as SceneState, "loup", [{ itemId: ARMES_DU_PNJ, label: "ses armes", point: { x: 5, y: 5 } }]);
+    const ici = { ...s, room: { locationId: "auberge", name: "Salle commune" } } as SceneState;
+    expect(auSolDeLaPiece(ici).map((o) => o.itemId)).toEqual(["i1"]);
   });
 });
