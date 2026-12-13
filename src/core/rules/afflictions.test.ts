@@ -5,6 +5,7 @@ import {
   afflictionPourLeJoueur,
   avancerLesAfflictions,
   contagionDuSrd,
+  dejaAtteint,
   coupEnduit,
   effetProlonge,
   effrayer,
@@ -231,6 +232,7 @@ describe("les contagions magiques", () => {
     const crise = avancerLesAfflictions(effets, { kind: "degats", porteur: "pj", type: "slashing", maintenant: 0, round: 2 }, jets([4], [7]), ctx);
     expect(crise.degats).toEqual([{ porteur: "pj", montant: 7, type: "psychic" }]);
     expect(crise.poser[0]).toMatchObject({ conditions: ["incapacitated"], remainingRounds: 10, repeatSave: { ability: "con", dc: 13 } });
+    expect(avancerLesAfflictions([...effets, ...crise.poser], { kind: "degats", porteur: "pj", type: "slashing", maintenant: 0, round: 2 }, jets([]), ctx).poser).toEqual([]);
     const repos = (total: number) => {
       const c = avancerLesAfflictions(effets, { kind: "repos_long", porteur: "pj", fin: pose.maintenant }, jets([total]), ctx);
       effets = appliquer(effets, c);
@@ -242,7 +244,9 @@ describe("les contagions magiques", () => {
     const dernier = repos(18);
     expect(dernier.retirer).toHaveLength(1);
     expect(dernier.epuisement).toEqual([{ porteur: "pj", niveaux: -1 }]);
-    expect(dernier.immunites[0]).toMatchObject({ cle: "cackle-fever", jusqua: pose.maintenant + 365 * MINUTES_PAR_JOUR });
+    expect(dernier.poser[0]).toMatchObject({ label: "Immunisé : Fièvre rieuse", remainingRounds: 365 * 14400 });
+    effets = appliquer(effets, dernier);
+    expect(dejaAtteint(effets, "pj", "cackle-fever")).toBe(true);
   });
 
   it("Peste des égouts : un JS à chaque aube, +1 Épuisement sur un échec, -1 sur une réussite, finie à 0", () => {
@@ -293,15 +297,19 @@ describe("les contagions magiques", () => {
     expect(avancerLesAfflictions(une, { kind: "remede", porteur: "pj", remede: "heal", maintenant: t0 }, jets([]), ctx).retirer).toHaveLength(1);
   });
 
-  it("la propagation : réussie, un répit de 24 heures contre ce porteur-là", () => {
+  it("la propagation : ratée, la contagion prend (DD 10)", () => {
+    const c = exposerALaContagion(fievre, { ...humain, parPropagation: true, source: "malade" }, jets([9]));
+    expect(c.poser[0]!.affliction).toMatchObject({ cle: "cackle-fever", dormante: true });
+  });
+  it("la propagation repoussée laisse un répit de 24 heures contre cette source", () => {
     const c = exposerALaContagion(fievre, { ...humain, parPropagation: true, source: "malade" }, jets([10]));
-    expect(c.poser).toEqual([]);
-    expect(c.immunites).toEqual([{ porteur: "pj", cle: "cackle-fever:malade", jusqua: pose.maintenant + 24 * 60 }]);
+    expect(dejaAtteint(c.poser, "pj", "cackle-fever", "malade")).toBe(true);
+    expect(dejaAtteint(c.poser, "pj", "cackle-fever", "autre")).toBe(false);
   });
 });
 
 function consequenceDe(f: () => ActiveDurableEffect[]): Consequence {
-  return { degats: [], epuisement: [], poser: f(), remplacer: [], retirer: [], immunites: [], faits: [] };
+  return { degats: [], epuisement: [], poser: f(), remplacer: [], retirer: [], faits: [] };
 }
 
 describe("la peur et le grand stress", () => {

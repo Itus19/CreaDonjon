@@ -130,6 +130,7 @@ import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { activeEffectsForSheet, effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
 type TypedClient = SupabaseClient<Database>;
@@ -1478,9 +1479,12 @@ export async function takeShortRest(
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
   const maxHp = ctx.sheet.hitPoints.max;
+  // V4-94 : la Peste des égouts ne laisse aux dés de vie que la moitié des PV ; la Teinture pâle garde ses dégâts.
+  if (entraveDuRepos(ctx.activeEffects, ctx.entityId, state.exhaustion).desDeVieMoitie) hpHealed = Math.floor(hpHealed / 2);
+  const plafond = Math.max(state.hp.current, maxHp - pvNonSoignables(ctx.activeEffects, ctx.entityId));
   const basePatch: RuntimeStatePatch = {
     hit_dice: nextHitDice,
-    ...healedByRest(state, maxHp, Math.min(maxHp, state.hp.current + hpHealed)),
+    ...healedByRest(state, maxHp, Math.min(plafond, state.hp.current + hpHealed)),
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,
@@ -1595,10 +1599,12 @@ export async function takeLongRest(
   }
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
+  // V4-94 (Peste des égouts) : tant que dure son Épuisement, le Repos long ne rend ni PV ni niveau d'Épuisement.
+  const entrave = entraveDuRepos(ctx.activeEffects, params.entityId, state.exhaustion);
   const basePatch: RuntimeStatePatch = {
-    ...healedByRest(state, ctx.sheet.hitPoints.max, ctx.sheet.hitPoints.max),
+    ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false ? state.exhaustion : Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(0, state.exhaustion - 1),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
@@ -1635,7 +1641,6 @@ export async function takeLongRest(
   }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "long", actorUserId: params.actorUserId });
-
   return { ok: true };
 }
 

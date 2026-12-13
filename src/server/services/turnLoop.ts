@@ -90,6 +90,9 @@ import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { minuteDeJeu } from "@/src/core/rules/afflictions";
+import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuReposLong, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -1412,6 +1415,14 @@ async function applyResolvedTurn(
     } else if (hasSpellbook(ctx.spellcastingData)) {
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
+    if (!("error" in repos)) {
+      try {
+        const lutte = await afflictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+        if (lutte.length > 0) reposChange = `${reposChange ?? ""} ${lutte.join(" ")}`.trim();
+      } catch (e) {
+        console.error("Afflictions au Repos long impossibles", e);
+      }
+    }
   }
   // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et
   // Restauration magique d'office. Les dés de vie : ceux que le joueur nomme, sinon ce que la blessure absorbe.
@@ -1454,7 +1465,17 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  // V4-94 — le temps du tour fait avancer poisons et contagions du personnage (24 heures, minuit, aube, incubation, onguent).
+  // Une lecture de ses effets quand il n'en porte aucun.
+  let faitsDesAfflictions: string[] = [];
+  if (scene && ctx.activeEffects.some((e) => e.affliction)) {
+    try {
+      faitsDesAfflictions = await avancerLesAfflictionsEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, moment: { kind: "temps", jusqua: minuteDeJeu(scene.time) }, seulement: [params.entityId], note: "Le temps passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
+    } catch (e) {
+      console.error("Afflictions au temps du tour impossibles", e);
+    }
+  }
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

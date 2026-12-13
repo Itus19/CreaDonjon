@@ -238,12 +238,10 @@ export interface Consequence {
   poser: ActiveDurableEffect[];
   remplacer: ActiveDurableEffect[];
   retirer: string[];
-  /** Une immunité gagnée (contagion vaincue), jusqu'à cette minute. */
-  immunites: { porteur: string; cle: string; jusqua: number }[];
   faits: string[];
 }
 export function consequenceVide(): Consequence {
-  return { degats: [], epuisement: [], poser: [], remplacer: [], retirer: [], immunites: [], faits: [] };
+  return { degats: [], epuisement: [], poser: [], remplacer: [], retirer: [], faits: [] };
 }
 function fusionner(a: Consequence, b: Consequence): Consequence {
   return {
@@ -252,7 +250,6 @@ function fusionner(a: Consequence, b: Consequence): Consequence {
     poser: [...a.poser, ...b.poser],
     remplacer: [...a.remplacer.filter((x) => !b.remplacer.some((y) => y.instanceId === x.instanceId) && !b.retirer.includes(x.instanceId)), ...b.remplacer],
     retirer: [...a.retirer, ...b.retirer],
-    immunites: [...a.immunites, ...b.immunites],
     faits: [...a.faits, ...b.faits],
   };
 }
@@ -267,19 +264,24 @@ interface Pose {
   maintenant: number;
 }
 
+/** Le nom que porte un mal que le porteur ignore : le vrai ne vit que dans `affliction.cle`, que la vue du joueur retire. */
+export const MAL_INCONNU = "Un mal inconnu";
+
 function effet(
   p: Pose,
   o: { id: string; label: string; conditions: string[]; minutes: number | null; affliction: EtatDAffliction; modifiers?: Modifier[]; repeatSave?: ActiveDurableEffect["repeatSave"]; item?: string },
 ): ActiveDurableEffect {
+  const cache = o.affliction.ignore === true;
+  const cle = cache ? "mal" : o.affliction.cle;
   return {
-    instanceId: `affliction:${o.affliction.ignore ? "mal" : o.id}:${p.porteur}:${p.maintenant}`,
-    effectId: o.id,
-    activationId: `affliction:${o.affliction.cle}`,
-    label: o.label,
+    instanceId: `affliction:${cache ? "mal" : o.id}:${p.porteur}:${p.maintenant}`,
+    effectId: cache ? "mal" : o.id,
+    activationId: `affliction:${cle}`,
+    label: cache ? MAL_INCONNU : o.label,
     bearer: p.porteur,
-    source: p.source,
+    source: cache ? p.porteur : p.source,
     conditions: o.conditions,
-    modifiers: o.modifiers ?? [],
+    modifiers: (o.modifiers ?? []).map((m) => (cache ? { ...m, source: "affliction:mal", label: MAL_INCONNU } : m)),
     concentration: false,
     endsOn: [],
     remainingRounds: o.minutes === null ? null : Math.round(o.minutes * 10),
@@ -290,7 +292,7 @@ function effet(
     startedRound: p.round,
     ...(o.repeatSave ? { repeatSave: o.repeatSave } : {}),
     ...(o.item ? { item: o.item } : {}),
-    ruleKey: `affliction:${o.affliction.cle}`,
+    ruleKey: `affliction:${cle}`,
     affliction: o.affliction,
   };
 }
@@ -434,7 +436,7 @@ export function avancerLesAfflictions(effets: readonly ActiveDurableEffect[], mo
     if (!e.affliction) continue;
     const a = e.affliction;
     if (a.famille === "poison") c = fusionner(c, avancerPoison(e, a, moment, jets, ctx));
-    else if (a.famille === "contagion") c = fusionner(c, avancerContagion(e, a, moment, jets, ctx));
+    else if (a.famille === "contagion") c = fusionner(c, avancerContagion(e, a, moment, jets, ctx, effets));
     else if (a.famille === "tension" || a.famille === "peur") c = fusionner(c, avancerEsprit(e, moment, ctx));
   }
   return c;
@@ -528,6 +530,20 @@ export interface ExpositionAContagion extends Exposition {
   parPropagation?: boolean;
 }
 
+/** Une immunité (contagion vaincue) ou un répit (propagation repoussée) : un effet sans état, qui dure. */
+function immunite(x: Pose, cle: string, label: string, minutes: number): ActiveDurableEffect {
+  return effet(x, { id: `immunite-${cle}`, label, conditions: [], minutes, affliction: { cle: `immunite:${cle}`, famille: "contagion" } });
+}
+
+/**
+ * Le porteur est-il déjà atteint par cette contagion, immunisé, ou en répit
+ * contre cette source ? Alors une nouvelle exposition ne fait rien.
+ */
+export function dejaAtteint(effets: readonly ActiveDurableEffect[], porteur: string, cle: string, source?: string): boolean {
+  const vues = new Set([cle, `immunite:${cle}`, ...(source ? [`immunite:${cle}:${source}`] : [])]);
+  return effets.some((e) => e.bearer === porteur && e.affliction !== undefined && vues.has(e.affliction.cle));
+}
+
 /** La contagion peut-elle prendre sur cette créature (type, espèce) ? */
 export function contagionPossible(c: Contagion, typeDeCreature: string | null, espece: string | null): boolean {
   if (typeDeCreature !== null && !c.cibles.types.includes(typeDeCreature.toLowerCase())) return false;
@@ -544,7 +560,7 @@ export function exposerALaContagion(contagion: Contagion, x: ExpositionAContagio
     const total = jets.sauvegarde(s.caracteristique, "normal");
     const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
     if (reussitDe(total, s.dd)) {
-      if (x.parPropagation && contagion.propagation) c.immunites.push({ porteur: x.porteur, cle: `${contagion.cle}:${x.source}`, jusqua: x.maintenant + contagion.propagation.repitHeures * 60 });
+      if (x.parPropagation && contagion.propagation) c.poser.push(immunite(x, `${contagion.cle}:${x.source}`, `Répit : ${contagion.nom}`, contagion.propagation.repitHeures * 60));
       if (!x.aSonInsu) c.faits.push(`${x.qui} échappe à ${nom} (${jet}).`);
       return c;
     }
@@ -579,7 +595,7 @@ function manifester(e: ActiveDurableEffect, k: Contagion, a: number, qui: string
   };
 }
 
-function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentDAffliction, jets: Jets, ctx: ContexteDAvance): Consequence {
+function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentDAffliction, jets: Jets, ctx: ContexteDAvance, effets: readonly ActiveDurableEffect[]): Consequence {
   const k = contagionDuSrd(a.cle, ctx.tables);
   if (!k) return consequenceVide();
   const qui = ctx.qui(e.bearer);
@@ -589,7 +605,7 @@ function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentD
     const niveaux = cur.affliction!.epuisement ?? 0;
     // Fièvre rieuse : son niveau d'Épuisement dure « jusqu'à ce que la contagion prenne fin ».
     if (niveaux > 0 && k.lutte.finAEpuisementZero !== true) c.epuisement.push({ porteur: cur.bearer, niveaux: -niveaux });
-    if (k.lutte.immuniteJours) c.immunites.push({ porteur: cur.bearer, cle: k.cle, jusqua: quand + k.lutte.immuniteJours * MINUTES_PAR_JOUR });
+    if (k.lutte.immuniteJours) c.poser.push(immunite({ porteur: cur.bearer, source: cur.bearer, qui, round: null, maintenant: quand }, k.cle, `Immunisé : ${k.nom}`, k.lutte.immuniteJours * MINUTES_PAR_JOUR));
     return c;
   };
   switch (m.kind) {
@@ -646,6 +662,8 @@ function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentD
       // Fièvre rieuse : la crise de fou rire, tant que dure son Épuisement.
       const crise = k.crise;
       if (!crise || m.porteur !== e.bearer || a.dormante || (a.epuisement ?? 0) <= 0 || crise.saufDegats.includes(m.type)) return consequenceVide();
+      // Déjà en crise : le fou rire dure, il ne se double pas.
+      if (effets.some((x) => x.bearer === e.bearer && x.affliction?.cle === `${k.cle}-crise`)) return consequenceVide();
       const s = crise.sauvegarde;
       const total = jets.sauvegarde(s.caracteristique, avantage(m.maintenant));
       const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
@@ -862,8 +880,16 @@ export function afflictionPourLeJoueur(e: ActiveDurableEffect): ActiveDurableEff
   if (!a) return e;
   if (a.dormante && (a.ignore || a.famille === "contagion")) return null;
   if (!a.ignore) return e;
-  const reste: ActiveDurableEffect = { ...e };
+  const reste: ActiveDurableEffect = { ...e, label: MAL_INCONNU, effectId: "mal", activationId: "affliction:mal", source: e.bearer };
   delete reste.affliction;
   delete reste.ruleKey;
-  return { ...reste, label: "Un mal inconnu", effectId: "mal-inconnu", activationId: "mal-inconnu", instanceId: e.instanceId, source: e.bearer };
+  return reste;
+}
+
+/** Les effets d'une fiche tels qu'ils partent au navigateur de qui la joue. */
+export function effetsPourLeJoueur(effets: readonly ActiveDurableEffect[]): ActiveDurableEffect[] {
+  return effets.flatMap((e) => {
+    const v = afflictionPourLeJoueur(e);
+    return v ? [v] : [];
+  });
 }
