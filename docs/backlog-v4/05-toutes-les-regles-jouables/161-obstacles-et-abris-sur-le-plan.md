@@ -1,4 +1,4 @@
-# ☐ V4-161 — Obstacles et abris sur le plan du combat · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-161 — Obstacles et abris sur le plan du combat · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -34,3 +34,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Serveur** : `PUT …/combats/[id]/obstacles` (MJ, Zod) ; à l'attaque (arme, monstre, sort), la CA de la cible prend le plus fort de l'abri du plan et de celui d'une aura (V4-152) ; un mur sur la ligne refuse le jet (« entièrement à l'abri ») avant tout dé ou emplacement ; le MJ impose l'abri par `cover` (`none` pour l'ignorer, `half`, `three_quarters`), noté « À la main » au journal ; le pas d'un PJ compte double sur une case de terrain difficile peinte.
 - **Contre la vraie base** (12 décembre, migration appliquée par l'auteur) : `obstaclesDuCombat.integration.test.ts` passe les quatre premiers critères côté serveur (mur : jet refusé ; caisse : +2 dit au verdict ; créature debout : +2 ; MJ qui ignore : « À la main »).
 - **Reste** : l'écran (bouton « Obstacles et abris », peinture, gomme, « Terminé » ; l'abri dans l'outil de dés, avec « ignorer » et « ajouter ») attend l'écran de bataille du MJ (V4-158) ; la vue des joueuses dessine les cases.
+
+### Seconde passe (écran, 13 décembre 2026)
+
+- Lecture : `obstacles` entre dans `COMBAT_COLUMNS` (aucune requête de plus) et dans la vue des joueuses (`playerCombatView`, comme la lumière : ce n'est pas un secret).
+- Plan : les cases peintes se dessinent chez le MJ et chez les joueuses, un motif par sorte (mur plein, hachures serrées pour l'abri important, légères pour l'abri partiel, points pour le terrain difficile), avec une légende.
+- MJ : « Obstacles et abris » dans la barre du plan ; la barre de peinture de la maquette (Mur, Abri important, Abri partiel, Terrain difficile, Gomme, Terminé, plus Annuler) ; clic ou glissé, les jetons ne bougent pas pendant la peinture ; « Terminé » envoie un seul PUT.
+- Outil de dés (MJ, attaque avec deux jetons posés) : l'abri lu sur le plan, « Ignorer », « + Abri partiel », « + Abri important », « Reprendre le plan » ; un mur grise « Lancer ». Le choix part dans `cover`.
+- Logique pure : `lib/ui/obstaclesPlan.ts` (tests).
+- Limites : le mode Liste (téléphone du MJ) ne peint pas et n'affiche pas l'abri dans l'outil de dés ; chez la joueuse, l'abri n'est pas annoncé avant le jet (sa vue n'a pas les PV ni les états des créatures sur la ligne), le verdict du serveur le dit.

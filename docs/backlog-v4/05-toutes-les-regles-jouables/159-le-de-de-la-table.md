@@ -1,4 +1,4 @@
-# ☐ V4-159 — Le dé de la table : saisir le dé seul, l'app applique les règles · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-159 — Le dé de la table : saisir le dé seul, l'app applique les règles · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Le MJ fait attaquer un PJ, saisit 14 : le journal donne « 14 + 7 = 21, touché », et les PV de la cible baissent après les dégâts saisis ou lancés.
-- [ ] Un 20 saisi donne un coup critique ; un 1 un échec.
-- [ ] Une valeur hors bornes est refusée par le schéma.
-- [ ] Le journal distingue un dé saisi d'un dé lancé.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le MJ fait attaquer un PJ, saisit 14 : le journal donne « 14 + 7 = 21, touché », et les PV de la cible baissent après les dégâts saisis ou lancés.
+- [x] Un 20 saisi donne un coup critique ; un 1 un échec.
+- [x] Une valeur hors bornes est refusée par le schéma.
+- [x] Le journal distingue un dé saisi d'un dé lancé.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-158.
 
@@ -33,3 +33,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Tests : `deLaTable.test.ts` (noyau), `lib/combats/schemas.test.ts` (bornes), `targetedRoll.integration.test.ts` (14 saisi, 20 critique, 1 échec, dégâts saisis appliqués puis annulés).
 
 *Reste, l'écran (après V4-158)* : l'entrée « Dé de la table » de `OutilDes` à côté de « Lancer », et `SaisieVraiDe` qui passe au dé seul pour les sauvegardes.
+
+*Second temps, l'écran (13 décembre 2026).* Dans l'outil de dés, sous « Cibler · Lancer · Effacer », la ligne « Dé de la table » : un champ d20 (deux avec l'avantage ou le désavantage, tous exigés), puis, sous « Lancer les dégâts », un champ par dé de la formule principale (doublés au critique ; un dé laissé vide est lancé par l'app). Les dés partent dans `tableDice`, pour le MJ comme pour une joueuse. Logique pure dans `lib/ui/deDeLaTable.ts` (tests), composant `SaisieDeLaTable`. `SaisieVraiDe` était déjà au dé seul par défaut. Contrôle à l'écran : V4-166.

@@ -259,9 +259,9 @@ export function mapSessionEventToFilItem(row: SessionEventRow): FilItem {
   }
 }
 
-export async function buildFilForSession(supabase: TypedClient, sessionId: string, maintenant: GameTime | null = null): Promise<FilItem[]> {
+export async function buildFilForSession(supabase: TypedClient, sessionId: string, maintenant: GameTime | null = null, replier = true): Promise<FilItem[]> {
   const events = await listSessionEvents(supabase, sessionId);
-  return withTurnSummaries(visibleInFil(events), maintenant);
+  return withTurnSummaries(visibleInFil(events), maintenant, replier);
 }
 
 /**
@@ -280,12 +280,13 @@ export async function buildFilApres(
   supabase: TypedClient,
   sessionId: string,
   apres: number,
-  maintenant: GameTime | null = null
+  maintenant: GameTime | null = null,
+  replier = true
 ): Promise<{ items: FilItem[]; depuis: number }> {
   const debut = await debutDeTourJusqua(supabase, sessionId, apres);
-  if (debut === null) return { items: await buildFilForSession(supabase, sessionId, maintenant), depuis: 0 };
+  if (debut === null) return { items: await buildFilForSession(supabase, sessionId, maintenant, replier), depuis: 0 };
   const events = await listSessionEventsDepuis(supabase, sessionId, debut);
-  return { items: withTurnSummaries(visibleInFil(events), maintenant), depuis: debut };
+  return { items: withTurnSummaries(visibleInFil(events), maintenant, replier), depuis: debut };
 }
 
 const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
@@ -296,10 +297,15 @@ const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.se
  * s'afficher chacun à part ; hors tour (une scène posée avant toute action),
  * ils restent comme avant. `maintenant` : l'heure actuelle de la scène, qui
  * ferme le dernier tour.
+ *
+ * V4-166 : `replier = false` pour le journal de l'écran de bataille. À la table, un « tour » du solo court
+ * d'une action de joueuse à la suivante et peut couvrir plusieurs combats : sa ligne mêlait alors à un jet
+ * du combat en cours des effets d'un combat fini, datés de son dernier événement. Déplié, chaque effet
+ * garde sa propre heure, et le journal ne prend que ceux du combat.
  */
-export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null): FilItem[] {
+export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null, replier = true): FilItem[] {
   const journal = events.map(versJournal);
-  const resumes = summarizeTurns(journal, maintenant);
+  const resumes = replier ? summarizeTurns(journal, maintenant) : [];
   // V3.2-94 : l'état de chaque carte d'offre, lu une fois pour tout le fil.
   const offres = etatDesOffres(journal);
   const negociees = recompensesNegociees(journal);

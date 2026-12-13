@@ -21,37 +21,37 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 | Geste | Composant(s) aujourd'hui | Qui le voit | Forme aujourd'hui | Dans l'écran de bataille | Rejoué MJ / joueuse |
 |---|---|---|---|---|---|
-| Jet d'initiative, invitation | `InvitationInitiative` (via `CombatJoueur`), gestes de `BandeauCombat` | joueuse ; MJ | bouton dans l'écran joueuse ; bandeau MJ | Fenêtre chez la joueuse ; ligne « En attente » + saisie par le MJ (V4-159) | ☐ / ☐ |
-| Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☐ / ☐ |
+| Jet d'initiative, invitation | `InvitationInitiative` (via `CombatJoueur`), gestes de `BandeauCombat` | joueuse ; MJ | bouton dans l'écran joueuse ; bandeau MJ | Fenêtre chez la joueuse ; ligne « En attente » + saisie par le MJ (V4-159) | ☑ / ☑ |
+| Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☑ / ☑ |
 | Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☐ / ☐ |
 | Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
-| Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☐ / ☐ |
-| Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☐ / — |
+| Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☑ / ☑ |
+| Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☑ / — |
 | Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-168 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
-| Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☐ / ☐ |
-| À terre à 0 PV, jets contre la mort | `BlocMourant` (fiche de la joueuse via `RangeeChiffree`, `OutilTable` côté MJ), route `actions/death-save` | les deux | bloc dans la fiche | Bloc en tête du volet à son tour (le PJ lance lui-même, ce n'est pas une demande) ; dé de la table (V4-159) ; état « À terre » en pastille | ☐ / ☐ |
-| Se tenir prêt | `SeTenirPret` (`CombatJoueur`, `LigneParticipant`) | les deux | bouton à menu | Bouton d'action de base du volet | ☐ / ☐ |
-| Rappel du déclencheur préparé | `RappelPret` (`InitiativeTracker`) | MJ seulement | rangée sous la ligne | Fenêtre des deux côtés (c'est une demande) + « En attente » | ☐ / ☐ |
-| Actions communes (Esquiver, Foncer, Se désengager, Aider, Se cacher) | `CombatJoueur` (routes `common-action`, `hide`), menu « Action… » de `LigneParticipant` | les deux | rangée de boutons ; menu MJ | Actions de base expliquées du volet (V4-157) | ☐ / ☐ |
+| Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☑ / ☐ |
+| À terre à 0 PV, jets contre la mort | `BlocMourant` (fiche de la joueuse via `RangeeChiffree`, `OutilTable` côté MJ), route `actions/death-save` | les deux | bloc dans la fiche | Bloc en tête du volet à son tour (le PJ lance lui-même, ce n'est pas une demande) ; dé de la table (V4-159) ; état « À terre » en pastille | ☑ / ☑ |
+| Se tenir prêt | `SeTenirPret` (`CombatJoueur`, `LigneParticipant`) | les deux | bouton à menu | Bouton d'action de base du volet | ☑ / ☑ |
+| Rappel du déclencheur préparé | `RappelPret` (`InitiativeTracker`) | MJ seulement | rangée sous la ligne | Fenêtre des deux côtés (c'est une demande) + « En attente » | ☑ / — |
+| Actions communes (Esquiver, Foncer, Se désengager, Aider, Se cacher) | `CombatJoueur` (routes `common-action`, `hide`), menu « Action… » de `LigneParticipant` | les deux | rangée de boutons ; menu MJ | Actions de base expliquées du volet (V4-157) | ☑ / ☑ |
 | Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☐ / ☐ |
-| Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☐ / — |
-| Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☐ / — |
-| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☐ / ☐ |
+| Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☑ / — |
+| Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☑ / — |
+| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☑ / ☑ |
 | Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☐ / ☐ |
 | Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☐ / ☐ |
 | Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☐ / ☐ |
-| Déplacer son jeton | `PlanCombat` (route `position`) | les deux | plan | Plan central ; la joueuse ne bouge que le sien | ☐ / ☐ |
+| Déplacer son jeton | `PlanCombat` (route `position`) | les deux | plan | Plan central ; la joueuse ne bouge que le sien | ☑ / ☑ |
 | Créature convoquée ou pilotée | `CreaturePilotee` (`CombatJoueur`, route `participants/[id]/creature`) | joueuse | bouton et rangées | Une ligne de l'ordre du tour ; son volet à la sélection | ☐ / ☐ |
-| États posés à la main, « par qui ? » | `LigneParticipant` | MJ | menu de la ligne | Capsule des états du volet (« + », ×) | ☐ / ☐ |
-| PV, PV temporaires, retrait d'un participant | `LigneParticipant` (PATCH et DELETE `participants/[id]`) | MJ | champs de la ligne | Flèches ▲▼ et « ··· » du volet (V4-160) | ☐ / — |
-| Caractéristiques d'un participant | `ActionsParticipant` (route `characteristics`) | MJ | rangée dépliée | Volet de la créature | ☐ / — |
-| Ajouter un participant | `FormulaireAjout` | MJ | formulaire | « + Créature » de la barre du haut | ☐ / — |
-| Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☐ / — |
-| Liste des combats | `ListeCombats` | MJ | liste | Inchangée, avant d'entrer dans un combat | ☐ / — |
-| Anneau de PV, origine du combattant | `AnneauPv`, `IconeGenre` | MJ | pastille | Ordre du tour (les deux, sans PV chiffrés des adversaires chez la joueuse) | ☐ / ☐ |
+| États posés à la main, « par qui ? » | `LigneParticipant` | MJ | menu de la ligne | Capsule des états du volet (« + », ×) | ☑ / ☑ |
+| PV, PV temporaires, retrait d'un participant | `LigneParticipant` (PATCH et DELETE `participants/[id]`) | MJ | champs de la ligne | Flèches ▲▼ et « ··· » du volet (V4-160) | ☑ / — |
+| Caractéristiques d'un participant | `ActionsParticipant` (route `characteristics`) | MJ | rangée dépliée | Volet de la créature | ☑ / — |
+| Ajouter un participant | `FormulaireAjout` | MJ | formulaire | « + Créature » de la barre du haut | ☑ / — |
+| Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☑ / — |
+| Liste des combats | `ListeCombats` | MJ | liste | Inchangée, avant d'entrer dans un combat | ☑ / — |
+| Anneau de PV, origine du combattant | `AnneauPv`, `IconeGenre` | MJ | pastille | Ordre du tour (les deux, sans PV chiffrés des adversaires chez la joueuse) | ☑ / ☑ |
 | Pastilles de classe (Rage, Métamagie, Frappe malicieuse…) | `usePastillesDuBarbare`, `usePastillesDeLEnsorceleur`, `OutilDes` | les deux | pastilles de l'outil de dés | Inchangées dans l'outil de dés ; ressources dans l'`Egaliseur` | ☐ / ☐ |
-| Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☐ / ☐ |
-| Relance d'Inspiration héroïque | `OutilDes` (route `actions/heroic-reroll`) | les deux | bouton de l'outil de dés | Inchangée dans l'outil de dés | ☐ / ☐ |
+| Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☑ / ☐ |
+| Relance d'Inspiration héroïque | `OutilDes` (route `actions/heroic-reroll`) | les deux | bouton de l'outil de dés | Inchangée dans l'outil de dés | ☐ / ☑ |
 
 Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce premier temps. Un seul écart de fond, le jet de concentration d'un PJ à la table, nommé en ticket (V4-168).
 
@@ -64,3 +64,38 @@ Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce prem
 **Dépend de.** V4-158, V4-162, V4-163 (le relevé se fait avant, le contrôle après).
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*Second temps, premier passage à l'écran (13 décembre 2026).* Rejoué dans le Banc d'essai sur un combat préparé (un gobelin, deux PJ, deux cases de mur, deux abris partiels, deux cases de terrain difficile, une sauvegarde « Toile d'araignée » demandée à Testeuse A), écran du MJ à 1388 × 794 et téléphone de la joueuse (iPhone 13). Combat effacé ensuite.
+- Sauvegarde demandée (ligne 25) : côté MJ, le bandeau doré sous le plan et la pastille « à répondre » de l'ordre du tour ; « Répondre à sa place » ouvre la fenêtre, le dé de la table 15 donne « Toile d'araignée : 16 — réussie (réponse saisie par le MJ) ». Côté joueuse, une seule feuille en bas (Lancer, J'ai un vrai dé, Laisser le MJ saisir), jamais en double ; un 9 saisi donne « 10 — ratée » et pose l'état. ☑ / ☑
+- Attaque ciblée avec abri lu sur le plan et dé de la table (ligne 39, MJ) : « Abri partiel · lu sur le plan · Ignorer », dé 14 → « 14 (dé de la table) + 4 = 18 », l'action du gobelin se marque dépensée. ☑ côté MJ.
+- Barre du haut, « ··· » des corrections rares, peinture des obstacles (lignes 46, 49) : affichés et ouverts côté MJ. La joueuse voit les cases peintes et leur légende sur son plan.
+
+Trois défauts trouvés et corrigés dans la même PR :
+1. En peinture, la barre des sortes passait sur trois lignes et écrasait le plan (on ne voyait plus les cases à peindre). Elle remplace maintenant les boutons du plan, sur une ligne qui défile ; la consigne de peinture prend la place de l'aide.
+2. Le texte sous le plan passait sous le bandeau des demandes. Dans l'écran de bataille, il tient sur une ligne (le texte entier au survol), et le plan garde au moins 6 rem.
+3. Le journal disait « 18 contre CA 16 — touché » alors que l'abri portait la CA à 18 : il donne maintenant la CA qui a tranché (abri, Bouclier compris), pour les attaques d'arme et de sort. Et un état de la SRD posé par une sauvegarde s'écrivait par sa clé anglaise (« subit : restrained ») : il se lit « Entravé ».
+
+*Second passage (13 décembre 2026, après « Compléter d'abord »).* Combat préparé : Testeuse A au contact d'un gobelin, un abri partiel, deux cases de mur, une case de terrain difficile.
+- Attaque d'un PJ depuis l'écran de bataille : **défaut trouvé et corrigé**. Le volet (MJ ou joueuse) jouait l'attaque du PJ comme au solo, sans cible, sans abri ni dé de la table. `FicheJouableSolo` reçoit `jetsALaTable` du volet de combat : attaques d'arme, à mains nues, en plus, sorts et attaques de sort passent par l'outil de dés ciblé, comme la fiche de la table. Rejoué au téléphone : « Cibler » Gobelin, dé de la table 15 → « 15 + 5 = 20, touché », puis « Lancer les dégâts · 2d6+3 » avec deux champs d6.
+- Attaque d'opportunité (ligne 28) : le gobelin quitte l'allonge de Testeuse A. Chez elle, la feuille « Gobelin quitte ton allonge » (Frapper au passage, dé de la table) ; chez le MJ, la ligne dorée « attaque d'opportunité sur Gobelin · Répondre à sa place » et la même fenêtre. Le MJ répond avec le dé 12 : la feuille de la joueuse se ferme. ☑ / ☑
+- Une sauvegarde et une offre ensemble (limite comblée) : la joueuse voit l'offre seule ; la sauvegarde vient après (« Plus tard » ou la réponse). ☑
+- Abri en aperçu chez la joueuse, peinture sur le petit écran du MJ, dé de la table avec les pastilles des dégâts : limites comblées, couvertes par des tests (`obstaclesPlan`, `jetCibleOutil`, `feuillesOuvertes`).
+
+Observé, sans correction ici : au fil du MJ, une ligne « effet » regroupe des changements d'une sauvegarde plus ancienne avec ceux d'un coup qui vient d'arriver (« Sauvegarde — Toile d'araignée · … · Gobelin : 7 → 0 PV »). À démêler dans un ticket à part.
+
+*Troisième passage (13 décembre 2026, second « Compléter d'abord » : rejouer toutes les lignes).* Combat préparé : Testeuse A (Guerrière, Bénédiction tenue, une action préparée), Testeur B à 0 PV, un gobelin, puis un mage et un jeune dragon rouge ; écran du MJ à 1388 × 794 et téléphone (iPhone 13). Combat effacé, états des deux PJ remis comme avant.
+- Rejoué et coché : invitation à l'initiative (24), concentration d'un monstre et d'un PJ en pastille, croix du MJ (29, 31), jets contre la mort (32), Se tenir prêt et son rappel (33, 34), actions communes (35), sorts et souffle d'un monstre, recharge « à recharger » (37, 38), déplacer son jeton (43), états (45), PV, caractéristiques, ajout, liste des combats, anneaux (46 à 51), lumière (53), relance d'Inspiration héroïque sur un test raté (54).
+
+Défauts trouvés et corrigés dans la même PR :
+1. La concentration ne se voyait plus dans le volet : pastille « Concentration · sort » dans la capsule des états, avec sa croix côté MJ (PJ et monstre).
+2. Les jets contre la mort n'avaient pas de place dans le volet : bloc en tête du volet, « Jet de mort » ou le d20 jeté à la table.
+3. Une action préparée ne se rappelait que dans « En attente » : ligne du bandeau doré et fenêtre (« Décider »), « Pas encore » l'écarte pour ce tour. Seul le MJ la déclenche, comme avant.
+4. Pendant les jets d'initiative, le MJ n'avait aucun moyen de saisir celle d'un PJ (le « … » de l'ancienne ligne n'existe plus) : « En attente » liste les PJ attendus, avec « Lancer pour sa part » et le dé de la table (le serveur ajoute le modificateur ; route `roll-initiative`, champ `natural`).
+5. Le journal de bataille lisait le fil replié du solo : la ligne du tour mêlait au combat des effets d'un combat fini (l'observation du second passage). Il lit maintenant le fil déplié (`deplie=1`) : chaque effet garde son heure. Les jets contre la mort (notes du monde) y figurent aussi.
+6. Le volet du MJ et la fiche du téléphone écrasaient leurs onglets (Actions, Sac…) à zéro : le volet défile en entier. Sur téléphone, le plan débordait sous « Plan ▾ » : il tient dans son panneau.
+7. « + Créature » poussait l'écran et écrasait le plan : il s'ouvre en fenêtre.
+8. Deux jetons voisins mêlaient leurs noms : le nom d'un jeton trop proche d'un autre se tait, sauf s'il est actif, choisi ou survolé.
+9. La ligne « Se tenir prêt » ouverte écrasait son nom : les contrôles larges passent dessous.
+10. Textes anglais : les sorts d'un monstre s'affichaient par leur clé (« fireball ») et les types de dégâts en anglais (« Slashing », « Dégâts : 55 (fire) ») ; ils se lisent « Boule de feu », « tranchants », « (feu) ».
+
+Pas rejoué, faute d'un personnage de test qui ait le geste (les comptes de test sont une guerrière et un clerc de niveau 1, et on ne crée pas de compte) : fenêtres de jet (26), réactions à un événement (27), jet de concentration d'un PJ touché (30, couvert par les tests de V4-168), se libérer d'une zone (36), poser une zone et zones qui durent (40, 41), déplacement forcé et téléportation (42), créature convoquée (44), pastilles de classe (52), « Dans l'aura de… » (53). Ces gestes passent par des composants qui n'ont pas changé de forme (outil de dés, fenêtres de V4-162) ; à rejouer avec un personnage de plus haut niveau, à la fin du backlog V4 comme les autres vérifications de l'auteur.

@@ -181,6 +181,17 @@ describe("V3.2-27 — withTurnSummaries", () => {
     expect(items.map((i) => i.kind)).toEqual(["world_update", "player_action", "narration", "turn_summary"]);
     expect(items[3]).toMatchObject({ id: "tour-a", seq: 4, time: "+8 h · 06:00, jour 2", changes: ["Repos long"], last: true });
   });
+
+  it("V4-166 : déplié (journal de l'écran de bataille), chaque effet garde sa ligne et son heure, sans ligne du tour", () => {
+    const evts = [
+      row({ id: "a", seq: 1, payload: { intent: { text: "j'attaque" } } }),
+      row({ id: "r1", seq: 2, kind: "rule_application", actor: "system", created_at: "2026-12-13T10:00:00Z", payload: { changes_text: ["Gobelin : 7 → 0 PV"] } }),
+      row({ id: "r2", seq: 3, kind: "rule_application", actor: "system", created_at: "2026-12-13T16:00:00Z", payload: { changes_text: ["Jet contre la mort : 15"] } }),
+    ];
+    const items = withTurnSummaries(evts, null, false);
+    expect(items.map((i) => i.kind)).toEqual(["player_action", "rule_application", "rule_application"]);
+    expect(items[2]).toMatchObject({ id: "r2", createdAt: "2026-12-13T16:00:00Z" });
+  });
 });
 
 describe("V3.2-94 — la carte d'une offre de quête", () => {

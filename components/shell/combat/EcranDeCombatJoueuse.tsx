@@ -44,6 +44,7 @@ import ZoneAOnglets from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
+import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 
 /**
@@ -171,6 +172,7 @@ export default function EcranDeCombatJoueuse({
       remplir
       jetons={jetonsDepuisVue(participants)}
       lumiere={combat.lighting}
+      obstacles={lireObstacles(combat.obstacles)}
       deplacables={jetonsDeplacables(participants, moiId)}
       onDeplacer={deplacer}
       moiId={moiId}
@@ -243,8 +245,9 @@ export default function EcranDeCombatJoueuse({
   /** Le plan, sa poignée et le bouton de repli : rien du tout quand il est caché ou replié. */
   const hautDeLEcran = planAffiche ? (
     <>
-      <section className={`min-h-0 ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
-        {plan}
+      {/* V4-166 : le plan tient dans son panneau (il en débordait sous le bouton « Plan ▾ » sur téléphone). */}
+      <section className={`flex min-h-0 flex-col ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
+        <div className="min-h-0 flex-1 overflow-hidden">{plan}</div>
       </section>
       {basculePlan}
       {poignee}

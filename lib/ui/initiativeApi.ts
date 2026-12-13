@@ -1,7 +1,9 @@
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { ReponseJetCible } from "@/lib/ui/initiative";
+import type { Correction } from "@/src/core/rules/correctionsALaMain";
 
 /**
  * Appels de l'outil Initiative (V3.1-38), sortis des composants : ils partent
@@ -93,6 +95,11 @@ export function annulerDerniereAction(campaignId: string, combatId: string, parD
 }
 
 /** Le serveur lance l'initiative de ces participants (un appel chacun, ensemble : règle 8, jamais dans le navigateur). */
+/** V4-166 : l'initiative d'un PJ d'après le d20 jeté à la table ; le serveur ajoute son modificateur. */
+export async function initiativeDuDeDeLaTable(campaignId: string, combatId: string, participantId: string, natural: number, parDefaut: string): Promise<void> {
+  await post<unknown>(`${base(campaignId)}/${combatId}/roll-initiative`, { participantId, natural }, parDefaut);
+}
+
 export async function lancerInitiatives(campaignId: string, combatId: string, participantIds: readonly string[], parDefaut: string): Promise<void> {
   await Promise.all(participantIds.map((participantId) => post<unknown>(`${base(campaignId)}/${combatId}/roll-initiative`, { participantId }, parDefaut)));
 }
@@ -128,6 +135,18 @@ export function modifierParticipant(
     { method: "PATCH", headers: ENTETES_JSON, body: JSON.stringify({ ...correctif, note }) },
     parDefaut
   );
+}
+
+/** V4-160 : corriger un chiffre à la main (MJ). Valeur absolue ; aucune règle jouée ; le serveur écrit « À la main » au journal et rend la phrase. */
+export async function corrigerALaMain(
+  campaignId: string,
+  combatId: string,
+  participantId: string,
+  correction: Correction,
+  parDefaut: string
+): Promise<string> {
+  const r = await post<{ note: string }>(`${base(campaignId)}/${combatId}/participants/${participantId}/correction`, correction, parDefaut);
+  return r.note;
 }
 
 /** V3.1-129 : « Recharge d6 » d'une capacité dépensée ; le serveur lance le dé et rend le jet (vide si rien à lancer). */
@@ -185,6 +204,11 @@ export function lancerJetCible(campaignId: string, combatId: string, corps: Targ
  */
 export function lancerJetCibleJoueur(campaignId: string, combatId: string, corps: PlayerTargetedRollInput, parDefaut: string): Promise<ReponseJetCible> {
   return post<ReponseJetCible>(`${base(campaignId)}/${combatId}/player-targeted-roll`, corps, parDefaut);
+}
+
+/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Terminé ») : une requête, pas une par case. */
+export function ecrireObstaclesDuPlan(campaignId: string, combatId: string, obstacles: readonly Obstacle[], parDefaut: string): Promise<{ count: number }> {
+  return appeler<{ count: number }>(`${base(campaignId)}/${combatId}/obstacles`, { method: "PUT", headers: ENTETES_JSON, body: JSON.stringify({ obstacles }) }, parDefaut);
 }
 
 // ---- V3.1-184 : lumière et Se cacher ----------------------------------------------

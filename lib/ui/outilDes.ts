@@ -1,8 +1,10 @@
+import type { DeSaisiUi, SaisieDeLaTable } from "@/lib/ui/deDeLaTable";
 import { DIE_TYPES, type DieType } from "@/src/core/dice/roll";
 import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } from "@/src/core/dice/parseRollDetail";
 import { advantagePairFromTrace, type AdvantagePair } from "@/src/core/dice/diceTool";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import type { AdvantageState } from "@/src/core/rules/action";
+import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
@@ -180,8 +182,11 @@ export interface OuvertureDeJet {
 /** Un geste proposé après un jet : son libellé, et le jet qu'il lance (même forme qu'un `lancer`). */
 export interface SuiteDeJet {
   libelle: string;
-  /** `pastilles` : celles cochées dans l'outil des dégâts quand `preReglage` en propose (V4-173, Proie supérieure) ; sinon rien. */
-  lancer: (pastilles?: readonly string[]) => Promise<SortieJet | null>;
+  /**
+   * V4-159 : `des` = les dés saisis à la table (dégâts), ou rien. `pastilles` : celles cochées dans l'outil des dégâts
+   * quand `preReglage` en propose (V4-173, Proie supérieure) ; sinon rien.
+   */
+  lancer: (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[] }) => Promise<SortieJet | null>;
   /** V3.1-106 : quand la suite est lancée, ce réglage remplace celui de l'outil (la grille montre les dés des dégâts, pas le d20 de l'attaque). */
   preReglage?: PreReglage;
   /** V3.1-106 : le second bouton de la bande (« Faire échouer ») ; sa sortie s'affiche telle quelle, sans rien lancer ni écrire. */
@@ -203,6 +208,8 @@ export function sortieSansDes(who: string, what: string): SortieJet {
 export class ErreurLancer extends Error {}
 
 export interface PreReglage {
+  /** V4-159 : ce que le jet laisse saisir à la table (le d20 d'une attaque, les dés des dégâts) ; absent, pas d'entrée « Dé de la table ». */
+  saisieTable?: SaisieDeLaTable;
   label: string;
   dice: Partial<Record<DieType, number>>;
   modifier: number;
@@ -221,7 +228,7 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[] }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[]; /** V4-159 : le dé de la table, saisi seul. */ desDeLaTable?: readonly DeSaisiUi[]; /** V4-161 : l'abri que le MJ impose à l'attaque ; absent, le serveur lit le plan. */ cover?: "none" | "half" | "three_quarters" }) => Promise<SortieJet | null>;
   /**
    * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
    * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.
@@ -251,6 +258,13 @@ export interface PreReglage {
    * cocher se lit « jusqu'à N cibles » au lieu d'une zone, et la première cochée n'entraîne personne.
    */
   ciblesMax?: number;
+  /**
+   * V4-161 : l'abri que le plan donne à cette cible (`null` : rien à lire, un jeton n'est pas posé). Fourni pour
+   * l'attaque ciblée du MJ ; l'outil l'affiche et laisse l'ignorer ou en ajouter un (`cover` de `lancer`).
+   */
+  abri?: (cibleId: string) => CoverLevel | null;
+  /** V4-161 (limite comblée) : la joueuse voit l'abri en aperçu, sans l'ignorer ni en ajouter (le MJ seul tranche). */
+  abriFige?: boolean;
   /**
    * V4-173 (esquisse 1A) : un test de Perception ou de Survie pendant un combat : « Qui cherchez-vous ? »
    * liste les créatures ; la choisie part dans `cible` de la route de la fiche, qui calcule l'Avantage.

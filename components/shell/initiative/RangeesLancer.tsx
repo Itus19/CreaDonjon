@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
+import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { ciblesCocheesDOffice, classerSort, zoneDuSort, type Lancable } from "@/lib/ui/initiative";
 import { lancerPourMonstre } from "@/lib/ui/monstreLancerApi";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -37,6 +38,9 @@ export default function RangeesLancer({
     contexte.worldSlug,
     lancables.filter((l) => l.kind === "sort").map((l) => l.cle),
   );
+  // V4-166 : le nom du sort tel que le monde l'écrit (« Boule de feu »), pas sa clé (« fireball ») ; liste en cache par monde.
+  const entrees = useWorldRuleEntries(contexte.worldSlug);
+  const nomDe = (l: Lancable) => (l.kind === "sort" ? (entrees.find((e) => e.entryType === "spell" && e.key === l.cle)?.name ?? l.nom) : l.nom);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [cochees, setCochees] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -103,7 +107,7 @@ export default function RangeesLancer({
           <li key={cle} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
               <span className="flex min-w-0 flex-1 flex-col">
-                <b className="truncate text-sm font-semibold text-ink">{l.nom}</b>
+                <b className="truncate text-sm font-semibold text-ink">{nomDe(l)}</b>
                 <small className="truncate text-xs text-ink-muted">{morceaux.join(" · ")}</small>
               </span>
               <button
@@ -118,8 +122,8 @@ export default function RangeesLancer({
               </button>
             </div>
             {ouvert === cle && (
-              <div role="group" aria-label={t("ciblesDe", { nom: l.nom })} className="ml-3.5 flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2 text-sm">
-                <p className="text-xs text-ink-muted">{t("ciblesDe", { nom: l.nom })}</p>
+              <div role="group" aria-label={t("ciblesDe", { nom: nomDe(l) })} className="ml-3.5 flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2 text-sm">
+                <p className="text-xs text-ink-muted">{t("ciblesDe", { nom: nomDe(l) })}</p>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   {cibles.map((c) => (
                     <label key={c.id} className="inline-flex items-center gap-1 text-ink">

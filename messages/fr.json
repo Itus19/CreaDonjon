@@ -146,6 +146,11 @@
     "ddPrive": "DD privé",
     "ddPriveJoueur": "contre DD ?",
     "cibler": "Cibler",
+    "deDeLaTable": "Dé de la table",
+    "deDeLaTableOk": "OK",
+    "deDeLaTableAideD20": "Le dé nu, sans le bonus : l'app l'ajoute.",
+    "deDeLaTableAideDegats": "Le dé nu de chaque dé de dégâts ; un dé laissé vide est lancé par l'app.",
+    "valeurDuDe": "Valeur du d{faces}, dé n° {rang}",
     "lancer": "Lancer",
     "effacer": "Effacer",
     "zoneResultat": "Résultat du jet",
@@ -168,6 +173,20 @@
     "aucunJet": "Aucun jet pour le moment.",
     "historiqueSansCampagne": "Ce monde n'a pas encore de campagne.",
     "jetSecret": "secret",
+    "abri": {
+      "titre": "Abri",
+      "aucun": "Aucun abri",
+      "partiel": "Abri partiel",
+      "important": "Abri important",
+      "total": "Abri total",
+      "luSurLePlan": "lu sur le plan",
+      "ignorer": "Ignorer",
+      "reprendre": "Reprendre le plan",
+      "ajouterPartiel": "+ Abri partiel",
+      "ajouterImportant": "+ Abri important",
+      "mur": "Un mur cache entièrement la cible : elle ne peut pas être visée. Déplace-toi ou choisis une autre cible.",
+      "aLaMain": "réglé à la main"
+    },
     "ciblerChoisir": "Choisir la cible",
     "ciblerJusqua": "{n, plural, one {Une cible} other {Jusqu'à # cibles}} : coche-les ; la seconde à 3 m au plus de la première.",
     "ciblerZone": "Sort de zone : coche les créatures prises. La première entraîne celles que la zone couvre sur le plan.",
@@ -2478,7 +2497,8 @@
       "affichage": "Affichage de l'initiative",
       "liste": "Liste",
       "plan": "Plan",
-      "erreurDeplacement": "Le déplacement n'a pas pu être enregistré."
+      "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
+      "erreurObstacles": "Les obstacles n'ont pas pu être enregistrés."
     },
     "jetAttenteReactions": "En attente des réactions — {cible}",
     "titre": "Initiative",
@@ -2583,6 +2603,7 @@
     "round": "Round {n}",
     "round1": "Round 1",
     "rouvrir": "Rouvrir",
+    "saisirDansEnAttente": "ouvrez l'onglet « En attente » pour saisir la valeur de quelqu'un qui joue sans l'application.",
     "saisirPourUnJoueur": "touchez « … » pour saisir la valeur de quelqu'un qui joue sans l'application.",
     "sauvegarde": "Sauvegarde",
     "sauvegardeDd": "Sauvegarde DD {dd}",
@@ -2660,8 +2681,34 @@
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
   },
+  "fenetreDemande": {
+    "titreReaction": "Réaction possible · pour {nom}",
+    "titreSauvegarde": "Sauvegarde demandée · pour {nom}",
+    "titrePret": "Action préparée · {nom}",
+    "notePret": "Seul le MJ déclenche une action préparée : choisis si le déclencheur a eu lieu.",
+    "titreReactionJoueuse": "Réaction possible",
+    "note": "La même fenêtre est ouverte sur le téléphone de {nom}. La première réponse ferme l'autre.",
+    "plusTard": "Plus tard",
+    "fermer": "Fermer",
+    "dejaRepondu": {
+      "mj": "Le MJ a déjà répondu.",
+      "joueuse": "{nom} a déjà répondu."
+    }
+  },
   "bataille": {
+    "obstaclesErreur": "Les obstacles n'ont pas pu être enregistrés.",
+    "demandes": {
+      "aria": "Réponses attendues",
+      "pastille": "à répondre",
+      "repondre": "Répondre à sa place",
+      "opportunite": "{nom} : attaque d'opportunité sur {objet}",
+      "reaction": "{nom} : réaction contre {objet}",
+      "sauvegarde": "{nom} : {objet}",
+      "pret": "{nom} : action préparée, {objet} agit",
+      "decider": "Décider"
+    },
     "aria": "Écran de bataille",
+    "ajoutTitre": "Ajouter une créature",
     "ordreDuTour": "Ordre du tour",
     "creatureSelectionnee": "Créature sélectionnée",
     "selectionner": "Sélectionner {nom}",
@@ -2718,7 +2765,9 @@
       "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",
       "reactions": "Réactions et attaques d'opportunité",
       "sauvegardes": "Sauvegardes demandées",
-      "prets": "Actions préparées"
+      "prets": "Actions préparées",
+      "initiatives": "Initiatives attendues",
+      "lancerPour": "Lancer pour sa part"
     },
     "volet": {
       "aucun": "Choisissez une créature dans l'ordre du tour ou sur le plan.",
@@ -2769,7 +2818,29 @@
     "garderCible": "Garder {nom} dans la zone",
     "garderUneCible": "Garde au moins une cible, ou annule.",
     "validerZone": "Valider la zone",
-    "annulerZone": "Annuler"
+    "annulerZone": "Annuler",
+    "obstacles": {
+      "ouvrir": "Obstacles et abris",
+      "barre": "Peindre des obstacles",
+      "consigne": "Clique des cases pour poser",
+      "outil": {
+        "wall": "Mur · bloque, abri total",
+        "troisQuarts": "Abri important · +5",
+        "moitie": "Abri partiel · +2",
+        "difficile": "Terrain difficile",
+        "gomme": "Gomme"
+      },
+      "termine": "Terminé",
+      "annuler": "Annuler",
+      "legende": "Obstacles posés sur le plan",
+      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
+      "sorte": {
+        "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
+        "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
+        "half": "{n, plural, one {# abri partiel} other {# abris partiels}}",
+        "difficult": "{n, plural, one {# case de terrain difficile} other {# cases de terrain difficile}}"
+      }
+    }
   },
   "opportunite": {
     "aria": "Attaque d'opportunité sur {partant}",
@@ -2795,6 +2866,10 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "voletCombat": {
+    "concentration": "Concentration · {sort}",
+    "rompreConcentration": "Rompre la concentration sur {sort}",
+    "deMortALaTable": "Dé de la table (d20)",
+    "valider": "Valider",
     "aria": "Volet de combat de {nom}",
     "finir": "Finir le tour",
     "finirConfirmeTitre": "Finir le tour ?",
@@ -2811,7 +2886,7 @@
     "plus": "Augmenter : {jauge}",
     "moins": "Diminuer : {jauge}",
     "corrections": "Corrections rares",
-    "correctionsTitre": "Corrections rares (CA du combat, PV temporaires)",
+    "correctionsTitre": "Corrections rares (CA, PV temporaires, initiative, rendre une action)",
     "tourAria": "Ce qui reste du tour",
     "action": "Action",
     "bonus": "Bonus",
@@ -2836,6 +2911,14 @@
     "actionHorsBudget": "{nom} : jouée, mais l'action du tour était déjà prise.",
     "actionInterdite": "{nom} : impossible, {etat}.",
     "discretion": "Se cacher : test de Discrétion {total}.",
+    "correctionsSection": "Corrections rares · aucune règle ne se déclenche",
+    "correctionCa": "CA (correction du combat)",
+    "correctionPvTemp": "PV temporaires",
+    "correctionInitiative": "Rang d'initiative",
+    "correctionOk": "OK",
+    "rendre": {"action": "Rendre l'action", "bonus": "Rendre l'action bonus", "reaction": "Rendre la réaction", "movement": "Rendre le mouvement"},
+    "correctionsAide": "Les PV, l'épuisement et l'inspiration se corrigent par leurs flèches. Chaque correction s'écrit au journal, avec « à la main ».",
+    "erreurCorrection": "La correction n'a pas pu être enregistrée.",
     "noteVolet": "Volet de combat",
     "base": {
       "attack": {

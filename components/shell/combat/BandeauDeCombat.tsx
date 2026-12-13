@@ -207,6 +207,7 @@ export function CapsuleDesEtats({
   occupe,
   onRetirer,
   onAjouter,
+  concentration,
 }: {
   conditions: string[];
   etatsDisponibles: string[];
@@ -214,6 +215,8 @@ export function CapsuleDesEtats({
   occupe: boolean;
   onRetirer: (nom: string) => void;
   onAjouter: (nom: string) => void;
+  /** V4-166 : le sort tenu en concentration, en pastille ; la croix la rompt quand `onRompre` est là (un PJ). */
+  concentration?: { sort: string; onRompre?: () => void } | null;
 }) {
   const t = useTranslations("voletCombat");
   const dejaPoses = new Set(conditions.map((c) => c.toLowerCase()));
@@ -221,7 +224,17 @@ export function CapsuleDesEtats({
   return (
     <section className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-2xl border border-edge bg-panel-sunken px-3 py-1.5 text-xs">
       <span className="font-bold uppercase tracking-wide text-ink-muted">{t("etats")}</span>
-      {conditions.length === 0 && <span className="text-ink-muted">{t("aucun")}</span>}
+      {conditions.length === 0 && !concentration && <span className="text-ink-muted">{t("aucun")}</span>}
+      {concentration && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-accent py-0.5 pl-2.5 pr-1.5 text-accent" data-testid="pastille-concentration">
+          {t("concentration", { sort: concentration.sort })}
+          {concentration.onRompre && (
+            <button type="button" disabled={occupe} onClick={concentration.onRompre} title={t("rompreConcentration", { sort: concentration.sort })} aria-label={t("rompreConcentration", { sort: concentration.sort })} className={CROIX}>
+              ×
+            </button>
+          )}
+        </span>
+      )}
       {conditions.map((etat) => (
         <span key={etat} className="inline-flex items-center gap-1 rounded-full border border-danger py-0.5 pl-2.5 pr-1.5 text-danger">
           {conditionLabel(etat)}

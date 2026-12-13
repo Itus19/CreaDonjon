@@ -145,6 +145,11 @@
     "ddPrive": "Private DC",
     "ddPriveJoueur": "against DC ?",
     "cibler": "Target",
+    "deDeLaTable": "Table die",
+    "deDeLaTableOk": "OK",
+    "deDeLaTableAideD20": "The bare die, without the bonus: the app adds it.",
+    "deDeLaTableAideDegats": "The bare value of each damage die; an empty one is rolled by the app.",
+    "valeurDuDe": "Value of the d{faces}, die no. {rang}",
     "lancer": "Roll",
     "effacer": "Clear",
     "zoneResultat": "Roll result",
@@ -167,6 +172,20 @@
     "aucunJet": "No roll yet.",
     "historiqueSansCampagne": "This world has no campaign yet.",
     "jetSecret": "secret",
+    "abri": {
+      "titre": "Cover",
+      "aucun": "No cover",
+      "partiel": "Half cover",
+      "important": "Three-quarters cover",
+      "total": "Total cover",
+      "luSurLePlan": "read from the plan",
+      "ignorer": "Ignore",
+      "reprendre": "Use the plan again",
+      "ajouterPartiel": "+ Half cover",
+      "ajouterImportant": "+ Three-quarters cover",
+      "mur": "A wall hides the target completely: it cannot be targeted. Move, or pick another target.",
+      "aLaMain": "set by hand"
+    },
     "ciblerChoisir": "Choose the target",
     "ciblerJusqua": "{n, plural, one {One target} other {Up to # targets}}: tick them; the second within 3 m of the first.",
     "ciblerZone": "Area spell: tick the creatures caught. The first one ticks those the area covers on the map.",
@@ -2477,7 +2496,8 @@
       "affichage": "Initiative display",
       "liste": "List",
       "plan": "Plan",
-      "erreurDeplacement": "The move could not be saved."
+      "erreurDeplacement": "The move could not be saved.",
+      "erreurObstacles": "The obstacles could not be saved."
     },
     "jetAttenteReactions": "Waiting for reactions — {cible}",
     "titre": "Initiative",
@@ -2582,6 +2602,7 @@
     "round": "Round {n}",
     "round1": "Round 1",
     "rouvrir": "Reopen",
+    "saisirDansEnAttente": "open the « Waiting » tab to enter the value for someone playing without the app.",
     "saisirPourUnJoueur": "tap “…” to enter a player's value without the app.",
     "sauvegarde": "Saving throw",
     "sauvegardeDd": "Saving throw DC {dd}",
@@ -2659,8 +2680,34 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "fenetreDemande": {
+    "titreReaction": "Reaction available · for {nom}",
+    "titreSauvegarde": "Saving throw requested · for {nom}",
+    "titrePret": "Readied action · {nom}",
+    "notePret": "Only the GM triggers a readied action: choose whether the trigger happened.",
+    "titreReactionJoueuse": "Reaction available",
+    "note": "The same window is open on {nom}'s phone. The first answer closes the other.",
+    "plusTard": "Later",
+    "fermer": "Close",
+    "dejaRepondu": {
+      "mj": "The GM has already answered.",
+      "joueuse": "{nom} has already answered."
+    }
+  },
   "bataille": {
+    "obstaclesErreur": "The obstacles could not be saved.",
+    "demandes": {
+      "aria": "Answers awaited",
+      "pastille": "to answer",
+      "repondre": "Answer for them",
+      "opportunite": "{nom}: opportunity attack on {objet}",
+      "reaction": "{nom}: reaction against {objet}",
+      "sauvegarde": "{nom}: {objet}",
+      "pret": "{nom}: readied action, {objet} is acting",
+      "decider": "Decide"
+    },
     "aria": "Battle screen",
+    "ajoutTitre": "Add a creature",
     "ordreDuTour": "Turn order",
     "creatureSelectionnee": "Selected creature",
     "selectionner": "Select {nom}",
@@ -2717,7 +2764,9 @@
       "vide": "Nobody is awaited: no reaction, no saving throw.",
       "reactions": "Reactions and opportunity attacks",
       "sauvegardes": "Saving throws requested",
-      "prets": "Readied actions"
+      "prets": "Readied actions",
+      "initiatives": "Awaited initiatives",
+      "lancerPour": "Roll for them"
     },
     "volet": {
       "aucun": "Pick a creature in the turn order or on the plan.",
@@ -2764,7 +2813,29 @@
     "garderCible": "Keep {nom} in the area",
     "garderUneCible": "Keep at least one target, or cancel.",
     "validerZone": "Confirm the area",
-    "annulerZone": "Cancel"
+    "annulerZone": "Cancel",
+    "obstacles": {
+      "ouvrir": "Obstacles and cover",
+      "barre": "Paint obstacles",
+      "consigne": "Click cells to place",
+      "outil": {
+        "wall": "Wall · blocks, total cover",
+        "troisQuarts": "Three-quarters cover · +5",
+        "moitie": "Half cover · +2",
+        "difficile": "Difficult terrain",
+        "gomme": "Eraser"
+      },
+      "termine": "Done",
+      "annuler": "Cancel",
+      "legende": "Obstacles on the plan",
+      "aide": "Click or drag over squares; the wheel or two fingers zoom. Nothing is saved before “Done”.",
+      "sorte": {
+        "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
+        "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
+        "half": "{n, plural, one {# half cover} other {# half covers}}",
+        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}"
+      }
+    }
   },
   "opportunite": {
     "aria": "Opportunity attack on {partant}",
@@ -2790,6 +2861,10 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "voletCombat": {
+    "concentration": "Concentration · {sort}",
+    "rompreConcentration": "Break concentration on {sort}",
+    "deMortALaTable": "Table die (d20)",
+    "valider": "Confirm",
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
     "finirConfirmeTitre": "End the turn?",
@@ -2806,7 +2881,7 @@
     "plus": "Increase: {jauge}",
     "moins": "Decrease: {jauge}",
     "corrections": "Rare corrections",
-    "correctionsTitre": "Rare corrections (combat AC, temporary HP)",
+    "correctionsTitre": "Rare corrections (AC, temporary HP, initiative, give back an action)",
     "tourAria": "What is left of the turn",
     "action": "Action",
     "bonus": "Bonus",
@@ -2831,6 +2906,14 @@
     "actionHorsBudget": "{nom}: played, but the turn's action was already spent.",
     "actionInterdite": "{nom}: not possible, {etat}.",
     "discretion": "Hide: Stealth check {total}.",
+    "correctionsSection": "Rare corrections · no rule is triggered",
+    "correctionCa": "AC (combat correction)",
+    "correctionPvTemp": "Temporary HP",
+    "correctionInitiative": "Initiative rank",
+    "correctionOk": "OK",
+    "rendre": {"action": "Give back the action", "bonus": "Give back the bonus action", "reaction": "Give back the reaction", "movement": "Give back the movement"},
+    "correctionsAide": "HP, exhaustion and inspiration are corrected with their arrows. Each correction is written to the log, marked \"by hand\".",
+    "erreurCorrection": "The correction could not be saved.",
     "noteVolet": "Combat panel",
     "base": {
       "attack": {

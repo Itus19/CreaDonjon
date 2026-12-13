@@ -1,4 +1,4 @@
-# ☐ V4-162 — Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-162 — Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Une attaque d'opportunité offerte à un PJ ouvre la fenêtre des deux côtés ; la réponse du MJ ferme celle de la joueuse.
-- [ ] Une sauvegarde demandée se remplit par le MJ avec un dé saisi.
-- [ ] Deux réponses simultanées : une seule compte, l'autre reçoit un message clair.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une attaque d'opportunité offerte à un PJ ouvre la fenêtre des deux côtés ; la réponse du MJ ferme celle de la joueuse.
+- [x] Une sauvegarde demandée se remplit par le MJ avec un dé saisi.
+- [x] Deux réponses simultanées : une seule compte, l'autre reçoit un message clair.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-158, V4-159.
 
@@ -33,3 +33,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 *Limite, à décider* : une offre d'attaque d'opportunité ou de réaction vit dans le compte de tour (`turn_usage`). Si le MJ et la joueuse cliquent dans la même demi-seconde, les deux réponses peuvent passer (lecture, puis écriture). Le rendre impossible demande une écriture conditionnelle dans la base, donc une migration (la fonction des changements signés). Une sauvegarde, elle, est déjà sûre.
 - Limites reprises en **V4-169** (la course sur les offres, avec sa migration).
+
+*Second temps, l'écran (13 décembre 2026).* Chez le MJ : un bandeau doré en bas du plan, une ligne par demande faite à un PJ, avec « Répondre à sa place » ; une pastille dorée sur la ligne du PJ dans l'ordre du tour ; la fenêtre `FenetreDeDemande` (modale, Échap = « Plus tard ») reprend l'interface de « En attente » pour cette demande, plus le dé de la table (d20 seul ; les dés de l'arme d'une attaque au passage sont lancés par le serveur). Chez la joueuse : les offres montent en feuille du bas sur téléphone, en fenêtre centrée sur tablette, comme la sauvegarde (`BandeauSauvegarde`), avec le dé de la table, puis disparaissent. La seconde réponse (409) se dit clairement : « Le MJ a déjà répondu. » ou « Lyra a déjà répondu. ». Logique pure dans `lib/ui/demandesDeReponse.ts` (tests). Limite : une sauvegarde et une offre qui arrivent ensemble chez la joueuse se superposent. Contrôle à l'écran : V4-166.

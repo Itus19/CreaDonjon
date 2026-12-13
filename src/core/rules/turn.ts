@@ -6,7 +6,7 @@ import type { ResolvedEffect, TriggerZone } from "./triggers";
 import { applyDamageToHp, grantTempHp } from "./tempHp";
 import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSaves";
 import { decisionDeChute, type OpResterA1 } from "./reactionsAuxEvenements";
-import { marqueDeDegats } from "./legendaires";
+import { marqueDeDegats, TYPES_FR } from "./legendaires";
 
 /**
  * V3-B2 — Appliquer ce que le moteur PROPOSE.
@@ -138,6 +138,9 @@ export function degatsParPartsSelonLesDefenses(
   }
   return { amount, reasons };
 }
+
+/** Le type de dégâts dit en français ; inconnu, tel quel. */
+const typeFr = (type: string | null | undefined): string => (type ? (TYPES_FR[type.toLowerCase()] ?? type) : "");
 
 /** Les treize types de dégâts, et leurs noms du SRD français. */
 const TYPES_DE_DEGATS: Record<string, string> = {
@@ -305,7 +308,8 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           effect.action === "deal_damage" && effect.lethal
             ? "Mort (Mot de pouvoir)"
             : effect.action === "deal_damage"
-            ? `Dégâts : ${ajuste.reason ? `${effect.amount} → ${ajuste.amount}, ${RAISON_FR[ajuste.reason]} (${effect.damage_type})` : `${effect.amount}${effect.damage_type ? ` (${effect.damage_type})` : ""}`}`
+            ? // V4-166 : le type en français dans le journal (« feu », pas « fire »).
+              `Dégâts : ${ajuste.reason ? `${effect.amount} → ${ajuste.amount}, ${RAISON_FR[ajuste.reason]} (${typeFr(effect.damage_type)})` : `${effect.amount}${effect.damage_type ? ` (${typeFr(effect.damage_type)})` : ""}`}`
             : `Soins : ${effect.amount}`;
         next = withActor(next, effect.who, updated);
         changes.push({ kind: "hp", who: effect.who, from, to, note });

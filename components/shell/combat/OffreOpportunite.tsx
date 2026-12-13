@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
+import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
 import { repondreOpportuniteTable } from "@/lib/ui/opportuniteTableApi";
 
 /**
@@ -22,6 +25,8 @@ export default function OffreOpportunite({
   partant,
   vue,
   onRepondu,
+  onDejaRepondu,
+  deDeLaTable = false,
 }: {
   campaignId: string;
   combatId: string;
@@ -31,18 +36,26 @@ export default function OffreOpportunite({
   partant: string;
   vue: "mj" | "joueuse";
   onRepondu?: () => void;
+  /** V4-162 : la première réponse a gagné, l'autre côté a déjà répondu (409). La fenêtre qui porte l'offre affiche le refus et se ferme. */
+  onDejaRepondu?: () => void;
+  /** V4-162 : ajoute « Dé de la table » (un d20 saisi seul ; le serveur lance les dés de l'arme). */
+  deDeLaTable?: boolean;
 }) {
   const t = useTranslations("opportunite");
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  async function repondre(frapper: boolean) {
+  async function repondre(frapper: boolean, tableDice?: readonly DeSaisiUi[]) {
     setBusy(true);
     setErreur(null);
     try {
-      await repondreOpportuniteTable(campaignId, combatId, { reactorId, moverId, frapper }, t("erreur"));
+      await repondreOpportuniteTable(campaignId, combatId, { reactorId, moverId, frapper, ...(tableDice ? { tableDice } : {}) }, t("erreur"));
       onRepondu?.();
     } catch (e) {
+      if (e instanceof ErreurDeReponse && estUnRefusDejaRepondu(e.statut) && onDejaRepondu) {
+        onDejaRepondu();
+        return;
+      }
       console.error("Réponse à l'attaque d'opportunité en échec", e);
       setErreur(e instanceof Error ? e.message : t("erreur"));
     } finally {
@@ -78,6 +91,7 @@ export default function OffreOpportunite({
           {t(vue === "mj" ? "laisser" : "laisserJoueuse")}
         </button>
       </div>
+      {deDeLaTable && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}

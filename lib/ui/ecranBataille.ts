@@ -116,6 +116,9 @@ export function entreesDuJournal(items: readonly FilItem[], depuis: string, corr
       out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.facts.length > 0 ? it.facts.join(" · ") : "—", marque: "jet", total: it.total, verdict: it.verdict });
     } else if (it.kind === "rule_application" && (it.changes.length > 0 || it.hints.length > 0)) {
       out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: [...it.changes, ...it.hints].join(" · "), marque: "effet" });
+    } else if (it.kind === "world_update" && it.note.trim() !== "") {
+      // V4-166 : un jet contre la mort s'écrit en note de monde (« Jet contre la mort : 15 ») ; le journal le montre.
+      out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.note, marque: "effet" });
     } else if (it.kind === "turn_summary" && it.changes.length > 0) {
       out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.changes.join(" · "), marque: "effet" });
     }

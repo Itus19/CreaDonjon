@@ -129,5 +129,9 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-09 | V4-64 (bandeau du tour, esquisse A) | dev-sonnet | 49 147 | accepté tel quel | Composant, câblage, libellés fr/en, planche Solo/barre-intention ; canevas publié de la planche non republié. |
 | 2026-12-10 | V4-136 | dev-sonnet | 39 871 | accepté tel quel | saisie des 28 Manifestations occultes (invocations-2024.json) d'après le SRD 5.2.1 FR |
 | 2026-12-11 | V4-147 (fenêtre « la cible bouge ») | dev-sonnet | 97 240 | corrigé | Écran et branchements bons ; « Choisir sur le plan » manquait après un sort de la fiche (Opus a ajouté la lecture des jetons au toucher). |
+| 2026-12-13 | V4-159 (écran) | dev-sonnet | 74 687 | accepté tel quel | dé de la table dans OutilDes |
+| 2026-12-13 | V4-160 (écran) | dev-sonnet | 70 470 | corrigé | Opus a passé l'initiative et la CA de la ligne de combat au volet (champs vides sinon) |
+| 2026-12-13 | V4-162 (écran) | dev-sonnet | 96 958 | accepté tel quel | bandeau doré, pastille, FenetreDeDemande, feuille joueuse |
+| 2026-12-13 | V4-161 (écran) | dev-sonnet | 126 538 | corrigé | arrêté à raison sur la vue joueuse ; Opus a ajouté les obstacles à playerCombatView |
 | 2026-12-12 | V4-126 | dev-sonnet | ~50 000 | corrigé (pointillés de la bande à l'état actif) | câblage de la ligne « 2e tour » sur quatre écrans, d'après un helper pur écrit par Opus |
 | 2026-12-13 | V4-137 (carte Arme de pacte) | dev-sonnet | 81 518 | corrigé (touche au Charisme dans l'affichage de l'arme) | carte, étiquette « Pacte », dictionnaire des armes ; Opus a fait passer le Charisme jusqu'à ItemCard et armeFiche |
