@@ -9,7 +9,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, effectToRow, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -67,6 +67,9 @@ import {
   moulinetDeclenche,
   type ProfilDeMoulinet,
   nuageDEncreDe,
+  marqueDImmunite,
+  estImmunise,
+  actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
   zoneDEncre,
   ROUNDS_DU_NUAGE_D_ENCRE,
@@ -296,6 +299,10 @@ export async function jouerTourDesPnj(
   const multiattaques = new Map<string, Multiattack>();
   const ressources = new Map<string, RuleResource[]>();
   const capacites = new Map<string, NpcSaveAction[]>();
+  /** V4-184 : les capacités à sauvegarde que sa multiattaque utilise en plus (« and uses Dreadful Glare »), par fiche. */
+  const capacitesDeMultiattaque = new Map<string, NpcSaveAction[]>();
+  /** V4-184 : ses capacités à sauvegarde en action bonus, sans borne, jusqu'à son prochain tour (Gémissement), par fiche. */
+  const capacitesBonus = new Map<string, NpcSaveAction[]>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -328,11 +335,27 @@ export async function jouerTourDesPnj(
     // V4-104 : sa multiattaque (F2), ses usages bornés (A6) et les actions à sauvegarde qu'ils bornent.
     const multi = multiattaqueDesActions(parsed.data.actions);
     if (multi) multiattaques.set(b.entity_id, multi);
+    const texteMulti = parsed.data.actions.find((a) => /^(multiattack|attaques multiples)\b/i.test(a.name.trim()))?.text;
+    const citees = texteMulti
+      ? actionsUtiliseesParLaMultiattaque(texteMulti, parsed.data.actions.map((a) => a.name)).flatMap((nom) => {
+          const lue = npcSaveActionFromAction(parsed.data.actions.find((a) => a.name === nom)!, { repetee: true, tours: true });
+          return lue ? [lue] : [];
+        })
+      : [];
+    if (citees.length > 0) capacitesDeMultiattaque.set(b.entity_id, citees);
+    const usagesDeLaFiche = creatureResourcesFrom(parsed.data.actions);
+    const enBonus = parsed.data.actions
+      .filter((a) => a.play?.cost === "bonus" && !usagesDeLaFiche.some((r) => r.key === abilityKey(a.name)))
+      .flatMap((a) => {
+        const lue = npcSaveActionFromAction(a, { tours: true });
+        return lue?.jusquAuProchainTour ? [lue] : [];
+      });
+    if (enBonus.length > 0) capacitesBonus.set(b.entity_id, enBonus);
     const usages = creatureResourcesFrom(parsed.data.actions);
     if (usages.length > 0) {
       ressources.set(b.entity_id, usages);
       const bornees = parsed.data.actions.flatMap((a) => {
-        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a, { repetee: true }) : null;
+        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a, { repetee: true, tours: true }) : null;
         return lue ? [lue] : [];
       });
       if (bornees.length > 0) capacites.set(b.entity_id, bornees);
@@ -1699,7 +1722,7 @@ export async function jouerTourDesPnj(
   /** V4-154 : l'effet qui tient l'état d'un sort de PNJ sur une ligne (le personnage le porte par son entité, ADR 0073). */
   const tenirLEtatDuSort = async (
     ligne: CombatParticipantRow,
-    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string },
+    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string; jusquAuProchainTourDe?: string },
   ) => {
     const parEntite = ligne.id === pj.id && pj.entity_id !== null;
     const effet = effetDEtatsDuSort({ ...t, porteur: parEntite ? pj.entity_id! : `participant:${ligne.id}`, round: combat.round });
@@ -1714,10 +1737,182 @@ export async function jouerTourDesPnj(
       payload: row.payload as unknown as Json,
     });
   };
+  /**
+   * V4-104 — une capacité à sauvegarde du PNJ jouée contre ses cibles (`ids`) : la sauvegarde de chacune, la fenêtre
+   * de réaction du personnage sur la sienne ratée, les états tenus (V4-176 sauvegarde refaite, V4-184 jusqu'à son
+   * prochain tour) et l'immunité d'une réussite (V4-184). Rend `pause` (le tour attend le personnage), `fini` (une
+   * réaction aux dégâts subis l'arrête) ou `suite`.
+   */
+  const jouerCapacite = async (pnj: CombatParticipantRow, cap: NpcSaveAction, ids: readonly string[]): Promise<"pause" | "fini" | "suite"> => {
+    const prises = ids.map((id) => lignes.find((p) => p.id === id)!);
+    const avecBonus = await Promise.all(
+      prises.map(async (p) => ({
+        id: p.id,
+        sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
+        // V4-130 : l'avantage de la fiche du personnage aussi (Sens du danger contre un souffle).
+        avantage: [
+          ...sauvegardesAvecAvantage(etatsActuels(p)),
+          ...(p.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, cap.ability, etatsActuels(p)) === "advantage" ? [cap.ability] : []),
+        ],
+        // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
+        ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
+      })),
+    );
+    const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
+    const carac = ABILITY_LABELS[cap.ability];
+    const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
+    faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
+    let enPause = false;
+    // V4-173 : les dégâts du personnage en dernier, après la zone entière (une réaction aux dégâts subis peut les changer).
+    let degatsDuPjCap: number | undefined;
+    for (const issue of r.issues) {
+      const p = prises.find((x) => x.id === issue.id)!;
+      // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
+      if (p.id === pj.id && !issue.passed && !issue.automatic && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
+        const derobade = ficheDuPj.sheet.evasion ? { conditions: [...etatsActuels(p)] } : undefined;
+        const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          locale: params.locale ?? "fr",
+          pc: ficheDuPj,
+          pnjParticipantId: pnj.id,
+          label: `${abilityName(cap.name)} : sauvegarde de ${carac} de ${p.label}, ${issue.total} contre DD ${cap.dc}`,
+          natural: issue.roll,
+          total: issue.total,
+          dc: cap.dc,
+          conditions: cap.failCondition ? [cap.failCondition] : [],
+        });
+        if (fenetre.kind === "window") {
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: issue.roll,
+            total: issue.total,
+            degats: 0,
+            critique: false,
+            ca: 0,
+            phrase: `${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})`,
+            types: type,
+            sauvegardeDuPj: {
+              nom: abilityName(cap.name),
+              ability: cap.ability,
+              dc: cap.dc,
+              degatsLances: r.degatsLances,
+              typeDegats: cap.failDamage?.type ?? null,
+              etat: cap.failCondition,
+              moitie: cap.halfOnSuccess,
+              ...(derobade ? { derobade } : {}),
+              ...(cap.repetee ? { repetee: true as const } : {}),
+              ...(cap.jusquAuProchainTour ? { prochainTour: true as const } : {}),
+              ...(cap.immunite ? { immunite: true as const } : {}),
+            },
+          };
+          faits.push(`${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})… ${p.label} peut réagir.`);
+          enPause = true;
+          continue;
+        }
+        if (fenetre.names && fenetre.reussi) {
+          const refaite = issueDeSauvegardeRefaite(cap, r.degatsLances, true, derobade);
+          faits.push(`${p.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}${refaite.degats > 0 ? ` : ${refaite.degats} dégâts ${type}` : ""}.`);
+          await toucher(p, 0, refaite.etats);
+          await tenirSiRepetee(cap, p, refaite.etats, pnj);
+          await immuniserSiReussie(cap, p, true, pnj);
+          degatsDuPjCap = refaite.degats;
+          continue;
+        }
+      }
+      faits.push(
+        `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
+          `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
+      );
+      await immuniserSiReussie(cap, p, issue.passed, pnj);
+      if (p.id === pj.id) {
+        await toucher(p, 0, issue.etats);
+        await tenirSiRepetee(cap, p, issue.etats, pnj);
+        degatsDuPjCap = issue.degats;
+        continue;
+      }
+      await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
+      await tenirSiRepetee(cap, p, issue.etats, pnj);
+    }
+    if (enPause) return "pause";
+    if (degatsDuPjCap !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPjCap, cap.failDamage?.type ?? null, `${abilityName(cap.name)} de ${pnj.label} atteint ${pj.label}`))) return "fini";
+    return "suite";
+  };
   /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
-  const tenirSiRepetee = async (cap: NpcSaveAction, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
-    if (!cap.repetee || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
+  const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
+    if ((!cap.repetee && !cap.jusquAuProchainTour) || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
+    // V4-184 : jusqu'à la fin du prochain tour de la créature (Regard effroyable, Gémissement) : l'effet tombe avec ce tour.
+    if (cap.jusquAuProchainTour) {
+      await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: null, lanceurId: source.id, jusquAuProchainTourDe: source.id });
+      return;
+    }
     await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id });
+  };
+  /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
+  const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
+    if (!reussie || !cap.immunite) return;
+    const marque = marqueDImmunite(abilityKey(cap.name), source.id);
+    if (!clesDEtats(ligne).includes(marque)) await toucher(ligne, 0, [marque]);
+  };
+  /** V4-184 : les cibles d'une capacité que leur réussite d'avant immunise ne sont plus visées. */
+  const sansImmunises = (cap: NpcSaveAction, source: CombatParticipantRow, ids: readonly string[]) =>
+    cap.immunite ? ids.filter((id) => !estImmunise(clesDEtats(lignes.find((l) => l.id === id)!), abilityKey(cap.name), source.id)) : [...ids];
+  /**
+   * V4-184 — les cibles d'une capacité jouée hors du choix de son action (citée par sa multiattaque, en action
+   * bonus) : sans zone, sa cible du tour, sinon l'ennemi debout le plus proche, à 18 m au plus sur le plan (« within
+   * 60 feet ») ; avec une zone, ceux qu'elle prend. Jamais d'immunisés ; rien si aucun ennemi pris ne manque l'état
+   * qu'elle impose, ou si elle prend autant d'alliés que d'ennemis.
+   */
+  const ciblesDeCapacite = (pnj: CombatParticipantRow, cap: NpcSaveAction, cible: CombatParticipantRow | null): string[] => {
+    const camp = campDe(pnj);
+    const ennemisDebout = lignes.filter((l) => l.id !== pnj.id && campDe(l) !== camp && auCombat(l) && !estObjetDeSort(l));
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
+    const manque = (l: CombatParticipantRow) => !cap.failCondition || !clesDEtats(l).includes(cap.failCondition) || cap.failDamage !== null;
+    if (!cap.zone) {
+      const candidates = sansImmunises(cap, pnj, ennemisDebout.filter((l) => (loin(l) ?? 0) <= 18.01 && manque(l)).map((l) => l.id));
+      const choisie = (cible && candidates.includes(cible.id) ? cible.id : null) ?? [...candidates].sort((a, b) => (loin(lignes.find((l) => l.id === a)!) ?? 0) - (loin(lignes.find((l) => l.id === b)!) ?? 0))[0];
+      return choisie ? [choisie] : [];
+    }
+    const visee = cible && ennemisDebout.some((l) => l.id === cible.id) ? cible : (ennemisDebout.find((l) => l.id === pj.id) ?? ennemisDebout[0]);
+    if (!visee) return [];
+    const autres = lignes
+      .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0 && !estObjetDeSort(p))
+      .filter((p) => !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
+      .map((p) => ({
+        id: p.id,
+        pos: plan ? (at[p.id] ?? null) : null,
+        ennemi: campDe(p) !== camp,
+        zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+      }));
+    const ids = sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
+    const ennemisPris = ids.filter((id) => autres.some((o) => o.id === id && o.ennemi));
+    if (ennemisPris.length * 2 <= ids.length || !ennemisPris.some((id) => manque(lignes.find((l) => l.id === id)!))) return [];
+    return ids;
+  };
+  /** V4-184 — après ses attaques, la capacité que sa multiattaque utilise en plus (Regard effroyable de la momie). Rend `true` si le tour s'arrête. */
+  const capacitesCiteesApres = async (pnj: CombatParticipantRow, cible: CombatParticipantRow): Promise<boolean> => {
+    const caps = pnj.entity_id ? capacitesDeMultiattaque.get(pnj.entity_id) : undefined;
+    if (!caps || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    for (const cap of caps) {
+      const ids = ciblesDeCapacite(pnj, cap, cible);
+      if (ids.length === 0) continue;
+      if ((await jouerCapacite(pnj, cap, ids)) !== "suite") return true;
+    }
+    return false;
+  };
+  /** V4-184 — sa capacité à sauvegarde en action bonus (Gémissement du manteleur). Rend `true` si le tour s'arrête. */
+  const capaciteBonus = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const caps = pnj.entity_id ? capacitesBonus.get(pnj.entity_id) : undefined;
+    if (!caps || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    for (const cap of caps) {
+      const ids = ciblesDeCapacite(pnj, cap, null);
+      if (ids.length === 0) continue;
+      depenserActionBonus(pnj, null);
+      return (await jouerCapacite(pnj, cap, ids)) !== "suite";
+    }
+    return false;
   };
   /**
    * V4-114 (C18) — la conduite imposée par le sort d'un PNJ (l'ordre d'Injonction, la table de Confusion), rangée sur
@@ -2431,6 +2626,9 @@ export async function jouerTourDesPnj(
         await toucher(pj, 0, refaite.etats);
         // V4-176 : l'état qu'elle secoue par une sauvegarde refaite à la fin de ses tours, tenu par un effet qui dure.
         if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: false, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id });
+        // V4-184 : jusqu'à la fin de son prochain tour ; réussie, l'immunité de 24 heures.
+        await tenirSiRepetee({ name: sv.nom, ability: sv.ability, dc: sv.dc, ...(sv.prochainTour ? { jusquAuProchainTour: true as const } : {}) }, pj, refaite.etats, pnj);
+        await immuniserSiReussie({ name: sv.nom, ...(sv.immunite ? { immunite: true as const } : {}) }, pj, reussi, pnj);
         if (await degatsSansAttaqueSurLePj(pnj, refaite.degats, clesDesTypesDeDegats(enAttente.types)[0] ?? null, `${sv.nom} de ${pnj.label} atteint ${pj.label}`)) break;
         continue;
       }
@@ -2777,6 +2975,8 @@ export async function jouerTourDesPnj(
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
     } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus) await renfortBonus(pnj, allies);
+    // V4-184 : Gémissement (action bonus) : effrayés jusqu'à la fin de son prochain tour, ceux qui ne s'en sont pas encore immunisés.
+    if (!sansBonus && (await capaciteBonus(pnj))) break;
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);
@@ -3415,7 +3615,7 @@ export async function jouerTourDesPnj(
         if (!res || usagesRestants(utilises, res) <= 0) continue;
         // Loin, un souffle court ne l'atteint pas.
         if (zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18) continue;
-        const cibles = areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+        const cibles = sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
         const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
         const prisAllies = cibles.length - prisEnnemis;
         // Un état seul (la Toile) : d'abord, tant que la cible ne le porte pas.
@@ -3423,98 +3623,9 @@ export async function jouerTourDesPnj(
         if (valeur > valeurArmes && (!choix || valeur > choix.valeur)) choix = { cap, cle: res.key, cibles, valeur };
       }
       if (choix) {
-        const { cap } = choix;
-        const prises = choix.cibles.map((id) => lignes.find((p) => p.id === id)!);
-        const avecBonus = await Promise.all(
-          prises.map(async (p) => ({
-            id: p.id,
-            sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) },
-            // V4-130 : l'avantage de la fiche du personnage aussi (Sens du danger contre un souffle).
-            avantage: [
-              ...sauvegardesAvecAvantage(etatsActuels(p)),
-              ...(p.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, cap.ability, etatsActuels(p)) === "advantage" ? [cap.ability] : []),
-            ],
-            // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
-            ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
-          })),
-        );
-        const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
-        const carac = ABILITY_LABELS[cap.ability];
-        const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
-        faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
-        let enPause = false;
-        // V4-173 : les dégâts du personnage en dernier, après la zone entière (une réaction aux dégâts subis peut les changer).
-        let degatsDuPjCap: number | undefined;
-        for (const issue of r.issues) {
-          const p = prises.find((x) => x.id === issue.id)!;
-          // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
-          if (p.id === pj.id && !issue.passed && !issue.automatic && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
-            const derobade = ficheDuPj.sheet.evasion ? { conditions: [...etatsActuels(p)] } : undefined;
-            const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
-              campaignId: params.campaignId,
-              callerId: params.callerId,
-              locale: params.locale ?? "fr",
-              pc: ficheDuPj,
-              pnjParticipantId: pnj.id,
-              label: `${abilityName(cap.name)} : sauvegarde de ${carac} de ${p.label}, ${issue.total} contre DD ${cap.dc}`,
-              natural: issue.roll,
-              total: issue.total,
-              dc: cap.dc,
-              conditions: cap.failCondition ? [cap.failCondition] : [],
-            });
-            if (fenetre.kind === "window") {
-              pause = {
-                combatId: combat.id,
-                pnjParticipantId: pnj.id,
-                ...(avantLePjSeulement ? { avantLePj: true } : {}),
-                naturel: issue.roll,
-                total: issue.total,
-                degats: 0,
-                critique: false,
-                ca: 0,
-                phrase: `${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})`,
-                types: type,
-                sauvegardeDuPj: {
-                  nom: abilityName(cap.name),
-                  ability: cap.ability,
-                  dc: cap.dc,
-                  degatsLances: r.degatsLances,
-                  typeDegats: cap.failDamage?.type ?? null,
-                  etat: cap.failCondition,
-                  moitie: cap.halfOnSuccess,
-                  ...(derobade ? { derobade } : {}),
-                  ...(cap.repetee ? { repetee: true as const } : {}),
-                },
-              };
-              faits.push(`${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})… ${p.label} peut réagir.`);
-              enPause = true;
-              continue;
-            }
-            if (fenetre.names && fenetre.reussi) {
-              const refaite = issueDeSauvegardeRefaite(cap, r.degatsLances, true, derobade);
-              faits.push(`${p.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}${refaite.degats > 0 ? ` : ${refaite.degats} dégâts ${type}` : ""}.`);
-              await toucher(p, 0, refaite.etats);
-              await tenirSiRepetee(cap, p, refaite.etats, pnj);
-              degatsDuPjCap = refaite.degats;
-              continue;
-            }
-          }
-          faits.push(
-            `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
-              `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
-          );
-          if (p.id === pj.id) {
-            await toucher(p, 0, issue.etats);
-            await tenirSiRepetee(cap, p, issue.etats, pnj);
-            degatsDuPjCap = issue.degats;
-            continue;
-          }
-          await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
-          await tenirSiRepetee(cap, p, issue.etats, pnj);
-        }
+        const issue = await jouerCapacite(pnj, choix.cap, choix.cibles);
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
-        if (enPause) break;
-        if (degatsDuPjCap !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPjCap, cap.failDamage?.type ?? null, `${abilityName(cap.name)} de ${pnj.label} atteint ${pj.label}`))) break;
+        if (issue !== "suite") break;
         continue;
       }
     }
@@ -3671,6 +3782,8 @@ export async function jouerTourDesPnj(
     moulinetsOuverts.delete(pnj.id);
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
+    // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).
+    if (multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
     if (await actionDeFougue(cible, bonusAbri)) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).
@@ -3988,11 +4101,20 @@ export async function finDuRoundSolo(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
     for (const j of jets) faits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
   }
-  const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
-  if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
+  const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown; untilTurnEnd?: { actor?: unknown } | null };
+  // V4-184 : la fin du tour de chaque PNJ pour ses états « jusqu'à la fin de son prochain tour » (Regard effroyable), et le
+  // décompte des rounds de ce qu'il a posé (Nuage d'encre), comme celui du personnage.
+  const evenements: ExpiryEvent[] = [];
+  if (lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) evenements.push({ kind: "turn_start", actor: params.pjEntityId });
+  for (const pnj of params.pnjs) {
+    const cle = `participant:${pnj.id}`;
+    if (lignes.some((r) => duree(r).untilTurnEnd?.actor === cle)) evenements.push({ kind: "turn_end", actor: cle });
+    if (lignes.some((r) => payload(r).source === cle && typeof duree(r).remainingRounds === "number")) evenements.push({ kind: "turn_start", actor: cle });
+  }
+  if (params.decompter !== false && evenements.length > 0) {
     const partis = await expireFeatureEffects(supabase, {
       campaignId: params.campaignId,
-      events: [{ kind: "turn_start", actor: params.pjEntityId }],
+      events: evenements,
       callerId: params.callerId,
       callerIsGm: true,
       combatId: params.combatId,

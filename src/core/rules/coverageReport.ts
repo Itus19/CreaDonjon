@@ -1,7 +1,7 @@
 import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
 import { estIncantation, incantationDuPnj } from "./npcSpells";
 import { reactionDeCa } from "./opportunite";
-import { actionADeclencheur } from "./declencheursDeMonstre";
+import { actionADeclencheur, capaciteJusquAuProchainTourJouee } from "./declencheursDeMonstre";
 import { abilityKey } from "./creatureRecharge";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
@@ -133,6 +133,8 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
               (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
               // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.
               actionADeclencheur(fiches[i]!) ||
+              // V4-184 : un état jusqu'au prochain tour de la créature (Regard effroyable, Gémissement), joué en solo.
+              capaciteJusquAuProchainTourJouee(fiches[i]!, fiches) ||
               // V4-176 : l'Aide divine (action bonus) dont un sort est joué en solo : un soin, Bénédiction ou Sanctuaire.
               (incantation !== null && incantation.sorts.some((s) => s.cout === "bonus" && s.cleUsage === abilityKey(fiches[i]!.name) && SORTS_DE_RENFORT_JOUES.includes(s.key))),
           }));

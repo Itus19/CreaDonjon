@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 104 | 230 | 0 | 334 | 31 % |
+| Monstres | 105 | 229 | 0 | 334 | 31 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 608 | 283 | 599 | 1490 | 41 % |
+| **Ensemble** | 609 | 282 | 599 | 1490 | 41 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 83 |
+| `monster_action` (Action de monstre) | 80 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 83
+### `monster_action` (Action de monstre) — 80
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
@@ -87,14 +87,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
 - Diable des chaînes (`chain-devil`) : Unnerving Gaze
 - Chtuul (`chuul`) : Paralyzing Tentacles
-- Manteleur (`cloaker`) : Moan
 - Géant des nuages (`cloud-giant`) : Misty Step
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Dryade (`dryad`) : Tree Stride
-- Méphite poussiéreux (`dust-mephit`) : Blinding Breath (Recharge 6)
 - Ettercap (`ettercap`) : Reel
 - Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
 - Hippocampe géant (`giant-sea-horse`) : Bubble Dash
@@ -110,7 +108,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mage (`mage`) : Protective Magic (3/Day)
 - Méduse (`medusa`) : Petrifying Gaze (Recharge 5-6)
 - Mimique (`mimic`) : Shape-Shift
-- Momie (`mummy`) : Dreadful Glare
 - Nalfeshnie (`nalfeshnee`) : Pursuit
 - Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
 - Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift

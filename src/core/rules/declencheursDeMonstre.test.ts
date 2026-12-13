@@ -19,6 +19,8 @@ import {
   moulinetDeclenche,
   detournementDe,
   nuageDEncreDe,
+  capaciteJusquAuProchainTourJouee,
+  actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
   zoneDEncre,
   allieDuDetournement,
@@ -244,5 +246,24 @@ describe("V4-184 — Nuage d'encre", () => {
 
   it("la zone : un Cube à Visibilité nulle posé par son objet", () => {
     expect(zoneDEncre(3)).toEqual({ area: { shape: "cube", size: 3, origin: "point" }, anchor: "spell_object", affects: "all", scene: { obscured: "heavy" } });
+  });
+});
+
+describe("V4-184 — ce que la multiattaque utilise en plus", () => {
+  const noms = ["Multiattack", "Rotting Fist", "Dreadful Glare", "Channel Negative Energy"];
+  it("« and uses Dreadful Glare », pas une alternative", () => {
+    expect(actionsUtiliseesParLaMultiattaque("The mummy makes two Rotting Fist attacks and uses Dreadful Glare.", noms)).toEqual(["Dreadful Glare"]);
+    expect(actionsUtiliseesParLaMultiattaque("The mummy makes one Rotting Fist or Channel Negative Energy attack, and it uses Dreadful Glare.", noms)).toEqual(["Dreadful Glare"]);
+    expect(actionsUtiliseesParLaMultiattaque("The devil makes two Chain attacks.", noms)).toEqual([]);
+  });
+});
+
+describe("V4-184 — le relevé compte les capacités « jusqu'au prochain tour » que le solo joue", () => {
+  const regard = { name: "Dreadful Glare", text: "Wisdom Saving Throw: DC 11, one creature the mummy can see within 60 feet. Failure: The target has the Frightened condition until the end of the mummy's next turn. Success: The target is immune to this mummy's Dreadful Glare for 24 hours." };
+  it("citée par la multiattaque, oui ; seule, choisie comme action sans borne, non", () => {
+    const multi = { name: "Multiattack", text: "The mummy makes two Rotting Fist attacks and uses Dreadful Glare." };
+    expect(capaciteJusquAuProchainTourJouee(regard, [multi, regard])).toBe(true);
+    expect(capaciteJusquAuProchainTourJouee(regard, [regard])).toBe(false);
+    expect(capaciteJusquAuProchainTourJouee({ ...regard, play: { cost: "bonus" } }, [regard])).toBe(true);
   });
 });

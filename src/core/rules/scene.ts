@@ -299,6 +299,9 @@ export interface SceneState {
       derobade?: { conditions: string[] };
       /** V4-176 : l'état ratée se secoue par une sauvegarde refaite à la fin de chacun de ses tours (tenu par un effet qui dure). */
       repetee?: true;
+      /** V4-184 : l'état tombe à la fin du prochain tour du PNJ ; `immunite` : réussie, elle immunise pour 24 heures. */
+      prochainTour?: true;
+      immunite?: true;
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -594,6 +597,8 @@ export const zSceneState = z.object({
           moitie: z.boolean(),
           derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
           repetee: z.literal(true).optional(),
+          prochainTour: z.literal(true).optional(),
+          immunite: z.literal(true).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),

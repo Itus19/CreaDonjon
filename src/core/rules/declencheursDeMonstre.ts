@@ -384,6 +384,54 @@ export function zoneDEncre(cote: number): ZoneFigee {
 export const ROUNDS_DU_NUAGE_D_ENCRE = 10;
 
 // ---------------------------------------------------------------------------
+// V4-184 : ce que la multiattaque fait en plus de ses attaques (« and uses Dreadful Glare »)
+// ---------------------------------------------------------------------------
+
+/**
+ * Les actions qu'une multiattaque « utilise » en plus de ses attaques (« The mummy makes two Rotting Fist attacks
+ * and uses Dreadful Glare »), parmi les noms des actions de la fiche (sans leur mention d'usage). Une alternative
+ * (« or uses ») n'en est pas une : la créature choisit, le moteur ne la joue pas ici.
+ */
+export function actionsUtiliseesParLaMultiattaque(texte: string, noms: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const m of texte.matchAll(/\band (?:it )?uses ([^.;]+)/gi)) {
+    const suite = m[1]!.trim();
+    const nom = noms.find((n) => suite.toLowerCase().startsWith(abilityName(n).toLowerCase()));
+    if (nom && !out.includes(nom)) out.push(nom);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// V4-184 : l'immunité de 24 heures après une sauvegarde réussie
+// ---------------------------------------------------------------------------
+
+const PREFIXE_IMMUNITE = "immunise:";
+
+/**
+ * La marque de qui a réussi sa sauvegarde contre une capacité de cette créature (« immune to this mummy's Dreadful
+ * Glare for 24 hours ») : sur sa ligne de combat, elle dure le combat (24 heures le dépassent toujours).
+ */
+export function marqueDImmunite(cle: string, sourceId: string): string {
+  return `${PREFIXE_IMMUNITE}${cle}:${sourceId}`;
+}
+
+export function estImmunise(conditions: readonly string[], cle: string, sourceId: string): boolean {
+  return conditions.includes(marqueDImmunite(cle, sourceId));
+}
+
+/**
+ * V4-184 — une capacité à sauvegarde « jusqu'au prochain tour » que le tour solo joue : bornée (recharge, par jour,
+ * choisie comme action), en action bonus (Gémissement), ou utilisée par sa multiattaque (Regard effroyable).
+ */
+export function capaciteJusquAuProchainTourJouee(a: ActionDeFiche, fiches: readonly ActionDeFiche[]): boolean {
+  if (npcSaveActionFromText(a, { repetee: true, tours: true })?.jusquAuProchainTour !== true) return false;
+  if (a.play?.cost === "bonus" || abilityName(a.name) !== a.name.trim()) return true;
+  const multi = fiches.find((f) => /^(multiattack|attaques multiples)\b/i.test(f.name.trim()));
+  return multi !== undefined && actionsUtiliseesParLaMultiattaque(multi.text, fiches.map((f) => f.name)).includes(a.name);
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 

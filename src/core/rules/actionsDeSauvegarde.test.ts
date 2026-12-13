@@ -36,3 +36,30 @@ describe("V4-176 — la sauvegarde répétée, sur demande", () => {
     expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { repetee: true })).toBeNull();
   });
 });
+
+const REGARD =
+  "Wisdom Saving Throw: DC 11, one creature the mummy can see within 60 feet. Failure: The target has the Frightened condition until the end of the mummy's next turn. Success: The target is immune to this mummy's Dreadful Glare for 24 hours.";
+const REGARD_AUGUSTE =
+  "Wisdom Saving Throw: DC 17, one creature the mummy can see within 60 feet. Failure: 25 (6d6 + 4) Psychic damage, and the target has the Paralyzed condition until the end of the mummy's next turn.";
+const VISAGE_DU_SPECTRE =
+  "Wisdom Saving Throw: DC 13, each creature in a 60-foot Cone that can see the ghost and isn't an Undead. Failure: 10 (2d6 + 3) Psychic damage, and the target has the Frightened condition until the start of the ghost's next turn. Success: The target is immune to this ghost's Horrific Visage for 24 hours.";
+const CHAINE =
+  "The devil conjures a fiery chain to bind a creature. Dexterity Saving Throw: DC 15, one creature the devil can see within 60 feet. Failure: 9 (2d4 + 4) Fire damage, and the target has the Restrained condition until the end of the devil's next turn, at which point the chain disappears. If the target is Large or smaller, the devil moves the target up to 30 feet straight toward itself. Success: The chain disappears.";
+
+describe("V4-184 — l'état jusqu'au prochain tour de la créature, sur demande", () => {
+  it("sans l'option : refusé, comme avant (et « jusqu'au début » aussi)", () => {
+    expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD })).toBeNull();
+    expect(npcSaveActionFromText({ name: "Horrific Visage", text: VISAGE_DU_SPECTRE })).toBeNull();
+  });
+  it("avec l'option : l'état, sa durée et l'immunité d'une réussite", () => {
+    expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD }, { tours: true })).toMatchObject({ ability: "wis", dc: 11, zone: null, failCondition: "frightened", failDamage: null, jusquAuProchainTour: true, immunite: true });
+    expect(npcSaveActionFromText({ name: "Moan", text: GEMISSEMENT }, { tours: true })).toMatchObject({ zone: { shape: "emanation", size: 18 }, failCondition: "frightened", immunite: true });
+    expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD_AUGUSTE }, { tours: true })).toMatchObject({ failCondition: "paralyzed", failDamage: { count: 6, faces: 6, bonus: 4, type: "psychic" }, jusquAuProchainTour: true });
+    expect(npcSaveActionFromText({ name: "Dreadful Glare", text: REGARD_AUGUSTE }, { tours: true })?.immunite).toBeUndefined();
+    expect(npcSaveActionFromText({ name: "Horrific Visage", text: VISAGE_DU_SPECTRE }, { tours: true })).toMatchObject({ failCondition: "frightened", jusquAuProchainTour: true, immunite: true });
+  });
+  it("une chaîne qui tire la cible, un échec en deux temps : toujours refusés", () => {
+    expect(npcSaveActionFromText({ name: "Conjure Infernal Chain", text: CHAINE }, { tours: true })).toBeNull();
+    expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { tours: true, repetee: true })).toBeNull();
+  });
+});

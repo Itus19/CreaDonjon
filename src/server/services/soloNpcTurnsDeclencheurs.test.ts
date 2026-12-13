@@ -131,6 +131,29 @@ FICHES.pieuvre = {
   ],
   legendary_actions: [],
 };
+const REGARD = (dd: number) =>
+  `Wisdom Saving Throw: DC ${dd}, one creature the mummy can see within 60 feet. Failure: The target has the Frightened condition until the end of the mummy's next turn. Success: The target is immune to this mummy's Dreadful Glare for 24 hours.`;
+const momie = (dd: number) => ({
+  __v: 1, size: "Medium", creature_type: "Undead", ac: { value: 11 }, hp: { value: 58 }, speed: "6 m",
+  abilities: { str: 16, dex: 8, con: 15, int: 6, wis: 12, cha: 12 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The mummy makes two Rotting Fist attacks and uses Dreadful Glare." },
+    { name: "Rotting Fist", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage." },
+    { name: "Dreadful Glare", text: REGARD(dd) },
+  ],
+  reactions: [], legendary_actions: [],
+});
+FICHES.momie = momie(11);
+FICHES.momieFaible = momie(9);
+FICHES.manteleur = {
+  __v: 1, size: "Large", creature_type: "Aberration", ac: { value: 14 }, hp: { value: 91 }, speed: "3 m, vol 12 m",
+  abilities: { str: 17, dex: 15, con: 12, int: 13, wis: 12, cha: 14 }, traits: [],
+  actions: [
+    { name: "Tail", text: "Melee Attack Roll: +5, reach 10 ft. Hit: 7 (1d8 + 3) Slashing damage." },
+    { name: "Moan", text: "Wisdom Saving Throw: DC 13, each creature in a 60-foot Emanation originating from the cloaker. Failure: The target has the Frightened condition until the end of the cloaker's next turn. Success: The target is immune to this cloaker's Moan for the next 24 hours.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -174,7 +197,14 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   },
 }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
-vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [], finirApresUneAction: async () => undefined }));
+const expirations: unknown[] = [];
+vi.mock("@/src/server/services/effectExpiry", () => ({
+  expireFeatureEffects: async (_s: unknown, p: { events: unknown }) => {
+    expirations.push(p.events);
+    return [];
+  },
+  finirApresUneAction: async () => undefined,
+}));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
 // V4-176 : un lanceur de sorts (le prêtre) lit aussi la mécanique de ses sorts et ce que le personnage en sait.
@@ -202,6 +232,7 @@ beforeEach(() => {
   effetsAppliques = [];
   inseres.length = 0;
   ecrits.length = 0;
+  expirations.length = 0;
 });
 
 describe("V4-142 — le ver pourpre avale sa proie empoignée", () => {
@@ -355,5 +386,45 @@ describe("V4-184 — le Nuage d'encre de la pieuvre géante (réaction)", () => 
     lignes = [pj(), pieuvre()];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("encre");
+  });
+});
+
+const momieLigne = (entity: string, p: Partial<Ligne> = {}): Ligne => ({ id: "p-momie", entity_id: entity, label: "la momie", is_ally: false, initiative: 10, display_order: 1, hp_current: 58, hp_max: 58, ac: 11, conditions: [], pos_x: null, pos_y: null, ...p });
+
+describe("V4-184 — le Regard effroyable de la momie, après ses attaques", () => {
+  it("raté : effrayé jusqu'à la fin de son prochain tour, tenu par un effet qui finit avec ce tour", async () => {
+    lignes = [pj(), momieLigne("momie")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits.match(/la momie attaque Ysolde avec Rotting Fist/g)).toHaveLength(2);
+    expect(faits).toContain("la momie utilise Dreadful Glare.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "frightened" });
+    expect(effetsPoses).toHaveLength(1);
+    expect(effetsPoses[0]!.bearer).toEqual({ entityId: "pj" });
+    expect(effetsPoses[0]).toMatchObject({ duration: { untilTurnEnd: { actor: "participant:p-momie", left: 2 } }, payload: expect.objectContaining({ conditions: ["frightened"] }) });
+  });
+
+  it("réussi : immunisé contre son regard, et il ne le retente pas", async () => {
+    lignes = [pj(), momieLigne("momieFaible")];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "immunise:dreadful-glare:p-momie" });
+    lignes = [pj(["immunise:dreadful-glare:p-momie"]), momieLigne("momie")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Dreadful Glare");
+  });
+
+  it("à la fin du round, la fin de son tour fait tomber ce qui ne durait que jusque-là", async () => {
+    effetsEnBase = [{ id: "e1", entity_id: null, combat_participant_id: "p-momie", source_key: "x", payload: { source: "participant:p-momie" }, duration: { untilTurnEnd: { actor: "participant:p-momie", left: 1 } } } as never];
+    lignes = [pj(), momieLigne("momie", { conditions: ["immunise:dreadful-glare:p-momie"] })];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(expirations).toContainEqual([{ kind: "turn_end", actor: "participant:p-momie" }]);
+  });
+});
+
+describe("V4-184 — le Gémissement du manteleur (action bonus)", () => {
+  it("le personnage le rate : effrayé jusqu'à la fin du prochain tour du manteleur", async () => {
+    lignes = [pj(), { id: "p-manteleur", entity_id: "manteleur", label: "le manteleur", is_ally: false, initiative: 10, display_order: 1, hp_current: 91, hp_max: 91, ac: 14, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le manteleur utilise Moan.");
+    expect(effetsPoses[0]).toMatchObject({ bearer: { entityId: "pj" }, duration: { untilTurnEnd: { actor: "participant:p-manteleur", left: 2 } } });
   });
 });

@@ -34,3 +34,5 @@ Plus tard le même jour (« Compléter d'abord ») : Effroi et Visage troublant,
 ## Amendement V4-184 (13 décembre 2026)
 
 Le Nuage d'encre des pieuvres est une réaction jouée au début du passage des PNJ, comme la division : sa zone n'est pas une marque mais une vraie zone qui dure (ADR 0162), portée par un objet de sort `ink-cloud` posé à la place de la pieuvre et par un effet de 10 rounds sur sa ligne ; la perception la lit comme les Ténèbres. L'Arme spirituelle d'un PNJ reste une marque (`arme_spirituelle:<lanceur>`) tenue par sa concentration, sans jeton sur le plan : le solo n'a pas besoin de la déplacer pour la jouer.
+
+Toujours V4-184 : un état « jusqu'à la fin du prochain tour » d'un monstre est tenu par un effet `untilTurnEnd` au nom de sa ligne de combat, que la fin du round solo fait tomber ; l'immunité de 24 heures après une réussite est une marque sur la ligne de la cible, qui dure le combat.

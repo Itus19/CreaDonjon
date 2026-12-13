@@ -42,11 +42,20 @@ export interface NpcSaveAction {
    * save at the end of each of its turns ») ; seulement lu avec l'option `repetee` (l'appelant tient l'état par un effet qui dure).
    */
   repetee?: true;
+  /**
+   * V4-184 : l'état ne dure que jusqu'à la fin (ou au début) du prochain tour de la créature (« until the end of the
+   * mummy's next turn ») ; seulement lu avec l'option `tours` (l'appelant le tient par un effet qui finit avec ce tour).
+   */
+  jusquAuProchainTour?: true;
+  /** V4-184 : une réussite immunise la cible contre cette capacité de cette créature pour 24 heures. */
+  immunite?: true;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
 export interface OptionsDeLecture {
   repetee?: boolean;
+  /** V4-184 : un état jusqu'au prochain tour de la créature, tenu par un effet qui finit avec ce tour. */
+  tours?: boolean;
 }
 
 const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
@@ -127,8 +136,15 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const echec = m[4]!;
   // V4-176 : un état seul que la cible secoue à la fin de chacun de ses tours, quand l'appelant sait le tenir.
   const repetee = options.repetee === true && /repeats the save,? (?:at the end of each of its turns, )?ending the effect on itself on a success|At the end of each of its turns, the target repeats the save/i.test(echec) && !/until the end of|first failure/i.test(action.text);
+  // V4-184 : un état jusqu'à la fin (ou au début) du prochain tour de la créature, quand l'appelant sait le tenir ; ni
+  // sauvegarde refaite, ni échec en deux temps, ni autre durée (« until the end of its turn », « for 1 minute »).
+  const jusquAuProchainTour =
+    !repetee &&
+    options.tours === true &&
+    /the target has the \w+ condition until the (?:end|start) of the [\w' -]+?'s next turn\.?/i.test(echec) &&
+    !/repeats the save|first failure|failure by \d|until the end of its turn|for 1 minute|moves the target/i.test(action.text);
   // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
-  if (!repetee && /repeats the save|until the end of|first failure/i.test(action.text)) return null;
+  if (!repetee && !jusquAuProchainTour && /repeats the save|until the end of|until the start of|first failure/i.test(action.text)) return null;
   const z = ZONE.exec(m[3]!);
   const type = z ? z[2]!.toLowerCase() : null;
   // V4-55 : la zone est une `EffectArea` en mètres, comme celle d'un sort.
@@ -154,6 +170,8 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     failCondition,
     halfOnSuccess: /^half damage/i.test((m[5] ?? "").trim()),
     ...(repetee ? { repetee: true as const } : {}),
+    ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
+    ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
   };
 }
 

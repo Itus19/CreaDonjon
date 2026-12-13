@@ -405,6 +405,8 @@ export function effetDEtatsDuSort(p: {
   concentration: boolean;
   repete: { ability: Ability; dc: number } | null;
   round: number | null;
+  /** V4-184 : l'état tombe à la fin du prochain tour de cette ligne de combat (« until the end of the mummy's next turn »). */
+  jusquAuProchainTourDe?: string;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -418,7 +420,8 @@ export function effetDEtatsDuSort(p: {
     concentration: p.concentration,
     endsOn: [],
     remainingRounds: null,
-    untilTurnEnd: null,
+    // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant.
+    untilTurnEnd: p.jusquAuProchainTourDe ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 } : null,
     untilRest: false,
     tokenGrants: null,
     tokenUsesLeft: 0,
