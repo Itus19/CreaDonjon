@@ -148,17 +148,17 @@ describe("V4-114 — Injonction au tour du garde", () => {
     lignes = [pj(), garde()];
     effetsEnBase = [poseSurLeGarde("command", "command-flee", "Injonction")];
     const faits = (await jouer()).join(" ");
-    expect(faits).toContain("le garde obéit à l'ordre « Fuis » de Ysolde et s'enfuit.");
+    expect(faits).toContain("le garde obéit à l'ordre « Fuis » d'Ysolde et s'enfuit.");
     expect(faits).not.toContain("Épée longue");
     expect(faits).not.toContain("moral");
     expect(effetsRetires).toContain("eff-command");
   });
 
-  it("« À terre » : il se jette À terre et finit son tour", async () => {
+  it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {
     lignes = [pj(), garde()];
     effetsEnBase = [poseSurLeGarde("command", "command-grovel", "Injonction")];
     const faits = (await jouer()).join(" ");
-    expect(faits).toContain("le garde obéit à l'ordre « À terre » de Ysolde : il se jette à terre et finit son tour.");
+    expect(faits).toContain("le garde obéit à l'ordre « À terre » d'Ysolde et se jette à terre ; son tour s'arrête là.");
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "prone" });
     expect(faits).not.toContain("Épée longue");
   });
@@ -197,7 +197,7 @@ describe("V4-114 — Domination au tour du garde", () => {
     effetsEnBase = [poseSurLeGarde("dominate-person", "dominate-person", "Domination")];
     const faits = await jouer();
     const dit = faits.join(" ");
-    expect(dit).toContain("le garde, sous l'emprise de Ysolde (Domination), se bat pour son camp.");
+    expect(dit).toContain("le garde, sous l'emprise d'Ysolde (Domination), se bat pour son camp.");
     expect(faits.find((f) => f.startsWith("le garde") && f.includes("Épée longue"))).toContain("le sergent");
     // Le garde passé dans l'autre camp, le sergent est en infériorité numérique : son moral se teste.
     expect(faits.find((f) => f.startsWith("le sergent"))).toContain("perd courage");

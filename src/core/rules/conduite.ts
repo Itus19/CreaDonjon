@@ -163,22 +163,114 @@ export function faitDeConduite(p: { nom: string; sourceNom: string; conduite: Co
         return `${tete} ne bouge pas et ne fait rien de son tour.`;
     }
   }
-  if (g.kind === "serve") return `${nom}, sous l'emprise de ${sourceNom}${p.libelle ? ` (${p.libelle})` : ""}, se bat pour son camp.`;
-  const ordre = `${nom} obéit à l'ordre « ${ORDRE_FR[conduite.order]} » de ${sourceNom}`;
+  if (g.kind === "serve") return `${nom}, sous l'emprise ${deNom(sourceNom)}${p.libelle ? ` (${p.libelle})` : ""}, se bat pour son camp.`;
+  // Épicène : aucun pronom pour le porteur (règle d'écriture du projet) ; « de le mage » devient « du mage ».
+  const ordre = `${nom} obéit à l'ordre « ${ORDRE_FR[conduite.order]} » ${deNom(sourceNom)}`;
   switch (g.kind) {
     case "approach":
-      return `${ordre} : il va droit vers sa source et finit son tour à son contact.`;
+      return `${ordre} et va droit vers sa source ; son tour s'arrête à son contact.`;
     case "drop":
-      return `${ordre} : il laisse tomber ce qu'il tient et finit son tour.`;
+      return `${ordre} et lâche ce qu'il y a dans ses mains ; son tour s'arrête là.`;
     case "flee":
-      return `${ordre} : il passe son tour à s'éloigner.`;
+      return `${ordre} et passe son tour à s'éloigner.`;
     case "grovel":
-      return `${ordre} : il se jette à terre et finit son tour.`;
+      return `${ordre} et se jette à terre ; son tour s'arrête là.`;
     case "halt":
-      return `${ordre} : il ne bouge pas et ne fait rien de son tour.`;
+      return `${ordre} : ni mouvement ni action ce tour.`;
     case "no_attack":
-      return `${ordre} : il n'attaque ni ${sourceNom} ni ses alliés.`;
+      return `${ordre} : aucune attaque contre ${sourceNom} ni ses alliés.`;
     default:
       return `${ordre}.`;
+  }
+}
+
+/** « de Mira », « du mage », « des gardes », « d'Ysolde ». */
+export function deNom(nom: string): string {
+  if (/^le /i.test(nom)) return `du ${nom.slice(3)}`;
+  if (/^les /i.test(nom)) return `des ${nom.slice(4)}`;
+  if (/^[aeiouyhâéèêîôû]/i.test(nom)) return `d'${nom}`;
+  return `de ${nom}`;
+}
+
+// ---------------------------------------------------------------------------
+// V4-114 (esquisses solo A + table A, choix de l'auteur) — la conduite d'un
+// tour tirée UNE fois, à la bascule du tour du porteur (le d10 de Confusion),
+// rangée sur l'effet (`tirage`), puis relue tout le tour : bandeau du
+// personnage en solo, ligne de l'écran de bataille à la table, moteur qui
+// joue le geste. Un ordre fixé (Injonction) n'a rien à tirer.
+// ---------------------------------------------------------------------------
+
+const GESTES = ["approach", "drop", "flee", "grovel", "halt", "no_attack", "free", "serve", "wander", "attack_random"] as const;
+
+export const zTirageDeConduite = z.object({
+  /** La marque du tour du porteur (`ownTurnStamp`) : le tirage ne vaut que pour ce tour. */
+  stamp: z.string().min(1).max(40),
+  roll: z.number().int().min(1).max(DE_DE_TABLE_MAX),
+  die: z.number().int().min(2).max(DE_DE_TABLE_MAX),
+  order: z.enum(CONDUCT_ORDERS),
+  geste: z.object({ kind: z.enum(GESTES), direction: z.enum(DIRECTIONS).optional(), targetId: z.string().min(1).max(120).nullable().optional() }),
+});
+export type TirageDeConduite = z.infer<typeof zTirageDeConduite>;
+
+function gesteDuTirage(g: TirageDeConduite["geste"]): GesteImpose {
+  if (g.kind === "wander") return { kind: "wander", direction: g.direction ?? "north" };
+  if (g.kind === "attack_random") return { kind: "attack_random", targetId: g.targetId ?? null };
+  return { kind: g.kind };
+}
+
+/** Le tirage du tour qui commence, pour une table ; `null` pour un ordre fixé. */
+export function tirerALaBascule(brique: ConductBrick, stamp: string, rng: Rng, ctx: { aPortee: readonly string[] }): TirageDeConduite | null {
+  if (!brique.table) return null;
+  const c = conduiteDuTour(brique, rng, ctx);
+  const g = c.geste;
+  return {
+    stamp,
+    roll: c.roll ?? 1,
+    die: c.die ?? brique.table.die,
+    order: c.order,
+    geste: g.kind === "wander" ? { kind: "wander", direction: g.direction } : g.kind === "attack_random" ? { kind: "attack_random", targetId: g.targetId } : { kind: g.kind },
+  };
+}
+
+/** Ce que le porteur suit ce tour-ci : l'ordre fixé, ou le tirage de CE tour ; `null` si la table n'est pas encore tirée. */
+export function conduiteTenue(e: { conduct?: ConductBrick; tirage?: TirageDeConduite }, stamp: string): ConduiteDuTour | null {
+  if (!e.conduct) return null;
+  if (!e.conduct.table) {
+    const order = e.conduct.order;
+    // Un ordre fixé n'a pas de dé : son geste ne dépend d'aucun tirage (« Erre » et « Frappe au hasard » vivent dans les tables).
+    return { order, roll: null, die: null, geste: order === "wander" ? { kind: "wander", direction: "north" } : order === "attack_random" ? { kind: "attack_random", targetId: null } : { kind: order } };
+  }
+  if (!e.tirage || e.tirage.stamp !== stamp) return null;
+  return { order: e.tirage.order, roll: e.tirage.roll, die: e.tirage.die, geste: gesteDuTirage(e.tirage.geste) };
+}
+
+const CONSIGNE_DU_PJ: Record<Exclude<GesteImpose["kind"], "wander" | "attack_random" | "serve" | "no_attack">, string> = {
+  approach: "Ce tour, tu vas droit vers {source}, puis ton tour s'arrête.",
+  drop: "Ce tour, tu lâches ce que tu tiens, puis ton tour s'arrête.",
+  flee: "Ce tour, tu t'éloignes {de source} de toute ta vitesse, puis ton tour s'arrête.",
+  grovel: "Ce tour, tu te jettes à terre, puis ton tour s'arrête.",
+  halt: "Ce tour, tu ne bouges pas et tu ne fais rien.",
+  free: "Ce tour, tu agis à ta guise.",
+};
+
+/**
+ * Le bandeau au-dessus de la phrase (solo A) : ce que l'ordre impose, à la deuxième personne. Ce que la joueuse
+ * écrit colore le récit, pas le geste ; « Obéir » joue le tour sans rien écrire.
+ */
+export function bandeauDeConduite(p: { libelle: string; conduite: ConduiteDuTour; sourceNom: string; cibleNom?: string | null }): { titre: string; consigne: string } {
+  const { conduite: c, sourceNom } = p;
+  const titre = c.roll !== null ? `${p.libelle} : d${c.die ?? "?"} = ${c.roll}` : `Sous ${p.libelle} : « ${ORDRE_FR[c.order]} »`;
+  const g = c.geste;
+  switch (g.kind) {
+    case "wander":
+      return { titre, consigne: `Tu n'agis pas, et tu uses tout ton mouvement vers ${DIRECTION_FR[g.direction]}.` };
+    case "attack_random":
+      return { titre, consigne: g.targetId ? `Tu ne bouges pas, et tu frappes au hasard une créature à ton contact : ${p.cibleNom ?? "une créature"}.` : "Personne n'est à ton contact : tu ne fais rien de ton tour." };
+    case "serve":
+      return { titre, consigne: `Tu te bats pour le camp ${deNom(sourceNom)} : tu n'attaques ni ${sourceNom} ni ses alliés.` };
+    case "no_attack":
+      return { titre, consigne: `Tu n'attaques ni ${sourceNom} ni ses alliés ; le reste de ton tour est libre.` };
+    default:
+      return { titre, consigne: CONSIGNE_DU_PJ[g.kind].replace("{de source}", deNom(sourceNom)).replace("{source}", sourceNom) };
   }
 }

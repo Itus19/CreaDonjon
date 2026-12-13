@@ -5,6 +5,7 @@ import { z } from "zod";
 import { buildFilApres, buildFilForSession } from "@/src/server/services/turnFil";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { lireConduiteDuPj, phraseObeir } from "@/src/server/services/conduiteALaBascule";
 
 /**
  * V3-D4 — Le fil de la session OUVERTE de cette campagne, tel qu'il vit
@@ -34,6 +35,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // V4-64 (ADR 0151) : en combat, le compte du tour du personnage (le bandeau du tour) ; deux lectures (le combat,
   // ses lignes, sous la RLS de l'appelant), seulement quand la scène a un combat en cours. Hors combat : `null`.
   const tour = pj && scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId, entityId: pj }) : null;
+  // V4-114 (esquisse solo A) : l'ordre que suit le personnage ce tour (Injonction, Confusion tirée), pour le bandeau
+  // au-dessus de la phrase ; une lecture de ses effets, seulement en combat. Ce sont ses propres effets : rien de caché.
+  const conduite = tour ? await lireConduiteDuPj(supabase, { campaignId, ligne: tour.ligne, lignes: tour.lignes, stamp: tour.stamp }) : null;
   // V3.2-67 : le combat en cours, déjà dans la scène lue : le rail s'allume sans requête de plus.
-  return NextResponse.json({ items, depuis, combatId: scene?.activeCombatId ?? null, tourDuPj: tour?.budget ?? null }, { status: 200 });
+  return NextResponse.json(
+    { items, depuis, combatId: scene?.activeCombatId ?? null, tourDuPj: tour?.budget ?? null, conduiteDuPj: conduite ? { ...conduite.bandeau, obeir: phraseObeir(conduite) } : null },
+    { status: 200 },
+  );
 }

@@ -880,7 +880,7 @@ export async function castSoloSpell(
           facts.push(`${nom} est sous ${spell.label} : hors combat, le récit dit ce qu'il fait de l'ordre.`);
           continue;
         }
-        const row = effectToRow({ ...a, bearer: `participant:${ligne.id}`, label: spell.label }, spell.key);
+        const row = effectToRow({ ...a, bearer: `participant:${ligne.id}`, label: spell.label, untilTurnEnd: a.untilTurnEnd ? { ...a.untilTurnEnd, actor: `participant:${ligne.id}` } : null }, spell.key);
         await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { participantId: ligne.id }, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
         facts.push(a.conduct?.table ? `${nom} est sous ${spell.label} : son comportement se tire au d${a.conduct.table.die} au début de chacun de ses tours.` : a.untilTurnEnd ? `${nom} suivra l'ordre à son prochain tour.` : `${nom} suit l'ordre tant que dure le sort.`);
       }

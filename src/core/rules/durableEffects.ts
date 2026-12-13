@@ -1,5 +1,5 @@
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
-import { zConductBrick, type ConductBrick } from "./conduite";
+import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
@@ -79,6 +79,8 @@ export interface ActiveDurableEffect {
   tags?: EffectTag[];
   /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
   conduct?: ConductBrick;
+  /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
+  tirage?: TirageDeConduite;
 }
 
 export interface RepeatSave {
@@ -455,6 +457,7 @@ export const zStoredEffectPayload = z.object({
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
   /** V4-114 : absent des lignes antérieures. */
   conduct: zConductBrick.optional(),
+  tirage: zTirageDeConduite.optional(),
 });
 
 export interface StoredEffectRow {
@@ -496,6 +499,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
+      ...(e.tirage ? { tirage: e.tirage } : {}),
     },
   };
 }

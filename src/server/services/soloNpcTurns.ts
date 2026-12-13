@@ -71,7 +71,8 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
-import { conduiteDuTour, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
+import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
+import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -1394,7 +1395,9 @@ export async function jouerTourDesPnj(
       const ligne = lignes.find((l) => l.id === c.bearer);
       if (!ligne || !c.conduct || (pv.get(ligne.id) ?? 0) <= 0) continue;
       const parEntite = ligne.id === pj.id && pj.entity_id !== null;
-      const effet: ActiveDurableEffect = { ...c, bearer: parEntite ? pj.entity_id! : `participant:${ligne.id}`, source: `participant:${lanceur.id}`, label: nom, conditions: [] };
+      const porteur = parEntite ? pj.entity_id! : `participant:${ligne.id}`;
+      // L'ordre d'un seul tour (Injonction) finit avec le prochain tour du porteur, sous la clé que lisent ses fins de tour.
+      const effet: ActiveDurableEffect = { ...c, bearer: porteur, source: `participant:${lanceur.id}`, label: nom, conditions: [], untilTurnEnd: c.untilTurnEnd ? { ...c.untilTurnEnd, actor: porteur } : null };
       const row = effectToRow(effet, sortKey);
       const ecrit = await insertFeatureEffect(supabase, {
         campaignId: params.campaignId,
@@ -2027,7 +2030,7 @@ export async function jouerTourDesPnj(
         faits.push(fait);
         sousEmprise = true;
       } else if (g.kind === "flee") {
-        motifDeFuite = `obéit à l'ordre « Fuis » de ${source?.label ?? "sa source"}`;
+        motifDeFuite = `obéit à l'ordre « Fuis » ${source ? deNom(source.label) : "de sa source"}`;
       } else if (g.kind === "no_attack") {
         faits.push(fait);
         campEpargne = source ? campDe(source) : null;
@@ -3004,6 +3007,12 @@ export async function jouerTourDesPnj(
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+    // V4-114 (esquisse solo A) : sous Confusion, le serveur tire son d10 au début de son tour ; le bandeau le relit.
+    // La marque de son prochain tour : le round avance en fin de tour des PNJ (sauf quand ils jouaient avant lui).
+    if (pjSousConduite) {
+      const stamp = ownTurnStamp({ round: avantLePjSeulement ? combat.round : combat.round + 1, turnIndex: combat.turn_index }, rangPj);
+      faits.push(...(await tirerLaConduiteALaBascule(supabase, { campaignId: params.campaignId, stamp, lignes, entrant: pj, isPc: true, callerId: params.callerId, journal: false })));
+    }
   }
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];

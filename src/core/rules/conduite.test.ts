@@ -92,7 +92,7 @@ describe("V4-114 — l'ordre nommé dans la phrase", () => {
 describe("V4-114 — la phrase du moteur", () => {
   it("dit l'ordre suivi, et le dé de la table", () => {
     expect(faitDeConduite({ nom: "Le garde", sourceNom: "Mira", conduite: { order: "flee", roll: null, die: null, geste: { kind: "flee" } } })).toBe(
-      "Le garde obéit à l'ordre « Fuis » de Mira : il passe son tour à s'éloigner."
+      "Le garde obéit à l'ordre « Fuis » de Mira et passe son tour à s'éloigner."
     );
     expect(faitDeConduite({ nom: "Le garde", sourceNom: "Mira", libelle: "Confusion", conduite: { order: "halt", roll: 4, die: 10, geste: { kind: "halt" } } })).toBe(
       "Le garde, sous Confusion (d10 : 4), ne bouge pas et ne fait rien de son tour."

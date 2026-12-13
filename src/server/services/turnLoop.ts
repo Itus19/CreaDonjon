@@ -60,6 +60,8 @@ import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runt
 import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
+import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
 import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
 import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
@@ -281,6 +283,8 @@ export async function playTurn(
     text: string;
     corrected: boolean;
     choice: IntentChoice;
+    /** V4-114 (esquisse solo A) : l'ordre que suit le personnage ce tour (`conduiteDuTourDuPj`, lu par la route). */
+    sousConduite?: NonNullable<Awaited<ReturnType<typeof conduiteDuTourDuPj>>>;
   }
 ): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
   // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
@@ -292,9 +296,14 @@ export async function playTurn(
   if (!ctx) return { error: "not_found" };
   // La mecanique, telle que B1 la resout — et telle qu'elle se journalise,
   // AVANT tout le reste.
-  const record = await executeIntent(supabase, { ...params, ctx });
+  // V4-114 (esquisse solo A) : un ordre qui prend le tour (« À terre », « Fuis », Confusion 1 à 6) : le moteur joue le
+  // geste, la phrase ne fait que colorer le récit, et le tour s'arrête là.
+  const imposee = params.sousConduite && params.choice.kind === "free" ? await gesteDuTourImpose(supabase, params, ctx, params.sousConduite) : null;
+  const record = await executeIntent(supabase, { ...params, ctx, ...(imposee ? { imposee } : {}) });
   marque("résolution (executeIntent)");
   if ("error" in record) return record;
+  // Un ordre d'un seul tour (Injonction) est suivi : il prend fin.
+  if (imposee && params.sousConduite?.conduite.unTour) await deleteFeatureEffect(supabase, params.sousConduite.conduite.effetId);
 
   const turn = await applyResolvedTurn(
     supabase,
@@ -308,7 +317,7 @@ export async function playTurn(
   if (tourDuPj) {
     // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
     const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
-    const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: params.choice.kind === "free" && estFinDeTour(params.text), pjATerre });
+    const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: imposee !== null || (params.choice.kind === "free" && estFinDeTour(params.text)), pjATerre });
     if (!fin) return joue;
   }
   // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
@@ -316,6 +325,30 @@ export async function playTurn(
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
   return pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue;
+}
+
+/** V4-114 — le geste imposé du tour, joué (jeton déplacé, À terre) ; `null` si l'ordre laisse le tour libre. */
+async function gesteDuTourImpose(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
+  ctx: CharacterActionContext,
+  sous: NonNullable<Awaited<ReturnType<typeof conduiteDuTourDuPj>>>,
+) {
+  const scene = await getSceneState(supabase, params.campaignId);
+  const posees = sous.lu.lignes.filter((l) => l.pos_x !== null && l.pos_y !== null).length;
+  const plan = scene && sous.lu.ligne.pos_x !== null && posees >= 2 ? ((await planDeLaPiece(supabase, scene))?.plan ?? null) : null;
+  return gesteImposeDuPj(supabase, {
+    campaignId: params.campaignId,
+    combatId: sous.lu.combatId,
+    callerId: params.callerId,
+    locale: params.locale,
+    nom: ctx.entityName,
+    conduite: sous.conduite,
+    ligne: sous.lu.ligne,
+    lignes: sous.lu.lignes,
+    vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value),
+    plan,
+  });
 }
 
 /**

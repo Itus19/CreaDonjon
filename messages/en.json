@@ -1597,6 +1597,11 @@
     "echec": "error — {message}"
   },
   "solo": {
+    "bandeauConduite": {
+      "aria": "Imposed order",
+      "note": "What you write colours the story, not the gesture.",
+      "obeir": "Obey"
+    },
     "bandeauTour": {
       "aria": "What is left of your turn",
       "titre": "Your turn:",
