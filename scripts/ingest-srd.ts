@@ -1397,6 +1397,12 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
   const entryIndex = String(item.index);
   const target = SRD_SPELL_TARGETS[baseSystem]?.[entryIndex];
   if (!target) return;
+  // V4-114 : une charge saisie entière (forme 2, `spell-effects-2024.json` « payload ») porte déjà son filtre de cible
+  // (`targets.filter`) ; l'immunité à l'état posé est tranchée par l'état lui-même. Rien à fusionner sur un premier effet.
+  if (baseSystem === "dnd_srd_52" && SRD_SPELL_EFFECTS[entryIndex]?.payload !== undefined) {
+    mergedSpellTargets.add(`${baseSystem}/${entryIndex}`);
+    return;
+  }
   let block = blocks.find((b) => b.block_type === "effects");
   if (!block) {
     const dc = item.dc as SrdRecord | undefined;
