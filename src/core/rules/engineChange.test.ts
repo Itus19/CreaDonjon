@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalJson, zEngineChange, zEngineReadRequest, type EngineChange } from "./engineChange";
+import { zTurnBudget, type TurnBudget } from "./turnBudget";
 
 const change: EngineChange = {
   key_id: "k1",
@@ -30,6 +31,18 @@ describe("le changement signé du moteur (V3.1-104, ADR 0041)", () => {
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "opportunite:7c9e6679-7425-40de-944b-e07fc1f90ae7" }] }).success).toBe(true);
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "" }] }).success).toBe(false);
     expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, expect_once: "x".repeat(301) }] }).success).toBe(false);
+  });
+
+  it("V4-173 : le budget signé accepte toutes les clés du budget du tour, Briseur de hordes compris (la liste blanche SQL doit suivre)", () => {
+    const budget: Required<TurnBudget> = {
+      at: "2:1", action: 0, bonus: 1, attacks: 1, extraNotMagic: 0, moved: 6, extraMovement: 0, lightAttack: true,
+      gestures: 2, disengaged: false, hordeBreaker: true, derniereCible: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    };
+    // Une clé ajoutée à `zTurnBudget` sans l'être ici fait rougir ce test : sinon chaque attaque d'une joueuse échoue (régression de V4-173).
+    expect(Object.keys(budget).sort()).toEqual(Object.keys(zTurnBudget.shape).sort());
+    const compte = { kind: "turn_usage", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", turn_usage: { reaction_at: null, once: {}, budget } };
+    expect(zEngineChange.safeParse({ ...change, changes: [compte] }).success).toBe(true);
+    expect(zEngineChange.safeParse({ ...change, changes: [{ ...compte, turn_usage: { ...compte.turn_usage, budget: { ...budget, derniereCible: 3 } } }] }).success).toBe(false);
   });
 
   it("V4-172 : la place d'une créature emportée, x et y seulement, dans les bornes du plan", () => {

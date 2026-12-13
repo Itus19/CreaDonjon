@@ -50,7 +50,7 @@ const zTurnUsageChange = z
         reaction_at: z.string().max(40).nullable(),
         once: z.record(z.string().max(300), z.string().max(40)),
         // V3.1-165 (ADR 0076) : le budget du tour ; la base l'accepte depuis la migration du 165.
-        // V4-66 : tout le budget de `zTurnBudget` (migration `20261209180000`), booléens compris.
+        // V4-66 : tout le budget de `zTurnBudget` (migration `20261209180000`), booléens compris ; V4-173 y ajoute deux clés.
         budget: z
           .object({
             at: z.string().max(40),
@@ -63,6 +63,9 @@ const zTurnUsageChange = z
             gestures: z.number().int().min(0).optional(),
             lightAttack: z.boolean().optional(),
             disengaged: z.boolean().optional(),
+            // V4-173 (Briseur de hordes, migration `20261213120000`) : l'attaque en plus est faite, et l'id de la dernière cible d'arme.
+            hordeBreaker: z.boolean().optional(),
+            derniereCible: z.string().max(100).optional(),
           })
           .strict()
           .optional(),
