@@ -1940,6 +1940,7 @@
       "legende": "What your character sees from here; the rest of the room, already seen, stays veiled. Tap the plan to move there.",
       "description": "In sight: {noms}.",
       "descriptionSeul": "Nobody else in sight.",
+      "descriptionAuSol": "On the ground: {objets}.",
       "aideClavier": "Arrow keys move you one square.",
       "rapprocher": "Zoom in",
       "eloigner": "Zoom out",

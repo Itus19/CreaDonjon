@@ -1941,6 +1941,7 @@
       "legende": "Ce que ton personnage voit d'ici ; le reste de la pièce, déjà vu, reste voilé. Touche le plan pour t'y déplacer.",
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
+      "descriptionAuSol": "Au sol : {objets}.",
       "aideClavier": "Les flèches du clavier te déplacent d'une case.",
       "rapprocher": "Rapprocher",
       "eloigner": "Éloigner",
