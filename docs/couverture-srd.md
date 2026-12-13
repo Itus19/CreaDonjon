@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 275 | 18 | 98 | 391 | 70 % |
+| Aptitudes et dons | 279 | 14 | 98 | 391 | 71 % |
 | Sorts | 113 | 7 | 219 | 339 | 33 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 597 | 294 | 599 | 1490 | 40 % |
+| **Ensemble** | 601 | 290 | 599 | 1490 | 40 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 29 |
+| `other` (Autre) | 25 |
 
 ## Règles concernées, par brique
 
@@ -508,18 +508,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 29
+### `other` (Autre) — 25
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
-- Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
-- Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
-- Engagement du maître des chaînes (`eldritch-invocation-investment-of-the-chain-master`) : Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
-- Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
