@@ -11,8 +11,8 @@ import { peutSeCacherEnCombat } from "./cache";
 import { estSourd } from "./perception";
 
 describe("V4-110 (E12) — les capacités de monde", () => {
-  it("la liste est fermée : sept étiquettes, chacune avec son lecteur nommé", () => {
-    expect(WORLD_CAPABILITIES).toEqual(["breathe.water", "fall.slow", "walk.water", "rest.trance", "hide.behind_larger", "hearing.none", "sight.darkness"]);
+  it("la liste est fermée : neuf étiquettes, chacune avec son lecteur nommé", () => {
+    expect(WORLD_CAPABILITIES).toEqual(["breathe.water", "fall.slow", "walk.water", "rest.trance", "hide.behind_larger", "hearing.none", "sight.darkness", "fall.reduce", "sustenance.none"]);
     for (const c of WORLD_CAPABILITIES) expect(LECTEUR_DE_CAPACITE[c]).toMatch(/\.ts/);
     expect(estCapaciteDeMonde("breathe.water")).toBe(true);
     expect(estCapaciteDeMonde("breathe.fire")).toBe(false);

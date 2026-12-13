@@ -104,7 +104,21 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
     case "narrate_hint":
       return { titre: t("lecture.indication"), detail: e.text };
     case "reveal":
-      return { titre: t("lecture.revele", { m: e.range_m }) };
+      // V4-112 (C16) : la magie, des créatures par type, les poisons et maladies.
+      if (e.what === "creatures") return { titre: e.creature_types ? t("lecture.reveleCreatures", { m: e.range_m, types: e.creature_types.join(", ") }) : t("lecture.reveleToutesCreatures", { m: e.range_m }) };
+      return { titre: t(e.what === "poison_disease" ? "lecture.revelePoison" : "lecture.revele", { m: e.range_m }) };
+    case "raise_dead": {
+      // V4-112 (C17)
+      const delai = `${e.within.amount} ${e.within.unit}`;
+      const pv = e.full_hp ? t("lecture.relevePvTous") : t("lecture.relevePv", { pv: e.hp ? formatFormulaNode(e.hp) : "1" });
+      return { titre: t("lecture.releve", { delai }), detail: [pv, ...(e.penalty ? [t("lecture.releveMalus", { n: e.penalty })] : [])].join(" ; ") };
+    }
+    case "end_effect": {
+      // V4-112 (C20)
+      const liste = [...(e.conditions ?? []), ...(e.tags ?? [])].join(", ");
+      if (e.spells) return { titre: t("lecture.finDesSorts", { niveau: formatFormulaNode(e.spells.max_level) }), ...(liste ? { detail: liste } : {}) };
+      return { titre: t("lecture.finDEffets", { portee: t(e.which === "one" ? "lecture.finUn" : "lecture.finTous"), liste }) };
+    }
     case "teleport": {
       // V4-113 (C12) : un lieu décrit, l'échange de places, les compagnons.
       const titre = e.swap_with ? t("lecture.echangePlaces", { m: e.range_m }) : t(e.to === "described" ? "lecture.teleporteDecrit" : "lecture.teleporte", { m: e.range_m });

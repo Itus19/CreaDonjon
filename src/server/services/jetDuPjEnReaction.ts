@@ -4,8 +4,8 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { tenuEnMain } from "@/src/core/rules/composantes";
 import { attackVerdict } from "@/src/core/rules/targeting";
-import { unarmedStrike } from "@/src/core/rules/unarmedStrike";
-import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage } from "@/src/server/services/characterActions";
+import { unarmedStrike, UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, deDArtsMartiaux } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
 import { rngDeLaTable, type DeSaisi } from "@/src/core/dice/deLaTable";
 
@@ -52,8 +52,10 @@ export async function jetAuPassageDuPj(
   let echec = false;
   let nom: string;
   let degats = 0;
-  if (arme) {
-    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, advantage: "normal", locale: p.locale, rng: rngAttaque });
+  // V4-172 : sans arme au contact, un moine frappe à mains nues au dé d'Arts martiaux (une arme pour le moteur).
+  const itemId = arme?.id ?? (!aDistance && deDArtsMartiaux(ctx) !== null ? UNARMED_ACTION_ID : null);
+  if (itemId) {
+    const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, advantage: "normal", locale: p.locale, rng: rngAttaque });
     if ("error" in jet || !jet.attack) throw new Error(`Attaque d'opportunité impossible : ${"error" in jet ? jet.error : "pas d'arme"}`);
     ({ total } = jet.attack);
     naturel = jet.attack.trace[0]?.value ?? total;
@@ -61,7 +63,7 @@ export async function jetAuPassageDuPj(
     echec = jet.attack.isCriticalFail;
     nom = jet.weaponLabel;
     if (attackVerdict(jet.attack, ca) !== "miss") {
-      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId: arme.id, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
+      const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
       degats = d.damage?.total ?? 0;
     }
