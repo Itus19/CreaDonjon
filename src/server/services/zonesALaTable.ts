@@ -1,4 +1,5 @@
 import "server-only";
+import { ordreDesEffetsSimultanes } from "@/src/core/rules/effetsSimultanes";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -281,7 +282,8 @@ export async function zonesALaBascule(
     const ligne = lignes.find((l) => l.id === m.ligne!.id) ?? m.ligne;
     const cle = porteurDeLaLigne(ligne, p.pcEntityIds);
     // D11 : l'effet de chaque tour du porteur.
-    const periodiques = periodiquesDuMoment(scene.effets, cle, m.moment);
+    // V4-90 : plusieurs effets au même moment : l'ordre fixe des effets simultanés (soins d'abord, puis le plus ancien).
+    const periodiques = ordreDesEffetsSimultanes(periodiquesDuMoment(scene.effets, cle, m.moment), { cle: (x) => x.instanceId, soigne: (x) => x.effet.kind === "heal" });
     if (periodiques.length > 0) {
       const who = `participant:${ligne.id}`;
       const effets: ResolvedEffect[] = [];

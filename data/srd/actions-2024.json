@@ -1,0 +1,669 @@
+{
+ "_source": "SRD 5.2.1 (CC-BY-4.0) : glossaire « Se cacher », « Influence », « Étude », « Utilisation », « Interagir avec des objets » (Comment jouer), « Outils » (Équipement, champ « Utilisation » repris de data/srd/srd-2024.json). Les noms d'usage en français suivent data/srd/fr-source/srd-5.2.1-fr.txt, lignes 9120 à 9215. Outils extraits une fois de srd-2024.json (V4-90).",
+ "seCacher": {
+  "dd": 15,
+  "competence": "stealth",
+  "abrisSuffisants": [
+   "three_quarters",
+   "total"
+  ]
+ },
+ "influencer": {
+  "ddMin": 15,
+  "competences": [
+   "persuasion",
+   "deception",
+   "intimidation",
+   "performance",
+   "animal_handling"
+  ],
+  "dressageSur": [
+   "beast",
+   "monstrosity"
+  ],
+  "attenteApresEchecHeures": 24
+ },
+ "etudier": {
+  "domaines": [
+   {
+    "competence": "arcana",
+    "types": [
+     "aberration",
+     "construct",
+     "elemental",
+     "fey",
+     "monstrosity"
+    ]
+   },
+   {
+    "competence": "history",
+    "types": [
+     "giant",
+     "humanoid"
+    ]
+   },
+   {
+    "competence": "investigation",
+    "types": []
+   },
+   {
+    "competence": "nature",
+    "types": [
+     "beast",
+     "dragon",
+     "ooze",
+     "plant"
+    ]
+   },
+   {
+    "competence": "religion",
+    "types": [
+     "celestial",
+     "fiend",
+     "undead"
+    ]
+   }
+  ]
+ },
+ "interaction": {
+  "gratuitesParTour": 1
+ },
+ "outils": [
+  {
+   "cle": "alchemists-supplies",
+   "nom": "Matériel d'alchimiste",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "identify-a-substance",
+     "nom": "identifier une substance",
+     "dd": 15,
+     "caracteristique": "int"
+    },
+    {
+     "cle": "start-a-fire",
+     "nom": "allumer un feu",
+     "dd": 15,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "bagpipes",
+   "nom": "Cornemuse",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "brewers-supplies",
+   "nom": "Matériel de brasseur",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "detect-poisoned-drink",
+     "nom": "détecter une boisson empoisonnée",
+     "dd": 10,
+     "caracteristique": "int"
+    },
+    {
+     "cle": "identify-alcohol",
+     "nom": "identifier un alcool",
+     "dd": 10,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "calligraphers-supplies",
+   "nom": "Matériel de calligraphe",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "write-text-with-impressive-flourishes-that-guard-against-forgery",
+     "nom": "écrire un texte orné qui décourage la contrefaçon",
+     "dd": 15,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "carpenters-tools",
+   "nom": "Outils de charpentier",
+   "caracteristique": "str",
+   "usages": [
+    {
+     "cle": "seal-or-pry-open-a-door-or-container",
+     "nom": "condamner ou forcer une porte ou un contenant",
+     "dd": 20,
+     "caracteristique": "str"
+    }
+   ]
+  },
+  {
+   "cle": "cartographer-tools",
+   "nom": "Outils de cartographe",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "draft-a-map-of-a-small-area",
+     "nom": "dresser la carte d'une petite zone",
+     "dd": 15,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "cobblers-tools",
+   "nom": "Outils de cordonnier",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "modify-footwear-to-give-advantage-on-the-wearer-s-next-dexterity-acrobatics-check",
+     "nom": "modifier des chaussures (avantage au prochain test de Dextérité (Acrobaties))",
+     "dd": 10,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "cooks-utensils",
+   "nom": "Ustensiles de cuisinier",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "improve-food-s-flavor",
+     "nom": "améliorer la saveur des aliments",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "detect-spoiled-or-poisoned-food",
+     "nom": "détecter si un plat est avarié ou empoisonné",
+     "dd": 15,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "dice",
+   "nom": "Dés",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "discern-whether-someone-is-cheating",
+     "nom": "déterminer si quelqu'un triche",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "win-the-game",
+     "nom": "gagner la partie",
+     "dd": 20,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "disguise-kit",
+   "nom": "Accessoires de déguisement",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "apply-makeup",
+     "nom": "appliquer du maquillage",
+     "dd": 10,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "dragonchess",
+   "nom": "Échecs draconiques",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "discern-whether-someone-is-cheating",
+     "nom": "déterminer si quelqu'un triche",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "win-the-game",
+     "nom": "gagner la partie",
+     "dd": 20,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "drum",
+   "nom": "Tambour",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "dulcimer",
+   "nom": "Tympanon",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "flute",
+   "nom": "Flûte",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "forgery-kit",
+   "nom": "Matériel de contrefaçon",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "mimic-10-or-fewer-words-of-someone-else-s-handwriting",
+     "nom": "imiter 10 mots ou moins de l'écriture d'autrui",
+     "dd": 15,
+     "caracteristique": "dex"
+    },
+    {
+     "cle": "duplicate-a-wax-seal",
+     "nom": "reproduire un cachet de cire",
+     "dd": 20,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "herbalism-kit",
+   "nom": "Matériel d'herboriste",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "identify-a-plant",
+     "nom": "identifier une plante",
+     "dd": 10,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "horn",
+   "nom": "Cor",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "jewelers-tools",
+   "nom": "Outils de joaillier",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "discern-a-gem-s-value",
+     "nom": "déterminer la valeur d'une gemme",
+     "dd": 15,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "leatherworkers-tools",
+   "nom": "Outils de tanneur",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "add-a-design-to-a-leather-item",
+     "nom": "ajouter un motif à un objet en cuir",
+     "dd": 10,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "lute",
+   "nom": "Luth",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "lyre",
+   "nom": "Lyre",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "masons-tools",
+   "nom": "Outils de maçon",
+   "caracteristique": "str",
+   "usages": [
+    {
+     "cle": "chisel-a-symbol-or-hole-in-stone",
+     "nom": "ciseler un symbole ou creuser un trou dans la pierre",
+     "dd": 10,
+     "caracteristique": "str"
+    }
+   ]
+  },
+  {
+   "cle": "navigators-tools",
+   "nom": "Instruments de navigateur",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "plot-a-course",
+     "nom": "tracer un cap",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "determine-position-by-stargazing",
+     "nom": "déterminer sa position aux étoiles",
+     "dd": 15,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "painters-supplies",
+   "nom": "Matériel de peintre",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "paint-a-recognizable-image-of-something-you-ve-seen",
+     "nom": "peindre une image reconnaissable de ce qu'on a vu",
+     "dd": 10,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "pan-flute",
+   "nom": "Flûte de pan",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "poisoners-kit",
+   "nom": "Matériel d'empoisonneur",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "detect-a-poisoned-object",
+     "nom": "déterminer qu'un objet est empoisonné",
+     "dd": 10,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "playing-cards",
+   "nom": "Cartes à jouer",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "discern-whether-someone-is-cheating",
+     "nom": "déterminer si quelqu'un triche",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "win-the-game",
+     "nom": "gagner la partie",
+     "dd": 20,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "potters-tools",
+   "nom": "Outils de potier",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "discern-what-a-ceramic-object-held-in-the-past-24-hours",
+     "nom": "déterminer ce qu'a contenu un objet en céramique ces dernières 24 heures",
+     "dd": 15,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
+   "cle": "shawm",
+   "nom": "Chalemie",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "smiths-tools",
+   "nom": "Outils de forgeron",
+   "caracteristique": "str",
+   "usages": [
+    {
+     "cle": "pry-open-a-door-or-container",
+     "nom": "forcer une porte ou un contenant",
+     "dd": 20,
+     "caracteristique": "str"
+    }
+   ]
+  },
+  {
+   "cle": "thieves-tools",
+   "nom": "Outils de voleur",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "pick-a-lock",
+     "nom": "crocheter une serrure",
+     "dd": 15,
+     "caracteristique": "dex",
+     "competence": "sleight_of_hand"
+    },
+    {
+     "cle": "disarm-a-trap",
+     "nom": "désamorcer un piège",
+     "dd": 15,
+     "caracteristique": "dex",
+     "competence": "sleight_of_hand"
+    }
+   ]
+  },
+  {
+   "cle": "three-dragon-ante",
+   "nom": "Jeu des dragons",
+   "caracteristique": "wis",
+   "usages": [
+    {
+     "cle": "discern-whether-someone-is-cheating",
+     "nom": "déterminer si quelqu'un triche",
+     "dd": 10,
+     "caracteristique": "wis"
+    },
+    {
+     "cle": "win-the-game",
+     "nom": "gagner la partie",
+     "dd": 20,
+     "caracteristique": "wis"
+    }
+   ]
+  },
+  {
+   "cle": "tinkers-tools",
+   "nom": "Outils de bricoleur",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "assemble-a-tiny-item-composed-of-scrap-which-falls-apart-in-1-minute",
+     "nom": "assembler un objet très petit de bric et de broc (il tombe en morceaux en 1 minute)",
+     "dd": 10,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "viol",
+   "nom": "Viole",
+   "caracteristique": "cha",
+   "usages": [
+    {
+     "cle": "play-a-known-tune",
+     "nom": "jouer un air connu",
+     "dd": 10,
+     "caracteristique": "cha"
+    },
+    {
+     "cle": "improvise-a-song",
+     "nom": "improviser une chanson",
+     "dd": 15,
+     "caracteristique": "cha"
+    }
+   ]
+  },
+  {
+   "cle": "weavers-tools",
+   "nom": "Outils de tisserand",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "mend-a-tear-in-clothing",
+     "nom": "raccommoder une déchirure dans un vêtement",
+     "dd": 10,
+     "caracteristique": "dex"
+    },
+    {
+     "cle": "sew-a-tiny-design",
+     "nom": "coudre un motif de taille TP",
+     "dd": 10,
+     "caracteristique": "dex"
+    }
+   ]
+  },
+  {
+   "cle": "woodcarvers-tools",
+   "nom": "Outils de menuisier",
+   "caracteristique": "dex",
+   "usages": [
+    {
+     "cle": "carve-a-pattern-in-wood",
+     "nom": "sculpter un motif dans le bois",
+     "dd": 10,
+     "caracteristique": "dex"
+    }
+   ]
+  }
+ ]
+}
