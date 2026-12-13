@@ -6,6 +6,7 @@ import { rollBonus, type DerivedSheet, type ResolvedFeature } from "@/src/core/r
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { effectBranches, type EffectNode } from "@/src/core/rules/triggers";
 import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { areaTargets, type Point } from "@/src/core/rules/geometry";
 import { weaponRollProperties, type WeaponData } from "@/src/core/rules/srdMapping";
 import type { Multiattack } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -331,6 +332,53 @@ export function activationsDeRelance(features: readonly Pick<ResolvedFeature, "k
  * joue pas quand il n'en reste qu'une utilisation. `restantes` : ce qui reste
  * de chaque ressource ; une ressource inconnue compte pour rien.
  */
-export function garderPourSoigner(o: Pick<ActivationOffensive, "ressources">, soins: readonly Pick<ActivationDeSoin, "ressources">[], restantes: Readonly<Record<string, number>>): boolean {
-  return o.ressources.some((k) => soins.some((s) => s.ressources.includes(k)) && (restantes[k] ?? 0) <= 1);
+export function garderPourSoigner(
+  o: Pick<ActivationOffensive, "ressources">,
+  soins: readonly Pick<ActivationDeSoin, "ressources">[],
+  restantes: Readonly<Record<string, number>>,
+  /** Combien d'utilisations garder : une par allié qui pourrait tomber (`reserveDeSoin`). */
+  reserve = 1,
+): boolean {
+  return o.ressources.some((k) => soins.some((s) => s.ressources.includes(k)) && (restantes[k] ?? 0) <= reserve);
+}
+
+/** V4-177 — la réserve de soin : une utilisation par allié debout à ses côtés (le personnage compris, lui-même non), au moins une. */
+export function reserveDeSoin(alliesDebout: number): number {
+  return Math.max(1, alliesDebout);
+}
+
+/**
+ * V4-177 — où poser une zone sans filtre de créature (un souffle) sur le plan :
+ * vers chaque ennemi tour à tour (le point visé, ou la direction d'un cône,
+ * d'une ligne), on garde la visée qui prend le plus d'ennemis sans aucun
+ * allié ; à égalité, celle de la cible du tour. Une visée qui ne prend pas
+ * l'ennemi visé lui-même (trop loin) ne compte pas. `null` : aucune ne va.
+ * Module pur : les positions viennent du plan.
+ */
+export function meilleureVisee(p: {
+  aire: EffectArea;
+  lanceur: { id: string; pos: Point };
+  /** Les autres debout, placés ; `ennemi` : du lanceur. */
+  autres: readonly { id: string; pos: Point; ennemi: boolean }[];
+  /** La cible que la tactique a choisie, essayée en premier. */
+  cibleDuTour: string | null;
+}): { viseeId: string; point: Point; ids: string[] } | null {
+  const directionnelle = p.aire.shape === "cone" || p.aire.shape === "line";
+  const depuisLui = directionnelle || p.aire.origin === "self";
+  const candidats = [...p.autres.filter((o) => o.ennemi)].sort((a, b) => (a.id === p.cibleDuTour ? -1 : b.id === p.cibleDuTour ? 1 : 0));
+  let meilleure: { viseeId: string; point: Point; ids: string[]; ennemis: number } | null = null;
+  for (const c of candidats) {
+    const lu = areaTargets({
+      area: { ...p.aire, origin: depuisLui ? "self" : "point" },
+      caster: p.lanceur,
+      point: c.pos,
+      aim: c.pos,
+      others: [...p.autres.map((o) => ({ id: o.id, pos: o.pos })), ...(depuisLui ? [] : [p.lanceur])],
+    });
+    if (!lu.ok || !lu.ids.includes(c.id)) continue;
+    const pris = p.autres.filter((o) => lu.ids.includes(o.id));
+    if (lu.ids.includes(p.lanceur.id) || pris.some((o) => !o.ennemi)) continue;
+    if (!meilleure || pris.length > meilleure.ennemis) meilleure = { viseeId: c.id, point: c.pos, ids: pris.map((o) => o.id), ennemis: pris.length };
+  }
+  return meilleure ? { viseeId: meilleure.viseeId, point: meilleure.point, ids: meilleure.ids } : null;
 }

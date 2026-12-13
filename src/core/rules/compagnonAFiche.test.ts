@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveDeclaredModifiers, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { activationsDeRelance, activationsDeSoin, activationsOffensives, attaqueDeLArme, garderPourSoigner, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
+import { activationsDeRelance, activationsDeSoin, activationsOffensives, attaqueDeLArme, garderPourSoigner, meilleureVisee, reserveDeSoin, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
 import { resoudreAttaquePnj } from "./npcRolls";
 import playable from "../../../data/srd/playable-2024.json";
 import type { WeaponData } from "./srdMapping";
@@ -112,6 +112,11 @@ describe("profilDuCompagnon (V4-177)", () => {
     expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 1 })).toBe(true);
     expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 2 })).toBe(false);
     expect(garderPourSoigner(necrotique!, [], { "channel-divinity": 1 })).toBe(false);
+    // Deux alliés à ses côtés : deux utilisations gardées.
+    expect(reserveDeSoin(0)).toBe(1);
+    expect(reserveDeSoin(2)).toBe(2);
+    expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 2 }, reserveDeSoin(2))).toBe(true);
+    expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 3 }, reserveDeSoin(2))).toBe(false);
     expect(activationsDeRelance(cd)).toEqual([]);
   });
 
@@ -153,5 +158,29 @@ describe("profilDuCompagnon (V4-177)", () => {
     const sheet = characterSheet({ ...build("fighter", 1), abilities: { assigned: { str: 8, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } }, ruleset({}, "fighter"), [], []);
     const a = attaqueDeLArme(sheet, { id: "unarmed", label: "Frappe", weapon: { damageDice: "1", damageType: "bludgeoning", versatileDamageDice: null, properties: [], isRanged: false, masteryKey: null } });
     expect(a.damage[0]).toEqual({ count: 0, faces: 0, bonus: 1, type: "bludgeoning" });
+  });
+});
+
+describe("meilleureVisee (V4-177)", () => {
+  const cone = { shape: "cone" as const, size: 4.5, origin: "self" as const };
+  const lanceur = { id: "moi", pos: { x: 0, y: 0 } };
+  const loup1 = { id: "loup1", pos: { x: 1.5, y: 0 }, ennemi: true };
+  const loup2 = { id: "loup2", pos: { x: 3, y: 0 }, ennemi: true };
+  const loup3 = { id: "loup3", pos: { x: 0, y: 3 }, ennemi: true };
+  const amie = { id: "amie", pos: { x: 0, y: 1.5 }, ennemi: false };
+
+  it("vise l'angle qui prend le plus d'ennemis sans allié, même si ce n'est pas la cible du tour", () => {
+    const v = meilleureVisee({ aire: cone, lanceur, autres: [loup1, loup2, loup3, amie], cibleDuTour: "loup3" });
+    expect(v?.viseeId).toBe("loup1");
+    expect(v?.ids.sort()).toEqual(["loup1", "loup2"]);
+  });
+
+  it("à égalité, la cible du tour ; aucun angle sans allié : rien", () => {
+    expect(meilleureVisee({ aire: cone, lanceur, autres: [loup1, loup3], cibleDuTour: "loup3" })?.viseeId).toBe("loup3");
+    expect(meilleureVisee({ aire: cone, lanceur, autres: [loup3, { ...amie, pos: { x: 0, y: 2 } }], cibleDuTour: "loup3" })).toBeNull();
+  });
+
+  it("un ennemi hors de portée du cône ne se vise pas", () => {
+    expect(meilleureVisee({ aire: cone, lanceur, autres: [{ ...loup1, pos: { x: 12, y: 0 } }], cibleDuTour: null })).toBeNull();
   });
 });

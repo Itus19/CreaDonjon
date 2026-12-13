@@ -332,6 +332,15 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
     expect(activations).toEqual([expect.objectContaining({ activationId: "divine-spark", variantId: "radiant" })]);
   });
 
+  it("deux alliés à ses côtés : deux Conduits divins gardés pour soigner, il frappe", async () => {
+    profil = { ...clerc(), soins: [etincelleQuiSoigne], offensives: [etincelle("radiant")] };
+    const garde = { ...compagnon(), id: "p-ami", entity_id: "ami", label: "Bran", initiative: 1, display_order: 3 };
+    lignes = [pj(20), compagnon(), gobelin(), garde];
+    const faits = (await jouer()).join(" ");
+    expect(activations.filter((a) => a.activationId === "divine-spark")).toEqual([]);
+    expect(faits).toContain("Masse d'armes");
+  });
+
   it("un souffle sans filtre se pose vers l'ennemi au contact, sans prendre d'allié", async () => {
     profil = { ...clerc(), offensives: [souffle] };
     lignes = [pj(20), compagnon(), gobelin()];

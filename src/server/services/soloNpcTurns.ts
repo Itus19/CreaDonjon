@@ -93,7 +93,7 @@ import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
-import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
+import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
@@ -593,8 +593,10 @@ export async function jouerTourDesPnj(
     const posDe = (l: CombatParticipantRow) => (plan ? (at[l.id] ?? null) : null);
     const zoneDe = (l: CombatParticipantRow): ZoneCombat =>
       l.id === pj.id ? "engaged" : plan && at[l.id] && at[pj.id] ? zoneFromDistance(distance(at[l.id]!, at[pj.id]!)) : l.entity_id ? (zones.get(l.entity_id) ?? "engaged") : "engaged";
+    // Une utilisation gardée pour chaque allié debout à ses côtés (le personnage compris).
+    const reserve = reserveDeSoin(lignes.filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && (pv.get(l.id) ?? 0) > 0 && etat(l) === "combat" && !estObjetDeSort(l)).length);
     const essais = lu.profil.offensives.flatMap((a) => {
-      if (garderPourSoigner(a, lu.profil.soins, lu.restantes)) return [];
+      if (garderPourSoigner(a, lu.profil.soins, lu.restantes, reserve)) return [];
       if (a.zone && a.typesDeCreature) {
         const prises = ennemis.filter((e) => a.typesDeCreature!.includes(typeDeCreature(e) ?? ""));
         return prises.length > 0 ? [{ a, cibles: prises, rang: 0, aire: null }] : [];
@@ -603,10 +605,18 @@ export async function jouerTourDesPnj(
         if (!a.aire) return [];
         // Loin, sans plan, une zone qui part de lui ne l'atteint pas.
         if (!plan && zoneDe(cible) === "far" && (a.aire.origin === "self" || a.aire.shape === "cone" || a.aire.shape === "line")) return [];
-        const autres = lignes
-          .filter((l) => l.id !== pnj.id && (pv.get(l.id) ?? 0) > 0 && !estObjetDeSort(l))
-          .map((l) => ({ id: l.id, pos: posDe(l), ennemi: l.is_ally !== pnj.is_ally, zone: zoneDe(l) }));
-        const ids = areaTargetsInScene({ zone: a.aire, lanceur: { id: pnj.id, pos: posDe(pnj) }, cible: { id: cible.id, pos: posDe(cible) }, autres });
+        const debout = lignes.filter((l) => l.id !== pnj.id && (pv.get(l.id) ?? 0) > 0 && !estObjetDeSort(l));
+        const autres = debout.map((l) => ({ id: l.id, pos: posDe(l), ennemi: l.is_ally !== pnj.is_ally && ennemis.some((e) => e.id === l.id), zone: zoneDe(l) }));
+        // Sur le plan, la visée qui prend le plus d'ennemis sans allié (`meilleureVisee`) ; sans plan, la cible du tour et ceux au contact.
+        const lanceurPos = posDe(pnj);
+        const places = autres.flatMap((o) => (o.pos ? [{ id: o.id, pos: o.pos, ennemi: o.ennemi }] : []));
+        if (lanceurPos && places.length === autres.length) {
+          const v = meilleureVisee({ aire: a.aire, lanceur: { id: pnj.id, pos: lanceurPos }, autres: places, cibleDuTour: cible.id });
+          if (!v) return [];
+          const prisesPlan = v.ids.flatMap((id) => lignes.filter((l) => l.id === id));
+          return [{ a, cibles: prisesPlan, rang: 1 - prisesPlan.length / 10, aire: v.point }];
+        }
+        const ids = areaTargetsInScene({ zone: a.aire, lanceur: { id: pnj.id, pos: lanceurPos }, cible: { id: cible.id, pos: posDe(cible) }, autres });
         const prises = ids.flatMap((id) => lignes.filter((l) => l.id === id));
         if (prises.some((l) => l.is_ally === pnj.is_ally) || !prises.some((l) => ennemis.some((e) => e.id === l.id))) return [];
         // Plus d'ennemis pris, mieux c'est ; elle passe après une aptitude qui ne vise qu'une créature à dégâts égaux.
