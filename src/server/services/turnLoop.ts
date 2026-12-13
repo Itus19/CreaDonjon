@@ -88,6 +88,9 @@ import { estUneFouille } from "@/src/server/services/checkClues";
 import { readSearchScope, searchMinutes } from "@/src/core/rules/searchReach";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { posOf } from "@/src/server/services/zonesLecture";
+import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
@@ -683,6 +686,22 @@ async function applyResolvedTurn(
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
+  // V4-179 (esquisse A) : un pan de mur visé (la barre l'a nommé « Mur de pierre, pan 3 ») : les dégâts vont au pan
+  // (immunités et vulnérabilités du mur), jamais aux PV de l'objet du sort. Lu seulement pour une telle cible.
+  let phraseDuPan: string | null = null;
+  const libelleCible = (record.detail.intent as { target_label?: string | null } | undefined)?.target_label ?? null;
+  if (combatDuTour && cleCible?.startsWith("participant:") && libelleCible && /, pan \d+$/.test(libelleCible)) {
+    const lignes = lignesDuCombat.length > 0 ? lignesDuCombat : await listCombatParticipants(supabase, combatDuTour);
+    const objet = lignes.find((l) => `participant:${l.id}` === cleCible);
+    const moi = lignes.find((l) => l.entity_id === params.entityId);
+    const depuis = moi ? posOf(moi) : null;
+    const pan = objet && depuis && estObjetDeSort(objet) ? await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combatDuTour, lignes, pcEntityIds: new Set([params.entityId]), callerIsGm: true, objet, rang: { depuis } }) : null;
+    if (pan) {
+      const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === cleCible ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
+      if (coups.length > 0) phraseDuPan = await frapperLePanVise(supabase, { campaignId: params.campaignId, pan, coup: { degats: coups }, callerIsGm: true });
+      effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== cleCible));
+    }
+  }
   // V4-133 : la Faveur d'attaque irrésistible : les dégâts physiques du personnage sur sa cible ignorent la Résistance.
   if (cleCible && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, cleCible));
 
@@ -753,7 +772,7 @@ async function applyResolvedTurn(
 
   // V4-109 (A10) : le personnage vient de faire tomber un ennemi à 0 PV : ses règles « reduces_to_zero »
   // (Bénédiction du ténébreux) partent, et ce qu'elles rendent s'applique par le même cœur. Lu seulement si quelqu'un tombe.
-  const changes = [...changesDuCoup];
+  const changes = [...changesDuCoup, ...(phraseDuPan ? [phraseDuPan] : [])];
   const ennemisTombes = combatId && tombes.some((k) => k.startsWith("participant:"))
     ? (await listCombatParticipants(supabase, combatId)).filter((p) => !p.is_ally && p.entity_id !== params.entityId && tombes.includes(`participant:${p.id}`))
     : [];

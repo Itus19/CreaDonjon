@@ -20,7 +20,9 @@ import { readCurrencySystemForEntity } from "@/src/server/services/currencySyste
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { attackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, estObjetDeSort } from "@/src/core/rules/targeting";
+import { posOf } from "@/src/server/services/zonesLecture";
+import { lirePanVise } from "@/src/server/services/pansDeMur";
 import { cleDansLesDefinitions, combinerTous, critiqueSelonEtats, estAuContact, profilDEtats, situationDAttaque, type SituationDAttaque } from "@/src/core/rules/etats";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -194,6 +196,9 @@ function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>):
  * clic — jamais un tirage au sort.
  */
 function targetTerms(label: string): string[] {
+  // V4-179 : un pan de mur (« Mur de pierre, pan 3 ») se dit par le nom du mur, ou « le mur ».
+  const pan = /^(.+), pan \d+$/.exec(label);
+  if (pan) return [...new Set([label, pan[1]!, "mur"])];
   const withoutRank = label.replace(/\s+\d+$/, "").trim();
   // V3.2-97 : « les gobelins » désigne toute la bande — un sort de zone les touche tous.
   return withoutRank !== "" && withoutRank !== label ? [...new Set([label, withoutRank, pluralFr(withoutRank)])] : [label];
@@ -324,9 +329,22 @@ async function loadTargets(
   const combats = await listCombatsForCampaign(supabase, params.campaignId);
   const running = combats.find((c) => c.status === "running");
   if (running) {
-    for (const participant of await listCombatParticipants(supabase, running.id)) {
+    const lignes = await listCombatParticipants(supabase, running.id);
+    // V4-179 (esquisse A) : un mur qu'on brise se vise par son pan debout le plus proche du personnage (« je frappe le mur »).
+    // Coût : les effets du combat, seulement quand un objet de sort est sur le plan.
+    const moi = lignes.find((l) => l.entity_id === params.actorEntityId);
+    const depuis = moi ? posOf(moi) : null;
+    const pcs = new Set([params.actorEntityId]);
+    for (const participant of lignes) {
       if (participant.entity_id && seenEntityIds.has(participant.entity_id)) continue;
       if (participant.entity_id) seenEntityIds.add(participant.entity_id);
+      if (estObjetDeSort(participant) && depuis) {
+        const pan = await lirePanVise(supabase, { campaignId: params.campaignId, combatId: running.id, lignes, pcEntityIds: pcs, callerIsGm: true, objet: participant, rang: { depuis } }).catch(() => null);
+        if (pan && pan.ac !== null) {
+          details.push({ id: `participant:${participant.id}`, label: pan.label, ac: pan.ac, hpCurrent: pan.restants, source: "combat" });
+          continue;
+        }
+      }
       details.push({
         id: `participant:${participant.id}`,
         label: participant.label,

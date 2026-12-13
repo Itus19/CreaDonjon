@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Database, Json } from "@/src/types/database";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { planActivation } from "@/src/core/rules/activation";
+import { effectToRow } from "@/src/core/rules/durableEffects";
 import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
 
 vi.mock("server-only", () => ({}));
@@ -10,6 +15,7 @@ const { poserLaZoneEnSolo } = await import("./zonesDeSortEnSolo");
 const { finDuRoundSolo } = await import("./soloNpcTurns");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
+const { buildIntentBarData } = await import("./turnIntent");
 
 /**
  * V4-179 (esquisse C) — en solo, le moteur pose le Mur de feu de Mira entre
@@ -92,6 +98,32 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     expect(gobelin).toBeGreaterThanOrEqual(200 - 40);
     expect(await pv(ligne.Mercenaire)).toBe(200);
   }, 120000);
+
+  it("V4-179 (esquisse A) — « je frappe le mur » : la barre propose le pan de Mur de pierre le plus proche de Mira, avec sa CA", async () => {
+    // L'effet vient du fichier local (la base n'a pas encore les pans tant que les sorts ne sont pas réingérés).
+    const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+    const { data: o } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Mur de pierre", display_order: 9, is_ally: true, conditions: ["pan:4:20"], temp_hp: 0, pos_x: 0, pos_y: 6, rule_key: "wall-of-stone", source_rule_key: "wall-of-stone", summoned_by: ligne.Mira })
+      .select("id")
+      .single();
+    const r = planActivation({
+      block: zActivationBlockData.parse(PLAYABLE["wall-of-stone"]?.activation), activationId: "wall-of-stone", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 5,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const row = effectToRow(r.plan.applied[0]!, "wall-of-stone");
+    await admin.from("entity_active_effects").insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    const ctx = await resolveCharacterActionContext(client(), mira, campaignId, "fr");
+    if (!ctx) throw new Error("fiche");
+    const { data: monde } = await admin.from("worlds").select("id, slug").eq("id", worldId).single();
+    const barre = await buildIntentBarData(client(), { entityId: mira, campaignId, world: monde!, locale: "fr", callerId: gm.id, ctx });
+    const pan = barre?.targetDetails.find((t) => t.id === `participant:${o!.id}`);
+    // Le mur va de x = -15 à 15 en y = 6 ; Mira est en (0, 0) : le pan 5 (x de -3 à 0), qui a déjà pris 20 dégâts.
+    expect(pan).toMatchObject({ label: "Mur de pierre, pan 5", ac: 15, hpCurrent: 160 });
+    expect(barre?.catalog.targets.find((t) => t.id === `participant:${o!.id}`)?.terms).toContain("mur");
+  }, 90000);
 
   it("Silence : posé sur la cible nommée", async () => {
     const ctx = await resolveCharacterActionContext(client(), mira, campaignId, "fr");

@@ -363,6 +363,18 @@ export function milieuDuPan(z: ZonePosee, rang: number): Point {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
+/** V4-179 : le pan debout le plus proche d'un point (celui que le personnage solo frappe) ; `null` sans pans ou tous brisés. */
+export function panDeboutLePlusProche(z: ZonePosee, p: Point): number | null {
+  let meilleur: { rang: number; d: number } | null = null;
+  for (let rang = 0; rang < nombreDePans(z); rang++) {
+    if (z.breches?.includes(rang)) continue;
+    const m = milieuDuPan(z, rang);
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (!meilleur || d < meilleur.d) meilleur = { rang, d };
+  }
+  return meilleur?.rang ?? null;
+}
+
 const dansUneBreche = (z: ZonePosee, p: Point): boolean => {
   if (!z.breches || z.breches.length === 0) return false;
   const rang = panDuPoint(z, p);

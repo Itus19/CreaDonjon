@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { frapperUnPan, nombreDePans, type ZonePosee } from "@/src/core/rules/zones";
+import { frapperUnPan, nombreDePans, panDeboutLePlusProche, type ZonePosee } from "@/src/core/rules/zones";
+import type { Point } from "@/src/core/rules/geometry";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
@@ -39,20 +40,31 @@ const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditio
  */
 export async function lirePanVise(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; objet: CombatParticipantRow; rang: number },
+  p: {
+    campaignId: string;
+    combatId: string;
+    lignes: readonly CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    callerIsGm: boolean;
+    objet: CombatParticipantRow;
+    /** Le rang visé ; ou, en solo, le pan debout le plus proche de ce point (le personnage qui frappe). */
+    rang: number | { depuis: Point };
+  },
 ): Promise<PanVise | null> {
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
   const effet = scene.effets.find((e) => e.zone?.wall && ancreDeLaZone({ ...e, zone: e.zone }, p.lignes, p.pcEntityIds) === p.objet.id);
   const zone = effet ? scene.zones.find((z) => z.instanceId === effet.instanceId) : undefined;
   if (!effet || !zone || !zone.zone.wall) return null;
   const pans = zone.zone.wall.panels;
+  const rang = typeof p.rang === "number" ? p.rang : pans ? panDeboutLePlusProche(zone, p.rang.depuis) : 0;
+  if (rang === null) return null;
   if (!pans) {
-    if (!zone.zone.wall.destroyed_by || p.rang !== 0) return null;
+    if (!zone.zone.wall.destroyed_by || rang !== 0) return null;
     return { effet, zone, objet: p.objet, rang: 0, ac: null, hp: 0, restants: 0, label: effet.label };
   }
-  if (p.rang >= nombreDePans(zone) || (zone.breches ?? []).includes(p.rang)) return null;
-  const subis = frapperUnPan(zone.zone, etatsDe(p.objet), p.rang, { degats: [] });
-  return { effet, zone, objet: p.objet, rang: p.rang, ac: pans.ac, hp: pans.hp, restants: subis.restants, label: `${effet.label}, pan ${p.rang + 1}` };
+  if (rang >= nombreDePans(zone) || (zone.breches ?? []).includes(rang)) return null;
+  const subis = frapperUnPan(zone.zone, etatsDe(p.objet), rang, { degats: [] });
+  return { effet, zone, objet: p.objet, rang, ac: pans.ac, hp: pans.hp, restants: subis.restants, label: `${effet.label}, pan ${rang + 1}` };
 }
 
 /** Le sort fait-il tomber ce mur (le mur entier), ou ouvre-t-il ce pan d'un coup ? */
