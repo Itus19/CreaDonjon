@@ -465,6 +465,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   spell_range: "Portée des sorts mineurs (m)",
   world: "Capacité de monde",
   heal: "Soins",
+  martial_arts: "Dé d'Arts martiaux",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -498,6 +499,10 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
   danger_sense: "Sens du danger : avantage aux sauvegardes de Dextérité, sauf Neutralisé",
+  "martial_arts.die": "Dé d'Arts martiaux (faces), sans armure ni bouclier",
+  empowered_strikes: "Frappes renforcées : dégâts de force à mains nues",
+  "jump.double": "Distance de saut doublée",
+  speed_halved: "Vitesse réduite de moitié",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
   "heal.slot_bonus": "Soins par emplacement : la valeur plus le niveau de l'emplacement de plus (Disciple de la Vie)",
   "heal.self_on_others": "Soigner autrui par un emplacement soigne aussi soi-même : la valeur plus le niveau (Guérisseur béni)",

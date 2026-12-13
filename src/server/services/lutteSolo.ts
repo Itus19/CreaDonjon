@@ -1,4 +1,5 @@
 import "server-only";
+import { modDeLutte } from "@/src/core/rules/moine";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -19,6 +20,7 @@ import {
   type GesteDeLutte,
 } from "@/src/core/rules/lutte";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { MARQUE_ENTRAVE_PAR_PRISE, ddDEvasion } from "@/src/core/rules/declencheursDeMonstre";
 import type { SceneState } from "@/src/core/rules/scene";
 import { depenserGeste, suiteDuTour } from "@/src/core/rules/tourSolo";
 import { spendMovement, type TurnBudget } from "@/src/core/rules/turnBudget";
@@ -185,11 +187,12 @@ export async function jouerLutteSolo(
       let dd = 10;
       if (agrippeur) {
         const fiche = await ficheDe(supabase, agrippeur);
-        if (fiche) dd = ddDeLaFiche(fiche);
+        // V4-142 : le DD d'évasion que sa fiche écrit (« escape DC 19 »), sinon celui de la lutte.
+        if (fiche) dd = ddDEvasion(fiche.actions) ?? ddDeLaFiche(fiche);
       } else {
         for (const e of lu.lignes.filter((l) => l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0 && auContact(pj, l, params.scene))) {
           const fiche = await ficheDe(supabase, e);
-          if (fiche) dd = Math.max(dd, ddDeLaFiche(fiche));
+          if (fiche) dd = Math.max(dd, ddDEvasion(fiche.actions) ?? ddDeLaFiche(fiche));
         }
       }
       const paye = await payer("action");
@@ -201,7 +204,11 @@ export async function jouerLutteSolo(
       const lu2 = { ...lu, budget: paye.budget };
       const de = jet.automatique ? "raté d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${dd}`;
       if (!jet.reussi) return { geste: { budget: paye.budget, over: paye.over, neuf, lu: lu2 }, fait: `${qui} tente de se dégager (${nomJet} : ${de}) — raté : toujours empoigné.` };
-      await retirerEtat(pj, "grappled", "S'est dégagé");
+      // V4-142 : l'entrave que tenait la prise (Morsure du ver pourpre) tombe avec elle.
+      if (etatsDe(pj).includes(MARQUE_ENTRAVE_PAR_PRISE)) {
+        const restent = etatsDe(pj).filter((c) => !["grappled", "restrained", MARQUE_ENTRAVE_PAR_PRISE].includes(cleDEtat(c)));
+        await patchCombatParticipant(supabase, { participantId: pj.id, patch: { conditions: restent }, actorUserId: params.callerId, note: "S'est dégagé (l'entrave de la prise tombe)" });
+      } else await retirerEtat(pj, "grappled", "S'est dégagé");
       if (tenue) await deleteFeatureEffect(supabase, tenue.effetId);
       return { geste: { budget: paye.budget, over: paye.over, neuf, lu: lu2 }, fait: `${qui} se dégage (${nomJet} : ${de}) — réussi${agrippeur ? ` : ${agrippeur.label} ne le tient plus` : ""}, sa Vitesse lui revient.` };
     }
@@ -257,7 +264,7 @@ async function jouerEmpoignadeOuPoussee(
   const lu2 = { ...lu, budget: paye.budget };
   const fini = (fait: string, zone?: LutteJouee["zone"]): LutteJouee => ({ geste: { budget: paye.budget, over: paye.over, neuf: p.neuf, lu: lu2 }, fait, ...(zone ? { zone } : {}) });
 
-  const dd = ddDeLutte({ forMod: ctx.sheet.abilities.str.mod, maitrise: ctx.sheet.proficiencyBonus });
+  const dd = ddDeLutte({ forMod: modDeLutte(ctx.sheet), maitrise: ctx.sheet.proficiencyBonus });
   const etatsCible = etatsDe(cible);
   const profilCible = profilDEtats({ conditions: etatsCible.map((key) => ({ key: cleDEtat(key), sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsCible);

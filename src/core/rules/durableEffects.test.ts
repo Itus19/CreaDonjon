@@ -194,6 +194,16 @@ describe("V3.1-195 — le JS répété à la fin de chaque tour du porteur", () 
     expect(r.expired).toEqual([{ effect: a, reason: "save" }]);
   });
 
+  it("V4-112 (C20) : les instances dissipées prennent fin, raison « ended » ; le niveau et les étiquettes se gardent en base", () => {
+    const a = { ...charme("g1"), instanceId: "a", spellLevel: 3, tags: ["curse" as const] };
+    const b = { ...charme("g2"), instanceId: "b" };
+    const r = expireEffects([a, b], { kind: "ended", effectInstanceIds: ["a"] });
+    expect(r.kept).toEqual([b]);
+    expect(r.expired).toEqual([{ effect: a, reason: "ended" }]);
+    const relu = effectFromRow({ id: "r", ...effectToRow(a, "bestow-curse") }, "g1");
+    expect([relu?.spellLevel, relu?.tags]).toEqual([3, ["curse"]]);
+  });
+
   it("la forme stockée le garde ; une ancienne ligne sans lui se relit", () => {
     const e = charme("g1");
     expect(effectFromRow({ id: "r", ...effectToRow(e, "magie-envoutante") }, "g1")?.repeatSave).toEqual({ ability: "wis", dc: 14 });

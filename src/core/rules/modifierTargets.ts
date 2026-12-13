@@ -67,7 +67,9 @@ export type ModifierTargetCategory =
   /** V4-110 (E12) : une capacité de monde, étiquette fermée (`capacitesDeMonde.ts`). */
   | "world"
   /** V4-171 : les soins renforcés (Domaine de la Vie), des drapeaux lus par `castSpell` et l'activation. */
-  | "heal";
+  | "heal"
+  /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
+  | "martial_arts";
 
 export interface ModifierTargetOption {
   target: string;
@@ -154,6 +156,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "heal.slot_bonus", category: "heal" },
   { target: "heal.self_on_others", category: "heal" },
   { target: "heal.max_dice", category: "heal" },
+  // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
+  { target: "martial_arts.die", category: "martial_arts" },
+  { target: "empowered_strikes", category: "defense_trait" },
+  { target: "jump.double", category: "jump" },
+  { target: "speed_halved", category: "defense_trait" },
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
@@ -192,6 +199,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   spell_range: ["add"],
   world: ["set", "max"],
   heal: ["set"],
+  martial_arts: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

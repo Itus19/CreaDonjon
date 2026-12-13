@@ -11,7 +11,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,6 +40,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -129,6 +130,7 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
 };
 import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
 
@@ -530,6 +532,35 @@ export async function applyResolvedEffects(
       ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
       : { mj: [], publiques: [] };
 
+  // V4-168 : à la table (journal du MJ, ou geste signé d'une joueuse), un PJ concentré qui perd des PV reçoit sa
+  // sauvegarde de Constitution, une par coup, par la fenêtre des deux côtés ; tombé à 0 PV, sa concentration tombe
+  // sans jet. Le solo et l'attaque d'opportunité lancent ce jet par le serveur (`jetsDeConcentration`).
+  // Coût (QUOTAS) : rien sans PJ touché.
+  if (params.combatId && (params.gmJournal || params.signedWrites)) {
+    const coupsSurPj = applied.changes.flatMap((c) => {
+      if (c.kind !== "hp" || !c.who.startsWith("participant:")) return [];
+      const id = c.who.slice("participant:".length);
+      const ligne = participants.find((p) => p.id === id);
+      const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
+    });
+    if (coupsSurPj.length > 0) {
+      hintsRompues.push(
+        ...(await demandesDeConcentrationDesPj(supabase, {
+          campaignId: params.campaignId,
+          combatId: params.combatId,
+          callerId: params.callerId,
+          originRollId: params.fromEventId,
+          participants,
+          coups: coupsSurPj,
+          joueuses: new Map((await listCampaignCharacters(supabase, params.campaignId)).map((c) => [c.entity_id, c.user_id])),
+          locale: "fr",
+          callerIsGm: !params.signedWrites,
+        }))
+      );
+    }
+  }
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -645,9 +676,11 @@ export type TargetedRollErrorReason =
 
 /** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
 function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
-  if (action.kind !== "weapon" || action.brutalEffects === undefined) return action;
+  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined)) return action;
   const reste = { ...action };
   delete reste.brutalEffects;
+  // V4-172 : les techniques du moine se choisissent aussi aux dégâts.
+  delete reste.monkTechniques;
   return reste;
 }
 
@@ -898,6 +931,12 @@ async function tailleDeLaCible(supabase: TypedClient, params: { target: CombatPa
  *   dégâts pleins, moitié ou rien selon le sort.
  * - `heal` : la formule du sort, en soins.
  */
+/** V4-172 — le moine à la table, fourni par qui sait activer une aptitude (`moineALaTable`, `moineSolo.ts`). */
+export interface MoineALaTable {
+  payer: (ctx: CharacterActionContext, frappe: FrappeDuMoine) => Promise<{ cout: { kind: string }; faits: string[] }>;
+  techniques: (ctx: CharacterActionContext, techniques: readonly TechniqueDuMoine[], cibleParticipantId: string) => Promise<string[]>;
+}
+
 export async function resolveTargetedRoll(
   supabase: TypedClient,
   params: {
@@ -925,6 +964,8 @@ export async function resolveTargetedRoll(
     activerTemerite?: ActiverTemerite;
     /** V4-146 : l'Arme sacrée demandée dans l'outil de dés (`armeSacreeParLaFiche`), fournie par la route pour la même raison. */
     activerArmeSacree?: ActiverArmeSacree;
+    /** V4-172 : la frappe du moine et ses techniques (`moineALaTable`), fournies par la route et la reprise d'une fenêtre, pour la même raison. */
+    moine?: MoineALaTable;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -995,6 +1036,9 @@ export async function resolveTargetedRoll(
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
     const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
+    const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
@@ -1284,13 +1328,16 @@ export async function resolveTargetedRoll(
       // Combat à deux armes : l'attaque en plus d'une arme Légère se paie en action Bonus, après une attaque Légère.
       const enPlus = action.kind === "weapon" && action.extra === "light";
       const legere = armeDuJet?.properties.includes("light") === true;
-      const budget = await spendTurnBudgetFor(supabase, {
+      // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
+      const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
+      if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
+      const budget = frappeDuMoine?.cout.kind === "none" ? null : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
-        kind: "attack",
+        kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
-        ...(enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
@@ -1564,6 +1611,8 @@ export async function resolveTargetedRoll(
         acBonus: 0,
         damage: { base: total, multiplier: 1, ...(weaponDice ? { weaponDice } : {}) },
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
+        // V4-172 (Déviation des attaques) : le type des dégâts, pour les réactions filtrées par type.
+        ...(damageType ? { damageType } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
       };
@@ -1626,6 +1675,11 @@ export async function resolveTargetedRoll(
         shown.push(...barbare.jets);
         effects.push(...barbare.effects);
         for (const f of barbare.faits) fait(f);
+      }
+      // V4-172 (esquisse 2A) : les techniques du moine cochées aux dégâts ; la Technique de la Paume seulement sur une frappe du Déluge.
+      const techniques = (action.monkTechniques ?? []).filter((x) => action.monkStrike === "flurry" || (x !== "addle" && x !== "push" && x !== "topple"));
+      if (techniques.length > 0 && params.moine) {
+        for (const f of await params.moine.techniques(ctx, techniques, target.id)) fait(f);
       }
     }
     // V4-133 : Faveur d'attaque irrésistible (Résistance physique ignorée, Frappe écrasante sur un 20 au dé).
