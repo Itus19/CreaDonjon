@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandeauDeConduite, conduiteTenue, tirerALaBascule } from "./conduite";
+import { bandeauDeConduite, conduiteTenue, pastilleDeConduite, tirerALaBascule } from "./conduite";
 
 /**
  * V4-114 (esquisses solo A + table A, choix de l'auteur) — la conduite d'un
@@ -55,5 +55,21 @@ describe("bandeauDeConduite — le bandeau du personnage (solo A)", () => {
     expect(bandeauDeConduite({ libelle: "Domination", conduite: { order: "serve", roll: null, die: null, geste: { kind: "serve" } }, sourceNom: "la liche" }).consigne).toBe(
       "Tu te bats pour le camp de la liche : tu n'attaques ni la liche ni ses alliés.",
     );
+  });
+});
+
+describe("pastilleDeConduite — la ligne de l'écran de bataille (esquisse table A)", () => {
+  it("un ordre fixé : le sort et l'ordre, sans dé", () => {
+    expect(pastilleDeConduite({ label: "Injonction", conduct: { order: "grovel" } })).toBe("Injonction · « À terre »");
+  });
+  it("une table tirée : le dé et ce qu'il impose", () => {
+    const tirage = { stamp: "3:0", roll: 4, die: 10, order: "halt" as const, geste: { kind: "halt" as const } };
+    expect(pastilleDeConduite({ label: "Confusion", conduct: confusion, tirage })).toBe("Confusion · d10 = 4 : ne bouge pas, ne fait rien");
+  });
+  it("une table pas encore tirée : le dé viendra au début de son tour", () => {
+    expect(pastilleDeConduite({ label: "Confusion", conduct: confusion })).toBe("Confusion · d10 au début de son tour");
+  });
+  it("sans conduite : rien", () => {
+    expect(pastilleDeConduite({ label: "Bénédiction" })).toBeNull();
   });
 });

@@ -274,3 +274,30 @@ export function bandeauDeConduite(p: { libelle: string; conduite: ConduiteDuTour
       return { titre, consigne: CONSIGNE_DU_PJ[g.kind].replace("{de source}", deNom(sourceNom)).replace("{source}", sourceNom) };
   }
 }
+
+/** Ce que fait le porteur d'après le dé, en quelques mots, à la troisième personne (la ligne du MJ). */
+const GESTE_EN_BREF: Record<ConductOrder, string> = {
+  approach: "va vers sa source",
+  drop: "lâche ce qui est en main",
+  flee: "s'éloigne de sa source",
+  grovel: "se jette à terre",
+  halt: "ne bouge pas, ne fait rien",
+  no_attack: "n'attaque pas sa source",
+  wander: "erre au hasard",
+  attack_random: "frappe au hasard à son contact",
+  free: "agit librement",
+  serve: "se bat pour sa source",
+};
+
+/**
+ * V4-114 (esquisse table A) — la pastille d'une conduite sur la ligne de
+ * l'écran de bataille : l'ordre fixé (« Injonction · « À terre » »), ou le
+ * dernier dé tiré à la bascule et ce qu'il impose (« Confusion · d10 = 4 : ne
+ * bouge pas, ne fait rien »). Le dernier tirage reste affiché jusqu'au suivant.
+ */
+export function pastilleDeConduite(e: { label: string; conduct?: ConductBrick; tirage?: TirageDeConduite }): string | null {
+  if (!e.conduct) return null;
+  if (!e.conduct.table) return `${e.label} · « ${ORDRE_FR[e.conduct.order]} »`;
+  if (!e.tirage) return `${e.label} · d${e.conduct.table.die} au début de son tour`;
+  return `${e.label} · d${e.tirage.die} = ${e.tirage.roll} : ${GESTE_EN_BREF[e.tirage.order]}`;
+}
