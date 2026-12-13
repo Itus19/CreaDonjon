@@ -138,3 +138,43 @@ export function seekCover(
   }
   return best ? { ...best, metres: arrondi(best.metres) } : null;
 }
+
+/**
+ * V4-184 — la vitesse de nage d'une fiche allégée (« 10 ft., Swim 60 ft. », « 3 m, nage 18 m ») ; `null` : elle ne
+ * nage pas.
+ */
+export function vitesseDeNage(speed: string): number | null {
+  const m = /(?:swim|nage)\s*(\d+(?:[.,]\d+)?)\s*(m|ft|pi)/i.exec(speed);
+  if (!m) return null;
+  const n = Number(m[1]!.replace(",", "."));
+  return m[2]!.toLowerCase() === "m" ? n : feetToPlanMetres(n);
+}
+
+/**
+ * V4-184 — s'éloigner d'une menace (la pieuvre qui lâche son encre) : la place libre à portée de pied la plus
+ * loin de `threatId`, à vol d'oiseau. `null` : aucune place n'éloigne.
+ */
+export function stepAway(
+  plan: SpacePlan,
+  at: Record<string, Point>,
+  actorId: string,
+  threatId: string,
+  metres: number,
+): { point: Point; metres: number } | null {
+  const from = at[actorId];
+  const threat = at[threatId];
+  if (!from || !threat) return null;
+  const walk = walkDistances(plan, from);
+  let best: { point: Point; metres: number; loin: number } | null = null;
+  let loinDAvant = distance(from, threat);
+  for (const p of freePlaces(plan, at, actorId)) {
+    const d = walk(p);
+    if (d > metres + 1e-9) continue;
+    const loin = distance(p, threat);
+    if (loin > loinDAvant + 1e-9 || (best && Math.abs(loin - best.loin) < 1e-9 && d < best.metres)) {
+      best = { point: p, metres: d, loin };
+      loinDAvant = loin;
+    }
+  }
+  return best ? { point: best.point, metres: arrondi(best.metres) } : null;
+}

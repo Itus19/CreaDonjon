@@ -57,3 +57,46 @@ export function sanctuaireDe(conditions: readonly string[]): { lanceurId: string
 export function sansSanctuaire(conditions: readonly string[]): string[] {
   return conditions.filter((c) => c.startsWith(PREFIXE_SANCTUAIRE));
 }
+
+// ---------------------------------------------------------------------------
+// V4-184 : Arme spirituelle (fanatique de secte)
+// ---------------------------------------------------------------------------
+
+const PREFIXE_ARME_SPIRITUELLE = "arme_spirituelle:";
+
+/** La portée où l'arme paraît (18 m) ; elle se déplace ensuite de 6 m par tour du lanceur. */
+export const PORTEE_ARME_SPIRITUELLE = 18;
+
+/** La marque, sur la ligne du lanceur, de son Arme spirituelle : tenue par sa concentration, elle tombe avec elle. */
+export function marqueDArmeSpirituelle(lanceurId: string): string {
+  return `${PREFIXE_ARME_SPIRITUELLE}${lanceurId}`;
+}
+
+/** Son Arme spirituelle flotte-t-elle encore (sa marque, à son nom) ? */
+export function aSonArmeSpirituelle(conditions: readonly string[], lanceurId: string): boolean {
+  return conditions.includes(marqueDArmeSpirituelle(lanceurId));
+}
+
+/**
+ * La frappe de l'arme : une attaque de sort au corps à corps (le bonus de son incantation), 1d8 + le modificateur
+ * de sa caractéristique d'incantation en dégâts de force, 1d8 de plus par niveau au-dessus du 2e.
+ */
+export function attaqueDArmeSpirituelle(p: { bonusAttaque: number; modIncantation: number; niveau?: number | null }): {
+  name: string;
+  melee: true;
+  ranged: false;
+  attackBonus: number;
+  damage: { count: number; faces: number; bonus: number; type: string }[];
+} {
+  const niveau = Math.max(2, p.niveau ?? 2);
+  return { name: "Arme spirituelle", melee: true, ranged: false, attackBonus: p.bonusAttaque, damage: [{ count: 1 + (niveau - 2), faces: 8, bonus: p.modIncantation, type: "force" }] };
+}
+
+/**
+ * La cible de l'arme : l'ennemi debout le plus proche du lanceur à 18 m au plus (`distance` en mètres ; `null` :
+ * sans plan, à portée), sa cible du tour d'abord. L'arme n'a pas de jeton : elle frappe là où elle paraît.
+ */
+export function cibleDArmeSpirituelle<T extends { id: string; pv: number; distance: number | null }>(ennemis: readonly T[], prefereeId: string | null): T | null {
+  const aPortee = ennemis.filter((e) => e.pv > 0 && (e.distance === null || e.distance <= PORTEE_ARME_SPIRITUELLE + 0.01));
+  return aPortee.find((e) => e.id === prefereeId) ?? [...aPortee].sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))[0] ?? null;
+}

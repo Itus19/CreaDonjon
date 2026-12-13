@@ -5,6 +5,7 @@ import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
 import { npcSaveActionFromText } from "./actionsDeSauvegarde";
+import type { ZoneFigee } from "./zones";
 
 /**
  * V4-142 — les actions de monstres à déclencheur que la fiche de créature
@@ -334,6 +335,55 @@ export function allieDuDetournement<T extends { id: string; taille: Taille | nul
 }
 
 // ---------------------------------------------------------------------------
+// V4-184 : Nuage d'encre (pieuvre, pieuvre géante)
+// ---------------------------------------------------------------------------
+
+/**
+ * Le Nuage d'encre lu dans la fiche : ce qui le déclenche (des dégâts subis sous l'eau, la pieuvre géante ; une
+ * créature qui finit son tour à son contact, la pieuvre), le côté du Cube d'encre en mètres, l'usage borné.
+ */
+export interface ProfilDeNuageDEncre {
+  nom: string;
+  declencheur: "degats" | "fin_de_tour_au_contact";
+  cote: number;
+  /** La clé de son usage (« Ink Cloud (1/Day) » → `ink-cloud`) ; `null` : sans borne écrite. */
+  usage: string | null;
+}
+
+const ENCRE_EN = /releases ink that fills an? (\d+)-foot Cube centered on itself, and the \w+ moves up to its Swim Speed/i;
+const ENCRE_FR = /libère de l[’']encre qui remplit un Cube de ([\d,]+) m centré sur (?:elle|lui), et (?:elle|il) se déplace dans les limites de sa Vitesse de nage/i;
+
+/** Sa réaction Nuage d'encre ; `null` : aucune. */
+export function nuageDEncreDe(reactions: readonly ActionDeFiche[]): ProfilDeNuageDEncre | null {
+  for (const a of reactions) {
+    const en = ENCRE_EN.exec(a.text);
+    const fr = en ? null : ENCRE_FR.exec(a.text);
+    if (!en && !fr) continue;
+    const cote = en ? Math.round((Number(en[1]) / 5) * 1.5 * 100) / 100 : Number(fr![1]!.replace(",", "."));
+    const declencheur = /ends its turn within|termine son tour/i.test(a.text) ? "fin_de_tour_au_contact" : "degats";
+    return { nom: a.name, declencheur, cote, usage: abilityName(a.name) !== a.name.trim() ? abilityKey(a.name) : null };
+  }
+  return null;
+}
+
+/**
+ * Le Nuage d'encre part-il au début du passage des PNJ, juste après le tour du personnage ? Sous l'eau seulement ;
+ * blessée depuis son dernier tour (`degats`), ou le personnage à son contact (`fin_de_tour_au_contact`).
+ */
+export function nuageDEncreDeclenche(p: ProfilDeNuageDEncre, s: { sousLEau: boolean; blessee: boolean; pjAuContact: boolean }): boolean {
+  if (!s.sousLEau) return false;
+  return p.declencheur === "degats" ? s.blessee : s.pjAuContact;
+}
+
+/** La zone d'encre, figée : un Cube à Visibilité nulle centré sur l'objet posé là où était la pieuvre. */
+export function zoneDEncre(cote: number): ZoneFigee {
+  return { area: { shape: "cube", size: cote, origin: "point" }, anchor: "spell_object", affects: "all", scene: { obscured: "heavy" } };
+}
+
+/** La durée du nuage : 1 minute, 10 rounds. */
+export const ROUNDS_DU_NUAGE_D_ENCRE = 10;
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -344,6 +394,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     divisionDe([a]) !== null ||
     moulinetDe([a]) !== null ||
     detournementDe([a]) !== null ||
+    nuageDEncreDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

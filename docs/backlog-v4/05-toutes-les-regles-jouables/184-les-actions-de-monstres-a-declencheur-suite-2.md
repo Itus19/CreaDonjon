@@ -16,8 +16,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites de V4-176** : Détourner l'attaque à la table, contre un sort à jet d'attaque, contre l'attaque d'un allié du personnage, et quand le coup aurait raté (le moteur ne le joue que s'il touche, comme la Parade) ; l'abri de l'allié qui prend la place.
 
 **Critères d'acceptation**
-- [ ] En solo, une pieuvre géante lâche son Nuage d'encre et s'éloigne, et un fanatique de secte fait paraître son Arme spirituelle.
-- [ ] `docs/couverture-srd.md` est régénéré ; la part des monstres jouables monte.
+- [x] En solo, une pieuvre géante lâche son Nuage d'encre et s'éloigne, et un fanatique de secte fait paraître son Arme spirituelle.
+- [x] `docs/couverture-srd.md` est régénéré ; la part des monstres jouables monte (103 → 104 sur 334 ; les deux pieuvres restent « décrites » par leurs traits Respiration aquatique et Compression).
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-176.
+
+**Ce qui a été fait (13 décembre 2026, dans la PR 381 de V4-176).**
+- **Nuage d'encre** (`nuageDEncreDe`, `nuageDEncreDeclenche`, `zoneDEncre` dans `declencheursDeMonstre.ts`) : au début du passage des PNJ, juste après le tour du personnage, la pieuvre géante blessée depuis son dernier tour (marque `subi:`), ou la pieuvre que le personnage serre de près, lâche son encre si elle est sous l'eau. « Sous l'eau » : le personnage y est (son souffle suivi, V4-110), ou la créature ne fait que ramper hors de l'eau (3 m au plus à pied, et nage). Sa réaction et son usage du jour sont dépensés. Sur le plan, un objet de sort « Nuage d'encre » posé à sa place porte la zone (Cube à Visibilité nulle, 10 rounds, clé `ink-cloud`), qu'elle quitte en nageant au plus loin du personnage (`stepAway`, `vitesseDeNage` dans `npcPlanMoves.ts`) ; sans plan, elle passe « loin ».
+- **Arme spirituelle** (`renfortsPnj.ts` : `marqueDArmeSpirituelle`, `attaqueDArmeSpirituelle`, `cibleDArmeSpirituelle`) : en action bonus, le fanatique la lance (marque `arme_spirituelle:<lanceur>` sur sa ligne, tenue par sa concentration, un usage du jour) et elle frappe aussitôt (attaque de sort au corps à corps, 1d8 + son modificateur, force) ; tant qu'elle flotte, il la fait refrapper. Elle n'a pas de jeton : elle frappe l'ennemi debout le plus proche à 18 m du lanceur, le personnage d'abord. Concentré sur un sort lancé ce tour, il n'en lance pas un second.
+- **Limites** : le Nuage d'encre ne provoque pas d'attaque d'opportunité en partant, et sans plan l'encre ne change rien à la vue ; l'arme spirituelle n'a pas de place sur le plan (ni abri depuis elle) et sa frappe n'ouvre pas de fenêtre de réaction au personnage.

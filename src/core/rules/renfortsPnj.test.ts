@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "./renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "./renfortsPnj";
 
 /** V4-176 — les sorts de renfort qu'un PNJ lance en action bonus (Aide divine) : Bénédiction et Sanctuaire, en marques. */
 
@@ -28,5 +28,29 @@ describe("Sanctuaire", () => {
   });
   it("attaquer le fait tomber", () => {
     expect(sansSanctuaire(["prone", marqueDeSanctuaire("p1", 13)])).toEqual(["sanctuaire:p1:13"]);
+  });
+});
+
+describe("V4-184 — Arme spirituelle", () => {
+  it("sa marque, à son nom", () => {
+    expect(aSonArmeSpirituelle([marqueDArmeSpirituelle("f")], "f")).toBe(true);
+    expect(aSonArmeSpirituelle([marqueDArmeSpirituelle("g")], "f")).toBe(false);
+  });
+
+  it("la frappe : attaque de sort au corps à corps, 1d8 + mod de force, +1d8 par niveau au-dessus du 2e", () => {
+    expect(attaqueDArmeSpirituelle({ bonusAttaque: 4, modIncantation: 2 })).toEqual({ name: "Arme spirituelle", melee: true, ranged: false, attackBonus: 4, damage: [{ count: 1, faces: 8, bonus: 2, type: "force" }] });
+    expect(attaqueDArmeSpirituelle({ bonusAttaque: 4, modIncantation: 2, niveau: 4 }).damage[0]!.count).toBe(3);
+  });
+
+  it("vise sa cible du tour si elle est à 18 m, sinon l'ennemi debout le plus proche", () => {
+    const ennemis = [
+      { id: "loin", pv: 9, distance: 25 },
+      { id: "pres", pv: 9, distance: 4 },
+      { id: "tombe", pv: 0, distance: 1 },
+      { id: "visee", pv: 9, distance: 12 },
+    ];
+    expect(cibleDArmeSpirituelle(ennemis, "visee")?.id).toBe("visee");
+    expect(cibleDArmeSpirituelle(ennemis, "loin")?.id).toBe("pres");
+    expect(cibleDArmeSpirituelle([{ id: "x", pv: 3, distance: null }], null)?.id).toBe("x");
   });
 });

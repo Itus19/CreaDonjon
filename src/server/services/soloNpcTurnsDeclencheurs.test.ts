@@ -108,6 +108,29 @@ FICHES.pretre = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.fanatique = {
+  __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 13 }, hp: { value: 44 }, speed: "9 m",
+  abilities: { str: 11, dex: 14, con: 12, int: 10, wis: 14, cha: 13 }, traits: [],
+  actions: [
+    { name: "Pact Blade", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage plus 7 (2d6) Necrotic damage." },
+    { name: "Spellcasting", text: "The cultist casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 12, +4 to hit with spell attacks): At Will: Light, Thaumaturgy 2/Day: Command 1/Day: Hold Person" },
+    { name: "Spiritual Weapon (2/Day)", text: "The cultist casts the Spiritual Weapon spell, using the same spellcasting ability as Spellcasting.", play: { cost: "bonus", usage: { kind: "per_day", times: 2 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.pieuvre = {
+  __v: 1, size: "Large", creature_type: "Beast", ac: { value: 11 }, hp: { value: 45 }, speed: "10 ft., Swim 60 ft.",
+  abilities: { str: 17, dex: 13, con: 13, int: 5, wis: 10, cha: 4 }, traits: [],
+  actions: [{ name: "Tentacles", text: "Melee Attack Roll: +5, reach 10 ft. Hit: 10 (2d6 + 3) Bludgeoning damage." }],
+  reactions: [
+    {
+      name: "Ink Cloud (1/Day)",
+      text: "Trigger: The octopus takes damage while underwater. Response: The octopus releases ink that fills a 10-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.",
+      play: { cost: "reaction", usage: { kind: "per_day", times: 1 } },
+    },
+  ],
+  legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -151,7 +174,7 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   },
 }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
-vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
+vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [], finirApresUneAction: async () => undefined }));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
 // V4-176 : un lanceur de sorts (le prêtre) lit aussi la mécanique de ses sorts et ce que le personnage en sait.
@@ -293,5 +316,44 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).toContain("le prêtre lance Sanctuaire (action bonus) sur le gnoll");
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13" });
+  });
+});
+
+const fanatique = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-fan", entity_id: "fanatique", label: "le fanatique", is_ally: false, initiative: 10, display_order: 1, hp_current: 44, hp_max: 44, ac: 13, conditions: [], pos_x: null, pos_y: null, ...p });
+
+describe("V4-184 — l'Arme spirituelle du fanatique de secte (action bonus)", () => {
+  it("lancée, elle paraît et frappe aussitôt : la marque tenue par sa concentration, un usage du jour dépensé", async () => {
+    lignes = [pj(), fanatique()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le fanatique lance Arme spirituelle (action bonus) : une arme de force paraît près de Ysolde");
+    expect(faits).toContain("le fanatique attaque Ysolde avec Arme spirituelle");
+    expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "p-fan" }, payload: expect.objectContaining({ concentration: true, conditions: ["arme_spirituelle:p-fan"] }) });
+    expect(ecrits).toContainEqual({ id: "p-fan", patch: expect.objectContaining({ concentration: { label: "Arme spirituelle" }, resourcesUsed: expect.objectContaining({ "spiritual-weapon": 1 }) }) });
+  });
+
+  it("elle flotte encore : il la fait refrapper, sans nouvel usage", async () => {
+    lignes = [pj(), fanatique({ conditions: ["arme_spirituelle:p-fan"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le fanatique fait frapper son Arme spirituelle (action bonus).");
+    expect(faits).toContain("le fanatique attaque Ysolde avec Arme spirituelle");
+    expect(effetsPoses).toHaveLength(0);
+  });
+});
+
+const pieuvre = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-pieuvre", entity_id: "pieuvre", label: "la pieuvre géante", is_ally: false, initiative: 10, display_order: 1, hp_current: 30, hp_max: 45, ac: 11, conditions: [], pos_x: null, pos_y: null, ...p });
+
+describe("V4-184 — le Nuage d'encre de la pieuvre géante (réaction)", () => {
+  it("blessée sous l'eau, elle lâche son encre et nage au loin : réaction et usage du jour dépensés", async () => {
+    lignes = [pj(), pieuvre({ conditions: ["subi:slashing"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la pieuvre géante lâche son Ink Cloud (réaction) : l'eau se trouble d'encre noire, et elle nage au loin (18 m).");
+    expect(ecrits).toContainEqual({ id: "p-pieuvre", patch: expect.objectContaining({ turnUsage: expect.objectContaining({ reaction_at: expect.any(String) }) }) });
+    expect(ecrits).toContainEqual({ id: "p-pieuvre", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ "ink-cloud": 1 }) }) });
+  });
+
+  it("pas blessée depuis son tour : pas d'encre", async () => {
+    lignes = [pj(), pieuvre()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("encre");
   });
 });

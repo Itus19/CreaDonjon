@@ -18,6 +18,9 @@ import {
   moulinetDe,
   moulinetDeclenche,
   detournementDe,
+  nuageDEncreDe,
+  nuageDEncreDeclenche,
+  zoneDEncre,
   allieDuDetournement,
 } from "./declencheursDeMonstre";
 
@@ -205,5 +208,41 @@ describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
     expect(actionADeclencheur({ name: "Scare (1/Day)", text: effroi })).toBe(true);
     // Sans usage borné, le tour solo ne la choisit pas encore.
     expect(actionADeclencheur({ name: "Scare", text: effroi })).toBe(false);
+  });
+});
+
+describe("V4-184 — Nuage d'encre", () => {
+  const geante = {
+    name: "Ink Cloud (1/Day)",
+    text: "Trigger: The octopus takes damage while underwater. Response: The octopus releases ink that fills a 10-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.",
+  };
+  const petite = {
+    name: "Ink Cloud (1/Day)",
+    text: "Trigger: A creature ends its turn within 5 feet of the octopus while underwater. Response: The octopus releases ink that fills a 5-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.",
+  };
+  const fr = {
+    name: "Nuage d’encre (1/jour)",
+    text: "Déclencheur : la pieuvre subit des dégâts alors qu’elle est sous l’eau. Conséquences : la pieuvre libère de l’encre qui remplit un Cube de 3 m centré sur elle, et elle se déplace dans les limites de sa Vitesse de nage. Le Cube constitue une zone à Visibilité nulle pendant 1 minute.",
+  };
+
+  it("lit le déclencheur, le côté du Cube et l'usage, en anglais comme en français", () => {
+    expect(nuageDEncreDe([geante])).toEqual({ nom: geante.name, declencheur: "degats", cote: 3, usage: "ink-cloud" });
+    expect(nuageDEncreDe([petite])).toMatchObject({ declencheur: "fin_de_tour_au_contact", cote: 1.5 });
+    expect(nuageDEncreDe([fr])).toMatchObject({ declencheur: "degats", cote: 3 });
+    expect(nuageDEncreDe([{ name: "Parry", text: "Trigger: hit. Response: +2 AC." }])).toBeNull();
+    expect(actionADeclencheur(geante)).toBe(true);
+  });
+
+  it("part sous l'eau seulement, sur son déclencheur", () => {
+    const g = nuageDEncreDe([geante])!;
+    const p = nuageDEncreDe([petite])!;
+    expect(nuageDEncreDeclenche(g, { sousLEau: true, blessee: true, pjAuContact: false })).toBe(true);
+    expect(nuageDEncreDeclenche(g, { sousLEau: false, blessee: true, pjAuContact: true })).toBe(false);
+    expect(nuageDEncreDeclenche(g, { sousLEau: true, blessee: false, pjAuContact: true })).toBe(false);
+    expect(nuageDEncreDeclenche(p, { sousLEau: true, blessee: false, pjAuContact: true })).toBe(true);
+  });
+
+  it("la zone : un Cube à Visibilité nulle posé par son objet", () => {
+    expect(zoneDEncre(3)).toEqual({ area: { shape: "cube", size: 3, origin: "point" }, anchor: "spell_object", affects: "all", scene: { obscured: "heavy" } });
   });
 });

@@ -26,7 +26,7 @@ import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
-import { ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
@@ -48,7 +48,9 @@ import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getCombatById, insertSummonedParticipant, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { randomUUID } from "node:crypto";
+import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
@@ -64,6 +66,11 @@ import {
   moulinetDe,
   moulinetDeclenche,
   type ProfilDeMoulinet,
+  nuageDEncreDe,
+  nuageDEncreDeclenche,
+  zoneDEncre,
+  ROUNDS_DU_NUAGE_D_ENCRE,
+  type ProfilDeNuageDEncre,
   etatsDeLEngloutie,
   etatsLevesParLaRegurgitation,
   lancerLesDegats,
@@ -81,7 +88,7 @@ import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/roll
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
-import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
+import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage } from "@/src/core/rules/npcPlanMoves";
 import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -138,6 +145,8 @@ import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreat
 type TypedClient = SupabaseClient<Database>;
 
 const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
+/** V4-184 : la clé de l'objet et de l'effet du Nuage d'encre (zone posée par une réaction de pieuvre). */
+const CLE_NUAGE_D_ENCRE = "ink-cloud";
 
 /**
  * ADR 0121, point 5 (V3.2-73) — Les PNJ du combat jouent leur tour, entre deux
@@ -297,6 +306,8 @@ export async function jouerTourDesPnj(
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
+  /** V4-184 : le Nuage d'encre (pieuvres), par fiche, avec ses vitesses de nage et à pied (mètres). */
+  const encres = new Map<string, { profil: ProfilDeNuageDEncre; nage: number | null; pied: number }>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
@@ -308,6 +319,8 @@ export async function jouerTourDesPnj(
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
     if (division) divisions.set(b.entity_id, division);
+    const encre = nuageDEncreDe(parsed.data.reactions);
+    if (encre) encres.set(b.entity_id, { profil: encre, nage: vitesseDeNage(parsed.data.speed), pied: speedInMetres(parsed.data.speed) });
     if (regen) regenerations.set(b.entity_id, regen);
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
     statblocks.set(b.entity_id, parsed.data);
@@ -1815,6 +1828,31 @@ export async function jouerTourDesPnj(
     };
     const aPortee = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
     const concentre = (pnj.concentration ?? null) !== null || concentrationsApres.has(pnj.id);
+    // V4-184 : l'Arme spirituelle (fanatique de secte) : lancée, elle frappe aussitôt ; elle flotte encore, elle refrappe
+    // (action bonus). Sans jeton : elle frappe l'ennemi debout le plus proche à 18 m du lanceur, le personnage d'abord.
+    const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
+    const armeEnJeu = aSonArmeSpirituelle(clesDEtats(pnj), pnj.id);
+    const armeALancer = armeEnJeu || concentre || incantation.bonusAttaque === null ? undefined : dispo("spiritual-weapon");
+    if ((armeEnJeu || armeALancer) && fiche && incantation.bonusAttaque !== null) {
+      const ennemis = lignes.filter((l) => campDe(l) !== campDe(pnj) && auCombat(l)).map((l) => ({ id: l.id, pv: pv.get(l.id) ?? 0, distance: aPortee(l), ligne: l }));
+      const cible = cibleDArmeSpirituelle(ennemis, pj.id);
+      if (cible) {
+        const marque = marqueDArmeSpirituelle(pnj.id);
+        if (armeALancer) {
+          await toucher(pnj, 0, [marque]);
+          await tenirLEtatDuSort(pnj, { sortKey: "spiritual-weapon", nom: "Arme spirituelle", etats: [marque], concentration: true, repete: null, lanceurId: pnj.id });
+          concentrationsApres.set(pnj.id, { label: "Arme spirituelle" });
+          depenser(armeALancer);
+          faits.push(`${pnj.label} lance Arme spirituelle (action bonus) : une arme de force paraît près de ${cible.ligne.label}, tant qu'il se concentre.`);
+        } else {
+          depenserActionBonus(pnj, null);
+          faits.push(`${pnj.label} fait frapper son Arme spirituelle (action bonus).`);
+        }
+        const attaque = attaqueDArmeSpirituelle({ bonusAttaque: incantation.bonusAttaque, modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]), niveau: armeALancer?.niveauLance ?? null });
+        await frapper(pnj, cible.ligne, [attaque], "", 0, true);
+        return;
+      }
+    }
     const benediction = concentre ? undefined : dispo("bless");
     if (benediction) {
       const ids = ciblesDeBenediction(pnj.id, allies.filter((l) => l.id !== pj.id && auCombat(l)).map((l) => ({ id: l.id, pv: pv.get(l.id) ?? 0, distance: aPortee(l) })));
@@ -2135,6 +2173,78 @@ export async function jouerTourDesPnj(
   const eteindreDefensesMulti = (finissantId: string): void => {
     for (const l of lignes) for (const key of defensesMultiattaqueEteintes(clesDEtats(l), finissantId)) retirerMarque(l, key);
   };
+  /**
+   * V4-184 — le Nuage d'encre (pieuvre géante : blessée depuis son dernier tour ; pieuvre : le personnage finit son
+   * tour à son contact), sous l'eau : le personnage sous l'eau (son souffle suivi, V4-110), ou une créature qui ne fait
+   * que ramper hors de l'eau (3 m au plus à pied, et nage). Sa réaction et son usage dépensés ; sur le plan, un objet
+   * « Nuage d'encre » posé à sa place porte la zone (Cube à Visibilité nulle, 1 minute, ADR 0162), qu'elle quitte en
+   * nageant au plus loin du personnage. Sans plan, elle s'éloigne (zone « loin »).
+   */
+  const nuagesDEncre = async () => {
+    const pjSousLEau = Object.keys(scene.sousLEau ?? {}).length > 0;
+    for (const l of lignes) {
+      const e = l.entity_id ? encres.get(l.entity_id) : undefined;
+      if (!e || l.id === pj.id || !auCombat(l) || !peutReagir(l, scene, definitions) || !reactionLibreCeRound(usageDe(l), combat.round)) continue;
+      if (e.profil.usage && !usageDisponible(l)(e.profil.usage)) continue;
+      const sousLEau = pjSousLEau || (e.nage !== null && e.pied <= 3.01 && e.nage > e.pied);
+      const pjAuContact = contactEntre(l, pj) === true;
+      if (!nuageDEncreDeclenche(e.profil, { sousLEau, blessee: typesSubis(clesDEtats(l)).length > 0, pjAuContact })) continue;
+      await depenserReaction(supabase, l, combat, params.callerId);
+      if (e.profil.usage) usagesApres.set(l.id, depenserUsage(usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>), e.profil.usage));
+      const nom = abilityName(e.profil.nom);
+      const nage = e.nage ?? e.pied;
+      if (surLePlanPnj(l)) {
+        const objet = await insertSummonedParticipant(supabase, {
+          id: randomUUID(),
+          summoner: { ...l, pos_x: at[l.id]!.x, pos_y: at[l.id]!.y },
+          ruleKey: CLE_NUAGE_D_ENCRE,
+          label: nom,
+          ac: null,
+          hpMax: null,
+          controlledBy: null,
+          sourceRuleKey: CLE_NUAGE_D_ENCRE,
+        });
+        const effet: ActiveDurableEffect = {
+          instanceId: `reaction:${CLE_NUAGE_D_ENCRE}:${l.id}`,
+          effectId: CLE_NUAGE_D_ENCRE,
+          activationId: `reaction:${CLE_NUAGE_D_ENCRE}`,
+          label: nom,
+          bearer: `participant:${l.id}`,
+          source: `participant:${l.id}`,
+          conditions: [],
+          modifiers: [],
+          concentration: false,
+          endsOn: [],
+          remainingRounds: ROUNDS_DU_NUAGE_D_ENCRE,
+          untilTurnEnd: null,
+          untilRest: false,
+          tokenGrants: null,
+          tokenUsesLeft: 0,
+          startedRound: combat.round,
+          zone: zoneDEncre(e.profil.cote),
+        };
+        const row = effectToRow(effet, CLE_NUAGE_D_ENCRE);
+        await insertFeatureEffect(supabase, {
+          campaignId: params.campaignId,
+          bearer: { participantId: l.id },
+          label: row.label,
+          sourceKey: row.source_key,
+          modifiers: row.modifiers as unknown as Json,
+          duration: row.duration as unknown as Json,
+          payload: row.payload as unknown as Json,
+        });
+        const pas = stepAway(plan!, at, l.id, pj.id, nage);
+        if (pas && pas.metres > 0) deplacer(l, pas.point);
+        faits.push(
+          `${l.label} lâche son ${nom} (réaction) : un Cube d'encre de ${metresFr(e.profil.cote)} à Visibilité nulle (${objet.label}, 1 minute)` +
+            (pas && pas.metres > 0 ? `, et nage de ${metresFr(pas.metres)} au loin.` : "."),
+        );
+      } else {
+        if (l.entity_id) present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "far" } : p));
+        faits.push(`${l.label} lâche son ${nom} (réaction) : l'eau se trouble d'encre noire, et elle nage au loin (${metresFr(nage)}).`);
+      }
+    }
+  };
   // V4-142 : la fin du tour du personnage. Englouti, s'il a porté assez de dégâts depuis l'intérieur (lus contre les PV que la
   // créature avait à la fin du passage d'avant, `MARQUE_PV_ENGLOUTISSEMENT`), elle fait sa sauvegarde de Constitution ou
   // régurgite ce qu'elle a englouti, À terre. Une créature morte libère ce qu'elle avait englouti (il s'en extrait, À terre).
@@ -2167,6 +2277,10 @@ export async function jouerTourDesPnj(
       else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
     }
   }
+
+  // V4-184 : le Nuage d'encre, à la fin du tour du personnage (sa réaction) : sous l'eau, la pieuvre blessée (ou que le
+  // personnage serre de près) lâche un Cube d'encre à Visibilité nulle là où elle est, puis nage au plus loin de lui.
+  if (!params.reprise && !avantLePjSeulement && encres.size > 0) await nuagesDEncre();
 
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
@@ -2972,6 +3086,8 @@ export async function jouerTourDesPnj(
           ...incantation,
           sorts: incantation.sorts.filter((s) => {
             const m = mecaniques.get(s.key);
+            // V4-184 : déjà concentré sur un sort lancé ce tour (Arme spirituelle, Bénédiction), il n'en lance pas un second.
+            if (m?.concentration && concentrationsApres.has(pnj.id)) return false;
             return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
           }),
         };

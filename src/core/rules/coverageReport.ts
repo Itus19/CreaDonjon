@@ -109,7 +109,7 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
 }
 
 /** V4-176 : les sorts qu'un PNJ lance en action bonus en solo (le soin de `soinBonus`, les renforts de `renfortBonus`). */
-const SORTS_DE_RENFORT_JOUES: readonly string[] = ["bless", "sanctuary", "cure-wounds", "healing-word"];
+const SORTS_DE_RENFORT_JOUES: readonly string[] = ["bless", "sanctuary", "cure-wounds", "healing-word", "spiritual-weapon"];
 
 function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
