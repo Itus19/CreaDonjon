@@ -369,6 +369,15 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
     expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { kind: "weapon", itemId: "arc", proieSuperieure: "hob" } });
   });
 
+  it("Proie supérieure et dé de la table : les dés saisis partent avec la pastille (V4-159)", async () => {
+    reponduPar(touche);
+    const sortie = await preReglageCible(rodeuse()).lancer?.("gob1", { avantage: "normal" });
+    const fetchSimule = reponduPar({ ...touche, verdict: null, chained: null });
+    await sortie?.suite?.lancer({ pastilles: ["proie:hob"], des: [{ faces: 8, value: 6 }] });
+    const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { proieSuperieure: "hob" }, tableDice: [{ faces: 8, value: 6 }] });
+  });
+
   it("Savoir du chasseur : une étiquette dans la liste des cibles de la joueuse", () => {
     const cibles = preReglageCible(rodeuse({ savoir: { gob1: "Résiste : froid" } })).cibles;
     expect(cibles?.find((c) => c.id === "gob1")?.savoir).toBe("Résiste : froid");

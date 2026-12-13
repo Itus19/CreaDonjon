@@ -317,7 +317,8 @@ export default function OutilDes({
   async function lancer(relance: boolean, desSaisis?: readonly DeSaisiUi[]) {
     if (enCours) return;
     if (suiteAttendue && !relance) {
-      await lancerSuite(suiteAttendue);
+      // V4-159 (limite comblée) : les dés des dégâts saisis à la table partent avec les pastilles cochées.
+      await lancerSuite(suiteAttendue, desSaisis);
       return;
     }
     let url: string;
