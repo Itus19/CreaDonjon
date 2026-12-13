@@ -2682,6 +2682,8 @@
   "fenetreDemande": {
     "titreReaction": "Reaction available · for {nom}",
     "titreSauvegarde": "Saving throw requested · for {nom}",
+    "titrePret": "Readied action · {nom}",
+    "notePret": "Only the GM triggers a readied action: choose whether the trigger happened.",
     "titreReactionJoueuse": "Reaction available",
     "note": "The same window is open on {nom}'s phone. The first answer closes the other.",
     "plusTard": "Later",
@@ -2699,7 +2701,9 @@
       "repondre": "Answer for them",
       "opportunite": "{nom}: opportunity attack on {objet}",
       "reaction": "{nom}: reaction against {objet}",
-      "sauvegarde": "{nom}: {objet}"
+      "sauvegarde": "{nom}: {objet}",
+      "pret": "{nom}: readied action, {objet} is acting",
+      "decider": "Decide"
     },
     "aria": "Battle screen",
     "ordreDuTour": "Turn order",

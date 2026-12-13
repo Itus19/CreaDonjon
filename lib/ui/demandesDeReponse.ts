@@ -1,15 +1,19 @@
 import { attenteDeReponse, type DemandeSauvegarde } from "@/lib/ui/sauvegardes";
 import type { OffreDuCombat } from "@/lib/ui/offresOpportunite";
 import type { ReactionDuCombat } from "@/lib/ui/offresReaction";
+import type { PretDuCombat } from "@/lib/ui/pretsTable";
 
 /**
  * V4-162 — les demandes faites à un PJ, vues du côté du MJ : le bandeau doré en bas du plan, la pastille de
  * la ligne du PJ, et la fenêtre « Répondre à sa place ». Pur : aucune lecture, tout vient de ce que le
  * tracker a déjà (offres du tour, sauvegardes demandées, participants). Un monstre ne demande rien à personne :
  * seules les demandes dont la personne qui répond est un PJ sont listées.
+ *
+ * Les actions préparées (V4-67) s'y ajoutent : seul le MJ les déclenche, mais il doit les voir sans ouvrir
+ * l'onglet « En attente » ; celles d'un monstre comptent aussi, puisque c'est encore le MJ qui décide.
  */
 
-export type GenreDeDemande = "opportunite" | "reaction" | "sauvegarde";
+export type GenreDeDemande = "opportunite" | "reaction" | "sauvegarde" | "pret";
 
 export interface DemandeDuBandeau {
   /** Stable d'un rendu à l'autre : sert de clé et de lien entre le bandeau et la fenêtre. */
@@ -34,6 +38,9 @@ export function demandesDuBandeau(p: {
   offres: readonly OffreDuCombat[];
   reactions: readonly ReactionDuCombat[];
   sauvegardes: readonly DemandeSauvegarde[];
+  /** Les actions préparées à rappeler pendant le tour de `actif` (son nom devient l'objet). */
+  prets?: readonly PretDuCombat[];
+  actif?: string | null;
 }): DemandeDuBandeau[] {
   const pj = new Map(p.participants.filter((l) => l.source_kind === "entity").map((l) => [l.id, l.label]));
   const liste: DemandeDuBandeau[] = [];
@@ -51,11 +58,16 @@ export function demandesDuBandeau(p: {
     if (ligne.source_kind !== "entity" && attenteDeReponse(d, ligne.label).qui === "mj") continue;
     liste.push({ id: idDeSauvegarde(d), genre: "sauvegarde", participantId: ligne.id, qui: ligne.label, objet: d.label });
   }
+  for (const r of p.prets ?? []) {
+    if (!p.actif) break;
+    liste.push({ id: idDePret(r), genre: "pret", participantId: r.holderId, qui: r.holder, objet: p.actif });
+  }
   return liste;
 }
 
 export const idDOffre = (o: Pick<OffreDuCombat, "reactorId" | "moverId">) => `opp:${o.reactorId}:${o.moverId}`;
 export const idDeReaction = (r: Pick<ReactionDuCombat, "reactorId" | "regle" | "sourceId">) => `rea:${r.reactorId}:${r.regle}:${r.sourceId}`;
+export const idDePret = (r: Pick<PretDuCombat, "holderId">) => `pret:${r.holderId}`;
 export const idDeSauvegarde = (d: Pick<DemandeSauvegarde, "id">) => `sav:${d.id}`;
 
 /** Les lignes du plan qui portent la pastille dorée. */

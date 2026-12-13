@@ -2683,6 +2683,8 @@
   "fenetreDemande": {
     "titreReaction": "Réaction possible · pour {nom}",
     "titreSauvegarde": "Sauvegarde demandée · pour {nom}",
+    "titrePret": "Action préparée · {nom}",
+    "notePret": "Seul le MJ déclenche une action préparée : choisis si le déclencheur a eu lieu.",
     "titreReactionJoueuse": "Réaction possible",
     "note": "La même fenêtre est ouverte sur le téléphone de {nom}. La première réponse ferme l'autre.",
     "plusTard": "Plus tard",
@@ -2700,7 +2702,9 @@
       "repondre": "Répondre à sa place",
       "opportunite": "{nom} : attaque d'opportunité sur {objet}",
       "reaction": "{nom} : réaction contre {objet}",
-      "sauvegarde": "{nom} : {objet}"
+      "sauvegarde": "{nom} : {objet}",
+      "pret": "{nom} : action préparée, {objet} agit",
+      "decider": "Décider"
     },
     "aria": "Écran de bataille",
     "ordreDuTour": "Ordre du tour",

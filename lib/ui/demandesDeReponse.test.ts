@@ -52,4 +52,17 @@ describe("V4-162 — les demandes du bandeau du MJ", () => {
     expect(cleDuRefus("mj")).toBe("dejaRepondu.joueuse");
     expect(cleDuRefus("joueuse")).toBe("dejaRepondu.mj");
   });
+
+  it("V4-166 : rappelle les actions préparées, d'un PJ comme d'un monstre, pendant le tour de l'actif", () => {
+    const prets = [
+      { holderId: "ly", holder: "Lyra", declencheur: "approche" as const, action: "attaque" as const },
+      { holderId: "go", holder: "Gobelin 1", declencheur: "sort" as const, action: "attaque" as const },
+    ];
+    const l = demandesDuBandeau({ participants, offres: [], reactions: [], sauvegardes: [], prets, actif: "Worg" });
+    expect(l).toEqual([
+      { id: "pret:ly", genre: "pret", participantId: "ly", qui: "Lyra", objet: "Worg" },
+      { id: "pret:go", genre: "pret", participantId: "go", qui: "Gobelin 1", objet: "Worg" },
+    ]);
+    expect(demandesDuBandeau({ participants, offres: [], reactions: [], sauvegardes: [], prets, actif: null })).toEqual([]);
+  });
 });

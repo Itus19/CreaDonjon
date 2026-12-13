@@ -152,7 +152,7 @@ export default function EcranDeBataille({
                   <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="min-w-0 flex-1 text-sm text-ink">{t(`demandes.${d.genre}`, { nom: d.qui, objet: d.objet })}</span>
                     <button type="button" onClick={() => onRepondre?.(d.id)} className="min-h-9 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover">
-                      {t("demandes.repondre")}
+                      {t(d.genre === "pret" ? "demandes.decider" : "demandes.repondre")}
                     </button>
                   </li>
                 ))}
