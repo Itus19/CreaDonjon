@@ -2718,6 +2718,12 @@
     }
   },
   "planCombat": {
+    "murPoser": "Poser : {nom}",
+    "murRetourner": "⇄ Côté brûlant",
+    "murRetournerAide": "Retourner le côté actif de {nom}",
+    "murAnnuler": "Annuler la pose du mur",
+    "murErreur": "Le mur n'a pas pu être posé.",
+    "murEtape": { "debut": "Touche le plan au début de {nom}.", "fin": "Touche le plan à la fin de {nom} (sa longueur s'arrête au maximum du sort).", "centre": "Touche le plan au centre de {nom}.", "bord": "Touche le plan sur le bord de {nom} (son rayon s'arrête au maximum du sort)." },
     "cache": "caché",
     "invisible": "invisible",
     "planTitre": "Plan du combat",

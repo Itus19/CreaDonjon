@@ -394,6 +394,22 @@ export interface ZoneDurable {
   epargnes?: string[];
   /** Ce qui reste de la zone ; rendu au MJ seulement. */
   duree?: DureeDeZone;
+  /** V4-143 : la zone est un mur (miroir de `MurDuPlan`, côté serveur). */
+  mur?: MurDurable;
+}
+
+/** V4-143 — un mur sur le plan : sa forme, son orientation, son côté actif. */
+export interface MurDurable {
+  forme: "ligne" | "anneau";
+  angle: number;
+  taille: number;
+  tailleMax: number;
+  epaisseur: number;
+  cote: "left" | "right" | "inside" | "outside" | null;
+  portee: number | null;
+  bloquePassage: boolean;
+  bloqueVue: boolean;
+  posable: boolean;
 }
 
 /** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
@@ -415,6 +431,10 @@ export interface ZonePeinte {
   opaque: boolean;
   /** Où écrire le nom, en mètres : au-dessus de la forme. */
   etiquette: Point;
+  /** V4-143 : un anneau se peint d'un trait, sans remplir le dedans. */
+  traitSeul?: boolean;
+  /** V4-143 : la bande du côté actif d'un mur (Mur de feu), teintée de rouge. */
+  bande?: ContourZone;
 }
 
 /** Les teintes des zones, une par zone dans l'ordre ; littérales pour Tailwind. */
@@ -433,6 +453,12 @@ export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pic
   zones.forEach((z, i) => {
     const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
     if (!centre) return;
+    if (z.mur) {
+      const peint = murPeint(z.mur, centre);
+      const couleur = z.mur.bloqueVue ? OPAQUE : TEINTES[i % TEINTES.length];
+      out.push({ id: z.id, label: z.label, ...peint, teinte: couleur.teinte, texte: couleur.texte, opaque: false });
+      return;
+    }
     const contour = contourZone({ shape: z.forme === "carre" ? "cube" : "sphere", size: z.taille, origin: "point" }, centre);
     if (!contour) return;
     const couleur = z.opaque ? OPAQUE : TEINTES[i % TEINTES.length];
@@ -440,4 +466,40 @@ export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pic
     out.push({ id: z.id, label: z.label, contour, teinte: couleur.teinte, texte: couleur.texte, opaque: z.opaque, etiquette: { x: centre.x, y: centre.y - haut } });
   });
   return out;
+}
+
+/** Les deux bouts d'un mur en ligne autour de son centre (mêmes conventions que le noyau : angle en degrés, y vers le bas). */
+export function boutsDUnMur(mur: Pick<MurDurable, "angle" | "taille">, centre: Point): [Point, Point] {
+  const r = (mur.angle * Math.PI) / 180;
+  const h = mur.taille / 2;
+  return [
+    { x: centre.x - Math.cos(r) * h, y: centre.y - Math.sin(r) * h },
+    { x: centre.x + Math.cos(r) * h, y: centre.y + Math.sin(r) * h },
+  ];
+}
+
+/**
+ * V4-143 — le dessin d'un mur : une bande fine le long du tracé (au moins
+ * 30 cm, pour qu'on la voie), ou un anneau ; et la bande de son côté actif
+ * (Mur de feu : 3 m du côté qui brûle), à droite ou à gauche du tracé tel
+ * qu'on le voit, dedans ou dehors de l'anneau.
+ */
+export function murPeint(mur: MurDurable, centre: Point): Pick<ZonePeinte, "contour" | "etiquette" | "traitSeul" | "bande"> {
+  const portee = mur.cote && mur.portee ? mur.portee : 0;
+  if (mur.forme === "anneau") {
+    const bande: ContourZone | undefined = portee > 0 ? { type: "cercle", centre, rayon: mur.cote === "inside" ? Math.max(0.1, mur.taille - portee / 2) : mur.taille + portee / 2 } : undefined;
+    return { contour: { type: "cercle", centre, rayon: mur.taille }, etiquette: { x: centre.x, y: centre.y - mur.taille }, traitSeul: true, ...(bande ? { bande } : {}) };
+  }
+  const [a, b] = boutsDUnMur(mur, centre);
+  const contour = contourZone({ shape: "line", size: mur.taille, width: Math.max(mur.epaisseur, 0.3), origin: "point" }, a, b) ?? { type: "polygone" as const, points: [a, b] };
+  let bande: ContourZone | undefined;
+  if (portee > 0) {
+    // La normale « à droite » du tracé a→b sur le plan (y vers le bas) : (−uy, ux).
+    const r = (mur.angle * Math.PI) / 180;
+    const s = mur.cote === "left" ? -1 : 1;
+    const nx = -Math.sin(r) * s * portee;
+    const ny = Math.cos(r) * s * portee;
+    bande = { type: "polygone", points: [a, b, { x: b.x + nx, y: b.y + ny }, { x: a.x + nx, y: a.y + ny }] };
+  }
+  return { contour, etiquette: { x: centre.x, y: centre.y - 0.6 }, ...(bande ? { bande } : {}) };
 }

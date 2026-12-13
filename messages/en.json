@@ -2717,6 +2717,12 @@
     }
   },
   "planCombat": {
+    "murPoser": "Place: {nom}",
+    "murRetourner": "⇄ Burning side",
+    "murRetournerAide": "Flip the active side of {nom}",
+    "murAnnuler": "Cancel placing the wall",
+    "murErreur": "The wall could not be placed.",
+    "murEtape": { "debut": "Touch the plan where {nom} starts.", "fin": "Touch the plan where {nom} ends (its length stops at the spell's maximum).", "centre": "Touch the plan at the centre of {nom}.", "bord": "Touch the plan on the edge of {nom} (its radius stops at the spell's maximum)." },
     "cache": "hidden",
     "invisible": "invisible",
     "planTitre": "Combat plan",

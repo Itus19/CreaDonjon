@@ -2,6 +2,7 @@
 
 import PlanCombat, { type PlanCombatProps } from "./PlanCombat";
 import { useZonesDurables } from "./useZonesDurables";
+import { gesteDeMur } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A) — le plan du combat avec ses zones qui durent. Les zones
@@ -11,5 +12,6 @@ import { useZonesDurables } from "./useZonesDurables";
  */
 export default function PlanAvecZones({ campaignId, combatId, cle, ...plan }: Omit<PlanCombatProps, "zonesDurables"> & { campaignId: string; combatId: string; cle: string }) {
   const zonesDurables = useZonesDurables(campaignId, combatId, cle);
-  return <PlanCombat {...plan} zonesDurables={zonesDurables} />;
+  // V4-143 : poser un mur (deux touches) ou retourner son côté actif.
+  return <PlanCombat {...plan} zonesDurables={zonesDurables} onMur={gesteDeMur(campaignId, combatId)} />;
 }
