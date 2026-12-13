@@ -102,3 +102,13 @@ describe("V4-114 — la phrase du moteur", () => {
     ).toBe("Le garde, sous Confusion (d10 : 7), frappe au hasard la créature à son contact : Brug.");
   });
 });
+
+describe("pointDErrance — V4-114, Confusion 1 : toute sa vitesse dans une direction tirée", () => {
+  it("le nord monte vers le haut du plan (y décroît), l'est va vers la droite", async () => {
+    const { pointDErrance } = await import("./conduite");
+    expect(pointDErrance({ x: 5, y: 5 }, "north", 9)).toEqual({ x: 5, y: -4 });
+    expect(pointDErrance({ x: 5, y: 5 }, "east", 9)).toEqual({ x: 14, y: 5 });
+    expect(pointDErrance({ x: 5, y: 5 }, "south", 3)).toEqual({ x: 5, y: 8 });
+    expect(pointDErrance({ x: 5, y: 5 }, "west", 3)).toEqual({ x: 2, y: 5 });
+  });
+});

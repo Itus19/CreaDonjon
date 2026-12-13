@@ -70,8 +70,8 @@ import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
-import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
-import { conduiteDuTour, faitDeConduite } from "@/src/core/rules/conduite";
+import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
+import { conduiteDuTour, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -2031,8 +2031,28 @@ export async function jouerTourDesPnj(
           if (await frapper(pnj, visee, [auContact], "", 0)) break;
         }
         continue;
+      } else if (g.kind === "wander") {
+        // Confusion 1 : tout son mouvement dans la direction tirée, sur le plan (murs et places prises tranchés par le pas).
+        // Sans plan, rien ne dit où le mène l'est ou l'ouest : il reste dans sa zone, le récit dit qu'il erre.
+        const depart = at[pnj.id];
+        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse) : null;
+        if (!pas || pas.metres <= 0) {
+          faits.push(surLePlan ? `${fait.replace(/\.$/, "")}, mais aucun passage ne s'ouvre de ce côté.` : fait);
+          continue;
+        }
+        const posPj = at[pj.id];
+        const quitteLAllonge = posPj !== undefined && pnj.is_ally !== pj.is_ally && distance(depart!, posPj) <= CONTACT_METRES + 0.01 && distance(pas.point, posPj) > CONTACT_METRES + 0.01;
+        faits.push(`${fait.replace(/\.$/, "")} (${String(pas.metres).replace(".", ",")} m).`);
+        // V4-65 : il quitte l'allonge du personnage sans se désengager : le personnage peut le frapper au passage.
+        if (quitteLAllonge && pjPeutFrapper && pj.entity_id) {
+          faits.push(`${pnj.label} quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
+          pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true, vers: pas.point, suite: [] };
+          break;
+        }
+        deplacer(pnj, pas.point);
+        continue;
       } else {
-        // Halte, Lâche, et Confusion 1 à 6 : il ne fait rien de son tour (l'errance ne bouge pas encore son jeton).
+        // Halte, Lâche, et Confusion 2 à 6 : il ne fait rien de son tour.
         faits.push(fait);
         continue;
       }

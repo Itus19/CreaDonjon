@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Rng } from "../dice/rng";
+import type { Point } from "./geometry";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
 
 /**
@@ -35,6 +36,23 @@ export type ConductOrder = (typeof CONDUCT_ORDERS)[number];
 
 export const DIRECTIONS = ["north", "east", "south", "west"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
+
+/**
+ * Où l'errance (Confusion, 1 au d10) mène, à vol d'oiseau : `metres` dans la direction tirée, le nord en haut
+ * du plan (y = 0, comme `planSight`). Le pas réel (murs, places prises) est tranché par `stepToward`.
+ */
+export function pointDErrance(from: Point, direction: Direction, metres: number): Point {
+  switch (direction) {
+    case "north":
+      return { x: from.x, y: from.y - metres };
+    case "south":
+      return { x: from.x, y: from.y + metres };
+    case "east":
+      return { x: from.x + metres, y: from.y };
+    case "west":
+      return { x: from.x - metres, y: from.y };
+  }
+}
 
 const zConductTable = z
   .object({

@@ -29,6 +29,7 @@ let effetsEnBase: { id: string; label: string; entity_id: string | null; combat_
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
+export const lus = () => effetsAppliques;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
