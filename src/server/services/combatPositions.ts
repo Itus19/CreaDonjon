@@ -22,7 +22,7 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
-import { disperserLesGaz } from "@/src/server/services/souffleDuVent";
+import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
@@ -263,6 +263,7 @@ export async function moveParticipant(
     for (const vent of zones.scene.zones.filter((z) => z.zone.aimed && z.zone.wind?.disperses_gas && z.bearer === cle)) {
       try {
         frappes.push(...(await disperserLesGaz(supabase, { campaignId: params.campaignId, combat, lignes: zones.lignes, scene: zones.scene, vent, callerIsGm })));
+        frappes.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: zones.lignes, vent, callerIsGm })));
       } catch (e) {
         console.error("Dispersion des gaz impossible après un pas", params.participantId, e);
       }

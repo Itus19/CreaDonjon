@@ -1,5 +1,5 @@
 import "server-only";
-import { disperserLesGaz, eteindreLesFlammes } from "@/src/server/services/souffleDuVent";
+import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
@@ -788,21 +788,24 @@ export async function pasDuPjEnCombat(
       }
     }
   }
-  // V4-187 : à sa nouvelle place, sa Bourrasque éteint aussi les flammes nues du plan (chandelles, chandeliers).
-  // Rien n'est lu sans flamme nue au plan.
-  if (params.campaignId && params.plan.furniture.some((f) => f.light?.open === true)) {
+  // V4-187 : à sa nouvelle place, sa Bourrasque éteint aussi les flammes nues : celles du plan (chandelles, chandeliers),
+  // et celles que portent les créatures de fiche dans sa ligne (torche, bougie, lampe). Rien n'est lu sans l'une ni l'autre.
+  const flammesAuPlan = params.plan.furniture.some((f) => f.light?.open === true);
+  const porteurs = params.rows.some((r) => r.entity_id !== null && r.entity_id !== params.pcId);
+  if (params.campaignId && (flammesAuPlan || porteurs)) {
     try {
       const zones = scene ?? (await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true }));
-      const siens = zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer === params.pcId);
-      const sceneDuJeu = siens.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
+      const siens = zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer === params.pcId).map((z) => ({ ...z, centre: pas.point }));
+      for (const vent of siens) disperses.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: combat.campaign_id, lignes: params.rows, vent, callerIsGm: true })));
+      const sceneDuJeu = flammesAuPlan && siens.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
       const lu = sceneDuJeu ? await planDeLaPiece(supabase, sceneDuJeu) : null;
       const partie = lu ? await getCampaignById(supabase, params.campaignId) : null;
       const callerId = partie?.gm_user_id ?? null;
       if (sceneDuJeu && lu && callerId) {
-        for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent: { ...vent, centre: pas.point }, callerId })));
+        for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent, callerId })));
       }
     } catch (e) {
-      console.error("V4-187 : flammes du plan non soufflées après le pas du personnage", combat.id, e);
+      console.error("V4-187 : flammes non soufflées après le pas du personnage", combat.id, e);
     }
   }
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.

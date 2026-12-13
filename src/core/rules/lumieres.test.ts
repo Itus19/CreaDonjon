@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "../../i18n/fr";
+import { allumer, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+
+describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
+  it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
+    expect(lumiereDeLObjet("torch")).toMatchObject({ vive: 6, faible: 6, minutes: 60, flammeNue: true });
+    expect(lumiereDeLObjet("candle")).toMatchObject({ vive: 1.5, faible: 1.5, minutes: 60, flammeNue: true });
+    expect(lumiereDeLObjet("lamp")).toMatchObject({ vive: 4.5, faible: 9, minutes: 360, flammeNue: true });
+    expect(lumiereDeLObjet("lantern-hooded")).toMatchObject({ vive: 9, faible: 9, flammeNue: false, capuchon: true });
+    expect(lumiereDeLObjet("rope")).toBeNull();
+  });
+
+  it("allumer pose un effet lié à la ligne du sac, qui éclaire et dure", () => {
+    const e = allumer(lumiereDeLObjet("torch")!, { ligneId: "l1", porteur: "ilse", round: 2 });
+    expect(e).toMatchObject({ effectId: "lumiere", activationId: "lumiere:l1", item: "item:l1", label: "Torche allumée", remainingRounds: 600, tags: ["open_flame"] });
+    expect(e.modifiers).toEqual([
+      { target: "light.bright", op: "max", value: 6 },
+      { target: "light.dim", op: "max", value: 6 },
+    ]);
+    const lanterne = allumer(lumiereDeLObjet("lantern-hooded")!, { ligneId: "l2", porteur: "ilse", round: null });
+    expect(lanterne.tags).toBeUndefined();
+  });
+
+  it("la lanterne au capuchon baissé ne donne plus que 1,50 m de lumière faible", () => {
+    const l = allumer(lumiereDeLObjet("lantern-hooded")!, { ligneId: "l2", porteur: "ilse", round: null });
+    const b = baisserLeCapuchon(l, true);
+    expect(b.modifiers).toEqual([{ target: "light.dim", op: "max", value: 1.5 }]);
+    expect(baisserLeCapuchon(b, false).modifiers).toEqual(l.modifiers);
+  });
+
+  it("retrouve la lumière allumée d'une ligne, et les flammes nues que porte quelqu'un", () => {
+    const t = allumer(lumiereDeLObjet("torch")!, { ligneId: "l1", porteur: "ilse", round: null });
+    const l = allumer(lumiereDeLObjet("lantern-hooded")!, { ligneId: "l2", porteur: "ilse", round: null });
+    expect(lumiereAllumee([t, l], "l1")).toBe(t);
+    expect(lumiereAllumee([t, l], "l3")).toBeUndefined();
+    expect(flammesNuesPortees([t, l])).toEqual([t]);
+  });
+
+  it("allumer demande une boîte d'allume-feu dans le sac", () => {
+    expect(peutAllumer([{ ref: "torch" }, { ref: CLE_BOITE_D_ALLUME_FEU }])).toBe(true);
+    expect(peutAllumer([{ ref: "torch" }])).toBe(false);
+  });
+});
+
+describe("V4-187 — « j'allume ma torche » en solo", () => {
+  const lire = (t: string) => lireGesteDeLumiere(t, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR);
+  it("lit le geste et la lumière nommée", () => {
+    expect(lire("J'allume ma torche avant d'entrer")).toEqual({ geste: "allumer", cle: "torch" });
+    expect(lire("je souffle la bougie")).toEqual({ geste: "eteindre", cle: "candle" });
+    expect(lire("j'éteins ma lanterne sourde")).toEqual({ geste: "eteindre", cle: "lantern-bullseye" });
+    expect(lire("j'allume la lanterne")).toEqual({ geste: "allumer", cle: "lantern-hooded" });
+    expect(lire("je baisse le capuchon")).toEqual({ geste: "capuchon", cle: "lantern-hooded" });
+  });
+  it("ne lit rien sans lumière nommée, ni dans une hypothèse", () => {
+    expect(lire("j'allume un feu de camp")).toBeNull();
+    expect(lire("si j'allume ma torche, ils me verront")).toBeNull();
+  });
+});

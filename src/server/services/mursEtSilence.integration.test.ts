@@ -7,6 +7,7 @@ import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusa
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "@/src/core/rules/activation";
 import { effectToRow } from "@/src/core/rules/durableEffects";
+import { zonesPosees } from "@/src/core/rules/zones";
 
 vi.mock("server-only", () => ({}));
 const { advanceCombatTurnWithPcStart } = await import("./debutDeTour");
@@ -23,6 +24,8 @@ const { lumiereEnPlace } = await import("./combatPerception");
 const { apparitionDesZonesDeLObjet, deriveDesZones } = await import("./zonesALaTable");
 const { getCombatById } = await import("@/src/server/repos/combats");
 const { dirigerLeVent } = await import("./dirigerLeVent");
+const { gesteDeLumiere } = await import("./lumieresPortees");
+const { eteindreLesFlammesPortees } = await import("./souffleDuVent");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -317,6 +320,36 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     await admin.from("entity_active_effects").delete().eq("id", vent);
     await admin.from("combat_participants").delete().in("id", [cible!.id]);
     await admin.from("combat_participants").delete().eq("combat_id", combatId).eq("rule_key", "fog-cloud");
+  }, 120000);
+
+  it("V4-187 — Mira allume sa torche (boîte d'allume-feu, action Bonus) ; la Bourrasque qui passe sur elle l'éteint", async () => {
+    await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
+    const { data: sac } = await admin
+      .from("blocks")
+      .insert({
+        entity_id: mira, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
+        data: { __v: 1, items: [{ id: "t1", qty: 2, ref: { kind: "rule", key: "torch" } }, { id: "b1", qty: 1, ref: { kind: "rule", key: "tinderbox" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+      })
+      .select("id")
+      .single();
+    const r = await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "t1", geste: "allumer" });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.phrase).toContain("allume une torche");
+    expect(await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "t1", geste: "allumer" })).toEqual({ ok: false, reason: "already_lit" });
+    const flammes = async () => (await admin.from("entity_active_effects").select("id, payload").eq("entity_id", mira)).data?.filter((e) => JSON.stringify(e.payload).includes("open_flame")) ?? [];
+    expect(await flammes()).toHaveLength(1);
+
+    // Une Bourrasque qui part de (30 ; 40) vers +x passe sur Mira, en (40 ; 40).
+    const PLAYABLE_VENT = zActivationBlockData.parse(PLAYABLE["gust-of-wind"]?.activation);
+    const plan = planActivation({ block: PLAYABLE_VENT, activationId: "gust-of-wind", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 2, ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } }, rng: { nextInt: () => 0 } });
+    if (!plan.ok) throw new Error(plan.reason);
+    const eff = plan.plan.applied[0]!;
+    const [vent] = zonesPosees([{ ...eff, zone: { ...eff.zone!, aim: 0 } }], () => ({ x: 30, y: 40 }));
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const phrases = await eteindreLesFlammesPortees(client(gm), { campaignId, lignes, vent: vent!, callerIsGm: true });
+    expect(phrases.join(" ")).toContain("éteint la torche de Mira");
+    expect(await flammes()).toHaveLength(0);
+    await admin.from("blocks").delete().eq("id", sac!.id);
   }, 120000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {

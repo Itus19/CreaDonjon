@@ -1,0 +1,133 @@
+/**
+ * V4-187 — les lumières qu'on allume : torche, bougie, lampe, lanternes (SRD
+ * 5.2.1, « Équipement d'aventure »). Une lumière allumée est un effet qui dure
+ * sur la personne qui la porte, lié à sa ligne du sac (`item:<id>`, comme
+ * l'Arme sacrée) : la vue lit sa lumière (`light.bright`, `light.dim`, ADR
+ * 0078), sa durée s'écoule, et une flamme nue (`open_flame`) s'éteint sous
+ * un vent fort (Bourrasque). Les nombres viennent du texte du SRD, en mètres.
+ *
+ * Fonctions pures : le serveur lit le sac, compte l'action Bonus et écrit.
+ */
+import type { ActiveDurableEffect } from "./durableEffects";
+import { premiereTournure } from "./actionsCommunes";
+import { normalizeForMatching } from "../linker/normalize";
+
+export interface LumiereDObjet {
+  /** La clé de l'objet au SRD. */
+  cle: string;
+  /** Ce que dit l'effet allumé (« Torche allumée »). */
+  allumee: string;
+  /** Son nom dans une phrase (« une torche »), et défini (« la torche »). */
+  nom: string;
+  defini: string;
+  vive: number;
+  faible: number;
+  /** Combien de temps elle brûle une fois allumée (la lampe et la lanterne : une flasque d'huile). */
+  minutes: number;
+  /** Une flamme à l'air libre (torche, bougie, lampe) ; une lanterne est protégée. */
+  flammeNue: boolean;
+  /** La lanterne à capuchon : capuchon baissé, 1,50 m de lumière faible seulement (action Bonus). */
+  capuchon?: true;
+}
+
+/** La boîte d'allume-feu : avec elle, allumer une torche, une bougie, une lampe ou une lanterne prend une action Bonus. */
+export const CLE_BOITE_D_ALLUME_FEU = "tinderbox";
+
+const LUMIERES: readonly LumiereDObjet[] = [
+  { cle: "torch", nom: "une torche", defini: "la torche", allumee: "Torche allumée", vive: 6, faible: 6, minutes: 60, flammeNue: true },
+  { cle: "candle", nom: "une bougie", defini: "la bougie", allumee: "Bougie allumée", vive: 1.5, faible: 1.5, minutes: 60, flammeNue: true },
+  { cle: "lamp", nom: "une lampe", defini: "la lampe", allumee: "Lampe allumée", vive: 4.5, faible: 9, minutes: 360, flammeNue: true },
+  { cle: "lantern-hooded", nom: "sa lanterne à capuchon", defini: "la lanterne à capuchon", allumee: "Lanterne à capuchon allumée", vive: 9, faible: 9, minutes: 360, flammeNue: false, capuchon: true },
+  // Son cône de 18 m se lit comme un rayon : la vue ne connaît pas encore de lumière dirigée.
+  { cle: "lantern-bullseye", nom: "sa lanterne sourde", defini: "la lanterne sourde", allumee: "Lanterne sourde allumée", vive: 18, faible: 18, minutes: 360, flammeNue: false },
+];
+
+/** Ce qu'éclaire un objet du sac, par sa clé de règle ; `null` s'il ne s'allume pas. */
+export function lumiereDeLObjet(cle: string | null | undefined): LumiereDObjet | null {
+  return LUMIERES.find((l) => l.cle === cle) ?? null;
+}
+
+/** L'identifiant de l'effet d'une lumière allumée. */
+export const EFFET_LUMIERE = "lumiere";
+const ROUNDS_PAR_MINUTE = 10;
+const CAPUCHON_BAISSE = 1.5;
+
+const modificateurs = (vive: number, faible: number): ActiveDurableEffect["modifiers"] => [
+  ...(vive > 0 ? [{ target: "light.bright", op: "max" as const, value: vive }] : []),
+  ...(faible > 0 ? [{ target: "light.dim", op: "max" as const, value: faible }] : []),
+];
+
+/** L'effet d'une lumière allumée, sur `porteur`, liée à la ligne `ligneId` de son sac. */
+export function allumer(l: LumiereDObjet, at: { ligneId: string; porteur: string; round: number | null }): ActiveDurableEffect {
+  return {
+    instanceId: `${EFFET_LUMIERE}:${at.ligneId}:${at.porteur}`,
+    effectId: EFFET_LUMIERE,
+    activationId: `${EFFET_LUMIERE}:${at.ligneId}`,
+    label: l.allumee,
+    bearer: at.porteur,
+    source: at.porteur,
+    conditions: [],
+    modifiers: modificateurs(l.vive, l.faible),
+    concentration: false,
+    endsOn: [],
+    remainingRounds: l.minutes * ROUNDS_PAR_MINUTE,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: at.round,
+    ruleKey: l.cle,
+    item: `item:${at.ligneId}`,
+    ...(l.flammeNue ? { tags: ["open_flame" as const] } : {}),
+  };
+}
+
+/** La lanterne à capuchon, capuchon baissé (1,50 m de lumière faible) ou relevé. */
+export function baisserLeCapuchon(e: ActiveDurableEffect, baisse: boolean): ActiveDurableEffect {
+  const l = lumiereDeLObjet(e.ruleKey);
+  if (!l?.capuchon) return e;
+  return { ...e, modifiers: baisse ? modificateurs(0, CAPUCHON_BAISSE) : modificateurs(l.vive, l.faible) };
+}
+
+/** Le capuchon est-il baissé ? */
+export function capuchonBaisse(e: ActiveDurableEffect): boolean {
+  return lumiereDeLObjet(e.ruleKey)?.capuchon === true && !e.modifiers.some((m) => m.target === "light.bright");
+}
+
+/** La lumière allumée d'une ligne du sac, parmi les effets de son porteur. */
+export function lumiereAllumee(effets: readonly ActiveDurableEffect[], ligneId: string): ActiveDurableEffect | undefined {
+  return effets.find((e) => e.effectId === EFFET_LUMIERE && e.item === `item:${ligneId}`);
+}
+
+/** Les flammes nues que porte quelqu'un (une Bourrasque les éteint). */
+export function flammesNuesPortees(effets: readonly ActiveDurableEffect[]): ActiveDurableEffect[] {
+  return effets.filter((e) => e.tags?.includes("open_flame") === true);
+}
+
+/** Une boîte d'allume-feu dans le sac (`ref` : la clé de règle de la ligne). */
+export function peutAllumer(sac: readonly { ref: string | null }[]): boolean {
+  return sac.some((i) => i.ref === CLE_BOITE_D_ALLUME_FEU);
+}
+
+export type GesteDeLumiereLu = "allumer" | "eteindre" | "capuchon";
+
+/**
+ * V4-187 — « j'allume ma torche », « je souffle la bougie », « je baisse le
+ * capuchon » : le geste et la lumière nommée (sa clé de règle, d'après
+ * `mots`). Sans lumière nommée, rien : « j'allume un feu » n'est pas une
+ * torche. Le capuchon nomme la lanterne à lui seul.
+ */
+export function lireGesteDeLumiere(
+  texte: string,
+  lexique: Readonly<Record<GesteDeLumiereLu, readonly string[]>>,
+  mots: Readonly<Record<string, readonly string[]>>,
+): { geste: GesteDeLumiereLu; cle: string } | null {
+  const lue = premiereTournure(texte, lexique, ["capuchon", "allumer", "eteindre"] as const);
+  if (!lue) return null;
+  if (lue.cle === "capuchon") return { geste: "capuchon", cle: "lantern-hooded" };
+  const reste = ` ${normalizeForMatching(lue.reste)} `;
+  for (const [cle, termes] of Object.entries(mots)) {
+    if (termes.some((t) => reste.includes(` ${normalizeForMatching(t)}`))) return { geste: lue.cle, cle };
+  }
+  return null;
+}

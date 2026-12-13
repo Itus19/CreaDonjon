@@ -1,0 +1,136 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
+import { allumer, baisserLeCapuchon, capuchonBaisse, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
+import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import type { SceneState } from "@/src/core/rules/scene";
+import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "@/src/i18n/fr";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
+import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
+import { journalCombatEvent } from "@/src/server/services/combats";
+import { canUserEditEntityById } from "@/src/server/services/permissions";
+import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+
+type TypedClient = SupabaseClient<Database>;
+
+export type GesteDeLumiere = "allumer" | "eteindre" | "capuchon";
+export type RefusDeLumiere = "forbidden" | "not_found" | "not_a_light" | "no_tinderbox" | "already_lit" | "not_lit" | "no_hood" | "no_bonus";
+
+/** La clé de règle d'une ligne du sac (`null` : un objet du wiki ou écrit à la main). */
+function cleDeLaLigne(item: InventoryItem): string | null {
+  const ref = (item as { ref?: { kind: string; key?: string } }).ref;
+  return ref?.kind === "rule" && typeof ref.key === "string" ? ref.key : null;
+}
+
+/** Le sac d'une entité, lu de son bloc `inventory` ; vide sans bloc. */
+export async function lireLeSac(supabase: TypedClient, entityId: string): Promise<InventoryItem[]> {
+  const [bloc] = await listBlocksByTypesForEntities(supabase, [entityId], ["inventory"]);
+  const lu = bloc ? zInventoryBlockData.safeParse(bloc.data) : null;
+  if (lu && !lu.success) console.error("V4-187 : sac illisible pour allumer une lumière", entityId);
+  return lu?.success ? lu.data.items : [];
+}
+
+/**
+ * V4-187 (esquisse A) — allumer, éteindre une lumière du sac, ou baisser le
+ * capuchon d'une lanterne. Allumer demande une boîte d'allume-feu et coûte,
+ * en combat, l'action Bonus de qui la porte (`solo` : le tour solo la compte
+ * lui-même) ; le capuchon aussi. Éteindre ne coûte rien ici. L'effet est sur
+ * la fiche du personnage : qui peut la modifier l'écrit.
+ *
+ * Coût (QUOTAS) : au geste seulement ; le sac, les effets du personnage, le
+ * combat en cours, une écriture de l'effet et, en combat, du tour.
+ */
+export async function gesteDeLumiere(
+  supabase: TypedClient,
+  p: { campaignId: string; entityId: string; userId: string; ligneId: string; geste: GesteDeLumiere; solo?: boolean },
+): Promise<{ ok: true; phrase: string } | { ok: false; reason: RefusDeLumiere }> {
+  if (!(await canUserEditEntityById(supabase, { entityId: p.entityId, userId: p.userId }))) return { ok: false, reason: "forbidden" };
+  const sac = await lireLeSac(supabase, p.entityId);
+  const ligne = sac.find((i) => i.id === p.ligneId);
+  if (!ligne) return { ok: false, reason: "not_found" };
+  const def = lumiereDeLObjet(cleDeLaLigne(ligne));
+  if (!def) return { ok: false, reason: "not_a_light" };
+  const effets = (await listFeatureEffectsForEntity(supabase, p.entityId, p.campaignId)).flatMap((row) => {
+    const e = effectFromRow(row, p.entityId);
+    return e ? [e] : [];
+  });
+  const allumee = lumiereAllumee(effets, p.ligneId);
+  if (p.geste === "allumer" && allumee) return { ok: false, reason: "already_lit" };
+  if (p.geste !== "allumer" && !allumee) return { ok: false, reason: "not_lit" };
+  if (p.geste === "allumer" && !peutAllumer(sac.map((i) => ({ ref: cleDeLaLigne(i) })))) return { ok: false, reason: "no_tinderbox" };
+  if (p.geste === "capuchon" && !def.capuchon) return { ok: false, reason: "no_hood" };
+
+  const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
+  const enCombat = combat?.status === "running" ? combat : null;
+  if (enCombat && !p.solo && p.geste !== "eteindre") {
+    const r = await spendTurnBudgetFor(supabase, { campaignId: p.campaignId, actor: { entityId: p.entityId }, kind: "bonus", attacksPerAction: 1, callerIsGm: false, callerId: p.userId });
+    if (r && r.over) return { ok: false, reason: "no_bonus" };
+  }
+
+  let phrase: string;
+  if (p.geste === "allumer") {
+    const e = allumer(def, { ligneId: p.ligneId, porteur: p.entityId, round: enCombat?.round ?? null });
+    const row = effectToRow(e, def.cle);
+    await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { entityId: p.entityId }, label: e.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    phrase = `allume ${def.nom}${enCombat ? " (action Bonus)" : ""} : lumière vive ${String(def.vive).replace(".", ",")} m, faible ${String(def.faible).replace(".", ",")} m de plus, ${def.minutes >= 60 ? `${def.minutes / 60} h` : `${def.minutes} min`}`;
+  } else if (p.geste === "eteindre") {
+    await deleteFeatureEffect(supabase, allumee!.instanceId);
+    phrase = `éteint ${def.nom}`;
+  } else {
+    const baisse = !capuchonBaisse(allumee!);
+    const e = baisserLeCapuchon(allumee!, baisse);
+    await updateFeatureEffect(supabase, allumee!.instanceId, { modifiers: effectToRow(e, def.cle).modifiers as unknown as Json });
+    phrase = baisse ? "baisse le capuchon de sa lanterne (action Bonus) : 1,50 m de lumière faible" : "relève le capuchon de sa lanterne (action Bonus)";
+  }
+  if (enCombat && !p.solo) {
+    const lignes = await listCombatParticipants(supabase, enCombat.id);
+    const sienne = lignes.find((l) => l.entity_id === p.entityId);
+    if (sienne) await journalCombatEvent(supabase, enCombat, { target: "participant", targetId: sienne.id, before: null, after: null, note: `${sienne.label} ${phrase}`, actorUserId: p.userId, actor: "player" });
+  }
+  return { ok: true, phrase };
+}
+
+const REFUS_FR: Record<RefusDeLumiere, string> = {
+  forbidden: "ce n'est pas sa fiche",
+  not_found: "l'objet n'est plus dans le sac",
+  not_a_light: "cet objet ne s'allume pas",
+  no_tinderbox: "il faut une boîte d'allume-feu dans le sac",
+  already_lit: "elle est déjà allumée",
+  not_lit: "elle n'est pas allumée",
+  no_hood: "seule la lanterne à capuchon en a un",
+  no_bonus: "l'action Bonus est déjà prise ce tour",
+};
+
+/**
+ * V4-187 — en solo, « j'allume ma torche », « je souffle la bougie », « je
+ * baisse le capuchon ». Lexique fermé, aucun modèle (ADR 0145). En combat,
+ * allumer et le capuchon coûtent l'action Bonus, comptée sur le tour solo.
+ * `null` : la phrase ne nomme aucune lumière du sac.
+ */
+export async function lumiereSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; text: string; scene: SceneState | null },
+): Promise<{ geste: ActionCommuneJouee["geste"] | null; fait: string } | null> {
+  const lu = lireGesteDeLumiere(p.text, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR);
+  if (!lu) return null;
+  const sac = await lireLeSac(supabase, p.ctx.entityId);
+  const lignes = sac.filter((i) => cleDeLaLigne(i) === lu.cle);
+  if (lignes.length === 0) return null;
+  const nom = p.ctx.entityName;
+  // Allumer vise une lumière éteinte ; éteindre ou le capuchon, une allumée.
+  const allumees = new Set(p.ctx.activeEffects.flatMap((e) => (e.effectId === "lumiere" && e.item ? [e.item.slice("item:".length)] : [])));
+  const ligne = lignes.find((i) => (lu.geste === "allumer" ? !allumees.has(i.id) : allumees.has(i.id))) ?? lignes[0]!;
+  let geste: ActionCommuneJouee["geste"] | null = null;
+  if (p.scene?.activeCombatId && lu.geste !== "eteindre") {
+    geste = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: { kind: "bonus" }, attacksPerAction: p.ctx.sheet.attacksPerAction, effets: p.ctx.activeEffects.map(briquesDeLEffet), callerId: p.callerId });
+    if (geste?.interdit) return { geste, fait: `${nom} ne peut pas le faire : ${geste.interdit}.` };
+    if (geste?.over) return { geste, fait: `${nom} a déjà pris son action Bonus ce tour : ${lumiereDeLObjet(lu.cle)?.defini ?? "la lumière"} attend.` };
+  }
+  const r = await gesteDeLumiere(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, userId: p.callerId, ligneId: ligne.id, geste: lu.geste, solo: true });
+  return { geste, fait: r.ok ? `${nom} ${r.phrase}.` : `${nom} ne peut pas : ${REFUS_FR[r.reason]}.` };
+}

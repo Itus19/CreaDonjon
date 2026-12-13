@@ -1,7 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { flammesSoufflees, gazDisperses, type ZonePosee } from "@/src/core/rules/zones";
+import { dansLaZone, flammesSoufflees, gazDisperses, type ZonePosee } from "@/src/core/rules/zones";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { flammesNuesPortees, lumiereDeLObjet } from "@/src/core/rules/lumieres";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { posOf } from "@/src/server/services/zonesLecture";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -61,4 +65,34 @@ export async function eteindreLesFlammes(
   const noms = flammes.map((f) => f.landmark);
   const liste = noms.length === 1 ? noms[0]! : `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]!}`;
   return [`${p.vent.label} éteint ${liste}`];
+}
+
+/**
+ * V4-187 — le vent éteint aussi les flammes nues que portent les créatures
+ * dans sa ligne (une torche, une bougie, une lampe allumées ; pas une
+ * lanterne). Table et solo. Rend les phrases du journal.
+ *
+ * Coût (QUOTAS) : rien sans créature de fiche dans la ligne ; sinon une
+ * lecture de leurs effets, et une écriture par flamme éteinte.
+ */
+export async function eteindreLesFlammesPortees(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; vent: ZonePosee; callerIsGm: boolean },
+): Promise<string[]> {
+  const dedans = p.lignes.filter((l) => {
+    const pos = posOf(l);
+    return l.entity_id !== null && pos !== null && dansLaZone(p.vent, pos);
+  });
+  if (dedans.length === 0) return [];
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: dedans.flatMap((l) => (l.entity_id ? [l.entity_id] : [])), participantIds: [] });
+  const phrases: string[] = [];
+  for (const row of rows) {
+    const qui = dedans.find((l) => l.entity_id === row.entity_id);
+    const e = qui?.entity_id ? effectFromRow(row, qui.entity_id) : null;
+    if (!qui || !e || flammesNuesPortees([e]).length === 0) continue;
+    if (p.callerIsGm) await deleteFeatureEffect(supabase, e.instanceId);
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: e.instanceId }] });
+    phrases.push(`${p.vent.label} éteint ${lumiereDeLObjet(e.ruleKey)?.defini ?? e.label.toLowerCase()} de ${qui.label}`);
+  }
+  return phrases;
 }

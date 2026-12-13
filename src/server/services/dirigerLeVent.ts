@@ -9,7 +9,7 @@ import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
 import { getCombatById, listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
-import { disperserLesGaz, eteindreLesFlammes } from "@/src/server/services/souffleDuVent";
+import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
@@ -83,6 +83,7 @@ export async function dirigerLeVent(
   if (campagne && vent) {
     const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: true });
     phrases.push(...(await disperserLesGaz(supabase, { campaignId: p.campaignId, combat, lignes, scene, vent, callerIsGm: gm })));
+    phrases.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: p.campaignId, lignes, vent, callerIsGm: gm })));
     // En solo, les flammes nues du plan de la pièce (chandelles, chandeliers) ; la table n'a pas de meubles éclairants.
     if (p.solo) phrases.push(...(await flammesDuPlanEnSolo(supabase, { campaignId: p.campaignId, callerId: p.userId, vent })));
     if (premiere) {

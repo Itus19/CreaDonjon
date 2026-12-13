@@ -289,6 +289,22 @@ export const ACTIONS_COMMUNES_FR = {
   help: ["j'aide", "j aide", "je prends l'action aider", "je viens en aide a", "je prete main forte a"],
 } as const;
 
+/** V4-187 — allumer, éteindre une lumière du sac, baisser le capuchon d'une lanterne, lus sans modèle en solo (`lireGesteDeLumiere`). */
+export const GESTES_DE_LUMIERE_FR = {
+  allumer: ["j'allume", "j allume", "je rallume", "je mets le feu a ma", "je fais bruler"],
+  eteindre: ["j'eteins", "j eteins", "je souffle", "je mouche", "j'etouffe", "j etouffe"],
+  capuchon: ["je baisse le capuchon", "je releve le capuchon", "je rabats le capuchon", "je remonte le capuchon"],
+} as const;
+
+/** V4-187 — les mots qui nomment chaque lumière du sac, par clé de règle (la plus précise d'abord). */
+export const MOTS_DES_LUMIERES_FR: Readonly<Record<string, readonly string[]>> = {
+  "lantern-bullseye": ["lanterne sourde"],
+  "lantern-hooded": ["lanterne a capuchon", "lanterne", "capuchon"],
+  torch: ["torche", "flambeau"],
+  candle: ["bougie", "chandelle"],
+  lamp: ["lampe"],
+};
+
 /** V4-187 — « je tourne le vent » (Bourrasque), lu sans modèle en solo (`lireTournerLeVent`). Normalisées sans accents. */
 export const TOURNER_LE_VENT_FR = {
   tourner: [
