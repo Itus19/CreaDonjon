@@ -513,7 +513,7 @@ export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point)
 
 /**
  * V4-181 (Mur de vent) — un tir ordinaire, qu'un vent fort dévie : une arme à munitions,
- * * ou une attaque dont le nom ou le texte parle d’arc, d’arbalète, de flèche ou de carreau
+ * ou une attaque dont le nom ou le texte parle d’arc, d’arbalète, de flèche ou de carreau
  * (pas « bolt » seul : Fire Bolt est un sort).
  * Un rocher lancé, un engin de siège, un sort ne sont pas concernés.
  */

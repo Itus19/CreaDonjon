@@ -445,5 +445,17 @@ describe("V4-181 — les derniers détails des murs", () => {
     expect(estUnProjectile({ texte: "Longbow" })).toBe(true);
     expect(estUnProjectile({ texte: "Rock. Ranged Attack" })).toBe(false);
   });
+  it("Mur prismatique : le traverser, c'est sept sauvegardes de Dextérité ; le lanceur passe sans risque", () => {
+    const prisme = poser(lancer("prismatic-wall", 9), { x: 10, y: 10 });
+    const dus = coupsALEntree({ zones: [prisme], creature: ogre, avant: { x: 10, y: 8 }, apres: { x: 10, y: 12 }, campDe: camp, dejaFrappe: jamais });
+    expect(dus).toHaveLength(7);
+    expect(dus.every((d) => d.coup.save?.ability === "dex")).toBe(true);
+    expect(dus.slice(0, 5).map((d) => resoudreCoup(d.coup, 1, auMax).degats?.damage_type)).toEqual(["fire", "acid", "lightning", "poison", "cold"]);
+    expect(resoudreCoup(dus[0]!.coup, 1, auMax).degats?.amount).toBe(72);
+    expect(dus.slice(5).map((d) => d.coup.conditions)).toEqual([["restrained"], ["blinded"]]);
+    expect(coupsALEntree({ zones: [prisme], creature: { id: MAGE, team: "allies" }, avant: { x: 10, y: 8 }, apres: { x: 10, y: 12 }, campDe: camp, dejaFrappe: jamais })).toEqual([]);
+    expect(murQuiDevie([prisme], { x: 10, y: 5 }, { x: 10, y: 15 })).toBe(prisme);
+  });
 });
+
 

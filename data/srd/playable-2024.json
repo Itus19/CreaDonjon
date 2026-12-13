@@ -15173,5 +15173,497 @@
         }
       ]
     }
+  },
+  "prismatic-wall": {
+    "_regle": "Mur prismatique (sort, niveau 9, 10 minutes, sans concentration) : un mur opaque de 27 m de long, 9 m de haut et 2,5 cm d'épaisseur (ou un globe de 9 m de diamètre), posé sur l'objet du sort ; le lanceur et les créatures désignées au lancement le traversent sans risque ; qui y entre traverse ses sept couches, une sauvegarde de Dextérité chacune : 12d6 feu, acide, foudre, poison, froid (moitié sur une réussite), puis Entravé (indigo), puis Aveuglé (violette) ; les flèches et carreaux ordinaires ne le traversent pas (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "prismatic-wall",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 9
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "prismatic-wall",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "prismatic-wall"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "prismatic-wall",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "prismatic-wall"
+                }
+              ]
+            },
+            {
+              "id": "globe",
+              "label": {
+                "fr": "Globe",
+                "en": "Globe"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "prismatic-wall",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "prismatic-wall-globe"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Un plan multicolore de lueurs chatoyantes s’érige sous forme d’un mur vertical opaque centré sur un point à portée"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "prismatic-wall",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 27,
+              "width": 0.025,
+              "height": 9,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": false,
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "fire"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "lightning"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "poison"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ]
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ]
+              }
+            ],
+            "wall": {
+              "blocks_sight": true,
+              "blocks_projectiles": true
+            }
+          }
+        },
+        {
+          "id": "prismatic-wall-globe",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 4.5,
+              "width": 0.025,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": false,
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "fire"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "lightning"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "poison"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ]
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ]
+              }
+            ],
+            "wall": {
+              "blocks_sight": true,
+              "blocks_projectiles": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si vous positionnez le mur en un espace occupé par une créature, le sort prend aussitôt fin sans effet",
+          "missing": "Le moteur pose le mur sans vérifier qui s'y tient ; la table annule le sort à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Le mur produit une Lumière vive sur une distance de 30 m et une Lumière faible sur 30 m de plus",
+          "missing": "La lumière du mur n'éclaire pas la scène du moteur.",
+          "brick": "other"
+        },
+        {
+          "text": "Si une autre créature qui voit le mur s’approche dans un rayon de 6 m de sa zone ou y commence son tour, elle doit réussir un jet de sauvegarde de Constitution sous peine de subir l’état Aveuglé pendant 1 minute",
+          "missing": "L'aveuglement à 6 m du mur se joue à la main (le moteur ne frappe que dans le mur ou près d'un côté actif).",
+          "brick": "other"
+        },
+        {
+          "text": "On peut détruire le mur (CA 10), couche par couche, de la rouge à la violette, par des moyens propres à chaque couche",
+          "missing": "Les couches ne se détruisent pas une à une ; la table retire le mur à la main quand la dernière tombe.",
+          "brick": "other"
+        },
+        {
+          "text": "Si elle se sauvegarde trois fois, l’état prend fin. Si elle rate trois fois le JS, elle subit l’état Pétrifié",
+          "missing": "Le compte des sauvegardes de Constitution de la couche indigo se tient à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "la créature est téléportée dans un autre plan d’existence (choisi par le MJ)",
+          "missing": "La sauvegarde de Sagesse de la couche violette et l'exil se jouent à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "les attaques à distance magiques ne peuvent traverser cette couche",
+          "missing": "Seuls les projectiles ordinaires sont arrêtés ; les attaques à distance magiques et les sorts (couche indigo) se jugent à la main.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }
