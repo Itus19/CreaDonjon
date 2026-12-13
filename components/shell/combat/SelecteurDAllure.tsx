@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { abonnerAllure, allureDe, CHOIX_PAR_DEFAUT, choisirAllure, elanParDefaut, porteeAffichee, type AllureChoisie, type GenreDeSaut } from "@/lib/ui/allureDuTour";
 
-const PASTILLE = "rounded-full border px-2.5 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
+const PASTILLE = "rounded-full border px-2 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 const ALLURES: readonly AllureChoisie[] = ["marche", "escalade", "nage", "vol"];
 const VITESSE_DE: Record<Exclude<AllureChoisie, "marche">, "climb" | "swim" | "fly"> = { escalade: "climb", nage: "swim", vol: "fly" };
 
@@ -77,7 +77,7 @@ export default function SelecteurDAllure({
 
   return (
     <section aria-label={t("aria")} data-testid="selecteur-allure" className="flex shrink-0 flex-col gap-1.5 rounded-2xl border border-edge bg-panel-sunken px-3 py-1.5 text-xs">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {ALLURES.map(pastille)}
         <button
           type="button"

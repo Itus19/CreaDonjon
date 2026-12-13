@@ -34,7 +34,8 @@ import { useProfilsLegendaires } from "./initiative/useProfilsLegendaires";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanAvecZones from "./combat/PlanAvecZones";
-import { zTurnUsage } from "@/src/core/rules/rollWindow";
+import { turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { budgetForTurn } from "@/src/core/rules/turnBudget";
 import OffreOpportunite from "./combat/OffreOpportunite";
 import OffreReaction from "./combat/OffreReaction";
 import { reactionsDuCombat } from "@/lib/ui/offresReaction";
@@ -548,7 +549,17 @@ export default function InitiativeTracker({
     const cle = cleDuTour({ round: combat.round, turnIndex: combat.turn_index });
     const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"), maniereDuPas(id, cle));
     apresLePas(id, cle);
-    setParticipants((prev) => prev.map((x) => (x.id === id ? { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null } : x)));
+    // V4-182 : le mouvement dépensé (cumulé du tour) rafraîchit aussi la capsule du volet, sans relire le combat.
+    const mouvement = reponse.movement;
+    setParticipants((prev) =>
+      prev.map((x) => {
+        if (x.id !== id) return x;
+        const place = { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null };
+        if (!mouvement) return place;
+        const usage = turnUsageOf(x.turn_usage);
+        return { ...place, turn_usage: { ...usage, budget: { ...budgetForTurn(usage.budget, cle), moved: mouvement.moved } } };
+      })
+    );
     setPasDuPlan((n) => n + 1);
     if (reponse.movement) {
       const vitesse = reponse.movement.speed;
