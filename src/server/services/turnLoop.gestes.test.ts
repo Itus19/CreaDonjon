@@ -12,7 +12,7 @@ import type { ResolvedTurnRecord } from "@/src/server/services/turnIntent";
 
 vi.mock("server-only", () => ({}));
 
-const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveIntentRequest, sceneLue } = vi.hoisted(() => {
+const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveIntentRequest, resumeIntentRequest, sceneLue } = vi.hoisted(() => {
   const fiche = {
     entityId: "pj",
     entityName: "Elisawen",
@@ -53,11 +53,13 @@ const { compteur, fiche, executeIntent, takeLongRest, takeShortRest, resolveInte
     takeLongRest: vi.fn(async () => ({ ok: true })),
     takeShortRest: vi.fn(async () => ({ hpHealed: 0, hitDiceSpent: {} })),
     resolveIntentRequest: vi.fn(),
+    resumeIntentRequest: vi.fn(),
     sceneLue: { valeur: null as SceneState | null },
   };
 });
 
 vi.mock("@/src/server/services/characterActions", () => ({
+  armeDuPersonnage: () => ({ error: "item_not_found" }),
   resolveCharacterActionContext: vi.fn(async () => {
     compteur.appels += 1;
     return fiche;
@@ -69,7 +71,7 @@ vi.mock("@/src/server/services/turnIntent", () => ({
   executeIntent,
   resolveIntentRequest,
   resolveIntentRequestFromRoll: vi.fn(),
-  resumeIntentRequest: vi.fn(),
+  resumeIntentRequest,
 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: vi.fn(async () => sceneLue.valeur),
@@ -148,7 +150,7 @@ vi.mock("@/src/server/services/racket", () => ({ repondreAuRacket: vi.fn() }));
 vi.mock("@/src/server/services/soloScene", () => ({ setScene: vi.fn() }));
 vi.mock("@/src/server/services/hautsFaits", () => ({ releverLesCoups: vi.fn(async () => undefined) }));
 
-const { playTurn, playEncashedTurn } = await import("@/src/server/services/turnLoop");
+const { playTurn, playEncashedTurn, playResumedSoloTurn } = await import("@/src/server/services/turnLoop");
 
 const supabase = {} as Parameters<typeof playTurn>[0];
 const base = { entityId: "pj", campaignId: "partie", callerId: "joueur", world: { id: "monde", slug: "monde" }, locale: "fr" as const, corrected: false };
@@ -245,5 +247,23 @@ describe("V4-64 — le tour solo en plusieurs gestes", () => {
     await playTurn(supabase, { ...base, text: "je regarde autour de moi", choice: { kind: "free" } });
     expect(jouerTourDesPnj).toHaveBeenCalledTimes(1);
     expect(compte.budget).toBeUndefined();
+  });
+  it("V4-137 : la reprise après la fenêtre dit ce que la réaction enchaînée a fait (Frappe occulte : À terre)", async () => {
+    resumeIntentRequest.mockResolvedValueOnce({
+      record: { kind: "roll", facts: ["Elisawen frappe le gobelin."], eventId: "evt", effects: [], detail: { intent: { text: "j'attaque", kind: "weapon_damage", action_id: "epee" } } },
+      chained: null,
+      ctx: fiche as unknown as CharacterActionContext,
+    });
+    const tour = await playResumedSoloTurn(supabase, {
+      entityId: "pj",
+      campaignId: "partie",
+      callerId: "joueur",
+      locale: "fr",
+      origin: "volet",
+      preset: { natural: 6, total: 9 },
+      reactors: [],
+      faits: ["Le gobelin est À terre."],
+    });
+    expect(changements(tour)).toContain("Le gobelin est À terre.");
   });
 });

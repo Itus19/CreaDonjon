@@ -55,3 +55,13 @@ export async function activerRegle(entityId: string, demande: DemandeActivation,
   if (reponse.applied.length > 0 && typeof window !== "undefined") window.dispatchEvent(new Event(EFFETS_POSES));
   return reponse;
 }
+
+/** V4-137 : le geste de la carte « Arme de pacte » ; `type: null` garde le type de dégâts de l'arme. Un refus lève une `ErreurLancer`. */
+export type DemandeArmeDePacte =
+  | { geste: "invoquer"; campaignId: string; weaponKey: string; type: "necrotic" | "psychic" | "radiant" | null }
+  | { geste: "lier"; campaignId: string; itemId: string; type: "necrotic" | "psychic" | "radiant" | null }
+  | { geste: "rompre"; campaignId: string };
+
+export async function armeDePacte(entityId: string, corps: DemandeArmeDePacte, parDefaut: string): Promise<{ ok: true; itemId: string | null; changes: string[] }> {
+  return posterActionFiche(entityId, "pact-weapon", corps, parDefaut);
+}

@@ -56,10 +56,10 @@ export const temeraire = (ctx: CharacterActionContext) => ctx.activeEffects.some
 export const enRage = (ctx: CharacterActionContext) => ctx.activeEffects.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT);
 
 /** La caractéristique de l'attaque avec cet objet du sac (Force, ou Dextérité pour une arme à distance ou de finesse qui y gagne). */
-export function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): "str" | "dex" | null {
+export function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): "str" | "dex" | "cha" | null {
   const tenue = armeDuPersonnage(ctx, itemId);
   const arme = "error" in tenue ? null : tenue.weapon;
-  return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod) : null;
+  return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod) : null;
 }
 
 export interface BarbareALaPose {

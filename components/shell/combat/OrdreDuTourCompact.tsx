@@ -53,6 +53,7 @@ export default function OrdreDuTourCompact({
               </span>
               <span className="flex min-w-0 flex-col">
                 <b className="truncate text-sm font-semibold text-ink">{l.nom}</b>
+                {l.savoir && <span className="truncate text-xs text-ink-soft">{l.savoir}</span>}
                 {l.second && <span className="text-xs font-semibold text-accent">{t("secondTour")}</span>}
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
                   {l.ca !== null && <span>{t("caCourt", { n: l.ca })}</span>}

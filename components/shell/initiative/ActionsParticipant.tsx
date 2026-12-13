@@ -25,9 +25,10 @@ import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import { actionsDeMonstre, choixDuMagicien, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
-import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
 import RangeesPaumeVibratoire from "./RangeesPaumeVibratoire";
 import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules/moine";
@@ -94,6 +95,8 @@ interface OuvrirJet {
   pastilles?: PastilleDeJet[];
   /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
   pastillesCoupBrutal?: PastilleDeJet[];
+  /** V4-173 : Briseur de hordes et Proie supérieure du rôdeur Chasseur, à l'attaque d'arme. */
+  rodeur?: ParametresJetCible["rodeur"];
   /** V4-172 : les techniques du moine, proposées aux dégâts qui suivent une touche. */
   pastillesDuMoine?: PastilleDeJet[];
   /** V4-134 : le bouton « Relancer l'attaque · Sort ciblé » d'une attaque de sort ratée. */
@@ -140,6 +143,7 @@ function useOuvrirJet(params: {
         apresJet,
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
+        ...(jet.rodeur ? { rodeur: jet.rodeur } : {}),
         ...(jet.pastillesDuMoine && jet.pastillesDuMoine.length > 0 ? { pastillesDuMoine: jet.pastillesDuMoine } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
@@ -312,6 +316,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
   const barbare = usePastillesDuBarbare(classes);
+  // V4-173 (esquisses 2A et 3A) : Briseur de hordes et Proie supérieure du rôdeur Chasseur.
+  const { rodeur } = usePastillesDuRodeur(classes, personnage.success ? personnage.data.choices : undefined);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
   const moine = usePastillesDuMoine(classes);
   // Toute créature à fiche de personnage frappe à mains nues (1 + Force hors moine, ADR 0170).
@@ -474,7 +480,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         const action = { kind: "weapon" as const, itemId: o.itemId };
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques, rodeur })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>

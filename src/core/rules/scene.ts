@@ -247,6 +247,12 @@ export interface SceneState {
     parBouclier?: boolean;
     /** V4-150 : le coup a porté ; la fenêtre attend la réaction du personnage aux dégâts (`degats`), pas à l'attaque. */
     surLesDegats?: true;
+    /**
+     * V4-173 : la pause est venue d'une action légendaire, jouée entre deux tours (Défense du chasseur supérieure sur
+     * ses dégâts). `pnjParticipantId` est alors celui dont le tour suit et se joue à la reprise ; `fin` : c'était après
+     * le dernier tour du round (la reprise s'arrête là). `finissantAvant` : la créature dont le tour venait de finir.
+     */
+    legendaire?: { fin: boolean; finissantAvant: string };
     /** V4-150 : il tente de se dégager de la prise du personnage ; la fenêtre attend sa réaction à ce test réussi. */
     degagement?: true;
     /**
@@ -523,6 +529,7 @@ export const zSceneState = z.object({
       parts: z.array(z.object({ type: z.string().max(30), amount: z.number().int().min(0) })).max(8).optional(),
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
+      legendaire: z.object({ fin: z.boolean(), finissantAvant: z.string().min(1) }).optional(),
       degagement: z.literal(true).optional(),
       sortDuPnj: z
         .object({

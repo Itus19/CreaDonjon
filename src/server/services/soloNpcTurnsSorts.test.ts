@@ -39,7 +39,16 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
   }),
   putSceneState: async () => undefined,
 }));
-vi.mock("@/src/server/services/soloRollWindow", () => ({ fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }) }));
+vi.mock("@/src/server/services/soloRollWindow", () => ({
+  fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }), fenetreSurDegatsDePnj: async (_s: unknown, p: FenetreDegats) => {
+    fenetresDegats.push(p);
+    return reponseDegats(p);
+  },
+}));
+/** V4-173 : la fenêtre sur les dégâts du personnage (Défense du chasseur supérieure), ce qu'elle a reçu et ce qu'elle rend. */
+type FenetreDegats = { degats: number; type?: string; horsAttaque?: boolean };
+const fenetresDegats: FenetreDegats[] = [];
+let reponseDegats: (p: FenetreDegats) => { kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null } = (p) => ({ kind: "continue", degats: p.degats, names: null });
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
   listCombatParticipants: async () => lignes,
@@ -77,8 +86,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       proficiencyBonus: 2,
       situationalModifiers: [],
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
-      features: [],
-      savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      concentrationKept: [], features: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
   }),
 }));
@@ -149,6 +157,8 @@ beforeEach(() => {
   effetsRetires.length = 0;
   effetsAppliques = [];
   lignes = [pj(), mage()];
+  fenetresDegats.length = 0;
+  reponseDegats = (p) => ({ kind: "continue", degats: p.degats, names: null });
 });
 
 describe("V4-147 — un sort de PNJ qui repousse", () => {
@@ -164,5 +174,24 @@ describe("V4-147 — un sort de PNJ qui repousse", () => {
     const faits = (await jouer()).join(" ");
     expect(faits).toContain("sauvegarde de Constitution DD 14");
     expect(faits).not.toContain("recule");
+  });
+});
+
+describe("V4-173 — des dégâts sans attaque sur le personnage ouvrent la fenêtre des réactions aux dégâts", () => {
+  it("Vague tonnante : la fenêtre reçoit les dégâts du tonnerre, hors attaque ; ouverte, le tour attend sans les appliquer", async () => {
+    reponseDegats = () => ({ kind: "window", windowId: "w1" });
+    const faits = (await jouer()).join(" ");
+    expect(fenetresDegats).toHaveLength(1);
+    expect(fenetresDegats[0]).toMatchObject({ type: "thunder", horsAttaque: true });
+    expect(faits).toContain("Ysolde peut réagir.");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(false);
+  });
+
+  it("une réaction jouée d'office (moitié) : les dégâts réduits sont appliqués", async () => {
+    reponseDegats = (p) => ({ kind: "continue", degats: Math.floor(p.degats / 2), names: "Défense de chasseur supérieure" });
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("Ysolde réagit (Défense de chasseur supérieure)");
+    const coup = effetsAppliques.find((e) => e.action === "deal_damage" && e.who === "participant:p-pj") as { amount?: number } | undefined;
+    expect(coup?.amount).toBe(Math.floor(fenetresDegats[0]!.degats / 2));
   });
 });

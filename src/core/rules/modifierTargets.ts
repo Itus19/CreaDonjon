@@ -124,6 +124,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "ac.unarmored_no_shield", category: "ac_unarmored" },
   ...PASSIVE_SKILLS.map((s): ModifierTargetOption => ({ target: `passive.${s}`, category: "passive", skill: s })),
   { target: "attacks_per_action", category: "attacks" },
+  // V4-137 : Lame assoiffée, Lame dévorante — avec l'arme de pacte seulement.
+  { target: "attacks_per_action.pact", category: "attacks" },
   ...BONUS_ACTION_OPTIONS.map((a): ModifierTargetOption => ({ target: `action_as_bonus.${a}`, category: "bonus_action" })),
   ...(["resist", "vulnerable", "immune"] as const).flatMap((d) =>
     SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `${d}.${t}`, category: "defense", damageType: t }))
@@ -150,6 +152,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-152 : l'abri reçu d'une règle (2 partiel, 5 important), le plus fort l'emporte.
   { target: "cover", category: "cover" },
   { target: "indomitable_might", category: "defense_trait" },
+  // V4-173 : Cauchemar de la horde, Infatigable, Chasseur implacable (des drapeaux lus par le moteur).
+  { target: "opportunity_attacks_against.disadvantage", category: "defense_trait" },
+  { target: "short_rest.exhaustion", category: "defense_trait" },
+  { target: "concentration_kept.hunters-mark", category: "defense_trait" },
   ...SKILLS.map((s): ModifierTargetOption => ({ target: `skill_str.${s}`, category: "skill_str", skill: s })),
   ...SRD_CONDITION_KEYS.map((c): ModifierTargetOption => ({ target: `immune_condition.${c}`, category: "condition_immunity" })),
   // V4-110 : les capacités de monde, chacune lue par un seul module (`LECTEUR_DE_CAPACITE`).

@@ -130,3 +130,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-10 | V4-136 | dev-sonnet | 39 871 | accepté tel quel | saisie des 28 Manifestations occultes (invocations-2024.json) d'après le SRD 5.2.1 FR |
 | 2026-12-11 | V4-147 (fenêtre « la cible bouge ») | dev-sonnet | 97 240 | corrigé | Écran et branchements bons ; « Choisir sur le plan » manquait après un sort de la fiche (Opus a ajouté la lecture des jetons au toucher). |
 | 2026-12-12 | V4-126 | dev-sonnet | ~50 000 | corrigé (pointillés de la bande à l'état actif) | câblage de la ligne « 2e tour » sur quatre écrans, d'après un helper pur écrit par Opus |
+| 2026-12-13 | V4-137 (carte Arme de pacte) | dev-sonnet | 81 518 | corrigé (touche au Charisme dans l'affichage de l'arme) | carte, étiquette « Pacte », dictionnaire des armes ; Opus a fait passer le Charisme jusqu'à ItemCard et armeFiche |
