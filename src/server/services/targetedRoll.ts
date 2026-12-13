@@ -1,6 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
-import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
+import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -2129,6 +2129,12 @@ export async function resolveTargetedRoll(
     ...(rollPayload.mj ? { gmDetails: rollPayload.mj } : {}),
   });
 
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc dont les dégâts attendent la réponse d'un PJ
+  // porte l'entité du clerc ; la réponse date son usage du tour si elle blesse.
+  if (ctx && sortLance && ouvreLaVitalite(ctx, sortLance)) {
+    if (pendingSave) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, potent_caster: ctx.entityId } };
+    demandesDeZone = demandesDeZone.map((d) => ({ ...d, effect: { ...d.effect, potent_caster: ctx.entityId } }));
+  }
   if (pendingSave && joueur) {
     // V3.1-200 (ADR 0099) : la demande d'une joueuse s'écrit par un changement signé. Le serveur a calculé
     // l'effet ; la base déduit la fiche de la cible et le compte qui répond, et vérifie la campagne.

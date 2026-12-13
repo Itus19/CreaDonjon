@@ -19,12 +19,25 @@ type TypedClient = SupabaseClient<Database>;
  * Rend `true` si l'usage a été daté. Coût : rien sans l'aptitude, l'option ou
  * des dégâts ; sinon une écriture de la ligne du lanceur.
  */
+/** V4-171 : ce sort ouvre-t-il la Vitalité puissante à ce lanceur (s'il blesse) ? Pur, sans écriture. */
+export function ouvreLaVitalite(ctx: CharacterActionContext, sort: { level?: number; lists?: readonly string[] } | null): boolean {
+  const cles = clesDesAptitudes(ctx.sheet.features);
+  return sortMineurDeClerc(sort) && cles.includes(IMPACTS_BENIS_AMELIORES) && cles.includes(CHOIX_INCANTATION_PUISSANTE);
+}
+
+/**
+ * V4-171 : une sauvegarde différée (un PJ visé répond plus tard) a blessé ; l'usage du tour du clerc se date
+ * à la réponse. Une écriture de sa ligne (signée pour une joueuse, comme toute réponse).
+ */
+export async function daterVitaliteDuLanceur(supabase: TypedClient, p: { campaignId: string; casterEntityId: string; callerIsGm: boolean }): Promise<boolean> {
+  return daterPourLeTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.casterEntityId }, cles: [ONCE_SORT_MINEUR_BLESSANT], callerIsGm: p.callerIsGm });
+}
+
 export async function daterSortMineurBlessant(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerIsGm: boolean; sort: { level?: number; lists?: readonly string[] } | null; degats: number },
 ): Promise<boolean> {
-  const cles = clesDesAptitudes(p.ctx.sheet.features);
-  if (p.degats <= 0 || !sortMineurDeClerc(p.sort) || !cles.includes(IMPACTS_BENIS_AMELIORES) || !cles.includes(CHOIX_INCANTATION_PUISSANTE)) return false;
+  if (p.degats <= 0 || !ouvreLaVitalite(p.ctx, p.sort)) return false;
   await daterPourLeTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, cles: [ONCE_SORT_MINEUR_BLESSANT], callerIsGm: p.callerIsGm });
   return true;
 }

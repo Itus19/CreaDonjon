@@ -38,7 +38,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Incantation puissante améliorée : seulement après un sort mineur de clerc qui a blessé ce tour (usage daté `sort_mineur:degats`, nombre `turn.cantrip_damage`), à soi ou à une créature à 18 m ; le solo la donne de lui-même (l'allié nommé, sinon soi), la table par la carte de l'aptitude, que le fil annonce.
 - Le Mort-vivant renvoyé passe son tour à s'éloigner du personnage de toute sa Vitesse (sur le plan, ou d'une zone sans plan).
 - La fin du Renvoi lit les PV et les états sur la ligne du combat quand elle les porte : un PNJ qui a une fiche de personnage est suivi comme un PJ.
+- (13 décembre) Une sauvegarde contre un sort mineur de clerc demandée à un PJ, cible seule ou zone (Mot de radiance) : la demande porte l'entité du clerc (`potent_caster`), et la réponse qui blesse date son usage du tour ; la carte de PV temporaires s'ouvre.
 
 **Limites**
-- Une sauvegarde contre un sort mineur de clerc demandée à un PJ (dégâts reportés à sa réponse) ne date pas l'usage d'Incantation puissante améliorée.
-- En solo, un PNJ compagnon clerc n'est pas joué par le moteur : son Renvoi ne finit qu'à la table.
+- En solo, un compagnon bâti avec une fiche de personnage (clerc ou autre classe) n'est pas joué par le moteur : repris par [V4-177](177-un-compagnon-a-fiche-de-personnage-joue-en-solo.md).

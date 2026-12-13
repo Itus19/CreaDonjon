@@ -7,7 +7,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import { daterVitaliteDuLanceur } from "@/src/server/services/vitalitePuissante";
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -340,13 +342,14 @@ export async function answerSaveRequest(
         ? ((await listPlayerCombatViewRows(supabase, request.combat_id)) ?? []).find((row) => row.id === request.target_id) ?? null
         : null;
     // Le joueur, sur SON PJ : l'état de jeu par le cœur commun…
+    const effetsPj = effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] });
     const outcome = await applyResolvedEffects(supabase, {
       campaignId: request.campaign_id,
       callerId: params.callerId,
       actor: { entityId: request.target_entity_id, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
       scene: null,
       spend: null,
-      effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+      effects: effetsPj,
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
       // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
       defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }) },
@@ -379,6 +382,7 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
+    hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
     return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
@@ -405,7 +409,22 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
+  hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+}
+
+/**
+ * V4-171 (Incantation puissante améliorée) : la réponse a blessé, et la demande vient d'un sort mineur de clerc ;
+ * l'usage du tour du clerc se date, sa carte de PV temporaires s'ouvre. Rien sans `potent_caster` ni dégâts.
+ */
+async function vitaliteApresReponse(
+  supabase: TypedClient,
+  p: { campaignId: string; effect: SaveRequestEffect; effets: readonly ResolvedEffect[]; changes: readonly string[]; callerIsGm: boolean },
+): Promise<string[]> {
+  if (!p.effect.potent_caster || p.changes.length === 0) return [];
+  if (!p.effets.some((e) => e.action === "deal_damage" && e.amount > 0)) return [];
+  const date = await daterVitaliteDuLanceur(supabase, { campaignId: p.campaignId, casterEntityId: p.effect.potent_caster, callerIsGm: p.callerIsGm });
+  return date ? ["Incantation puissante : le clerc peut donner ses PV temporaires (carte de l'aptitude)."] : [];
 }
 
 /** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */

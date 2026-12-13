@@ -72,6 +72,11 @@ export const zSaveRequestEffect = z.object({
    * proposées si la sauvegarde est ratée. Leur forme est celle de la fenêtre, validée côté serveur (`zReactionDAllie`).
    */
   allies: z.array(z.unknown()).max(8).optional(),
+  /**
+   * V4-171 (Incantation puissante améliorée) : l'entité du clerc dont le sort mineur attend cette sauvegarde.
+   * Si la réponse inflige des dégâts, l'usage du tour du clerc se date et sa carte de PV temporaires s'ouvre.
+   */
+  potent_caster: z.string().uuid().optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 /** V4-144 : l'effet qui dure d'une demande, tel que la base l'accepte. */
