@@ -155,7 +155,7 @@ describe("V4-180 — « Lâche » au personnage", () => {
     const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ysolde, lignes, stamp: "2:0" }))!;
     const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ysolde, lignes, vitesseMetres: 9, plan: null, tenus: [{ id: "i1", nom: "Épée longue" }, { id: "i2", nom: "Torche" }] });
     expect(g?.facts[1]).toBe("Ysolde lâche Épée longue, Torche, qui tombent à ses pieds.");
-    expect(g?.lache).toEqual(["i1", "i2"]);
+    expect(g?.lache).toEqual([{ id: "i1", nom: "Épée longue" }, { id: "i2", nom: "Torche" }]);
   });
   it("les mains vides : rien à lâcher", async () => {
     const def: DurableEffect = { ...CONFUSION, id: "command-drop", concentration: false, conduct: { order: "drop" } };

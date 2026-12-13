@@ -166,6 +166,8 @@ export interface SceneState {
    * Facultative et sans changer `__v`.
    */
   releve?: true;
+  /** V4-180 (esquisse C) : ce que chaque personnage a lâché, là où il l'a lâché (`auSol.ts`). Facultative, sans changer `__v`. */
+  auSol?: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[];
   /**
    * ADR 0130 (2c) — la relève est un héritage : l'ouverture remet à
    * l'héritier ce qui reste au défunt, et écrit le lien (`lien`) quand
@@ -674,6 +676,7 @@ export const zSceneState = z.object({
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   releve: z.literal(true).optional(),
+  auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),
   alentour: z

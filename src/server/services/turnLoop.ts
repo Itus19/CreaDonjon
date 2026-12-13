@@ -43,6 +43,7 @@ import { armeDuPersonnage, itemLabel, resolveCharacterActionContext, type Charac
 import { attaquesParActionAvec } from "@/src/core/rules/pacteDeLaLame";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
+import { poserAuSol } from "@/src/core/rules/auSol";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
@@ -323,9 +324,15 @@ export async function playTurn(
   // Un ordre d'un seul tour (Injonction) est suivi : il prend fin.
   if (imposee && params.sousConduite?.conduite.unTour) await deleteFeatureEffect(supabase, params.sousConduite.conduite.effetId);
   // V4-180 : ce qu'il a lâché quitte ses mains (après la résolution, dont l'annulation relève le sac d'avant).
-  for (const itemId of imposee?.lache ?? []) {
-    const r = await setItemEquipped(supabase, { entityId: params.entityId, itemId, equipped: false, actorUserId: params.callerId });
-    if ("error" in r) console.error("Objet lâché non déséquipé", itemId, r.error);
+  // V4-180 (esquisse C) : et il reste au sol, là où il l'a lâché, jusqu'à « Ramasser ».
+  const lache = imposee?.lache ?? [];
+  for (const objet of lache) {
+    const r = await setItemEquipped(supabase, { entityId: params.entityId, itemId: objet.id, equipped: false, actorUserId: params.callerId });
+    if ("error" in r) console.error("Objet lâché non déséquipé", objet.id, r.error);
+  }
+  if (lache.length > 0) {
+    const sceneDuSol = await getSceneState(supabase, params.campaignId);
+    if (sceneDuSol) await putSceneState(supabase, { campaignId: params.campaignId, state: poserAuSol(sceneDuSol, params.entityId, lache.map((o) => ({ itemId: o.id, label: o.nom }))), updatedBy: params.callerId });
   }
 
   const turn = await applyResolvedTurn(
