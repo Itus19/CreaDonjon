@@ -1,0 +1,6 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : « Déplacement et position », « Terrain difficile », « Se déplacer au milieu d'autres créatures », glossaire : Escalade, Nage, Reptation, Saut en longueur, Saut en hauteur, Vol, Vol stationnaire.",
+  "surcoutParMetre": { "escalade": 1, "nage": 1, "reptation": 1, "traine": 1, "terrainDifficile": 1 },
+  "saut": { "elanMinMetres": 3, "facteurSansElan": 0.5, "ddAtterrissageDifficile": 10 },
+  "traverser": { "ecartDeTailleLibre": 2, "taillesToujoursFranchissables": ["tiny"] }
+}

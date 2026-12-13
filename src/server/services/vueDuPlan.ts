@@ -5,6 +5,7 @@ import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
+import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { goTo } from "@/src/core/rules/scenePositions";
 import { planLight, planSight } from "@/src/core/rules/planSight";
@@ -219,7 +220,14 @@ async function deplacerEnCombatAuToucher(
   if (!visee) return { ok: false, reason: "no_place" };
   const fiche = await resolveCharacterActionContext(supabase, ctx.pcId, params.campaignId, "fr");
   const vitesse = fiche ? feetToPlanMetres(fiche.sheet.speed.value) : 9;
-  const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, taille: fiche?.sheet.size.value, pcId: ctx.pcId, campaignId: params.campaignId });
+  // V4-91 : le sol du lieu (marais, éboulis, neige dehors) compte comme par une phrase ; une panne le laisse ordinaire.
+  let lieuDifficile = false;
+  try {
+    lieuDifficile = await solDifficileDuLieu(supabase, { scene: ctx.scene, exposure: ctx.lu.exposure, worldId: ctx.worldId, campaignId: params.campaignId });
+  } catch (e) {
+    console.error("Sol du lieu illisible pour le coût du pas", ctx.scene.locationId, e);
+  }
+  const pas = await pasDuPjEnCombat(supabase, { combatId: combat.id, rows: combat.rows, plan: ctx.lu.plan, dest: visee.point, vitesse, taille: fiche?.sheet.size.value, pcId: ctx.pcId, campaignId: params.campaignId, lieuDifficile });
   if (!pas) return { ok: false, reason: "no_place" };
   if (pas.metres === 0) return pas.reste <= 0 ? { ok: false, reason: "no_movement" } : { ok: false, reason: "no_place" };
   // V4-68 : ceux qu'il traîne ont bougé avec lui.

@@ -1,6 +1,6 @@
 import { CONTACT_METRES, distance, feetToPlanMetres, type Point } from "./geometry";
 import { coverBetween } from "./planCover";
-import { walkDistances } from "./planPaths";
+import { longueurDuTrace, walkDistances, walkPath, type TerrainDuPlan } from "./planPaths";
 import { freePlaces } from "./scenePositions";
 import type { CoverLevel, SpacePlan } from "../worldgen/spacePlan";
 
@@ -32,12 +32,14 @@ export function moveToward(
   actorId: string,
   targetId: string,
   metres: number,
+  /** V4-91 : le terrain (difficile, allure) ; `metres` est alors un coût en mouvement, comme le rendu. */
+  terrain?: TerrainDuPlan,
 ): { point: Point; metres: number; contact: boolean } | null {
   const from = at[actorId];
   const target = at[targetId];
   if (!from || !target) return null;
   if (distance(from, target) <= CONTACT_METRES + 1e-9) return { point: from, metres: 0, contact: true };
-  const walk = walkDistances(plan, from);
+  const walk = walkDistances(plan, from, terrain);
   let contact: { point: Point; metres: number } | null = null;
   for (const p of freePlaces(plan, at, actorId)) {
     if (distance(p, target) > CONTACT_METRES + 1e-9) continue;
@@ -45,7 +47,7 @@ export function moveToward(
     if (d <= metres + 1e-9 && (!contact || d < contact.metres)) contact = { point: p, metres: d };
   }
   if (contact) return { point: contact.point, metres: arrondi(contact.metres), contact: true };
-  const pas = closestReachable(plan, at, actorId, target, metres, walk);
+  const pas = closestReachable(plan, at, actorId, target, metres, walk, terrain);
   if (!pas) return null;
   return { point: pas.point, metres: arrondi(pas.metres), contact: distance(pas.point, target) <= CONTACT_METRES + 1e-9 };
 }
@@ -62,14 +64,21 @@ export function stepToward(
   actorId: string,
   dest: Point,
   metres: number,
-): { point: Point; metres: number; reached: boolean } | null {
+  /**
+   * V4-91 : le terrain (difficile, allure, espaces barrés). `metres` est alors
+   * le mouvement qui reste, et le `metres` rendu le mouvement dépensé ;
+   * `longueur` dit la distance vraiment parcourue.
+   */
+  terrain?: TerrainDuPlan,
+): { point: Point; metres: number; reached: boolean; longueur: number } | null {
   const from = at[actorId];
   if (!from) return null;
-  const walk = walkDistances(plan, from);
+  const walk = walkDistances(plan, from, terrain);
+  const longueur = (vers: Point, cout: number) => (terrain ? longueurDuTrace(walkPath(plan, from, vers, terrain)) : arrondi(cout));
   const d0 = walk(dest);
-  if (d0 <= metres + 1e-9) return { point: dest, metres: arrondi(d0), reached: true };
-  const pas = closestReachable(plan, at, actorId, dest, metres, walk);
-  return pas ? { point: pas.point, metres: arrondi(pas.metres), reached: false } : { point: from, metres: 0, reached: false };
+  if (d0 <= metres + 1e-9) return { point: dest, metres: arrondi(d0), reached: true, longueur: longueur(dest, d0) };
+  const pas = closestReachable(plan, at, actorId, dest, metres, walk, terrain);
+  return pas ? { point: pas.point, metres: arrondi(pas.metres), reached: false, longueur: longueur(pas.point, pas.metres) } : { point: from, metres: 0, reached: false, longueur: 0 };
 }
 
 /**
@@ -84,9 +93,10 @@ function closestReachable(
   dest: Point,
   metres: number,
   walk: (p: Point) => number,
+  terrain?: TerrainDuPlan,
 ): { point: Point; metres: number } | null {
   const from = at[actorId]!;
-  const back = walkDistances(plan, dest);
+  const back = walkDistances(plan, dest, terrain);
   const reste = (p: Point) => {
     const d = back(p);
     return d === Number.POSITIVE_INFINITY ? distance(p, dest) : d;

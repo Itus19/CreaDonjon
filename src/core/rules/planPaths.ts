@@ -17,18 +17,47 @@ import type { SpacePlan } from "../worldgen/spacePlan";
 const STEP = PLACE_STEP_METRES;
 const DIAG = STEP * Math.SQRT2;
 
-/** Le Dijkstra sur la trame des places depuis `from` : distances et prédécesseurs par case. */
-function parcours(plan: SpacePlan, from: Point) {
+/**
+ * V4-91 — ce que coûte la marche sur le plan, au-delà de la distance. Sans
+ * rien, un mètre coûte un mètre et seuls les meubles barrent le passage.
+ */
+export interface TerrainDuPlan {
+  /** Le facteur du terrain en un point (1 ordinaire, 2 difficile, plus pour un mur lent) ; le plus fort l'emporte sur celui des meubles. */
+  facteur?: (p: Point) => number;
+  /** Les mètres de plus par mètre de l'allure (grimper, ramper, traîner : `surcoutDeLAllure`), ajoutés au facteur. */
+  surcout?: number;
+  /** Des points qu'on ne traverse pas, en plus des meubles (l'espace d'un ennemi, `peutTraverser`). */
+  bloque?: (p: Point) => boolean;
+}
+
+/** Le facteur de terrain d'un meuble qu'on enjambe (un tas, des gravats) : un terrain difficile, pas un obstacle. */
+const FACTEUR_MEUBLE_DIFFICILE = 2;
+
+const dans = (p: Point, f: { x: number; y: number; w: number; d: number }) => p.x > f.x && p.x < f.x + f.w && p.y > f.y && p.y < f.y + f.d;
+
+/**
+ * Le Dijkstra sur la trame des places depuis `from` : coûts et prédécesseurs
+ * par case. Entrer dans une case coûte sa longueur fois son facteur (SRD,
+ * « Entrer dans une case » : une case de terrain difficile en coûte deux).
+ */
+function parcours(plan: SpacePlan, from: Point, terrain?: TerrainDuPlan) {
   const cols = Math.max(1, Math.ceil(plan.width / STEP));
   const rows = Math.max(1, Math.ceil(plan.depth / STEP));
   const blocked = new Uint8Array(cols * rows);
+  const facteurs = new Float64Array(cols * rows).fill(1);
   // On peut partir d'un meuble (monté sur la table) : celui où l'on se tient ne barre rien, on en descend.
-  const obstacles = plan.furniture.filter((f) => !(from.x > f.x && from.x < f.x + f.w && from.y > f.y && from.y < f.y + f.d));
+  const obstacles = plan.furniture.filter((f) => !f.difficult && !f.broken && !dans(from, f));
+  // Un tas, ou un meuble brisé (ses débris) : on le traverse, à double coût.
+  const enjambes = plan.furniture.filter((f) => f.difficult || f.broken);
+  const surcout = Math.max(0, terrain?.surcout ?? 0);
   for (let r = 0; r < rows; r++) {
     const y = (r + 0.5) * STEP;
     for (let c = 0; c < cols; c++) {
       const x = (c + 0.5) * STEP;
-      if (obstacles.some((f) => x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.d)) blocked[r * cols + c] = 1;
+      const p = { x, y };
+      if (obstacles.some((f) => dans(p, f)) || terrain?.bloque?.(p)) blocked[r * cols + c] = 1;
+      const meuble = enjambes.some((f) => dans(p, f)) ? FACTEUR_MEUBLE_DIFFICILE : 1;
+      facteurs[r * cols + c] = Math.max(1, meuble, terrain?.facteur?.(p) ?? 1) + surcout;
     }
   }
   const cellOf = (p: Point) => {
@@ -42,7 +71,7 @@ function parcours(plan: SpacePlan, from: Point) {
   const prev = new Int32Array(cols * rows).fill(-1);
   const start = cellOf(from);
   blocked[start] = 0;
-  dist[start] = distance(from, center(start));
+  dist[start] = distance(from, center(start)) * facteurs[start]!;
   const heap = new MinHeap();
   heap.push(start, dist[start]!);
   while (heap.size > 0) {
@@ -59,7 +88,7 @@ function parcours(plan: SpacePlan, from: Point) {
         const j = nr * cols + nc;
         if (blocked[j]) continue;
         if (dr !== 0 && dc !== 0 && (blocked[r * cols + nc] || blocked[nr * cols + c])) continue;
-        const nd = d + (dr !== 0 && dc !== 0 ? DIAG : STEP);
+        const nd = d + (dr !== 0 && dc !== 0 ? DIAG : STEP) * facteurs[j]!;
         if (nd < dist[j]!) {
           dist[j] = nd;
           prev[j] = i;
@@ -68,16 +97,19 @@ function parcours(plan: SpacePlan, from: Point) {
       }
     }
   }
-  return { dist, prev, start, cellOf, center };
+  return { dist, prev, start, cellOf, center, facteurs };
 }
 
-/** Les distances à pied depuis `from` : une fonction qui rend celle d'un point du plan, `Infinity` s'il est hors d'atteinte. */
-export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => number {
-  const { dist, cellOf, center } = parcours(plan, from);
+/**
+ * Les distances à pied depuis `from` : une fonction qui rend celle d'un point du plan, `Infinity` s'il est hors d'atteinte.
+ * V4-91 : avec un `terrain`, c'est le COÛT en mouvement (terrain difficile, allure), plus la seule distance.
+ */
+export function walkDistances(plan: SpacePlan, from: Point, terrain?: TerrainDuPlan): (p: Point) => number {
+  const { dist, cellOf, center, facteurs } = parcours(plan, from, terrain);
   return (p: Point) => {
     const i = cellOf(p);
     const d = dist[i]!;
-    return d === Number.POSITIVE_INFINITY ? d : d + distance(center(i), p);
+    return d === Number.POSITIVE_INFINITY ? d : d + distance(center(i), p) * facteurs[i]!;
   };
 }
 
@@ -87,8 +119,8 @@ export function walkDistances(plan: SpacePlan, from: Point): (p: Point) => numbe
  * droite, faute de mieux. Sert à savoir par où un pas passe (l'allonge qu'il
  * quitte), pas seulement où il finit.
  */
-export function walkPath(plan: SpacePlan, from: Point, to: Point): Point[] {
-  const { dist, prev, start, cellOf, center } = parcours(plan, from);
+export function walkPath(plan: SpacePlan, from: Point, to: Point, terrain?: TerrainDuPlan): Point[] {
+  const { dist, prev, start, cellOf, center } = parcours(plan, from, terrain);
   const fin = cellOf(to);
   if (dist[fin] === Number.POSITIVE_INFINITY) return [from, to];
   const cases: Point[] = [];
@@ -97,6 +129,13 @@ export function walkPath(plan: SpacePlan, from: Point, to: Point): Point[] {
 }
 
 /** Un tas binaire minimal (indice de case, distance). */
+/** V4-91 — la longueur d'un tracé (`walkPath`), en mètres. */
+export function longueurDuTrace(trace: readonly Point[]): number {
+  let n = 0;
+  for (let i = 1; i < trace.length; i++) n += distance(trace[i - 1]!, trace[i]!);
+  return Math.round(n * 10) / 10;
+}
+
 class MinHeap {
   private ids: number[] = [];
   private keys: number[] = [];

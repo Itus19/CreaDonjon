@@ -1166,6 +1166,14 @@ async function applyResolvedTurn(
           vitesse: feetToPlanMetres(ctx.sheet.speed.value),
           taille: ctx.sheet.size.value,
           opportunite: { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale },
+          // V4-91 : grimper, nager, voler, sauter en combat.
+          autrement: {
+            vitesses: Object.fromEntries(
+              (["climb", "swim", "fly"] as const).flatMap((k) => (ctx.sheet.speeds[k] ? [[k, feetToPlanMetres(ctx.sheet.speeds[k]!.value)]] : [])),
+            ),
+            saut: { long: ctx.sheet.jump.long, high: ctx.sheet.jump.high },
+            worldId: ctx.worldId,
+          },
           remarquer: {
             sens: {
               passive: ctx.sheet.passives.perception.value,
