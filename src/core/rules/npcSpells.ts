@@ -1,5 +1,5 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
-import { exclureChoisies } from "./targetRestriction";
+import { exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
 import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
@@ -422,4 +422,18 @@ export function effetDEtatsDuSort(p: {
     startedRound: p.round,
     ...(p.repete ? { repeatSave: p.repete } : {}),
   };
+}
+
+/**
+ * V4-180 — un PNJ lance-t-il ce sort sur cette cible ? Le filtre de type du
+ * sort (Domination de bête, Immobilisation de personne) doit la laisser
+ * passer. À la table, un type inconnu ne refuse rien (le MJ tranche) ; ici, le
+ * moteur décide pour le PNJ : sans type connu, il ne parie pas son sort.
+ */
+export function sortPermisSurLaCible(filtre: TargetRestriction | null | undefined, typeDeLaCible: string | null): boolean {
+  if (!filtre) return true;
+  const filtreDeType = (filtre.creature_types?.length ?? 0) > 0 || (filtre.exclude_creature_types?.length ?? 0) > 0;
+  if (!filtreDeType) return true;
+  if (typeDeLaCible === null) return false;
+  return filtreDeCible({ ...(filtre.creature_types ? { creature_types: filtre.creature_types } : {}), ...(filtre.exclude_creature_types ? { exclude_creature_types: filtre.exclude_creature_types } : {}) }, { creatureType: typeDeLaCible, conditionImmunities: [] }).ok;
 }

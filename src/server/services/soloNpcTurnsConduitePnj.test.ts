@@ -23,7 +23,7 @@ let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 const DAGUE = { name: "Dague", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 2 (1d4) piercing damage." };
-const INCANTATION = { name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day each: Command" };
+const INCANTATION = { name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day each: Dominate Beast, Command" };
 let epee = DAGUE;
 let effetsEnBase: { id: string; label: string; entity_id: string | null; combat_participant_id: string | null; source_key: string; modifiers: unknown; duration: unknown; payload: unknown }[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
@@ -122,6 +122,8 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
     ...vrai,
     chargerSortsDesPnj: async () =>
       new Map([
+        // V4-180 : Domination de bête d'abord ; le personnage n'est pas une bête, le PNJ ne la lance pas.
+        ["dominate-beast", { key: "dominate-beast", nom: "Domination de bête", niveau: 4, genre: "save", sauvegarde: { caracteristique: "wis", surReussite: "none" }, typeDegats: undefined, impose: false, effets: zEffectsBlockData.parse(sorts["dominate-beast"]?.payload), scaling: undefined, zone: null }],
         ["command", { key: "command", nom: "Injonction", niveau: 1, genre: "save", sauvegarde: { caracteristique: "wis", surReussite: "none" }, typeDegats: undefined, impose: false, effets: zEffectsBlockData.parse(sorts.command?.payload), scaling: undefined, zone: null }],
       ]),
   };
