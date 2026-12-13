@@ -22,7 +22,7 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
-import { disperserLesGaz } from "@/src/server/services/dirigerLeVent";
+import { disperserLesGaz } from "@/src/server/services/souffleDuVent";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";

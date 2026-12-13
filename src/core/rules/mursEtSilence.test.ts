@@ -39,6 +39,7 @@ import {
   coupsALEntree,
   coutDuPas,
   ventsContraires,
+  flammesSoufflees,
   coupsDuMoment,
   defensesAvecLesZones,
   dansLeMur,
@@ -760,6 +761,18 @@ describe("V4-181 (esquisse A) — la Bourrasque : une ligne dirigée depuis le l
     expect(repousseeLeLongDeLaLigne(vent!, { x: 6, y: 10 }, 4.5)).toEqual({ x: 10.5, y: 10 });
     expect(coutDuPas([vent!], { x: 9, y: 10 }, { x: 6, y: 10 })).toBe(6);
     expect(coutDuPas([vent!], { x: 6, y: 10 }, { x: 9, y: 10 })).toBe(3);
+  });
+
+  it("souffle les chandelles dans la ligne, pas la lanterne ni la chandelle hors de la ligne", () => {
+    const [vent] = ensemble([[dirige(lancer("gust-of-wind", 2), 0), { x: 0, y: 10 }]]);
+    const meubles = [
+      { id: "chandelle-1", x: 5.75, y: 9.75, w: 0.5, d: 0.5, light: { bright: 1.5, dim: 1.5, open: true } },
+      { id: "lanterne-1", x: 7.75, y: 9.75, w: 0.5, d: 0.5, light: { bright: 3, dim: 3 } },
+      { id: "chandelle-2", x: 5.75, y: 14, w: 0.5, d: 0.5, light: { bright: 1.5, dim: 1.5, open: true } },
+    ];
+    expect(flammesSoufflees(meubles, vent!).map((f) => f.id)).toEqual(["chandelle-1"]);
+    const [nulle] = ensemble([[lancer("gust-of-wind", 2), { x: 0, y: 10 }]]);
+    expect(flammesSoufflees(meubles, nulle!)).toEqual([]);
   });
 
   it("un PNJ qui va vers le lanceur a le vent contre lui ; celui qui s'en éloigne, non", () => {

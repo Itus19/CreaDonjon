@@ -33,7 +33,7 @@ export const zFurnitureSpec = z.object({
   against: z.literal("wall").optional(),
   minWealth: z.enum(SETTLEMENT_WEALTH).optional(),
   glyph: z.object({ char: z.string().refine((c) => [...c].length === 1, { message: "Un seul signe." }), ink: zHex, ground: zHex }).optional(),
-  light: z.object({ bright: z.number().min(0).max(30), dim: z.number().min(0).max(30) }).optional(),
+  light: z.object({ bright: z.number().min(0).max(30), dim: z.number().min(0).max(30), open: z.boolean().optional() }).optional(),
   /** V4-91 : un tas bas qu'on enjambe, terrain difficile. */
   difficult: z.boolean().optional(),
 });
@@ -72,6 +72,8 @@ function meuble(
 const CHEMINEE_LUMIERE = { bright: 3, dim: 6 } as const;
 /** Une lanterne ou un chandelier : moins qu'une torche du SRD (6 m, puis 6 m de pénombre). */
 const LANTERNE_LUMIERE = { bright: 3, dim: 3 } as const;
+/** V4-187 : une chandelle, un chandelier : une flamme nue, qu'un vent fort souffle (Bourrasque). */
+const CHANDELLE_LUMIERE = { bright: 1.5, dim: 1.5, open: true } as const;
 
 export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
   {
@@ -110,7 +112,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("un coffre", 1, 0.5, "■", BOIS, { cover: "half", against: "wall" }),
       meuble("une chaise", 0.5, 0.5, "h", BOIS, { count: [0, 1] }),
       meuble("une armoire", 1.5, 0.5, "▥", BOIS, { blocksSight: true, cover: "three_quarters", against: "wall", minWealth: "correcte" }),
-      meuble("une chandelle", 0.5, 0.5, "*", FEU, { against: "wall", light: { bright: 1.5, dim: 1.5 } }),
+      meuble("une chandelle", 0.5, 0.5, "*", FEU, { against: "wall", light: CHANDELLE_LUMIERE }),
     ],
   },
   {
@@ -179,7 +181,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("l'autel", 2, 1, "+", PIERRE, { cover: "half", against: "wall" }),
       meuble("un banc", 3, 0.5, "_", BOIS, { cover: "half", count: [4, 12] }),
       meuble("une colonne", 1, 1, "O", PIERRE, { blocksSight: true, cover: "three_quarters", count: [2, 6] }),
-      meuble("un chandelier", 0.5, 0.5, "*", FEU, { count: [2, 4], against: "wall", light: LANTERNE_LUMIERE }),
+      meuble("un chandelier", 0.5, 0.5, "*", FEU, { count: [2, 4], against: "wall", light: { ...LANTERNE_LUMIERE, open: true } }),
       meuble("une statue", 1, 1, "Ω", PIERRE, { blocksSight: true, cover: "three_quarters", against: "wall", minWealth: "correcte" }),
     ],
   },
@@ -256,7 +258,7 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("une table", 1.5, 1, "π", BOIS, { cover: "half" }),
       meuble("une chaise", 0.5, 0.5, "h", BOIS, { count: [1, 3] }),
       meuble("un coffre", 1, 0.5, "■", BOIS, { cover: "half", count: [0, 1], against: "wall" }),
-      meuble("une chandelle", 0.5, 0.5, "*", FEU, { against: "wall", light: { bright: 1.5, dim: 1.5 } }),
+      meuble("une chandelle", 0.5, 0.5, "*", FEU, { against: "wall", light: CHANDELLE_LUMIERE }),
     ],
   },
 ];

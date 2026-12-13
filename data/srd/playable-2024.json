@@ -16449,15 +16449,6 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "éteint les bougies et autres flammes exposées de la zone",
-          "missing": "Les flammes ne sont pas sur le plan ; cela se joue au récit.",
-          "brick": "other"
-        }
-      ]
     }
   }
 }

@@ -28,4 +28,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Compléter d'abord** (choix de l'auteur, 13 décembre, 21 h UTC) : en solo, « je tourne le vent vers l'ogre » se lit sans modèle (`lireTournerLeVent`, lexique `TOURNER_LE_VENT_FR`, `tournerLeVentSolo`) et coûte l'action Bonus ; sans cible nommée, le vent va vers l'adversaire le plus proche ; l'action Bonus déjà prise, il garde sa direction. Les PNJ paient le vent contraire dans leurs pas (`ventsContraires`, terrain de `moveToward`).
 
-**Reste à la main.** Les bougies, torches et flammes que le vent éteint se jouent au récit (écart dans `playable-2024.json`).
+**Deuxième « Compléter d'abord »** (21 h 23 UTC) : le vent éteint les flammes nues du plan de la pièce en solo. Une chandelle et un chandelier portent une lumière `open` (`spaceTemplates.ts`) ; une lanterne, un réverbère ou un âtre, non. `flammesSoufflees` (noyau) trouve celles dont le centre est dans la ligne ; une nouvelle retouche de plan `snuff` (bloc « Plans des pièces », comme `break`) garde le meuble sans sa lumière, et la lumière du plan la perd dès la lecture suivante. Elle joue quand le vent est dirigé ou tourné et quand le personnage qui le porte se déplace (`souffleDuVent.ts`, `retouchesDuPlan.ts` partagé avec le détail de la pièce). Aucune migration : la retouche vit dans le JSON du bloc.
+
+**Reste à la main.** Les torches portées ne sont pas des objets éclairants du moteur, et le plan de la table n'a pas de meubles éclairants : à la table, la flamme soufflée se joue au récit.

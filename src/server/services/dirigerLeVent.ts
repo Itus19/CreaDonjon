@@ -3,17 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { effectToRow } from "@/src/core/rules/durableEffects";
-import { angleVers, gazDisperses, zonesPosees, type ZonePosee } from "@/src/core/rules/zones";
+import { angleVers, zonesPosees, type ZonePosee } from "@/src/core/rules/zones";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
-import { getCombatById, listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
-import { endFormsAndSummons } from "@/src/server/services/combatForms";
+import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { disperserLesGaz, eteindreLesFlammes } from "@/src/server/services/souffleDuVent";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
-import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
-import { ancreDeLaZone, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { ancreDeLaZone, lireLesZones, posOf } from "@/src/server/services/zonesLecture";
 import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { lireTournerLeVent } from "@/src/core/rules/actionsCommunes";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
@@ -81,6 +83,8 @@ export async function dirigerLeVent(
   if (campagne && vent) {
     const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: true });
     phrases.push(...(await disperserLesGaz(supabase, { campaignId: p.campaignId, combat, lignes, scene, vent, callerIsGm: gm })));
+    // En solo, les flammes nues du plan de la pièce (chandelles, chandeliers) ; la table n'a pas de meubles éclairants.
+    if (p.solo) phrases.push(...(await flammesDuPlanEnSolo(supabase, { campaignId: p.campaignId, callerId: p.userId, vent })));
     if (premiere) {
       phrases.push(
         ...(await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: vent, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, deplacerLesPousses: p.solo === true, ...(mine ? { ownEntityId: mine } : {}) })),
@@ -90,26 +94,6 @@ export async function dirigerLeVent(
   const ce = premiere ? `${effet.label} souffle depuis ${porteur.label}` : `${porteur.label} tourne ${effet.label} (action Bonus)`;
   if (!p.solo) await journalCombatEvent(supabase, combat, { target: "participant", targetId: porteur.id, before: null, after: null, note: [ce, ...phrases].join(" ; "), actorUserId: p.userId, actor: gm ? "gm" : "player" });
   return { ok: true, phrases: [ce, ...phrases] };
-}
-
-/**
- * V4-187 — un vent qui disperse les gaz (Bourrasque) : chaque gaz qu'il touche
- * prend fin (« la bourrasque disperse les gaz et vapeurs »), son objet de sort
- * quitte le plan. Rend les phrases du journal.
- */
-export async function disperserLesGaz(
-  supabase: TypedClient,
-  p: { campaignId: string; combat: CombatRow; lignes: readonly CombatParticipantRow[]; scene: ScèneDesZones; vent: ZonePosee; callerIsGm: boolean },
-): Promise<string[]> {
-  const phrases: string[] = [];
-  for (const gaz of gazDisperses(p.scene.zones, p.vent)) {
-    if (p.callerIsGm) await deleteFeatureEffect(supabase, gaz.instanceId);
-    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: gaz.instanceId }] });
-    const lanceur = p.scene.ligneDe(gaz.source) ?? p.scene.ligneDe(gaz.bearer);
-    if (lanceur && gaz.ruleKey) await endFormsAndSummons(supabase, { campaignId: p.campaignId, combatId: p.combat.id, bearerParticipantId: lanceur.id, sourceRuleKey: gaz.ruleKey, callerIsGm: p.callerIsGm });
-    phrases.push(`${p.vent.label} disperse ${gaz.label}`);
-  }
-  return phrases;
 }
 
 /**
@@ -180,4 +164,16 @@ export async function tournerLeVentSolo(
   );
   const phrases = await dirigerLeVentEnSolo(supabase, { campaignId: p.campaignId, callerId: p.callerId, pjEntityId: p.ctx.entityId, zoneId: vent.instanceId, cibleId: nommee ? `participant:${nommee.id}` : null, label: vent.label });
   return { geste, fait: phrases.join(" ") };
+}
+
+/**
+ * V4-187 — en solo, les flammes nues que le vent touche sur le plan de la
+ * pièce s'éteignent. Coût : la scène et les blocs du lieu (le plan), puis une
+ * écriture s'il y a une flamme dans la ligne.
+ */
+export async function flammesDuPlanEnSolo(supabase: TypedClient, p: { campaignId: string; callerId: string; vent: ZonePosee }): Promise<string[]> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  const lu = scene ? await planDeLaPiece(supabase, scene) : null;
+  if (!scene || !lu) return [];
+  return eteindreLesFlammes(supabase, { locationId: scene.locationId, spaceKey: lu.spaceKey, plan: lu.plan, vent: p.vent, callerId: p.callerId });
 }

@@ -426,6 +426,16 @@ export function gazDisperses(zones: readonly ZonePosee[], vent: ZonePosee): Zone
   return zones.filter((g) => g.instanceId !== vent.instanceId && g.zone.scene?.gas && points.some((q) => inArea(forme(g.zone), g.centre, g.centre, q)));
 }
 
+/**
+ * V4-187 — les flammes nues qu'un vent souffle (Bourrasque : « elle éteint les
+ * bougies, torches et autres flammes nues dans la zone ») : les meubles du plan
+ * dont la lumière est une flamme nue et dont le centre est dans la ligne.
+ */
+export function flammesSoufflees<F extends { id: string; x: number; y: number; w: number; d: number; light?: { open?: boolean } }>(meubles: readonly F[], vent: ZonePosee): F[] {
+  if (!vent.zone.wind || !directionDeLaLigne(vent)) return [];
+  return meubles.filter((f) => f.light?.open === true && dansLaZone(vent, { x: f.x + f.w / 2, y: f.y + f.d / 2 }));
+}
+
 // --- les murs (V4-143) ---
 
 /**
