@@ -42,6 +42,18 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
 
   it("chaque sort a le genre que le moteur sait jouer", () => {
     const genres = Object.fromEntries(SAISIES.map(([k, s]) => [k, spellGenre(s.payload !== undefined ? zEffectsBlockData.parse(s.payload) : effectsV1ToV2({ effects: [effetDe(s)] }))]));
-    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described", "misty-step": "teleport", "dimension-door": "teleport", thunderwave: "save", "water-breathing": "buff", "feather-fall": "buff", "water-walk": "buff", "power-word-heal": "heal", "power-word-kill": "threshold", "power-word-stun": "threshold" });
+    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described", "misty-step": "teleport", "dimension-door": "teleport", thunderwave: "save", "water-breathing": "buff", "feather-fall": "buff", "water-walk": "buff", "power-word-heal": "heal", "power-word-kill": "threshold", "power-word-stun": "threshold",
+      // V4-112 : révéler, relever un mort, mettre fin à un effet.
+      "detect-evil-and-good": "detect",
+      "detect-poison-and-disease": "detect",
+      revivify: "raise",
+      "raise-dead": "raise",
+      resurrection: "raise",
+      "true-resurrection": "raise",
+      "dispel-magic": "end_effect",
+      "remove-curse": "end_effect",
+      "greater-restoration": "end_effect",
+      "lesser-restoration": "end_effect",
+    });
   });
 });

@@ -5,6 +5,7 @@ import { formatFormulaNode } from "../formula/format";
 import { parseFormula } from "../formula/parser";
 import { doubleDiceCounts } from "../formula/doubleDice";
 import type { BonusDie } from "./sheet";
+import { PROPRIETE_ARTS_MARTIAUX } from "./moine";
 
 /** V3.1-156 (ADR 0074) : les dés de bonus de la fiche, ajoutés à l'arbre du jet — lancés par le serveur, gardés au détail et dans l'historique. */
 function withBonusDice(ast: FormulaNode, dice: readonly BonusDie[] | undefined): FormulaNode {
@@ -215,7 +216,8 @@ export function weaponAttackAbilityMod(
 
 /** V3.1-156 : la caractéristique de l'attaque d'arme (même règle que `weaponAttackAbilityMod`) — `damage.weapon.str` (la Rage) en dépend. */
 export function weaponAttackAbility(properties: readonly string[], isRanged: boolean, strMod: number, dexMod: number, chaMod?: number): "str" | "dex" | "cha" {
-  const ordinaire: "str" | "dex" = isRanged ? "dex" : properties.includes("finesse") ? (dexMod > strMod ? "dex" : "str") : "str";
+  // V4-172 : une arme de Moine sous Arts martiaux (Attaques lestes) se lit comme Finesse.
+  const ordinaire: "str" | "dex" = isRanged ? "dex" : properties.includes("finesse") || properties.includes(PROPRIETE_ARTS_MARTIAUX) ? (dexMod > strMod ? "dex" : "str") : "str";
   // V4-137 (Pacte de la lame) : « vous pouvez utiliser votre modificateur de Charisme à la place ».
   if (chaMod !== undefined && properties.includes("pact") && chaMod > (ordinaire === "dex" ? dexMod : strMod)) return "cha";
   return ordinaire;

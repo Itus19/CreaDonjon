@@ -1,3 +1,4 @@
+import { maxDiceCounts } from "../formula/maxDice";
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
@@ -172,6 +173,8 @@ export function planActivation(p: {
   retraits?: readonly string[];
   /** V4-108 : les créatures que la zone posée épargne (Esprits gardiens), désignées au lancement. */
   spared?: readonly string[];
+  /** V4-171 (Guérison suprême) : les dés des soins de l'activation valent leur maximum. */
+  maxHealDice?: boolean;
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
   resoudreCible?: (target: string) => string | null;
 }): ActivationResult {
@@ -219,6 +222,7 @@ export function planActivation(p: {
       if (p.amount === 0) effects = [];
     }
     if (retraits.length > 0) effects = [...effects, ...retraits.map((key): EffectNode => ({ action: "remove_condition", who: "target", key }))];
+    if (p.maxHealDice) effects = soinsAuMaximum(effects);
     // Les effets lisent les mêmes nombres que le coût (`slot.level`, `amount`).
     const ctxEffets: TriggerContext = refs === actor.numbers ? p.ctx : { ...p.ctx, actors: { ...p.ctx.actors, [p.actorId]: { ...actor, numbers: refs } } };
 
@@ -307,6 +311,15 @@ export function planActivation(p: {
     if (err instanceof Refus) return err.detail === undefined ? { ok: false, reason: err.reason } : { ok: false, reason: err.reason, detail: err.detail };
     throw err;
   }
+}
+
+/** V4-171 (Guérison suprême) : chaque soin de la liste, branches de sauvegarde comprises, avec ses dés au maximum. */
+export function soinsAuMaximum(effects: readonly EffectNode[]): EffectNode[] {
+  return effects.map((e): EffectNode => {
+    if (e.action === "heal") return { ...e, amount: maxDiceCounts(e.amount) };
+    if (e.action === "saving_throw") return { ...e, ...(e.on_fail ? { on_fail: soinsAuMaximum(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: soinsAuMaximum(e.on_pass) } : {}) };
+    return e;
+  });
 }
 
 /**

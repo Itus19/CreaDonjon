@@ -1,4 +1,5 @@
 import "server-only";
+import { deDuNiveauDeMoine } from "@/src/core/rules/moine";
 import { grantingClassLevel } from "@/src/core/rules/sheet";
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -28,6 +29,9 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
     // V4-136 : le nombre d'emplacements de pacte (Rouerie magique : la moitié, arrondie au supérieur).
     ...(sheet.spellcasting?.pactSlots ? { "pact_slots.max": sheet.spellcasting.pactSlots.count } : {}),
   };
+  // V4-172 : le dé d'Arts martiaux du niveau de Moine, pour les formules (Métabolisme surnaturel, Déviation d'assaut).
+  const moine = classesDuPerso.find((c) => c.key === "monk")?.level ?? 0;
+  if (moine > 0) numbers.martial_arts_die = deDuNiveauDeMoine(moine);
   for (const a of ABILITIES) {
     numbers[`ability.${a}`] = sheet.abilities[a].mod;
     numbers[`save.${a}`] = sheet.savingThrows[a].mod;

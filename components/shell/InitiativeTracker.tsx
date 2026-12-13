@@ -69,6 +69,7 @@ export default function InitiativeTracker({
   etatsASource,
   rendreLeFil,
   enPause,
+  barrePlan,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -83,6 +84,8 @@ export default function InitiativeTracker({
   rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
   /** V4-165 : l'écran est masqué par la vue « Récit » : le fil du combat ne se relit pas. */
   enPause?: boolean;
+  /** V4-174 : une barre au-dessus du plan de l'écran de bataille (l'interrupteur « Montrer le plan », à distance). */
+  barrePlan?: ReactNode;
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
@@ -609,6 +612,7 @@ export default function InitiativeTracker({
       onRelancer={() => void relancer(p)}
       apresJet={apresGesteDuVolet}
       sansActions={p.source_kind !== "entity"}
+      tourEnCours={`${combat.round}:${combat.turn_index}`}
     />
   );
 
@@ -691,6 +695,7 @@ export default function InitiativeTracker({
           corrections={corrections}
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
+          {...(barrePlan ? { barrePlan } : {})}
           nombreEnAttente={nbReponses}
           enAttente={
             <div className="flex flex-col gap-3">
@@ -764,6 +769,8 @@ export default function InitiativeTracker({
       />
 
       {messagesUI}
+      {/* V4-174 : l'interrupteur « Montrer le plan » reste à portée sur petit écran. */}
+      {barrePlan}
 
       <div className="flex gap-1" role="group" aria-label={t("plan.affichage")}>
         {(["liste", "plan"] as const).map((v) => (
@@ -841,6 +848,7 @@ export default function InitiativeTracker({
                       setErreur(e instanceof Error ? e.message : t("erreurLecture"));
                     });
                   }}
+                  tourEnCours={`${combat.round}:${combat.turn_index}`}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
                 {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}

@@ -53,6 +53,7 @@ import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -621,6 +622,9 @@ export async function abriDeLaCible(
     const cible = params.targetId.startsWith("participant:")
       ? rows.find((r) => r.id === params.targetId.slice("participant:".length))
       : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+    // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
+    const etatsDe = (r: (typeof rows)[number]) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (tireur && cible && abriTotalDEngloutissement({ id: tireur.id, conditions: etatsDe(tireur) }, { id: cible.id, conditions: etatsDe(cible) })) return { level: "total", bonus: null };
     from = posOf(tireur);
     to = posOf(cible);
     // Une créature à terre (0 PV) ne fait pas écran.

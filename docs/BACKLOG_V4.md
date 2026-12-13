@@ -109,7 +109,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-109](backlog-v4/05-toutes-les-regles-jouables/109-reagir-a-un-evenement.md) | ☑ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative | — |
 | [V4-110](backlog-v4/05-toutes-les-regles-jouables/110-les-capacites-de-monde.md) | ☑ | Opus | sans | Les capacités de monde | — |
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☑ | Opus | sans | Les charges d'objet | — |
-| [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper | — |
+| [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☑ | Opus | sans | Révéler, relever un mort, dissiper | — |
 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter | — |
 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table | — |
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☑ | Opus | sans | Créatures légendaires et régénération | — |
@@ -139,7 +139,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-139](backlog-v4/05-toutes-les-regles-jouables/139-les-actions-bonus-et-reactions-des-monstres.md) | ☑ | Opus | sans | Les actions bonus et réactions des monstres jouées par le moteur | V4-135 |
 | [V4-140](backlog-v4/05-toutes-les-regles-jouables/140-les-autres-actions-de-monstres.md) | ☑ | Opus | sans | Les autres actions de monstres : se cacher, changer de forme, avaler, réagir | V4-139 |
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☐ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) | V4-107 |
-| [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
+| [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☑ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
 | [V4-146](backlog-v4/05-toutes-les-regles-jouables/146-le-paladin-complet.md) | ☑ | Opus | sans | Le paladin complet, niveaux 1 à 20, Serment de dévotion compris | V4-131, V4-133 |
 | [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☐ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
 | [V4-152](backlog-v4/05-toutes-les-regles-jouables/152-l-abri.md) | ☑ | Opus | sans | L'abri : Abri partiel et Abri important lus à l'attaque et aux sauvegardes de Dextérité | V4-146 |
@@ -163,11 +163,16 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-164](backlog-v4/05-toutes-les-regles-jouables/164-la-fiche-courte-d-une-regle.md) | ☑ | Sonnet | sans | La fiche courte : lire un sort ou une action avant de le jouer | V4-157 |
 | [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☑ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
 | [V4-170](backlog-v4/05-toutes-les-regles-jouables/170-finir-son-tour-a-la-table.md) | ☐ | Opus | sans | Finir son tour depuis son téléphone, à la table | V4-163 |
-| [V4-174](backlog-v4/05-toutes-les-regles-jouables/174-montrer-le-plan-aux-joueuses-a-distance.md) | ☐ | Sonnet | sans | Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse | V4-165 |
+| [V4-174](backlog-v4/05-toutes-les-regles-jouables/174-montrer-le-plan-aux-joueuses-a-distance.md) | ☑ | Sonnet | sans | Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse | V4-165 |
+| [V4-175](backlog-v4/05-toutes-les-regles-jouables/175-la-mort-datee-et-les-sorts-de-fin-a-la-table.md) | ☐ | Opus | sans | La mort datée, le malus du retour, et révéler, relever, dissiper à la table | V4-112 |
+| [V4-176](backlog-v4/05-toutes-les-regles-jouables/176-les-actions-de-monstres-a-declencheur-suite.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts | V4-142 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
-| [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☐ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |
+| [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |
 | [V4-169](backlog-v4/05-toutes-les-regles-jouables/169-combler-les-limites-des-jets-a-la-table.md) | ☑ | Opus | sans | Combler les limites laissées par les jets à la table (V4-152, V4-159, V4-160, V4-162) | V4-152, V4-162 |
+| [V4-172](backlog-v4/05-toutes-les-regles-jouables/172-le-moine-complet.md) | ☑ | Opus | sans | Le moine complet, niveaux 1 à 20, Credo de la Paume compris | V4-66, V4-68, V4-109 |
+| [V4-171](backlog-v4/05-toutes-les-regles-jouables/171-le-clerc-complet.md) | ☑ | Opus | sans | Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris | V4-107, V4-133 |
+| [V4-177](backlog-v4/05-toutes-les-regles-jouables/177-un-compagnon-a-fiche-de-personnage-joue-en-solo.md) | ☐ | Opus | sans | Un compagnon bâti comme un personnage joue son tour en solo | V4-171 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
@@ -258,6 +263,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Marcher dans les rues : V3.2-163 (dans une ville, sortir de l'auberge : l'onglet Plan montre une rue, avec la porte de l'auberge derrière soi, et l'onglet Ville la marque à l'accent ; puis aller au temple : l'heure avance de quelques minutes, et les rues suivies restent dans l'onglet Ville).
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
 - Le magicien complet : V4-129 (un Évocateur de niveau 20 en combat solo : Boule de feu surchargée deux fois, contrecoup la seconde, « en épargnant » un allié ; un Trait de feu raté qui inflige la moitié ; un sort de prédilection sans emplacement puis « avec un emplacement » ; un sort maîtrisé à volonté ; après un repos court, un échange dans l'onglet Magie ; à la table, les pastilles Surcharge et épargne, et le bouton « Sans emplacement »). Avant : `npx tsx scripts/ingest-srd.ts --only=Features,Subclasses,Classes`, puis le relevé régénéré.
+- Révéler, relever, dissiper : V4-112 (en solo, lancer Détection du mal et du bien dans une pièce où se tient un mort-vivant, puis dans la pièce voisine : perçu, puis rien ; en combat, tuer un monstre puis lancer Retour à la vie sur lui dans le round : il revient avec 1 PV ; lancer Dissipation de la magie sur un allié Immobilisé : l'état tombe, le journal le dit).
 
 ---
 

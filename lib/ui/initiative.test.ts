@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
+  interventionDivineProposee,
   aurasADire,
   actionsDeMonstre,
   choixDuBarbare,
+  choixDuMoine,
   choixDuMagicien,
   sortsSansEmplacement,
   lancablesDeMonstre,
@@ -560,5 +562,32 @@ describe("choixDuBarbare (V4-130)", () => {
   });
   it("sans niveau de barbare : rien", () => {
     expect(choixDuBarbare({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 20 }] }).temerite).toBe(false);
+  });
+});
+
+describe("interventionDivineProposee (V4-171, esquisse 2A)", () => {
+  const clerc = (level: number) => [{ class: { kind: "rule", key: "cleric" }, level }];
+  it("du 1er au 5e niveau dès Clerc 10, Souhait au 20", () => {
+    expect(interventionDivineProposee({ classes: clerc(9), spellKey: "cure-wounds", niveau: 1 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "cure-wounds", niveau: 1 })).toBe(true);
+    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "sacred-flame", niveau: 0 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "heal", niveau: 6 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "wish", niveau: 9 })).toBe(false);
+    expect(interventionDivineProposee({ classes: clerc(20), spellKey: "wish", niveau: 9 })).toBe(true);
+  });
+});
+
+describe("choixDuMoine (V4-172, esquisse 1A)", () => {
+  const moine = (level: number, paume = false) => ({ classes: [{ class: { kind: "rule", key: "monk" }, level, subclass: paume ? { kind: "rule", key: "warrior-of-the-open-hand" } : null }] });
+
+  it("ouvre mains nues, Déluge, Frappe étourdissante, Paume et Paume vibratoire à leurs niveaux", () => {
+    expect(choixDuMoine(moine(1))).toEqual({ mainsNues: true, deluge: false, etourdir: false, paume: false, vibratoire: false });
+    expect(choixDuMoine(moine(5, true))).toEqual({ mainsNues: true, deluge: true, etourdir: true, paume: true, vibratoire: false });
+    expect(choixDuMoine(moine(17, true)).vibratoire).toBe(true);
+    expect(choixDuMoine(moine(17)).vibratoire).toBe(false);
+  });
+
+  it("rien sans niveau de moine", () => {
+    expect(choixDuMoine({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 5 }] }).mainsNues).toBe(false);
   });
 });

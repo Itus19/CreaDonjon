@@ -12,11 +12,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Vérifier `docs/SCHEMA.md` (§ `save_requests`) : si la demande ne sait pas dire « concentration », s'arrêter et montrer la migration à l'auteur.
 
 **Critères d'acceptation**
-- [ ] Le MJ touche un PJ concentré pour 24 dégâts : une sauvegarde de Constitution DD 12 lui est demandée.
-- [ ] Un raté rompt la concentration et retire les effets qu'elle tenait ; une réussite la garde.
-- [ ] Un PJ tombé à 0 PV perd sa concentration sans jet.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le MJ touche un PJ concentré pour 24 dégâts : une sauvegarde de Constitution DD 12 lui est demandée.
+- [x] Un raté rompt la concentration et retire les effets qu'elle tenait ; une réussite la garde.
+- [x] Un PJ tombé à 0 PV perd sa concentration sans jet.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-162.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (12 décembre 2026, partie serveur).
+
+- Sans migration : la demande porte déjà un effet libre validé par Zod ; `zSaveRequestEffect` gagne `concentration: { label }` (ce que le PJ tient).
+- Noyau : `demandeDeConcentration` (`src/core/rules/saveRequest.ts`) fige la demande, Constitution au DD de `concentrationSaveDc` (10 ou la moitié des dégâts, au plus 30), l'avantage de la fiche (`concentrationAdvantage`) en `roll_mode`. Tests d'abord (`demandeDeConcentration.test.ts`).
+- Serveur : après un coup du MJ par l'outil de dés (`resolveTargetedRoll`), chaque PJ concentré qui perd des PV reçoit une demande par coup (`demandesDeConcentrationDesPj`), adressée à sa joueuse, donc ouverte des deux côtés (V4-162) ; tombé à 0 PV, la concentration tombe sans jet. À la réponse (`answerSaveRequest`), `concentrationApresReponse` rompt sur un raté par le point unique (`breakConcentration`), garde sur une réussite ; une concentration déjà changée entre-temps n'est pas touchée.
+- Intégration : `concentrationALaTable.integration.test.ts` (3 tests, base réelle : demande au bon DD et ratée qui rompt, réussite saisie par le MJ qui garde, 0 PV sans demande).
+- Complété le 12 décembre (choix de l'auteur : compléter avant de fusionner). La demande part du cœur des dégâts (`applyResolvedEffects`) pour tout geste de la table : l'outil de dés, un sort ou une capacité de monstre, une zone, le début d'un tour, une sauvegarde ratée à laquelle le MJ répond. Quand la joueuse répond elle-même à une sauvegarde qui la blesse, la demande s'écrit par un changement signé (genre `save_request`, ADR 0099), sans migration. Le solo et l'attaque d'opportunité gardent leur jet lancé par le serveur. Deux tests de plus contre la vraie base (le souffle raté par la joueuse, puis par le MJ).

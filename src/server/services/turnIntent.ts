@@ -55,6 +55,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
   armeDuPersonnage,
+  deDArtsMartiaux,
   changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
@@ -90,6 +91,7 @@ import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
+import { moineALaPose } from "@/src/server/services/moineSolo";
 import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
 import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
@@ -1256,7 +1258,8 @@ function buildPendingBasis(
   ctx: CharacterActionContext,
   choice: RollChoice
 ): PendingBasis | { error: IntentErrorReason } {
-  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID) {
+  // V4-172 : un moine sous Arts martiaux frappe à mains nues comme avec une arme (son dé, sa Dextérité) : le chemin des armes.
+  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && deDArtsMartiaux(ctx) === null) {
     const frappe = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
     const what = "Attaque — Frappe à mains nues";
     return {
@@ -1531,6 +1534,9 @@ export async function proposeIntentRequest(
       ? await barbareALaPose(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, itemId: choice.actionId, avantageActuel: combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal") })
       : null;
   if (barbare && barbare.notes.length > 0) basis.what = `${basis.what} (${barbare.notes.join(" ; ")})`;
+  // V4-172 : la phrase choisit la frappe du moine (action Bonus, Déluge de coups) et ses techniques à la touche.
+  const moine = basis.kind === "weapon_attack" && !ouverture ? moineALaPose({ ctx, text: params.text, itemId: choice.actionId }) : null;
+  if (moine && moine.notes.length > 0) basis.what = `${basis.what} (${moine.notes.join(" ; ")})`;
 
   // V4-105 (D9, D10) : à la pose aussi, les états du personnage et de la cible du combat changent l'attaque (même lecture que le clic de fiche).
   const etats = basis.kind === "weapon_attack" && target && !ouverture ? await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId }) : null;
@@ -1549,6 +1555,7 @@ export async function proposeIntentRequest(
     ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
+    ...(moine ? moine.pending : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1613,6 +1620,8 @@ export type ResolveIntentOutcome =
       ctx?: CharacterActionContext;
       /** V4-125 : les Frappes malicieuses à jouer une fois les dégâts écrits (l'Attaque sournoise a été jouée). */
       frappes?: PendingRequest;
+      /** V4-172 : les techniques du moine à jouer une fois les dégâts écrits (le coup a porté). */
+      moine?: PendingRequest;
     }
   | { window: string }
   | { error: ResolveIntentErrorReason };
@@ -1908,7 +1917,8 @@ async function finishResolution(
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
-    if (hit === true && pending.action_id === UNARMED_ACTION_ID && ctx) {
+    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || deDArtsMartiaux(ctx) === null);
+    if (hit === true && mainsNuesSansDe && ctx) {
       const degats = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus }).damage;
       facts.push(`Dégâts sur ${pending.target_label ?? "la cible"} : ${degats} (contondants).`);
       damage = { expression: "1 + Force", total: degats, trace: [{ text: "1 + modificateur de Force", value: degats }] };
@@ -1924,6 +1934,8 @@ async function finishResolution(
       ...(pending.after_initiative ? { after_initiative: true } : {}),
       // V4-64 : l'attaque en plus d'une arme Légère se paie en action bonus (`turnLoop.ts`).
       ...(pending.light_extra ? { light_extra: true } : {}),
+      // V4-172 : la frappe du moine se paie à la résolution (`turnLoop.ts`, `payerLaFrappeDuMoine`).
+      ...(pending.monk_strike ? { monk_strike: pending.monk_strike } : {}),
     };
     const payload = {
       intent,
@@ -1963,7 +1975,7 @@ async function finishResolution(
     const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
 
     let chained: PendingRequest | null = null;
-    if (hit === true && pending.action_id !== UNARMED_ACTION_ID) {
+    if (hit === true && !mainsNuesSansDe) {
       const basis = ctx ? buildDamageBasis(ctx, pending.action_id, isCritical, pending.light_extra === true) : { error: "not_found" as const };
       if (!("error" in basis)) {
         const edge = ctx ? await sournoiseEnSolo(supabase, { ctx, pending, campaignId: params.campaignId }) : undefined;
@@ -1983,6 +1995,7 @@ async function finishResolution(
           critical: isCritical,
           ...(edge !== undefined ? { sneak_edge: edge } : {}),
           ...(pending.cunning_strikes ? { cunning_strikes: pending.cunning_strikes } : {}),
+          ...(pending.monk_techniques ? { monk_techniques: pending.monk_techniques } : {}),
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
         };
       }
@@ -2046,7 +2059,8 @@ async function finishResolution(
       }
       if (effets.length > 0) facts.push(`${pending.actor_name} se révèle : sans Attaque sournoise, pas d'Attaque furtive.`);
     }
-    return { record: { kind: "roll", facts, eventId, detail: payload, effects: effets }, chained: null, ...(ctx ? { ctx } : {}), ...frappes };
+    const moine = (pending.monk_techniques ?? []).length > 0 ? { moine: pending } : {};
+    return { record: { kind: "roll", facts, eventId, detail: payload, effects: effets }, chained: null, ...(ctx ? { ctx } : {}), ...frappes, ...moine };
   }
 
   // skill_check / ability_check / saving_throw : meme forme de fait et de
