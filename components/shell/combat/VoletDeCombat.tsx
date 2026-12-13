@@ -100,6 +100,7 @@ export default function VoletDeCombat(props: VoletDeCombatProps) {
           entityName={cible.entityName}
           enTete={(contexte) => <EnTetePj contexte={contexte} {...props} />}
           apresActions={actionsDeBase}
+          jetsALaTable={{ estMj: props.estMj }}
         />
       </div>
     );

@@ -1,5 +1,12 @@
 "use client";
 
+import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
+import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
+import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
+import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
+import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
+import type { ArmeFiche } from "@/lib/ui/ficheDes";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
 import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
@@ -124,6 +131,8 @@ export interface ContexteEnTete {
   relire: () => Promise<void>;
 }
 
+const SANS_CLASSES: CharacterBlockData["classes"] = [];
+
 export default function FicheJouableSolo({
   worldSlug,
   entityId,
@@ -135,6 +144,7 @@ export default function FicheJouableSolo({
   blocsDeLaFiche = [],
   enTete,
   apresActions,
+  jetsALaTable,
 }: {
   worldSlug: string;
   entityId: string;
@@ -157,6 +167,12 @@ export default function FicheJouableSolo({
   enTete?: (contexte: ContexteEnTete) => ReactNode;
   /** V4-157 : posé sous l'onglet Actions, après ses sections (les actions de base du volet de combat). */
   apresActions?: ReactNode;
+  /**
+   * V4-166 : à la table (écran de bataille, MJ ou joueuse), les attaques et les sorts passent par l'outil de dés
+   * ciblé de la fiche de la table (cible, abri lu sur le plan, dé de la table), comme `PlayableCharacterSheet`.
+   * Absent (le solo) : les gestes restent ceux du tour solo.
+   */
+  jetsALaTable?: { estMj: boolean };
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -325,6 +341,23 @@ export default function FicheJouableSolo({
     currencySystem,
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
+
+  // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
+  const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
+  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche);
+  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character?.choices);
+  const pastillesDuRodeur = usePastillesDuRodeur(classesDeLaFiche, character?.choices);
+  const pastillesDuMoine = usePastillesDuMoine(classesDeLaFiche);
+  const jetsDeTable = useJetsDeLaFiche({
+    entityId,
+    campaignId,
+    estMj: jetsALaTable?.estMj ?? false,
+    apresSort: () => void reloadRemote(),
+    barbare: pastillesDuBarbare,
+    ensorceleur: pastillesDeLEnsorceleur,
+    rodeur: pastillesDuRodeur,
+    moine: pastillesDuMoine,
+  });
 
   // V3.1-118 : les sorts accordés partent dans la même requête de noms que les sorts connus.
   const knownSpellRefs = useMemo(
@@ -635,9 +668,10 @@ export default function FicheJouableSolo({
               dexMod={sheet.abilities.dex.mod}
               proficiencyBonus={sheet.proficiencyBonus}
               isMonk={isMonk}
-              onAttack={(item) => attack(item)}
-              onDamage={damage}
-              onExtraAttack={(item) => attack(item, true)}
+              onAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage) : attack(item))}
+              onDamage={(item, versatile, arme) => (jetsALaTable ? jetsDeTable.degatsArme(arme, versatile) : damage(item, versatile))}
+              onExtraAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage, { enPlus: true }) : attack(item, true))}
+              {...(jetsALaTable ? { onUnarmed: (arme: ArmeFiche, quoi: "attaque" | "degats") => (quoi === "attaque" ? jetsDeTable.attaquerArme(arme, advantage) : jetsDeTable.degatsArme(arme, false)) } : {})}
               spellcasting={spellcasting}
               preparedSpells={preparedSpells}
               spellSlots={sheet.spellcasting?.slots ?? {}}
@@ -645,8 +679,8 @@ export default function FicheJouableSolo({
               spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
               spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
               spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
-              onCast={cast}
-              onCastAttack={castSpellAttack}
+              onCast={(spellKey, slotLevel, sort) => (jetsALaTable ? jetsDeTable.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) }) : cast(spellKey, slotLevel))}
+              onCastAttack={(spellKey, sort) => (jetsALaTable ? jetsDeTable.attaquerSort(sort, advantage) : castSpellAttack(spellKey))}
               resources={resources}
               resourcesUsed={runtimeState?.resources ?? {}}
               onChangeResource={changeResource}

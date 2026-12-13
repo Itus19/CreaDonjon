@@ -25,7 +25,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☑ / ☑ |
 | Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☐ / ☐ |
 | Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
-| Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☐ / ☐ |
+| Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☑ / ☑ |
 | Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☐ / — |
 | Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-168 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
 | Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☐ / ☐ |
@@ -36,7 +36,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☐ / ☐ |
 | Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☐ / — |
 | Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☐ / — |
-| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☑ / ☐ |
+| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☑ / ☑ |
 | Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☐ / ☐ |
 | Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☐ / ☐ |
 | Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☐ / ☐ |
@@ -75,4 +75,12 @@ Trois défauts trouvés et corrigés dans la même PR :
 2. Le texte sous le plan passait sous le bandeau des demandes. Dans l'écran de bataille, il tient sur une ligne (le texte entier au survol), et le plan garde au moins 6 rem.
 3. Le journal disait « 18 contre CA 16 — touché » alors que l'abri portait la CA à 18 : il donne maintenant la CA qui a tranché (abri, Bouclier compris), pour les attaques d'arme et de sort. Et un état de la SRD posé par une sauvegarde s'écrivait par sa clé anglaise (« subit : restrained ») : il se lit « Entravé ».
 
-Reste à rejouer : les autres lignes du relevé (fenêtres de jet et réactions à un événement, attaque d'opportunité, concentration, jets contre la mort, Se tenir prêt, zones, déplacement forcé, créature pilotée, pastilles de classe), côté MJ et côté joueuse.
+*Second passage (13 décembre 2026, après « Compléter d'abord »).* Combat préparé : Testeuse A au contact d'un gobelin, un abri partiel, deux cases de mur, une case de terrain difficile.
+- Attaque d'un PJ depuis l'écran de bataille : **défaut trouvé et corrigé**. Le volet (MJ ou joueuse) jouait l'attaque du PJ comme au solo, sans cible, sans abri ni dé de la table. `FicheJouableSolo` reçoit `jetsALaTable` du volet de combat : attaques d'arme, à mains nues, en plus, sorts et attaques de sort passent par l'outil de dés ciblé, comme la fiche de la table. Rejoué au téléphone : « Cibler » Gobelin, dé de la table 15 → « 15 + 5 = 20, touché », puis « Lancer les dégâts · 2d6+3 » avec deux champs d6.
+- Attaque d'opportunité (ligne 28) : le gobelin quitte l'allonge de Testeuse A. Chez elle, la feuille « Gobelin quitte ton allonge » (Frapper au passage, dé de la table) ; chez le MJ, la ligne dorée « attaque d'opportunité sur Gobelin · Répondre à sa place » et la même fenêtre. Le MJ répond avec le dé 12 : la feuille de la joueuse se ferme. ☑ / ☑
+- Une sauvegarde et une offre ensemble (limite comblée) : la joueuse voit l'offre seule ; la sauvegarde vient après (« Plus tard » ou la réponse). ☑
+- Abri en aperçu chez la joueuse, peinture sur le petit écran du MJ, dé de la table avec les pastilles des dégâts : limites comblées, couvertes par des tests (`obstaclesPlan`, `jetCibleOutil`, `feuillesOuvertes`).
+
+Observé, sans correction ici : au fil du MJ, une ligne « effet » regroupe des changements d'une sauvegarde plus ancienne avec ceux d'un coup qui vient d'arriver (« Sauvegarde — Toile d'araignée · … · Gobelin : 7 → 0 PV »). À démêler dans un ticket à part.
+
+Reste à rejouer : les autres lignes du relevé (fenêtres de jet et réactions à un événement, concentration, jets contre la mort, Se tenir prêt, zones, déplacement forcé, créature pilotée, pastilles de classe), côté MJ et côté joueuse.
