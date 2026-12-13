@@ -1253,9 +1253,9 @@ export async function resolveTargetedRoll(
         callerId: params.callerId,
         locale: params.locale,
       });
-      if (!familierPaye.ok && joueur) return { ok: false, reason: "familiar_cannot_attack" };
-      if (familierPaye.ok) fait(familierPaye.fait);
-      else hintsBefore.push(`${familierPaye.fait} Le MJ tranche.`);
+      // Refusé pour tous, MJ compris (choix de l'auteur, « Compléter d'abord ») : l'Appel de familier interdit l'attaque.
+      if (!familierPaye.ok) return { ok: false, reason: "familiar_cannot_attack" };
+      fait(familierPaye.fait);
     }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);

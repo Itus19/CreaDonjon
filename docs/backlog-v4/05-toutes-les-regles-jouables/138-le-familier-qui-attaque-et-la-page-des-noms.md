@@ -29,4 +29,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Complété encore** (2e « Compléter d'abord »). Le bloc de stats du familier investi, lu au combat (carte pilotée, caractéristiques du MJ), porte le vol de 12 m, ou la nage si la forme vole déjà aussi vite. En solo et en combat, écrire son propre nom coûte l'action de l'occultiste, effacer un nom son action Magie ; un autre écrit le sien une fois le calme revenu.
 
-**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas ; à la table, seule l'attaque d'un familier pilotée par une joueuse est refusée sans paiement (le MJ reçoit un rappel) ; la sauvegarde d'une attaque de créature à la table reste jouée par le MJ (le journal lui donne le DD).
+**Complété une 3e fois.** À la table, l'attaque d'un familier sans paiement est refusée pour tout le monde, MJ compris.
+
+**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas ; la sauvegarde d'une attaque de créature à la table reste jouée par le MJ (le journal lui donne le DD).
