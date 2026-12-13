@@ -2866,6 +2866,23 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "voletCombat": {
+    "allure": {
+      "aria": "Comment le jeton bouge",
+      "marche": "Marcher",
+      "escalade": "Grimper",
+      "nage": "Nager",
+      "vol": "Voler",
+      "sauter": "Sauter…",
+      "avecVitesse": "Vitesse de {m} m : chaque mètre compte simple",
+      "double": "Sans vitesse dédiée : chaque mètre en coûte deux",
+      "sansVol": "Pas de vitesse de vol",
+      "longueur": "En longueur",
+      "hauteur": "En hauteur",
+      "elan": "Élan (3 m courus)",
+      "porteeAvecElan": "{m} m avec élan",
+      "porteeSansElan": "{m} m sans élan",
+      "glisser": "Glisse le jeton là où il retombe ; au-delà de la portée, le saut est refusé. Sur un sol difficile : Acrobaties DD 10."
+    },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Rompre la concentration sur {sort}",
     "deMortALaTable": "Dé de la table (d20)",

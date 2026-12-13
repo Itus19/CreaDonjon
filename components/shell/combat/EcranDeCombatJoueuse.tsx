@@ -32,6 +32,7 @@ import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleBlessure } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton, gesteDeMur } from "@/lib/ui/planCombatApi";
+import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -160,7 +161,10 @@ export default function EcranDeCombatJoueuse({
   /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
     ? async (id: string, position: Point | null) => {
-        const r = await deplacerJeton(campaignId, combat.id, id, position, tj("planErreurDeplacement"));
+        // V4-182 : l'allure ou le saut choisis dans la capsule du tour partent avec le pas.
+        const cle = cleDuTour(combat);
+        const r = await deplacerJeton(campaignId, combat.id, id, position, tj("planErreurDeplacement"), maniereDuPas(id, cle));
+        apresLePas(id, cle);
         setPas((n) => n + 1);
         if (id === moiId && r.movement) setVitesseApprise(r.movement.speed);
         return r.movement;

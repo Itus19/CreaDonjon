@@ -51,6 +51,7 @@ import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type D
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
+import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 
 /**
  * L'outil Initiative du MJ (V3.1-38, specs/outils-mj.md §5) : une ligne par
@@ -543,7 +544,10 @@ export default function InitiativeTracker({
   /** V3.1-170 : un jeton lâché (ou retiré) sur le plan ; la route répond avec le mouvement du tour. Un refus lève, le plan le montre. */
   async function deplacerSurLePlan(id: string, position: Point | null) {
     if (!combat) return null;
-    const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"));
+    // V4-182 : l'allure ou le saut choisis dans la capsule du tour (volet de la sélection) partent avec le pas.
+    const cle = cleDuTour({ round: combat.round, turnIndex: combat.turn_index });
+    const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"), maniereDuPas(id, cle));
+    apresLePas(id, cle);
     setParticipants((prev) => prev.map((x) => (x.id === id ? { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null } : x)));
     setPasDuPlan((n) => n + 1);
     if (reponse.movement) {

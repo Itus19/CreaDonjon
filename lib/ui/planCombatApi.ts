@@ -1,5 +1,6 @@
 import type { MouvementRecu, Point, ZoneDurable } from "@/lib/ui/planCombat";
 import { EFFETS_POSES } from "@/lib/ui/activationApi";
+import type { maniereDuPas } from "@/lib/ui/allureDuTour";
 
 /**
  * V3.1-170 : l'appel du plan du combat. Il part d'un geste (le lâcher d'un
@@ -22,12 +23,14 @@ export async function deplacerJeton(
   combatId: string,
   participantId: string,
   position: Point | null,
-  parDefaut: string
+  parDefaut: string,
+  /** V4-182 : l'allure ou le saut choisis dans la capsule du tour (`maniereDuPas`). */
+  maniere: ReturnType<typeof maniereDuPas> = {}
 ): Promise<ReponseDeplacement> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/position`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ participantId, position }),
+    body: JSON.stringify({ participantId, position, ...maniere }),
   });
   const corps: unknown = await res.json().catch(() => null);
   if (!res.ok) {

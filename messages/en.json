@@ -2861,6 +2861,23 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "voletCombat": {
+    "allure": {
+      "aria": "How the token moves",
+      "marche": "Walk",
+      "escalade": "Climb",
+      "nage": "Swim",
+      "vol": "Fly",
+      "sauter": "Jump…",
+      "avecVitesse": "{m} m speed: each metre counts once",
+      "double": "No dedicated speed: each metre costs two",
+      "sansVol": "No fly speed",
+      "longueur": "Long",
+      "hauteur": "High",
+      "elan": "Running start (3 m)",
+      "porteeAvecElan": "{m} m with a running start",
+      "porteeSansElan": "{m} m standing",
+      "glisser": "Drag the token where it lands; beyond its reach the jump is refused. On difficult ground: Acrobatics DC 10."
+    },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Break concentration on {sort}",
     "deMortALaTable": "Table die (d20)",

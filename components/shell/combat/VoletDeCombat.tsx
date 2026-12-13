@@ -11,6 +11,8 @@ import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMai
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
+import SelecteurDAllure from "./SelecteurDAllure";
+import { cleDuTour } from "@/lib/ui/allureDuTour";
 import SeTenirPret from "./SeTenirPret";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
@@ -123,8 +125,11 @@ function HautDuVolet({
   tour,
   corrections,
   mourant,
+  allure,
 }: {
   corrections?: ReactNode;
+  /** V4-182 (esquisse A) : sous la capsule du tour d'un PJ, comment son jeton bouge. */
+  allure?: ReactNode;
   /** V4-166 : à 0 PV, le bloc des jets contre la mort, en tête du volet. */
   mourant?: ReactNode;
   bandeau: Parameters<typeof BandeauDeCombat>[0];
@@ -137,6 +142,7 @@ function HautDuVolet({
       {corrections}
       {mourant}
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
+      {tour && allure}
       <CapsuleDesEtats {...etats} />
     </div>
   );
@@ -270,8 +276,20 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
   // Le MJ en combat écrit par la route de correction (valeur absolue, « À la main » au journal) ; sinon, les routes de la fiche.
   const parCorrection = estMj && tour !== null;
   const occupe = contexte.busy || corr.occupe;
+  const capsuleDuPj = capsule(tour, contexte.vitesseMetres);
   return (
     <HautDuVolet
+      allure={
+        tour && capsuleDuPj ? (
+          <SelecteurDAllure
+            participantId={tour.participantId}
+            cle={cleDuTour(tour.combat)}
+            vitesses={contexte.vitesses}
+            saut={contexte.saut}
+            dejaParcouru={Math.max(0, capsuleDuPj.capsule.metresTotal - capsuleDuPj.capsule.metresRestants)}
+          />
+        ) : undefined
+      }
       corrections={parCorrection && corr.ouvert ? <SectionCorrections etat={corr} ca={tour?.caDuCombat ?? jauges.ac} tempHp={contexte.tempHp} initiative={tour?.initiative ?? null} /> : <ErreurCorrection etat={corr} />}
       bandeau={{
         nom: contexte.name,
@@ -298,7 +316,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
         concentration: contexte.concentration ? { sort: contexte.concentration, ...(droits.etats ? { onRompre: () => void contexte.rompreConcentration() } : {}) } : null,
       }}
-      tour={capsule(tour, contexte.vitesseMetres)}
+      tour={capsuleDuPj}
       mourant={contexte.mourant}
     />
   );
