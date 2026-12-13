@@ -6,7 +6,7 @@ import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
-import { familierDuPacteSolo } from "@/src/server/services/familierDuPacte";
+import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
@@ -600,15 +600,21 @@ async function applyResolvedTurn(
     ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
       ? null
       : await familierDuPacteSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
+  // V4-138 : la Perception transférée (« je regarde par les yeux de mon familier ») ; action Bonus en combat, le fait seul hors combat.
+  const perception =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || params.choiceKind !== "free"
+      ? null
+      : await perceptionTransfereeSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
+  const perceptionEnCombat = perception?.geste ? { geste: perception.geste, fait: perception.fait, aide: null } : null;
   // V4-138 : la page des noms du Présent des sauveurs (« j'inscris le nom de Brann dans mon grimoire ») ; aucun geste du tour.
   const pageDesNoms =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || params.choiceKind !== "free"
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, text: params.text });
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -830,6 +836,7 @@ async function applyResolvedTurn(
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (pageDesNoms) faitsDuPlan.push(pageDesNoms.fait);
+  if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;

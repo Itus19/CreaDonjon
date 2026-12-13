@@ -11,6 +11,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -682,6 +683,9 @@ export type TargetedRollErrorReason =
   | "total_cover"
   /** V4-138 : un familier sans le Pacte de la chaîne de son maître, ou plus rien pour payer son attaque. */
   | "familiar_cannot_attack"
+  /** V4-138 : lancer depuis une créature sans le lien de la Perception transférée, ou à plus de 18 m. */
+  | "gaze_link_missing"
+  | "gaze_too_far"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only"
   /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
@@ -1039,6 +1043,8 @@ export async function resolveTargetedRoll(
    * `"total"` : un mur sur la ligne, la cible ne peut pas être visée.
    * Coût (QUOTAS) : la colonne des obstacles, seulement quand l'attaquant et la cible sont posés ; aucune fiche lue sans PJ marqué.
    */
+  /** V4-138 : la ligne d'où part le sort (Perception transférée) ; `null` : du lanceur. */
+  let origineDuSort: CombatParticipantRow | null = null;
   const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
     const choix = !joueur ? (input.cover ?? "auto") : "auto";
     if (choix !== "auto") {
@@ -1048,7 +1054,8 @@ export async function resolveTargetedRoll(
     }
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
-    const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    const attaquantRow =
+      origineDuSort ?? (input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId));
     // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
     const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
     if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
@@ -1102,6 +1109,20 @@ export async function resolveTargetedRoll(
   };
   const effects: ResolvedEffect[] = [];
   const hintsBefore: string[] = [];
+  // V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée ;
+  // l'abri se lit alors depuis elle. Vérifié avant tout jet : le lien de ce lanceur, 18 m au plus.
+  if (input.depuis && ctx && (input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const lie = lignes.find((p) => p.id === input.depuis);
+    const moi = lignes.find((p) => p.entity_id === ctx!.entityId);
+    if (!lie || !moi) return { ok: false, reason: "gaze_link_missing" };
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const distanceM = lie.pos_x !== null && lie.pos_y !== null && moi.pos_x !== null && moi.pos_y !== null ? Math.hypot(Number(lie.pos_x) - Number(moi.pos_x), Number(lie.pos_y) - Number(moi.pos_y)) : null;
+    const r = lancerDepuis({ effets: effetsLus, porteur: porteurDeLaLigne(lie, pcEntityIds), lanceur: ctx.entityId, distanceM });
+    if (!r.ok) return { ok: false, reason: r.raison === "trop_loin" ? "gaze_too_far" : "gaze_link_missing" };
+    origineDuSort = lie;
+    fait(`${ctx.entityName} lance depuis l'espace de ${lie.label} (Perception transférée).`);
+  }
   /** V4-171 : le sort lancé (niveau, listes), pour Incantation puissante améliorée après les dégâts. */
   let sortLance: { level?: number; lists?: string[] } | null = null;
   let verdict: AttackVerdict | null = null;

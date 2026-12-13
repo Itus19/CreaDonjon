@@ -13,8 +13,12 @@ import {
   ENGAGEMENT_DU_MAITRE,
   PACTE_DE_LA_CHAINE,
   paiementDuFamilier,
+  perceptionDemandee,
+  PERCEPTION_TRANSFEREE,
   refusDuFamilier,
 } from "@/src/core/rules/pacteDeLaChaine";
+import { activateFeature } from "@/src/server/services/featureActivation";
+import { isWorldAdmin } from "@/src/server/services/permissions";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getCombatById, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -154,3 +158,44 @@ export async function attaqueDuFamilierEnCombat(supabase: TypedClient, params: {
   return ligne ? attaqueDuFamilierDemandee(params.text, [ligne.label, ...ligne.label.split(/\s+/)]) !== null : false;
 }
 
+
+/**
+ * V4-138 — la Perception transférée en solo : « je regarde par les yeux de
+ * mon familier ». En combat, l'action Bonus de la fiche pose l'effet sur la
+ * créature liée (le familier, ou un allié nommé) jusqu'à la fin du prochain
+ * tour du personnage ; hors combat, le fait seul (le récit dit ce qu'elle perçoit).
+ */
+export async function perceptionTransfereeSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; scene: SceneState | null },
+): Promise<{ geste: ActionCommuneJouee["geste"] | null; fait: string } | null> {
+  if (!perceptionDemandee(p.text) || !p.ctx.sheet.features?.some((f) => f.key === PERCEPTION_TRANSFEREE)) return null;
+  const nom = p.ctx.entityName;
+  const familier = p.scene?.familiers?.[p.ctx.entityId];
+  if (!p.scene?.activeCombatId) {
+    return { geste: null, fait: `${nom} touche ${familier && !familier.absent ? "son familier" : "une créature consentante"} et perçoit par ses sens (Perception transférée, jusqu'à la fin de son prochain tour), avec ses sens spéciaux.` };
+  }
+  const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+  if (!lu) return null;
+  const t = sansAccents(p.text);
+  const allies = lu.lignes.filter((l) => l.id !== lu.ligne.id && l.is_ally === lu.ligne.is_ally && (l.hp_current ?? 0) > 0);
+  const nommee = allies.find((l) => l.label.split(/[\s'’\-,]+/).some((m) => m.length >= 3 && t.includes(sansAccents(m))));
+  const lie = nommee ?? (familier ? allies.find((l) => l.entity_id === familier.entityId) : undefined);
+  if (!lie) return { geste: null, fait: `${nom} doit dire par les sens de quelle créature consentante il veut percevoir.` };
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  const r = await activateFeature(supabase, {
+    entityId: p.ctx.entityId,
+    campaignId: p.campaignId,
+    ruleKey: PERCEPTION_TRANSFEREE,
+    activationId: "gaze-of-two-minds",
+    variantId: null,
+    targetParticipantIds: [lie.id],
+    callerId: p.callerId,
+    callerIsGm,
+    locale: p.locale,
+  });
+  const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+  const geste = apres ? { budget: apres.budget, over: false, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : null;
+  if (!r.ok) return { geste, fait: r.reason === "out_of_range" ? `${nom} doit toucher ${lie.label} : trop loin pour la Perception transférée.` : `La Perception transférée n'a pas pu être posée (${r.reason}).` };
+  return { geste, fait: `${nom} touche ${lie.label} et perçoit par ses sens jusqu'à la fin de son prochain tour (Perception transférée, action Bonus), avec ses sens spéciaux ; ses sorts peuvent partir de l'espace de ${lie.label} à 18 m ou moins.` };
+}

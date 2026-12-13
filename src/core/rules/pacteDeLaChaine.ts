@@ -147,3 +147,25 @@ export function gesteDeLaPage(texte: string, noms: readonly { id: string; name: 
   if (nomme) return { geste, id: nomme.id };
   return /\b(mon nom|mon propre nom)\b/.test(t) ? { geste, id: soi } : null;
 }
+
+/** L'effet que la Perception transférée pose sur la créature touchée (source : l'occultiste). */
+export const EFFET_PERCEPTION = "gaze-of-two-minds";
+/** La distance au plus entre l'occultiste et la créature liée pour lancer depuis son espace. */
+export const PORTEE_DE_LA_PERCEPTION_M = 18;
+
+/**
+ * Peut-on lancer depuis l'espace de cette créature ? Elle porte la Perception
+ * transférée de l'occultiste, et 18 m ou moins les séparent (sans position
+ * connue, la distance ne se lit pas : on ne refuse pas, le MJ tranche).
+ */
+export function lancerDepuis(p: {
+  effets: readonly { ruleKey?: string; effectId: string; bearer: string; source: string }[];
+  porteur: string;
+  lanceur: string;
+  distanceM: number | null;
+}): { ok: true } | { ok: false; raison: "sans_lien" | "trop_loin" } {
+  const lie = p.effets.some((e) => e.ruleKey === PERCEPTION_TRANSFEREE && e.effectId === EFFET_PERCEPTION && e.bearer === p.porteur && e.source === p.lanceur);
+  if (!lie) return { ok: false, raison: "sans_lien" };
+  if (p.distanceM !== null && p.distanceM > PORTEE_DE_LA_PERCEPTION_M + 1e-9) return { ok: false, raison: "trop_loin" };
+  return { ok: true };
+}

@@ -12,6 +12,7 @@ import {
   PERCEPTION_TRANSFEREE,
   attaqueDuFamilierDemandee,
   gesteDeLaPage,
+  lancerDepuis,
   attaqueInvestie,
   CHOIX_PAGE_DES_NOMS,
   inscrireSurLaPage,
@@ -144,5 +145,15 @@ describe("V4-138 — la phrase de la page des noms", () => {
     expect(gesteDeLaPage("j'efface le nom d'Ilyse de mon codex", noms, "v")).toEqual({ geste: "effacer", id: "i" });
     expect(gesteDeLaPage("j'écris mon nom sur la page des noms", noms, "v")).toEqual({ geste: "inscrire", id: "v" });
     expect(gesteDeLaPage("je lis mon grimoire", noms, "v")).toBeNull();
+  });
+});
+
+describe("V4-138 — lancer depuis l'espace de la créature liée", () => {
+  const effets = [{ ruleKey: "eldritch-invocation-gaze-of-two-minds", effectId: "gaze-of-two-minds", bearer: "participant:grisaille", source: "vesper" }];
+  it("lien de l'occultiste et 18 m au plus", () => {
+    expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "vesper", distanceM: 12 })).toEqual({ ok: true });
+    expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "vesper", distanceM: 19.5 })).toEqual({ ok: false, raison: "trop_loin" });
+    expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "autre", distanceM: 3 })).toEqual({ ok: false, raison: "sans_lien" });
+    expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "vesper", distanceM: null })).toEqual({ ok: true });
   });
 });
