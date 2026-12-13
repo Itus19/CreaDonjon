@@ -1,0 +1,121 @@
+import type { NpcAttack } from "@/src/core/rules/npcRolls";
+
+/**
+ * V4-138 — le Pacte de la chaîne et du grimoire au combat : ce qui passe par
+ * un autre que l'occultiste (son familier, ses alliés). Noyau pur : la phrase
+ * du solo, le paiement de l'attaque du familier, l'attaque renforcée par
+ * l'Engagement du maître des chaînes, la page des noms du Présent des sauveurs.
+ */
+
+/** Les clés des règles (aptitudes et manifestations occultes, `invocations-2024.json`). */
+export const PACTE_DE_LA_CHAINE = "pact-of-the-chain";
+export const ENGAGEMENT_DU_MAITRE = "eldritch-invocation-investment-of-the-chain-master";
+export const PRESENT_DES_SAUVEURS = "eldritch-invocation-gift-of-the-protectors";
+export const PERCEPTION_TRANSFEREE = "eldritch-invocation-gaze-of-two-minds";
+/** La règle qui convoque le familier (V4-122) : la ligne de combat qu'elle pose porte cette source. */
+export const APPEL_DE_FAMILIER = "find-familiar";
+
+/** Le choix de la fiche qui garde la page des noms (ids d'entités), comme les formes connues du druide. */
+export const CHOIX_PAGE_DES_NOMS = "warlock-gift-of-the-protectors-names";
+/** La ressource « une fois par repos long » du Présent : comptée sur la fiche de l'occultiste. */
+export const RESSOURCE_DU_PRESENT = "gift-of-the-protectors";
+
+export type TypeInvesti = "radiant" | "necrotic";
+export type PaiementDuFamilier = "attaque" | "bonus";
+
+const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Qui paie l'attaque du familier : une attaque cédée de l'action Attaque de
+ * l'occultiste (avec la Réaction du familier), ou son action Bonus avec
+ * l'Engagement. `demande` : ce que la phrase ou la pastille a choisi ; absent,
+ * l'attaque cédée d'abord, l'action Bonus si plus aucune attaque ne reste.
+ */
+export function paiementDuFamilier(p: {
+  pacte: boolean;
+  engagement: boolean;
+  demande?: PaiementDuFamilier | null;
+  /** Il reste une attaque à l'action Attaque de ce tour (ou l'action est encore libre). */
+  attaqueLibre: boolean;
+  bonusLibre: boolean;
+  /** La Réaction du familier est libre ce round. */
+  reactionDuFamilier: boolean;
+}): { ok: true; paiement: PaiementDuFamilier } | { ok: false; raison: "sans_pacte" | "sans_engagement" | "sans_attaque" | "sans_bonus" | "sans_reaction" } {
+  if (!p.pacte) return { ok: false, raison: "sans_pacte" };
+  const parBonus = (): ReturnType<typeof paiementDuFamilier> =>
+    !p.engagement ? { ok: false, raison: "sans_engagement" } : p.bonusLibre ? { ok: true, paiement: "bonus" } : { ok: false, raison: "sans_bonus" };
+  const parAttaque = (): ReturnType<typeof paiementDuFamilier> =>
+    !p.attaqueLibre ? { ok: false, raison: "sans_attaque" } : p.reactionDuFamilier ? { ok: true, paiement: "attaque" } : { ok: false, raison: "sans_reaction" };
+  if (p.demande === "bonus") return parBonus();
+  if (p.demande === "attaque") return parAttaque();
+  const a = parAttaque();
+  if (a.ok || !p.engagement) return a;
+  const b = parBonus();
+  return b.ok ? b : a;
+}
+
+const PHYSIQUES = new Set(["bludgeoning", "piercing", "slashing"]);
+
+/**
+ * L'attaque du familier sous l'Engagement : les dégâts contondants, perforants
+ * ou tranchants deviennent radiants ou nécrotiques (au choix, `type` absent :
+ * inchangés), et ses sauvegardes prennent le DD des sorts de l'occultiste.
+ */
+export function attaqueInvestie(attaque: NpcAttack, p: { type: TypeInvesti | null; dd: number | null }): NpcAttack {
+  const damage = p.type ? attaque.damage.map((d) => (PHYSIQUES.has(d.type.toLowerCase()) ? { ...d, type: p.type! } : d)) : attaque.damage;
+  const onHit = p.dd !== null && attaque.onHit ? attaque.onHit.map((n) => avecLeDd(n, p.dd!)) : attaque.onHit;
+  return { ...attaque, damage, ...(onHit ? { onHit } : {}) };
+}
+
+function avecLeDd<T>(n: T, dd: number): T {
+  if (n === null || typeof n !== "object") return n;
+  const o = n as Record<string, unknown>;
+  if (o.action === "saving_throw") return { ...o, dc: { op: "num", value: dd } } as T;
+  return n;
+}
+
+/** Le type de dégâts que la phrase donne à l'attaque du familier : « radiants », « nécrotiques ». */
+export function typeInvestiDemande(texte: string): TypeInvesti | null {
+  const t = sansAccents(texte);
+  if (/radiant/.test(t)) return "radiant";
+  if (/necrotique|necrotic/.test(t)) return "necrotic";
+  return null;
+}
+
+/**
+ * La phrase demande-t-elle l'attaque du familier ? « Mon familier attaque le
+ * garde », « Grisaille mord le bandit en action bonus ». Lexique fermé, aucun
+ * modèle (ADR 0145). `noms` : les mots qui désignent le familier (son nom).
+ */
+export function attaqueDuFamilierDemandee(texte: string, noms: readonly string[]): { paiement: PaiementDuFamilier | null; type: TypeInvesti | null } | null {
+  const t = sansAccents(texte);
+  const qui = ["familier", ...noms.map(sansAccents).filter((n) => n.length >= 3)].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  if (!new RegExp(`\\b(?:${qui})\\b`).test(t)) return null;
+  if (!/\b(attaque|attaquer|mord|mordre|frappe|frapper|pique|piquer|griffe|griffer|lacere|fonce)\b/.test(t)) return null;
+  const paiement: PaiementDuFamilier | null = /action bonus|attaque rapide/.test(t) ? "bonus" : /a ma place|au lieu de|je cede|cede une attaque|renonce/.test(t) ? "attaque" : null;
+  return { paiement, type: typeInvestiDemande(texte) };
+}
+
+/** Les places de la page des noms : le modificateur de Charisme, une au moins. */
+export function placesDeLaPage(modCha: number): number {
+  return Math.max(1, modCha);
+}
+
+/** Inscrire un nom : refusé s'il y est déjà ou si la page est pleine. */
+export function inscrireSurLaPage(page: readonly string[], id: string, places: number): { ok: true; page: string[] } | { ok: false; raison: "deja_inscrit" | "page_pleine" } {
+  if (page.includes(id)) return { ok: false, raison: "deja_inscrit" };
+  if (page.length >= places) return { ok: false, raison: "page_pleine" };
+  return { ok: true, page: [...page, id] };
+}
+
+/** La page lue dans les choix de la fiche (des ids d'entités ; le reste est ignoré). */
+export function pageDesNoms(choices: Readonly<Record<string, unknown>>): string[] {
+  const v = choices[CHOIX_PAGE_DES_NOMS];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** La phrase de la Perception transférée : « je regarde par les yeux de mon familier », « je perçois par les sens de Brann ». */
+export function perceptionDemandee(texte: string): boolean {
+  const t = sansAccents(texte);
+  return /\b(par (les|ses) (yeux|sens|oreilles)|a travers (les|ses) (yeux|sens)|perception transferee)\b/.test(t);
+}
