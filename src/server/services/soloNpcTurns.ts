@@ -68,6 +68,8 @@ import {
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
+import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
+import { FACTEUR_TERRAIN_DIFFICILE } from "@/src/core/rules/deplacement";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -717,9 +719,14 @@ export async function jouerTourDesPnj(
   const at: Record<string, Point> = {};
   for (const l of lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
   let plan: SpacePlan | null = null;
+  /** V4-91 : le sol du lieu est difficile (marais, éboulis, neige dehors) : sur le plan, chaque mètre leur coûte double, comme au personnage. */
+  let lieuDifficile = false;
   if (at[pj.id] && Object.keys(at).length >= 2) {
     try {
-      plan = (await planDeLaPiece(supabase, scene))?.plan ?? null;
+      const luDuPlan = await planDeLaPiece(supabase, scene);
+      plan = luDuPlan?.plan ?? null;
+      const partie = luDuPlan ? await getCampaignById(supabase, params.campaignId) : null;
+      if (luDuPlan && partie) lieuDifficile = await solDifficileDuLieu(supabase, { scene, exposure: luDuPlan.exposure, worldId: partie.world_id, campaignId: params.campaignId });
     } catch (e) {
       console.error("Plan de la pièce illisible pour le tour des PNJ : combat par zones", e);
     }
@@ -2338,7 +2345,8 @@ export async function jouerTourDesPnj(
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
+    // V4-91 : sur un sol difficile partout, chaque mètre coûte double : c'est la moitié de la vitesse.
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);

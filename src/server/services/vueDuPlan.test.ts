@@ -56,6 +56,11 @@ vi.mock("@/src/server/repos/combats", () => ({
     return null;
   },
 }));
+// V4-91 : le sol et le terrain du pas se lisent en base ; ici, un sol ordinaire et personne en travers.
+vi.mock("@/src/server/services/deplacementSolo", () => ({
+  solDifficileDuLieu: async () => false,
+  terrainDuPjEnCombat: async () => ({}),
+}));
 vi.mock("@/src/server/services/scenePlan", async (importOriginal) => {
   const vrai = await importOriginal<typeof import("@/src/server/services/scenePlan")>();
   return {
