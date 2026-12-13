@@ -31,6 +31,7 @@ import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CastSpellOutcome, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -763,10 +764,15 @@ export async function castSoloSpell(
         return { id: l.id, etat };
       });
     };
-    cast = await castSpell(supabase, { ...castBase, critical: false, jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
+    // V4-114 (C18) : l'ordre nommé dans la phrase choisit la variante (Injonction : « Fuis ! ») ; aucun nommé, l'ordre de base.
+    const ordres = mechanics?.orders ?? [];
+    const ordreNomme = ordres.length > 0 ? ordreDansLaPhrase(params.text ?? "", ordres.map((o) => o.order)) : null;
+    const ordreChoisi = ordres.find((o) => o.order === ordreNomme) ?? ordres.find((o) => o.variant === null) ?? null;
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(ordreChoisi?.variant ? { variant: ordreChoisi.variant } : {}), jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
     if ("error" in cast) return { error: spellError(cast.error) };
     const resolus = cast.jeu?.effects ?? [];
     const poses = cast.jeu?.applied ?? [];
+    if (ordreChoisi) facts.push(`${spell.label} : ordre « ${ORDRE_FR[ordreChoisi.order]} »${ordreNomme ? "" : " (la phrase n'en nomme aucun : celui de base)"}.`);
     // V4-115 (F3) : les Résistances légendaires employées, décomptées sur leur ligne.
     facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
     // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
@@ -819,6 +825,23 @@ export async function castSoloSpell(
         const force = await pousserUnPresent(supabase, { scene, sourceEntityId: ctx.entityId, cibleId: cible.id, cibleNom: cible.label, sourceNom: who, metres: mechanics.push.metres, sens: sensDe(mechanics.push.direction) });
         if (force.fait) facts.push(force.fait);
         if (force.zone) zonesForcees[force.zone.entityId] = force.zone.zone;
+      }
+    }
+    // V4-114 (C18) : l'ordre imposé (Injonction, Suggestion, Confusion) est un effet posé sur la ligne de combat du porteur,
+    // que le tour des PNJ lit avant son but de combat. Hors combat, il n'y a pas de tour à prendre : le récit le raconte.
+    const conduites = poses.filter((a) => a.conduct);
+    if (conduites.length > 0 && params.campaignId) {
+      const lignesDuCombat = running ? await listCombatParticipants(supabase, running.id) : [];
+      for (const a of conduites) {
+        const ligne = lignesDuCombat.find((l) => `participant:${l.id}` === a.bearer || (l.entity_id !== null && (a.bearer === `entity:${l.entity_id}` || a.bearer === l.entity_id)));
+        const nom = cibles.find((c) => c.id === a.bearer)?.label ?? a.bearer;
+        if (!ligne) {
+          facts.push(`${nom} est sous ${spell.label} : hors combat, le récit dit ce qu'il fait de l'ordre.`);
+          continue;
+        }
+        const row = effectToRow({ ...a, bearer: `participant:${ligne.id}`, label: spell.label }, spell.key);
+        await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { participantId: ligne.id }, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+        facts.push(a.conduct?.table ? `${nom} est sous ${spell.label} : son comportement se tire au d${a.conduct.table.die} au début de chacun de ses tours.` : a.untilTurnEnd ? `${nom} suivra l'ordre à son prochain tour.` : `${nom} suit l'ordre tant que dure le sort.`);
       }
     }
     const [seule] = issues;
