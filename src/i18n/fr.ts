@@ -261,6 +261,17 @@ export const ACTIONS_COMMUNES_FR = {
 } as const;
 
 /**
+ * V4-90 — L'interaction gratuite avec un objet, reconnue sans modèle en
+ * combat (`interactionSolo.ts`) : une par tour sans rien payer, la suivante
+ * prend l'action. Normalisées sans accents.
+ */
+export const INTERACTIONS_FR = [
+  "je degaine", "je rengaine", "je sors mon", "je sors ma", "je sors mes", "je range mon", "je range ma", "je tire mon epee", "je tire ma dague",
+  "j'ouvre la porte", "j ouvre la porte", "je ferme la porte", "j'ouvre le coffre", "je ferme le coffre", "j'ouvre la fenetre",
+  "je ramasse", "je lache", "je laisse tomber", "je change d'arme", "j'enfile mon bouclier", "j'allume ma torche", "j'eteins ma torche",
+] as const;
+
+/**
  * V4-90 — Ce qu'une phrase d'Influence demande à la créature, en liste fermée
  * (`lireDemande`, `influence.ts`) : le moteur la croise avec l'attitude, le
  * but de combat et le moral. Normalisées sans accents ; la plus tôt dans la

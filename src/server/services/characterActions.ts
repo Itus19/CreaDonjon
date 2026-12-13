@@ -417,7 +417,8 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      proficiencyKeys: assembled.proficiencies.map((p) => p.key),
+      // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes.
+      proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key)],
     },
     equippedItems,
     [...activeEffectsForSheet(activeEffects, entityId), ...(formeSauvage ? [effetDuProfil(formeSauvage)] : []), ...(options?.receivedAuras ?? [])],

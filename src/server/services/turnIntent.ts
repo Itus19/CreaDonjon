@@ -28,6 +28,7 @@ import type { Locale } from "@/src/i18n/request";
 import {
   ABILITY_LABELS,
   SKILL_ABILITIES,
+  usesProficiency,
   lightExtraAddsAbility,
   rollBonus,
   type Ability,
@@ -98,7 +99,10 @@ import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
 import { moineALaPose } from "@/src/server/services/moineSolo";
 import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
-import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
+import { refusDeSeCacherSolo, seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
+import { etudeALaPose, influenceALaPose } from "@/src/server/services/influenceSolo";
+import { testAvecOutil } from "@/src/core/rules/outils";
+import { outilSrd } from "@/src/core/rules/actionsSrd";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { estSourd, perceptionConditions, testDemandeLOuie } from "@/src/core/rules/perception";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
@@ -537,7 +541,9 @@ export type SansJet =
   | { raison: "automatique"; what: string; dc: number }
   | { raison: "joueur" }
   /** V4-110 : le test rate d'office (Assourdi : un test qui demande l'ouïe). */
-  | { raison: "echec_automatique"; what: string; pourquoi: string };
+  | { raison: "echec_automatique"; what: string; pourquoi: string }
+  /** V4-90 : aucun test n'est dû (Influence accordée ou refusée sans test, se cacher à découvert) ; le fait du moteur, en mots. */
+  | { raison: "sans_test"; fait: string };
 
 /**
  * V3.2-24 : `tier`, le palier rendu par le classement du modèle — posé par la
@@ -1023,6 +1029,7 @@ export async function executeIntent(
     if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
     if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
     if (sansJet?.raison === "echec_automatique") facts.push(`${sansJet.what} : échec automatique, ${sansJet.pourquoi}.`);
+    if (sansJet?.raison === "sans_test") facts.push(sansJet.fait);
     // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
     const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
     if (oracle) facts.push(oracleFact(oracle));
@@ -1244,6 +1251,8 @@ export type ProposeIntentOutcome =
   | { kind: "auto"; what: string; dc: number }
   /** V4-110 : raté d'office, sans dé (Assourdi qui écoute). */
   | { kind: "auto_fail"; what: string; pourquoi: string }
+  /** V4-90 : aucun test n'est dû, le fait le dit (accord ou refus d'Influence, se cacher à découvert). */
+  | { kind: "sans_test"; fait: string }
   | { error: IntentErrorReason };
 
 interface PendingBasis {
@@ -1445,7 +1454,7 @@ export async function proposeIntentRequest(
   if (!ctx) return { error: "not_found" };
   const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
-  const choice = params.choice;
+  let choice = params.choice;
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
 
   // V4-146 (esquisse A) : la phrase prend l'Arme sacrée avec l'attaque ; posée, la fiche est relue pour que son bonus compte dès ce jet.
@@ -1458,8 +1467,13 @@ export async function proposeIntentRequest(
     if (relu) ctx = relu;
   }
 
+  // V4-90 (Étude) : étudier une créature se teste avec la compétence de savoir de son type ; le moteur la choisit.
+  const etude = choice.kind === "skill_check" && choice.dc === null && target ? await etudeALaPose(supabase, { targetId: target.id, skill: choice.actionId }) : null;
+  if (etude?.changee && choice.kind === "skill_check") choice = { ...choice, actionId: etude.competence };
+
   const basis = buildPendingBasis(ctx, choice);
   if ("error" in basis) return basis;
+  if (etude && choice.kind === "skill_check") basis.what = `${basis.what}, pour étudier ${target?.label ?? "la créature"}${etude.changee ? ` (le savoir sur ce genre de créature relève de ${SKILL_LABELS_FR[choice.actionId]})` : ""}`;
   if (armeSacree) basis.what = `${basis.what} (${armeSacree.note})`;
 
   // V3.2-24 (ADR 0113) : le palier du classement devient un DD, ici, par le
@@ -1477,6 +1491,25 @@ export async function proposeIntentRequest(
   // V4-125 : en combat, la Discrétion est l'action Se cacher : DD 15 (règles 2024), jamais de réussite automatique.
   const cacheEnCombat = choice.kind === "skill_check" && choice.actionId === "stealth" && choice.dc === null && (await getSceneState(supabase, params.campaignId))?.activeCombatId != null;
   if (cacheEnCombat) basis.what = `${basis.what}, pour se cacher (DD ${DD_SE_CACHER})`;
+  // V4-90 : sur le plan, sans abri important ni visibilité nulle face à un ennemi, se cacher est refusé, sans dé.
+  if (cacheEnCombat) {
+    const refus = await refusDeSeCacherSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, worldId: params.world.id, locale: params.locale, fiche: ctx });
+    if (refus) return { kind: "sans_test", fait: refus };
+  }
+
+  // V4-90 (Influence, option A de l'auteur) : un test de Charisme ou de Dressage sur un présent : accord ou refus sans
+  // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
+  const influence =
+    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
+      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label })
+      : null;
+  if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
+  if (influence?.kind === "test") {
+    basis.what = `${basis.what}, ${influence.note}`;
+    if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
+  }
+  // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
+  const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
 
   // V4-173 (ex-V4-141) : chercher ou pister une créature (la cible, ou « ma proie ») : les modificateurs en situation
   // de la fiche contre elle (l'Avantage de la Marque du chasseur), posés avec le jet.
@@ -1493,7 +1526,7 @@ export async function proposeIntentRequest(
   // V3.2-82 : mentir à un présent, se cacher de lui, lui faire les poches — son jet devient le DD, à la place
   // du palier. Un DD saisi à la main l'emporte. Réussite automatique seulement si le pire jet atteint son total.
   const oppose =
-    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
+    !cacheEnCombat && ddInfluence === null && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
       ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
@@ -1505,7 +1538,7 @@ export async function proposeIntentRequest(
   // V3.2-147 : un jet d'Arcanes sur un PNJ qu'on a vu lancer un sort cherche à le reconnaître ; le moteur fixe le DD
   // d'après le niveau du sort (15 + niveau). Un DD saisi à la main l'emporte.
   const aReconnaitre =
-    !oppose && choice.kind === "skill_check" && choice.actionId === "arcana" && choice.dc === null && target
+    !oppose && ddInfluence === null && choice.kind === "skill_check" && choice.actionId === "arcana" && choice.dc === null && target
       ? await sortVuDeLaCible(supabase, { campaignId: params.campaignId, targetId: target.id, callerId: params.callerId, locale: params.locale })
       : null;
   if (aReconnaitre) basis.what = `${basis.what}, pour reconnaître le sort de ${target?.label ?? "la cible"}`;
@@ -1513,7 +1546,7 @@ export async function proposeIntentRequest(
   // V3.2-277 (ADR 0147) : sans DD saisi, opposé ni sort à reconnaître, le moteur fixe un DD fin : la chose visée
   // (chose cachée d'une fouille, serrure, mur, porte), sinon le palier, puis les conditions de la scène.
   const fin =
-    !cacheEnCombat && !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
+    !cacheEnCombat && ddInfluence === null && !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
       ? await ddFinDuTest(supabase, {
           ctx,
           worldId: params.world.id,
@@ -1528,11 +1561,30 @@ export async function proposeIntentRequest(
     basis.dc_detail = fin.detail;
     if (fin.advantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, fin.advantage);
   }
+  // V4-90 : un test qui se sert d'un outil du sac (outils de voleur pour une serrure) suit la règle des outils :
+  // maîtrisé, la maîtrise s'ajoute (une fois) ; la compétence maîtrisée aussi, l'avantage.
+  if (fin?.outil && choice.kind === "skill_check") {
+    const competence = ctx.sheet.skills[choice.actionId];
+    const outil = testAvecOutil({
+      bonusDeBase: ctx.sheet.abilities[SKILL_ABILITIES[choice.actionId]].mod,
+      bonusDeMaitrise: ctx.sheet.proficiencyBonus,
+      outilMaitrise: ctx.sheet.toolProficiencies.includes(fin.outil),
+      competenceMaitrisee: usesProficiency(competence),
+    });
+    const nom = outilSrd(fin.outil)?.nom ?? fin.outil;
+    if (outil.bonus > basis.modifier) {
+      basis.chips = [...basis.chips, { label: `Maîtrise : ${nom}`, value: outil.bonus - basis.modifier }];
+      basis.modifier = outil.bonus;
+    }
+    if (outil.avantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, "advantage");
+    basis.what = `${basis.what}, avec ${nom.toLowerCase()}${ctx.sheet.toolProficiencies.includes(fin.outil) ? ` maîtrisés${outil.avantage ? " (avantage : compétence maîtrisée aussi)" : ""}` : ""}`;
+  }
 
-  const tierDc = cacheEnCombat ? DD_SE_CACHER : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
+  if (ddInfluence !== null && basis.advantage !== "disadvantage" && 1 + basis.modifier >= ddInfluence) return { kind: "auto", what: basis.what, dc: ddInfluence };
+  const tierDc = cacheEnCombat ? DD_SE_CACHER : ddInfluence !== null ? ddInfluence : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
   // La réussite automatique (ADR 0113 §3) : le pire jet atteint le DD fixé ; jamais sous un désavantage de la scène.
   if (fin && basis.advantage !== "disadvantage" && 1 + basis.modifier >= fin.dc) return { kind: "auto", what: basis.what, dc: fin.dc };
-  if (!cacheEnCombat && !fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
+  if (!cacheEnCombat && ddInfluence === null && !fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
   // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
   let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;

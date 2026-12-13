@@ -140,3 +140,13 @@ describe("V4-90 — les effets simultanés", () => {
     expect(ordreDesEffetsSimultanes(lot, { cle: (x) => x.cle, soigne: (x) => x.soin, choix: ["brulure"] }).map((x) => x.cle)).toEqual(["brulure", "regeneration", "poison"]);
   });
 });
+
+describe("V4-90 — ce qu'une étude réussie apprend d'une créature", () => {
+  it("ses traits, puis ses actions à 5 de marge, puis sa CA et ses PV à 10", async () => {
+    const { facetsRevealedByCheck } = await import("./facetReveal");
+    const npc = { sheet: { actions: 2, traits: 1 }, gear: null };
+    expect(facetsRevealedByCheck({ check: { kind: "skill", key: "religion" }, total: 15, dc: 15, npc, known: new Set() })).toEqual(["trait:0"]);
+    expect(facetsRevealedByCheck({ check: { kind: "skill", key: "religion" }, total: 25, dc: 15, npc, known: new Set(["trait:0"]) })).toEqual(["action:0", "action:1", "ac", "hp"]);
+    expect(facetsRevealedByCheck({ check: { kind: "skill", key: "history" }, total: 12, dc: 15, npc, known: new Set() })).toEqual([]);
+  });
+});

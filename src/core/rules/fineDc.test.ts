@@ -60,13 +60,14 @@ describe("la qualité d'une chose, tirée à graine fixe (ADR 0147 §3)", () => 
 describe("le DD fin : la base, puis les conditions de la scène (ADR 0147 §4)", () => {
   const serrure = { label: "serrure de bonne facture", dc: 20 };
 
-  it("une serrure de bonne facture : son DD, +2 sous la pluie dehors, −2 avec des outils de voleur", () => {
-    const sansOutil = fineDc({ base: serrure, task: "lock", scene: { ...CALME, tools: ["thieves-tools"] } });
-    expect(sansOutil.dc).toBe(18);
+  it("une serrure de bonne facture : son DD, +2 sous la pluie dehors ; les outils de voleur jouent sur le jet (V4-90), pas sur le DD", () => {
+    const avecOutils = fineDc({ base: serrure, task: "lock", scene: { ...CALME, tools: ["thieves-tools"] } });
+    expect(avecOutils.dc).toBe(20);
+    expect(avecOutils.outil).toBe("thieves-tools");
     const pluie = fineDc({ base: serrure, task: "lock", scene: { ...CALME, tools: ["thieves-tools"], outdoors: { precipitation: "rain", wind: "calm" } } });
-    expect(pluie.dc).toBe(20);
-    expect(pluie.detail.conditions.map((c) => c.label)).toEqual(["pluie dehors", "outils de voleur"]);
-    expect(pluie.detail.conditions.map((c) => c.delta)).toEqual([2, -2]);
+    expect(pluie.dc).toBe(22);
+    expect(pluie.detail.conditions.map((c) => c.label)).toEqual(["pluie dehors"]);
+    expect(pluie.detail.conditions.map((c) => c.delta)).toEqual([2]);
   });
 
   it("une serrure sans outils de voleur coûte +5", () => {
@@ -140,7 +141,7 @@ describe("la tâche d'un test (ADR 0147 §4)", () => {
 describe("le détail du DD dans le fait du jet (ADR 0147 §6)", () => {
   it("porte la base, chaque condition et le total", () => {
     const r = fineDc({ base: { label: "serrure de bonne facture", dc: 20 }, task: "lock", scene: { ...CALME, tools: ["thieves-tools"], outdoors: { precipitation: "rain", wind: "calm" } } });
-    expect(`contre DD ${r.dc} (${dcDetailFr(r.detail)})`).toBe("contre DD 20 (serrure de bonne facture 20, pluie dehors +2, outils de voleur −2)");
+    expect(`contre DD ${r.dc} (${dcDetailFr(r.detail)})`).toBe("contre DD 22 (serrure de bonne facture 20, pluie dehors +2)");
     const vue = fineDc({ base: { label: "fouille", dc: 15 }, task: "look", scene: { ...CALME, lighting: "dim" } });
     expect(dcDetailFr(vue.detail)).toBe("fouille 15, pénombre : désavantage");
   });

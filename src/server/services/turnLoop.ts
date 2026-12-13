@@ -69,6 +69,7 @@ import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudge
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
+import { interactionSolo } from "@/src/server/services/interactionSolo";
 import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
 import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
 import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
@@ -661,9 +662,11 @@ async function applyResolvedTurn(
           attacksPerAction: ctx.sheet.attacksPerAction,
         })
       : null);
+  // V4-90 : l'interaction gratuite avec un objet (« je dégaine ») ; la seconde du tour prend l'action.
+  const interaction = !commune && sceneBefore?.activeCombatId && params.choiceKind === "free" ? await interactionSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text }) : null;
   // V4-67 : Se tenir prêt — une phrase libre en combat, lue par le lexique ; l'action se paie, la préparation va dans la scène.
   const prete =
-    !commune && sceneBefore?.activeCombatId && params.choiceKind === "free"
+    !commune && !interaction && sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await preparerSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx, locale: params.locale })
       : null;
   // V4-172 : la frappe à mains nues du moine en action Bonus, ou du Déluge de coups (ouvert ici par la fiche, puis compté).
@@ -671,7 +674,9 @@ async function applyResolvedTurn(
   const payeDuMoine = frappeDuMoine && !commune && !prete ? await payerLaFrappeDuMoine(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, frappe: frappeDuMoine }) : null;
   const geste = commune
     ? commune.geste
-    : prete
+    : interaction
+      ? interaction.geste
+      : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
       ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
@@ -863,7 +868,7 @@ async function applyResolvedTurn(
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
-  let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
+  let faitsDuPlan: string[] = commune ? [commune.fait] : interaction ? [interaction.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
   if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);
