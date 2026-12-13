@@ -18,11 +18,13 @@ import {
   etatsDeLaScene,
   figerZone,
   murEntre,
+  murEntreLanceurEtCibles,
   murPoseParDeuxPoints,
   murQuiBloqueLePas,
   normaliserAngle,
   presDuCoteActif,
   resoudreCoup,
+  varianteNommee,
   zonesPosees,
   type ZoneFigee,
   type ZonePosee,
@@ -195,5 +197,59 @@ describe("V4-143 — Silence", () => {
   it("dehors, rien", () => {
     expect(etatsDeLaScene([silence], { x: 7, y: 0 })).toEqual([]);
     expect(etatsDeLaScene([silence], null)).toEqual([]);
+  });
+});
+
+describe("V4-179 — le mur posé par le moteur en solo (esquisse C)", () => {
+  const feu = poser(lancer("wall-of-fire", 4), { x: 0, y: 0 });
+  const anneau = poser(lancer("wall-of-fire", 4, "ring"), { x: 0, y: 0 });
+
+  it("entre le lanceur et la cible, perpendiculaire, le côté brûlant vers elle", () => {
+    const lanceur = { x: 0, y: 0 };
+    const gobelin = { x: 6, y: 0 };
+    const geste = murEntreLanceurEtCibles(feu.zone.wall!, feu.zone.area, lanceur, [gobelin])!;
+    const { centre, wall } = murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, geste.a, geste.b, geste.cote);
+    // À 1,5 m devant la cible : elle est à portée du côté brûlant, sans être dans le mur.
+    expect(centre).toEqual({ x: 4.5, y: 0 });
+    expect(Math.abs(wall.angle)).toBe(90);
+    const pose = { ...feu, centre, zone: { ...feu.zone, wall } };
+    expect(presDuCoteActif(pose, gobelin)).toBe(true);
+    expect(presDuCoteActif(pose, lanceur)).toBe(false);
+    expect(dansLeMur(pose, gobelin)).toBe(false);
+    const fin = coupsDuMoment({ zones: [pose], creature: { ...ogre, pos: gobelin }, moment: "turn_end", campDe: camp, dejaFrappe: jamais });
+    expect(fin).toHaveLength(1);
+  });
+
+  it("au contact, au milieu ; plusieurs cibles, vers leur centre", () => {
+    const pres = murEntreLanceurEtCibles(feu.zone.wall!, feu.zone.area, { x: 0, y: 0 }, [{ x: 0, y: 1.5 }])!;
+    expect(murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, pres.a, pres.b, pres.cote).centre).toEqual({ x: 0, y: 0.75 });
+    const deux = murEntreLanceurEtCibles(feu.zone.wall!, feu.zone.area, { x: 0, y: 0 }, [{ x: 8, y: 2 }, { x: 8, y: -2 }])!;
+    const { centre, wall } = murPoseParDeuxPoints(feu.zone.wall!, feu.zone.area, deux.a, deux.b, deux.cote);
+    expect(centre).toEqual({ x: 6.5, y: 0 });
+    const pose = { ...feu, centre, zone: { ...feu.zone, wall } };
+    expect(presDuCoteActif(pose, { x: 8, y: 2 })).toBe(true);
+    expect(presDuCoteActif(pose, { x: 8, y: -2 })).toBe(true);
+  });
+
+  it("un anneau se pose autour de la cible, brûlant dedans", () => {
+    const geste = murEntreLanceurEtCibles(anneau.zone.wall!, anneau.zone.area, { x: 0, y: 0 }, [{ x: 9, y: 0 }])!;
+    const { centre, wall } = murPoseParDeuxPoints(anneau.zone.wall!, anneau.zone.area, geste.a, geste.b, geste.cote);
+    expect(centre).toEqual({ x: 9, y: 0 });
+    expect(wall).toMatchObject({ size: 3, active_side: "inside" });
+  });
+
+  it("sans cible ni place connue, le moteur ne le pose pas", () => {
+    expect(murEntreLanceurEtCibles(feu.zone.wall!, feu.zone.area, { x: 2, y: 2 }, [])).toBeNull();
+    expect(murEntreLanceurEtCibles(feu.zone.wall!, feu.zone.area, { x: 2, y: 2 }, [{ x: 2, y: 2 }])).toBeNull();
+  });
+});
+
+describe("V4-179 — la forme du mur se lit dans la phrase", () => {
+  const variantes = bloc("wall-of-fire").activations[0]!.variants ?? [];
+  it("anneau nommé, sinon la première", () => {
+    expect(varianteNommee(variantes, "je lance un anneau de feu autour du gobelin")).toBe("ring");
+    expect(varianteNommee(variantes, "je lance Mur de feu entre moi et les gobelins")).toBe("line");
+    expect(varianteNommee(bloc("wall-of-force").activations[0]!.variants ?? [], "un GLOBE de force sur l'ogre")).toBe("globe");
+    expect(varianteNommee([], "rien")).toBeNull();
   });
 });

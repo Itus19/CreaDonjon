@@ -315,3 +315,31 @@ export async function zonesALaBascule(
   }
   return phrases;
 }
+
+/**
+ * V4-179 — en solo, personne ne bascule le tour : à la fin du round des PNJ
+ * (`finDuRoundSolo`), chaque créature nommée subit les zones où elle finit
+ * (ou commence) son tour, comme à la bascule de la table — seulement les
+ * coups de zone, les effets de chaque tour gardant leur propre chemin en
+ * solo. Datés du tour du combat (« une fois par tour »).
+ *
+ * Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ; sinon une
+ * lecture des effets du combat, puis les écritures des coups.
+ */
+export async function zonesAuMomentEnSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; creatures: readonly CombatParticipantRow[]; moment: "turn_end" | "turn_start"; callerId: string },
+): Promise<string[]> {
+  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
+  if (scene.zones.length === 0) return [];
+  const stamp = turnStamp(p.combat.round, p.combat.turn_index);
+  const coups: Coup[] = [];
+  for (const c of p.creatures) {
+    const ligne = p.lignes.find((l) => l.id === c.id) ?? c;
+    if (estObjetDeSort(ligne) || (ligne.hp_current ?? 1) <= 0) continue;
+    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: porteurDeLaLigne(ligne, p.pcEntityIds), team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: p.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, stamp) });
+    for (const du of dus) coups.push({ ligne, du });
+  }
+  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true });
+}

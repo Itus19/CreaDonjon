@@ -701,3 +701,53 @@ export function murPoseParDeuxPoints(mur: MurFige, area: ZoneFigee["area"], a: P
 export function coteOppose(c: NonNullable<ZoneWall["active_side"]>): NonNullable<ZoneWall["active_side"]> {
   return c === "left" ? "right" : c === "right" ? "left" : c === "inside" ? "outside" : "inside";
 }
+
+/**
+ * V4-179 (esquisse C) — en solo, personne ne touche le plan : le moteur pose
+ * le mur lui-même, entre le lanceur et ses cibles (leur centre). Une ligne se
+ * dresse perpendiculaire, à 1,5 m devant elles (au milieu s'ils sont plus
+ * près), le côté actif tourné vers elles ; un anneau les entoure, actif
+ * dedans. Rend les deux touches de `murPoseParDeuxPoints`, ou `null` sans
+ * cible distincte du lanceur.
+ */
+export function murEntreLanceurEtCibles(
+  mur: MurFige,
+  area: ZoneFigee["area"],
+  lanceur: Point,
+  cibles: readonly Point[],
+): { a: Point; b: Point; cote?: NonNullable<ZoneWall["active_side"]> } | null {
+  if (cibles.length === 0) return null;
+  const c = { x: cibles.reduce((s, p) => s + p.x, 0) / cibles.length, y: cibles.reduce((s, p) => s + p.y, 0) / cibles.length };
+  const vx = c.x - lanceur.x;
+  const vy = c.y - lanceur.y;
+  const d = Math.hypot(vx, vy);
+  if (d === 0) return null;
+  const cote = (actif: NonNullable<ZoneWall["active_side"]>) => (mur.active_side ? { cote: actif } : {});
+  if (area.shape !== "line") return { a: c, b: { x: c.x + area.size, y: c.y }, ...cote("inside") };
+  const recul = Math.min(d / 2, 1.5);
+  const m = { x: c.x - (vx / d) * recul, y: c.y - (vy / d) * recul };
+  const ux = -vy / d;
+  const uy = vx / d;
+  const demi = area.size / 2;
+  const a = { x: m.x - ux * demi, y: m.y - uy * demi };
+  const b = { x: m.x + ux * demi, y: m.y + uy * demi };
+  // Vu sur le plan (y vers le bas), un point est à droite du tracé de a vers b quand le produit vectoriel est positif.
+  const droite = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0;
+  return { a, b, ...cote(droite ? "right" : "left") };
+}
+
+/**
+ * V4-179 — en solo, la forme d'un sort à variantes se lit dans la phrase
+ * (« un anneau de feu », « un globe de force ») : la première variante dont
+ * un mot du nom (quatre lettres ou plus) y paraît, sinon la première.
+ */
+export function varianteNommee(variantes: readonly { id: string; label: Partial<Record<string, string>> }[], texte: string): string | null {
+  if (variantes.length === 0) return null;
+  const phrase = plier(texte);
+  const nommee = variantes.find((v) => Object.values(v.label).some((l) => plier(l ?? "").split(/[^a-z0-9]+/).some((mot) => mot.length >= 4 && phrase.includes(mot))));
+  return (nommee ?? variantes[0]!).id;
+}
+
+function plier(t: string): string {
+  return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}

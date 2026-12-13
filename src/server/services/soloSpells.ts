@@ -35,6 +35,7 @@ import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -1059,9 +1060,12 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
+    // V4-179 (esquisse C) : un sort qui se pose en objet portant une zone (Mur de feu, Silence) est posé par le moteur sur le plan.
+    const zonePosee = await poserLaZoneEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, texte: params.text ?? "", cibleIds: [...(target ? [target.id] : []), ...(params.targets ?? []).map((t) => t.id).filter((id) => id !== target?.id)] });
+    if (zonePosee) facts.push(...zonePosee.facts);
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
     // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
-    const convocation = spell.key === APPEL_DE_FAMILIER ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    const convocation = spell.key === APPEL_DE_FAMILIER || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };
@@ -1079,7 +1083,7 @@ export async function castSoloSpell(
         });
         if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : le dragon reste 1 minute (Compagnon draconique).`);
       }
-    } else if (spell.key !== APPEL_DE_FAMILIER) {
+    } else if (spell.key !== APPEL_DE_FAMILIER && !zonePosee) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
       facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
       detail.narrative_effect = true;

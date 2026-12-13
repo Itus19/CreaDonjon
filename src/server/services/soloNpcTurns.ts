@@ -3,6 +3,7 @@ import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiatt
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -210,6 +211,15 @@ export async function jouerTourDesPnj(
   // V4-154 : la fin du tour du personnage, juste avant ceux des PNJ : ses sauvegardes refaites (un sort de PNJ qui
   // l'immobilise ou l'effraie). Seulement s'il porte un état ; relu si une réussite l'en a libéré.
   const finDuTourDuPj: string[] = [];
+  // V4-179 : le personnage finit son tour dans une zone qui dure (près du côté brûlant d'un Mur de feu).
+  const pjAuDebut = lignes.find((l) => l.entity_id === params.pcEntityId);
+  if (!params.reprise && !params.avantLePjSeulement && pjAuDebut && lignes.some(estObjetDeSort)) {
+    const deZones = await zonesDeFinDeTourSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, ids: [pjAuDebut.id] });
+    if (deZones.length > 0) {
+      finDuTourDuPj.push(...deZones.map((f) => `${f}.`));
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
+  }
   const ligneDuPj = lignes.find((l) => l.entity_id === params.pcEntityId);
   if (!params.reprise && !params.avantLePjSeulement && ligneDuPj && (ligneDuPj.hp_current ?? 0) > 0 && Array.isArray(ligneDuPj.conditions) && ligneDuPj.conditions.length > 0) {
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
@@ -2965,7 +2975,7 @@ export async function jouerTourDesPnj(
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
   // V4-126 : avant le second tour du Voleur, le round 1 n'est pas fini : les durées ne se décomptent qu'une fois par round.
-  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0), decompter: reflexes?.etape !== "entre" })));
+  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0), decompter: reflexes?.etape !== "entre", zones: lignes.some(estObjetDeSort) })));
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
@@ -3128,12 +3138,15 @@ export async function finDuRoundSolo(
     pnjs: readonly CombatParticipantRow[];
     /** V4-126 : `false` entre les deux tours du Voleur au round 1 — les sauvegardes des PNJ, pas le décompte des durées. */
     decompter?: boolean;
+    /** V4-179 : un objet de sort est posé (un mur, un Silence) : les zones où chaque PNJ finit son tour le frappent. */
+    zones?: boolean;
   }
 ): Promise<string[]> {
+  const deZones = params.zones ? await zonesDeFinDeTourSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: params.combatId, pjEntityId: params.pjEntityId, ids: params.pnjs.map((p) => p.id) }) : [];
   // V4-130 : les effets que le personnage porte lui-même (Rage, Témérité) comptent aussi leurs rounds.
   const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
   const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
-  const faits: string[] = [];
+  const faits: string[] = deZones.map((f) => `${f}.`);
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
@@ -3156,3 +3169,23 @@ export async function finDuRoundSolo(
 
 /** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
 export { jetsDeConcentration };
+
+/**
+ * V4-179 — la fin du tour en solo dans les zones qui durent (Mur de feu) : les
+ * lignes relues (les PV d'après le tour), puis les coups de `zonesAuMomentEnSolo`.
+ * Coût : le combat, ses lignes et la partie, seulement quand un objet de sort est posé.
+ */
+async function zonesDeFinDeTourSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; ids: readonly string[] },
+): Promise<string[]> {
+  try {
+    const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
+    if (!combat || combat.status !== "running" || !partie) return [];
+    const creatures = lignes.filter((l) => p.ids.includes(l.id));
+    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId });
+  } catch (err) {
+    console.error("V4-179 : zones de fin de tour en solo impossibles", p.combatId, err);
+    return [];
+  }
+}
