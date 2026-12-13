@@ -168,7 +168,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-176](backlog-v4/05-toutes-les-regles-jouables/176-les-actions-de-monstres-a-declencheur-suite.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts | V4-142 |
 | [V4-178](backlog-v4/05-toutes-les-regles-jouables/178-la-conduite-imposee-au-personnage-et-a-la-table.md) | ☑ | Opus | sans | La conduite imposée au personnage, à la table et par les PNJ lanceurs | V4-114 |
 | [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☐ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
-| [V4-180](backlog-v4/05-toutes-les-regles-jouables/180-la-conduite-imposee-suite.md) | ☐ | Opus | sans | La conduite imposée, suite : le personnage dominé, l'avantage de Domination, l'errance du personnage, « Lâche » | V4-178 |
+| [V4-180](backlog-v4/05-toutes-les-regles-jouables/180-la-conduite-imposee-suite.md) | ☑ | Opus | sans | La conduite imposée, suite : le personnage dominé, l'avantage de Domination, l'errance du personnage, « Lâche » | V4-178 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

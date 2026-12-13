@@ -28,4 +28,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Domination** (bête, personne, monstre) : ordre `serve` (le dominé se bat pour le camp de sa source et ne teste plus son moral) ; la sauvegarde répétée `on: "damage_taken"` se refait à chaque dégât subi.
 - **Renvoi des morts-vivants** : déjà joué par V4-171 (le renvoyé s'éloigne de toute sa Vitesse) ; rien à ajouter.
 - Tests : `npcSpellsConduite`, `npcSpellCastingConduite`, `soloNpcTurnsConduitePnj`, `soloNpcTurnsErrance`, `conduiteDuTourJoue`, `conduiteALaBascule`, `zonesDuPlanConduites`, `ecranBataille`, et `durableEffects`, `conduiteSrd`, `soloNpcTurnsConduite` complétés.
-- **Limites, en ticket V4-180.**
+- **Limites, en ticket V4-180**, faites ensuite dans la même PR.

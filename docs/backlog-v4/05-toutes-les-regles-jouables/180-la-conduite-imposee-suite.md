@@ -1,4 +1,4 @@
-# ☐ V4-180 — La conduite imposée, suite : ce qui reste après V4-178 · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-180 — La conduite imposée, suite : ce qui reste après V4-178 · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -12,10 +12,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **« Lâche »** : l'objet lâché n'est que raconté (ni l'arme retirée des mains, ni posée au sol du plan).
 
 **Critères d'acceptation**
-- [ ] Un PNJ qui domine le personnage voit ses alliés cesser de l'attaquer.
-- [ ] Le personnage sous Confusion qui erre hors de portée d'un PNJ subit son attaque d'opportunité.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un PNJ qui domine le personnage voit ses alliés cesser de l'attaquer.
+- [x] Le personnage sous Confusion qui erre hors de portée d'un PNJ subit son attaque d'opportunité.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-178.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (13 décembre 2026, dans la PR 371, l'auteur ayant de nouveau demandé de compléter).
+- **Le personnage dominé** : `campDe` (tour des PNJ) lit aussi l'ordre « Sers » porté par le personnage ; les PNJ du camp de sa source ne l'attaquent plus, ses anciens alliés le voient en ennemi.
+- **L'avantage de Domination** : nœud `saving_throw` avec `advantage_if_fighting` (les trois Dominations) ; `SpellSummary.save.advantageIfFighting` ; `issueSiCombattue` (Avantage ajouté, Désavantage annulé, échec d'office gardé). Lu par le personnage qui lance en combat (cibles sur une ligne de combat) et par le PNJ lanceur ; à la table, la joueuse lance ses vrais dés, sans changement.
+- **Le filtre de type pour un PNJ lanceur** : `typeDeCreatureSrd` (le type d'un bloc de stats en français ou en anglais, en clé du SRD) et `sortPermisSurLaCible` : un sort au filtre de type ne vise qu'une cible de type connu qui y entre (le personnage est humanoïde) ; vaut aussi pour Immobilisation de personne.
+- **L'errance et la fuite du personnage** : son pas passe par `pasDuPjEnCombat` (mouvement dépensé, à terre il rampe) puis `opportunitesContreLePj` (sur le plan, le chemin marché ; sans plan, la fuite fait quitter le contact de tous).
+- **« Lâche »** : `objetsTenus` (arme équipée ou objet à la main ; ni bouclier ni armure) ; le personnage les déséquipe après la résolution, et le bandeau dit de cocher « Équiper » dans le sac pour les reprendre. Un PNJ ramasse son arme sans coût : pour lui, l'ordre reste un tour perdu.
+- Tests : `dominationAvantage`, `npcSpellsFiltre`, `objetsTenus`, et `soloNpcTurnsConduitePnj`, `npcSpellCastingConduite`, `soloSpells`, `conduiteALaBascule` complétés.
