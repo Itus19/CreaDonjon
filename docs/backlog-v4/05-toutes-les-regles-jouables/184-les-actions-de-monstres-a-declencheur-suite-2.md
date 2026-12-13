@@ -1,4 +1,4 @@
-# ☐ V4-182 — Les actions de monstres à déclencheur, suite 2 : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-184 — Les actions de monstres à déclencheur, suite 2 : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
