@@ -262,6 +262,8 @@ export const zZoneWall = z.object({
   side_reach: z.number().positive().max(30).optional(),
   /** V4-179 : à son apparition, la créature dont il traverse l'espace est repoussée hors du mur, du côté où elle se tient (Mur de force, Mur de pierre). */
   pushes_out: z.boolean().optional(),
+  /** V4-179 : l'abri qu'il donne à qui est derrière, sans bloquer le passage (Barrière de lames : Abri supérieur). */
+  cover: z.enum(["half", "three_quarters"]).optional(),
 });
 export type ZoneWall = z.infer<typeof zZoneWall>;
 

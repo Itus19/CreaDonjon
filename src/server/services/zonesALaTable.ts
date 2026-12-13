@@ -372,9 +372,10 @@ export async function apparitionDuMur(
     });
     phrases.push(`${p.zone.label} repousse ${pousses.map((x) => p.lignes.find((l) => l.id === x.id)?.label ?? x.id).join(", ")} hors du mur`);
   }
+  // Qui est touché se lit aux places d'avant la poussée (Mur de glace : repoussée, puis sauvegarde) ; le coup se joue sur la ligne déplacée.
   const dus = coupsALApparition({
     zone: p.zone,
-    creatures: lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0).map((l) => ({ id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) })),
+    creatures: p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0).map((l) => ({ id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) })),
     campDe: p.campDe,
   });
   const coups: Coup[] = dus.flatMap((du) => {

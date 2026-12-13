@@ -355,6 +355,23 @@ export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apr
   return null;
 }
 
+/**
+ * V4-179 — l'abri que les murs donnent sur la ligne de l'attaquant à la cible :
+ * total derrière un mur qui bloque le passage (`bonus` `null`), sinon le plus
+ * fort de ceux qui en donnent (Barrière de lames : supérieur, +5). `null` : aucun.
+ */
+export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point): { label: string; bonus: number | null } | null {
+  const total = murEntre(zones, de, vers);
+  if (total) return { label: total.label, bonus: null };
+  let meilleur: { label: string; bonus: number } | null = null;
+  for (const z of zones) {
+    if (!estUnMur(z) || !z.zone.wall.cover || !traverseLeMur(z, de, vers)) continue;
+    const bonus = z.zone.wall.cover === "three_quarters" ? 5 : 2;
+    if (!meilleur || bonus > meilleur.bonus) meilleur = { label: z.label, bonus };
+  }
+  return meilleur;
+}
+
 /** Un mur qui bloque le passage sur la ligne de l'attaquant à la cible : abri total (rien ne le traverse). */
 export function murEntre(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
   return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_movement === true && traverseLeMur(z, de, vers)) ?? null;

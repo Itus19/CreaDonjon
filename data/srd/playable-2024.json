@@ -14192,5 +14192,766 @@
         }
       ]
     }
+  },
+  "blade-barrier": {
+    "_regle": "Barrière de lames (sort, niveau 6, concentration 10 minutes) : un mur de lames droit de 30 m (ou un anneau de 18 m de diamètre), 1,50 m d'épaisseur, posé sur l'objet du sort ; Abri supérieur pour qui est derrière, terrain difficile dans le mur ; qui s'y trouve à son apparition, y entre ou y finit son tour fait une sauvegarde de Dextérité, 6d10 force, la moitié sur une réussite, une fois par tour (V4-179).",
+    "activation": {
+      "activations": [
+        {
+          "id": "blade-barrier",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "blade-barrier",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "blade-barrier"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Straight wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "blade-barrier",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "blade-barrier"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Anneau",
+                "en": "Ringed wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "blade-barrier",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "blade-barrier-ring"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur de lames tourbillonnantes d’énergie magique."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "blade-barrier",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 30,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 6
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "force"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "cover": "three_quarters"
+            }
+          }
+        },
+        {
+          "id": "blade-barrier-ring",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 9,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 6
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "force"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "cover": "three_quarters"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "wall-of-thorns": {
+    "_regle": "Mur d'épines (sort, niveau 6, concentration 10 minutes) : une haie d'épines droite de 18 m (ou un anneau de 6 m de diamètre), 1,50 m d'épaisseur, posée sur l'objet du sort ; elle bloque la vue ; à son apparition, sauvegarde de Dextérité, 7d8 perforants ; y entrer ou y finir son tour, sauvegarde de Dextérité, 7d8 tranchants, une fois par tour ; la moitié sur une réussite ; +1d8 par niveau au-delà du 6e (V4-179).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wall-of-thorns",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wall-of-thorns",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wall-of-thorns"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Straight wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-thorns",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-thorns"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Anneau",
+                "en": "Ringed wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-thorns",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-thorns-ring"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur fait d’un enchevêtrement végétal hérissé d’épines acérées."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wall-of-thorns",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 18,
+              "width": 1.5,
+              "height": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "piercing"
+                }
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "blocks_sight": true
+            }
+          }
+        },
+        {
+          "id": "wall-of-thorns-ring",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 3,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "piercing"
+                }
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "blocks_sight": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Toute distance parcourue à travers le mur lui coûte le quadruple en termes de déplacement",
+          "missing": "Le mur se joue en terrain difficile (le double) ; le quadruple se compte à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "wall-of-ice": {
+    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e (V4-179).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wall-of-ice",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wall-of-ice",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wall-of-ice"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur plat",
+                "en": "Flat wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-ice",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-ice"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Globe",
+                "en": "Globe"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-ice",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-ice-globe"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur de glace sur une surface solide à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wall-of-ice",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 30,
+              "width": 0.3,
+              "height": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "mul",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 2
+                            },
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_movement": true,
+              "pushes_out": true
+            }
+          }
+        },
+        {
+          "id": "wall-of-ice-globe",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 3,
+              "width": 0.3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "mul",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 2
+                            },
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_movement": true,
+              "pushes_out": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "la créature est repoussée du côté du mur que vous choisissez",
+          "missing": "Le moteur repousse chaque créature du côté où elle se tient ; un autre côté se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Le mur est un objet que l’on peut endommager, ce qui permet d’y ouvrir une brèche",
+          "missing": "Ouvrir une brèche dans le mur se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Une créature qui traverse une telle nappe pour la première fois d’un tour effectue un jet de sauvegarde de Constitution",
+          "missing": "La nappe d’air glacial d’une section détruite se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

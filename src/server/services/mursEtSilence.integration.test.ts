@@ -143,7 +143,7 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const lignes = await listCombatParticipants(client(gm), combatId);
     const pcEntityIds = new Set([mira]);
     const base = { campaignId, combatId, lignes, pcEntityIds, callerIsGm: true };
-    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 5, y: 23 } })).toBe("Mur de force");
+    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 5, y: 23 } })).toEqual({ label: "Mur de force", bonus: null });
     expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 8, y: 17 } })).toBeNull();
   }, 60000);
 

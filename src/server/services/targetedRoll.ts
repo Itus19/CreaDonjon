@@ -1063,17 +1063,18 @@ export async function resolveTargetedRoll(
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
-    // V4-143 : un Mur de force ou de pierre entre les deux.
-    if (poses && attaquantRow) {
-      const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
-      if (mur) {
-        fait(`${mur} entre ${attaquantRow.label} et ${target.label} : abri total.`);
-        return "total";
-      }
+    // V4-143 : un Mur de force ou de pierre entre les deux ; V4-179 : ou l'abri d'un mur (Barrière de lames).
+    const mur =
+      poses && attaquantRow
+        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } })
+        : null;
+    if (mur && mur.bonus === null && attaquantRow) {
+      fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
+      return "total";
     }
-    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus) ?? 0;
+    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
     if (bonus > 0) {
-      const source = aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
+      const source = mur && mur.bonus === bonus ? mur.label : aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
       fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
     }
     return target.ac === null ? null : target.ac + bonus;

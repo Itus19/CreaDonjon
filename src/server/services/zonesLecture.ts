@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -261,16 +261,16 @@ export async function effetsDesZonesPour(
 /**
  * V4-143 — un mur qui bloque le passage (Mur de force, Mur de pierre) entre
  * deux points : son nom, ou `null`. L'attaque n'atteint pas ce qui est derrière
- * (abri total). Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ;
+ * (abri total, `bonus` `null`) ; V4-179 : ou l'abri qu'un mur donne (Barrière de lames, +5). Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ;
  * sinon une lecture des effets du combat.
  */
 export async function murEntreLesLignes(
   supabase: TypedClient,
   p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
-): Promise<string | null> {
+): Promise<{ label: string; bonus: number | null } | null> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
-  return murEntre(zones, p.de, p.vers)?.label ?? null;
+  return abriDesMurs(zones, p.de, p.vers);
 }
 
 /**

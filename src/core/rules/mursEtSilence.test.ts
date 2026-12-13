@@ -10,6 +10,7 @@ import { canSee, type Perceiver, type PerceptionWorld } from "./perception";
 import { refusComposantes } from "./composantes";
 import type { TriggerContext } from "./triggers";
 import {
+  abriDesMurs,
   arretAvantLeMur,
   boutsDuMur,
   coteOppose,
@@ -321,5 +322,42 @@ describe("V4-179 — ce que fait un mur quand il apparaît", () => {
     ]);
     expect(dedans!.point.x).toBeLessThan(2.25);
     expect(dehors!.point.x).toBeGreaterThan(3.75);
+  });
+});
+
+describe("V4-179 — les autres murs du SRD", () => {
+  it("Barrière de lames : Abri supérieur derrière, sans bloquer ; le mur de force, abri total", () => {
+    const lames = poser(lancer("blade-barrier", 6), { x: 10, y: 10 });
+    const force = poser(lancer("wall-of-force", 5), { x: 10, y: 30 });
+    expect(abriDesMurs([lames], { x: 5, y: 6 }, { x: 5, y: 14 })).toEqual({ label: "Barrière de lames", bonus: 5 });
+    expect(abriDesMurs([lames], { x: 5, y: 6 }, { x: 8, y: 6 })).toBeNull();
+    expect(murQuiBloqueLePas([lames], { x: 5, y: 6 }, { x: 5, y: 14 })).toBeNull();
+    expect(abriDesMurs([lames, force], { x: 5, y: 26 }, { x: 5, y: 34 })).toEqual({ label: "Mur de force", bonus: null });
+    expect(lames.zone.scene?.difficult_terrain).toBe(true);
+  });
+
+  it("Barrière de lames : apparition, entrée et fin de tour, 6d10 force, une fois par tour", () => {
+    const lames = poser(lancer("blade-barrier", 6), { x: 10, y: 10 });
+    const dus = coupsALApparition({ zone: lames, creatures: [{ ...ogre, pos: { x: 5, y: 10.5 } }], campDe: camp });
+    expect(dus).toHaveLength(1);
+    expect(resoudreCoup(dus[0]!.coup, 1, auMax).degats).toEqual({ amount: 60, damage_type: "force" });
+    expect(resoudreCoup(dus[0]!.coup, 20, auMax).degats).toEqual({ amount: 30, damage_type: "force" });
+  });
+
+  it("Mur d'épines : perforants à l'apparition, tranchants ensuite, +1d8 par niveau", () => {
+    const epines = poser(lancer("wall-of-thorns", 7), { x: 10, y: 10 });
+    const [apparition] = coupsALApparition({ zone: epines, creatures: [{ ...ogre, pos: { x: 5, y: 10 } }], campDe: camp });
+    expect(resoudreCoup(apparition!.coup, 1, auMax).degats).toEqual({ amount: 64, damage_type: "piercing" });
+    const [fin] = coupsDuMoment({ zones: [epines], creature: { ...ogre, pos: { x: 5, y: 10 } }, moment: "turn_end", campDe: camp, dejaFrappe: jamais });
+    expect(resoudreCoup(fin!.coup, 1, auMax).degats).toEqual({ amount: 64, damage_type: "slashing" });
+    expect(epines.zone.wall?.blocks_sight).toBe(true);
+  });
+
+  it("Mur de glace : repousse, bloque, et 10d6 froid à l'apparition (+2d6 par niveau)", () => {
+    const glace = poser(lancer("wall-of-ice", 7), { x: 10, y: 10 });
+    expect(poussesHorsDuMur(glace, [{ id: "ogre", pos: { x: 5, y: 10.1 } }])).toHaveLength(1);
+    const [coup] = coupsALApparition({ zone: glace, creatures: [{ ...ogre, pos: { x: 5, y: 10.1 } }], campDe: camp });
+    expect(resoudreCoup(coup!.coup, 1, auMax).degats).toEqual({ amount: 72, damage_type: "cold" });
+    expect(murQuiBloqueLePas([glace], { x: 5, y: 6 }, { x: 5, y: 14 })).not.toBeNull();
   });
 });
