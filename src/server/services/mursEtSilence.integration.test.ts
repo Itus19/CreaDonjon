@@ -203,6 +203,16 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(effondre.ok && effondre.zones.find((z) => z.label === "Mur de glace")?.mur?.pans?.breches.sort()).toEqual([3, 4]);
   }, 90000);
 
+  it("V4-181 — Mur prismatique : posé là où se tient une créature, le sort prend fin sans effet", async () => {
+    const zoneId = await lancer("prismatic-wall", 9, { x: 90, y: 90 });
+    const merc = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === ligne.Mercenaire)!;
+    const y = Number(merc.pos_y);
+    const pose = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: Number(merc.pos_x) - 5, y }, b: { x: Number(merc.pos_x) + 5, y } } });
+    expect(pose.ok && pose.phrases.join(" ")).toContain("prend fin sans effet");
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(plan.ok && plan.zones.some((z) => z.id === zoneId)).toBe(false);
+  }, 60000);
+
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
     await lancer("silence", 2, { x: 40, y: 42 });
     expect(await lanceurSousSilence(client(a), { campaignId, entityId: mira, callerIsGm: false })).toBe(true);

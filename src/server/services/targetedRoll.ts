@@ -1085,7 +1085,7 @@ export async function resolveTargetedRoll(
    * `"total"` : un mur sur la ligne, la cible ne peut pas être visée.
    * Coût (QUOTAS) : la colonne des obstacles, seulement quand l'attaquant et la cible sont posés ; aucune fiche lue sans PJ marqué.
    */
-  const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
+  const caAvecAbri = async (lus?: readonly CombatParticipantRow[], sort = false): Promise<number | null | "total"> => {
     // V4-179 : un pan de mur n'a que sa CA.
     if (panVise) return target.ac;
     const choix = !joueur ? (input.cover ?? "auto") : "auto";
@@ -1106,7 +1106,7 @@ export async function resolveTargetedRoll(
     // V4-143 : un Mur de force ou de pierre entre les deux ; V4-179 : ou l'abri d'un mur (Barrière de lames).
     const mur =
       poses && attaquantRow
-        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } })
+        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort })
         : null;
     if (mur && mur.bonus === null && attaquantRow) {
       fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
@@ -1118,6 +1118,17 @@ export async function resolveTargetedRoll(
       fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
     }
     return target.ac === null ? null : target.ac + bonus;
+  };
+
+  /** V4-181 — le mur qui arrête un sort (Mur prismatique) entre le lanceur et la cible, ou `null`. Rien n'est lu sans objet de sort posé. */
+  const murQuiArreteLeSort = async (): Promise<string | null> => {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const lanceur = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    if (!lanceur || lanceur.pos_x === null || target.pos_x === null) return null;
+    const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(lanceur.pos_x), y: Number(lanceur.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort: true });
+    if (mur?.bonus !== null || !mur) return null;
+    fait(`${mur.label} entre ${lanceur.label} et ${target.label} : le sort ne le traverse pas.`);
+    return mur.label;
   };
 
   // L'acteur : un personnage (sa fiche), ou un participant du combat (un monstre et son bloc de stats).
@@ -1965,7 +1976,7 @@ export async function resolveTargetedRoll(
 
     if (input.kind === "spell_attack") {
       // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
-      const caDuSort = await caAvecAbri();
+      const caDuSort = await caAvecAbri(undefined, true);
       if (caDuSort === "total") return { ok: false, reason: "total_cover" };
       // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
       const faitsAttaqueDeSort = await faitsDesMarques();
@@ -2143,6 +2154,9 @@ export async function resolveTargetedRoll(
       tenues.push(...joue.tenues);
       annonces.push(...joue.annonces);
       amount = joue.cast.damage?.total ?? null;
+    } else if (input.kind === "spell_save" && !panVise && (await murQuiArreteLeSort()) !== null) {
+      // V4-181 : un mur que les sorts ne traversent pas (Mur prismatique) entre le lanceur et sa cible : le sort ne part pas.
+      return { ok: false, reason: "total_cover" };
     } else if (input.kind === "spell_save") {
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au

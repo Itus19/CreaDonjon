@@ -698,3 +698,32 @@ export async function ciblesDeZoneDuPj(
   });
   return areaTargetsInScene({ zone: params.zone, lanceur: { id: params.casterEntityId, pos: lanceur }, cible: { id: params.aimId, pos: vise }, autres, lanceurDedans: true });
 }
+
+/**
+ * V4-181 — en solo, un mur que les sorts ne traversent pas (Mur prismatique), ou qui bloque tout (Mur de force),
+ * entre le lanceur et la cible du sort : son nom, ou `null`. Coût : les lignes du combat en cours ; les effets
+ * seulement si un objet de sort est posé.
+ */
+export async function murQuiArreteLeSortSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string },
+): Promise<string | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+  const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
+  const cible = params.targetId.startsWith("participant:") ? rows.find((r) => r.id === params.targetId.slice("participant:".length)) : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+  if (!tireur || !cible || tireur.pos_x === null || tireur.pos_y === null || cible.pos_x === null || cible.pos_y === null) return null;
+  const { murEntreLesLignes } = await import("@/src/server/services/zonesLecture");
+  const mur = await murEntreLesLignes(supabase, {
+    campaignId: params.campaignId,
+    combatId: scene.activeCombatId,
+    lignes: rows,
+    pcEntityIds: new Set([params.actorEntityId]),
+    callerIsGm: true,
+    de: { x: Number(tireur.pos_x), y: Number(tireur.pos_y) },
+    vers: { x: Number(cible.pos_x), y: Number(cible.pos_y) },
+    sort: true,
+  });
+  return mur && mur.bonus === null ? mur.label : null;
+}

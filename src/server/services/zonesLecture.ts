@@ -308,11 +308,11 @@ export async function effetsDesZonesPour(
  */
 export async function murEntreLesLignes(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; /** V4-181 : un sort (le Mur prismatique l'arrête). */ sort?: boolean },
 ): Promise<{ label: string; bonus: number | null } | null> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
-  return abriDesMurs(zones, p.de, p.vers);
+  return abriDesMurs(zones, p.de, p.vers, { sort: p.sort === true });
 }
 
 /** V4-181 — le mur qui dévie un projectile tiré de `de` vers `vers` (Mur de vent) : son nom, ou `null`. Même coût que `murEntreLesLignes`. */

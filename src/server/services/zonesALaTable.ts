@@ -36,8 +36,13 @@ import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 import { fenetresApresDegatsALaTable, type DegatsSurUnPj } from "@/src/server/services/reactionApresDegatsTable";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** V4-181 : les états tels que la ligne les porte (un coup qui demande de voir épargne une créature Aveuglée). */
+const etatsBruts = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour à la
@@ -84,6 +89,8 @@ async function jouerLesCoups(
   const surDesPj: DegatsSurUnPj[] = [];
   /** V4-115 (F3) : les Résistances légendaires employées dans ce lot, par ligne. */
   const employees = new Map<string, number>();
+  /** V4-181 : les effets qui tiennent les états posés par un coup (`hold`). */
+  const tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[] = [];
   for (const { ligne, du } of p.coups) {
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
     const who = `participant:${ligne.id}`;
@@ -117,6 +124,8 @@ async function jouerLesCoups(
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
+    // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
+    if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round) });
     const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
@@ -141,6 +150,21 @@ async function jouerLesCoups(
       ...(fenetres.length > 0 ? { concentrationPlusTard: new Set(fenetres.map((f) => f.participantId)) } : {}),
     });
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
+  }
+
+  // V4-181 : les tenues, posées après les états (le MJ directement, une joueuse par un changement signé).
+  for (const t of tenues) {
+    const row = effectToRow(t.effet, t.effet.effectId);
+    const entite = t.estPj ? t.ligne.entity_id : null;
+    const bearer: { entityId: string } | { participantId: string } = entite ? { entityId: entite } : { participantId: t.ligne.id };
+    if (p.callerIsGm) {
+      await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    } else {
+      await applySignedEngineChange(supabase, {
+        campaignId: p.campaignId,
+        changes: [{ kind: "effect_add", id: "entityId" in bearer ? bearer.entityId : bearer.participantId, bearer: "entityId" in bearer ? "entity" : "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload as Record<string, unknown> } }],
+      });
+    }
   }
 
   // V4-115 (F3) : les Résistances employées, décomptées sur la ligne du monstre (journal du MJ, ou écriture signée).
@@ -205,7 +229,7 @@ export async function zonesAuPas(
   const cleMover = porteurDeLaLigne(mover, p.pcEntityIds);
   // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
   if (p.avant && !estObjetDeSort(mover)) {
-    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
+    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
   }
   // 2. Les zones qui ont bougé avec lui (il les porte, ou il est leur objet de sort).
   if (p.avant) {
@@ -218,7 +242,7 @@ export async function zonesAuPas(
       const autres = p.lignes.filter((l) => l.id !== mover.id && !estObjetDeSort(l));
       for (const l of autres) {
         const cle = porteurDeLaLigne(l, p.pcEntityIds);
-        const dus = coupsDeLaZoneQuiArrive({ zone, centreAvant: p.avant, creatures: [{ id: cle, team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) }], campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(l, stamp) });
+        const dus = coupsDeLaZoneQuiArrive({ zone, centreAvant: p.avant, creatures: [{ id: cle, team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l), etats: etatsBruts(l) }], campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(l, stamp) });
         for (const du of dus) coups.push({ ligne: l, du });
       }
     }
@@ -309,7 +333,7 @@ export async function zonesALaBascule(
       if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
     }
     // D5 : les zones où la créature commence ou finit son tour.
-    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
+    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne), etats: etatsBruts(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
     phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
     if (periodiques.length > 0 || dus.length > 0) {
       lignes = await listCombatParticipants(supabase, p.combat.id);
@@ -340,7 +364,7 @@ export async function zonesAuMomentEnSolo(
   for (const c of p.creatures) {
     const ligne = p.lignes.find((l) => l.id === c.id) ?? c;
     if (estObjetDeSort(ligne) || (ligne.hp_current ?? 1) <= 0) continue;
-    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: porteurDeLaLigne(ligne, p.pcEntityIds), team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: p.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, stamp) });
+    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: porteurDeLaLigne(ligne, p.pcEntityIds), team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne), etats: etatsBruts(ligne) }, moment: p.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, stamp) });
     for (const du of dus) coups.push({ ligne, du });
   }
   return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true });
@@ -375,7 +399,7 @@ export async function apparitionDuMur(
   // Qui est touché se lit aux places d'avant la poussée (Mur de glace : repoussée, puis sauvegarde) ; le coup se joue sur la ligne déplacée.
   const dus = coupsALApparition({
     zone: p.zone,
-    creatures: p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0).map((l) => ({ id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) })),
+    creatures: p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0).map((l) => ({ id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l), etats: etatsBruts(l) })),
     campDe: p.campDe,
   });
   const coups: Coup[] = dus.flatMap((du) => {
@@ -385,4 +409,44 @@ export async function apparitionDuMur(
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
   return phrases;
+}
+
+/**
+ * V4-181 — l'effet qui tient les états d'un coup de zone (`hold`) : Aveuglé pendant 1 minute, Entravé jusqu'à trois
+ * réussites ou trois échecs (couche indigo du Mur prismatique). Sa source est celle de la zone (le lanceur).
+ */
+export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur: string, round: number | null): ActiveDurableEffect {
+  const h = du.coup.hold!;
+  const rs = h.repeat_save;
+  const id = `${du.zone.instanceId}:tenue:${conditions.join("+")}`;
+  return {
+    instanceId: id,
+    effectId: `zone_hold:${du.zone.ruleKey ?? du.zone.instanceId}`,
+    activationId: `zone_hold:${du.zone.ruleKey ?? du.zone.instanceId}`,
+    label: `${du.zone.label} (${conditions.join(", ")})`,
+    bearer: porteur,
+    source: du.zone.source,
+    conditions: [...conditions],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: h.rounds ?? null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: round,
+    ...(rs
+      ? {
+          repeatSave: {
+            ability: rs.ability,
+            dc: rs.dc,
+            ...(rs.on === "source_turn_start" ? { on: "source_turn_start" as const } : {}),
+            ...(rs.needed !== undefined || rs.on_fail_limit || rs.leaves_plan
+              ? { tally: { needed: rs.needed ?? 1, passed: 0, failed: 0, ...(rs.on_fail_limit ? { on_fail_limit: [...rs.on_fail_limit] } : {}), ...(rs.leaves_plan ? { leaves_plan: true } : {}) } }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }

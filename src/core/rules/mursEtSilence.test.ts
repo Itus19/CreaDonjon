@@ -5,7 +5,7 @@ import type { Rng } from "../dice/rng";
 import { zActivationBlockData, type ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { planActivation } from "./activation";
-import { effectFromRow, effectToRow, type ActiveDurableEffect } from "./durableEffects";
+import { apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import { canSee, type Perceiver, type PerceptionWorld } from "./perception";
 import { refusComposantes } from "./composantes";
 import type { TriggerContext } from "./triggers";
@@ -31,6 +31,8 @@ import {
   murEntre,
   murEntreLanceurEtCibles,
   murQuiDevie,
+  murQuiArreteLesSorts,
+  presDuMur,
   retournesParLeLanceur,
   estUnProjectile,
   murPoseParDeuxPoints,
@@ -474,5 +476,46 @@ describe("V4-181 — les derniers détails des murs", () => {
   });
 });
 
+describe("V4-181 — les restes du Mur prismatique", () => {
+  const prisme = () => poser(lancer("prismatic-wall", 9), { x: 10, y: 10 });
 
+  it("à 6 m ou moins, qui voit le mur fait une sauvegarde de Constitution ou est Aveuglé 1 minute ; Aveuglé, rien", () => {
+    const z = prisme();
+    expect(presDuMur(z, { x: 10, y: 15.5 }, 6)).toBe(true);
+    expect(presDuMur(z, { x: 10, y: 17 }, 6)).toBe(false);
+    const debut = coupsDuMoment({ zones: [z], creature: { ...ogre, pos: { x: 10, y: 14 } }, moment: "turn_start", campDe: camp, dejaFrappe: jamais });
+    expect(debut).toHaveLength(1);
+    expect(debut[0]!.coup).toMatchObject({ save: { ability: "con", dc: 16 }, conditions: ["blinded"], hold: { rounds: 10 } });
+    expect(coupsDuMoment({ zones: [z], creature: { ...ogre, etats: ["blinded"], pos: { x: 10, y: 14 } }, moment: "turn_start", campDe: camp, dejaFrappe: jamais })).toEqual([]);
+    // S'approcher de loin : l'aveuglement, à l'entrée dans les 6 m.
+    const approche = coupsALEntree({ zones: [z], creature: ogre, avant: { x: 10, y: 20 }, apres: { x: 10, y: 15 }, campDe: camp, dejaFrappe: jamais });
+    expect(approche.map((d) => d.coup.conditions)).toEqual([["blinded"]]);
+  });
 
+  it("indigo : trois réussites libèrent, trois échecs pétrifient ; violette : au début du tour du lanceur, ratée, exil", () => {
+    const z = prisme();
+    const indigo = z.zone.hits!.find((h) => h.conditions?.includes("restrained"))!;
+    expect(indigo.hold?.repeat_save).toMatchObject({ ability: "con", dc: 16, needed: 3, on_fail_limit: ["petrified"] });
+    const rs = { ability: "con" as const, dc: 16, tally: { needed: 3, passed: 0, failed: 0, on_fail_limit: ["petrified"] } };
+    const un = apresLeJetRepete(rs, false);
+    expect(un.fin).toBeNull();
+    const deux = apresLeJetRepete(un.repeatSave, true);
+    const trois = apresLeJetRepete(apresLeJetRepete(deux.repeatSave, false).repeatSave, false);
+    expect(trois).toMatchObject({ fin: "failed", poser: ["petrified"], quitteLePlan: false });
+    expect(apresLeJetRepete({ ability: "wis", dc: 16 }, true).fin).toBe("passed");
+    const violette = z.zone.hits!.find((h) => h.conditions?.includes("blinded") && h.where === undefined)!;
+    expect(violette.hold?.repeat_save).toMatchObject({ ability: "wis", on: "source_turn_start", leaves_plan: true });
+    expect(apresLeJetRepete({ ability: "wis", dc: 16, on: "source_turn_start", tally: { needed: 1, passed: 0, failed: 0, leaves_plan: true } }, false)).toMatchObject({ fin: "failed", quitteLePlan: true });
+    const tenu = { bearer: "participant:ogre", source: MAGE, repeatSave: { ability: "wis" as const, dc: 16, on: "source_turn_start" as const } } as ActiveDurableEffect;
+    expect(effectsDueForRepeatSave([tenu], MAGE, "source_turn_start")).toHaveLength(1);
+    expect(effectsDueForRepeatSave([tenu], "participant:ogre", "turn_end")).toHaveLength(0);
+  });
+
+  it("les sorts ne le traversent pas ; posé sur une créature, il est marqué pour prendre fin", () => {
+    const z = prisme();
+    expect(murQuiArreteLesSorts([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBe(z);
+    expect(abriDesMurs([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBeNull();
+    expect(abriDesMurs([z], { x: 10, y: 5 }, { x: 10, y: 15 }, { sort: true })).toEqual({ label: "Mur prismatique", bonus: null });
+    expect(z.zone.wall?.fails_if_occupied).toBe(true);
+  });
+});

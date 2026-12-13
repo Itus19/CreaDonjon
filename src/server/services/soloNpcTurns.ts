@@ -3410,7 +3410,17 @@ export async function finDuRoundSolo(
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
-    for (const j of jets) faits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    for (const j of jets) faits.push(j.suite ? `${pnj.label} (${j.label}) : sauvegarde ${j.suite}.` : j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+  }
+  // V4-181 : le tour du personnage commence : les JS des effets qu'il a posés et qui se refont alors (couche violette du Mur prismatique).
+  for (const pnj of params.pnjs) {
+    const dus = lignes.some((r) => {
+      const rs = payload(r).repeatSave as { on?: unknown } | undefined;
+      return r.combat_participant_id === pnj.id && payload(r).source === params.pjEntityId && rs?.on === "source_turn_start";
+    });
+    if (!dus) continue;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId, quand: "source_turn_start", source: params.pjEntityId });
+    for (const j of jets) faits.push(`${pnj.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}.`);
   }
   const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
   if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {

@@ -773,6 +773,20 @@ async function moveTurn(
     }
   }
 
+  // V4-181 : au début de son tour, les JS répétés des effets que l'entrant a posés sur d'autres (la couche violette
+  // du Mur prismatique). Rien n'est lu s'il n'a pas d'objet de sort sur le plan. Une panne n'emporte pas la bascule.
+  if (params.direction === "next") {
+    const entrant = orderParticipants(participants)[next.turnIndex];
+    if (entrant) {
+      try {
+        const { rollRepeatSavesAtSourceTurnStart } = await import("@/src/server/services/repeatSaves");
+        await rollRepeatSavesAtSourceTurnStart(supabase, { campaignId: combat.campaign_id, combatId: combat.id, starting: entrant, participants, actorUserId: params.actorUserId });
+      } catch (err) {
+        console.error("JS répétés au début du tour de la source impossibles", entrant.id, err);
+      }
+    }
+  }
+
   // V3.1-129 : au début de son tour, une créature relance ses capacités
   // dépensées (un d6 chacune, par le serveur). Seulement en avant, comme les
   // bottes ; une panne n'emporte pas la bascule, mais se voit dans la console.

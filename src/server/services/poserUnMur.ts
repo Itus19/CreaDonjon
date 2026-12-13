@@ -3,13 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { effectToRow } from "@/src/core/rules/durableEffects";
-import { coteOppose, murPoseParDeuxPoints, retournesParLeLanceur, zonesPosees } from "@/src/core/rules/zones";
+import { coteOppose, dansLeMur, murPoseParDeuxPoints, retournesParLeLanceur, zonesPosees } from "@/src/core/rules/zones";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
 import type { ZoneWall } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
@@ -96,16 +97,26 @@ export async function poserUnMur(
       const posee = zonesPosees([{ ...effet, zone: { ...zone, wall } }], () => centre)[0];
       if (campagne && scene && posee) {
         const mine = gm ? null : await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId });
-        const choix = "retournes" in p.geste ? p.geste.retournes : undefined;
-        const lanceur = lignes.find((l) => l.entity_id === effet.bearer && !l.summoned_by);
-        const lanceurEn = lanceur ? posOf(lanceur) : null;
-        const retournes =
-          choix === "lanceur"
-            ? lanceur && lanceurEn
-              ? retournesParLeLanceur(posee, lanceurEn, lignes.filter((l) => !estObjetDeSort(l)).map((l) => ({ id: l.id, pos: posOf(l), allie: l.is_ally === lanceur.is_ally })))
-              : []
-            : (choix ?? []);
-        apparition = await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: posee, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, retournes, ...(mine ? { ownEntityId: mine } : {}) });
+        // V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique).
+        const occupe = zone.wall.fails_if_occupied === true && lignes.some((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0 && posOf(l) !== null && dansLeMur(posee, posOf(l)!));
+        if (occupe) {
+          const porteur = lignes.find((l) => l.entity_id === effet.bearer || `participant:${l.id}` === effet.bearer);
+          if (gm) await deleteFeatureEffect(supabase, effet.instanceId);
+          else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: effet.instanceId }] });
+          if (porteur && effet.ruleKey) await endFormsAndSummons(supabase, { campaignId: p.campaignId, combatId: combat.id, bearerParticipantId: porteur.id, sourceRuleKey: effet.ruleKey, callerIsGm: gm });
+          apparition = [`${effet.label} est posé là où se tient une créature : le sort prend fin sans effet`];
+        } else {
+          const choix = "retournes" in p.geste ? p.geste.retournes : undefined;
+          const lanceur = lignes.find((l) => l.entity_id === effet.bearer && !l.summoned_by);
+          const lanceurEn = lanceur ? posOf(lanceur) : null;
+          const retournes =
+            choix === "lanceur"
+              ? lanceur && lanceurEn
+                ? retournesParLeLanceur(posee, lanceurEn, lignes.filter((l) => !estObjetDeSort(l)).map((l) => ({ id: l.id, pos: posOf(l), allie: l.is_ally === lanceur.is_ally })))
+                : []
+              : (choix ?? []);
+          apparition = await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: posee, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, retournes, ...(mine ? { ownEntityId: mine } : {}) });
+        }
       }
     } catch (err) {
       console.error("V4-179 : l'apparition du mur n'a pas été jouée", effet.instanceId, err);

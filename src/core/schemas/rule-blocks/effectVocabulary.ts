@@ -240,7 +240,32 @@ export const zZoneHit = z
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
      */
     /** V4-181 : `breach`, dans la brèche d'un pan brisé (la nappe d'air glacial du Mur de glace). */
-    where: z.enum(["inside", "active_side", "breach"]).optional(),
+    where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
+    /** V4-181 : pour `where: "near"`, la distance au mur (mètres, d'un côté comme de l'autre) où le coup frappe (Mur prismatique : 6 m). */
+    reach: z.number().positive().max(60).optional(),
+    /** V4-181 : seule une créature qui voit (pas Aveuglée) est prise (« une autre créature qui voit le mur »). */
+    needs_sight: z.boolean().optional(),
+    /**
+     * V4-181 — les états posés tiennent par un effet qui dure sur la créature : `rounds` (Aveuglé pendant 1 minute),
+     * et une sauvegarde répétée (`repeat_save`) : à la fin de ses tours ou au début du tour du lanceur (`on`) ;
+     * `needed` réussites la libèrent ; autant d'échecs posent `on_fail_limit` (Pétrifié) et, avec `leaves_plan`,
+     * la créature quitte le plan (exilée sur un autre plan d'existence).
+     */
+    hold: z
+      .object({
+        rounds: z.number().int().positive().max(1000).optional(),
+        repeat_save: z
+          .object({
+            ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+            dc: zFormulaNode,
+            on: z.enum(["turn_end", "source_turn_start"]).optional(),
+            needed: z.number().int().min(1).max(5).optional(),
+            on_fail_limit: z.array(z.string().min(1)).max(4).optional(),
+            leaves_plan: z.boolean().optional(),
+          })
+          .optional(),
+      })
+      .optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 
@@ -292,6 +317,10 @@ export const zZoneWall = z.object({
   blocks_projectiles: z.boolean().optional(),
   /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
   movement_cost: z.number().int().min(2).max(10).optional(),
+  /** V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique). */
+  fails_if_occupied: z.boolean().optional(),
+  /** V4-181 : les sorts et les attaques magiques à distance ne le traversent pas (couches orange et indigo du Mur prismatique). */
+  blocks_spells: z.boolean().optional(),
   /** V4-179 : les sorts qui font tomber le mur entier (Désintégration contre un Mur de force). */
   destroyed_by: z.array(z.string().min(1).max(120)).max(10).optional(),
 });

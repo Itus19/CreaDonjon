@@ -30,7 +30,19 @@ export interface CoupFige {
   /** Se libérer : une action, un test contre un DD figé. */
   escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
   /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif ; V4-181 : ou dans une brèche. */
-  where?: "inside" | "active_side" | "breach";
+  where?: "inside" | "active_side" | "breach" | "near";
+  /** V4-181 : la distance au mur d'un coup `near`. */
+  reach?: number;
+  /** V4-181 : seule une créature qui voit est prise. */
+  needs_sight?: boolean;
+  /** V4-181 : les états tiennent par un effet qui dure (durée, sauvegarde répétée au DD figé). */
+  hold?: TenueFigee;
+}
+
+/** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
+export interface TenueFigee {
+  rounds?: number;
+  repeat_save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; on?: "turn_end" | "source_turn_start"; needed?: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
 /** V4-143 — un mur figé : ce qu'il bloque, son côté actif, et son orientation sur le plan (degrés, 0 : vers +x). */
@@ -87,7 +99,24 @@ export const zZoneFigee = z.object({
         conditions: z.array(z.string().min(1)).optional(),
         while_inside: z.boolean().optional(),
         escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
-        where: z.enum(["inside", "active_side", "breach"]).optional(),
+        where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
+        reach: z.number().positive().optional(),
+        needs_sight: z.boolean().optional(),
+        hold: z
+          .object({
+            rounds: z.number().int().positive().optional(),
+            repeat_save: z
+              .object({
+                ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+                dc: z.number().int(),
+                on: z.enum(["turn_end", "source_turn_start"]).optional(),
+                needed: z.number().int().min(1).optional(),
+                on_fail_limit: z.array(z.string().min(1)).optional(),
+                leaves_plan: z.boolean().optional(),
+              })
+              .optional(),
+          })
+          .optional(),
       }),
     )
     .optional(),
@@ -151,6 +180,27 @@ export function figerZone(
             ...(h.while_inside ? { while_inside: true } : {}),
             ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
             ...(h.where ? { where: h.where } : {}),
+            ...(h.reach !== undefined ? { reach: h.reach } : {}),
+            ...(h.needs_sight ? { needs_sight: true } : {}),
+            ...(h.hold
+              ? {
+                  hold: {
+                    ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
+                    ...(h.hold.repeat_save
+                      ? {
+                          repeat_save: {
+                            ability: h.hold.repeat_save.ability,
+                            dc: evaluate(h.hold.repeat_save.dc, refs, SANS_DE, "roll").value,
+                            ...(h.hold.repeat_save.on ? { on: h.hold.repeat_save.on } : {}),
+                            ...(h.hold.repeat_save.needed !== undefined ? { needed: h.hold.repeat_save.needed } : {}),
+                            ...(h.hold.repeat_save.on_fail_limit ? { on_fail_limit: [...h.hold.repeat_save.on_fail_limit] } : {}),
+                            ...(h.hold.repeat_save.leaves_plan ? { leaves_plan: true } : {}),
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
           })),
         }
       : {}),
@@ -453,7 +503,21 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
 /** Où frappe un coup : dans le mur (ou la zone), ou près du côté actif d'un mur. */
 export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): boolean {
   if (coup.where === "breach") return dansUneBrecheDuMur(z, p);
+  if (coup.where === "near") return presDuMur(z, p, coup.reach ?? CASE_PRES);
   return coup.where === "active_side" ? presDuCoteActif(z, p) : dansLaZone(z, p);
+}
+
+/** Une case : la portée par défaut d'un coup `near`. */
+const CASE_PRES = 1.5;
+
+/**
+ * V4-181 — le point est-il à `reach` mètres ou moins du mur, d'un côté ou de l'autre, sans être dedans
+ * (l'aveuglement du Mur prismatique, « dans un rayon de 6 m de sa zone ») ?
+ */
+export function presDuMur(z: ZonePosee, p: Point, reach: number): boolean {
+  if (!estUnMur(z) || dansLeMur(z, p)) return false;
+  const d = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) : distanceAuSegment(p, ...boutsDuMur(z)!);
+  return d - demiBande(z) <= reach + EPS_MUR;
 }
 
 /** V4-181 : le point est-il dans l'épaisseur d'un pan brisé (la nappe d'air glacial qu'il laisse) ? */
@@ -499,8 +563,8 @@ export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apr
  * total derrière un mur qui bloque le passage (`bonus` `null`), sinon le plus
  * fort de ceux qui en donnent (Barrière de lames : supérieur, +5). `null` : aucun.
  */
-export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point): { label: string; bonus: number | null } | null {
-  const total = murEntre(zones, de, vers);
+export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point, opts: { sort?: boolean } = {}): { label: string; bonus: number | null } | null {
+  const total = murEntre(zones, de, vers) ?? (opts.sort ? murQuiArreteLesSorts(zones, de, vers) : null);
   if (total) return { label: total.label, bonus: null };
   let meilleur: { label: string; bonus: number } | null = null;
   for (const z of zones) {
@@ -527,6 +591,11 @@ export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point)
   return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_projectiles === true && traverseLeMur(z, de, vers)) ?? null;
 }
 
+/** V4-181 : un mur que les sorts et les attaques magiques à distance ne traversent pas (Mur prismatique), sur la ligne du lanceur à la cible. */
+export function murQuiArreteLesSorts(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
+  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_spells === true && traverseLeMur(z, de, vers)) ?? null;
+}
+
 /** Un mur qui bloque le passage sur la ligne de l'attaquant à la cible : abri total (rien ne le traverse). */
 export function murEntre(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
   return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_movement === true && traverseLeMur(z, de, vers)) ?? null;
@@ -535,6 +604,13 @@ export function murEntre(zones: readonly ZonePosee[], de: Point, vers: Point): Z
 export interface CreatureEnZone {
   id: string;
   team: string;
+  /** V4-181 : ses états (un coup `needs_sight` ne prend pas une créature Aveuglée) ; absents : elle voit. */
+  etats?: readonly string[];
+}
+
+/** V4-181 — le coup prend-il cette créature ? Un coup qui demande de voir (`needs_sight`) épargne une créature Aveuglée. */
+export function prendLaCreature(coup: CoupFige, c: CreatureEnZone): boolean {
+  return !coup.needs_sight || !(c.etats ?? []).some((e) => e.toLowerCase().split(":")[0] === "blinded");
 }
 
 /**
@@ -589,7 +665,7 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -623,7 +699,7 @@ export function coupsDeLaZoneQuiArrive(p: {
   for (const c of p.creatures) {
     if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
     const pos = c.pos;
-    const entres = coups.filter((coup) => dansLaRegionDuCoup(p.zone, coup, pos) && !dansLaRegionDuCoup(avant, coup, pos));
+    const entres = coups.filter((coup) => prendLaCreature(coup, c) && dansLaRegionDuCoup(p.zone, coup, pos) && !dansLaRegionDuCoup(avant, coup, pos));
     if (entres.length === 0) continue;
     const cle = cleDeZone(p.zone.instanceId, c.id);
     if (p.dejaFrappe(cle)) continue;
@@ -645,7 +721,7 @@ export function coupsDuMoment(p: {
   const pos = p.creature.pos;
   for (const z of p.zones) {
     // V4-143 : la région de chaque coup (dans le mur, ou près de son côté actif).
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && dansLaRegionDuCoup(z, h, pos));
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && dansLaRegionDuCoup(z, h, pos));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
     const cle = cleDeZone(z.instanceId, p.creature.id);
@@ -978,7 +1054,7 @@ export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (Cre
   for (const c of p.creatures) {
     if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
     const pos = c.pos;
-    for (const coup of coups.filter((h) => dansLaRegionDuCoup(p.zone, h, pos))) out.push({ zone: p.zone, coup, cle: cleDeZone(p.zone.instanceId, c.id) });
+    for (const coup of coups.filter((h) => prendLaCreature(h, c) && dansLaRegionDuCoup(p.zone, h, pos))) out.push({ zone: p.zone, coup, cle: cleDeZone(p.zone.instanceId, c.id) });
   }
   return out;
 }

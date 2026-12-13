@@ -87,7 +87,24 @@ export interface RepeatSave {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   dc: number;
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
-  on?: "damage_taken";
+  /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
+  on?: "damage_taken" | "source_turn_start";
+  /**
+   * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
+   * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
+   * Absent : une réussite suffit, un échec ne fait rien (comme avant).
+   */
+  tally?: { needed: number; passed: number; failed: number; on_fail_limit?: string[]; leaves_plan?: boolean };
+}
+
+/** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
+export function apresLeJetRepete(rs: RepeatSave, passed: boolean): { fin: "passed" | "failed" | null; repeatSave: RepeatSave; poser: string[]; quitteLePlan: boolean } {
+  if (!rs.tally) return { fin: passed ? "passed" : null, repeatSave: rs, poser: [], quitteLePlan: false };
+  const t = { ...rs.tally, passed: rs.tally.passed + (passed ? 1 : 0), failed: rs.tally.failed + (passed ? 0 : 1) };
+  const suite = { ...rs, tally: t };
+  if (t.passed >= t.needed) return { fin: "passed", repeatSave: suite, poser: [], quitteLePlan: false };
+  if (t.failed >= t.needed) return { fin: "failed", repeatSave: suite, poser: [...(t.on_fail_limit ?? [])], quitteLePlan: t.leaves_plan === true };
+  return { fin: null, repeatSave: suite, poser: [], quitteLePlan: false };
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -273,7 +290,9 @@ export function activationUnlocked(
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
-export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" = "turn_end"): ActiveDurableEffect[] {
+export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" = "turn_end"): ActiveDurableEffect[] {
+  // V4-181 : au début du tour de la source, ce sont les effets qu'elle a posés sur d'autres.
+  if (quand === "source_turn_start") return effects.filter((e) => e.source === actor && e.repeatSave?.on === "source_turn_start");
   return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
 }
 
@@ -438,7 +457,15 @@ export const zStoredEffectPayload = z.object({
   tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
-  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), on: z.literal("damage_taken").optional() }).optional(),
+  repeatSave: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      dc: z.number().int(),
+      on: z.enum(["damage_taken", "source_turn_start"]).optional(),
+      /** V4-181 : absent des lignes antérieures. */
+      tally: z.object({ needed: z.number().int().min(1), passed: z.number().int().min(0), failed: z.number().int().min(0), on_fail_limit: z.array(z.string().min(1)).optional(), leaves_plan: z.boolean().optional() }).optional(),
+    })
+    .optional(),
   /** V3.1-163 : absent des lignes antérieures. */
   tokenValues: z.record(z.string(), z.number()).optional(),
   /** V4-105 : absents des lignes antérieures. */
