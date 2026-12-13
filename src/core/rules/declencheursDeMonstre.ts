@@ -4,7 +4,7 @@ import { rollDice } from "../dice/roll";
 import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
-import { npcSaveActionFromText } from "./actionsDeSauvegarde";
+import { npcSaveActionFromText, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
 
 /**
@@ -432,6 +432,81 @@ export function capaciteJusquAuProchainTourJouee(a: ActionDeFiche, fiches: reado
 }
 
 // ---------------------------------------------------------------------------
+// V4-184 : Regard troublant (diable des chaînes), Ramener (ettercap, enlaceur)
+// ---------------------------------------------------------------------------
+
+const CARACS_EN: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+const REGARD_EN =
+  /Trigger: A creature the \w+ can see starts its turn within (\d+) feet of the \w+ and can see the \w+\.\s*Response\W+(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), the triggering creature\.\s*Failure: The target has the (\w+) condition until the end of its turn\.(\s*Success: The target is immune)?/i;
+
+/** Le regard qui répond au début du tour d'une créature proche (« Unnerving Gaze ») : sa portée et sa sauvegarde. */
+export interface ProfilDeRegard {
+  nom: string;
+  metres: number;
+  sauvegarde: NpcSaveAction;
+}
+
+/**
+ * Sa réaction Regard troublant ; `null` : aucune. L'état tient jusqu'à la fin du tour de la cible : en solo, il est
+ * posé juste avant le tour du personnage et tombe avec la fin du round, comme un état « jusqu'à son prochain tour ».
+ */
+export function regardDeDebutDeTourDe(reactions: readonly ActionDeFiche[]): ProfilDeRegard | null {
+  for (const a of reactions) {
+    const m = REGARD_EN.exec(a.text);
+    if (!m) continue;
+    return {
+      nom: a.name,
+      metres: Math.round((Number(m[1]) / 5) * 1.5 * 100) / 100,
+      sauvegarde: {
+        name: a.name,
+        ability: CARACS_EN[m[2]!.toLowerCase()]!,
+        dc: Number(m[3]),
+        zone: null,
+        failDamage: null,
+        failCondition: m[4]!.toLowerCase(),
+        halfOnSuccess: false,
+        jusquAuProchainTour: true,
+        ...(m[5] ? { immunite: true as const } : {}),
+      },
+    };
+  }
+  return null;
+}
+
+/** Ramener (ettercap, enlaceur) : qui elle tire (prise par elle, ou entravée par sa toile), de combien, d'où. */
+export interface ProfilDeRamener {
+  nom: string;
+  /** Les mètres tirés en ligne droite vers elle. */
+  metres: number;
+  /** L'état qui la lie à sa proie : `grappled` (ses tentacules), `restrained` (sa toile). */
+  etat: "grappled" | "restrained";
+  /** Une seule créature (l'ettercap) ou toutes (l'enlaceur). */
+  toutes: boolean;
+  /** La portée où la proie doit être, en mètres ; `null` : celles qu'elle tient. */
+  portee: number | null;
+  /** En action bonus (ettercap) ou dans sa multiattaque (enlaceur). */
+  cout: "bonus" | "multiattaque";
+}
+
+const RAMENER_UNE = /pulls one creature within (\d+) feet of itself that is Restrained by its [\w ]+? up to (\d+) feet straight toward itself/i;
+const RAMENER_TOUTES = /pulls each creature Grappled by it up to (\d+) feet straight toward it/i;
+
+export function ramenerDe(actions: readonly ActionDeFiche[]): ProfilDeRamener | null {
+  for (const a of actions) {
+    const une = RAMENER_UNE.exec(a.text);
+    if (une) return { nom: a.name, metres: pieds(Number(une[2])), etat: "restrained", toutes: false, portee: pieds(Number(une[1])), cout: a.play?.cost === "bonus" ? "bonus" : "multiattaque" };
+    const toutes = RAMENER_TOUTES.exec(a.text);
+    if (toutes) return { nom: a.name, metres: pieds(Number(toutes[1])), etat: "grappled", toutes: true, portee: null, cout: a.play?.cost === "bonus" ? "bonus" : "multiattaque" };
+  }
+  return null;
+}
+
+/** Des pieds aux mètres du plan (5 pieds = 1,5 m). */
+function pieds(n: number): number {
+  return Math.round((n / 5) * 1.5 * 100) / 100;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -443,6 +518,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     moulinetDe([a]) !== null ||
     detournementDe([a]) !== null ||
     nuageDEncreDe([a]) !== null ||
+    regardDeDebutDeTourDe([a]) !== null ||
+    ramenerDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

@@ -67,6 +67,10 @@ import {
   moulinetDeclenche,
   type ProfilDeMoulinet,
   nuageDEncreDe,
+  regardDeDebutDeTourDe,
+  ramenerDe,
+  type ProfilDeRegard,
+  type ProfilDeRamener,
   marqueDImmunite,
   estImmunise,
   actionsUtiliseesParLaMultiattaque,
@@ -303,6 +307,10 @@ export async function jouerTourDesPnj(
   const capacitesDeMultiattaque = new Map<string, NpcSaveAction[]>();
   /** V4-184 : ses capacités à sauvegarde en action bonus, sans borne, jusqu'à son prochain tour (Gémissement), par fiche. */
   const capacitesBonus = new Map<string, NpcSaveAction[]>();
+  /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
+  const regards = new Map<string, ProfilDeRegard>();
+  /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
+  const ramenes = new Map<string, { profil: ProfilDeRamener; parLaMultiattaque: boolean }>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -351,6 +359,10 @@ export async function jouerTourDesPnj(
         return lue?.jusquAuProchainTour ? [lue] : [];
       });
     if (enBonus.length > 0) capacitesBonus.set(b.entity_id, enBonus);
+    const regard = regardDeDebutDeTourDe(parsed.data.reactions);
+    if (regard) regards.set(b.entity_id, regard);
+    const ramene = ramenerDe(parsed.data.actions);
+    if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
     const usages = creatureResourcesFrom(parsed.data.actions);
     if (usages.length > 0) {
       ressources.set(b.entity_id, usages);
@@ -1902,6 +1914,60 @@ export async function jouerTourDesPnj(
     }
     return false;
   };
+  /**
+   * V4-184 — Ramener : l'enlaceur tire toutes les créatures qu'il empoigne, l'ettercap une créature entravée (par sa
+   * toile : le moteur ne garde pas la source d'une entrave, il prend un ennemi entravé à sa portée), le personnage
+   * d'abord. Déjà à son contact, la proie n'est pas tirée. Rend `true` s'il a tiré quelqu'un.
+   */
+  const ramener = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const r = pnj.entity_id ? ramenes.get(pnj.entity_id) : undefined;
+    if (!r || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    const p = r.profil;
+    const camp = campDe(pnj);
+    const aPortee = (l: CombatParticipantRow) => {
+      if (p.portee === null) return true;
+      if (at[pnj.id] && at[l.id]) return distance(at[pnj.id]!, at[l.id]!) <= p.portee + 0.01;
+      return !(l.id === pj.id && pnj.entity_id && zones.get(pnj.entity_id) === "far");
+    };
+    const liees =
+      p.etat === "grappled"
+        ? prises.filter((x) => x.sourceId === pnj.id).flatMap((x) => lignes.filter((l) => l.id === x.cibleId))
+        : lignes.filter((l) => campDe(l) !== camp && clesDEtats(l).includes("restrained"));
+    const proies = liees.filter((l) => (pv.get(l.id) ?? 0) > 0 && contactEntre(pnj, l) !== true && aPortee(l)).sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id));
+    const tirees = p.toutes ? proies : proies.slice(0, 1);
+    if (tirees.length === 0) return false;
+    if (!r.parLaMultiattaque) depenserActionBonus(pnj, null);
+    for (const l of tirees) faits.push(await pousseeDuPnj(pnj, l, p.metres, { quoi: `${abilityName(p.nom)}${r.parLaMultiattaque ? "" : " (action bonus)"}`, sens: "attirer", sansLimiteDeTaille: true }));
+    return true;
+  };
+  /**
+   * V4-184 — le Regard troublant, juste avant le tour du personnage (« starts its turn within 30 feet ») : sa
+   * réaction, une sauvegarde sans fenêtre de réaction ; ratée, l'état jusqu'à la fin de son tour (l'effet tombe avec
+   * la fin du round qui suit, juste après le tour du diable), réussie, l'immunité.
+   */
+  const regardsAvantLeTourDuPj = async () => {
+    if (regards.size === 0 || (pv.get(pj.id) ?? 0) <= 0) return;
+    for (const l of lignes) {
+      const g = l.entity_id ? regards.get(l.entity_id) : undefined;
+      if (!g || !auCombat(l) || !peutReagir(l, scene, definitions) || !reactionLibreCeRound(usageDe(l), combat.round)) continue;
+      const cap = g.sauvegarde;
+      if (estImmunise(clesDEtats(pj), abilityKey(cap.name), l.id) || (cap.failCondition !== null && clesDEtats(pj).includes(cap.failCondition))) continue;
+      const d = at[l.id] && at[pj.id] ? distance(at[l.id]!, at[pj.id]!) : null;
+      if (d !== null ? d > g.metres + 0.01 : l.entity_id !== null && zones.get(l.entity_id) === "far") continue;
+      await depenserReaction(supabase, l, combat, params.callerId);
+      const jet = resoudreJetPnj(await sauvegardeDe(pj, cap.ability), cap.dc, serverRng);
+      const lu = `sauvegarde de ${ABILITY_LABELS[cap.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${cap.dc}`;
+      if (jet.reussi) {
+        faits.push(`${pj.label} soutient le regard ${deNom(l.label)} (${abilityName(cap.name)}, réaction ; ${lu}) et n'y sera plus sensible.`);
+        await immuniserSiReussie(cap, pj, true, l);
+        continue;
+      }
+      const etats = cap.failCondition ? [cap.failCondition] : [];
+      faits.push(`${pj.label} croise le regard ${deNom(l.label)} (${abilityName(cap.name)}, réaction ; ${lu}) : ${etats.map(etatFr).join(", ")} jusqu'à la fin de son tour.`);
+      await toucher(pj, 0, etats);
+      await tenirSiRepetee(cap, pj, etats, l);
+    }
+  };
   /** V4-184 — sa capacité à sauvegarde en action bonus (Gémissement du manteleur). Rend `true` si le tour s'arrête. */
   const capaciteBonus = async (pnj: CombatParticipantRow): Promise<boolean> => {
     const caps = pnj.entity_id ? capacitesBonus.get(pnj.entity_id) : undefined;
@@ -2977,6 +3043,8 @@ export async function jouerTourDesPnj(
     } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus) await renfortBonus(pnj, allies);
     // V4-184 : Gémissement (action bonus) : effrayés jusqu'à la fin de son prochain tour, ceux qui ne s'en sont pas encore immunisés.
     if (!sansBonus && (await capaciteBonus(pnj))) break;
+    // V4-184 : Ramener (ettercap, action bonus) : la proie entravée par sa toile, tirée vers lui.
+    if (!sansBonus && !bonusJoues.has(pnj.id) && ramenes.get(pnj.entity_id)?.parLaMultiattaque === false) await ramener(pnj);
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);
@@ -3781,7 +3849,11 @@ export async function jouerTourDesPnj(
     // V4-176 : seul un coup de ce tour-ci ouvre son Moulinet.
     moulinetsOuverts.delete(pnj.id);
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
+    // V4-184 : Ramener dans sa multiattaque (enlaceur) : ce qu'il empoigne déjà vient à ses crocs avant ses attaques ; sinon après.
+    const ramenerParLaMulti = ramenes.get(pnj.entity_id)?.parLaMultiattaque === true;
+    const rameneAvant = ramenerParLaMulti && (await ramener(pnj));
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
+    if (ramenerParLaMulti && !rameneAvant) await ramener(pnj);
     // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).
     if (multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
@@ -3798,6 +3870,8 @@ export async function jouerTourDesPnj(
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);
+  // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).
+  if (pause === null && !avantLePjSeulement) await regardsAvantLeTourDuPj();
 
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;

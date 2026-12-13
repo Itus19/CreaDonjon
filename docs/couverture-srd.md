@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 80 |
+| `monster_action` (Action de monstre) | 77 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 80
+### `monster_action` (Action de monstre) — 77
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
@@ -85,7 +85,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
 - Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
 - Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
-- Diable des chaînes (`chain-devil`) : Unnerving Gaze
 - Chtuul (`chuul`) : Paralyzing Tentacles
 - Géant des nuages (`cloud-giant`) : Misty Step
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
@@ -93,7 +92,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Dryade (`dryad`) : Tree Stride
-- Ettercap (`ettercap`) : Reel
 - Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
 - Hippocampe géant (`giant-sea-horse`) : Bubble Dash
 - Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
@@ -119,7 +117,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Araignée de phase (`phase-spider`) : Ethereal Jaunt
 - Quasit (`quasit`) : Shape-Shift
 - Rukh (`roc`) : Swoop (Recharge 5-6)
-- Enlaceur (`roper`) : Reel
 - Oxydeur (`rust-monster`) : Antennae
 - Oxydeur (`rust-monster`) : Destroy Metal
 - Oxydeur (`rust-monster`) : Reflexive Antennae

@@ -154,6 +154,28 @@ FICHES.manteleur = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.diable = {
+  __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 15 }, hp: { value: 85 }, speed: "9 m",
+  abilities: { str: 18, dex: 15, con: 18, int: 11, wis: 12, cha: 14 }, traits: [],
+  actions: [{ name: "Chain", text: "Melee Attack Roll: +8, reach 10 ft. Hit: 11 (2d6 + 4) Slashing damage." }],
+  reactions: [
+    {
+      name: "Unnerving Gaze",
+      text: "Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil. Response--Wisdom Saving Throw: DC 15, the triggering creature. Failure: The target has the Frightened condition until the end of its turn. Success: The target is immune to this devil's Unnerving Gaze for 24 hours.",
+      play: { cost: "reaction" },
+    },
+  ],
+  legendary_actions: [],
+};
+FICHES.ettercap = {
+  __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 13 }, hp: { value: 44 }, speed: "9 m",
+  abilities: { str: 14, dex: 15, con: 13, int: 7, wis: 12, cha: 8 }, traits: [],
+  actions: [
+    { name: "Claw", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 7 (2d4 + 2) Slashing damage." },
+    { name: "Reel", text: "The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web Strand up to 25 feet straight toward itself.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -426,5 +448,39 @@ describe("V4-184 — le Gémissement du manteleur (action bonus)", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).toContain("le manteleur utilise Moan.");
     expect(effetsPoses[0]).toMatchObject({ bearer: { entityId: "pj" }, duration: { untilTurnEnd: { actor: "participant:p-manteleur", left: 2 } } });
+  });
+});
+
+describe("V4-184 — le Regard troublant du diable des chaînes, juste avant le tour du personnage", () => {
+  it("raté : effrayé jusqu'à la fin de son tour ; la réaction du diable est dépensée", async () => {
+    lignes = [pj(), { id: "p-diable", entity_id: "diable", label: "le diable", is_ally: false, initiative: 10, display_order: 1, hp_current: 85, hp_max: 85, ac: 15, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Ysolde croise le regard du diable (Unnerving Gaze, réaction ; sauvegarde de Sagesse : 10 (dé : 10) contre DD 15)");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "frightened" });
+    expect(effetsPoses[0]).toMatchObject({ bearer: { entityId: "pj" }, duration: { untilTurnEnd: { actor: "participant:p-diable", left: 2 } } });
+    expect(ecrits).toContainEqual({ id: "p-diable", patch: expect.objectContaining({ turnUsage: expect.objectContaining({ reaction_at: expect.any(String) }) }) });
+  });
+
+  it("immunisé par une réussite d'avant : rien", async () => {
+    lignes = [pj(["immunise:unnerving-gaze:p-diable"]), { id: "p-diable", entity_id: "diable", label: "le diable", is_ally: false, initiative: 10, display_order: 1, hp_current: 85, hp_max: 85, ac: 15, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Unnerving Gaze");
+    expect(effetsPoses).toHaveLength(0);
+  });
+});
+
+describe("V4-184 — Ramener de l'ettercap (action bonus)", () => {
+  it("le personnage entravé à distance est tiré vers lui", async () => {
+    zone = "near";
+    lignes = [pj(["restrained"]), { id: "p-ettercap", entity_id: "ettercap", label: "l'ettercap", is_ally: false, initiative: 10, display_order: 1, hp_current: 44, hp_max: 44, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Reel (action bonus) : l'ettercap attire Ysolde");
+  });
+
+  it("pas entravé : rien", async () => {
+    zone = "near";
+    lignes = [pj(), { id: "p-ettercap", entity_id: "ettercap", label: "l'ettercap", is_ally: false, initiative: 10, display_order: 1, hp_current: 44, hp_max: 44, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Reel");
   });
 });

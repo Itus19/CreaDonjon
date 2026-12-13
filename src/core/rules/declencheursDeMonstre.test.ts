@@ -19,6 +19,8 @@ import {
   moulinetDeclenche,
   detournementDe,
   nuageDEncreDe,
+  regardDeDebutDeTourDe,
+  ramenerDe,
   capaciteJusquAuProchainTourJouee,
   actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
@@ -265,5 +267,25 @@ describe("V4-184 — le relevé compte les capacités « jusqu'au prochain tour 
     expect(capaciteJusquAuProchainTourJouee(regard, [multi, regard])).toBe(true);
     expect(capaciteJusquAuProchainTourJouee(regard, [regard])).toBe(false);
     expect(capaciteJusquAuProchainTourJouee({ ...regard, play: { cost: "bonus" } }, [regard])).toBe(true);
+  });
+});
+
+describe("V4-184 — Regard troublant et Ramener", () => {
+  it("le Regard troublant : sa portée et sa sauvegarde, l'état jusqu'à la fin du tour, l'immunité", () => {
+    const r = regardDeDebutDeTourDe([
+      {
+        name: "Unnerving Gaze",
+        text: "Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil. Response--Wisdom Saving Throw: DC 15, the triggering creature. Failure: The target has the Frightened condition until the end of its turn. Success: The target is immune to this devil's Unnerving Gaze for 24 hours.",
+      },
+    ]);
+    expect(r).toEqual({ nom: "Unnerving Gaze", metres: 9, sauvegarde: { name: "Unnerving Gaze", ability: "wis", dc: 15, zone: null, failDamage: null, failCondition: "frightened", halfOnSuccess: false, jusquAuProchainTour: true, immunite: true } });
+  });
+
+  it("Ramener : l'ettercap tire une créature entravée par sa toile, l'enlaceur toutes celles qu'il empoigne", () => {
+    expect(ramenerDe([{ name: "Reel", text: "The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web Strand up to 25 feet straight toward itself.", play: { cost: "bonus" } }])).toEqual({
+      nom: "Reel", metres: 7.5, etat: "restrained", toutes: false, portee: 9, cout: "bonus",
+    });
+    expect(ramenerDe([{ name: "Reel", text: "The roper pulls each creature Grappled by it up to 30 feet straight toward it." }])).toMatchObject({ metres: 9, etat: "grappled", toutes: true, portee: null, cout: "multiattaque" });
+    expect(actionADeclencheur({ name: "Reel", text: "The roper pulls each creature Grappled by it up to 30 feet straight toward it." })).toBe(true);
   });
 });
