@@ -2853,6 +2853,8 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "voletCombat": {
+    "concentration": "Concentration · {sort}",
+    "rompreConcentration": "Break concentration on {sort}",
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
     "finirConfirmeTitre": "End the turn?",

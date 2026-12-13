@@ -1,5 +1,7 @@
 "use client";
 
+import BlocMourant from "@/components/blocks/BlocMourant";
+import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
@@ -129,6 +131,11 @@ export interface ContexteEnTete {
   ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
   /** V4-160 : relit l'état de jeu après une écriture faite hors de la fiche (correction à la main du MJ). */
   relire: () => Promise<void>;
+  /** V4-166 : le sort tenu en concentration (état de jeu), et la rompre (route de la fiche). */
+  concentration: string | null;
+  rompreConcentration: () => Promise<void>;
+  /** V4-166 : à 0 PV, le bloc des jets contre la mort (dé lancé par le serveur) ; `null` sinon. */
+  mourant: ReactNode;
 }
 
 const SANS_CLASSES: CharacterBlockData["classes"] = [];
@@ -184,6 +191,7 @@ export default function FicheJouableSolo({
   /** Combat à deux armes : la dernière attaque de cette arme était l'attaque en plus d'une arme Légère ; ses dégâts le savent. */
   const [pendingEnPlus, setPendingEnPlus] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [dernierD20, setDernierD20] = useState<number | null>(null);
 
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
@@ -558,6 +566,25 @@ export default function FicheJouableSolo({
     saveBlock(characterBlock.id, data);
   }
 
+  // V4-166 : à la table, un PJ à 0 PV lance ses jets contre la mort depuis le volet ; le serveur tire le d20.
+  const etatDuMourant = runtimeState ? etatMourant({ current: runtimeState.hp.current }, runtimeState.death_saves) : "vivant";
+  const blocMourant =
+    jetsALaTable && runtimeState && etatDuMourant !== "vivant" ? (
+      <BlocMourant
+        etat={etatDuMourant}
+        deathSaves={runtimeState.death_saves}
+        desactive={busy}
+        dernierD20={dernierD20}
+        onJetDeMort={() =>
+          void (async () => {
+            const r = await postAction<{ natural: number }>("death-save", { campaignId, natural: null });
+            if (r) setDernierD20(r.natural);
+            await reloadRemote();
+          })()
+        }
+      />
+    ) : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {enTete ? (
@@ -574,6 +601,11 @@ export default function FicheJouableSolo({
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
           relire: reloadRemote,
+          concentration: runtimeState?.concentration?.label ?? null,
+          rompreConcentration: async () => {
+            if ((await postAction("concentration", { campaignId })) !== null) await reloadRemote();
+          },
+          mourant: blocMourant,
         })
       ) : (
         <FicheJouableEnTete

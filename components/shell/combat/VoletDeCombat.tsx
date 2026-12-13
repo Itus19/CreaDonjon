@@ -59,6 +59,8 @@ export interface LigneMonstre {
   hpMax: number;
   tempHp: number;
   conditions: string[];
+  /** V4-166 : le sort tenu en concentration (ligne du combat), affiché dans la capsule des états. */
+  concentration?: string | null;
 }
 
 export type CibleDuVolet =
@@ -120,8 +122,11 @@ function HautDuVolet({
   etats,
   tour,
   corrections,
+  mourant,
 }: {
   corrections?: ReactNode;
+  /** V4-166 : à 0 PV, le bloc des jets contre la mort, en tête du volet. */
+  mourant?: ReactNode;
   bandeau: Parameters<typeof BandeauDeCombat>[0];
   etats: Parameters<typeof CapsuleDesEtats>[0];
   tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean | undefined } | null;
@@ -130,6 +135,7 @@ function HautDuVolet({
     <div className="flex shrink-0 flex-col gap-1.5">
       <BandeauDeCombat {...bandeau} {...(tour ? { reste: resteAFaire(tour.capsule) } : {})} />
       {corrections}
+      {mourant}
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
       <CapsuleDesEtats {...etats} />
     </div>
@@ -290,8 +296,10 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
         occupe: contexte.busy,
         onRetirer: (nom) => void contexte.ecrire("conditions", { remove: nom }),
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
+        concentration: contexte.concentration ? { sort: contexte.concentration, ...(droits.etats ? { onRompre: () => void contexte.rompreConcentration() } : {}) } : null,
       }}
       tour={capsule(tour, contexte.vitesseMetres)}
+      mourant={contexte.mourant}
     />
   );
 }
@@ -349,6 +357,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           occupe,
           onRetirer: (nom) => void ecrire({ conditions: ligne.conditions.filter((c) => c !== nom) }),
           onAjouter: (nom) => void ecrire({ conditions: [...ligne.conditions, nom] }),
+          concentration: ligne.concentration ? { sort: ligne.concentration } : null,
         }}
         tour={capsule(tour)}
       />

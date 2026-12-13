@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { reactionAvailable, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
-import { etatsDe } from "@/lib/ui/initiative";
+import { concentrationDe, etatsDe } from "@/lib/ui/initiative";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
@@ -88,7 +88,7 @@ export default function VoletDeLaSelection({
       : {
           kind: "monstre",
           combatId: combat.id,
-          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p) },
+          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p), concentration: concentrationDe(p) },
         };
 
   const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));
