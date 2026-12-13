@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 255 | 23 | 113 | 391 | 65 % |
-| Sorts | 109 | 4 | 226 | 339 | 32 % |
+| Aptitudes et dons | 270 | 23 | 98 | 391 | 69 % |
+| Sorts | 110 | 3 | 226 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 8 | 4 | 0 | 12 | 67 % |
+| Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 571 | 297 | 622 | 1490 | 38 % |
+| **Ensemble** | 588 | 295 | 607 | 1490 | 39 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 26 |
+| `other` (Autre) | 25 |
 
 ## Règles concernées, par brique
 
@@ -508,7 +508,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 26
+### `other` (Autre) — 25
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
@@ -522,7 +522,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Buveuse de vie (`eldritch-invocation-lifedrinker`) : vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)
 - Lame assoiffée (`eldritch-invocation-thirsting-blade`) : Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
-- Marque du chasseur (`hunters-mark`) : Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Pacte de la lame (`pact-of-the-blade`) : vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts
 - Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
@@ -539,9 +538,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 15
+### Aptitudes non jouables, niveaux 1 à 5 — 10
 
-- niveau 3 : Savoir du Chasseur (`hunter-hunters-lore`), non évaluée
 - niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
 - niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
 - niveau 3 : Sort renforcé (`metamagic-empowered-spell`), non évaluée
@@ -551,13 +549,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
 - niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
 - niveau 3 : Conduit divin (`paladin-channel-divinity`), partielle
-- niveau 2 : Fin explorateur (`ranger-deft-explorer`), non évaluée
-- niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
-- niveau 2 : Style de combat (`ranger-fighting-style`), non évaluée
-- niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
-### Sorts non jouables, niveaux 0 à 3 — 124
+### Sorts non jouables, niveaux 0 à 3 — 123
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -616,7 +610,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Héroïsme (`heroism`), non évaluée
 - niveau 1 : Maléfice (`hex`), non évaluée
 - niveau 1 : Fou rire (`hideous-laughter`), non évaluée
-- niveau 1 : Marque du chasseur (`hunters-mark`), partielle
 - niveau 3 : Motif hypnotique (`hypnotic-pattern`), non évaluée
 - niveau 1 : Couteau de glace (`ice-knife`), non évaluée
 - niveau 1 : Identification (`identify`), non évaluée
@@ -886,31 +879,31 @@ aptitudes : 19 jouable(s) sur 22 ; sorts : 13 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 7 jouable(s) sur 22 ; sorts : 8 jouable(s) sur 38
+aptitudes : 22 jouable(s) sur 22 ; sorts : 9 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 1 | 0 | 2 | Ennemi juré, Incantation |
-| 2 | 0 | 0 | 2 | Fin explorateur, Style de combat |
-| 3 | 2 | 0 | 1 | Savoir du Chasseur (Chasseur) |
+| 1 | 3 | 0 | 0 | – |
+| 2 | 2 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 1 | 0 | 0 | – |
-| 6 | 0 | 0 | 1 | Arpenteur |
+| 6 | 1 | 0 | 0 | – |
 | 7 | 1 | 0 | 0 | – |
-| 9 | 0 | 0 | 1 | Expertise |
-| 10 | 0 | 0 | 1 | Infatigable |
-| 11 | 0 | 0 | 1 | Proie du chasseur supérieure (Chasseur) |
-| 13 | 0 | 0 | 1 | Chasseur implacable |
-| 14 | 0 | 0 | 1 | Voile de la nature |
-| 15 | 0 | 0 | 1 | Défense de chasseur supérieure (Chasseur) |
-| 17 | 0 | 0 | 1 | Chasseur précis |
-| 18 | 0 | 0 | 1 | Sens sauvages |
+| 9 | 1 | 0 | 0 | – |
+| 10 | 1 | 0 | 0 | – |
+| 11 | 1 | 0 | 0 | – |
+| 13 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 17 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Tueur implacable |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 4 | 12 | 33 % |
+| 1 | 5 | 12 | 42 % |
 | 2 | 1 | 11 | 9 % |
 | 3 | 3 | 9 | 33 % |
 | 4 | 0 | 4 | 0 % |
