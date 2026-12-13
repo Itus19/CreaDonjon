@@ -11628,7 +11628,7 @@
     "coverage": {
       "gaps": [
         {
-          "text": "Si le mur traverse l'espace d'une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
+          "text": "Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
           "missing": "Le MJ déplace la créature à la main ; prise dans le mur, elle peut en sortir.",
           "brick": "other"
         },
@@ -11721,12 +11721,12 @@
     "coverage": {
       "gaps": [
         {
-          "text": "Si le mur traverse l'espace d'une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
+          "text": "Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
           "missing": "Le MJ déplace la créature à la main.",
           "brick": "other"
         },
         {
-          "text": "Chaque pan présente une CA de 15 et dispose de 30 points de vie par tranche de 2,5 cm d'épaisseur",
+          "text": "Chaque pan présente une CA de 15 et dispose de 30 points de vie par tranche de 2,5 cm d’épaisseur",
           "missing": "Ouvrir une brèche dans le mur se joue à la main.",
           "brick": "other"
         },
@@ -11817,7 +11817,7 @@
     "coverage": {
       "gaps": [
         {
-          "text": "ont l'Immunité contre les dégâts de tonnerre",
+          "text": "ont l’Immunité contre les dégâts de tonnerre",
           "missing": "L'immunité au tonnerre dans la sphère se joue à la main.",
           "brick": "other"
         }
