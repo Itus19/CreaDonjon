@@ -1,4 +1,4 @@
-# ☐ V4-176 — Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-176 — Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -14,8 +14,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Le trajet d'un téléport** (il suit aujourd'hui le chemin à pied) ; **la taille d'une forme** (l'hybride de taille G d'un lycanthrope, les formes du vampire) ; à la table, se cacher reste au MJ.
 
 **Critères d'acceptation**
-- [ ] En solo, un gnoll fait son Moulinet après avoir blessé une cible en péril, et un chef gobelin détourne une attaque sur un allié.
-- [ ] `docs/couverture-srd.md` est régénéré ; la part des monstres jouables monte.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] En solo, un gnoll fait son Moulinet après avoir blessé une cible en péril, et un chef gobelin détourne une attaque sur un allié.
+- [x] `docs/couverture-srd.md` est régénéré ; la part des monstres jouables monte.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-142.
+
+**Ce qui a été fait** (13 décembre 2026, sans migration ; amendement de l'ADR 0171).
+- **Le Moulinet** (gnoll, hyène géante) : `moulinetDe` lit l'action bonus (« after dealing damage to a creature that is already Bloodied … half its Speed … one Rend attack », et sa traduction) ; `moulinetDeclenche` (des dégâts sur une cible debout déjà En péril avant le coup). Au tour solo des PNJ, le coup qui le déclenche l'ouvre ; ses attaques faites, il enchaîne en action bonus (usage « 1/Day » dépensé) : la moitié de sa Vitesse, puis l'attaque nommée contre sa cible d'avant, sinon l'ennemi le plus proche qu'il atteint. Il ne quitte pas l'allonge du personnage pour ça.
+- **Détourner l'attaque** (chef gobelin) : `detournementDe` et `allieDuDetournement` (noyau) ; `detournerLAttaque` (`opportunite.ts`), appelé à la résolution de l'attaque du personnage en solo, avant la Parade : visé et touché, il échange sa place avec un allié de taille P ou M à 1,5 m (sans plan : un allié dans la même zone), qui devient la cible ; le jet est relu contre la CA de l'allié, et sa réaction est dépensée.
+- Relevé de couverture : monstres 97 → 100 sur 334.
+- Le reste de la liste (regards et cris, autres réactions et actions bonus, sorts de renfort, grenouille, crapaud et kraken, trajet du téléport, taille d'une forme) passe à **V4-182**.

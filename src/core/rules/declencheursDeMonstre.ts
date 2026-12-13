@@ -3,6 +3,7 @@ import type { Rng } from "../dice/rng";
 import { rollDice } from "../dice/roll";
 import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
+import { abilityKey, abilityName } from "./creatureRecharge";
 
 /**
  * V4-142 — les actions de monstres à déclencheur que la fiche de créature
@@ -257,10 +258,85 @@ export function diviser(p: { pv: number; taille: Taille }): { pv: number; taille
 }
 
 // ---------------------------------------------------------------------------
+// Le Moulinet (V4-176)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeMoulinet {
+  nom: string;
+  /** La clé de son usage borné (« 1/Day »), ou `null` : sans limite. */
+  usage: string | null;
+  /** Le nom de l'attaque qu'il fait (« Rend », « Bite »), tel que la fiche l'écrit. */
+  attaque: string;
+  /** La part de sa Vitesse qu'il parcourt avant (« half its Speed »). */
+  fractionDeVitesse: number;
+}
+
+const MOULINET_EN = /after dealing damage to a creature that (?:is|was) already Bloodied,[^.]*?half its Speed,? and (?:it )?makes one ([\w' -]+?) attack/i;
+const MOULINET_FR = /après avoir infligé des dégâts à une créature (?:qui était )?déjà En péril,[^.]*?moitié de sa Vitesse[^.]*?(?:effectue|fait|porte) une attaque (?:de |d['’])([^.,]+?)\s*\.?$/i;
+
+/**
+ * V4-176 — le Moulinet du gnoll et de la hyène géante (« Rampage ») : juste après des dégâts portés à une
+ * créature déjà En péril, en action bonus, un déplacement de la moitié de sa Vitesse et une attaque nommée.
+ * `null` : la fiche n'en a pas.
+ */
+export function moulinetDe(actions: readonly ActionDeFiche[]): ProfilDeMoulinet | null {
+  for (const a of actions) {
+    if (a.play?.cost !== "bonus") continue;
+    const m = MOULINET_EN.exec(a.text) ?? MOULINET_FR.exec(a.text.trim());
+    if (!m) continue;
+    return { nom: a.name, usage: abilityName(a.name) !== a.name.trim() ? abilityKey(a.name) : null, attaque: m[1]!.trim(), fractionDeVitesse: 0.5 };
+  }
+  return null;
+}
+
+/** Le coup qui le déclenche : des dégâts, sur une cible debout qui était déjà En péril avant lui (la moitié de ses PV ou moins). */
+export function moulinetDeclenche(p: { pvAvant: number; pvMax: number; degats: number }): boolean {
+  return p.degats > 0 && p.pvAvant > 0 && p.pvAvant * 2 <= p.pvMax;
+}
+
+// ---------------------------------------------------------------------------
+// Détourner l'attaque (V4-176)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeDetournement {
+  nom: string;
+  /** Les tailles de l'allié qui peut prendre sa place (« Small or Medium »). */
+  tailles: Taille[];
+  /** La distance de cet allié (« within 5 feet »), en mètres. */
+  metres: number;
+}
+
+const DETOURNER_EN = /makes an attack roll against it\.\s*Response: [^.]*chooses an? (\w+) or (\w+) ally within (\d+) feet[^.]*\.\s*[^.]*swap places[^.]*becomes the target/i;
+const DETOURNER_FR = /jet d[’']attaque contre (?:lui|elle)\.\s*Conséquences : [^.]*allié de taille (\S+) ou (\S+) situé dans un rayon de ([\d,]+) m[^.]*\.\s*[^.]*échangent leur place[^.]*devient la cible/i;
+
+/** La réaction du chef gobelin (« Redirect Attack ») : un allié prend sa place et l'attaque. `null` : aucune. */
+export function detournementDe(reactions: readonly ActionDeFiche[]): ProfilDeDetournement | null {
+  for (const a of reactions) {
+    const en = DETOURNER_EN.exec(a.text);
+    if (en) return { nom: a.name, tailles: [tailleDe(en[1]!), tailleDe(en[2]!)].filter((x): x is Taille => x !== null), metres: Math.round((Number(en[3]) / 5) * 1.5 * 100) / 100 };
+    const fr = DETOURNER_FR.exec(a.text);
+    if (fr) return { nom: a.name, tailles: [tailleDe(fr[1]!), tailleDe(fr[2]!)].filter((x): x is Taille => x !== null), metres: Number(fr[3]!.replace(",", ".")) };
+  }
+  return null;
+}
+
+/**
+ * L'allié qui prend sa place : debout, d'une taille permise, à portée (`distance` en mètres ; `null` : sans plan,
+ * au contact comme lui). Le plus de PV d'abord (celui qui encaisse le mieux) ; une taille inconnue passe.
+ */
+export function allieDuDetournement<T extends { id: string; taille: Taille | null; pv: number; distance: number | null }>(p: ProfilDeDetournement, allies: readonly T[]): T | null {
+  return (
+    allies
+      .filter((a) => a.pv > 0 && (a.taille === null || p.tailles.includes(a.taille)) && (a.distance === null || a.distance <= p.metres + 0.01))
+      .sort((a, b) => b.pv - a.pv)[0] ?? null
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
-/** Une action que ce module joue (engloutir, se fractionner) : le relevé ne la compte plus « décrite ». */
+/** Une action que ce module joue (engloutir, se fractionner, Moulinet, Détourner l'attaque) : le relevé ne la compte plus « décrite ». */
 export function actionADeclencheur(a: ActionDeFiche): boolean {
-  return engloutissementDe([a]) !== null || divisionDe([a]) !== null;
+  return engloutissementDe([a]) !== null || divisionDe([a]) !== null || moulinetDe([a]) !== null || detournementDe([a]) !== null;
 }

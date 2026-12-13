@@ -15,6 +15,10 @@ import {
   lancerLesDegats,
   priseALaTouche,
   tailleDeLaLigne,
+  moulinetDe,
+  moulinetDeclenche,
+  detournementDe,
+  allieDuDetournement,
 } from "./declencheursDeMonstre";
 
 const MORSURE_VER =
@@ -148,5 +152,54 @@ describe("V4-142 — le relevé de couverture", () => {
     expect(actionADeclencheur({ name: "Swallow", text: ENGLOUTIR_VER, play: { cost: "bonus" } })).toBe(true);
     expect(actionADeclencheur({ name: "Split", text: DIVISION, play: { cost: "reaction" } })).toBe(true);
     expect(actionADeclencheur({ name: "Shape-Shift", text: "The imp shape-shifts.", play: { cost: "action" } })).toBe(false);
+  });
+});
+
+const MOULINET_GNOLL = "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack.";
+const MOULINET_HYENE = "Immediately after dealing damage to a creature that was already Bloodied, the hyena can move up to half its Speed, and it makes one Bite attack.";
+const MOULINET_FR = "Juste après avoir infligé des dégâts à une créature déjà En péril, le gnoll se déplace d’une distance maximale égale à la moitié de sa Vitesse et effectue une attaque de Déchirure.";
+const DETOURNER =
+  "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead.";
+const DETOURNER_FR =
+  "Déclencheur : une créature que le gobelin peut voir effectue un jet d’attaque contre lui. Conséquences : le gobelin choisit un allié de taille P ou M situé dans un rayon de 1,50 m de lui. Le gobelin et cet allié échangent leur place, et l’allié devient la cible de l’attaque.";
+
+describe("V4-176 — le Moulinet (gnoll, hyène géante)", () => {
+  it("lit l'attaque nommée, la moitié de la Vitesse et l'usage (anglais, français)", () => {
+    expect(moulinetDe([bonus("Rampage (1/Day)", MOULINET_GNOLL)])).toEqual({ nom: "Rampage (1/Day)", usage: "rampage", attaque: "Rend", fractionDeVitesse: 0.5 });
+    expect(moulinetDe([bonus("Rampage (1/Day)", MOULINET_HYENE)])).toMatchObject({ attaque: "Bite" });
+    expect(moulinetDe([bonus("Déchaînement (1/jour)", MOULINET_FR)])).toMatchObject({ attaque: "Déchirure", usage: "dechainement" });
+    expect(moulinetDe([{ name: "Rampage", text: MOULINET_GNOLL, play: { cost: "action" } }])).toBeNull();
+  });
+  it("se déclenche sur des dégâts portés à une créature déjà En péril avant le coup", () => {
+    expect(moulinetDeclenche({ pvAvant: 10, pvMax: 20, degats: 3 })).toBe(true);
+    expect(moulinetDeclenche({ pvAvant: 11, pvMax: 20, degats: 8 })).toBe(false);
+    expect(moulinetDeclenche({ pvAvant: 5, pvMax: 20, degats: 0 })).toBe(false);
+    expect(moulinetDeclenche({ pvAvant: 0, pvMax: 20, degats: 4 })).toBe(false);
+  });
+});
+
+describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
+  it("lit les tailles de l'allié et la portée (anglais, français)", () => {
+    expect(detournementDe([{ name: "Redirect Attack", text: DETOURNER, play: { cost: "reaction" } }])).toEqual({ nom: "Redirect Attack", tailles: ["small", "medium"], metres: 1.5 });
+    expect(detournementDe([{ name: "Détourner l'attaque", text: DETOURNER_FR }])).toEqual({ nom: "Détourner l'attaque", tailles: ["small", "medium"], metres: 1.5 });
+    expect(detournementDe([{ name: "Parry", text: "Trigger: hit. Response: +2 AC." }])).toBeNull();
+  });
+  const profil = detournementDe([{ name: "Redirect Attack", text: DETOURNER }])!;
+  it("choisit un allié debout, assez petit, à portée : le plus d'PV d'abord", () => {
+    const allies = [
+      { id: "a", taille: "small" as const, pv: 5, distance: 1.5 },
+      { id: "b", taille: "medium" as const, pv: 9, distance: 1.5 },
+      { id: "c", taille: "large" as const, pv: 30, distance: 1.5 },
+      { id: "d", taille: "small" as const, pv: 20, distance: 6 },
+      { id: "e", taille: "small" as const, pv: 0, distance: 1 },
+      { id: "f", taille: null, pv: 15, distance: null },
+    ];
+    expect(allieDuDetournement(profil, allies)?.id).toBe("f");
+    expect(allieDuDetournement(profil, allies.slice(0, 5))?.id).toBe("b");
+    expect(allieDuDetournement(profil, allies.slice(2, 5))).toBeNull();
+  });
+  it("le relevé de couverture les compte jouées", () => {
+    expect(actionADeclencheur({ name: "Redirect Attack", text: DETOURNER, play: { cost: "reaction" } })).toBe(true);
+    expect(actionADeclencheur(bonus("Rampage (1/Day)", MOULINET_GNOLL))).toBe(true);
   });
 });

@@ -110,7 +110,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
-import { paradeDuPnj } from "@/src/server/services/opportunite";
+import { detournerLAttaque, paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1944,6 +1944,16 @@ async function finishResolution(
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
     let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-176 : la cible détourne l'attaque sur un allié (chef gobelin) ; le jet est relu contre la CA de l'allié.
+    const detour =
+      hit === true && pending.dc !== null && pending.target_id ? await detournerLAttaque(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: pending.target_id }) : null;
+    if (detour) {
+      const { etats_critique: _etatsDeLAncienneCible, ...sansEtats } = pending;
+      void _etatsDeLAncienneCible;
+      pending = { ...sansEtats, target_id: `participant:${detour.cible.id}`, target_label: detour.cible.label, dc: detour.cible.ac };
+      const relu = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
+      hit = relu === null ? null : relu === "hit";
+    }
     // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
     const parade =
       hit === true && pending.dc !== null && pending.target_id
@@ -1967,6 +1977,7 @@ async function finishResolution(
     const facts = [
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       ...(relance ? [relance] : []),
+      ...(detour ? [detour.fait] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
         (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +

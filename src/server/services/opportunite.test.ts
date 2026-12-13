@@ -54,6 +54,18 @@ const BANDIT = {
   traits: [],
 };
 
+/** V4-176 : le chef gobelin et sa réaction Détourner l'attaque. */
+const CHEF = {
+  ...BANDIT,
+  size: "Small",
+  reactions: [
+    {
+      name: "Redirect Attack",
+      text: "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead.",
+    },
+  ],
+};
+
 let lignes: CombatParticipantRow[] = [];
 let naturels: number[] = [];
 const ecritures: { id: string; turnUsage?: unknown }[] = [];
@@ -77,7 +89,8 @@ vi.mock("@/src/server/repos/combats", () => ({
 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => ids.map((entity_id) => ({ entity_id, data: { ...BANDIT, saving_throws: { con: 1 } } })),
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
+    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
 const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
@@ -119,7 +132,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
-const { opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
+const { detournerLAttaque, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -290,5 +303,36 @@ describe("V4-65 — Bouclier contre une attaque d'opportunité", () => {
     });
     expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — touché. Dégâts : 5 tranchants.");
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 5 }]);
+  });
+});
+
+describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
+  const chef = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lc", entity_id: "chef", label: "le chef gobelin", ...p });
+  const detourner = () => detournerLAttaque(supabase, { campaignId: "camp", callerId: "u", targetId: "entity:chef" });
+
+  it("sur le plan, un allié à 1,5 m prend sa place et devient la cible ; sa réaction est dépensée", async () => {
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), bandit({ pos_x: 3.5, pos_y: 2 })];
+    const r = await detourner();
+    expect(r?.fait).toBe("le chef gobelin réagit (Redirect Attack) : le brigand prend sa place et devient la cible de l'attaque.");
+    expect(r?.cible.id).toBe("lb");
+    expect(ecritures).toContainEqual({ id: "lc", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "lc", position: { x: 3.5, y: 2 } });
+    expect(ecritures).toContainEqual({ id: "lb", position: { x: 2, y: 2 } });
+  });
+
+  it("aucun allié à portée, ou trop grand : rien ne change", async () => {
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), bandit({ pos_x: 8, pos_y: 2 })];
+    expect(await detourner()).toBeNull();
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), ligne({ id: "lo", entity_id: "ogre", label: "l'ogre", pos_x: 3, pos_y: 2 })];
+    expect(await detourner()).toBeNull();
+    expect(ecritures).toEqual([]);
+  });
+
+  it("sans plan, un allié dans la même zone que lui ; sa réaction déjà prise ce round : rien", async () => {
+    scene = { activeCombatId: "c", present: [{ entityId: "chef", zone: "engaged" }, { entityId: "b", zone: "engaged" }] };
+    lignes = [pj(), chef(), bandit()];
+    expect((await detourner())?.cible.id).toBe("lb");
+    lignes = [pj(), chef({ turn_usage: { reaction_at: "2:0", once: {} } }), bandit()];
+    expect(await detourner()).toBeNull();
   });
 });

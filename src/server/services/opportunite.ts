@@ -40,6 +40,7 @@ export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
+import { allieDuDetournement, detournementDe, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
 
 /** V4-130 : une créature stupéfiée par un Coup brutal ne fait pas d'attaque d'opportunité. */
 function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1], definitions: DefinitionsDEtats): boolean {
@@ -371,3 +372,56 @@ export async function paradeDuPnj(
   };
 }
 
+
+/**
+ * V4-176 — Détourner l'attaque (chef gobelin) : visé par une attaque du personnage qui le toucherait, il
+ * choisit un allié de taille permise à portée (1,5 m sur le plan ; sans plan, un allié dans la même zone que
+ * lui), échange sa place avec lui, et l'allié devient la cible. Sa réaction est dépensée. Comme la Parade, le
+ * moteur ne la joue que si le coup l'aurait touché (le dé est déjà connu). `null` : rien ne change.
+ * Coût : une lecture de la scène, du combat, des fiches (cible et alliés) ; deux écritures de places au plus.
+ */
+export async function detournerLAttaque(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; targetId: string }
+): Promise<{ fait: string; cible: CombatParticipantRow } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  if (!combat || combat.status !== "running") return null;
+  const gobelin = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  if (!gobelin?.entity_id) return null;
+  const allies = lignes.filter((l) => l.id !== gobelin.id && l.is_ally === gobelin.is_ally && (l.hp_current ?? 0) > 0 && l.entity_id !== null);
+  if (allies.length === 0) return null;
+  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set([gobelin.entity_id, ...allies.map((a) => a.entity_id!)])], "statblock");
+  const fiches = new Map(blocs.flatMap((b) => {
+    const f = zStatblockBlockData.safeParse(b.data);
+    return f.success ? [[b.entity_id, f.data] as const] : [];
+  }));
+  const profil = detournementDe(fiches.get(gobelin.entity_id)?.reactions ?? []);
+  if (!profil) return null;
+  if (!peutReagir(gobelin, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(gobelin), combat.round)) return null;
+  const etatsDe = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
+  const place = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+  const zoneDe = (l: CombatParticipantRow) => scene.present?.find((x) => x.entityId === l.entity_id)?.zone ?? null;
+  const ici = place(gobelin);
+  const allie = allieDuDetournement(
+    profil,
+    allies.flatMap((l): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
+      const la = place(l);
+      // Sans plan : seulement un allié dans la même zone que lui (au contact du personnage comme lui).
+      if (!ici || !la) return zoneDe(l) !== null && zoneDe(l) === zoneDe(gobelin) ? [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: null }] : [];
+      return [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: distance(ici, la) }];
+    })
+  );
+  const cible = allie ? lignes.find((l) => l.id === allie.id) : undefined;
+  if (!cible) return null;
+  await depenserReaction(supabase, gobelin, combat, params.callerId);
+  const la = place(cible);
+  if (ici && la) {
+    await updateCombatParticipant(supabase, gobelin.id, { position: la });
+    await updateCombatParticipant(supabase, cible.id, { position: ici });
+  }
+  return { fait: `${gobelin.label} réagit (${profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
+}

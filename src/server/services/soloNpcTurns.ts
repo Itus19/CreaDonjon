@@ -58,6 +58,9 @@ import {
   doitRegurgiter,
   engloutiPar,
   engloutissementDe,
+  moulinetDe,
+  moulinetDeclenche,
+  type ProfilDeMoulinet,
   etatsDeLEngloutie,
   etatsLevesParLaRegurgitation,
   lancerLesDegats,
@@ -285,6 +288,8 @@ export async function jouerTourDesPnj(
   /** V4-142 : engloutir (action bonus) et se fractionner (réaction), par fiche. */
   const engloutissements = new Map<string, ProfilDEngloutissement>();
   const divisions = new Map<string, ProfilDeDivision>();
+  /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
+  const moulinets = new Map<string, ProfilDeMoulinet>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
@@ -292,6 +297,8 @@ export async function jouerTourDesPnj(
     const regen = regenerationDesTraits(parsed.data.traits);
     const englouti = engloutissementDe(parsed.data.actions);
     if (englouti) engloutissements.set(b.entity_id, englouti);
+    const moulinet = moulinetDe(parsed.data.actions);
+    if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
     if (division) divisions.set(b.entity_id, division);
     if (regen) regenerations.set(b.entity_id, regen);
@@ -1430,7 +1437,10 @@ export async function jouerTourDesPnj(
       );
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
+      const pvAvantLeCoup = pv.get(cible.id) ?? 0;
       if (jet.touche) await toucher(cible, degats, defenseMulti ? [...jet.etats, defenseMulti] : jet.etats, jet.typesPortes, jet.parts);
+      // V4-176 : des dégâts sur une créature déjà En péril ouvrent son Moulinet (joué après ses attaques).
+      if (jet.touche && pnj.entity_id && moulinets.has(pnj.entity_id) && moulinetDeclenche({ pvAvant: pvAvantLeCoup, pvMax: cible.hp_max ?? 0, degats })) moulinetsOuverts.add(pnj.id);
       // V4-142 : la touche qui empoigne sous condition de taille (Morsure du ver pourpre), avec sa source et son entrave.
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
@@ -1741,6 +1751,55 @@ export async function jouerTourDesPnj(
     prisesPosees.push({ cibleId: cible.id, sourceId: pnj.id });
     prises = [...prises, { cibleId: cible.id, sourceId: pnj.id, effetId: "" }];
     faits.push(`${cible.label} est empoigné par ${pnj.label} (évasion DD ${prise.dd})${prise.entrave ? ", et entravé tant que dure la prise" : ""}.`);
+  };
+  /** V4-176 : ceux dont un coup a blessé une créature déjà En péril pendant ce tour (leur Moulinet peut suivre). */
+  const moulinetsOuverts = new Set<string>();
+  /**
+   * V4-176 — le Moulinet (gnoll, hyène géante), en action bonus juste après ses attaques : la moitié de sa
+   * Vitesse, puis l'attaque nommée par la fiche, contre l'ennemi debout le plus proche qu'il atteint ainsi (sa
+   * cible d'avant d'abord). Il ne quitte pas l'allonge du personnage pour ça (l'attaque d'opportunité n'est pas
+   * offerte ici). Rend `true` si le tour attend une réponse du personnage (sa fenêtre de réaction).
+   */
+  const moulinetApres = async (pnj: CombatParticipantRow, cibleDAvant: CombatParticipantRow, vitesse: number): Promise<boolean> => {
+    const ouvert = moulinetsOuverts.delete(pnj.id);
+    const profil = pnj.entity_id ? moulinets.get(pnj.entity_id) : undefined;
+    if (!ouvert || !profil || !pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    if (profil.usage && !usageDisponible(pnj)(profil.usage)) return false;
+    const attaque = (fiches.get(pnj.entity_id) ?? []).find((a) => abilityName(a.name).toLowerCase() === profil.attaque.toLowerCase());
+    if (!attaque) return false;
+    const demi = vitesse * profil.fractionDeVitesse;
+    const camp = campDe(pnj);
+    const candidates = lignes
+      .filter((l) => l.id !== pnj.id && campDe(l) !== camp && auCombat(l))
+      .sort((a, b) => Number(b.id === cibleDAvant.id) - Number(a.id === cibleDAvant.id) || (at[a.id] && at[b.id] && at[pnj.id] ? distance(at[pnj.id]!, at[a.id]!) - distance(at[pnj.id]!, at[b.id]!) : 0));
+    for (const cible of candidates) {
+      if (surLePlanPnj(pnj) && at[cible.id]) {
+        const auContact = contactEntre(pnj, cible) === true;
+        const m = auContact || !(attaque.melee && !attaque.ranged) ? null : moveToward(plan!, at, pnj.id, cible.id, demi);
+        if (!auContact && attaque.melee && !attaque.ranged && !m?.contact) continue;
+        if (m && m.metres > 0 && quitteLAllongeDuPj(pnj, m.point)) continue;
+        const abri = (() => {
+          const avant = m && m.metres > 0 ? at[pnj.id] : undefined;
+          if (m && m.metres > 0) at[pnj.id] = m.point;
+          const b = abriContre(pnj, cible);
+          if (avant) at[pnj.id] = avant;
+          return b;
+        })();
+        if (abri === null) continue;
+        depenserActionBonus(pnj, profil.usage);
+        if (m && m.metres > 0) deplacer(pnj, m.point);
+        faits.push(`${pnj.label} enchaîne (${abilityName(profil.nom)}, action bonus)${m && m.metres > 0 ? ` : il bondit de ${metresFr(m.metres)}` : ""}.`);
+        return frapper(pnj, cible, [attaque], "", abri);
+      }
+      // Sans plan : le personnage s'il est au contact (ou à moins de la moitié de sa Vitesse, « près »), sinon sa cible d'avant.
+      const zoneDuPnj = present.find((x) => x.entityId === pnj.entity_id)?.zone;
+      if (cible.id === pj.id ? zoneDuPnj === "far" : cible.id !== cibleDAvant.id) continue;
+      depenserActionBonus(pnj, profil.usage);
+      if (cible.id === pj.id && zoneDuPnj === "near") present = present.map((x) => (x.entityId === pnj.entity_id ? { ...x, zone: "engaged" } : x));
+      faits.push(`${pnj.label} enchaîne (${abilityName(profil.nom)}, action bonus).`);
+      return frapper(pnj, cible, [attaque], "", 0);
+    }
+    return false;
   };
   /** V4-142 : celles que cette créature a englouties, encore en vie. */
   const engloutiesPar = (source: CombatParticipantRow) => lignes.filter((l) => engloutiPar(etatsActuels(l)) === source.id && (pv.get(l.id) ?? 0) > 0);
@@ -3356,12 +3415,16 @@ export async function jouerTourDesPnj(
       if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj.entity_id, action.attack, zone).map((a) => a.name) })) break;
       faits.pop();
     }
+    // V4-176 : seul un coup de ce tour-ci ouvre son Moulinet.
+    moulinetsOuverts.delete(pnj.id);
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
     if (await actionDeFougue(cible, bonusAbri)) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).
     if (await surveiller("attaque", pnj)) break;
+    // V4-176 : son coup a blessé une créature déjà En péril : son Moulinet, en action bonus.
+    if (await moulinetApres(pnj, cible, vitesse)) break;
     // V4-142 : son attaque faite, il engloutit en action bonus ce qu'il tient (ver pourpre).
     await engloutirApres(pnj);
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.

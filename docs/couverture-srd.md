@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 97 | 237 | 0 | 334 | 29 % |
+| Monstres | 100 | 234 | 0 | 334 | 30 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 597 | 294 | 599 | 1490 | 40 % |
+| **Ensemble** | 600 | 291 | 599 | 1490 | 40 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 98 |
+| `monster_action` (Action de monstre) | 95 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 29 |
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 98
+### `monster_action` (Action de monstre) — 95
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
@@ -102,11 +102,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Méphite poussiéreux (`dust-mephit`) : Blinding Breath (Recharge 6)
 - Ettercap (`ettercap`) : Reel
 - Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
-- Hyène géante (`giant-hyena`) : Rampage (1/Day)
 - Pieuvre géante (`giant-octopus`) : Ink Cloud (1/Day)
 - Hippocampe géant (`giant-sea-horse`) : Bubble Dash
-- Gnoll (`gnoll`) : Rampage (1/Day)
-- Chef gobelin (`goblin-boss`) : Redirect Attack
 - Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)

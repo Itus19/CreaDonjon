@@ -80,6 +80,15 @@ const FICHES: Record<string, unknown> = {
     reactions: [{ name: "Split", id: "split", text: DIVISION, play: { cost: "reaction" } }], legendary_actions: [],
   },
 };
+FICHES.gnoll = {
+  __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 15 }, hp: { value: 27 }, speed: "9 m",
+  abilities: { str: 14, dex: 12, con: 11, int: 6, wis: 10, cha: 7 }, traits: [],
+  actions: [
+    { name: "Rend", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Piercing damage." },
+    { name: "Rampage (1/Day)", text: "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack.", play: { cost: "bonus", usage: { kind: "per_day", times: 1 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -88,7 +97,9 @@ vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => n
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
   endCombat: async () => undefined,
-  patchCombatParticipant: async () => undefined,
+  patchCombatParticipant: async (_s: unknown, p: { participantId: string; patch: Record<string, unknown> }) => {
+    ecrits.push({ id: p.participantId, patch: p.patch });
+  },
   journalCombatEvent: async () => undefined,
 }));
 vi.mock("@/src/server/services/targetedRoll", () => ({
@@ -199,5 +210,29 @@ describe("V4-142 — le pouding noir tranché se fractionne", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("se divise");
     expect(inseres).toHaveLength(0);
+  });
+});
+
+const gnoll = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-gnoll", entity_id: "gnoll", label: "le gnoll", is_ally: false, initiative: 10, display_order: 1, hp_current: 27, hp_max: 27, ac: 15, conditions: [], pos_x: null, pos_y: null, ...p });
+
+describe("V4-176 — le Moulinet du gnoll", () => {
+  it("blessé alors qu'il était déjà En péril, le personnage reçoit une seconde Déchirure (action bonus, 1 par jour)", async () => {
+    lignes = [{ ...pj(), hp_current: 30 }, gnoll()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le gnoll enchaîne (Rampage, action bonus).");
+    expect(faits.match(/le gnoll attaque Ysolde avec Rend/g)).toHaveLength(2);
+    expect(ecrits).toContainEqual({ id: "p-gnoll", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ rampage: 1 }) }) });
+  });
+
+  it("une cible encore vaillante avant le coup : pas de Moulinet", async () => {
+    lignes = [pj(), gnoll()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("enchaîne");
+  });
+
+  it("son Moulinet du jour déjà joué : pas de second", async () => {
+    lignes = [{ ...pj(), hp_current: 30 }, gnoll({ resources_used: { rampage: 1 } })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("enchaîne");
   });
 });
