@@ -19,7 +19,11 @@ const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY);
 
 // Une aptitude sans brique dans l'officielle (V3.1-133 a rendu Abjuration d'ennemis jouable, V3.1-185 Imposition des mains).
 // V4-169 : une aptitude encore non évaluée le 12 décembre (la Récupération arcanique est jouable depuis V4-129, l’Expertise du barde aussi ; les doublons « ability-score-improvement-N » ont quitté la base au réimport).
-const KEY = "cleric-sear-undead";
+/**
+ * Une aptitude de la base officielle encore non évaluée, lue au montage : une clé fixe
+ * (« cleric-sear-undead ») devenait jouable dès qu'une classe complète la saisissait (V4-171).
+ */
+let KEY: string;
 const num = (value: number) => ({ op: "num" as const, value });
 const ACTIVATION = {
   activations: [
@@ -62,6 +66,11 @@ describe.skipIf(!hasCreds)("briques jouables d'une règle (V3.1-132, integration
       .single();
     if (error || !world) throw new Error(error?.message ?? "monde");
     worldId = world.id;
+    const nonEvaluee = (await listUnplayableRules(gm.client as unknown as SupabaseClient<Database>, { worldId, locale: "fr" }))?.find(
+      (r) => r.category === "feature" && r.state === "unevaluated",
+    );
+    if (!nonEvaluee) throw new Error("aucune aptitude non évaluée dans la base officielle");
+    KEY = nonEvaluee.key;
   });
 
   afterAll(async () => {

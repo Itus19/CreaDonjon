@@ -98,6 +98,8 @@ describe.skipIf(!hasCreds)("arme maison : ecriture + resolution mecanique (integ
       properties: ["finesse"],
       isRanged: false,
       masteryKey: null,
+      // V4-172 : la catégorie de l'arme suit (les armes de Moine en dépendent).
+      category: "martial",
     });
     expect(weightByKey[entryKey]).toBe(3);
     expect(costByKey[entryKey]).toEqual({ quantity: 15, unit: "gp" });
