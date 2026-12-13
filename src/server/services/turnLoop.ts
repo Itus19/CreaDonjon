@@ -9,6 +9,7 @@ import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
+import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -667,10 +668,16 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-132 : lancer ou poser un objet par la phrase (fiole d'acide, chausse-trappes, poison), en combat.
+  const objetJete =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+      ? null
+      : await objetJeteSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
+  const objetEnCombat = objetJete?.geste ? { geste: objetJete.geste, fait: objetJete.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || objetJete ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? objetEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,

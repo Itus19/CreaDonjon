@@ -1,0 +1,70 @@
+/**
+ * V4-132 — lancer ou poser un objet d'équipement : la fiole d'acide, le feu
+ * grégeois, l'eau bénite, le poison, les chausse-trappes, les billes et le
+ * piège à mâchoires. Chaque fiche porte une activation (`data/srd/objets-2024.json`)
+ * dont le coût consomme l'objet lui-même ; le moteur la joue par le même
+ * chemin que les aptitudes (`activateFeature`), en solo comme à la table.
+ *
+ * Fonctions PURES : reconnaître un objet jeté ou posé, et le geste que
+ * demande une phrase du solo. Rien n'est lancé ici (règle 8).
+ */
+import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
+
+/** Les sept fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose. */
+export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "poison-basic", "caltrops", "ball-bearings", "hunting-trap"] as const;
+
+/**
+ * « Vitesse 0 jusqu'au début de son prochain tour » (chausse-trappes, piège à
+ * mâchoires) : une marque sur la ligne, lue par `vitesseRalentie`, qui tombe
+ * au début du tour de son porteur (`expiredMasteryMarkers`).
+ */
+export const MARQUE_IMMOBILISE = "immobilise";
+/** Pris dans un piège à mâchoires : Vitesse 0 jusqu'à s'en libérer (le test de la zone, `escape`). */
+export const MARQUE_PRIS_AU_PIEGE = "pris-au-piege";
+
+/**
+ * Un objet qui se joue en se consommant : une activation sans déclencheur dont
+ * le coût retire l'objet lui-même du sac, et qui ne lance pas de sort (ceux-là
+ * passent par `objetQuiLance.ts`).
+ */
+export function estObjetJete(block: ActivationBlockData, itemKey: string): boolean {
+  return block.activations.some((a) => !a.trigger && a.cost.consume_item?.key === itemKey && !a.effects.some((e) => e.action === "cast_spell"));
+}
+
+const plat = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+const LANCER = /\b(je (lance|jette|balance|projette|envoie|fracasse|brise)|j'(asperge|arrose|envoie)|lancer|jeter|asperger)\b/;
+const POSER = /\b(je (pose|repands|seme|eparpille|disperse|tends|installe|place|deverse)|j'(eparpille|installe)|poser|repandre|semer|eparpiller|tendre)\b/;
+const ENDUIRE = /\b(j'(enduis|applique|empoisonne)|enduire|empoisonner|appliquer)\b/;
+
+/** Ce qui nomme chaque objet dans une phrase, et le geste qu'il demande. */
+const LEXIQUE: Record<(typeof OBJETS_JETES_OU_POSES)[number], { mots: RegExp; verbe: RegExp; activationId: string }> = {
+  acid: { mots: /\b(fiole d'acide|acide)\b|\bacid\b/, verbe: LANCER, activationId: "throw" },
+  "alchemists-fire": { mots: /\bfeu gregeois\b|\balchemist/, verbe: LANCER, activationId: "throw" },
+  "holy-water": { mots: /\beau benite\b|\bholy water\b/, verbe: LANCER, activationId: "throw" },
+  "poison-basic": { mots: /\bpoison\b/, verbe: ENDUIRE, activationId: "coat" },
+  caltrops: { mots: /\bchausse-?trap+es?\b|\bcaltrops\b/, verbe: POSER, activationId: "spread" },
+  "ball-bearings": { mots: /\bbilles\b|\bball bearings\b/, verbe: POSER, activationId: "spill" },
+  "hunting-trap": { mots: /\bpiege( a machoires)?\b|\bhunting trap\b/, verbe: POSER, activationId: "set" },
+};
+
+/**
+ * Le geste d'objet que demande une phrase du solo, parmi les objets jetés ou
+ * posés que le personnage porte (`sac` : leurs clés) : « je lance une fiole
+ * d'acide sur le gobelin », « je répands mes chausse-trappes », « j'enduis ma
+ * dague de poison ». `null` : une autre phrase, ou un objet absent du sac.
+ */
+export function gesteDObjet(texte: string, sac: readonly { key: string }[]): { key: string; activationId: string } | null {
+  const t = plat(texte);
+  const portes = new Set(sac.map((o) => o.key));
+  for (const key of OBJETS_JETES_OU_POSES) {
+    const l = LEXIQUE[key];
+    if (!portes.has(key) || !l.mots.test(t) || !l.verbe.test(t)) continue;
+    return { key, activationId: l.activationId };
+  }
+  return null;
+}

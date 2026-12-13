@@ -1,0 +1,20 @@
+# 0174 — L'objet jeté ou posé est une activation de sa fiche, jouable tant qu'il est dans le sac
+
+**Statut** : proposée (V4-132, 13 décembre 2026)
+
+## Contexte
+
+L'ADR 0157 (point 6) avait laissé `item_properties.damage` et `save` aux sept pièces d'équipement d'aventure qu'on jette ou qu'on pose (Acide, Feu grégeois, Eau bénite, Poison, Chausse-trappes, Billes, Piège à mâchoires). C'était un quatrième vocabulaire d'effet, que le moteur ne jouait pas. `activateFeature` ne jouait qu'une règle que le personnage possède (aptitude, sort connu, jeton).
+
+## Décision
+
+1. **Chaque pièce porte une activation** (`data/srd/objets-2024.json`, lu par l'import pour les objets ordinaires du SRD 5.2.1 comme pour les objets magiques). Son coût consomme l'objet lui-même (`consume_item`). Une fiole se lance en remplaçant une attaque (`attack`) : JS de Dextérité contre 8 + Dextérité + maîtrise, comme le dit le SRD 2024 (il n'y a plus de jet d'attaque). Le poison est un effet posé sur soi (`damage.weapon` +1d4 de poison, qui tombe aux premiers dégâts infligés). Les objets posés se convoquent eux-mêmes en objet de sort (`summon` de leur propre clé) et portent une zone qui dure ancrée sur lui (V4-108), comme la Toile d'araignée.
+2. **Tenir l'objet suffit** : `activateFeature` joue l'activation d'une fiche absente des aptitudes quand une ligne du sac la porte (`ref`, sans fiche magique posée dessus) et que l'activation la consomme (`estObjetJete`). Un sort lancé par un objet garde son propre chemin (`objetsQuiLancent`).
+3. **« Vitesse 0 jusqu'au début de son prochain tour »** est une marque, `immobilise`, lue par `vitesseRalentie` et retirée au début du tour de son porteur (`expiredMasteryMarkers`). Le piège à mâchoires ajoute `pris-au-piege` (Vitesse 0), que le test de la zone (`escape`, Force (Athlétisme) DD 13) retire.
+4. `item_properties.damage` et `save` sortent du schéma. Le schéma n'est pas strict : une ancienne fiche qui les porte se relit, et ces champs sont ignorés.
+
+## Conséquences
+
+- En solo, la phrase suffit (`objetJeteSolo`). Le tour des PNJ joue enfin les zones posées sur le plan : un PNJ qui a bougé les traverse (`zonesAuPasDesPnj`), après son tour, puisque ses places sont calculées en mémoire et écrites à la fin.
+- Les fiches du SRD 5.1 perdent leurs dégâts affichés (« Dégâts », « Jet de sauvegarde ») ; leur description les dit encore. Les jouer demanderait le même fichier pour l'édition 2014.
+- Limites : le poison n'est lié ni à une arme ni aux dégâts perforants et tranchants ; « en feu » ne s'éteint qu'à la main ; le piège se déclenche à chaque entrée, et un test raté pour s'en libérer n'inflige pas son dégât ; ramasser des chausse-trappes ou des billes se joue à la main.

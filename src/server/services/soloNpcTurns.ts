@@ -128,6 +128,8 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
+import { MARQUE_IMMOBILISE } from "@/src/core/rules/objetsJetes";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
@@ -2269,7 +2271,7 @@ export async function jouerTourDesPnj(
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     // V4-172 : son Hésitation (Technique de la Paume) aussi.
-    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION) retirerMarque(pnj, key);
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION || key === MARQUE_IMMOBILISE) retirerMarque(pnj, key);
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {
@@ -3491,6 +3493,10 @@ export async function jouerTourDesPnj(
   for (const id of prisesFinies) if (id !== "") await deleteFeatureEffect(supabase, id);
   // V4-114 : un ordre d'un seul tour (Injonction) suivi est fini.
   for (const id of conduitesSuivies) await deleteFeatureEffect(supabase, id);
+
+  // V4-132 : sur le plan, un PNJ qui a bougé entre dans les zones posées (chausse-trappes, billes, Toile) : ses coups
+  // se jouent ici, après son tour (le moteur des PNJ calcule les places en mémoire et les écrit à la fin).
+  if (bouges.size > 0 && pj.entity_id) faits.push(...(await zonesAuPasDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, combat, pcEntityId: pj.entity_id, bouges: [...bouges].filter((id) => id !== pj.id).map((id) => ({ id, apres: at[id]! })) })));
 
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
   if (coupsSurPj.length > 0 && pj.entity_id) {

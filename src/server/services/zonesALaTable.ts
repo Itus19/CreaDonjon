@@ -27,6 +27,7 @@ import {
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCampaignById } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
@@ -323,4 +324,37 @@ export async function zonesALaBascule(
     }
   }
   return phrases;
+}
+
+/**
+ * V4-132 — le tour des PNJ du solo : chaque PNJ qui a bougé sur le plan (sa
+ * place d'avant est encore celle de sa ligne) traverse les zones posées. Lu
+ * seulement si quelqu'un a bougé : une lecture des lignes et des effets du
+ * combat ; rien de plus sans zone. Rend les phrases du journal.
+ */
+export async function zonesAuPasDesPnj(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combat: CombatRow; pcEntityId: string; bouges: readonly { id: string; apres: Point }[] },
+): Promise<string[]> {
+  if (p.bouges.length === 0) return [];
+  try {
+    const lignes = await listCombatParticipants(supabase, p.combat.id);
+    const pcEntityIds = new Set([p.pcEntityId]);
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes, pcEntityIds, callerIsGm: true });
+    if (scene.zones.length === 0) return [];
+    const worldId = (await getCampaignById(supabase, p.campaignId))?.world_id;
+    if (!worldId) return [];
+    const phrases: string[] = [];
+    for (const b of p.bouges) {
+      const ligne = lignes.find((l) => l.id === b.id);
+      const avant = ligne ? posOf(ligne) : null;
+      if (!ligne || !avant || estObjetDeSort(ligne) || (ligne.hp_current !== null && ligne.hp_current <= 0)) continue;
+      if (avant.x === b.apres.x && avant.y === b.apres.y) continue;
+      phrases.push(...(await zonesAuPas(supabase, { campaignId: p.campaignId, worldId, combat: p.combat, lignes, pcEntityIds, scene, moverId: b.id, avant, apres: b.apres, callerId: p.callerId, callerIsGm: true })));
+    }
+    return phrases;
+  } catch (e) {
+    console.error("Zones au pas des PNJ (solo) : non jouées", e);
+    return [];
+  }
 }

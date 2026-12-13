@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
@@ -229,7 +230,10 @@ export async function activateFeature(
     jetons = grantedActivations(effetsDuPorteur, params.entityId);
     return jetons;
   };
-  if (!params.spell && !possede) {
+  // V4-132 : un objet jeté ou posé (fiole d'acide, chausse-trappes) se joue tant qu'il est dans le sac ; son coût le consomme.
+  const objetTenu =
+    !params.spell && !possede && (ctx.inventoryData?.items ?? []).some((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === params.ruleKey && !(i.magic?.kind === "rule"));
+  if (!params.spell && !possede && !objetTenu) {
     // Une règle absente de la fiche ne se joue que par un jeton actif qui en accorde CETTE activation.
     const accordees = await lireJetons();
     if (!accordees.some((j) => j.ruleKey === params.ruleKey && j.activationId === params.activationId)) return { ok: false, reason: "feature_not_owned" };
@@ -239,6 +243,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
+  if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;

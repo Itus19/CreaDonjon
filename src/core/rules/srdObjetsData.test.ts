@@ -14,11 +14,12 @@ const RAW = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024
 const SRD = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/srd-2024.json"), "utf-8")) as Record<string, { index?: string }[]>;
 const SORTS = (JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/srd-2014.json"), "utf-8")) as Record<string, { index?: string }[]>).Spells ?? [];
 const entrees = Object.entries(RAW).filter(([k]) => !k.startsWith("_"));
-const objets = new Set((SRD["Magic-Items"] ?? []).map((m) => m.index));
+// V4-132 : aussi l'équipement d'aventure qu'on jette ou qu'on pose (Acide, Chausse-trappes…).
+const objets = new Set([...(SRD["Magic-Items"] ?? []), ...(SRD.Equipment ?? [])].map((m) => m.index));
 const sorts = new Set(SORTS.map((s) => s.index));
 
 describe("data/srd/objets-2024.json", () => {
-  it.each(entrees)("%s : un objet magique du SRD 2024, aux blocs valides", (cle, e) => {
+  it.each(entrees)("%s : un objet du SRD 2024, aux blocs valides", (cle, e) => {
     expect(objets.has(cle)).toBe(true);
     if (e.resources) expect(() => zRuleResourcesBlockData.parse({ resources: e.resources })).not.toThrow();
     if (e.modifiers) expect(() => zModifiersBlockData.parse(e.modifiers)).not.toThrow();

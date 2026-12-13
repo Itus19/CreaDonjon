@@ -79,12 +79,6 @@ function abilityLabel(key: string): string {
   return ABILITY_ABBR_FR[key] ?? key.toUpperCase();
 }
 
-/** `EffectData.save.effect_on_success`/`ItemSaveData.effect_on_success` (V1-D1) — 3 valeurs vues sur le contenu importe (`none`/`half`/`other`), jamais traduites jusqu'ici : la fiche affichait le mot anglais brut. */
-const EFFECT_ON_SUCCESS_LABELS_FR: Record<string, string> = { none: "aucun effet", half: "moitie degats", other: "autre effet" };
-function effectOnSuccessLabel(value: string): string {
-  return EFFECT_ON_SUCCESS_LABELS_FR[value] ?? value;
-}
-
 /**
  * Poids (lb) et distances (ft) du SRD converties en unites metriques a
  * l'affichage (V1-D7, sur retour utilisateur : "il faudrait que les poids
@@ -542,36 +536,15 @@ function Armor({ data }: { data: ArmorBlockData }) {
  */
 /**
  * V4-59 (esquisse A) : la catégorie, la rareté, l'harmonisation, le poids et le prix passent en puces sous le nom
- * (`PucesObjet`) ; la section ne garde que le reste (capacité, contenu, dégâts et sauvegarde d'un objet jeté).
+ * (`PucesObjet`) ; la section ne garde que le reste (capacité, contenu ; ce que fait un objet jeté ou posé est son activation, V4-132).
  */
 export function proprietesHorsPuces(data: Partial<ResolvedItemPropertiesBlockData>): boolean {
-  return Boolean(data.capacity || data.damage || data.save || (data.contents && data.contents.length > 0));
+  return Boolean(data.capacity || (data.contents && data.contents.length > 0));
 }
 
 function ItemProperties({ data, worldSlug }: { data: ResolvedItemPropertiesBlockData; worldSlug: string }) {
   const items = [
     ...(data.capacity ? [{ label: "Capacité de charge", value: data.capacity }] : []),
-    ...(data.damage
-      ? [
-          {
-            label: "Dégâts",
-            value: (
-              <span className="mech">
-                {formatFormulaNode(data.damage.formula)}
-                {data.damage.damage_type ? ` (${damageTypeLabel(data.damage.damage_type)})` : ""}
-              </span>
-            ),
-          },
-        ]
-      : []),
-    ...(data.save
-      ? [
-          {
-            label: "Jet de sauvegarde",
-            value: `${abilityLabel(data.save.ability)} DD ${data.save.dc}${data.save.effect_on_success ? ` (reussite : ${effectOnSuccessLabel(data.save.effect_on_success)})` : ""}`,
-          },
-        ]
-      : []),
     ...(data.contents && data.contents.length > 0
       ? [
           {
