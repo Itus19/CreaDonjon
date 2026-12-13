@@ -2681,6 +2681,20 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "fenetreChute": {
+    "titre": "{nom} falls",
+    "titreFait": "Fall resolved",
+    "degats": "Fall of {m} m: {des}d6 bludgeoning, then Prone.",
+    "sansDegats": "Fall of {m} m: under 3 m, no damage.",
+    "lancer": "Roll {des}d6",
+    "tomber": "Falls",
+    "total": "Dice total",
+    "valider": "Confirm (real dice)",
+    "poser": "Lands unharmed",
+    "pose": "{nom} lands unharmed.",
+    "tombe": "{nom} falls: {total} bludgeoning damage.",
+    "erreur": "The fall could not be resolved."
+  },
   "fenetreDemande": {
     "titreTest": "Check requested · for {nom}",
     "titreReaction": "Reaction available · for {nom}",
@@ -2777,6 +2791,7 @@
     }
   },
   "planCombat": {
+    "badgeHauteur": "↑{m}",
     "murPoser": "Place: {nom}",
     "murRetourner": "⇄ Burning side",
     "murRetournerAide": "Flip the active side of {nom}",
@@ -2884,7 +2899,12 @@
       "elan": "Running start (3 m)",
       "porteeAvecElan": "{m} m with a running start",
       "porteeSansElan": "{m} m standing",
-      "glisser": "Drag the token where it lands; beyond its reach the jump is refused. On difficult ground: Acrobatics DC 10."
+      "glisser": "Drag the token where it lands; beyond its reach the jump is refused. On difficult ground: Acrobatics DC 10.",
+      "enLAir": "Airborne: {m} m",
+      "auSol": "Just above the ground",
+      "monter": "Rise {m} m",
+      "descendre": "Descend {m} m",
+      "hauteurAide": "Rising or descending costs movement; \"Walk\" lands it."
     },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Break concentration on {sort}",

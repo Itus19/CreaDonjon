@@ -47,6 +47,8 @@ import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type Entr
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import FenetreDeDemande from "./combat/FenetreDeDemande";
+import FenetreDeChute from "./combat/FenetreDeChute";
+import { chuteALaTable } from "@/src/core/rules/enVol";
 import InitiativesAttendues from "./combat/InitiativesAttendues";
 import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
@@ -181,6 +183,13 @@ export default function InitiativeTracker({
       setErreur(e instanceof Error ? e.message : t("erreurLecture"));
     });
   };
+  /** V4-182 (esquisse A) : qui tombe du ciel (en l'air et À terre ou neutralisé), d'après les lignes déjà lues. */
+  const chutes = combat?.status === "running"
+    ? participants.flatMap((p) => {
+        const c = chuteALaTable(Array.isArray(p.conditions) ? p.conditions.filter((x): x is string => typeof x === "string") : []);
+        return c ? [{ id: p.id, label: p.label, ...c }] : [];
+      })
+    : [];
   /** V4-67 (esquisse A) : les actions préparées à rappeler, pendant le tour d'un ennemi de qui les tient. */
   const prets = combat ? pretsARappeler(participants, combat) : [];
   const clePret = (r: (typeof prets)[number]) => `${r.holderId}:${actif?.id ?? ""}:${combat?.round ?? 0}`;
@@ -837,6 +846,7 @@ export default function InitiativeTracker({
             <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />
           </FenetreDeDemande>
         )}
+        {chutes.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chutes} onResolue={relireApresOffre} />}
         {fenetreDemande && (() => {
           const { demande, refus, termine } = fenetreDemande;
           const offre = offres.find((o) => idDOffre(o) === demande.id);

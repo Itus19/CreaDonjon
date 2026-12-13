@@ -13,6 +13,8 @@ import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVo
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SelecteurDAllure from "./SelecteurDAllure";
 import { cleDuTour } from "@/lib/ui/allureDuTour";
+import { changerDeHauteur } from "@/lib/ui/planCombatApi";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
 import SeTenirPret from "./SeTenirPret";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
@@ -263,6 +265,39 @@ function SectionCorrections({ etat, ca, tempHp, initiative }: { etat: EtatCorrec
   );
 }
 
+/**
+ * V4-182 (esquisse A) — monter, descendre ou se poser (▲▼ de la capsule) : un geste, une requête,
+ * puis la vue se relit (les états et le budget viennent du serveur).
+ */
+function useHauteur({ campaignId, tour, apres }: { campaignId: string; tour: TourDuVolet | null; apres: () => void }) {
+  const t = useTranslations("voletCombat");
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  async function changer(metres: number) {
+    if (!tour) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await changerDeHauteur(campaignId, tour.combatId, tour.participantId, metres, t("erreurGeste"));
+      apres();
+    } catch (e) {
+      console.error("Changement de hauteur en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurGeste"));
+    } finally {
+      setOccupe(false);
+    }
+  }
+  return { occupe, erreur, changer };
+}
+
+function ErreurHauteur({ erreur }: { erreur: string | null }) {
+  return erreur ? (
+    <p role="alert" className="px-3 text-xs text-danger">
+      {erreur}
+    </p>
+  ) : null;
+}
+
 function capsule(tour: TourDuVolet | null, vitesseDeLaFiche?: number) {
   // La vitesse connue après un pas (Ralenti compris) prime ; sinon celle de la fiche calculée.
   return tour
@@ -279,17 +314,31 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
   const parCorrection = estMj && tour !== null;
   const occupe = contexte.busy || corr.occupe;
   const capsuleDuPj = capsule(tour, contexte.vitesseMetres);
+  const hauteur = useHauteur({
+    campaignId,
+    tour,
+    apres: () => {
+      void contexte.relire();
+      apresGeste?.();
+    },
+  });
   return (
     <HautDuVolet
       allure={
         tour && capsuleDuPj ? (
-          <SelecteurDAllure
-            participantId={tour.participantId}
-            cle={cleDuTour(tour.combat)}
-            vitesses={contexte.vitesses}
-            saut={contexte.saut}
-            dejaParcouru={Math.max(0, capsuleDuPj.capsule.metresTotal - capsuleDuPj.capsule.metresRestants)}
-          />
+          <>
+            <SelecteurDAllure
+              participantId={tour.participantId}
+              cle={cleDuTour(tour.combat)}
+              vitesses={contexte.vitesses}
+              saut={contexte.saut}
+              dejaParcouru={Math.max(0, capsuleDuPj.capsule.metresTotal - capsuleDuPj.capsule.metresRestants)}
+              hauteur={hauteurEnVol(contexte.conditions)}
+              onHauteur={(m) => void hauteur.changer(m)}
+              occupe={occupe || hauteur.occupe}
+            />
+            <ErreurHauteur erreur={hauteur.erreur} />
+          </>
         ) : undefined
       }
       corrections={parCorrection && corr.ouvert ? <SectionCorrections etat={corr} ca={tour?.caDuCombat ?? jauges.ac} tempHp={contexte.tempHp} initiative={tour?.initiative ?? null} /> : <ErreurCorrection etat={corr} />}
@@ -333,6 +382,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
   const droitsMonstre: DroitsVolet = { ...droits, epuisement: false, inspiration: false };
   const corr = useCorrections({ campaignId, tour, apresGeste });
   const parCorrection = estMj && tour !== null;
+  const hauteur = useHauteur({ campaignId, tour, apres: () => apresGeste?.() });
 
   async function ecrire(correctif: { hpCurrent: number } | { conditions: string[] }) {
     setOccupe(true);
@@ -383,7 +433,17 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
         allure={
           tour && ligne.vitesses ? (
             // V4-182 : à la table, le mouvement d'un monstre n'est pas compté ; l'allure va au journal, sans saut.
-            <SelecteurDAllure participantId={tour.participantId} cle={cleDuTour(tour.combat)} vitesses={ligne.vitesses} />
+            <>
+              <SelecteurDAllure
+                participantId={tour.participantId}
+                cle={cleDuTour(tour.combat)}
+                vitesses={ligne.vitesses}
+                hauteur={hauteurEnVol(ligne.conditions)}
+                onHauteur={(m) => void hauteur.changer(m)}
+                occupe={occupe || hauteur.occupe}
+              />
+              <ErreurHauteur erreur={hauteur.erreur} />
+            </>
           ) : undefined
         }
       />

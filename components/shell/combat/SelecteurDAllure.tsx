@@ -12,6 +12,7 @@ import {
   type AllureChoisie,
   type GenreDeSaut,
 } from "@/lib/ui/allureDuTour";
+import { HAUTEUR_MAX, PAS_DE_HAUTEUR } from "@/src/core/rules/enVol";
 
 const PASTILLE =
   "rounded-full border px-2 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
@@ -35,6 +36,9 @@ export default function SelecteurDAllure({
   vitesses,
   saut,
   dejaParcouru = 0,
+  hauteur = null,
+  onHauteur,
+  occupe = false,
 }: {
   participantId: string;
   /** `cleDuTour` : le choix revient à « Marcher » au tour suivant. */
@@ -44,6 +48,11 @@ export default function SelecteurDAllure({
   saut?: { long: number; high: number };
   /** Les mètres déjà parcourus ce tour : 3 m cochent l'élan d'office. */
   dejaParcouru?: number;
+  /** V4-182 (esquisse A) : sa hauteur en l'air (marque `en_vol`) ; `null` : au sol. */
+  hauteur?: number | null;
+  /** Monter, descendre (▲▼, 1,5 m) ou se poser (0) ; absent : pas de ligne de hauteur. */
+  onHauteur?: (metres: number) => void;
+  occupe?: boolean;
 }) {
   const t = useTranslations("voletCombat.allure");
   const locale = useLocale();
@@ -53,13 +62,17 @@ export default function SelecteurDAllure({
     () => CHOIX_PAR_DEFAUT,
   );
   const nombre = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const enLAir = hauteur !== null && hauteur > 0;
+  const lHauteurSeVoit = onHauteur !== undefined && (enLAir || choix.allure === "vol") && Boolean(vitesses.fly);
+  const h = hauteur ?? 0;
 
   const pastille = (allure: AllureChoisie) => {
     const vitesse =
       allure === "marche" ? undefined : vitesses[VITESSE_DE[allure]];
     const sansVitesse = allure !== "marche" && !vitesse;
     const desactivee = allure === "vol" && sansVitesse;
-    const actif = choix.allure === allure;
+    // En l'air, Voler reste allumé (le jeton vole tant qu'il ne s'est pas posé).
+    const actif = enLAir ? allure === "vol" : choix.allure === allure;
     const aide =
       allure === "marche"
         ? undefined
@@ -75,7 +88,11 @@ export default function SelecteurDAllure({
         disabled={desactivee}
         aria-pressed={actif}
         title={aide}
-        onClick={() => choisirAllure(participantId, cle, { allure })}
+        onClick={() => {
+          // V4-182 : une autre allure en l'air le pose d'abord (« Marcher » : il atterrit).
+          if (enLAir && allure !== "vol" && onHauteur) onHauteur(0);
+          choisirAllure(participantId, cle, { allure });
+        }}
         className={`${PASTILLE} ${actif ? "border-accent bg-accent text-panel" : "border-edge text-ink hover:bg-panel-raised"}`}
       >
         {t(allure)}
@@ -123,6 +140,32 @@ export default function SelecteurDAllure({
           </button>
         )}
       </div>
+      {lHauteurSeVoit && (
+        <div className="flex items-center gap-1.5" data-testid="ligne-hauteur">
+          <span className="tabular-nums text-ink">{enLAir ? t("enLAir", { m: nombre.format(h) }) : t("auSol")}</span>
+          <button
+            type="button"
+            disabled={occupe || h >= HAUTEUR_MAX}
+            aria-label={t("monter", { m: nombre.format(PAS_DE_HAUTEUR) })}
+            title={t("monter", { m: nombre.format(PAS_DE_HAUTEUR) })}
+            onClick={() => onHauteur?.(Math.min(HAUTEUR_MAX, h + PAS_DE_HAUTEUR))}
+            className={`${PASTILLE} border-edge text-ink hover:bg-panel-raised`}
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            disabled={occupe || !enLAir}
+            aria-label={t("descendre", { m: nombre.format(PAS_DE_HAUTEUR) })}
+            title={t("descendre", { m: nombre.format(PAS_DE_HAUTEUR) })}
+            onClick={() => onHauteur?.(Math.max(0, h - PAS_DE_HAUTEUR))}
+            className={`${PASTILLE} border-edge text-ink hover:bg-panel-raised`}
+          >
+            ▼
+          </button>
+          <span className="ml-auto text-ink-muted">{t("hauteurAide")}</span>
+        </div>
+      )}
       {saut && choix.saut && (
         <div
           className="flex flex-wrap items-center gap-1.5"

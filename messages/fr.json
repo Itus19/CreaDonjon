@@ -2682,6 +2682,20 @@
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
   },
+  "fenetreChute": {
+    "titre": "{nom} tombe",
+    "titreFait": "Chute résolue",
+    "degats": "Chute de {m} m : {des}d6 contondants, puis À terre.",
+    "sansDegats": "Chute de {m} m : moins de 3 m, aucun dégât.",
+    "lancer": "Lancer {des}d6",
+    "tomber": "Tombe",
+    "total": "Total des dés",
+    "valider": "Valider (vrais dés)",
+    "poser": "Se pose sans dommage",
+    "pose": "{nom} se pose sans dommage.",
+    "tombe": "{nom} tombe : {total} dégâts contondants.",
+    "erreur": "La chute n'a pas pu être résolue."
+  },
   "fenetreDemande": {
     "titreTest": "Test demandé · pour {nom}",
     "titreReaction": "Réaction possible · pour {nom}",
@@ -2795,6 +2809,7 @@
     "planVide": "Aucun jeton n'est posé. Pose-les depuis « À poser ».",
     "aide": "Chaque case fait 1,50 m. Touche un jeton pour le choisir, puis un autre pour lire la distance. Glisse un jeton pour le déplacer : il se pose au centre d'une case.",
     "casesEtMetres": "{cases, plural, one {# case} other {# cases}} · {n, number} m",
+    "badgeHauteur": "↑{m}",
     "distanceEntre": "{de} – {vers} : {cases, plural, one {# case} other {# cases}} · {n, number} m",
     "casesRestantes": "{n, plural, =0 {Plus de mouvement} one {# case restante} other {# cases restantes}}",
     "casesAuDela": "{n, plural, one {# case de trop} other {# cases de trop}}",
@@ -2889,7 +2904,12 @@
       "elan": "Élan (3 m courus)",
       "porteeAvecElan": "{m} m avec élan",
       "porteeSansElan": "{m} m sans élan",
-      "glisser": "Glisse le jeton là où il retombe ; au-delà de la portée, le saut est refusé. Sur un sol difficile : Acrobaties DD 10."
+      "glisser": "Glisse le jeton là où il retombe ; au-delà de la portée, le saut est refusé. Sur un sol difficile : Acrobaties DD 10.",
+      "enLAir": "En l'air : {m} m",
+      "auSol": "Au ras du sol",
+      "monter": "Monter de {m} m",
+      "descendre": "Descendre de {m} m",
+      "hauteurAide": "Monter ou descendre se paie sur le mouvement ; « Marcher » le pose."
     },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Rompre la concentration sur {sort}",
