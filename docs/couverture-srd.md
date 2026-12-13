@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 254 | 24 | 113 | 391 | 65 % |
+| Aptitudes et dons | 255 | 23 | 113 | 391 | 65 % |
 | Sorts | 109 | 4 | 226 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 570 | 298 | 622 | 1490 | 38 % |
+| **Ensemble** | 571 | 297 | 622 | 1490 | 38 % |
 
 ## Lacunes par brique
 
@@ -28,7 +28,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 | Brique | Lacunes |
 |---|---:|
-| `timing` (Moment ou limite) | 1 |
+| `timing` (Moment ou limite) | 0 |
 | `duration` (Durée) | 0 |
 | `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
@@ -43,10 +43,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
-
-### `timing` (Moment ou limite) — 1
-
-- Réflexes de voleur (`thief-thiefs-reflexes`) : Vous pouvez jouer deux tours lors du premier round de chaque combat.
 
 ### `turn_restriction` (Restriction de tour) — 2
 
@@ -922,7 +918,7 @@ aptitudes : 7 jouable(s) sur 22 ; sorts : 8 jouable(s) sur 38
 
 ### Roublard
 
-aptitudes : 21 jouable(s) sur 23
+aptitudes : 22 jouable(s) sur 23
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -937,7 +933,7 @@ aptitudes : 21 jouable(s) sur 23
 | 13 | 0 | 1 | 0 | Utilisation d’objets magiques (Voleur) |
 | 14 | 1 | 0 | 0 | – |
 | 15 | 1 | 0 | 0 | – |
-| 17 | 0 | 1 | 0 | Réflexes de voleur (Voleur) |
+| 17 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
