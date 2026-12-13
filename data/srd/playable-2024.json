@@ -15305,7 +15305,8 @@
                     "faces": 6
                   },
                   "damage_type": "fire"
-                }
+                },
+                "layer": "rouge"
               },
               {
                 "when": [
@@ -15329,7 +15330,8 @@
                     "faces": 6
                   },
                   "damage_type": "acid"
-                }
+                },
+                "layer": "orange"
               },
               {
                 "when": [
@@ -15353,7 +15355,8 @@
                     "faces": 6
                   },
                   "damage_type": "lightning"
-                }
+                },
+                "layer": "jaune"
               },
               {
                 "when": [
@@ -15377,7 +15380,8 @@
                     "faces": 6
                   },
                   "damage_type": "poison"
-                }
+                },
+                "layer": "verte"
               },
               {
                 "when": [
@@ -15401,7 +15405,8 @@
                     "faces": 6
                   },
                   "damage_type": "cold"
-                }
+                },
+                "layer": "bleue"
               },
               {
                 "when": [
@@ -15429,7 +15434,8 @@
                       "petrified"
                     ]
                   }
-                }
+                },
+                "layer": "indigo"
               },
               {
                 "when": [
@@ -15456,7 +15462,8 @@
                     "needed": 1,
                     "leaves_plan": true
                   }
-                }
+                },
+                "layer": "violette"
               },
               {
                 "when": [
@@ -15485,7 +15492,65 @@
               "blocks_sight": true,
               "blocks_projectiles": true,
               "blocks_spells": true,
-              "fails_if_occupied": true
+              "fails_if_occupied": true,
+              "layers": [
+                {
+                  "id": "rouge",
+                  "label": "rouge",
+                  "damage": {
+                    "type": "cold",
+                    "amount": 25
+                  },
+                  "blocks": "projectiles"
+                },
+                {
+                  "id": "orange",
+                  "label": "orange",
+                  "spells": [
+                    "gust-of-wind"
+                  ],
+                  "blocks": "magic_ranged"
+                },
+                {
+                  "id": "jaune",
+                  "label": "jaune",
+                  "damage": {
+                    "type": "force",
+                    "amount": 60
+                  }
+                },
+                {
+                  "id": "verte",
+                  "label": "verte",
+                  "spells": [
+                    "passwall"
+                  ]
+                },
+                {
+                  "id": "bleue",
+                  "label": "bleue",
+                  "damage": {
+                    "type": "fire",
+                    "amount": 25
+                  }
+                },
+                {
+                  "id": "indigo",
+                  "label": "indigo",
+                  "spells": [
+                    "daylight"
+                  ],
+                  "blocks": "spells"
+                },
+                {
+                  "id": "violette",
+                  "label": "violette",
+                  "spells": [
+                    "dispel-magic"
+                  ]
+                }
+              ],
+              "layers_ac": 10
             }
           }
         },
@@ -15538,7 +15603,8 @@
                     "faces": 6
                   },
                   "damage_type": "fire"
-                }
+                },
+                "layer": "rouge"
               },
               {
                 "when": [
@@ -15562,7 +15628,8 @@
                     "faces": 6
                   },
                   "damage_type": "acid"
-                }
+                },
+                "layer": "orange"
               },
               {
                 "when": [
@@ -15586,7 +15653,8 @@
                     "faces": 6
                   },
                   "damage_type": "lightning"
-                }
+                },
+                "layer": "jaune"
               },
               {
                 "when": [
@@ -15610,7 +15678,8 @@
                     "faces": 6
                   },
                   "damage_type": "poison"
-                }
+                },
+                "layer": "verte"
               },
               {
                 "when": [
@@ -15634,7 +15703,8 @@
                     "faces": 6
                   },
                   "damage_type": "cold"
-                }
+                },
+                "layer": "bleue"
               },
               {
                 "when": [
@@ -15662,7 +15732,8 @@
                       "petrified"
                     ]
                   }
-                }
+                },
+                "layer": "indigo"
               },
               {
                 "when": [
@@ -15689,7 +15760,8 @@
                     "needed": 1,
                     "leaves_plan": true
                   }
-                }
+                },
+                "layer": "violette"
               },
               {
                 "when": [
@@ -15718,7 +15790,65 @@
               "blocks_sight": true,
               "blocks_projectiles": true,
               "blocks_spells": true,
-              "fails_if_occupied": true
+              "fails_if_occupied": true,
+              "layers": [
+                {
+                  "id": "rouge",
+                  "label": "rouge",
+                  "damage": {
+                    "type": "cold",
+                    "amount": 25
+                  },
+                  "blocks": "projectiles"
+                },
+                {
+                  "id": "orange",
+                  "label": "orange",
+                  "spells": [
+                    "gust-of-wind"
+                  ],
+                  "blocks": "magic_ranged"
+                },
+                {
+                  "id": "jaune",
+                  "label": "jaune",
+                  "damage": {
+                    "type": "force",
+                    "amount": 60
+                  }
+                },
+                {
+                  "id": "verte",
+                  "label": "verte",
+                  "spells": [
+                    "passwall"
+                  ]
+                },
+                {
+                  "id": "bleue",
+                  "label": "bleue",
+                  "damage": {
+                    "type": "fire",
+                    "amount": 25
+                  }
+                },
+                {
+                  "id": "indigo",
+                  "label": "indigo",
+                  "spells": [
+                    "daylight"
+                  ],
+                  "blocks": "spells"
+                },
+                {
+                  "id": "violette",
+                  "label": "violette",
+                  "spells": [
+                    "dispel-magic"
+                  ]
+                }
+              ],
+              "layers_ac": 10
             }
           }
         }
@@ -15732,13 +15862,13 @@
           "brick": "other"
         },
         {
-          "text": "On peut détruire le mur (CA 10), couche par couche, de la rouge à la violette, par des moyens propres à chaque couche",
-          "missing": "Les couches ne se détruisent pas une à une ; la table retire le mur à la main quand la dernière tombe.",
+          "text": "les attaques à distance magiques ne peuvent traverser cette couche",
+          "missing": "Les sorts sont arrêtés (attaque de sort ou sauvegarde visée à travers le mur) ; une arme magique tirée à distance se juge à la main, la couche orange ne le sait pas.",
           "brick": "other"
         },
         {
-          "text": "les attaques à distance magiques ne peuvent traverser cette couche",
-          "missing": "Les sorts sont arrêtés (attaque de sort ou sauvegarde visée à travers le mur) ; une arme magique tirée à distance se juge à la main.",
+          "text": "A Passwall spell, or another spell of equal or greater level that can open a portal on a solid surface, destroys this layer",
+          "missing": "Seul Passe-muraille défait la couche verte ; un autre sort qui ouvre un passage se juge à la main (le MJ défait la couche).",
           "brick": "other"
         }
       ]

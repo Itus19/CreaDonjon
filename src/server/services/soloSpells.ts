@@ -57,6 +57,7 @@ import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible, ciblesDeZoneDuPj, murQuiArreteLeSortSolo } from "@/src/server/services/scenePlan";
+import { sortSurUnMurEnSolo } from "@/src/server/services/pansDeMur";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { pousserUnPresent } from "@/src/server/services/deplacementForceSolo";
 import { teleportationParSortSolo } from "@/src/server/services/teleportationSolo";
@@ -542,8 +543,10 @@ export async function castSoloSpell(
   // V3.2-127 (ADR 0132) : le mobilier entre le lanceur et chaque cible l'abrite, mesuré avant d'ouvrir le combat.
   // Un sort d'attaque : +2 ou +5 à la CA, refusé derrière un abri total. Une sauvegarde de Dextérité : +2 ou +5 au jet.
   const abris = new Map<string, number>();
+  // V4-181 (esquisse A) : un sort qui défait la couche du dessus d'un mur, ouvre un pan ou fait tomber le mur, lancé sur lui.
+  const murVise = params.campaignId && running && target ? await sortSurUnMurEnSolo(supabase, { campaignId: params.campaignId, combatId: running.id, actorEntityId: ctx.entityId, targetId: target.id, spellKey: spell.key }) : null;
   // V4-181 : un mur que les sorts ne traversent pas (Mur prismatique, Mur de force) entre le lanceur et une cible : le sort ne part pas.
-  if (params.campaignId && running) {
+  if (params.campaignId && running && !murVise) {
     for (const c of cibles) {
       if (await murQuiArreteLeSortSolo(supabase, { campaignId: params.campaignId, actorEntityId: ctx.entityId, targetId: c.id })) return { error: "total_cover" };
     }
@@ -663,7 +666,13 @@ export async function castSoloSpell(
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
   // V4-113 : les zones changées sans plan (poussée, téléportation), que la boucle de tour reporte dans la scène.
   const zonesForcees: Record<string, ZoneDeCombat> = {};
-  if (spell.genre === "attack") {
+  if (murVise) {
+    // V4-181 : ni jet ni dégâts, le sort agit sur le mur (Bourrasque sur la couche orange, Dissipation de la magie sur la violette).
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
+    detail.wall = { target: target?.id ?? null };
+  } else if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;

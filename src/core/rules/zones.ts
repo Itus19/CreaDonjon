@@ -33,6 +33,8 @@ export interface CoupFige {
   where?: "inside" | "active_side" | "breach" | "near";
   /** V4-181 : la distance au mur d'un coup `near`. */
   reach?: number;
+  /** V4-181 : la couche du mur qui porte ce coup. */
+  layer?: string;
   /** V4-181 : seule une créature qui voit est prise. */
   needs_sight?: boolean;
   /** V4-181 : les états tiennent par un effet qui dure (durée, sauvegarde répétée au DD figé). */
@@ -101,6 +103,7 @@ export const zZoneFigee = z.object({
         escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
         where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
         reach: z.number().positive().optional(),
+        layer: z.string().min(1).optional(),
         needs_sight: z.boolean().optional(),
         hold: z
           .object({
@@ -181,6 +184,7 @@ export function figerZone(
             ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
             ...(h.where ? { where: h.where } : {}),
             ...(h.reach !== undefined ? { reach: h.reach } : {}),
+            ...(h.layer ? { layer: h.layer } : {}),
             ...(h.needs_sight ? { needs_sight: true } : {}),
             ...(h.hold
               ? {
@@ -264,6 +268,8 @@ export interface ZonePosee {
   ruleKey?: string;
   /** V4-179 : les pans brisés d'un mur (leur rang le long du tracé) : le pas et la vue y passent. */
   breches?: number[];
+  /** V4-181 : les couches tombées d'un mur en couches (Mur prismatique) : leurs coups et ce qu'elles arrêtaient cessent. */
+  couchesTombees?: string[];
 }
 
 /**
@@ -276,6 +282,8 @@ export function zonesPosees(
   centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null,
   /** V4-179 : les pans brisés d'un mur, lus sur son objet de sort (`brechesDuMur`). */
   brechesDe?: (e: EffetAZone & { zone: ZoneFigee }) => number[],
+  /** V4-181 : les couches tombées d'un mur en couches, lues sur son objet de sort (`couchesTombees`). */
+  couchesDe?: (e: EffetAZone & { zone: ZoneFigee }) => string[],
 ): ZonePosee[] {
   const out: ZonePosee[] = [];
   for (const e of effects) {
@@ -284,7 +292,18 @@ export function zonesPosees(
     const centre = centreDe(avecZone);
     if (!centre) continue;
     const breches = e.zone.wall?.panels && brechesDe ? brechesDe(avecZone) : [];
-    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}), ...(breches.length > 0 ? { breches } : {}) });
+    const couchesTombees = e.zone.wall?.layers && couchesDe ? couchesDe(avecZone) : [];
+    out.push({
+      instanceId: e.instanceId,
+      label: e.label,
+      source: e.source,
+      bearer: e.bearer,
+      centre,
+      zone: e.zone,
+      ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
+      ...(breches.length > 0 ? { breches } : {}),
+      ...(couchesTombees.length > 0 ? { couchesTombees } : {}),
+    });
   }
   return out;
 }
@@ -563,8 +582,8 @@ export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apr
  * total derrière un mur qui bloque le passage (`bonus` `null`), sinon le plus
  * fort de ceux qui en donnent (Barrière de lames : supérieur, +5). `null` : aucun.
  */
-export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point, opts: { sort?: boolean } = {}): { label: string; bonus: number | null } | null {
-  const total = murEntre(zones, de, vers) ?? (opts.sort ? murQuiArreteLesSorts(zones, de, vers) : null);
+export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point, opts: { sort?: boolean; attaque?: boolean } = {}): { label: string; bonus: number | null } | null {
+  const total = murEntre(zones, de, vers) ?? (opts.sort ? murQuiArreteLesSorts(zones, de, vers, opts.attaque === true) : null);
   if (total) return { label: total.label, bonus: null };
   let meilleur: { label: string; bonus: number } | null = null;
   for (const z of zones) {
@@ -588,12 +607,82 @@ export function estUnProjectile(p: { proprietes?: readonly string[]; texte?: str
 
 /** V4-181 : un mur qui dévie les projectiles ordinaires (Mur de vent) sur la ligne du tireur à la cible. */
 export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
-  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_projectiles === true && traverseLeMur(z, de, vers)) ?? null;
+  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_projectiles === true && arreteEncore(z, "projectiles") && traverseLeMur(z, de, vers)) ?? null;
 }
 
 /** V4-181 : un mur que les sorts et les attaques magiques à distance ne traversent pas (Mur prismatique), sur la ligne du lanceur à la cible. */
-export function murQuiArreteLesSorts(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
-  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_spells === true && traverseLeMur(z, de, vers)) ?? null;
+export function murQuiArreteLesSorts(zones: readonly ZonePosee[], de: Point, vers: Point, attaque = false): ZonePosee | null {
+  return (
+    zones.find((z) => estUnMur(z) && z.zone.wall.blocks_spells === true && (arreteEncore(z, "spells") || (attaque && arreteEncore(z, "magic_ranged"))) && traverseLeMur(z, de, vers)) ?? null
+  );
+}
+
+/**
+ * V4-181 — ce que le mur arrête encore : sans couches, ce que dit sa fiche ; en couches, tant qu'une couche
+ * debout porte cet arrêt (la rouge, les projectiles ; l'orange, les attaques magiques ; l'indigo, les sorts).
+ */
+function arreteEncore(z: ZonePosee, quoi: "projectiles" | "magic_ranged" | "spells"): boolean {
+  const couches = z.zone.wall?.layers;
+  if (!couches) return true;
+  return couches.some((c) => c.blocks === quoi && !(z.couchesTombees ?? []).includes(c.id));
+}
+
+/** V4-181 — les coups du mur que ses couches debout portent encore (un coup sans couche frappe toujours). */
+export function coupsActifs(z: ZonePosee): CoupFige[] {
+  const tombees = z.couchesTombees ?? [];
+  return (z.zone.hits ?? []).filter((h) => !h.layer || !tombees.includes(h.layer));
+}
+
+export const MARQUE_DE_COUCHE = "couche:";
+
+/** V4-181 — les dégâts subis par chaque couche (`couche:<id>:<dégâts>`), ou `x` pour une couche tombée d'un coup (un sort). */
+export function degatsDesCouches(conditions: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of conditions) {
+    if (!c.startsWith(MARQUE_DE_COUCHE)) continue;
+    const [id, d] = c.slice(MARQUE_DE_COUCHE.length).split(":");
+    if (!id) continue;
+    out.set(id, d === "x" ? Number.POSITIVE_INFINITY : Number(d));
+  }
+  return out;
+}
+
+/** V4-181 — les couches tombées : assez de dégâts de leur type, ou défaites par leur sort. */
+export function couchesTombees(wall: Pick<ZoneWall, "layers">, conditions: readonly string[]): string[] {
+  const subis = degatsDesCouches(conditions);
+  return (wall.layers ?? []).filter((c) => (subis.get(c.id) ?? 0) >= (c.damage?.amount ?? Number.POSITIVE_INFINITY)).map((c) => c.id);
+}
+
+/** V4-181 — le rang de la première couche debout (celle qu'on attaque), ou `null` : toutes sont tombées. */
+export function coucheDuDessus(wall: Pick<ZoneWall, "layers">, tombees: readonly string[]): number | null {
+  const i = (wall.layers ?? []).findIndex((c) => !tombees.includes(c.id));
+  return i < 0 ? null : i;
+}
+
+/**
+ * V4-181 — frapper la couche du dessus : seuls les dégâts de son type comptent (25 de froid pour la rouge) ;
+ * `ouvrir`, elle tombe d'un coup (son sort). Rend les marques nouvelles, ce qu'il lui reste et si tout le mur tombe.
+ */
+export function frapperUneCouche(
+  wall: Pick<ZoneWall, "layers">,
+  conditions: readonly string[],
+  rang: number,
+  coup: { degats: { type?: string; montant: number }[] } | { ouvrir: true },
+): { conditions: string[]; subis: number; restants: number; cede: boolean; murTombe: boolean } {
+  const couche = wall.layers?.[rang];
+  if (!couche) throw new Error("couche inconnue");
+  const seuil = couche.damage?.amount ?? 0;
+  const avant = degatsDesCouches(conditions).get(couche.id) ?? 0;
+  const autres = conditions.filter((c) => !c.startsWith(`${MARQUE_DE_COUCHE}${couche.id}:`));
+  if ("ouvrir" in coup) {
+    const suite = [...autres, `${MARQUE_DE_COUCHE}${couche.id}:x`];
+    return { conditions: suite, subis: 0, restants: 0, cede: true, murTombe: couchesTombees(wall, suite).length === (wall.layers ?? []).length };
+  }
+  const subis = couche.damage ? coup.degats.filter((d) => d.type === couche.damage!.type).reduce((s, d) => s + d.montant, 0) : 0;
+  const apres = Math.min(seuil, avant + subis);
+  const suite = apres > 0 ? [...autres, `${MARQUE_DE_COUCHE}${couche.id}:${apres}`] : autres;
+  const cede = couche.damage !== undefined && apres >= seuil;
+  return { conditions: suite, subis: apres - avant, restants: Math.max(0, seuil - apres), cede, murTombe: cede && couchesTombees(wall, suite).length === (wall.layers ?? []).length };
 }
 
 /** Un mur qui bloque le passage sur la ligne de l'attaquant à la cible : abri total (rien ne le traverse). */
@@ -665,7 +754,7 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature));
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -692,7 +781,7 @@ export function coupsDeLaZoneQuiArrive(p: {
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {
-  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("enter"));
   if (coups.length === 0 || !p.centreAvant) return [];
   const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
   const out: CoupDue[] = [];
@@ -721,7 +810,7 @@ export function coupsDuMoment(p: {
   const pos = p.creature.pos;
   for (const z of p.zones) {
     // V4-143 : la région de chaque coup (dans le mur, ou près de son côté actif).
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && dansLaRegionDuCoup(z, h, pos));
+    const coups = coupsActifs(z).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && dansLaRegionDuCoup(z, h, pos));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
     const cle = cleDeZone(z.instanceId, p.creature.id);
@@ -1048,7 +1137,7 @@ export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Po
  * l'apparition n'a lieu qu'une fois.
  */
 export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (CreatureEnZone & { pos: Point | null })[]; campDe: (id: string) => string | null }): CoupDue[] {
-  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("appear"));
+  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("appear"));
   if (coups.length === 0) return [];
   const out: CoupDue[] = [];
   for (const c of p.creatures) {

@@ -243,6 +243,8 @@ export const zZoneHit = z
     where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
     /** V4-181 : pour `where: "near"`, la distance au mur (mètres, d'un côté comme de l'autre) où le coup frappe (Mur prismatique : 6 m). */
     reach: z.number().positive().max(60).optional(),
+    /** V4-181 : la couche du mur à qui ce coup appartient ; elle tombée, il ne frappe plus. */
+    layer: z.string().min(1).max(40).optional(),
     /** V4-181 : seule une créature qui voit (pas Aveuglée) est prise (« une autre créature qui voit le mur »). */
     needs_sight: z.boolean().optional(),
     /**
@@ -321,6 +323,25 @@ export const zZoneWall = z.object({
   fails_if_occupied: z.boolean().optional(),
   /** V4-181 : les sorts et les attaques magiques à distance ne le traversent pas (couches orange et indigo du Mur prismatique). */
   blocks_spells: z.boolean().optional(),
+  /**
+   * V4-181 (esquisse A de l'auteur) — un mur en couches qu'on détruit une à une, dans l'ordre (Mur prismatique) :
+   * chacune tombe sous assez de dégâts d'un type (`damage`) ou par un sort (`spells`) ; ses coups (`hits[].layer`)
+   * et ce qu'elle arrête (`blocks`) cessent avec elle. Toutes tombées, le mur tombe. `layers_ac` : la CA du mur.
+   */
+  layers: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z][a-z0-9_]*$/),
+        label: z.string().min(1).max(40),
+        damage: z.object({ type: z.string().min(1).max(30), amount: z.number().int().positive() }).optional(),
+        spells: z.array(z.string().min(1)).max(6).optional(),
+        blocks: z.enum(["projectiles", "magic_ranged", "spells"]).optional(),
+      }),
+    )
+    .min(1)
+    .max(10)
+    .optional(),
+  layers_ac: z.number().int().min(1).max(30).optional(),
   /** V4-179 : les sorts qui font tomber le mur entier (Désintégration contre un Mur de force). */
   destroyed_by: z.array(z.string().min(1).max(120)).max(10).optional(),
 });

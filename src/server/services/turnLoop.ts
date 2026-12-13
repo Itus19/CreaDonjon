@@ -743,7 +743,7 @@ async function applyResolvedTurn(
   // (immunités et vulnérabilités du mur), jamais aux PV de l'objet du sort. Lu seulement pour une telle cible.
   let phraseDuPan: string | null = null;
   const libelleCible = (record.detail.intent as { target_label?: string | null } | undefined)?.target_label ?? null;
-  if (combatDuTour && cleCible?.startsWith("participant:") && libelleCible && /, pan \d+$/.test(libelleCible)) {
+  if (combatDuTour && cleCible?.startsWith("participant:") && libelleCible && /, (?:pan \d+|couche [^,]+)$/.test(libelleCible)) {
     const lignes = lignesDuCombat.length > 0 ? lignesDuCombat : await listCombatParticipants(supabase, combatDuTour);
     const objet = lignes.find((l) => `participant:${l.id}` === cleCible);
     const moi = lignes.find((l) => l.entity_id === params.entityId);
@@ -751,7 +751,7 @@ async function applyResolvedTurn(
     const pan = objet && depuis && estObjetDeSort(objet) ? await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combatDuTour, lignes, pcEntityIds: new Set([params.entityId]), callerIsGm: true, objet, rang: { depuis } }) : null;
     if (pan) {
       const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === cleCible ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
-      if (coups.length > 0) phraseDuPan = await frapperLePanVise(supabase, { campaignId: params.campaignId, pan, coup: { degats: coups }, callerIsGm: true });
+      if (coups.length > 0) phraseDuPan = await frapperLePanVise(supabase, { campaignId: params.campaignId, pan, coup: { degats: coups }, callerIsGm: true, tomber: { combatId: combatDuTour, lignes, pcEntityIds: new Set([params.entityId]) } });
       effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== cleCible));
     }
   }

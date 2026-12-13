@@ -1031,8 +1031,9 @@ export async function resolveTargetedRoll(
     const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
     panVise = await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds: pcs, callerIsGm: !joueur, objet: cibleLue, rang: input.pan });
     if (!panVise) return { ok: false, reason: "untargetable" };
-    // Un sort à sauvegarde n'agit que s'il ouvre le pan ou fait tomber le mur (Désintégration) ; un mur sans pans ne se frappe pas.
-    if (input.kind === "spell_save" ? input.action.kind !== "spell" || effetDuSortSurLeMur(panVise, input.action.spellKey) === null : panVise.ac === null) return { ok: false, reason: "untargetable" };
+    // Un sort à sauvegarde n'agit que s'il ouvre le pan ou fait tomber le mur (Désintégration) ; un mur sans pans ne se frappe pas,
+    // ni une couche que seul un sort défait (V4-181 : l'orange, la verte, l'indigo, la violette du Mur prismatique).
+    if (input.kind === "spell_save" ? input.action.kind !== "spell" || effetDuSortSurLeMur(panVise, input.action.spellKey) === null : panVise.ac === null || panVise.couche?.typeDeDegats === null) return { ok: false, reason: "untargetable" };
   }
   const target: CombatParticipantRow = panVise ? { ...cibleLue, label: panVise.label, ac: panVise.ac, hp_current: panVise.restants, hp_max: panVise.hp } : cibleLue;
   // V3.1-183 (ADR 0078) : un joueur agit avec son PJ, ou avec une créature qu'il pilote (invoquée par son PJ).
@@ -1106,7 +1107,7 @@ export async function resolveTargetedRoll(
     // V4-143 : un Mur de force ou de pierre entre les deux ; V4-179 : ou l'abri d'un mur (Barrière de lames).
     const mur =
       poses && attaquantRow
-        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort })
+        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort, attaque: sort })
         : null;
     if (mur && mur.bonus === null && attaquantRow) {
       fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
@@ -2094,7 +2095,7 @@ export async function resolveTargetedRoll(
       fait(
         effetDuSortSurLeMur(panVise, action.spellKey) === "tombe"
           ? await faireTomberLeMur(supabase, { campaignId: params.campaignId, combatId: combat.id, pan: panVise, lignes, pcEntityIds, callerIsGm: !joueur })
-          : await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { ouvrir: true }, callerIsGm: !joueur }),
+          : await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { ouvrir: true }, callerIsGm: !joueur, tomber: { combatId: combat.id, lignes, pcEntityIds } }),
       );
     } else if (input.kind === "spell_save" && (input.extraTargetIds ?? []).some((id) => id !== target.id)) {
       // V4-144 (esquisse A) : plusieurs cibles cochées — les dégâts une fois, chaque sauvegarde lancée par le serveur (exécuteur unique).
@@ -2466,7 +2467,8 @@ export async function resolveTargetedRoll(
   // V4-179 : les dégâts sur un pan de mur s'écrivent sur son objet de sort (immunités et vulnérabilités du mur) ; rien d'autre ne le touche.
   if (panVise) {
     const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === targetKey ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
-    if (coups.length > 0) fait(await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { degats: coups }, callerIsGm: !joueur }));
+    const tomber = { combatId: combat.id, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds };
+    if (coups.length > 0) fait(await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { degats: coups }, callerIsGm: !joueur, tomber }));
     effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== targetKey));
   }
   // V4-133 : la Faveur d'attaque irrésistible : les dégâts contondants, perforants et tranchants du personnage ignorent la Résistance.

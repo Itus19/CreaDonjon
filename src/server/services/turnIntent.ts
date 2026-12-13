@@ -199,6 +199,9 @@ function targetTerms(label: string): string[] {
   // V4-179 : un pan de mur (« Mur de pierre, pan 3 ») se dit par le nom du mur, ou « le mur ».
   const pan = /^(.+), pan \d+$/.exec(label);
   if (pan) return [...new Set([label, pan[1]!, "mur"])];
+  // V4-181 : la couche du dessus d'un mur en couches (« Mur prismatique, couche rouge ») se dit aussi « la couche rouge ».
+  const couche = /^(.+), (couche [^,]+)$/.exec(label);
+  if (couche) return [...new Set([label, couche[1]!, couche[2]!, "mur"])];
   const withoutRank = label.replace(/\s+\d+$/, "").trim();
   // V3.2-97 : « les gobelins » désigne toute la bande — un sort de zone les touche tous.
   return withoutRank !== "" && withoutRank !== label ? [...new Set([label, withoutRank, pluralFr(withoutRank)])] : [label];

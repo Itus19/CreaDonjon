@@ -746,7 +746,22 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             )}
           </div>
         )}
-        {panTouche && !panTouche.tombe && combatId && (
+        {panTouche?.couches && combatId && (
+          <CarteDeCouches
+            pan={panTouche}
+            couches={panTouche.couches}
+            onViser={() => viserUnPan({ ...panTouche, combatId })}
+            onDefaire={
+              mj && onMur
+                ? () => {
+                    setPanTouche(null);
+                    void envoyer({ objetId: panTouche.objetId, faireTomber: panTouche.rang });
+                  }
+                : null
+            }
+          />
+        )}
+        {panTouche && !panTouche.tombe && !panTouche.couches && combatId && (
           <div className="flex flex-wrap items-center gap-2" data-testid="plan-pan">
             <span className="text-ink">
               {panTouche.ca === null ? t("panTombe", { nom: panTouche.label }) : t("panCarte", { nom: panTouche.label, ca: panTouche.ca, restants: panTouche.restants, pv: panTouche.pv })}
@@ -824,6 +839,46 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             )}
           </div>
         </section>
+      )}
+    </div>
+  );
+}
+
+/**
+ * V4-181 (esquisse A) — la carte d'un mur en couches (Mur prismatique) : chaque couche en pastille, les tombées
+ * barrées, celle du dessus en tête avec ce qui la défait ; « Attaquer la couche » la met en tête des cibles de
+ * l'outil de dés. Le MJ peut la défaire à la main (le sort qui la défait n'a pas de jet ciblé : Passe-muraille,
+ * Lumière du jour, Dissipation de la magie).
+ */
+function CarteDeCouches({ pan, couches, onViser, onDefaire }: { pan: PanDeMurTouche; couches: NonNullable<PanDeMurTouche["couches"]>; onViser: () => void; onDefaire: (() => void) | null }) {
+  const t = useTranslations("planCombat");
+  const dessus = couches[pan.rang];
+  if (!dessus) return null;
+  const nomDuMur = pan.label.replace(/, couche [^,]+$/, "");
+  const type = (k: string) => (t.has(`coucheType.${k}`) ? t(`coucheType.${k}`) : k);
+  const sort = (k: string) => (t.has(`coucheSort.${k}`) ? t(`coucheSort.${k}`) : k);
+  const comment = dessus.typeDeDegats ? t("coucheDegats", { restants: pan.restants, type: type(dessus.typeDeDegats) }) : dessus.sorts.map(sort).join(", ");
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="plan-couches">
+      <span className="text-ink">{t("coucheCarte", { nom: nomDuMur, ca: pan.ca ?? 0 })}</span>
+      <span className="flex flex-wrap items-center gap-1">
+        {couches.map((c, i) => (
+          <span
+            key={c.id}
+            className={c.tombee ? "text-ink-soft line-through" : i === pan.rang ? "rounded border border-accent px-1 font-semibold text-ink" : "text-ink-soft"}
+            data-testid={`plan-couche-${c.id}`}
+          >
+            {c.tombee ? `✕ ${c.label}` : i === pan.rang ? `${c.label} (${comment})` : c.label}
+          </span>
+        ))}
+      </span>
+      <button type="button" className={BOUTON_PETIT} onClick={onViser}>
+        {t(dessus.typeDeDegats ? "attaquerLaCouche" : "viserLaCouche", { c: dessus.label })}
+      </button>
+      {onDefaire && (
+        <button type="button" className={BOUTON_PETIT} onClick={onDefaire}>
+          {t("defaireLaCouche", { c: dessus.label })}
+        </button>
       )}
     </div>
   );

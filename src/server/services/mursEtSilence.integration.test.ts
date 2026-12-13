@@ -213,6 +213,30 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(plan.ok && plan.zones.some((z) => z.id === zoneId)).toBe(false);
   }, 60000);
 
+  it("V4-181 (esquisse A) — Mur prismatique : la couche du dessus se vise ; le bon type de dégâts la fait tomber, le MJ défait la suivante", async () => {
+    await lancer("prismatic-wall", 9, { x: 150, y: 150 });
+    const objet = (await listCombatParticipants(client(gm), combatId)).find((l) => l.rule_key === "prismatic-wall")!;
+    const frapper = (total: number, type: string, pan = 0) =>
+      resolveTargetedRoll(client(gm), {
+        campaignId, combatId, callerId: gm.id, locale: "fr", callerIsGm: true,
+        input: { kind: "damage", actor: { kind: "character", entityId: mira }, action: { kind: "weapon", itemId: "aucune" }, targetId: objet.id, pan, advantage: "normal", critical: false, secret: false },
+        preset: { damage: { total, type } },
+      });
+    const feu = await frapper(30, "fire");
+    expect(feu.ok && feu.facts.join(" ")).toContain("aucun dégât de froid");
+    const froid = await frapper(25, "cold");
+    expect(froid.ok && froid.facts.join(" ")).toContain("couche rouge tombe");
+    // La rouge tombée, la couche visée est l'orange (rang 1) : la rouge ne se vise plus, et l'orange ne s'attaque pas (seul un sort la défait).
+    expect(await frapper(25, "cold", 0)).toEqual({ ok: false, reason: "untargetable" });
+    expect(await frapper(25, "cold", 1)).toEqual({ ok: false, reason: "untargetable" });
+    expect(await faireTomberUnPan(client(gm), { campaignId, combatId, userId: gm.id, objetId: objet.id, rang: 1 })).toMatchObject({ ok: true, phrase: expect.stringContaining("couche orange tombe") });
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    const couches = plan.ok ? plan.zones.find((z) => z.label === "Mur prismatique")?.mur?.couches : undefined;
+    expect(couches?.ca).toBe(10);
+    expect(couches?.liste.filter((c) => c.tombee).map((c) => c.id)).toEqual(["rouge", "orange"]);
+    await admin.from("combat_participants").delete().eq("id", objet.id);
+  }, 90000);
+
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
     await lancer("silence", 2, { x: 40, y: 42 });
     expect(await lanceurSousSilence(client(a), { campaignId, entityId: mira, callerIsGm: false })).toBe(true);

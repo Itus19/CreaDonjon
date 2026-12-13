@@ -416,6 +416,14 @@ export interface MurDurable {
   tombeSous?: string[];
   /** V4-181 : sa première pose repousse qui est pris dedans ; le lanceur choisit le côté de chacun. */
   repousseALaPose?: boolean;
+  /** V4-181 (esquisse A) : un mur en couches (Mur prismatique), détruites une à une (miroir de `CouchesDuPlan`). */
+  couches?: CouchesDurables;
+}
+
+/** V4-181 — les couches d'un mur, dans l'ordre (de la rouge à la violette) : tombée ou non, et ce qui la défait. */
+export interface CouchesDurables {
+  ca: number;
+  liste: { id: string; label: string; tombee: boolean; degats: number; seuil: number | null; typeDeDegats: string | null; sorts: string[] }[];
 }
 
 /** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
@@ -527,6 +535,8 @@ export interface PanDeMurTouche {
   tombeSous?: string[];
   /** V4-181 (esquisse A) : un pan tombé (une brèche) et ses voisins encore debout, que le MJ peut faire s'effondrer. */
   tombe?: { voisins: number[] };
+  /** V4-181 (esquisse A) : un mur en couches ; `rang` est la couche du dessus, la première debout. */
+  couches?: CouchesDurables["liste"];
 }
 
 /** La place d'un point le long du tracé d'un mur : sa distance au tracé et son abscisse (mètres, depuis le premier bout ; l'angle × rayon pour un anneau). */
@@ -563,11 +573,18 @@ function pointDuTrace(mur: MurDurable, centre: Point, abscisse: number): Point {
 export function panDeMurSous(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[], p: Point): PanDeMurTouche | null {
   for (const z of zones) {
     const mur = z.mur;
-    if (!mur || (!mur.pans && !mur.tombeSous)) continue;
+    if (!mur || (!mur.pans && !mur.tombeSous && !mur.couches)) continue;
     const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
     if (!centre) continue;
     const trace = surLeTrace(mur, centre, p);
     if (trace.distance > Math.max(mur.epaisseur / 2, 0.75)) continue;
+    if (mur.couches) {
+      const rang = mur.couches.liste.findIndex((c) => !c.tombee);
+      const dessus = mur.couches.liste[rang];
+      if (!dessus) continue;
+      const pv = dessus.seuil ?? 0;
+      return { zoneId: z.id, objetId: z.ancreId, rang, label: `${z.label}, couche ${dessus.label}`, ca: mur.couches.ca, pv, restants: Math.max(0, pv - dessus.degats), couches: mur.couches.liste };
+    }
     if (!mur.pans) return { zoneId: z.id, objetId: z.ancreId, rang: 0, label: z.label, ca: null, pv: 0, restants: 0, tombeSous: mur.tombeSous ?? [] };
     const rang = Math.min(mur.pans.nombre - 1, Math.max(0, Math.floor(trace.abscisse / mur.pans.longueur)));
     if (mur.pans.breches.includes(rang)) {

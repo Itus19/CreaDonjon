@@ -70,3 +70,27 @@ describe("V4-181 (esquisses A et A) — la poussée choisie, l'effondrement prop
     expect(retourne!.vers.y).toBeLessThan(10);
   });
 });
+
+describe("V4-181 (esquisse A) — la couche du dessus d'un Mur prismatique se vise", () => {
+  const couche = (id: string, tombee: boolean, seuil: number | null, typeDeDegats: string | null, degats = 0, sorts: string[] = []) => ({ id, label: id, tombee, degats, seuil, typeDeDegats, sorts });
+  const prisme: ZoneDurable = {
+    ...glace,
+    label: "Mur prismatique",
+    mur: {
+      ...glace.mur!,
+      pans: undefined,
+      couches: { ca: 10, liste: [couche("rouge", true, 25, "cold", 25), couche("orange", false, null, null, 0, ["gust-of-wind"]), couche("jaune", false, 60, "force", 12)] },
+    },
+  };
+
+  it("la première couche debout est visée, avec sa CA ; une couche de dégâts compte ce qui lui reste", () => {
+    expect(panDeMurSous([prisme], jetons, { x: 20, y: 10 })).toMatchObject({ rang: 1, label: "Mur prismatique, couche orange", ca: 10, pv: 0, restants: 0 });
+    const jaune = { ...prisme, mur: { ...prisme.mur!, couches: { ca: 10, liste: prisme.mur!.couches!.liste.map((c) => ({ ...c, tombee: c.id !== "jaune" })) } } };
+    expect(panDeMurSous([jaune], jetons, { x: 20, y: 10 })).toMatchObject({ rang: 2, pv: 60, restants: 48 });
+  });
+
+  it("toutes tombées, le mur ne se touche plus", () => {
+    const fini = { ...prisme, mur: { ...prisme.mur!, couches: { ca: 10, liste: prisme.mur!.couches!.liste.map((c) => ({ ...c, tombee: true })) } } };
+    expect(panDeMurSous([fini], jetons, { x: 20, y: 10 })).toBeNull();
+  });
+});

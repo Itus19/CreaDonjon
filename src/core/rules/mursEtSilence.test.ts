@@ -12,6 +12,10 @@ import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
   arretAvantLeMur,
+  coucheDuDessus,
+  couchesTombees,
+  coupsActifs,
+  frapperUneCouche,
   brechesDuMur,
   degatsDesPans,
   frapperUnPan,
@@ -517,5 +521,50 @@ describe("V4-181 — les restes du Mur prismatique", () => {
     expect(abriDesMurs([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBeNull();
     expect(abriDesMurs([z], { x: 10, y: 5 }, { x: 10, y: 15 }, { sort: true })).toEqual({ label: "Mur prismatique", bonus: null });
     expect(z.zone.wall?.fails_if_occupied).toBe(true);
+  });
+});
+
+describe("V4-181 (esquisse A) — les couches du Mur prismatique se détruisent une à une", () => {
+  /** Le mur relu avec les marques de couches de son objet de sort. */
+  const prismeAvec = (conds: string[]) => {
+    const effets = lancer("prismatic-wall", 9).map((e, i) => effectFromRow({ id: `row-${i}`, ...effectToRow(e, e.instanceId) }, MAGE)!);
+    return zonesPosees(effets, () => ({ x: 10, y: 10 }), undefined, (e) => couchesTombees(e.zone.wall!, conds))[0]!;
+  };
+
+  it("sept couches dans l'ordre, CA 10 ; la rouge est dessus", () => {
+    const z = prismeAvec([]);
+    expect(z.zone.wall?.layers?.map((c) => c.id)).toEqual(["rouge", "orange", "jaune", "verte", "bleue", "indigo", "violette"]);
+    expect(z.zone.wall?.layers_ac).toBe(10);
+    expect(coucheDuDessus(z.zone.wall!, [])).toBe(0);
+    expect(coupsActifs(z)).toHaveLength(8);
+  });
+
+  it("seuls les dégâts du bon type comptent : 25 de froid font tomber la rouge, qui n'arrête plus les flèches", () => {
+    const wall = prismeAvec([]).zone.wall!;
+    const feu = frapperUneCouche(wall, [], 0, { degats: [{ type: "fire", montant: 40 }] });
+    expect(feu).toMatchObject({ subis: 0, restants: 25, cede: false });
+    const froid = frapperUneCouche(wall, ["couche:rouge:10"], 0, { degats: [{ type: "cold", montant: 15 }] });
+    expect(froid).toMatchObject({ subis: 15, restants: 0, cede: true, murTombe: false });
+    expect(froid.conditions).toContain("couche:rouge:25");
+    const z = prismeAvec(froid.conditions);
+    expect(z.couchesTombees).toEqual(["rouge"]);
+    expect(coucheDuDessus(z.zone.wall!, z.couchesTombees!)).toBe(1);
+    expect(coupsActifs(z)).toHaveLength(7);
+    expect(coupsActifs(z).some((h) => h.damage?.damage_type === "fire")).toBe(false);
+    expect(murQuiDevie([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBeNull();
+    // L'indigo tient encore : les sorts sont toujours arrêtés.
+    expect(murQuiArreteLesSorts([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBe(z);
+  });
+
+  it("son sort défait une couche d'un coup ; l'indigo tombée, les sorts passent, sauf une attaque magique si l'orange tient", () => {
+    const wall = prismeAvec([]).zone.wall!;
+    const sansIndigo = ["couche:rouge:x", "couche:jaune:x", "couche:verte:x", "couche:bleue:x", "couche:indigo:x"];
+    const z = prismeAvec(sansIndigo);
+    expect(murQuiArreteLesSorts([z], { x: 10, y: 5 }, { x: 10, y: 15 })).toBeNull();
+    expect(murQuiArreteLesSorts([z], { x: 10, y: 5 }, { x: 10, y: 15 }, true)).toBe(z);
+    const orange = frapperUneCouche(wall, sansIndigo, 1, { ouvrir: true });
+    expect(orange).toMatchObject({ cede: true, murTombe: false });
+    const derniere = frapperUneCouche(wall, orange.conditions, 6, { ouvrir: true });
+    expect(derniere.murTombe).toBe(true);
   });
 });

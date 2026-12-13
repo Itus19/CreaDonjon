@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { brechesDuMur, murQuiDevie, coutDuPas, degatsDesPans, nombreDePans, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { brechesDuMur, couchesTombees, degatsDesCouches, murQuiDevie, coutDuPas, degatsDesPans, nombreDePans, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -54,6 +54,11 @@ export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: r
     (e) => {
       const objet = objetDe(e);
       return objet ? brechesDuMur(e.zone, etatsDeLaLigne(objet)) : [];
+    },
+    // V4-181 : les couches tombées d'un mur en couches, marquées de même.
+    (e) => {
+      const objet = objetDe(e);
+      return objet && e.zone.wall ? couchesTombees(e.zone.wall, etatsDeLaLigne(objet)) : [];
     },
   );
   return { effets: [...effets], zones, campDe: (cle) => {
@@ -169,6 +174,13 @@ export interface MurDuPlan {
   tombeSous?: string[];
   /** V4-181 : sa première pose repousse qui est pris dedans, du côté que le lanceur choisit (Mur de pierre, de glace, de force). */
   repousseALaPose?: boolean;
+  /** V4-181 (esquisse A) : un mur en couches (Mur prismatique) : sa CA, et chaque couche dans l'ordre, tombée ou non. */
+  couches?: CouchesDuPlan;
+}
+
+export interface CouchesDuPlan {
+  ca: number;
+  liste: { id: string; label: string; tombee: boolean; degats: number; seuil: number | null; typeDeDegats: string | null; sorts: string[] }[];
 }
 
 export interface PansDuPlan {
@@ -256,6 +268,26 @@ export function zonesDuPlan(
                     : {}),
                   ...(e.zone.wall.destroyed_by ? { tombeSous: [...e.zone.wall.destroyed_by] } : {}),
                   ...(e.zone.wall.pushes_out && e.zone.wall.size === undefined ? { repousseALaPose: true } : {}),
+                  ...(e.zone.wall.layers
+                    ? (() => {
+                        const tombees = couchesTombees(e.zone.wall, etats);
+                        const subis = degatsDesCouches(etats);
+                        return {
+                          couches: {
+                            ca: e.zone.wall.layers_ac ?? 10,
+                            liste: e.zone.wall.layers.map((c) => ({
+                              id: c.id,
+                              label: c.label,
+                              tombee: tombees.includes(c.id),
+                              degats: Number.isFinite(subis.get(c.id) ?? 0) ? (subis.get(c.id) ?? 0) : (c.damage?.amount ?? 0),
+                              seuil: c.damage?.amount ?? null,
+                              typeDeDegats: c.damage?.type ?? null,
+                              sorts: [...(c.spells ?? [])],
+                            })),
+                          },
+                        };
+                      })()
+                    : {}),
                 };
               })(),
             },
@@ -308,11 +340,11 @@ export async function effetsDesZonesPour(
  */
 export async function murEntreLesLignes(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; /** V4-181 : un sort (le Mur prismatique l'arrête). */ sort?: boolean },
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; /** V4-181 : un sort (le Mur prismatique l'arrête) ; `attaque` : une attaque de sort (la couche orange l'arrête aussi). */ sort?: boolean; attaque?: boolean },
 ): Promise<{ label: string; bonus: number | null } | null> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
-  return abriDesMurs(zones, p.de, p.vers, { sort: p.sort === true });
+  return abriDesMurs(zones, p.de, p.vers, { sort: p.sort === true, attaque: p.attaque === true });
 }
 
 /** V4-181 — le mur qui dévie un projectile tiré de `de` vers `vers` (Mur de vent) : son nom, ou `null`. Même coût que `murEntreLesLignes`. */
