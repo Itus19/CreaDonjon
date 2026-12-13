@@ -15148,7 +15148,7 @@
     }
   },
   "wind-wall": {
-    "_regle": "Mur de vent (sort, niveau 3, concentration 1 minute) : un mur de vent droit de 15 m, 4,50 m de haut et 30 cm d'épaisseur, posé sur l'objet du sort ; à son apparition, qui est dans le mur fait une sauvegarde de Force, 4d8 contondants, la moitié sur une réussite ; une flèche, un carreau ou un autre projectile ordinaire tiré à travers le mur dévie vers le haut et rate (V4-181).",
+    "_regle": "Mur de vent (sort, niveau 3, concentration 1 minute) : un mur de vent droit de 15 m, 4,50 m de haut et 30 cm d'épaisseur, posé sur l'objet du sort ; à son apparition, qui est dans le mur fait une sauvegarde de Force, 4d8 contondants, la moitié sur une réussite ; une flèche, un carreau ou un autre projectile ordinaire tiré à travers le mur dévie vers le haut et rate; une créature qui vole, de taille P ou moins, ou sous Forme gazeuse, ne le traverse pas ; un gaz (brouillard, nuage) ne passe pas où il se dresse (V4-181).",
     "activation": {
       "activations": [
         {
@@ -15242,23 +15242,15 @@
             "wall": {
               "blocks_projectiles": true,
               "free_shape": true,
-              "repels_gas": true
+              "repels_gas": true,
+              "bars": {
+                "flying_up_to": "small",
+                "conditions": [
+                  "forme_gazeuse"
+                ]
+              }
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Les créatures et objets volants de taille P ou inférieure ne peuvent pas traverser le mur",
-          "missing": "Le moteur ne suit pas le vol ; ce barrage se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Les créatures sous forme gazeuse ne peuvent pas le traverser",
-          "missing": "La forme gazeuse n'est pas suivie par le mur ; elle se joue à la main.",
-          "brick": "other"
         }
       ]
     }
@@ -16254,6 +16246,145 @@
         {
           "text": "Chaque créature prise dans la Sphère effectue un jet de sauvegarde de Constitution",
           "missing": "Poser la brume n'est pas une entrée : la sauvegarde de qui s'y trouve déjà au lancer se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "gaseous-form": {
+    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "gaseous-form",
+          "label": {
+            "fr": "Forme gazeuse",
+            "en": "Gaseous Form"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "gaseous-form"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Pour toute la durée, une créature consentante que vous touchez se métamorphose, ainsi que tout ce qu’elle porte, en nuage de brume."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "gaseous-form",
+          "label": {
+            "fr": "Forme gazeuse",
+            "en": "Gaseous Form"
+          },
+          "conditions": [
+            "forme_gazeuse"
+          ],
+          "modifiers": [
+            {
+              "target": "resist.bludgeoning",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "resist.piercing",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "resist.slashing",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "immune_condition.prone",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "save.str",
+              "op": "advantage"
+            },
+            {
+              "target": "save.dex",
+              "op": "advantage"
+            },
+            {
+              "target": "save.con",
+              "op": "advantage"
+            },
+            {
+              "target": "speed",
+              "op": "set",
+              "value": 0
+            },
+            {
+              "target": "speed.fly",
+              "op": "set",
+              "value": 10
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [
+            {
+              "event": "drops_to_zero",
+              "subject": "bearer"
+            },
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "restrictions": [
+            "no_speech",
+            "no_spellcasting"
+          ],
+          "passage": "La cible bénéficie de la Résistance aux dégâts contondants, perforants et tranchants, et de l’Immunité contre l’état À terre ; elle a aussi l’Avantage aux jets de sauvegarde de Force, Dextérité et Constitution."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Elle peut pénétrer dans l’espace d’une autre créature et l’occuper.",
+          "missing": "Le plan ne laisse pas encore deux jetons sur la même case ; le MJ pose le jeton à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
+          "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
+          "brick": "other"
+        },
+        {
+          "text": "La cible ne peut ni attaquer ni lancer de sorts.",
+          "missing": "Le sort est interdit (restriction) ; l'attaque n'a pas de restriction dans la liste fermée, la table la refuse à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Vous pouvez cibler une créature supplémentaire par niveau d’emplacement au-delà du 3e",
+          "missing": "Le nombre de cibles qui croît avec l'emplacement n'est pas lu ; un lancer par créature.",
           "brick": "other"
         }
       ]

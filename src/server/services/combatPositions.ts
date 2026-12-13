@@ -1,5 +1,5 @@
 import "server-only";
-import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
+import { coutDuPas, murQuiBloqueLePas, type Passant } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -28,6 +28,14 @@ import { espaceDifficilePour, rayonDeLEspace, surcoutDeLAllure } from "@/src/cor
 import { cleDEtat } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-181 — ce qu'un mur qui n'arrête que certains (Mur de vent) sait du pas posé à la main : ses états
+ * (Forme gazeuse). Le vol ne se lit pas encore sur un pas posé à la table (l'allure en vol arrive avec V4-182).
+ */
+function passantDe(etats: unknown): Passant {
+  return { etats: (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat) };
+}
 
 export type MoveResult =
   | {
@@ -136,7 +144,7 @@ export async function moveParticipant(
       const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
       const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
       const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: false });
-      if (murQuiBloqueLePas(scene.zones, before, params.position)) return { ok: false, reason: "wall" };
+      if (murQuiBloqueLePas(scene.zones, before, params.position, passantDe(etats))) return { ok: false, reason: "wall" };
     }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
@@ -222,7 +230,7 @@ export async function moveParticipant(
 
   // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet du MJ : signalé au journal, comme la peur ;
   // le MJ arbitre (V4-179 : le pas d'une joueuse est refusé plus haut). L'objet de sort qui porte le mur le déplace, lui.
-  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position) : null;
+  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, passantDe(etats)) : null;
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];

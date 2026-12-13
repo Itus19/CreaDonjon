@@ -3,6 +3,7 @@ import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
 import { EFFECT_TAGS } from "../../rules/dissiper";
 import { zConductBrick } from "../../rules/conduite";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
+import { TAILLES } from "../../rules/tailles";
 
 /**
  * V4-61 (ADR 0152) — LE vocabulaire commun de « ce que la règle fait en jeu ».
@@ -332,6 +333,16 @@ export const zZoneWall = z.object({
   free_shape: z.boolean().optional(),
   /** V4-181 : son vent fort tient les gaz à distance : là où il se dresse, une zone `scene.gas` n'est plus (Mur de vent). */
   repels_gas: z.boolean().optional(),
+  /**
+   * V4-181 : qui ne le traverse pas, alors que d'autres passent (Mur de vent) : une créature en vol de
+   * cette taille ou moins (`flying_up_to`), ou qui porte l'un de ces états (`conditions` : `forme_gazeuse`).
+   */
+  bars: z
+    .object({
+      flying_up_to: z.enum(TAILLES).optional(),
+      conditions: z.array(z.string().min(1).max(40)).min(1).max(4).optional(),
+    })
+    .optional(),
   /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
   movement_cost: z.number().int().min(2).max(10).optional(),
   /** V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique). */

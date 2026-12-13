@@ -764,9 +764,10 @@ export async function pasDuPjEnCombat(
   const pas = stepToward(planDuPas, at, pj.id, params.dest, reste, terrain);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, cout: 0, reached: pas?.reached ?? false, reste };
   // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas ; rien n'est lu sans objet de sort posé.
+  // V4-181 : le Mur de vent n'arrête que le personnage qui vole ce pas-ci en étant de taille P ou moins, ou sous Forme gazeuse.
   if (params.rows.some((r) => estObjetDeSort(r) && r.pos_x !== null && r.pos_y !== null)) {
     const zones = await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true });
-    const mur = murQuiBloqueLePas(zones.zones, at[pj.id]!, pas.point);
+    const mur = murQuiBloqueLePas(zones.zones, at[pj.id]!, pas.point, { vole, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, etats: etatsPj });
     if (mur) return { point: at[pj.id]!, metres: 0, cout: 0, reached: false, reste, mur: mur.label };
   }
   const depense = spendMovement(budget, pas.metres, vitesse);

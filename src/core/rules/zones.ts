@@ -6,6 +6,7 @@ import { substituteRefs } from "../formula/inspect";
 import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
+import { TAILLES, type Taille } from "./tailles";
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
@@ -612,14 +613,37 @@ export function traverseLeMur(z: ZonePosee, de: Point, vers: Point): boolean {
   return false;
 }
 
+/** L'état que porte une créature sous Forme gazeuse : le Mur de vent l'arrête (V4-181). */
+export const MARQUE_FORME_GAZEUSE = "forme_gazeuse";
+
+/**
+ * V4-181 — ce qu'on sait de qui fait le pas, pour un mur qui n'arrête que certains (Mur de vent) :
+ * vole-t-il ce pas-ci, sa taille, ses états. Absent : seuls les murs qui arrêtent tout le monde comptent.
+ */
+export interface Passant {
+  vole?: boolean;
+  taille?: Taille;
+  etats?: readonly string[];
+}
+
+/** Ce mur arrête-t-il ce passant ? Tout le monde (`blocks_movement`), ou ceux que `bars` nomme. */
+export function arreteLePassant(mur: ZoneWall, passant?: Passant): boolean {
+  if (mur.blocks_movement) return true;
+  const b = mur.bars;
+  if (!b || !passant) return false;
+  if (b.flying_up_to && passant.vole === true && passant.taille && TAILLES.indexOf(passant.taille) <= TAILLES.indexOf(b.flying_up_to)) return true;
+  return (b.conditions ?? []).some((c) => passant.etats?.includes(c) === true);
+}
+
 /**
  * Le mur qui bloque un pas (Mur de force, Mur de pierre : rien ne le
  * traverse) : le trajet le croise, ou finit dans son épaisseur. Une créature
- * déjà prise dans le mur (posé sur elle) peut en sortir. `null` : le pas passe.
+ * déjà prise dans le mur (posé sur elle) peut en sortir. Avec `passant`, aussi
+ * le mur qui n'arrête que lui (Mur de vent : petit volant, forme gazeuse). `null` : le pas passe.
  */
-export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point): ZonePosee | null {
+export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point, passant?: Passant): ZonePosee | null {
   for (const z of zones) {
-    if (!estUnMur(z) || !z.zone.wall.blocks_movement || dansLeMur(z, avant)) continue;
+    if (!estUnMur(z) || !arreteLePassant(z.zone.wall, passant) || dansLeMur(z, avant)) continue;
     if (traverseLeMur(z, avant, apres) || dansLeMur(z, apres)) return z;
   }
   return null;
@@ -1240,13 +1264,13 @@ export function defensesAvecLesZones<T extends { resist: readonly string[]; vuln
  * avant lui : le dernier point du trajet en ligne droite (par demi-mètre)
  * qui ne le franchit pas encore. `null` : aucun mur n'arrête ce pas.
  */
-export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Point): { point: Point; metres: number } | null {
-  if (!murQuiBloqueLePas(zones, de, vers)) return null;
+export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Point, passant?: Passant): { point: Point; metres: number } | null {
+  if (!murQuiBloqueLePas(zones, de, vers, passant)) return null;
   const d = Math.hypot(vers.x - de.x, vers.y - de.y);
   let dernier = de;
   for (let t = 0.5; t < d; t += 0.5) {
     const p = { x: de.x + ((vers.x - de.x) * t) / d, y: de.y + ((vers.y - de.y) * t) / d };
-    if (murQuiBloqueLePas(zones, de, p)) break;
+    if (murQuiBloqueLePas(zones, de, p, passant)) break;
     dernier = p;
   }
   const arrondi = (n: number) => Math.round(n * 100) / 100;

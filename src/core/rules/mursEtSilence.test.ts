@@ -13,6 +13,7 @@ import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
   arretAvantLeMur,
+  MARQUE_FORME_GAZEUSE,
   coucheDuDessus,
   couchesTombees,
   coupsActifs,
@@ -678,5 +679,39 @@ describe("V4-181 — les gaz : le Mur de vent les tient à distance", () => {
     const coup = au7.zone.hits![0]!;
     expect(coup.when).toEqual(["enter", "turn_end"]);
     expect(resoudreCoup(coup, 0, auMax).degats).toEqual({ amount: 56, damage_type: "poison" });
+  });
+});
+
+describe("V4-181 — le Mur de vent arrête les petits volants et la forme gazeuse", () => {
+  const vent = () => {
+    const relus = lancer("wind-wall", 3).map((e) => effectFromRow({ id: `row-${e.instanceId}`, ...effectToRow(e, e.instanceId) }, MAGE)!);
+    return zonesPosees(relus, () => ({ x: 10, y: 10 }));
+  };
+  const de = { x: 10, y: 8 };
+  const vers = { x: 10, y: 12 };
+
+  it("qui marche le traverse ; une créature Moyenne en vol aussi", () => {
+    expect(murQuiBloqueLePas(vent(), de, vers)).toBeNull();
+    expect(murQuiBloqueLePas(vent(), de, vers, { vole: false, taille: "tiny", etats: [] })).toBeNull();
+    expect(murQuiBloqueLePas(vent(), de, vers, { vole: true, taille: "medium", etats: [] })).toBeNull();
+  });
+
+  it("une créature P ou TP qui vole ce pas-ci est arrêtée, avant le mur", () => {
+    expect(murQuiBloqueLePas(vent(), de, vers, { vole: true, taille: "small" })?.label).toBe("Mur de vent");
+    expect(murQuiBloqueLePas(vent(), de, vers, { vole: true, taille: "tiny" })).not.toBeNull();
+    const arret = arretAvantLeMur(vent(), de, vers, { vole: true, taille: "tiny" })!;
+    expect(arret.point.y).toBeLessThan(10);
+  });
+
+  it("sous Forme gazeuse, on ne le traverse pas, en vol ou non", () => {
+    expect(murQuiBloqueLePas(vent(), de, vers, { etats: [MARQUE_FORME_GAZEUSE] })).not.toBeNull();
+  });
+
+  it("la Forme gazeuse pose son état, ses défenses, son vol de 3 m, et prend fin à 0 PV", () => {
+    const [e] = lancer("gaseous-form", 3);
+    expect(e!.conditions).toEqual([MARQUE_FORME_GAZEUSE]);
+    expect(e!.modifiers).toEqual(expect.arrayContaining([{ target: "resist.slashing", op: "set", value: 1 }, { target: "immune_condition.prone", op: "set", value: 1 }, { target: "speed.fly", op: "set", value: 10 }]));
+    expect(e!.restrictions).toEqual(["no_speech", "no_spellcasting"]);
+    expect(e!.endsOn).toEqual(expect.arrayContaining([{ event: "drops_to_zero", subject: "bearer" }]));
   });
 });
