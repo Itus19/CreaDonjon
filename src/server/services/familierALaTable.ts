@@ -12,11 +12,14 @@ import {
   PACTE_DE_LA_CHAINE,
   lancerDepuis,
   lancerDepuisDemande,
+  vitesseInvestie,
   paiementDuFamilier,
   refusDuFamilier,
   type PaiementDuFamilier,
   type TypeInvesti,
 } from "@/src/core/rules/pacteDeLaChaine";
+import type { ParticipantCharacteristics } from "@/src/server/services/combats";
+import { vitessesDe } from "@/src/core/rules/vitessesCreature";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -185,4 +188,23 @@ export async function origineDuSortSolo(
   if (!r.ok) return { origine: null, fait: `${lie.label} est trop loin de ${p.nom} (plus de 18 m) : le sort part de ${p.nom}.` };
   if (!lie.entity_id) return { origine: null, fait: `${p.nom} perçoit par les sens de ${lie.label}, mais le sort part de ${p.nom}.` };
   return { origine: lie.entity_id, fait: `${p.nom} lance depuis l'espace de ${lie.label} (Perception transférée).` };
+}
+
+/**
+ * V4-138 — l'Engagement du maître des chaînes donne au familier un vol ou une
+ * nage de 12 m : son bloc de stats, tel qu'on le lit au combat, le porte. Sans
+ * Engagement (ou pour une autre ligne), les caractéristiques restent telles
+ * quelles. Coût : la fiche du maître, seulement pour un familier.
+ */
+export async function avecLEngagement(
+  supabase: TypedClient,
+  p: { caracteristiques: ParticipantCharacteristics; ligne: CombatParticipantRow; participants: readonly CombatParticipantRow[]; campaignId: string; locale: Locale; engagement?: boolean },
+): Promise<ParticipantCharacteristics> {
+  const c = p.caracteristiques;
+  if (c.kind !== "monster" || !estUnFamilier(p.ligne)) return c;
+  const engage = p.engagement ?? (await engagementDuFamilier(supabase, { campaignId: p.campaignId, familier: p.ligne, participants: p.participants, type: null, locale: p.locale })) !== null;
+  if (!engage) return c;
+  const vitesses = vitessesDe(c.statBlock.speed);
+  const plus = vitesseInvestie(vitesses);
+  return plus ? { ...c, statBlock: { ...c.statBlock, speed: { ...vitesses, [plus.mode]: { value: plus.metres, unit: "m" as const } } } } : c;
 }

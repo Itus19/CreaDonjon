@@ -7,6 +7,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -83,7 +84,10 @@ export async function changerPageDesNoms(
  * Brann dans mon grimoire »). Rien n'est lu pour une autre phrase ni sans le
  * Présent. Le fait dit ce qui a été écrit, ou pourquoi rien ne l'a été.
  */
-export async function pageDesNomsSolo(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; text: string }): Promise<{ fait: string } | null> {
+export async function pageDesNomsSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; text: string; callerId?: string },
+): Promise<{ fait: string; geste?: NonNullable<Awaited<ReturnType<typeof depenserGesteSolo>>> } | null> {
   if (!/\bnoms?\b/i.test(p.text) || !aLePresent(p.ctx)) return null;
   const page = await lirePageDesNoms(supabase, p);
   if (!page) return null;
@@ -91,6 +95,16 @@ export async function pageDesNomsSolo(supabase: TypedClient, p: { ctx: Character
   const geste = gesteDeLaPage(p.text, nommables, p.ctx.entityId);
   if (!geste) return null;
   const qui = nommables.find((n) => n.id === geste.id)?.name ?? "Ce nom";
+  // En combat, écrire son nom prend une action à qui l'écrit, effacer un nom l'action Magie de l'occultiste.
+  // Le tour solo ne joue que le personnage : un autre que lui écrit le sien hors du combat.
+  let paye: NonNullable<Awaited<ReturnType<typeof depenserGesteSolo>>> | undefined;
+  if (await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId })) {
+    if (geste.geste === "inscrire" && geste.id !== p.ctx.entityId) return { fait: `Écrire son nom sur la page prend une action à ${qui} : pas en plein combat, mais une fois le calme revenu.` };
+    const g = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: { kind: geste.geste === "effacer" ? "magic" : "action" }, attacksPerAction: p.ctx.sheet.attacksPerAction, ...(p.callerId ? { callerId: p.callerId } : {}) });
+    if (g?.interdit) return { fait: `${p.ctx.entityName} ne peut pas toucher la page : ${g.interdit}.` };
+    if (g?.over) return { fait: `${p.ctx.entityName} n'a plus d'action ce tour pour la page des noms.` };
+    if (g) paye = g;
+  }
   const r = await changerPageDesNoms(supabase, { ctx: p.ctx, campaignId: p.campaignId, geste: geste.geste, entityId: geste.id });
   if (!r.ok) {
     const pourquoi: Record<ErreurPageDesNoms, string> = {
@@ -103,6 +117,7 @@ export async function pageDesNomsSolo(supabase: TypedClient, p: { ctx: Character
     return { fait: `Rien n'est écrit sur la page des noms : ${pourquoi[r.reason]}.` };
   }
   return {
+    ...(paye ? { geste: paye } : {}),
     fait:
       geste.geste === "inscrire"
         ? `${qui} écrit son nom sur la page du Codex des Ombres de ${p.ctx.entityName} (${r.noms.length} sur ${page.places}) : s'il tombe à 0 point de vie sans être tué, il restera à 1, une fois jusqu'au prochain repos long de ${p.ctx.entityName}.`

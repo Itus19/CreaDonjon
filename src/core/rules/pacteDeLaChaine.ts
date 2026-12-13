@@ -1,4 +1,5 @@
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
+import type { CreatureSpeeds } from "@/src/core/rules/vitessesCreature";
 
 /**
  * V4-138 — le Pacte de la chaîne et du grimoire au combat : ce qui passe par
@@ -100,6 +101,22 @@ export function lancerDepuisDemande(texte: string, lie: string): boolean {
   if (/\b(?:par|a travers) (?:les|ses) (?:yeux|sens|oreilles)\b/.test(t)) return true;
   const mot = sansAccents(lie).split(/\s+/).find((m) => m.length >= 3);
   return mot !== undefined && new RegExp(`\\bdepuis (?:l'|le |la |les )?${mot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
+}
+
+/** Engagement du maître des chaînes : la Vitesse de vol ou de nage (12 m) donnée au familier. */
+export const VITESSE_INVESTIE_M = 12;
+
+/**
+ * Le mode que l'Engagement donne au familier, au choix de l'occultiste : le
+ * moteur prend le plus utile, le vol, ou la nage si la forme vole déjà à 12 m
+ * au moins. `null` : la forme vole et nage déjà aussi vite.
+ */
+export function vitesseInvestie(vitesses: CreatureSpeeds): { mode: "fly" | "swim"; metres: number } | null {
+  const vol = vitesses.fly?.value ?? 0;
+  const nage = vitesses.swim?.value ?? 0;
+  if (vol < VITESSE_INVESTIE_M) return { mode: "fly", metres: VITESSE_INVESTIE_M };
+  if (nage < VITESSE_INVESTIE_M) return { mode: "swim", metres: VITESSE_INVESTIE_M };
+  return null;
 }
 
 /** Le type de dégâts que la phrase donne à l'attaque du familier : « radiants », « nécrotiques ». */

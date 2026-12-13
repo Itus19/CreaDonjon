@@ -6,6 +6,7 @@ import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingR
 import type { Rng } from "@/src/core/dice/rng";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import {
+  vitesseInvestie,
   ddInvestiDuTexte,
   lancerDepuisDemande,
   ACTIVATION_ATTAQUE_DU_FAMILIER,
@@ -179,5 +180,16 @@ describe("V4-138 — la phrase qui lance un sort depuis la créature liée", () 
     expect(lancerDepuisDemande("par les yeux de ma chouette, je lance rayon de givre sur le bandit", "Grisaille")).toBe(true);
     expect(lancerDepuisDemande("je lance trait de feu sur le garde", "Grisaille")).toBe(false);
     expect(lancerDepuisDemande("je lance trait de feu depuis le toit", "Grisaille")).toBe(false);
+  });
+});
+
+describe("V4-138 — le vol ou la nage du familier investi (12 m)", () => {
+  it("donne le vol, ou la nage si la forme vole déjà à 12 m ou plus", () => {
+    expect(vitesseInvestie({ walk: { value: 6, unit: "m" } })).toEqual({ mode: "fly", metres: 12 });
+    expect(vitesseInvestie({ walk: { value: 1.5, unit: "m" }, fly: { value: 18, unit: "m" } })).toEqual({ mode: "swim", metres: 12 });
+    expect(vitesseInvestie({ walk: { value: 6, unit: "m" }, fly: { value: 9, unit: "m" } })).toEqual({ mode: "fly", metres: 12 });
+  });
+  it("rien si la forme vole et nage déjà à 12 m", () => {
+    expect(vitesseInvestie({ fly: { value: 12, unit: "m" }, swim: { value: 12, unit: "m" } })).toBeNull();
   });
 });

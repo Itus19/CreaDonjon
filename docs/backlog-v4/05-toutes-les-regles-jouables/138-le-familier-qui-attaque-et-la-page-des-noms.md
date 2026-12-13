@@ -27,4 +27,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Complété** (« Compléter d'abord », 13 décembre 2026). En solo, un sort « depuis » la créature liée mesure son abri depuis elle (18 m au plus), et le familier touché ouvre la fenêtre des dégâts de son maître (la Résistance par sa Réaction). À la table, la touche d'un familier investi rappelle au journal le DD des sorts du maître pour la sauvegarde que dit le texte de l'attaque.
 
-**Limites.** Vol et nage restent narratifs ; à la table, seule l'attaque d'un familier pilotée par une joueuse est refusée sans paiement (le MJ reçoit un rappel) ; inscrire un nom ne coûte pas d'action en solo ; la sauvegarde d'une attaque de créature à la table reste jouée par le MJ (le journal lui donne le DD).
+**Complété encore** (2e « Compléter d'abord »). Le bloc de stats du familier investi, lu au combat (carte pilotée, caractéristiques du MJ), porte le vol de 12 m, ou la nage si la forme vole déjà aussi vite. En solo et en combat, écrire son propre nom coûte l'action de l'occultiste, effacer un nom son action Magie ; un autre écrit le sien une fois le calme revenu.
+
+**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas ; à la table, seule l'attaque d'un familier pilotée par une joueuse est refusée sans paiement (le MJ reçoit un rappel) ; la sauvegarde d'une attaque de créature à la table reste jouée par le MJ (le journal lui donne le DD).
