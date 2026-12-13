@@ -256,6 +256,10 @@ export const zZoneHit = z
     hold: z
       .object({
         rounds: z.number().int().positive().max(1000).optional(),
+        /** V4-181 : l'état tient jusqu'à la fin du tour en cours de qui le subit (Nuage nauséabond). */
+        until_turn_end: z.boolean().optional(),
+        /** V4-181 : ce que l'état interdit en plus (Nuage nauséabond : ni action ni action Bonus). */
+        restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional(),
         repeat_save: z
           .object({
             ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
@@ -282,6 +286,8 @@ export const zZoneScene = z.object({
    * comptés depuis son tracé pour un mur (Mur prismatique : 30 et 30), depuis son centre sinon.
    */
   light: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
+  /** V4-181 : la zone est un gaz (brouillard, fumée, vapeurs) : un vent fort la tient à distance (Mur de vent, `wall.repels_gas`). */
+  gas: z.boolean().optional(),
 });
 
 /**
@@ -324,6 +330,8 @@ export const zZoneWall = z.object({
   blocks_projectiles: z.boolean().optional(),
   /** V4-181 (esquisse A de l'auteur) : une forme libre, posée par coudes jusqu'à la longueur de la zone (Mur de vent). */
   free_shape: z.boolean().optional(),
+  /** V4-181 : son vent fort tient les gaz à distance : là où il se dresse, une zone `scene.gas` n'est plus (Mur de vent). */
+  repels_gas: z.boolean().optional(),
   /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
   movement_cost: z.number().int().min(2).max(10).optional(),
   /** V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique). */

@@ -125,7 +125,7 @@ async function jouerLesCoups(
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
-    if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round) });
+    if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round, ligne.id) });
     const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
@@ -415,7 +415,7 @@ export async function apparitionDuMur(
  * V4-181 — l'effet qui tient les états d'un coup de zone (`hold`) : Aveuglé pendant 1 minute, Entravé jusqu'à trois
  * réussites ou trois échecs (couche indigo du Mur prismatique). Sa source est celle de la zone (le lanceur).
  */
-export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur: string, round: number | null): ActiveDurableEffect {
+export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur: string, round: number | null, ligneId?: string): ActiveDurableEffect {
   const h = du.coup.hold!;
   const rs = h.repeat_save;
   const id = `${du.zone.instanceId}:tenue:${conditions.join("+")}`;
@@ -431,7 +431,9 @@ export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur:
     concentration: false,
     endsOn: [],
     remainingRounds: h.rounds ?? null,
-    untilTurnEnd: null,
+    // V4-181 : « jusqu'à la fin du tour en cours » (Nuage nauséabond) : le tour de qui le subit.
+    untilTurnEnd: h.until_turn_end ? { actor: ligneId ? `participant:${ligneId}` : porteur, left: 1 } : null,
+    ...(h.restrictions && h.restrictions.length > 0 ? { restrictions: [...h.restrictions] } : {}),
     untilRest: false,
     tokenGrants: null,
     tokenUsesLeft: 0,

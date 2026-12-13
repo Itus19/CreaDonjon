@@ -3,7 +3,7 @@ import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import { substituteRefs } from "../formula/inspect";
-import { ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 
@@ -44,6 +44,8 @@ export interface CoupFige {
 /** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
 export interface TenueFigee {
   rounds?: number;
+  until_turn_end?: boolean;
+  restrictions?: ActionRestriction[];
   repeat_save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; on?: "turn_end" | "source_turn_start"; needed?: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
@@ -113,6 +115,8 @@ export const zZoneFigee = z.object({
         hold: z
           .object({
             rounds: z.number().int().positive().optional(),
+            until_turn_end: z.boolean().optional(),
+            restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
             repeat_save: z
               .object({
                 ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
@@ -202,6 +206,8 @@ export function figerZone(
               ? {
                   hold: {
                     ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
+                    ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
+                    ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
                     ...(h.hold.repeat_save
                       ? {
                           repeat_save: {
@@ -282,6 +288,8 @@ export interface ZonePosee {
   breches?: number[];
   /** V4-181 : les couches tombées d'un mur en couches (Mur prismatique) : leurs coups et ce qu'elles arrêtaient cessent. */
   couchesTombees?: string[];
+  /** V4-181 : pour un gaz, les murs qui le tiennent à distance (Mur de vent) : là où ils se dressent, il n'est plus. */
+  chasseePar?: ZonePosee[];
 }
 
 /**
@@ -317,7 +325,10 @@ export function zonesPosees(
       ...(couchesTombees.length > 0 ? { couchesTombees } : {}),
     });
   }
-  return out;
+  // V4-181 : un gaz (Nappe de brouillard, Nuage nauséabond) n'est pas là où souffle un Mur de vent.
+  const vents = out.filter((z) => z.zone.wall?.repels_gas === true);
+  if (vents.length === 0) return out;
+  return out.map((z) => (z.zone.scene?.gas ? { ...z, chasseePar: vents } : z));
 }
 
 const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.size, ...(z.area.width !== undefined ? { width: z.area.width } : {}) });
@@ -325,6 +336,8 @@ const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.s
 /** Le point est-il dans la zone ? Une zone qui dure est ronde ou carrée : la direction n'y entre pas. V4-143 : dans un mur, dans son épaisseur. */
 export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
+  // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.
+  if (z.chasseePar?.some((w) => dansLeMur(w, p))) return false;
   return inArea(forme(z.zone), z.centre, z.centre, p);
 }
 

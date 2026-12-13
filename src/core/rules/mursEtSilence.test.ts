@@ -19,6 +19,8 @@ import {
   frapperUneCouche,
   longueurDuTrace,
   lumiereDesZones,
+  dansLaZone,
+  sceneSurLaVue,
   murPoseParCoudes,
   brechesDuMur,
   degatsDesPans,
@@ -641,5 +643,40 @@ describe("V4-181 — les derniers écarts du Mur prismatique : sa lumière, les 
     const fiche = { rollModifiers: [mod("item:arc")] } as unknown as Parameters<typeof armeMagique>[0];
     expect(armeMagique(fiche, "arc")).toBe(true);
     expect(armeMagique(fiche, "arbalete")).toBe(false);
+  });
+});
+
+describe("V4-181 — les gaz : le Mur de vent les tient à distance", () => {
+  /** Toutes les zones relues ensemble, chacune posée à son centre. */
+  const ensemble = (poses: [ActiveDurableEffect[], Point][]) => {
+    const relus = poses.flatMap(([effets, centre], j) => effets.map((e, i) => ({ e: effectFromRow({ id: `row-${j}-${i}`, ...effectToRow(e, e.instanceId) }, MAGE)!, centre })));
+    return zonesPosees(relus.map((r) => r.e), (e) => relus.find((r) => r.e.instanceId === e.instanceId)!.centre);
+  };
+
+  it("la Nappe de brouillard est un gaz à Visibilité nulle ; là où souffle le Mur de vent, elle n'est plus", () => {
+    const seule = ensemble([[lancer("fog-cloud", 1), { x: 10, y: 10 }]]);
+    expect(seule[0]!.zone.scene).toMatchObject({ obscured: "heavy", gas: true });
+    expect(sceneSurLaVue(seule, { x: 10, y: 0 }, { x: 10, y: 10 }).obscured).toBe("heavy");
+    const avecVent = ensemble([
+      [lancer("fog-cloud", 1), { x: 10, y: 10 }],
+      [lancer("wind-wall", 3), { x: 10, y: 10 }],
+    ]);
+    const brouillard = avecVent.find((z) => z.zone.scene?.gas)!;
+    expect(brouillard.chasseePar).toHaveLength(1);
+    // Dans l'épaisseur du mur (y = 10) : plus de brouillard ; à 3 m de lui, toujours.
+    expect(dansLaZone(brouillard, { x: 10, y: 10 })).toBe(false);
+    expect(dansLaZone(brouillard, { x: 10, y: 13 })).toBe(true);
+  });
+
+  it("Nuage nauséabond : au début du tour, Constitution ou Empoisonné jusqu'à la fin du tour, sans action ni action Bonus", () => {
+    const [z] = ensemble([[lancer("stinking-cloud", 3), { x: 10, y: 10 }]]);
+    expect(z!.zone.hits![0]).toMatchObject({ when: ["turn_start"], save: { ability: "con", dc: 16 }, conditions: ["poisoned"], hold: { until_turn_end: true, restrictions: ["no_action", "no_bonus_action"] } });
+  });
+
+  it("Brume mortelle : 5d8 poison au niveau 5, un d8 de plus par niveau", () => {
+    const au7 = ensemble([[lancer("cloudkill", 7), { x: 10, y: 10 }]])[0]!;
+    const coup = au7.zone.hits![0]!;
+    expect(coup.when).toEqual(["enter", "turn_end"]);
+    expect(resoudreCoup(coup, 0, auMax).degats).toEqual({ amount: 56, damage_type: "poison" });
   });
 });
