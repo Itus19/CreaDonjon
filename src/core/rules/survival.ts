@@ -89,8 +89,12 @@ export function reposRetireEpuisement(etat: SurvieEtat): boolean {
  * `jourCourant` (exclu). `jetCon` lance la sauvegarde de Constitution et rend
  * son total ; il n'est appelé que quand la règle demande un jet.
  */
-export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number): { etat: SurvieEtat; epuisement: number; faits: string[] } {
+export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number, capacites?: WorldCapabilities): { etat: SurvieEtat; epuisement: number; faits: string[] } {
   if (jourCourant <= etat.jour) return { etat, epuisement: 0, faits: [] };
+  // V4-172 (Autosubsistance) : les journées passent, sans Épuisement ni soif qui dure.
+  if (aLaCapacite(capacites, "sustenance.none")) {
+    return { etat: { jour: jourCourant, eauL: 0, nourritureKg: 0, joursSansManger: 0, soifEnCours: false }, epuisement: 0, faits: [] };
+  }
   let courant = etat;
   let epuisement = 0;
   const faits: string[] = [];
@@ -254,21 +258,33 @@ export function consequencesDuMilieu(p: {
   modCon: number;
   enCombat: boolean;
   lancerD6: (nombre: number) => number;
-}): { degats: number | null; aTerre: boolean; faits: string[] } {
+  /** V4-172 (Chute ralentie) : en combat, la Réaction du personnage est-elle encore libre ? Absent : oui (hors combat). */
+  reactionLibre?: boolean;
+}): { degats: number | null; aTerre: boolean; faits: string[]; reactionPrise: boolean } {
   const faits: string[] = [];
   let degats: number | null = null;
   let aTerre = false;
+  let reactionPrise = false;
   const metres = chuteDemandee(p.texte);
   if (metres !== null) {
     const chute = degatsDeChute({ metres, capacites: p.capacites });
     if (chute.lente) faits.push(`${p.nom} descend lentement de ${metres} m (chute lente) : aucun dégât, toujours debout.`);
     else if (chute.des > 0) {
-      degats = p.lancerD6(chute.des);
-      aTerre = p.enCombat;
-      faits.push(`${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`);
+      const lances = p.lancerD6(chute.des);
+      // V4-172 (Chute ralentie) : la Réaction du moine retire 5 × son niveau de Moine aux dégâts.
+      // En combat, seulement si sa Réaction est libre ; l'appelant la date (`reactionPrise`).
+      const amorti = p.reactionLibre === false ? 0 : Math.min(lances, p.capacites?.["fall.reduce"] ?? 0);
+      reactionPrise = amorti > 0 && p.enCombat;
+      degats = lances - amorti;
+      aTerre = p.enCombat && degats > 0;
+      faits.push(
+        amorti > 0
+          ? `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${lances}, ${amorti} amortis par Chute ralentie (Réaction) : ${degats} dégâts contondants${aTerre ? ", à terre à l'arrivée" : ""}.`
+          : `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`
+      );
     }
   }
-  return { degats, aTerre, faits };
+  return { degats, aTerre, faits, reactionPrise };
 }
 
 /** V4-110 — remonter à la surface : la phrase le dit. */

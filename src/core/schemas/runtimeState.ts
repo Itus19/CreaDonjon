@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
+import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "./techniquesDuMoine";
 
 /**
  * V3-B5 — « Le moteur demande un jet, il ne le lance pas. » Ce que la barre
@@ -98,6 +99,10 @@ const zPendingRequestBase = z.object({
   cunning_strikes: z.array(z.enum(CUNNING_STRIKES)).max(2).optional(),
   /** V4-130 : le Coup brutal choisi par la phrase et vérifié à la pose (l'avantage y est renoncé) ; joué à la touche. */
   brutal_strikes: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
+  /** V4-172 : la frappe à mains nues en action Bonus (Arts martiaux) ou du Déluge de coups, nommée par la phrase ; payée à la résolution (`moineSolo.ts`). */
+  monk_strike: z.enum(FRAPPES_DU_MOINE).optional(),
+  /** V4-172 : les techniques du moine choisies par la phrase, jouées aux dégâts si le coup a porté (Frappe étourdissante, Technique de la Paume, Paume vibratoire). */
+  monk_techniques: z.array(z.enum(TECHNIQUES_DU_MOINE)).max(3).optional(),
   inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
 });
 

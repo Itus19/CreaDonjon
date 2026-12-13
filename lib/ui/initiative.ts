@@ -286,6 +286,21 @@ export function choixDuMagicien(p: {
 }
 
 /**
+ * V4-171 (esquisse 2A) — l'Intervention divine se propose au lancer d'un sort du 1er au 5e niveau
+ * pour un clerc de niveau 10 ou plus, et Souhait au niveau 20 (Intervention divine suprême). Le
+ * serveur revérifie tout : sort de clerc, pas une réaction, usage restant (`interventionPermise`).
+ */
+export function interventionDivineProposee(p: {
+  classes: readonly { class: { kind: string; key?: string }; level: number }[];
+  spellKey: string;
+  niveau: number;
+}): boolean {
+  const clerc = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "cleric")?.level ?? 0;
+  if (p.spellKey === "wish") return clerc >= 20;
+  return clerc >= 10 && p.niveau >= 1 && p.niveau <= 5;
+}
+
+/**
  * V4-130 (esquisses A et B) — ce que le barbare peut choisir à une attaque d'arme, d'après son
  * niveau : la Témérité (2), le Coup brutal (9 : Appuyé, Au jarret ; 13 : Stupéfiant, Déchirant ;
  * 17 : deux effets à la fois). Le serveur revérifie tout (première attaque, Force, Témérité prise).
@@ -306,6 +321,24 @@ export function choixDuBarbare(p: { classes: readonly { class: { kind: string; k
   };
 }
 type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
+
+/**
+ * V4-172 (esquisses 1A et 2A) — ce que le moine choisit à la table, d'après ses niveaux : la frappe à mains
+ * nues (Arts martiaux, niveau 1) et sa frappe d'action Bonus, le Déluge de coups (2), Étourdir (5), les
+ * Techniques de la Paume (Credo de la Paume, 3) et la Paume vibratoire (17). Le serveur revérifie tout.
+ */
+export function choixDuMoine(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): {
+  mainsNues: boolean;
+  deluge: boolean;
+  etourdir: boolean;
+  paume: boolean;
+  vibratoire: boolean;
+} {
+  const moine = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "monk");
+  const niveau = moine?.level ?? 0;
+  const paume = moine?.subclass?.kind === "rule" && moine.subclass.key === "warrior-of-the-open-hand";
+  return { mainsNues: niveau >= 1, deluge: niveau >= 2, etourdir: niveau >= 5, paume: paume && niveau >= 3, vibratoire: paume && niveau >= 17 };
+}
 
 /** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
 export function armeSacreeOfferte(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): boolean {

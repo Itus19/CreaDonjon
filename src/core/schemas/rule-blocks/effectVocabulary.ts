@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
+import { EFFECT_TAGS } from "../../rules/dissiper";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
 
 /**
@@ -73,6 +74,8 @@ export const zTargetFilter = z
     exclude_creature_types: z.array(z.string().min(1)).min(1).optional(),
     max_size: z.enum(CREATURE_SIZES).optional(),
     wounded: z.literal(true).optional(),
+    /** V4-171 (Survivance) : « En péril », à la moitié de ses PV ou moins. */
+    bloodied: z.literal(true).optional(),
     has_head: z.literal(true).optional(),
     conditions: z.array(z.string().min(1)).min(1).optional(),
   });
@@ -320,6 +323,8 @@ export const zDurableEffect = z.object({
   zone: zZoneBrick.optional(),
   /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */
   periodic: z.array(zPeriodicBrick).max(4).optional(),
+  /** V4-112 (C20) : ses étiquettes, liste fermée (`curse` : une malédiction, que Délivrance des malédictions lève). */
+  tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RECIT } from "./recit";
-import { DEFAULT_TABLE_SETTINGS, estEnReserve, mayPlayerChange, mergeTableSettings, parseTableSettings, sheetControls, showsRemotePlay, withPlayStyle, zCampaignTableSettings } from "./tableSettings";
+import { DEFAULT_TABLE_SETTINGS, estEnReserve, mayPlayerChange, planVisibleAuxJoueuses, mergeTableSettings, parseTableSettings, sheetControls, showsRemotePlay, withPlayStyle, zCampaignTableSettings } from "./tableSettings";
 
 describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
   it("donne les valeurs par défaut décidées à une colonne vide", () => {
@@ -22,6 +22,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       world_seed: 0,
       source_world_id: null,
       save_base: null,
+      remote_plan_shown: false,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -270,5 +271,20 @@ describe("la version dont part la partie (V3.2-239, ADR 0140)", () => {
   it("ne passe jamais par le schéma d'écriture, ni ne bouge au passage d'un autre réglage", () => {
     expect(zCampaignTableSettings.safeParse({ save_base: base }).success).toBe(false);
     expect(mergeTableSettings(parseTableSettings({ save_base: base }), { players_level: false }).save_base).toEqual(base);
+  });
+});
+
+describe("le plan montré aux joueuses (V4-174)", () => {
+  it("est coupé par défaut et se règle par le schéma d'écriture", () => {
+    expect(parseTableSettings({}).remote_plan_shown).toBe(false);
+    expect(zCampaignTableSettings.safeParse({ remote_plan_shown: true }).success).toBe(true);
+    expect(mergeTableSettings(parseTableSettings({}), { remote_plan_shown: true }).remote_plan_shown).toBe(true);
+    expect(mergeTableSettings(parseTableSettings({ remote_plan_shown: true }), { players_level: false }).remote_plan_shown).toBe(true);
+  });
+  it("ne cache le plan qu'à distance, tant que le MJ ne l'a pas montré", () => {
+    expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "remote" }))).toBe(false);
+    expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "remote", remote_plan_shown: true }))).toBe(true);
+    expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "table" }))).toBe(true);
+    expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "both" }))).toBe(true);
   });
 });

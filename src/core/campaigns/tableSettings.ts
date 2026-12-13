@@ -94,6 +94,12 @@ export interface CampaignTableSettings {
    * absente du schéma d'écriture, comme la graine.
    */
   save_base: { turn: number; head: string | null } | null;
+  /**
+   * V4-174 : le MJ montre le plan du combat aux joueuses du jeu à distance.
+   * Coupé par défaut ; ne vaut que pour la façon de jouer « à distance » (à la
+   * table, le plan est toujours visible). Voir `planVisibleAuxJoueuses`.
+   */
+  remote_plan_shown: boolean;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -115,6 +121,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   world_seed: GAME_SEED_NONE,
   source_world_id: null,
   save_base: null,
+  remote_plan_shown: false,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -133,6 +140,8 @@ export const zCampaignTableSettings = z
     reserve: z.array(z.string().uuid()).max(RESERVE_MAX).optional(),
     /** V3.2-20 : DD et issue des jets, visibles ou non dans le solo. */
     solo_show_outcome: z.boolean().optional(),
+    /** V4-174 : montrer le plan du combat aux joueuses à distance. */
+    remote_plan_shown: z.boolean().optional(),
     /** V3.2-5 : le réglage « Récit », champ par champ. */
     recit: zRecitPatch.optional(),
     /** V3.2-91 / 105 : la mort définitive, réglable en cours de partie. */
@@ -181,6 +190,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
     save_base: zSaveBase.safeParse(source.save_base).data ?? null,
+    remote_plan_shown: source.remote_plan_shown === true,
   };
 }
 
@@ -219,6 +229,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
     save_base: current.save_base,
+    remote_plan_shown: patch.remote_plan_shown ?? current.remote_plan_shown,
   };
 }
 
@@ -247,4 +258,12 @@ export function withPlayStyle(current: CampaignTableSettings, playStyle: PlaySty
 /** L'écran « Jeu à distance » existe pour cette campagne. */
 export function showsRemotePlay(settings: CampaignTableSettings): boolean {
   return settings.play_style !== "table";
+}
+
+/**
+ * V4-174 — les joueuses voient-elles le plan du combat ? Toujours à la table
+ * et en « les deux » ; à distance seulement quand le MJ l'a montré.
+ */
+export function planVisibleAuxJoueuses(settings: CampaignTableSettings): boolean {
+  return settings.play_style !== "remote" || settings.remote_plan_shown;
 }

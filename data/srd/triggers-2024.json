@@ -152,5 +152,105 @@
         ]
       }
     ]
+  },
+
+  "monk-self-restoration": {
+    "_regle": "Autosubsistance (Moine 10, V4-172) : à la fin de chacun de ses tours, le moine se débarrasse d'un état parmi Charmé, Effrayé ou Empoisonné (le premier porté, dans cet ordre). L'absence d'Épuisement par la faim vit dans modifiers-2024.json.",
+    "triggers": [
+      {
+        "id": "self-restoration-charmed",
+        "when": {
+          "event": "turn_end"
+        },
+        "if": {
+          "op": "has_condition",
+          "who": "self",
+          "key": "charmed"
+        },
+        "then": [
+          {
+            "action": "remove_condition",
+            "who": "self",
+            "key": "charmed"
+          }
+        ]
+      },
+      {
+        "id": "self-restoration-frightened",
+        "when": {
+          "event": "turn_end"
+        },
+        "if": {
+          "op": "and",
+          "args": [
+            {
+              "op": "has_condition",
+              "who": "self",
+              "key": "frightened"
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "op": "has_condition",
+                  "who": "self",
+                  "key": "charmed"
+                }
+              ]
+            }
+          ]
+        },
+        "then": [
+          {
+            "action": "remove_condition",
+            "who": "self",
+            "key": "frightened"
+          }
+        ]
+      },
+      {
+        "id": "self-restoration-poisoned",
+        "when": {
+          "event": "turn_end"
+        },
+        "if": {
+          "op": "and",
+          "args": [
+            {
+              "op": "has_condition",
+              "who": "self",
+              "key": "poisoned"
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "op": "has_condition",
+                  "who": "self",
+                  "key": "charmed"
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "op": "has_condition",
+                  "who": "self",
+                  "key": "frightened"
+                }
+              ]
+            }
+          ]
+        },
+        "then": [
+          {
+            "action": "remove_condition",
+            "who": "self",
+            "key": "poisoned"
+          }
+        ]
+      }
+    ]
   }
 }

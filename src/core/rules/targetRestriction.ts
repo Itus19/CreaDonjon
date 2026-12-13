@@ -42,6 +42,8 @@ export type TargetRefusal =
   /** V4-107 (B3) */
   | "size_too_large"
   | "not_wounded"
+  /** V4-171 */
+  | "not_bloodied"
   | "no_head"
   | "condition_missing";
 
@@ -80,6 +82,7 @@ export function filtreDeCible(filtre: TargetRestriction, target: TargetProfile):
     return { ok: false, reason: "size_too_large", detail: taille };
   }
   if (filtre.wounded && target.hp && target.hp.current >= target.hp.max) return { ok: false, reason: "not_wounded", detail: `${target.hp.current}/${target.hp.max}` };
+  if (filtre.bloodied && target.hp && target.hp.current > Math.floor(target.hp.max / 2)) return { ok: false, reason: "not_bloodied", detail: `${target.hp.current}/${target.hp.max}` };
   if (filtre.has_head && target.hasHead === false) return { ok: false, reason: "no_head", detail: "" };
   if (filtre.conditions && target.conditions) {
     const portes = target.conditions.map(cleDEtat);
