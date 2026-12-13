@@ -105,7 +105,7 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
     expect((await lignes()).filter((r) => r.summoned_by === ligne.Brunhild)).toHaveLength(0);
   }, 120000);
 
-  it("elle fait agir sa chouette (attaque de son bloc de stats) ; l'autre joueuse ne la lit ni ne la fait agir", async () => {
+  it("elle lit sa chouette (bloc de stats) ; sans Pacte de la chaîne, le familier n'attaque pas (V4-138) ; l'autre joueuse ne la lit ni ne la fait agir", async () => {
     const lue = await getControlledCreatureCharacteristics(client(a), { campaignId, combatId, participantId: ligne.Chouette, userId: a.id, locale: "fr" });
     expect(lue?.kind).toBe("monster");
     const attaque = lue?.kind === "monster" ? lue.actions?.actions.find((x) => x.attack_bonus !== undefined) : undefined;
@@ -120,7 +120,8 @@ describe.skipIf(!hasCreds)("formes et invocations (V3.1-183, integration, base r
         callerIsGm: false,
         input: { kind: "attack", actor: { kind: "participant", participantId: ligne.Chouette }, action: { kind: "monster_action", name: attaque!.name }, targetId: ligne.Brunhild, advantage: "normal", critical: false, secret: false },
       });
-    expect(await jet(a)).toMatchObject({ ok: true });
+    // V4-138 : l'Appel de familier 2024 interdit au familier d'attaquer ; seul le Pacte de la chaîne le permet.
+    expect(await jet(a)).toMatchObject({ ok: false, reason: "familiar_cannot_attack" });
     expect(await jet(b)).toMatchObject({ ok: false });
   }, 120000);
 
