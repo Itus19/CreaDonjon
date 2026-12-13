@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { getActiveCombatForCampaign, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import {
   orderPlayerCombatView,
   type PlayerCombatParticipant,
@@ -21,7 +22,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; planVisible: boolean };
       participants: PlayerCombatParticipant[];
     };
 
@@ -89,6 +90,7 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
   const campaign = await getCampaignById(supabase, campaignId);
   if (!campaign) return { kind: "forbidden" };
 
+  const planVisible = planVisibleAuxJoueuses(parseTableSettings(campaign.table_settings));
   const combat = await getActiveCombatForCampaign(supabase, campaignId);
   // V3.1-38 : un combat suspendu n'est plus en cours pour les joueuses — elles retrouvent leur fiche.
   if (!combat || combat.status === "paused") return { kind: "none" };
@@ -108,7 +110,10 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       // V4-163 : le début du combat borne l'historique des joueuses (ce qui s'est passé depuis).
       createdAt: combat.created_at,
       lighting: combat.lighting,
+      // V4-174 : le MJ a montré le plan (ou la partie n'est pas à distance) ; sinon, aucune position n'est rendue.
+      planVisible,
     },
-    participants: orderPlayerCombatView(rows.map((r) => toRow(r, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),
+    // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
+    participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),
   };
 }
