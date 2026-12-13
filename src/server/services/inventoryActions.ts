@@ -60,9 +60,12 @@ async function loadInventory(supabase: TypedClient, entityId: string): Promise<L
 async function writeInventory(
   supabase: TypedClient,
   current: LoadedInventory,
-  next: InventoryBlockData,
+  nextData: InventoryBlockData,
   actorUserId: string
 ): Promise<InventoryActionOutcome | { error: InventoryActionError }> {
+  // V4-137 : une arme de pacte invoquée qui quitte la main disparaît (le lien tombe avec elle, ci-dessous).
+  let next = nextData;
+  if (next.items.some((i) => i.conjured === "pact" && i.equipped !== true)) next = { ...next, items: next.items.filter((i) => i.conjured !== "pact" || i.equipped === true) };
   const result = await updateBlockContent(supabase, {
     id: current.id,
     expectedVersion: current.version,
@@ -238,3 +241,34 @@ export async function setItemConcealment(
   return writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
 }
 
+
+/**
+ * V4-137 (Pacte de la lame) — l'arme de pacte invoquée : une arme de la règle
+ * `weaponKey`, posée tenue en main (`conjured: "pact"`). Les armes invoquées
+ * avant restent tant que le nouveau lien n'est pas posé : le service les retire
+ * ensuite (`retirerArmesDePacteInvoquees`), pour qu'un refus ne coûte pas l'ancienne.
+ * Une écriture du sac.
+ */
+export async function poserArmeDePacteInvoquee(
+  supabase: TypedClient,
+  params: { entityId: string; weaponKey: string; actorUserId: string; newId: string }
+): Promise<{ itemId: string } | { error: InventoryActionError }> {
+  const current = await loadInventory(supabase, params.entityId);
+  if (!current) return { error: "item_not_found" };
+  const items = [...current.data.items, { id: params.newId, ref: { kind: "rule" as const, key: params.weaponKey }, qty: 1, equipped: true, conjured: "pact" as const }];
+  const ecrit = await writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+  return "error" in ecrit ? ecrit : { itemId: params.newId };
+}
+
+/**
+ * V4-137 — le lien rompu : les armes de pacte invoquées disparaissent, sauf
+ * `garder` (la nouvelle) ; avec `seulement`, celle-là seule (un lien refusé).
+ * Une écriture, seulement s'il y a quelque chose à retirer.
+ */
+export async function retirerArmesDePacteInvoquees(supabase: TypedClient, params: { entityId: string; actorUserId: string; garder?: string; seulement?: string }): Promise<void> {
+  const current = await loadInventory(supabase, params.entityId);
+  const part = (i: { id: string; conjured?: "pact" }) => i.conjured === "pact" && i.id !== params.garder && (params.seulement === undefined || i.id === params.seulement);
+  if (!current || !current.data.items.some(part)) return;
+  const ecrit = await writeInventory(supabase, current, { ...current.data, items: current.data.items.filter((i) => !part(i)) }, params.actorUserId);
+  if ("error" in ecrit) throw new Error(`Armes de pacte invoquées non retirées : ${ecrit.error}`);
+}

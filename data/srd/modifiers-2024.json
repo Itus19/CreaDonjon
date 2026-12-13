@@ -1736,5 +1736,25 @@
         "value": 1
       }
     ]
+  },
+  "eldritch-invocation-thirsting-blade": {
+    "_regle": "Lame assoiffée (V4-137) : l'Attaque supplémentaire avec l'arme de pacte seulement (`attaquesParActionAvec`).",
+    "modifiers": [
+      {
+        "target": "attacks_per_action.pact",
+        "op": "max",
+        "value": 2
+      }
+    ]
+  },
+  "eldritch-invocation-devouring-blade": {
+    "_regle": "Lame dévorante (V4-137) : trois attaques par action Attaque avec l'arme de pacte.",
+    "modifiers": [
+      {
+        "target": "attacks_per_action.pact",
+        "op": "max",
+        "value": 3
+      }
+    ]
   }
 }

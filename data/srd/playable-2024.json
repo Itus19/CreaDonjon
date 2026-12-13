@@ -7690,63 +7690,459 @@
     }
   },
   "pact-of-the-blade": {
-    "_regle": "V4-136 — Pacte de la lame : l'arme de pacte attend sa désignation (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Pacte de la lame : action Bonus, invoquer une arme de corps à corps (objet `conjured: \"pact\"` du sac) ou lier une arme tenue ; l'effet `pact-weapon[-type]` est lié à l'arme (`armeLiee`) : propriété `pact`, Charisme à l'attaque et aux dégâts s'il est meilleur, type de dégâts au choix (variante). Le lien tombe quand l'arme quitte la main ou qu'une autre arme est liée ; l'arme invoquée disparaît avec lui. Solo : la phrase (armeDePacte.ts) ; table : la carte « Arme de pacte ».",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts",
-          "missing": "Arme de pacte : invoquer ou lier une arme, le Charisme à l'attaque et aux dégâts, le type de dégâts au choix — V4-137.",
-          "brick": "other"
+          "id": "pact-weapon",
+          "label": {
+            "fr": "Arme de pacte",
+            "en": "Pact Weapon"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "pact-weapon"
+            }
+          ],
+          "variants": [
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Arme de pacte (nécrotique)",
+                "en": "Pact Weapon (Necrotic)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-necrotic"
+                }
+              ]
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Arme de pacte (psychique)",
+                "en": "Pact Weapon (Psychic)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-psychic"
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Arme de pacte (radiant)",
+                "en": "Pact Weapon (Radiant)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-radiant"
+                }
+              ]
+            }
+          ]
         }
-      ]
-    }
-  },
-  "eldritch-invocation-thirsting-blade": {
-    "_regle": "V4-136 — Lame assoiffée : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+      ],
+      "durable_effects": [
         {
-          "text": "Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.",
-          "missing": "Attaque supplémentaire avec l'arme de pacte seulement — V4-137.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "eldritch-invocation-devouring-blade": {
-    "_regle": "V4-136 — Lame dévorante : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+          "id": "pact-weapon",
+          "label": {
+            "fr": "Arme de pacte",
+            "en": "Pact Weapon"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
         {
-          "text": "octroie deux attaques supplémentaires au lieu d’une",
-          "missing": "Deux attaques supplémentaires avec l'arme de pacte — V4-137.",
-          "brick": "other"
+          "id": "pact-weapon-necrotic",
+          "label": {
+            "fr": "Arme de pacte (nécrotique)",
+            "en": "Pact Weapon (Necrotic)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
+        {
+          "id": "pact-weapon-psychic",
+          "label": {
+            "fr": "Arme de pacte (psychique)",
+            "en": "Pact Weapon (Psychic)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
+        {
+          "id": "pact-weapon-radiant",
+          "label": {
+            "fr": "Arme de pacte (radiant)",
+            "en": "Pact Weapon (Radiant)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
         }
       ]
     }
   },
   "eldritch-invocation-eldritch-smite": {
-    "_regle": "V4-136 — Frappe occulte : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Frappe occulte : une fois par tour, aux dégâts d'une touche de l'arme de pacte, un emplacement de Magie de pacte (`cost.slot.pact`) pour (1 + niveau)d8 de force, proposée à chaque niveau libre de pacte ; puis À terre sur la cible du jet si elle est TG ou moins (`follow_up` eldritch-smite-prone, filtre `max_size`).",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires",
-          "missing": "Emplacement de pacte dépensé à la touche de l'arme de pacte, dégâts de force et À terre — V4-137.",
-          "brick": "other"
+          "id": "eldritch-smite",
+          "label": {
+            "fr": "Frappe occulte",
+            "en": "Eldritch Smite"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 1,
+              "pact": true
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 1
+                    },
+                    {
+                      "op": "ref",
+                      "name": "slot.level"
+                    }
+                  ]
+                },
+                "faces": 8
+              },
+              "damage_type": "force"
+            }
+          ],
+          "limit": {
+            "per": "turn"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          },
+          "follow_up": "eldritch-smite-prone"
+        },
+        {
+          "id": "eldritch-smite-prone",
+          "label": {
+            "fr": "Frappe occulte : À terre",
+            "en": "Eldritch Smite: Prone"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "filter": {
+              "max_size": "huge"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "target",
+              "key": "prone"
+            }
+          ],
+          "variants": null
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "eldritch-invocation-lifedrinker": {
-    "_regle": "V4-136 — Buveuse de vie : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Buveuse de vie : une fois par tour, aux dégâts d'une touche de l'arme de pacte, +1d6 nécrotique, psychique ou radiant (trois activations, une limite partagée `group`), et à part un dé de vie dépensé (clé réservée `hit_die`, le plus gros qui reste) pour 1 dé + mod. CON PV, au moins 1.",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)",
-          "missing": "1d6 à la touche de l'arme de pacte et un dé de vie dépensé pour se soigner — V4-137.",
-          "brick": "other"
+          "id": "lifedrinker-necrotic",
+          "label": {
+            "fr": "Buveuse de vie (nécrotique)",
+            "en": "Lifedrinker (Necrotic)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "necrotic"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-psychic",
+          "label": {
+            "fr": "Buveuse de vie (psychique)",
+            "en": "Lifedrinker (Psychic)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "psychic"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-radiant",
+          "label": {
+            "fr": "Buveuse de vie (radiant)",
+            "en": "Lifedrinker (Radiant)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "radiant"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-heal",
+          "label": {
+            "fr": "Buveuse de vie : dé de vie",
+            "en": "Lifedrinker: Hit Point Die"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "hit_die",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "self",
+              "amount": {
+                "op": "max",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 1
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "num",
+                          "value": 1
+                        },
+                        "faces": {
+                          "op": "ref",
+                          "name": "hit_die.faces"
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.con"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "pact-of-the-chain": {

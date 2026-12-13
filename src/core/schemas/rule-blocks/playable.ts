@@ -92,7 +92,16 @@ const zActivationCost = z.object({
   action: z.enum(ACTIVATION_COSTS),
   resources: z.array(z.object({ key: z.string().min(1), amount: zFormulaNode })),
   /** V3.1-164 (ADR 0076) : un sort, son niveau de base (0 : sort mineur). Les formules lisent `slot.level`, le niveau dépensé. */
-  slot: z.object({ level: z.number().int().min(0).max(9) }).optional(),
+  slot: z
+    .object({
+      level: z.number().int().min(0).max(9),
+      /**
+       * V4-137 (Frappe occulte) : une aptitude qui dépense un emplacement de Magie de pacte seulement, jamais un
+       * emplacement ordinaire. Sur une aptitude (pas un sort), l'emplacement se choisit à la fenêtre du jet.
+       */
+      pact: z.literal(true).optional(),
+    })
+    .optional(),
   /** V3.1-182 (ADR 0078) : un objet de l'inventaire consommé (fiole, munition), par sa clé de règle. */
   consume_item: z.object({ key: z.string().min(1), count: z.number().int().min(1).max(100) }).optional(),
 });
@@ -328,7 +337,11 @@ export function rollOperationProblems(trigger: ActivationTrigger | undefined, op
   return ops.filter((o) => !OPERATION_ROLLS[o.op].includes(trigger.roll)).map((o) => `L'opération « ${o.op} » n'a pas de sens sur un jet « ${trigger.roll} ».`);
 }
 
-export const zActivationLimit = z.object({ per: z.enum(["turn", "round"]) });
+export const zActivationLimit = z.object({
+  per: z.enum(["turn", "round"]),
+  /** V4-137 : des activations de la même règle qui partagent leur limite (Buveuse de vie, un type de dégâts chacune). */
+  group: z.string().min(1).optional(),
+});
 
 const zActivationVariant = zEffectVariant.extend({
   /** Absent : le coût de l'activation. */
@@ -359,6 +372,12 @@ export const zActivation = z.object({
   trigger: zActivationTrigger.optional(),
   /** V3.1-159 : ce que la réaction fait au jet en cours. */
   roll_operations: z.array(zRollOperation).optional(),
+  /**
+   * V4-137 (Frappe occulte : À terre) : une réaction jouée enchaîne cette autre
+   * activation de la même règle, sur la cible du jet, sans coût de plus. Son filtre
+   * de cible (« TG ou moins ») peut la refuser : la réaction reste jouée.
+   */
+  follow_up: z.string().min(1).optional(),
   /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
   event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */

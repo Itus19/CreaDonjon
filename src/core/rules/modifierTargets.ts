@@ -124,6 +124,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "ac.unarmored_no_shield", category: "ac_unarmored" },
   ...PASSIVE_SKILLS.map((s): ModifierTargetOption => ({ target: `passive.${s}`, category: "passive", skill: s })),
   { target: "attacks_per_action", category: "attacks" },
+  // V4-137 : Lame assoiffée, Lame dévorante — avec l'arme de pacte seulement.
+  { target: "attacks_per_action.pact", category: "attacks" },
   ...BONUS_ACTION_OPTIONS.map((a): ModifierTargetOption => ({ target: `action_as_bonus.${a}`, category: "bonus_action" })),
   ...(["resist", "vulnerable", "immune"] as const).flatMap((d) =>
     SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `${d}.${t}`, category: "defense", damageType: t }))

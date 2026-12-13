@@ -46,7 +46,8 @@ const ligne = (id: string, label: string, ally: boolean): Ligne => ({ id: `p-${i
 const ctx = (botte: string) =>
   ({
     entityId: "pj",
-    sheet: { features: [], abilities: { str: { mod: 3 }, dex: { mod: 1 } }, proficiencyBonus: 2 },
+    sheet: { features: [], abilities: { str: { mod: 3 }, dex: { mod: 1 }, cha: { mod: 0 } }, proficiencyBonus: 2 },
+    activeEffects: [],
     inventoryData: { items: [{ id: "arme", ref: { kind: "rule", key: "arme-test" } }] },
     weaponByKey: { "arme-test": { masteryKey: botte, properties: [], isRanged: false, damageType: "bludgeoning" } },
     remainingChoices: [{ id: "fighter.weapon_mastery", kind: "weapon_mastery" }],
