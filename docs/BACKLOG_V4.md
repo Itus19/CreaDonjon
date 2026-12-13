@@ -170,7 +170,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☑ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
 | [V4-180](backlog-v4/05-toutes-les-regles-jouables/180-la-conduite-imposee-suite.md) | ☑ | Opus | sans | La conduite imposée, suite : le personnage dominé, l'avantage de Domination, l'errance du personnage, « Lâche » | V4-178 |
 | [V4-181](backlog-v4/05-toutes-les-regles-jouables/181-les-derniers-murs.md) | ☑ | Opus | sans | Les derniers murs : Mur de vent, Mur prismatique et ce que V4-179 laisse à la main | V4-179 |
-| [V4-187](backlog-v4/05-toutes-les-regles-jouables/187-la-bourrasque.md) | ☐ | Opus | sans | La Bourrasque : une ligne de vent qui part du lanceur, repousse et disperse les gaz | V4-181 |
+| [V4-187](backlog-v4/05-toutes-les-regles-jouables/187-la-bourrasque.md) | ☑ | Opus | sans | La Bourrasque : une ligne de vent qui part du lanceur, repousse et disperse les gaz | V4-181 |
 | [V4-182](backlog-v4/05-toutes-les-regles-jouables/182-se-deplacer-autrement-suite.md) | ☐ | Opus | sans | Se déplacer autrement, suite : l'allure à la table, le pas des PNJ, le vol, la hauteur, l'eau | V4-91 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |

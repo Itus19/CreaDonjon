@@ -1,4 +1,4 @@
-# ☐ V4-187 — La Bourrasque : une ligne de vent qui part du lanceur, repousse et disperse les gaz · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-187 — La Bourrasque : une ligne de vent qui part du lanceur, repousse et disperse les gaz · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -13,8 +13,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Un gaz que la ligne touche est dispersé : son sort prend fin (Brume mortelle, Nappe de brouillard, Nuage nauséabond).
 
 **Critères d'acceptation**
-- [ ] Une Brume mortelle touchée par la Bourrasque prend fin.
-- [ ] Une créature qui finit son tour dans la ligne et rate sa sauvegarde est repoussée de 4,50 m.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une Brume mortelle touchée par la Bourrasque prend fin.
+- [x] Une créature qui finit son tour dans la ligne et rate sa sauvegarde est repoussée de 4,50 m.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-181.
+
+**Ce qui a été fait** (13 décembre, dans la PR 379, sur le choix de l'auteur « Esquisses de Bourrasque d'abord », puis esquisse A : une touche vers où souffler)
+- **Noyau** (`zones.ts`, `effectVocabulary.ts`) : une zone `aimed` (une ligne qui part de son porteur, nulle part tant qu'on ne l'a pas dirigée), son angle figé `aim`, `wind {disperses_gas, headwind}`, et le coup `push {metres}` (repoussé le long de la ligne sur un échec). `directionDeLaLigne`, `boutDeLaLigne`, `angleVers`, `repousseeLeLongDeLaLigne`, `gazDisperses` ; `coutDuPas` compte double le pas vers le porteur dans la ligne.
+- **Table** : sur le plan, « Diriger : Bourrasque » puis une touche ; l'aperçu en pointillés suit le doigt ou la souris. Ensuite, « Tourner le vent (action Bonus) » refait la touche et dépense l'action Bonus de la personne qui joue (le MJ tourne sans compter). Route `combats/[id]/vent`, service `dirigerLeVent.ts`. Les gaz touchés prennent fin (leur objet de sort quitte le plan), y compris quand le porteur se déplace. La poussée s'annonce au journal (« repoussé de 4,5 m le long de la ligne ») et la table place le jeton (règle V4-147).
+- **Solo** : au lancer, le moteur dirige le vent vers la cible nommée, sinon vers l'adversaire le plus proche (`dirigerLeVentEnSolo`) ; les jetons repoussés bougent ; le vent contraire double le coût des pas du personnage.
+- **Données** : `gust-of-wind` dans `playable-2024.json` (ligne 18 × 3 m, sauvegarde de Force à l'apparition et à la fin du tour, poussée 4,5 m) ; les nuages n'ont plus d'écart « Bourrasque ».
+- **Tests** : noyau (`mursEtSilence.test.ts`), plan (`planCombat.test.ts`, `ligneDeVent`), intégration (la Nappe de brouillard dispersée, le jeton qui ne bouge pas à la table).
+
+**Reste à la main.** En solo, « je tourne le vent » n'est pas encore lu dans le texte du tour (la direction se fixe au lancer) ; les PNJ ignorent le vent contraire dans leurs pas ; les bougies, torches et flammes que le vent éteint se jouent au récit (écart dans `playable-2024.json`).
