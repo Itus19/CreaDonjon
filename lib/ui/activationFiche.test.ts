@@ -172,6 +172,11 @@ describe("activationsVisibles", () => {
   it("la cache quand le jeton est épuisé", () => {
     expect(activationsVisibles(bloc, [effet({ tokenGrants: "extra", tokenUsesLeft: 0 })], "x").map((a) => a.id)).toEqual(["abjure"]);
   });
+
+  it("V4-137 : cache l'activation qu'une autre enchaîne (`follow_up`, À terre de la Frappe occulte)", () => {
+    const enchaine = { ...bloc, activations: [{ ...bloc.activations[0]!, follow_up: "suite" }, { ...bloc.activations[0]!, id: "suite" }] };
+    expect(activationsVisibles(enchaine, [], "x").map((a) => a.id)).toEqual(["abjure"]);
+  });
 });
 
 describe("ressources", () => {
@@ -300,6 +305,14 @@ describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
       ["ami", true],
       ["ogre", false],
     ]);
+  });
+});
+
+describe("V4-137 — l'arme de pacte a sa carte", () => {
+  it("la carte générique de l'activation pact-weapon est cachée pour le Pacte de la lame ; ailleurs elle reste", () => {
+    const bloc = { activations: [{ id: "pact-weapon", label: { fr: "Arme de pacte" }, cost: { action: "bonus" as const, resources: [] }, targets: { kind: "self" as const }, effects: [], variants: null }], durable_effects: [] };
+    expect(activationsVisibles(bloc, [], "pact-of-the-blade")).toHaveLength(0);
+    expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
   });
 });
 

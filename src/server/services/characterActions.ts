@@ -1,5 +1,6 @@
 import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
+import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
@@ -72,6 +73,7 @@ import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type Blo
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
 import type { RulesetEntryRow } from "@/src/server/repos/rules";
@@ -573,7 +575,7 @@ async function lancerLesDegatsAPart(
  * martiaux, la frappe à mains nues se joue aussi comme une arme : 1 + Force,
  * sans dé (`frappeSansArtsMartiaux`).
  */
-export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet"> & Partial<Pick<CharacterActionContext, "activeEffects">>, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
   if (ctx.formeSauvage) {
     const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
@@ -585,7 +587,9 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   const ref = itemRef(item);
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
   if (!weapon) return { error: "not_a_weapon" };
-  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(weapon, de) : weapon };
+  // V4-137 : l'arme de pacte porte `pact` (le Charisme, Frappe occulte) et le type de dégâts choisi.
+  const liee = avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id));
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(liee, de) : liee };
 }
 
 /** V4-172 — le dé d'Arts martiaux qui vaut maintenant : posé sur la fiche, et seulement des armes de Moine équipées. */
@@ -631,7 +635,7 @@ export async function rollWeaponAttack(
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
 
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
@@ -698,7 +702,7 @@ export async function rollWeaponDamage(
   const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const modCarac = ctx.sheet.abilities[ability].mod;
   const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
@@ -906,7 +910,7 @@ export async function castSpell(
      */
     interventionDivine?: boolean;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | RefusIntervention }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | RefusIntervention }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   // V4-171 : l'Intervention divine lance un sort de clerc même non préparé ; elle est vérifiée plus bas, sur la fiche du sort.
@@ -970,6 +974,11 @@ export async function castSpell(
   // V4-134 — la Métamagie : connue, applicable, permise et payable, avant tout dé et tout emplacement.
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
+  // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
+  const verbal = casting?.success ? casting.data.components.includes("V") : false;
+  if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
+    return { error: "mouth_not_free" };
+  }
   const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit || intervention !== null;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;

@@ -22,6 +22,11 @@ const zItemCommon = z.object({
   magic: zBlockReference.optional(),
   /** V4-59 (ADR 0157) : le sort que porte l'objet (Parchemin de sort), reçu quand on l'obtient. */
   spell: zBlockReference.optional(),
+  /**
+   * V4-137 (Pacte de la lame) : une arme invoquée, pas achetée. Elle disparaît quand le lien tombe (une autre arme
+   * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
+   */
+  conjured: z.literal("pact").optional(),
 });
 
 /**

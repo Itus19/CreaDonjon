@@ -5,6 +5,7 @@ import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
+import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
@@ -38,7 +39,8 @@ import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { armeDuPersonnage, itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { attaquesParActionAvec } from "@/src/core/rules/pacteDeLaLame";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
@@ -190,6 +192,14 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
     default:
       return { kind: "none" };
   }
+}
+
+/** V4-137 : les attaques de l'action Attaque pour ce geste (Lame assoiffée / dévorante : avec l'arme de pacte seulement). */
+function attaquesDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unknown>, ctx: CharacterActionContext): number {
+  if (kind !== "weapon_attack") return ctx.sheet.attacksPerAction;
+  const id = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
+  const tenue = typeof id === "string" ? armeDuPersonnage(ctx, id) : null;
+  return attaquesParActionAvec(ctx.sheet, tenue && !("error" in tenue) ? tenue.weapon.properties : undefined);
 }
 
 /** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */
@@ -458,18 +468,22 @@ export async function playResumedSoloTurn(
     preset: { natural: number | null; total: number; extras?: { damageType: string; total: number }[] };
     /** Qui a joué une réaction : une par acteur, décomptée de son budget de scène. */
     reactors: readonly string[];
+    /** V4-137 : ce que les activations enchaînées des réactions ont fait (À terre de la Frappe occulte). */
+    faits?: readonly string[];
   }
 ): Promise<EncashedTurn> {
   const outcome = await resumeIntentRequest(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, params.reactors);
+  return finishEncashedTurn(supabase, params, outcome, params.reactors, params.faits ?? []);
 }
 
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
   outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext; frappes?: PendingRequest; moine?: PendingRequest },
-  reactors: readonly string[]
+  reactors: readonly string[],
+  /** V4-137 : les faits joués par la fenêtre de réaction, dits avec ceux du geste. */
+  faitsDeLaFenetre: readonly string[] = []
 ): Promise<TurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
   // Les degats chaines par une attaque qui a touche ne sont pas une action
@@ -491,7 +505,7 @@ async function finishEncashedTurn(
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
-  const ajouts = [...faitsDesFrappes, ...faitsDuMoine];
+  const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
   const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
@@ -616,10 +630,16 @@ async function applyResolvedTurn(
       ? null
       : await rodeurSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const rodeurEnCombat = rodeur?.geste ? { geste: rodeur.geste, fait: rodeur.fait, aide: null } : null;
+  // V4-137 : l'arme de pacte par la phrase (« j'invoque une épée longue de pacte ») ; action Bonus en combat, le fait seul hors combat.
+  const pacte =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || params.choiceKind !== "free"
+      ? null
+      : await pacteDeLaLameSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const pacteEnCombat = pacte?.geste ? { geste: pacte.geste, fait: pacte.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -644,7 +664,7 @@ async function applyResolvedTurn(
     : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
-      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction, effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
@@ -839,6 +859,7 @@ async function applyResolvedTurn(
   if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);
   if (moineLibre && !moineLibre.geste) faitsDuPlan.push(moineLibre.fait);
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
+  if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;

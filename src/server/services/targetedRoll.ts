@@ -22,6 +22,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
@@ -40,6 +41,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
@@ -689,6 +691,8 @@ export type TargetedRollErrorReason =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-143 : lancé depuis une zone de Silence, un sort à composante verbale ne part pas. */
+  | "mouth_not_free"
   /** V4-171 : l'Intervention divine refusée. */
   | RefusIntervention
   | "not_a_weapon"
@@ -1073,6 +1077,14 @@ export async function resolveTargetedRoll(
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
+    // V4-143 : un Mur de force ou de pierre entre les deux.
+    if (poses && attaquantRow) {
+      const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
+      if (mur) {
+        fait(`${mur} entre ${attaquantRow.label} et ${target.label} : abri total.`);
+        return "total";
+      }
+    }
     const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus) ?? 0;
     if (bonus > 0) {
       const source = aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
@@ -1169,7 +1181,9 @@ export async function resolveTargetedRoll(
     if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-    const donnees = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
+    const donnees = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
     return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
   })();
 
@@ -1371,7 +1385,8 @@ export async function resolveTargetedRoll(
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
-        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
+        // V4-137 : Lame assoiffée / dévorante, avec l'arme de pacte seulement.
+        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
         ...(action.kind === "weapon" && ctx && !enPlus && !frappeDuMoine
@@ -1492,13 +1507,14 @@ export async function resolveTargetedRoll(
     if (action.kind === "weapon" && ctx && target.ac !== null && verdict !== null) {
       const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
       const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-      const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const arme = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
       const botteJouee =
         ref?.kind === "rule" && arme
           ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
-        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
         const botte = masteryOnAttack({
           mastery: botteJouee,
           verdict,

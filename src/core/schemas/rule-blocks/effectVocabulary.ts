@@ -232,6 +232,11 @@ export const zZoneHit = z
      * le DD du sort pour la Toile) ; réussi, les états tombent.
      */
     escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
+    /**
+     * V4-143 — où le coup frappe, pour un mur (`wall`) : dans le mur (défaut), ou
+     * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
+     */
+    where: z.enum(["inside", "active_side"]).optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 
@@ -244,8 +249,26 @@ export const zZoneScene = z.object({
 });
 
 /**
+ * V4-143 (D5, D6) — un mur : une zone en ligne (`area.shape` `line` : `size`
+ * sa longueur, `width` son épaisseur) ou en anneau (`sphere`, `cylinder` ou
+ * `emanation` : `size` son rayon, `width` son épaisseur), centrée sur l'objet
+ * du sort. Il peut bloquer le passage (Mur de force, Mur de pierre : rien ne
+ * le traverse, abri total derrière) ou la vue (Mur de feu, opaque), et n'agir
+ * que d'un côté (`active_side`, choisi au lancement : gauche ou droite du
+ * tracé tel qu'on le voit sur le plan, dedans ou dehors d'un anneau), jusqu'à
+ * `side_reach` mètres.
+ */
+export const zZoneWall = z.object({
+  blocks_movement: z.boolean().optional(),
+  blocks_sight: z.boolean().optional(),
+  active_side: z.enum(["left", "right", "inside", "outside"]).optional(),
+  side_reach: z.number().positive().max(30).optional(),
+});
+export type ZoneWall = z.infer<typeof zZoneWall>;
+
+/**
  * D5, D6 — une zone qui dure, portée par un effet : sa forme (`zEffectArea`,
- * sans cône ni ligne), son ancrage (`bearer` : elle suit le porteur, Esprits
+ * sans cône, la ligne seulement pour un mur), son ancrage (`bearer` : elle suit le porteur, Esprits
  * gardiens ; `spell_object` : elle reste là où est posé l'objet du sort, la
  * Toile d'araignée, et se déplace avec lui), qui elle touche, ce qu'elle fait.
  */
@@ -271,9 +294,13 @@ export const zZoneBrick = z
      * choix du lanceur au moment de la pose.
      */
     modifiers: z.array(zModifier).optional(),
+    /** V4-143 : la zone est un mur (en ligne ou en anneau). */
+    wall: zZoneWall.optional(),
   })
-  .refine((z0) => z0.area.shape !== "cone" && z0.area.shape !== "line", { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation." })
-  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
+  .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur." })
+  .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
+  .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
 /** D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure. */

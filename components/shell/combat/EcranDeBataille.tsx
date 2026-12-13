@@ -14,6 +14,7 @@ import PlanCombat from "./PlanCombat";
 import ZoneAOnglets, { type OngletBataille } from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
 import { useZonesEtConduites } from "./useZonesDurables";
+import { gesteDeMur } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-158 (maquette du 12 décembre 2026, esquisse C) — l'écran de bataille du
@@ -123,6 +124,7 @@ export default function EcranDeBataille({
               onDeplacer={onDeplacer}
               retirable
               zonesDurables={zones}
+              onMur={gesteDeMur(campaignId, combat.id)}
               selectionId={selectionId}
               onSelection={onSelection}
             />
