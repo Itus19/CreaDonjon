@@ -88,3 +88,22 @@ export async function seLiberer(campaignId: string, combatId: string, corps: { p
   }
   return lu as { reussi: boolean | null; phrase: string; over: boolean };
 }
+
+/**
+ * V4-174 — le MJ montre (ou cache) le plan aux joueuses à distance. Un geste du
+ * MJ, une requête ; la route écrit le réglage et prévient les joueuses par le
+ * signal du combat (aucune lecture de plus de leur côté qu'un changement de tour).
+ */
+export async function montrerLePlan(campaignId: string, shown: boolean, parDefaut: string): Promise<boolean> {
+  const res = await fetch(`/api/campaigns/${campaignId}/plan-aux-joueuses`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shown }),
+  });
+  const corps: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = corps && typeof corps === "object" && typeof (corps as { error?: unknown }).error === "string" ? (corps as { error: string }).error : parDefaut;
+    throw new ErreurPlan(message);
+  }
+  return shown;
+}

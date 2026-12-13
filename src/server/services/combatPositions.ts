@@ -6,7 +6,8 @@ import type { Database } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
-import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getClaimedCharacterEntityId, getCampaignById } from "@/src/server/repos/campaigns";
+import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
@@ -87,6 +88,9 @@ export async function moveParticipant(
     written = { before: row, after };
   } else {
     if (!params.position) return { ok: false, reason: "refused" };
+    // V4-174 : plan caché aux joueuses à distance, elles ne posent pas non plus leur jeton (le MJ le fait).
+    const campagne = await getCampaignById(supabase, params.campaignId);
+    if (!campagne || !planVisibleAuxJoueuses(parseTableSettings(campagne.table_settings))) return { ok: false, reason: "refused" };
     mine = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
     if (!mine) return { ok: false, reason: "no_character" };
     // La joueuse ne lit pas `combat_participants` : elle trouve son jeton dans sa vue filtrée.

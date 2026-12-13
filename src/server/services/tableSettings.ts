@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { mergeTableSettings, parseTableSettings, withPlayStyle, type CampaignTableSettings, type CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 import type { PlayStyle } from "@/src/core/remote/feed";
+import { getActiveCombatForCampaign, updateCombat } from "@/src/server/repos/combats";
 import { getCampaignById, getCampaignTableSettingsRaw, updateCampaignTableSettings } from "@/src/server/repos/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 
@@ -57,4 +58,21 @@ export async function writePlayStyle(
   const next = withPlayStyle(current, params.playStyle);
   const written = await updateCampaignTableSettings(supabase, { campaignId: params.campaignId, settings: next as unknown as Json });
   return written ? next : "forbidden";
+}
+
+/**
+ * V4-174 — le MJ montre ou cache le plan aux joueuses à distance. Écrit le
+ * réglage, puis « touche » le combat en cours (même valeur de lumière, le
+ * déclencheur de `updated_at` fait le reste) : c'est la ligne que les joueuses
+ * écoutent, elles relisent donc leur vue sans lecture de plus.
+ */
+export async function writePlanMontre(
+  supabase: TypedClient,
+  params: { userId: string; campaignId: string; shown: boolean }
+): Promise<CampaignTableSettings | "forbidden" | "not_found"> {
+  const result = await writeTableSettings(supabase, { userId: params.userId, campaignId: params.campaignId, patch: { remote_plan_shown: params.shown } });
+  if (typeof result === "string") return result;
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (combat) await updateCombat(supabase, combat.id, { lighting: combat.lighting as "sunlight" | "bright" | "dim" | "dark" });
+  return result;
 }

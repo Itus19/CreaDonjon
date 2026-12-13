@@ -53,6 +53,7 @@ export default function EcranDeBataille({
   nombreEnAttente,
   corrections,
   rendreLeFil,
+  barrePlan,
   enPause = false,
 }: {
   worldSlug: string;
@@ -82,6 +83,8 @@ export default function EcranDeBataille({
   rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
   /** V4-165 : l'écran est masqué (la vue « Récit » a la place) : le fil du combat ne se relit pas. */
   enPause?: boolean;
+  /** V4-174 : une barre au-dessus du plan (à distance : « Montrer le plan aux joueuses »). */
+  barrePlan?: ReactNode;
 }) {
   const t = useTranslations("bataille");
   const centre = useRef<HTMLDivElement | null>(null);
@@ -106,6 +109,7 @@ export default function EcranDeBataille({
         </aside>
 
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
+          {barrePlan}
           <section className="min-h-0 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
             <PlanCombat
               remplir
