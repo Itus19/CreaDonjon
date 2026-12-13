@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { reactionAvailable, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
-import { vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
+import { metresDe, vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
 import { concentrationDe, etatsDe } from "@/lib/ui/initiative";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
@@ -66,6 +66,14 @@ export default function VoletDeLaSelection({
     estPj || !details || details === "chargement" || details === "erreur" || details.kind !== "monstre" || details.caracteristiques.kind !== "monster"
       ? vitessePjMetres
       : vitesseDeDeplacement(vitessesDe(details.caracteristiques.statBlock.speed));
+  // V4-182 : ses vitesses spéciales, pour les pastilles d'allure (connues une fois sa fiche ouverte).
+  const vitessesDuMonstre =
+    !estPj && details && details !== "chargement" && details !== "erreur" && details.kind === "monstre" && details.caracteristiques.kind === "monster"
+      ? (() => {
+          const v = vitessesDe(details.caracteristiques.statBlock.speed);
+          return { climb: metresDe(v, "climb"), swim: metresDe(v, "swim"), fly: metresDe(v, "fly") };
+        })()
+      : null;
   const usage = turnUsageOf(p.turn_usage);
   const tour: TourDuVolet | null = enCours
     ? {
@@ -88,7 +96,18 @@ export default function VoletDeLaSelection({
       : {
           kind: "monstre",
           combatId: combat.id,
-          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p), concentration: concentrationDe(p) },
+          ligne: {
+            id: p.id,
+            label: p.label,
+            identite: nomOrigine ?? "",
+            ca: p.ac ?? 0,
+            hpCurrent: p.hp_current ?? 0,
+            hpMax: p.hp_max ?? 0,
+            tempHp: p.temp_hp,
+            conditions: etatsDe(p),
+            concentration: concentrationDe(p),
+            ...(vitessesDuMonstre ? { vitesses: vitessesDuMonstre } : {}),
+          },
         };
 
   const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));

@@ -63,6 +63,8 @@ export interface LigneMonstre {
   conditions: string[];
   /** V4-166 : le sort tenu en concentration (ligne du combat), affiché dans la capsule des états. */
   concentration?: string | null;
+  /** V4-182 : ses vitesses d'escalade, de nage et de vol (mètres), lues dans son bloc de statistiques ; absentes, inconnues. */
+  vitesses?: { climb?: number; swim?: number; fly?: number };
 }
 
 export type CibleDuVolet =
@@ -378,6 +380,12 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           concentration: ligne.concentration ? { sort: ligne.concentration } : null,
         }}
         tour={capsule(tour)}
+        allure={
+          tour && ligne.vitesses ? (
+            // V4-182 : à la table, le mouvement d'un monstre n'est pas compté ; l'allure va au journal, sans saut.
+            <SelecteurDAllure participantId={tour.participantId} cle={cleDuTour(tour.combat)} vitesses={ligne.vitesses} />
+          ) : undefined
+        }
       />
       {erreur && (
         <p role="alert" className="text-xs text-danger">
