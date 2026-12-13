@@ -21,7 +21,11 @@ import type { DurableEffect, TargetFilter } from "../schemas/rule-blocks/effectV
  * - `heal` : une formule sans type de dégâts, des soins ;
  * - `damage` : des dégâts typés sans jet (Projectile magique) ;
  * - `temp_hp` (V3.2-213) : des points de vie temporaires pour le lanceur (Simulacre de vie) ;
- * - `detect` (V3.2-213) : le moteur dit ce qui porte de la magie à portée (Détection de la magie) ;
+ * - `detect` (V3.2-213, V4-112) : le moteur dit ce qu'il révèle à portée (Détection de la magie, du mal et du bien,
+ *   du poison et des maladies : `reveler.ts`) ;
+ * - `raise` (V4-112, C17) : une créature morte revient à la vie (Retour à la vie : `relever.ts`) ;
+ * - `end_effect` (V4-112, C20) : des effets qui durent prennent fin sur la cible (Dissipation de la magie,
+ *   Délivrance des malédictions, les Restaurations : `dissiper.ts`) ;
  * - `teleport` (V4-113) : le lanceur se téléporte (Foulée brumeuse, Porte dimensionnelle) ;
  * - `buff` (V4-110) : un effet qui dure posé sur la cible, soi par défaut (Respiration aquatique) ;
  * - `threshold` (V4-151) : ni jet d'attaque ni sauvegarde ; le moteur lit les points de vie de chaque
@@ -31,7 +35,7 @@ import type { DurableEffect, TargetFilter } from "../schemas/rule-blocks/effectV
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "narrative";
+export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -67,6 +71,11 @@ export interface SpellSummary {
   maxTargets: number;
   /** V4-151 : un soin de tous les points de vie (Mot de pouvoir guérisseur), joué par l'exécuteur avec les PV de la cible. */
   healFull: boolean;
+  /** V4-112 (C16) : ce que révèle un sort de détection. */
+  reveal: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number } | null;
+  /** V4-112 (C17, C20) : l'effet tel que la fiche l'écrit ; résolu au lancer avec les nombres du lanceur. */
+  raise: Extract<EffectNode, { action: "raise_dead" }> | null;
+  endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
 }
 
 function pushOf(list: readonly EffectNode[] | undefined): SpellSummary["push"] {
@@ -84,7 +93,7 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false, reveal: null, raise: null, endEffect: null };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
@@ -98,7 +107,11 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach, push: pushOf(first.on_hit) };
     }
     case "reveal":
-      return { ...empty, ...common, genre: "detect" };
+      return { ...empty, ...common, genre: "detect", reveal: { what: first.what, ...(first.creature_types ? { creature_types: first.creature_types } : {}), range_m: first.range_m } };
+    case "raise_dead":
+      return { ...empty, ...common, genre: "raise", raise: first };
+    case "end_effect":
+      return { ...empty, ...common, genre: "end_effect", endEffect: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
       return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage") }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
@@ -126,7 +139,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
 
 /** Un soin peut se lancer sur soi ; un effet laissé au récit n'a besoin de personne. Le reste vise quelqu'un. */
 export function spellNeedsTarget(genre: SpellGenre): boolean {
-  return genre === "attack" || genre === "save" || genre === "damage" || genre === "threshold";
+  return genre === "attack" || genre === "save" || genre === "damage" || genre === "threshold" || genre === "raise";
 }
 
 export interface SlotChoice {

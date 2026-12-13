@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (81 Ko, 13 sections)
+## Ecrans.dc.html (83 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `curseur` | Curseur de plage horaire | components/shell/scheduling/TimeRangeSlider.tsx | 2 |
 | `curseur-natif` | Curseur natif (range) | PersonnalisationPanel.tsx · PersonalityPoleSliders.tsx · MusicBlockEditor.tsx · ImageBlockEditor.tsx | 2 |
 | `compteur` | Compteur ▲▼ | components/shared/Stepper.tsx | 3 |
-| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 12 |
+| `des` | Outil de dés unique | components/shell/OutilDes.tsx · DiceRollPanel.tsx | 15 |
 | `barres` | Barres de progression | CharacterSheetHeader.tsx · InventoryPanel.tsx | 2 |
 | `frise-du-calcul` | Frise du calcul de l'histoire | components/shared/FriseDuCalcul.tsx | 8 |
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
-## Fiche.dc.html (161 Ko, 23 sections)
+## Fiche.dc.html (163 Ko, 23 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `commande-e` | Jauge à commandes (CommandeE) | components/shared/CommandeE.tsx (CommandeE · CommandeESquelette) · CharacterSheetHeader.tsx (InspirationBadge) | 17 |
 | `jet-monstre` | Bouton de jet de monstre | components/rules/MonsterRollButton.tsx | 2 |
 | `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 6 |
-| `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 10 |
+| `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 12 |
 | `actions-modifiees` | Actions modifiées : budget du tour, action bonus, sorts (V3.1-166) | components/shell/combat/CombatJoueur.tsx · components/blocks/ActivationsPanel.tsx | 5 |
 | `valeurs-calculees` | Valeurs calculées : dés de bonus, sens, vitesses, maîtrises accordées (V3.1-157) | TuileCaracteristique.tsx · RangeeChiffree.tsx · ActionsTab.tsx · MasteriesTab.tsx · PlayableCharacterSheet.tsx · lib/ui/valeursCalculees.ts · lib/ui/modificateursFiche.ts | 6 |
 
@@ -83,7 +83,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (384 Ko, 31 sections)
+## OutilsMJ.dc.html (385 Ko, 31 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `lancer-monstre` | Un monstre lance par le moteur | components/shell/initiative/RangeesLancer.tsx · initiative/ActionsParticipant.tsx · lib/ui/initiative.ts (lancablesDeMonstre) · lib/ui/monstreLancerApi.ts · V4-127 (esquisse A) · RangeeDegager.tsx · lib/ui/degagementApi.ts · V4-156 (esquisse A) | 5 |
 | `actions-legendaires` | Créature légendaire à la table | components/shell/initiative/RangeesLegendaires.tsx · initiative/LigneParticipant.tsx · initiative/ActionsParticipant.tsx (legendairesDesDetails) · lib/ui/legendairesALaTable.ts · V4-115 (esquisse A ; antre, esquisse A) | 3 |
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
-| `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 13 |
+| `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 14 |
 | `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
@@ -164,7 +164,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `volets` | Volets à onglets | components/shell/VoletsLayer.tsx · lib/ui/volets.ts | 12 |
 | `pastille` | Pastille chrome | components/shell/ChromePill.tsx | 4 |
 
-## Telephone.dc.html (91 Ko, 6 sections)
+## Telephone.dc.html (94 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -174,6 +174,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `editeur-plein-ecran` | Éditeur plein écran (téléphone) | components/blocks/EditeurPleinEcran.tsx · EditEntityForm.tsx (crayon « Modifier la fiche ») | 16 |
 | `combat-joueuse` | Combat de la joueuse (téléphone) | components/shell/combat/OrdreDuTourBande.tsx · ResumeDeMonPerso.tsx · FenetreTonTour.tsx · components/shell/BarreFlottante.tsx (prop pastille) · PlayerShell.tsx | 13 |
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
+| `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
 ## WikiVisuel.dc.html (141 Ko, 17 sections)
 

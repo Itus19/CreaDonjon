@@ -20,6 +20,8 @@ export interface InfosCombatJoueur {
   lighting?: string;
   /** V4-161 : les cases que le MJ a peintes (murs, abris, terrain difficile) ; elles se voient sur la table. */
   obstacles?: unknown;
+  /** V4-174 : le plan est montré aux joueuses (à distance, le MJ l'allume). Absent : montré. */
+  planVisible?: boolean;
 }
 
 export type VueCombatJoueur =
@@ -110,6 +112,23 @@ export async function lireVueCombat(campaignId: string): Promise<VueCombatJoueur
   const corps = (await res.json()) as { combat: InfosCombatJoueur | null; participants: PlayerCombatParticipant[] };
   if (corps.combat === null) return VUE_AUCUN_COMBAT;
   return { kind: "ok", combat: corps.combat, participants: corps.participants };
+}
+
+/**
+ * V4-173 (Savoir du chasseur, esquisse 4A) : ce que le PJ de la joueuse sait des créatures qui portent sa Marque,
+ * par ligne du combat. Le serveur n'envoie rien sans l'aptitude ni sans proie marquée. Un échec se dit dans la
+ * console et laisse l'écran sans étiquette (le combat se joue sans).
+ */
+export async function lireSavoirDuChasseur(campaignId: string): Promise<Record<string, string>> {
+  try {
+    const res = await fetch(`/api/campaigns/${campaignId}/combats/active/savoir-du-chasseur`);
+    if (!res.ok) throw new Error(`savoir-du-chasseur : ${res.status}`);
+    const corps = (await res.json()) as { savoir?: Record<string, string> };
+    return corps.savoir ?? {};
+  } catch (e) {
+    console.error("Savoir du chasseur non lu", e);
+    return {};
+  }
 }
 
 export type EnvoiInitiative = { mode: "roll" } | { mode: "die"; natural: number; modifierIncluded: boolean };

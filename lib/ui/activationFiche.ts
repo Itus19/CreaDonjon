@@ -2,6 +2,7 @@ import { evaluate } from "@/src/core/formula/evaluate";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { activationUnlocked, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { SheetResource } from "@/src/core/rules/sheet";
+import { ACTIVATION_ARME_DE_PACTE, PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
 import { ARME_SACREE, ARME_SACREE_ACTIVATION } from "@/src/core/rules/armeSacree";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { Activation, ActivationBlockData, DurableEffectDuration } from "@/src/core/schemas/rule-blocks/playable";
@@ -10,6 +11,7 @@ import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView"
 import { ciblesDuCombat, ciblesDuCombatJoueur, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 import type { CibleDeJet } from "@/lib/ui/outilDes";
 import { appliedEffectIds } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { repartirSurvivance } from "@/src/core/rules/clerc";
 
 /**
  * V3.1-131 — la fiche jouable : un bouton par activation. Ici, ce qui se calcule
@@ -132,7 +134,11 @@ export function resumeActivation(
 export function activationsVisibles(bloc: ActivationBlockData, effets: readonly ActiveDurableEffect[], ruleKey: string): Activation[] {
   // V3.1-197 : la règle est celle du noyau, partagée avec le serveur ; le jeton doit venir de la même règle.
   // V4-146 (esquisse A) : l'Arme sacrée se prend dans l'outil d'attaque, plus par une carte à part.
-  return bloc.activations.filter((a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION));
+  // V4-137 : l'arme de pacte a sa carte (`CarteArmeDePacte`), plus la carte générique.
+  // V4-137 : une activation enchaînée par une autre (`follow_up`) n'a pas de carte : elle suit la réaction.
+  return bloc.activations.filter(
+    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !(ruleKey === PACTE_DE_LA_LAME && a.id === ACTIVATION_ARME_DE_PACTE) && !bloc.activations.some((b) => b.follow_up === a.id),
+  );
 }
 
 // --- ressources ------------------------------------------------------------
@@ -311,4 +317,25 @@ export function gesteChoisi(
   // Un maximum que la fiche ne sait pas lire (`class.level` d'une classe parmi plusieurs) : le serveur le bornera.
   const valide = !activation.amount || (Number.isInteger(quantite) && quantite >= plancher && (max === null || quantite <= max));
   return { max, couts, valide };
+}
+
+/**
+ * V4-171 (Survivance, esquisse 1A, choix de l'auteur) — l'aperçu de la réserve de soins : on coche,
+ * le moteur répartit dans l'ordre coché, chacune jusqu'à la moitié de son maximum. `null` : l'activation
+ * n'a pas de réserve (`heal` à `pool`) ou sa formule ne se lit pas. Une cible sans PV connus : `soin` nul.
+ */
+export function apercuDeReserve(
+  effets: readonly EffectNode[],
+  nombres: Readonly<Record<string, number>>,
+  cochees: readonly { id: string; pv?: { current: number; max: number } }[],
+): { reserve: number; parts: { id: string; soin: number | null }[]; reste: number } | null {
+  const soin = effets.find((e): e is Extract<EffectNode, { action: "heal" }> => e.action === "heal" && e.pool === true);
+  if (!soin) return null;
+  // Une formule que la fiche ne sait pas lire (un nombre manquant) : pas d'aperçu, le serveur tranche au lancer.
+  const reserve = evaluerNombre(soin.amount as FormulaNode, nombres);
+  if (reserve === null) return null;
+  const connues = cochees.flatMap((c) => (c.pv ? [{ id: c.id, ...c.pv }] : []));
+  const parts = repartirSurvivance(reserve, connues);
+  const donne = parts.reduce((n, x) => n + x.soin, 0);
+  return { reserve, parts: cochees.map((c) => ({ id: c.id, soin: parts.find((x) => x.id === c.id)?.soin ?? null })), reste: reserve - donne };
 }

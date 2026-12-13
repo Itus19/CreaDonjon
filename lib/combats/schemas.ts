@@ -161,6 +161,8 @@ export const readyActionSchema = z.discriminatedUnion("mode", [
  */
 const MAGICIEN_AU_LANCER = {
   overchannel: z.boolean().optional(),
+  // V4-171 (esquisse 2A) : le clerc de niveau 10 lance ce sort par Intervention divine (sans emplacement ni composante matérielle).
+  divineIntervention: z.literal(true).optional(),
   spared: z.boolean().optional(),
   // V4-144 : à plusieurs cibles, les créatures cochées que le lanceur protège (Façonneur de sorts, ou Sort prudent payé).
   protectedIds: z.array(z.string().uuid()).max(30).optional(),
@@ -183,6 +185,10 @@ const BARBARE_AU_JET = {
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
   /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
   sacred: z.boolean().optional(),
+  /** V4-173 (Proie supérieure) : la seconde créature qui subit la Marque ; absente, le service prend la plus proche. */
+  proieSuperieure: z.string().uuid().optional(),
+  /** V4-173 (esquisse 2A) : cette attaque est celle du Briseur de hordes (gratuite, une fois par tour, à 1,5 m de la cible initiale). */
+  hordeBreaker: z.boolean().optional(),
   /**
    * V4-172 (esquisses 1A et 2A) : la frappe à mains nues du moine en action Bonus ou du Déluge de coups,
    * prise au jet ; aux dégâts qui suivent la touche, ses techniques (Étourdir, Technique de la Paume, Paume vibratoire).

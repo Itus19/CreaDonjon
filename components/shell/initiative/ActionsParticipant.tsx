@@ -5,6 +5,7 @@ import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { useEffect, useMemo, useState } from "react";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
 import type { VueFormeSauvage } from "@/src/server/services/formesSauvagesALaTable";
+import type { SortDInterventionALaTable } from "@/src/server/services/sortsDIntervention";
 import { useTranslations } from "next-intl";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useRuleEntryBlocks } from "@/components/blocks/useRuleEntryBlocks";
@@ -23,11 +24,12 @@ import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, choixDuMagicien, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
-import { PASTILLE_EPARGNE, PASTILLE_SURCHARGE, preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
 import RangeesPaumeVibratoire from "./RangeesPaumeVibratoire";
 import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules/moine";
@@ -94,6 +96,8 @@ interface OuvrirJet {
   pastilles?: PastilleDeJet[];
   /** V4-130 : les effets du Coup brutal, proposés aux dégâts qui suivent une touche. */
   pastillesCoupBrutal?: PastilleDeJet[];
+  /** V4-173 : Briseur de hordes et Proie supérieure du rôdeur Chasseur, à l'attaque d'arme. */
+  rodeur?: ParametresJetCible["rodeur"];
   /** V4-172 : les techniques du moine, proposées aux dégâts qui suivent une touche. */
   pastillesDuMoine?: PastilleDeJet[];
   /** V4-134 : le bouton « Relancer l'attaque · Sort ciblé » d'une attaque de sort ratée. */
@@ -143,6 +147,7 @@ function useOuvrirJet(params: {
         ...(obstacles ? { obstacles } : {}),
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
+        ...(jet.rodeur ? { rodeur: jet.rodeur } : {}),
         ...(jet.pastillesDuMoine && jet.pastillesDuMoine.length > 0 ? { pastillesDuMoine: jet.pastillesDuMoine } : {}),
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
@@ -167,6 +172,56 @@ interface Contexte {
   tour?: string;
   /** V4-161 : les cases peintes du plan (l'écran de bataille) ; absentes, l'outil de dés ne montre pas d'abri. */
   obstacles?: readonly Obstacle[];
+}
+
+/**
+ * V4-171 (esquisse 3A, choix de l'auteur) — la rangée « Intervention divine » : la liste des sorts de clerc
+ * permis se lit au toucher (une lecture, sur ce geste seul) ; choisir un sort ouvre l'outil de dés, l'action
+ * marquée `divineIntervention` (sans emplacement ni composante matérielle). `castSpell` revérifie tout.
+ */
+function RangeeIntervention({ entityId, contexte, ouvrir }: { entityId: string; contexte: Contexte; ouvrir: ReturnType<typeof useOuvrirJet> }) {
+  const t = useTranslations("initiative");
+  const [liste, setListe] = useState<{ disponible: boolean; sorts: SortDInterventionALaTable[] } | "chargement" | "erreur" | null>(null);
+  const indice = contexte.enCours ? undefined : t("jetsApresDebut");
+  async function charger() {
+    setListe("chargement");
+    try {
+      setListe(await posterActionFiche(entityId, "divine-intervention", { campaignId: contexte.campaignId }, t("erreurActions")));
+    } catch (e) {
+      console.error("Sorts de l'Intervention divine non lus", e);
+      setListe("erreur");
+    }
+  }
+  function lancer(s: SortDInterventionALaTable) {
+    const action = { kind: "spell" as const, spellKey: s.key, slotLevel: s.level, divineIntervention: true as const };
+    const libelle = s.genre === "spell_attack" ? t("touche") : s.genre === "spell_save" ? t("sauvegarde") : s.genre === "spell_effect" ? t("prononcer") : t("soin");
+    ouvrir({ nom: s.label, titre: `${s.label} · ${t("interventionDivine")} · ${libelle}`, kind: s.genre, action, formule: null, touche: s.genre === "spell_attack", ...(s.area ? { zone: s.area } : {}) });
+  }
+  return (
+    <Rangee nom={t("interventionDivine")} detail={t("interventionDivineRangee")}>
+      {liste === null && (
+        <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => void charger()} className={BOUTON_JET}>
+          {t("choisirUnSort")} ▸
+        </button>
+      )}
+      {liste === "chargement" && <span className="text-xs text-ink-muted">{t("chargement")}</span>}
+      {liste === "erreur" && <span className="text-xs text-danger">{t("erreurActions")}</span>}
+      {typeof liste === "object" && liste !== null && !liste.disponible && <span className="text-xs text-ink-muted">{t("interventionDepensee")}</span>}
+      {typeof liste === "object" && liste !== null && liste.disponible && (
+        <Dropdown
+          value={t("choisirUnSort")}
+          forme="pastille"
+          disabled={!contexte.enCours}
+          aria-label={t("interventionDivine")}
+          options={liste.sorts.map((s, i) => ({ value: String(i), label: `${s.label} · ${s.level === 0 ? t("sortMineur") : t("sortNiveau", { niveau: s.level })}` }))}
+          onChange={(v) => {
+            const s = liste.sorts[Number(v)];
+            if (s) lancer(s);
+          }}
+        />
+      )}
+    </Rangee>
+  );
 }
 
 /** Toutes les actions d'un participant, deux boutons « touche » puis « dégâts » (ou la sauvegarde). */
@@ -267,6 +322,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
   const barbare = usePastillesDuBarbare(classes);
+  // V4-173 (esquisses 2A et 3A) : Briseur de hordes et Proie supérieure du rôdeur Chasseur.
+  const { rodeur } = usePastillesDuRodeur(classes, personnage.success ? personnage.data.choices : undefined);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
   const moine = usePastillesDuMoine(classes);
   // Toute créature à fiche de personnage frappe à mains nues (1 + Force hors moine, ADR 0170).
@@ -429,7 +486,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         const action = { kind: "weapon" as const, itemId: o.itemId };
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques, rodeur })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
@@ -450,6 +507,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         const pastilles: PastilleDeJet[] = [
           ...(choix.surcharge ? [{ id: PASTILLE_SURCHARGE, libelle: t("surcharge"), detail: t("surchargeDetail") }] : []),
           ...(choix.epargne ? [{ id: PASTILLE_EPARGNE, libelle: t("epargner"), detail: t("epargnerDetail", { n: niveau + 1 }) }] : []),
+          // V4-171 (esquisse 2A) : l'Intervention divine du clerc, sans emplacement.
+          ...(interventionDivineProposee({ classes, spellKey: s.cle, niveau }) ? [{ id: PASTILLE_INTERVENTION, libelle: t("interventionDivine"), detail: t("interventionDivineDetail") }] : []),
           ...(genre !== null ? ensorceleur.pour(genre) : []),
         ];
         const relanceCiblee = genre === "spell_attack" ? ensorceleur.relanceCiblee : undefined;
@@ -496,6 +555,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           </Rangee>
         );
       })}
+      {/* V4-171 (esquisse 3A) : l'Intervention divine du clerc, sur un sort de clerc préparé ou non. */}
+      {contexte.acteur.entity_id && interventionDivineProposee({ classes, spellKey: "", niveau: 1 }) && <RangeeIntervention entityId={contexte.acteur.entity_id} contexte={contexte} ouvrir={ouvrir} />}
       {groupes && <TitreGroupe>{to("objets")}</TitreGroupe>}
       {lanceurs.map((o) => {
         const nom = o.inscrit ? `${nomDe(o.ref)} (${nomDe({ kind: "rule", key: o.inscrit })})` : nomDe(o.ref);

@@ -31,6 +31,8 @@ export const skillCheckSchema = z.object({
   dc: dcField,
   hidden: z.boolean(),
   dcPrivate: dcPrivateField,
+  /** V4-173 (esquisse 1A) : la créature cherchée ou pistée, une ligne du combat. */
+  cible: z.string().regex(/^participant:[0-9a-f-]{36}$/).optional(),
 });
 
 export const savingThrowSchema = z.object({
@@ -264,6 +266,11 @@ export const summonChoicesSchema = z.object({
   ruleKey: z.string().min(1).max(200),
 });
 
+/** V4-171 (esquisse 3A) — les sorts que l'Intervention divine du clerc peut lancer, pour la rangée de la table. Lecture seule. */
+export const divineInterventionSpellsSchema = z.object({
+  campaignId: z.string().uuid(),
+});
+
 /**
  * V4-167 (esquisses 1A et 2A) — la Forme sauvage à la table : lire les formes
  * connues (`permises` : aussi les Bêtes qu'on peut ajouter), en ajouter ou en
@@ -336,3 +343,14 @@ export const teleportParJetonSchema = z
   })
   .strict();
 export type TeleportParJetonInput = z.infer<typeof teleportParJetonSchema>;
+
+/**
+ * V4-137 (Pacte de la lame, carte « Arme de pacte ») : invoquer une arme du SRD
+ * (`weaponKey`), lier une arme tenue (`itemId`), ou rompre le lien. Le type de
+ * dégâts est l'une des trois variantes, `null` garde celui de l'arme.
+ */
+export const pactWeaponSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("invoquer"), campaignId: z.string().uuid(), weaponKey: z.string().min(1).max(60), type: z.enum(["necrotic", "psychic", "radiant"]).nullable().default(null) }),
+  z.object({ geste: z.literal("lier"), campaignId: z.string().uuid(), itemId: z.string().min(1).max(100), type: z.enum(["necrotic", "psychic", "radiant"]).nullable().default(null) }),
+  z.object({ geste: z.literal("rompre"), campaignId: z.string().uuid() }),
+]);

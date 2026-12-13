@@ -1,4 +1,5 @@
 import "server-only";
+import { cauchemarDeLaHorde } from "@/src/server/services/rodeurEnCombat";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -199,18 +200,22 @@ async function porterLesCoups(
   // V4-66 : le personnage qui esquive (Esquiver, puis il recule) subit les attaques au désavantage.
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, base.campaignId);
   const esquive = esquiveActive(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : []);
+  // V4-173 (Cauchemar de la horde) : les attaques d'opportunité contre le rôdeur ont le Désavantage (pas les actions préparées).
+  const horde = !ctx.preparee && (await cauchemarDeLaHorde(supabase, { entityId: pj.entity_id, campaignId: base.campaignId, locale: base.locale }));
+  const desavantage = esquive || horde;
+  const pourquoi = esquive ? " (esquive : désavantage)" : horde ? " (Cauchemar de la horde : désavantage)" : "";
   for (const [i, id] of ids.entries()) {
     if (pv <= 0) break;
     const p = lignes.find((l) => l.id === id);
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
     if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
-    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, esquive ? "disadvantage" : "normal");
+    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, desavantage ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = ctx.preparee
-      ? `${pj.label} arrive à la portée de ${p.label}, qui tenait une attaque prête : coup avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`
-      : `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${esquive ? " (esquive : désavantage)" : ""}, ${jet.total} (dé : ${jet.naturel})`;
+      ? `${pj.label} arrive à la portée de ${p.label}, qui tenait une attaque prête : coup avec ${attaque.name}${pourquoi}, ${jet.total} (dé : ${jet.naturel})`
+      : `${pj.label} quitte l'allonge de ${p.label} : attaque d'opportunité avec ${attaque.name}${pourquoi}, ${jet.total} (dé : ${jet.naturel})`;
     let touche = jet.touche;
     // Touché : le personnage peut-il réagir (Bouclier) ? Le serveur demande, il ne lance pas d'office (décision du 7 décembre).
     if (touche && pj.entity_id && pj.ac !== null) {

@@ -28,6 +28,12 @@ describe("armeFiche", () => {
     const a = armeFiche({ itemId: "i", nom: "Épée longue", weapon: arme({ versatileDamageDice: "1d10", properties: ["versatile"] }), strMod: 3, dexMod: 0, proficiencyBonus: 2 });
     expect(a.formuleDeuxMains).toBe("1d10+3");
   });
+  it("V4-137 : l'arme de pacte frappe au Charisme s'il est meilleur, une autre arme jamais", () => {
+    const pacte = armeFiche({ itemId: "i", nom: "Épée longue", weapon: arme({ properties: ["pact"] }), strMod: 1, dexMod: 0, chaMod: 4, proficiencyBonus: 3 });
+    expect(pacte).toMatchObject({ modificateurAttaque: 7, formuleDegats: "1d8+4" });
+    const ordinaire = armeFiche({ itemId: "i", nom: "Épée longue", weapon: arme(), strMod: 1, dexMod: 0, chaMod: 4, proficiencyBonus: 3 });
+    expect(ordinaire.modificateurAttaque).toBe(4);
+  });
 });
 
 describe("sorties de la fiche", () => {

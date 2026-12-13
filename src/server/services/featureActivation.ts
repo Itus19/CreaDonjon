@@ -31,6 +31,7 @@ import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -48,9 +49,10 @@ import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { EMPTY_TURN_USAGE, limitKey, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
+import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
@@ -157,6 +159,8 @@ export async function activateFeature(
     ruleKey: string;
     activationId: string;
     variantId: string | null;
+    /** V4-173 : sans variante nommée, celle qui répond à ce type de dégâts (une réaction aux dégâts subis). */
+    typeDesDegats?: string;
     /** Participants du combat en cours visés (sans préfixe). Vide : sur soi, ou sans cible. */
     targetParticipantIds: readonly string[];
     callerId: string;
@@ -177,6 +181,8 @@ export async function activateFeature(
     retraits?: readonly string[];
     /** V4-146 : l'arme de corps à corps tenue à laquelle l'effet posé sur soi est lié (Arme sacrée) ; il tombe quand elle quitte la main. */
     armeLiee?: string;
+    /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
+    enchainee?: true;
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /**
@@ -203,7 +209,9 @@ export async function activateFeature(
   if (!ctx) return { ok: false, reason: "not_found" };
   // Une règle ne se joue que si le personnage la possède : jamais par sa seule clé. Un sort : connu, ou accordé par une aptitude.
   // Un sort lancé par un effet gratuit (`cast_spell`) n'a pas à être connu : c'est l'aptitude qui l'accorde.
-  if (params.spell && !params.spell.free) {
+  const possede = ctx.sheet.features.some((f) => f.key === params.ruleKey);
+  // V4-137 : une aptitude possédée qui dépense un emplacement (Frappe occulte) passe le niveau par `spell` ; elle n'a pas à être un sort connu.
+  if (params.spell && !params.spell.free && !possede) {
     const connu =
       (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === params.ruleKey) || ctx.sheet.grantedSpells.some((g) => g.key === params.ruleKey);
     if (!connu) return { ok: false, reason: "spell_not_known" };
@@ -221,7 +229,6 @@ export async function activateFeature(
     jetons = grantedActivations(effetsDuPorteur, params.entityId);
     return jetons;
   };
-  const possede = ctx.sheet.features.some((f) => f.key === params.ruleKey);
   if (!params.spell && !possede) {
     // Une règle absente de la fiche ne se joue que par un jeton actif qui en accorde CETTE activation.
     const accordees = await lireJetons();
@@ -258,6 +265,8 @@ export async function activateFeature(
   }
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
+  // V4-137 : une activation enchaînée (`follow_up`, À terre de la Frappe occulte) ne se joue qu'après celle qui l'enchaîne.
+  if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
   // seulement tant qu'un effet actif de cette règle en porte le jeton. La fiche la cache ; le serveur tranche.
   const accordeeParJeton = block.durable_effects.some((d) => d.token?.grants === found.id);
@@ -280,12 +289,13 @@ export async function activateFeature(
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
   }
   // Fougue : « une fois par tour » au clic. Une réaction jouée par sa fenêtre (`skipBudget`) a déjà été comptée par elle.
-  const cleLimite = activation.limit && !params.skipBudget ? limitKey(params.ruleKey, activation.id) : undefined;
+  const cleLimite = activation.limit && !params.skipBudget ? limitKey(params.ruleKey, activation.limit.group ?? activation.id) : undefined;
   if (cleLimite && activation.limit) {
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
-  const variant = params.variantId ? activation.variants?.find((v) => v.id === params.variantId) : undefined;
+  const variantId = params.variantId ?? varianteSelonLesDegats(activation, params.typeDesDegats);
+  const variant = variantId ? activation.variants?.find((v) => v.id === variantId) : undefined;
   const effectNodes = variant ? variant.effects : activation.effects;
 
   const campaign = await getCampaign(supabase, params.campaignId);
@@ -369,10 +379,14 @@ export async function activateFeature(
       ...(portee !== undefined ? { range: portee } : {}),
       others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
-    if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
+    // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
+    const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;
     // V4-167 (Aval de la terre) : « les créatures que vous choisissez dans la zone » : la joueuse aussi garde celles qu'elle veut.
     const choisies = params.callerIsGm || activation.targets.area.chosen === true;
-    if (choisies && params.targetParticipantIds.length > 0) {
+    if (!zone.ok) {
+      if (!sansPlan) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
+      avertissements.push("Personne n'est posé sur le plan : la zone n'est pas mesurée, le MJ tranche.");
+    } else if (choisies && params.targetParticipantIds.length > 0) {
       const hors = params.targetParticipantIds.find((id) => !zone.ids.includes(id));
       if (hors) return { ok: false, reason: "target_out_of_area", detail: hors };
     } else {
@@ -420,6 +434,12 @@ export async function activateFeature(
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
   }
+  // V4-171 (Incantation puissante améliorée) : « lorsque vous lancez un sort mineur de Clerc et infligez des dégâts » — daté du tour
+  // par le lancer (`apresSortMineurDeClerc`) ; hors combat, il n'y a pas de tour : permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.cantrip_damage"')) {
+    const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_SORT_MINEUR_BLESSANT], callerIsGm: params.callerIsGm });
+    actorNumbers["turn.cantrip_damage"] = fait === false ? 0 : 1;
+  }
   // V4-172 (Foulée preste) : « aussitôt après une autre action Bonus » — l'action Bonus de son tour déjà dépensée ; hors combat, permis.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.bonus_spent"')) {
     const prise = await actionBonusPriseCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
@@ -445,6 +465,9 @@ export async function activateFeature(
     // V4-172 (Métabolisme surnaturel) : le maximum aussi, pour « des points de Credo dépensés ».
     actorNumbers[`resource.${m[1]}.${m[2]}`] = !r ? 0 : m[2] === "max" ? r.max : Math.max(0, r.max - (state.resources[r.key] ?? 0));
   }
+  // V4-137 (Buveuse de vie) : la clé réservée `hit_die` dépense un dé de vie, le plus gros qui reste ; les formules lisent ses faces.
+  const deDeVie = activation.cost.resources.some((r) => r.key === CLE_DE_DE_VIE) ? deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice }) : null;
+  if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
@@ -452,7 +475,8 @@ export async function activateFeature(
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
-    const numbers: Record<string, number> = {};
+    // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
+    const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -479,14 +503,17 @@ export async function activateFeature(
   if (activation.targets.filter) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
-      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      const profil = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      profiles[`participant:${id}`] = profil;
+      const n = actors[`participant:${id}`]?.numbers;
+      if (n && n["hp.current"] === undefined && profil.hp) Object.assign(n, { "hp.current": profil.hp.current, "hp.max": profil.hp.max });
     }
   }
 
   const plan = planActivation({
     block,
     activationId: params.activationId,
-    variantId: params.variantId,
+    variantId,
     actorId: params.entityId,
     // V3.1-185 : hors combat, personne à viser ; une aptitude qui vise une créature ou un allié s'applique à soi
     // (Imposition des mains : « qui peut être vous-même »). Viser un adversaire reste refusé (`no_target`).
@@ -495,7 +522,7 @@ export async function activateFeature(
         ? [params.entityId]
         : cibles.map((id) => `participant:${id}`),
     ctx: sceneCtx,
-    resources: sheet.resources,
+    resources: deDeVie ? [...sheet.resources, { key: CLE_DE_DE_VIE, max: deDeVie.restants }] : sheet.resources,
     used: state.resources,
     // Le budget d'action de la table n'est pas tenu en base : le moteur ne le paie pas ici (la boucle du solo le tient).
     budget: null,
@@ -503,6 +530,8 @@ export async function activateFeature(
     round,
     rng: serverRng,
     locale: params.locale,
+    // V4-171 (Soins suprêmes) : les dés de soins au maximum.
+    ...(sheet.healing.maxDice ? { maxHealDice: true } : {}),
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),
@@ -636,11 +665,11 @@ export async function activateFeature(
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
   // V4-133 — Mémoire magique : 1d4 du serveur pour un emplacement du 1er au 4e niveau ; égal au niveau, il n'est pas dépensé.
-  const souvenir = params.spell && !params.spell.free && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
+  const souvenir = params.spell && !params.spell.free && !possede && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
   if (params.spell && !params.spell.free && activation.cost.slot && niveau > 0 && !souvenir?.gratuit) {
     const used = state.spell_slots_used[String(niveau)] ?? 0;
     const pact = sheet.spellcasting?.pactSlots;
-    if (used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
+    if (!activation.cost.slot.pact && used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
     else if (pact && pact.slotLevel === niveau && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
     else return { ok: false, reason: "no_slot_available" };
   }
@@ -658,6 +687,10 @@ export async function activateFeature(
 
   // V3.1-183 : regagner des utilisations (Rage persistante) — sur le compteur de celui qui active.
   const usesApres: Record<string, number> = { ...plan.plan.used };
+  // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
+  const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
+  delete usesApres[CLE_DE_DE_VIE];
+  const desDeVieApres = deDeVieDepense ? { hit_dice: { ...ctx.hitDiceTotals, ...state.hit_dice, [deDeVieDepense.cle]: ({ ...ctx.hitDiceTotals, ...state.hit_dice }[deDeVieDepense.cle] ?? 1) - 1 } } : {};
   let regain = false;
   // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
   let pactePatch: { pact_slots_used?: number } = {};
@@ -697,7 +730,7 @@ export async function activateFeature(
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch },
+      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",

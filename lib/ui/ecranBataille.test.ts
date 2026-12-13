@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilItem } from "@/lib/solo/types";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { entreesDuJournal, estGrandEcran, lignesCompactes, partiesDeDuree, zonesEtEffets } from "./ecranBataille";
+import { avecSecondsToursCompacts, entreesDuJournal, estGrandEcran, lignesCompactes, partiesDeDuree, zonesEtEffets } from "./ecranBataille";
 
 const base = { seq: 1, createdAt: "2026-12-12T10:00:00.000Z" };
 function ligne(p: Partial<CombatParticipantRow>): CombatParticipantRow {
@@ -78,5 +78,18 @@ describe("partiesDeDuree", () => {
   it("ne rend rien quand la durée est absente ou non chiffrée", () => {
     expect(partiesDeDuree(undefined, nomDe)).toEqual([]);
     expect(partiesDeDuree({ tours: null, finDeTourDe: null, concentration: false, repos: false }, nomDe)).toEqual([]);
+  });
+});
+
+describe("avecSecondsToursCompacts (V4-126)", () => {
+  const ps = [ligne({ id: "a", label: "Ogre", initiative: 20 }), ligne({ id: "v", label: "Voleur", initiative: 15 }), ligne({ id: "g", label: "Gobelin", initiative: 8 })];
+  it("insère la ligne « 2e tour » à rang − 10 et la rend active à son tour", () => {
+    const l = avecSecondsToursCompacts(lignesCompactes(ps, null), ps, [{ index: 1, rang: 5, ouvert: true }], { turnIndex: 1, enCours: true });
+    expect(l.map((x) => x.id)).toEqual(["a", "v", "g", "v"]);
+    expect(l[3]).toMatchObject({ second: true, rang: 5, actif: true });
+    expect(l[1]?.actif).toBe(false);
+  });
+  it("sans second tour : les lignes telles quelles", () => {
+    expect(avecSecondsToursCompacts(lignesCompactes(ps, "a"), ps, [], { turnIndex: 0, enCours: true })).toHaveLength(3);
   });
 });

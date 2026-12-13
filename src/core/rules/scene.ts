@@ -1,3 +1,4 @@
+import { REVEAL_KINDS } from "./reveler";
 import { z } from "zod";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
@@ -246,6 +247,12 @@ export interface SceneState {
     parBouclier?: boolean;
     /** V4-150 : le coup a porté ; la fenêtre attend la réaction du personnage aux dégâts (`degats`), pas à l'attaque. */
     surLesDegats?: true;
+    /**
+     * V4-173 : la pause est venue d'une action légendaire, jouée entre deux tours (Défense du chasseur supérieure sur
+     * ses dégâts). `pnjParticipantId` est alors celui dont le tour suit et se joue à la reprise ; `fin` : c'était après
+     * le dernier tour du round (la reprise s'arrête là). `finissantAvant` : la créature dont le tour venait de finir.
+     */
+    legendaire?: { fin: boolean; finissantAvant: string };
     /** V4-150 : il tente de se dégager de la prise du personnage ; la fenêtre attend sa réaction à ce test réussi. */
     degagement?: true;
     /**
@@ -331,7 +338,7 @@ export interface SceneState {
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
    * et sans changer `__v`.
    */
-  detection?: Record<string, { spellKey: string; until: GameTime }>;
+  detection?: Record<string, { spellKey: string; until: GameTime; /** V4-112 (C16) : ce que le sort révèle, quand ce n'est pas la magie, et son nom. */ reveal?: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number }; label?: string }>;
   /**
    * V3.2-109 — la dernière semaine de jeu rattrapée pour les intrigues de
    * chaque ville (`src/core/intrigues/catchUp.ts`), par identifiant de ville.
@@ -522,6 +529,7 @@ export const zSceneState = z.object({
       parts: z.array(z.object({ type: z.string().max(30), amount: z.number().int().min(0) })).max(8).optional(),
       parBouclier: z.boolean().optional(),
       surLesDegats: z.literal(true).optional(),
+      legendaire: z.object({ fin: z.boolean(), finissantAvant: z.string().min(1) }).optional(),
       degagement: z.literal(true).optional(),
       sortDuPnj: z
         .object({
@@ -592,7 +600,17 @@ export const zSceneState = z.object({
   familiers: z
     .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
     .optional(),
-  detection: z.record(z.string(), z.object({ spellKey: z.string().min(1), until: zGameTime })).optional(),
+  detection: z
+    .record(
+      z.string(),
+      z.object({
+        spellKey: z.string().min(1),
+        until: zGameTime,
+        reveal: z.object({ what: z.enum(REVEAL_KINDS), creature_types: z.array(z.string().min(1)).optional(), range_m: z.number().positive() }).optional(),
+        label: z.string().min(1).optional(),
+      })
+    )
+    .optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),

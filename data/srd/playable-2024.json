@@ -208,7 +208,7 @@
     }
   },
   "cleric-channel-divinity": {
-    "_regle": "Conduit divin (Clerc) : utilisations selon la table (2, 3 au niveau 6, 4 au niveau 18) ; une au repos court, toutes au repos long. Etincelle divine et Renvoi des morts-vivants.",
+    "_regle": "Conduit divin (Clerc) : utilisations selon la table (2, 3 au niveau 6, 4 au niveau 18) ; une au repos court, toutes au repos long. Etincelle divine (soin, ou JS de Constitution contre des degats necrotiques ou radiants, moitie si reussite ; 1d8 + Sagesse, un d8 de plus aux niveaux 7, 13 et 18) et Renvoi des morts-vivants (V4-171 : JS de Sagesse, Effraye et Neutralise 1 minute ; fin aux degats, a la mort ou a l'etat Neutralise du clerc, `renvoisInterrompus`).",
     "resources": {
       "resources": [
         {
@@ -227,16 +227,818 @@
       ]
     },
     "coverage": {
-      "gaps": [
+      "gaps": []
+    },
+    "activation": {
+      "activations": [
         {
-          "text": "Vous ajoutez un d8 lorsque vous atteignez les niveaux 7 (2d8), 13 (3d8) et 18 (4d8) de Clerc.",
-          "missing": "Étincelle divine : un nombre de dés qui dépend du niveau — chantier des valeurs calculées (V3.1-134).",
-          "brick": "scaling"
+          "id": "divine-spark",
+          "label": {
+            "fr": "Étincelle divine",
+            "en": "Divine Spark"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 9,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "heal",
+              "label": {
+                "fr": "Soin",
+                "en": "Healing"
+              },
+              "effects": [
+                {
+                  "action": "heal",
+                  "who": "target",
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "add",
+                          "args": [
+                            {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 7
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 13
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "min",
+                              "args": [
+                                {
+                                  "op": "num",
+                                  "value": 1
+                                },
+                                {
+                                  "op": "floor",
+                                  "args": [
+                                    {
+                                      "op": "div",
+                                      "args": [
+                                        {
+                                          "op": "ref",
+                                          "name": "class.level"
+                                        },
+                                        {
+                                          "op": "num",
+                                          "value": 18
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "faces": {
+                          "op": "num",
+                          "value": 8
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 7
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 13
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 18
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "faces": {
+                              "op": "num",
+                              "value": 8
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ],
+                  "on_pass": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "floor",
+                        "args": [
+                          {
+                            "op": "div",
+                            "args": [
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "op": "dice",
+                                    "count": {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "add",
+                                          "args": [
+                                            {
+                                              "op": "add",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "min",
+                                                  "args": [
+                                                    {
+                                                      "op": "num",
+                                                      "value": 1
+                                                    },
+                                                    {
+                                                      "op": "floor",
+                                                      "args": [
+                                                        {
+                                                          "op": "div",
+                                                          "args": [
+                                                            {
+                                                              "op": "ref",
+                                                              "name": "class.level"
+                                                            },
+                                                            {
+                                                              "op": "num",
+                                                              "value": 7
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "min",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "floor",
+                                                  "args": [
+                                                    {
+                                                      "op": "div",
+                                                      "args": [
+                                                        {
+                                                          "op": "ref",
+                                                          "name": "class.level"
+                                                        },
+                                                        {
+                                                          "op": "num",
+                                                          "value": 13
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 18
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "faces": {
+                                      "op": "num",
+                                      "value": 8
+                                    }
+                                  },
+                                  {
+                                    "op": "ref",
+                                    "name": "ability.wis"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "num",
+                                "value": 2
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "damage_type": "necrotic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "effects": [
+                {
+                  "action": "saving_throw",
+                  "who": "target",
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "on_fail": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "add",
+                              "args": [
+                                {
+                                  "op": "add",
+                                  "args": [
+                                    {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 7
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "min",
+                                      "args": [
+                                        {
+                                          "op": "num",
+                                          "value": 1
+                                        },
+                                        {
+                                          "op": "floor",
+                                          "args": [
+                                            {
+                                              "op": "div",
+                                              "args": [
+                                                {
+                                                  "op": "ref",
+                                                  "name": "class.level"
+                                                },
+                                                {
+                                                  "op": "num",
+                                                  "value": 13
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "min",
+                                  "args": [
+                                    {
+                                      "op": "num",
+                                      "value": 1
+                                    },
+                                    {
+                                      "op": "floor",
+                                      "args": [
+                                        {
+                                          "op": "div",
+                                          "args": [
+                                            {
+                                              "op": "ref",
+                                              "name": "class.level"
+                                            },
+                                            {
+                                              "op": "num",
+                                              "value": 18
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "faces": {
+                              "op": "num",
+                              "value": 8
+                            }
+                          },
+                          {
+                            "op": "ref",
+                            "name": "ability.wis"
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ],
+                  "on_pass": [
+                    {
+                      "action": "deal_damage",
+                      "who": "target",
+                      "amount": {
+                        "op": "floor",
+                        "args": [
+                          {
+                            "op": "div",
+                            "args": [
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "op": "dice",
+                                    "count": {
+                                      "op": "add",
+                                      "args": [
+                                        {
+                                          "op": "add",
+                                          "args": [
+                                            {
+                                              "op": "add",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "min",
+                                                  "args": [
+                                                    {
+                                                      "op": "num",
+                                                      "value": 1
+                                                    },
+                                                    {
+                                                      "op": "floor",
+                                                      "args": [
+                                                        {
+                                                          "op": "div",
+                                                          "args": [
+                                                            {
+                                                              "op": "ref",
+                                                              "name": "class.level"
+                                                            },
+                                                            {
+                                                              "op": "num",
+                                                              "value": 7
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "min",
+                                              "args": [
+                                                {
+                                                  "op": "num",
+                                                  "value": 1
+                                                },
+                                                {
+                                                  "op": "floor",
+                                                  "args": [
+                                                    {
+                                                      "op": "div",
+                                                      "args": [
+                                                        {
+                                                          "op": "ref",
+                                                          "name": "class.level"
+                                                        },
+                                                        {
+                                                          "op": "num",
+                                                          "value": 13
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "min",
+                                          "args": [
+                                            {
+                                              "op": "num",
+                                              "value": 1
+                                            },
+                                            {
+                                              "op": "floor",
+                                              "args": [
+                                                {
+                                                  "op": "div",
+                                                  "args": [
+                                                    {
+                                                      "op": "ref",
+                                                      "name": "class.level"
+                                                    },
+                                                    {
+                                                      "op": "num",
+                                                      "value": 18
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "faces": {
+                                      "op": "num",
+                                      "value": 8
+                                    }
+                                  },
+                                  {
+                                    "op": "ref",
+                                    "name": "ability.wis"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "num",
+                                "value": 2
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "damage_type": "radiant"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous pointez votre symbole sacré vers une autre créature que vous voyez dans un rayon de 9 m",
+            "targets": "une autre créature que vous voyez dans un rayon de 9 m"
+          }
         },
         {
-          "text": "Chaque Mort-vivant de votre choix dans un rayon de 9 m effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Renvoi des morts-vivants : des cibles filtrées par type de créature — chantier des conditions de jeu (V3.1-137).",
-          "brick": "target_filter"
+          "id": "turn-undead",
+          "label": {
+            "fr": "Renvoi des morts-vivants",
+            "en": "Turn Undead"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "emanation",
+              "size": 9,
+              "origin": "self"
+            },
+            "filter": {
+              "creature_types": [
+                "undead"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "wis",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "turned"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous brandissez votre symbole sacré pour condamner les Morts-vivants.",
+            "targets": "Chaque Mort-vivant de votre choix dans un rayon de 9 m",
+            "effects.0": "effectue un jet de sauvegarde de Sagesse"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "turned",
+          "label": {
+            "fr": "Renvoyé (Renvoi des morts-vivants)",
+            "en": "Turned (Turn Undead)"
+          },
+          "conditions": [
+            "frightened",
+            "incapacitated"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "damage_taken",
+              "subject": "bearer"
+            },
+            {
+              "event": "dies",
+              "subject": "source"
+            },
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "En cas d’échec, la créature subit les états Effrayé et Neutralisé pendant 1 minute. Pour toute la durée, elle s’efforce de s’éloigner de vous autant que possible à chacun de ses tours. Cet effet prend fin prématurément si la créature subit des dégâts, si vous subissez l’état Neutralisé ou si vous mourez."
         }
       ]
     }
@@ -5531,18 +6333,6 @@
       ]
     }
   },
-  "thief-thiefs-reflexes": {
-    "_regle": "Reflexes de voleur (Voleur 17) : deux tours au premier round, le second au rang d'Initiative moins 10. Ticket V4-126 (solo et table, esquisses).",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous pouvez jouer deux tours lors du premier round de chaque combat.",
-          "missing": "Un second tour au premier round, au rang d'Initiative moins 10 : V4-126.",
-          "brick": "timing"
-        }
-      ]
-    }
-  },
   "evoker-overchannel": {
     "_regle": "Surcharge (Evocateur 14, V4-129) : degats maximaux d'un sort de magicien lance avec un emplacement de niveau 1 a 5. Le compteur dit combien de fois depuis le dernier repos long : la premiere sans contrecoup, puis 2d12 necrotiques par niveau d'emplacement, +1d12 par niveau a chaque fois (magicien.ts, contrecoupSurcharge).",
     "resources": {
@@ -6124,7 +6914,7 @@
     }
   },
   "hunters-mark": {
-    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7).",
+    "_regle": "Marque du chasseur (sort, niveau 1, concentration 1 heure) : action Bonus, une créature vue à 27 m devient la proie ; 1d6 dégâts en plus quand le lanceur la touche d'un jet d'attaque ; si elle tombe à 0 PV, une action Bonus déplace la marque vers une autre créature vue à portée (V4-107 : B5, D7). V4-173 : Tueur implacable (Rôdeur 20) fait passer le dé de d6 à d10 (`has_feature`, figé par la fiche).",
     "activation": {
       "activations": [
         {
@@ -6241,8 +7031,45 @@
                 "faces": 6
               },
               "if": {
-                "op": "target_bears_effect",
-                "key": "hunters-mark"
+                "op": "and",
+                "args": [
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hunters-mark"
+                  },
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "op": "has_feature",
+                        "key": "ranger-foe-slayer"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "damage_type": "force"
+            },
+            {
+              "target": "damage",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 10
+              },
+              "if": {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hunters-mark"
+                  },
+                  {
+                    "op": "has_feature",
+                    "key": "ranger-foe-slayer"
+                  }
+                ]
               },
               "damage_type": "force"
             },
@@ -6285,15 +7112,6 @@
             "grants": "hunters-mark-move"
           },
           "passage": "Jusqu’à la fin du sort, vous infligez 1d6 dégâts de force à la cible chaque fois que vous la touchez avec un jet d’attaque."
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous avez aussi l’Avantage aux tests de Sagesse (Perception ou Survie) visant à la trouver.",
-          "missing": "L'avantage se lit sur la Perception passive contre la proie cachée (+5) ; un test actif de Perception ou de Survie n'a pas de cible à la table, il ne le lit pas encore.",
-          "brick": "other"
         }
       ]
     }
@@ -6872,63 +7690,459 @@
     }
   },
   "pact-of-the-blade": {
-    "_regle": "V4-136 — Pacte de la lame : l'arme de pacte attend sa désignation (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Pacte de la lame : action Bonus, invoquer une arme de corps à corps (objet `conjured: \"pact\"` du sac) ou lier une arme tenue ; l'effet `pact-weapon[-type]` est lié à l'arme (`armeLiee`) : propriété `pact`, Charisme à l'attaque et aux dégâts s'il est meilleur, type de dégâts au choix (variante). Le lien tombe quand l'arme quitte la main ou qu'une autre arme est liée ; l'arme invoquée disparaît avec lui. Solo : la phrase (armeDePacte.ts) ; table : la carte « Arme de pacte ».",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts",
-          "missing": "Arme de pacte : invoquer ou lier une arme, le Charisme à l'attaque et aux dégâts, le type de dégâts au choix — V4-137.",
-          "brick": "other"
+          "id": "pact-weapon",
+          "label": {
+            "fr": "Arme de pacte",
+            "en": "Pact Weapon"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "pact-weapon"
+            }
+          ],
+          "variants": [
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Arme de pacte (nécrotique)",
+                "en": "Pact Weapon (Necrotic)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-necrotic"
+                }
+              ]
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Arme de pacte (psychique)",
+                "en": "Pact Weapon (Psychic)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-psychic"
+                }
+              ]
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Arme de pacte (radiant)",
+                "en": "Pact Weapon (Radiant)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "pact-weapon-radiant"
+                }
+              ]
+            }
+          ]
         }
-      ]
-    }
-  },
-  "eldritch-invocation-thirsting-blade": {
-    "_regle": "V4-136 — Lame assoiffée : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+      ],
+      "durable_effects": [
         {
-          "text": "Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.",
-          "missing": "Attaque supplémentaire avec l'arme de pacte seulement — V4-137.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "eldritch-invocation-devouring-blade": {
-    "_regle": "V4-136 — Lame dévorante : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+          "id": "pact-weapon",
+          "label": {
+            "fr": "Arme de pacte",
+            "en": "Pact Weapon"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
         {
-          "text": "octroie deux attaques supplémentaires au lieu d’une",
-          "missing": "Deux attaques supplémentaires avec l'arme de pacte — V4-137.",
-          "brick": "other"
+          "id": "pact-weapon-necrotic",
+          "label": {
+            "fr": "Arme de pacte (nécrotique)",
+            "en": "Pact Weapon (Necrotic)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
+        {
+          "id": "pact-weapon-psychic",
+          "label": {
+            "fr": "Arme de pacte (psychique)",
+            "en": "Pact Weapon (Psychic)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
+        },
+        {
+          "id": "pact-weapon-radiant",
+          "label": {
+            "fr": "Arme de pacte (radiant)",
+            "en": "Pact Weapon (Radiant)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
         }
       ]
     }
   },
   "eldritch-invocation-eldritch-smite": {
-    "_regle": "V4-136 — Frappe occulte : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Frappe occulte : une fois par tour, aux dégâts d'une touche de l'arme de pacte, un emplacement de Magie de pacte (`cost.slot.pact`) pour (1 + niveau)d8 de force, proposée à chaque niveau libre de pacte ; puis À terre sur la cible du jet si elle est TG ou moins (`follow_up` eldritch-smite-prone, filtre `max_size`).",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires",
-          "missing": "Emplacement de pacte dépensé à la touche de l'arme de pacte, dégâts de force et À terre — V4-137.",
-          "brick": "other"
+          "id": "eldritch-smite",
+          "label": {
+            "fr": "Frappe occulte",
+            "en": "Eldritch Smite"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 1,
+              "pact": true
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "num",
+                      "value": 1
+                    },
+                    {
+                      "op": "ref",
+                      "name": "slot.level"
+                    }
+                  ]
+                },
+                "faces": 8
+              },
+              "damage_type": "force"
+            }
+          ],
+          "limit": {
+            "per": "turn"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          },
+          "follow_up": "eldritch-smite-prone"
+        },
+        {
+          "id": "eldritch-smite-prone",
+          "label": {
+            "fr": "Frappe occulte : À terre",
+            "en": "Eldritch Smite: Prone"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "filter": {
+              "max_size": "huge"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "target",
+              "key": "prone"
+            }
+          ],
+          "variants": null
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "eldritch-invocation-lifedrinker": {
-    "_regle": "V4-136 — Buveuse de vie : attend l'arme de pacte (V4-137).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-137 — Buveuse de vie : une fois par tour, aux dégâts d'une touche de l'arme de pacte, +1d6 nécrotique, psychique ou radiant (trois activations, une limite partagée `group`), et à part un dé de vie dépensé (clé réservée `hit_die`, le plus gros qui reste) pour 1 dé + mod. CON PV, au moins 1.",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)",
-          "missing": "1d6 à la touche de l'arme de pacte et un dé de vie dépensé pour se soigner — V4-137.",
-          "brick": "other"
+          "id": "lifedrinker-necrotic",
+          "label": {
+            "fr": "Buveuse de vie (nécrotique)",
+            "en": "Lifedrinker (Necrotic)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "necrotic"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-psychic",
+          "label": {
+            "fr": "Buveuse de vie (psychique)",
+            "en": "Lifedrinker (Psychic)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "psychic"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-radiant",
+          "label": {
+            "fr": "Buveuse de vie (radiant)",
+            "en": "Lifedrinker (Radiant)"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": 6
+              },
+              "damage_type": "radiant"
+            }
+          ],
+          "limit": {
+            "per": "turn",
+            "group": "lifedrinker"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
+        },
+        {
+          "id": "lifedrinker-heal",
+          "label": {
+            "fr": "Buveuse de vie : dé de vie",
+            "en": "Lifedrinker: Hit Point Die"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [
+              {
+                "key": "hit_die",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "self",
+              "amount": {
+                "op": "max",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 1
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "dice",
+                        "count": {
+                          "op": "num",
+                          "value": 1
+                        },
+                        "faces": {
+                          "op": "ref",
+                          "name": "hit_die.faces"
+                        }
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.con"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "when": {
+            "wielding": [
+              "pact"
+            ]
+          }
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "pact-of-the-chain": {
@@ -11211,6 +12425,1113 @@
             ]
           },
           "passage": "Vous et vos alliés bénéficiez d’un Abri partiel dans la zone et vos alliés reçoivent la Résistance que vous octroie actuellement Protégé de dame Nature tant qu’ils restent dans la zone."
+        }
+      ]
+    }
+  },
+  "cleric-divine-intervention": {
+    "_regle": "Intervention divine (Clerc 10, V4-171) : un sort de clerc du 5e niveau ou moins (pas une reaction), sans emplacement ni composante materielle, une fois par repos long. Le lancer passe par castSpell (`interventionDivine`) ; la ressource rend un cran par repos long (Souhait, niveau 20 : 2d4 crans).",
+    "resources": {
+      "resources": [
+        {
+          "key": "divine-intervention",
+          "label": {
+            "fr": "Intervention divine",
+            "en": "Divine Intervention"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "recharge_amount": {
+            "op": "num",
+            "value": 1
+          },
+          "passage": "Une fois que vous avez utilisé cette aptitude, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    }
+  },
+  "life-preserve-life": {
+    "_regle": "Survivance (Domaine de la Vie 3, V4-171) : action Magie, une utilisation de Conduit divin ; 5 x niveau de Clerc en PV, une reserve repartie dans l'ordre entre des creatures En peril a 9 m (soi compris), aucune au-dela de la moitie de son maximum (`pool`, `up_to_half`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "preserve-life",
+          "label": {
+            "fr": "Survivance",
+            "en": "Preserve Life"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "creature",
+            "count": {
+              "op": "num",
+              "value": 12
+            },
+            "range": {
+              "value": 9,
+              "unit": "m"
+            },
+            "filter": {
+              "bloodied": true
+            }
+          },
+          "effects": [
+            {
+              "action": "heal",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 5
+                  },
+                  {
+                    "op": "ref",
+                    "name": "class.level"
+                  }
+                ]
+              },
+              "up_to_half": true,
+              "pool": true
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Au prix de l’action Magie, vous présentez votre symbole sacré et dépensez une utilisation de Conduit divin",
+            "targets": "Choisissez des créatures En péril dans un rayon de 9 m (vous pouvez vous inclure)",
+            "effects.0": "Cette aptitude ne permet pas à une créature de dépasser la moitié de son maximum de points de vie."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "cleric-improved-blessed-strikes": {
+    "_regle": "Impacts benis ameliores (Clerc 14, V4-171) : Impact divin a 2d8 (la formule de cleric-blessed-strikes lit le niveau) ; Incantation puissante : apres un sort mineur de clerc qui a inflige des degats ce tour (nombre `turn.cantrip_damage`, usage date du tour `sort_mineur:degats` ; permis hors combat), deux fois le mod. de Sagesse en PV temporaires a soi ou a une creature a 18 m. Le solo l'applique de lui-meme (l'allie nomme, sinon soi) ; la table par la carte de l'aptitude.",
+    "activation": {
+      "activations": [
+        {
+          "id": "potent-vitality",
+          "label": {
+            "fr": "Incantation puissante : vitalité",
+            "en": "Potent Spellcasting: vitality"
+          },
+          "requires": {
+            "op": "and",
+            "args": [
+              {
+                "op": "has_feature",
+                "who": "self",
+                "key": "choice:cleric-blessed-strikes.strikes=potent-spellcasting"
+              },
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "turn.cantrip_damage"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 18,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "temp_hp",
+              "who": "target",
+              "amount": {
+                "op": "mul",
+                "args": [
+                  {
+                    "op": "num",
+                    "value": 2
+                  },
+                  {
+                    "op": "ref",
+                    "name": "ability.wis"
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Lorsque vous lancez un sort mineur de Clerc et infligez des dégâts à une créature par son biais",
+            "effects.0": "par l’acquisition de points de vie temporaires égaux au double de votre modificateur de Sagesse"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "cleric-blessed-strikes": {
+    "_regle": "Impact divin (Impacts benis, Clerc 7, V4-171) : reaction au jet de degats d'une attaque d'arme qui touche, une fois par tour, 1d8 necrotique ou radiant (2d8 au niveau 14, Impacts benis ameliores) ; ouverte par l'option « Impact divin » (choices-2024.json).",
+    "activation": {
+      "activations": [
+        {
+          "id": "divine-strike",
+          "label": {
+            "fr": "Impact divin",
+            "en": "Divine Strike"
+          },
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "choice:cleric-blessed-strikes.strikes=divine-strike"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 14
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "necrotic"
+                }
+              ],
+              "effects": []
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "roll_operations": [
+                {
+                  "op": "add_damage",
+                  "formula": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "num",
+                          "value": 1
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 1
+                            },
+                            {
+                              "op": "floor",
+                              "args": [
+                                {
+                                  "op": "div",
+                                  "args": [
+                                    {
+                                      "op": "ref",
+                                      "name": "class.level"
+                                    },
+                                    {
+                                      "op": "num",
+                                      "value": 14
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 8
+                    }
+                  },
+                  "damage_type": "radiant"
+                }
+              ],
+              "effects": []
+            }
+          ],
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": [
+              "melee",
+              "ranged"
+            ]
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Une fois à chacun de vos tours, lorsque vous touchez une créature par un jet d’attaque avec une arme"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "ranger-tireless": {
+    "_regle": "Infatigable (Rôdeur 10, V4-173) : action Magie, 1d8 + mod. de Sagesse (au moins +1) PV temporaires, mod. de Sagesse fois (au moins une) par repos long ; un niveau d'Épuisement en moins à chaque repos court (drapeau `short_rest.exhaustion`, modifiers-2024.json).",
+    "resources": {
+      "resources": [
+        {
+          "key": "tireless",
+          "label": {
+            "fr": "Infatigable",
+            "en": "Tireless"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.wis"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette action autant de fois que votre modificateur de Sagesse (minimum d’une fois) et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "tireless",
+          "label": {
+            "fr": "Infatigable",
+            "en": "Tireless"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "tireless",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "temp_hp",
+              "who": "self",
+              "amount": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "dice",
+                    "count": 1,
+                    "faces": 8
+                  },
+                  {
+                    "op": "max",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 1
+                      },
+                      {
+                        "op": "ref",
+                        "name": "ability.wis"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "vous pouvez vous octroyer un nombre de points de vie temporaires égal à 1d8 + votre modificateur de Sagesse (minimum +1)"
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "ranger-natures-veil": {
+    "_regle": "Voile de la nature (Rôdeur 14, V4-173) : action Bonus, Invisible jusqu'à la fin de son tour suivant ; mod. de Sagesse fois (au moins une) par repos long.",
+    "resources": {
+      "resources": [
+        {
+          "key": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "max": {
+            "op": "max",
+            "args": [
+              {
+                "op": "num",
+                "value": 1
+              },
+              {
+                "op": "ref",
+                "name": "ability.wis"
+              }
+            ]
+          },
+          "recharge": "long_rest",
+          "passage": "Vous pouvez recourir à cette aptitude autant de fois que votre modificateur de Sagesse (minimum d’une fois) et récupérez ce quota en terminant un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "natures-veil",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "natures-veil"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Par une action Bonus, vous pouvez vous octroyer l’état Invisible jusqu’à la fin de votre tour suivant."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "natures-veil",
+          "label": {
+            "fr": "Voile de la nature",
+            "en": "Nature's Veil"
+          },
+          "conditions": [
+            "invisible"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "bearer",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "passage": "vous octroyer l’état Invisible jusqu’à la fin de votre tour suivant"
+        }
+      ]
+    }
+  },
+  "hunter-hunters-prey": {
+    "_regle": "Proie du chasseur (Chasseur 3, V4-173) : Goût du sang, 1d8 de plus une fois par tour quand une arme touche une créature à qui il manque des PV (d'office, `target_wounded`) ; Briseur de hordes, joué en code (`rodeur.ts`, une attaque de plus sans coût contre une autre créature à 1,5 m de la cible initiale). L'option se choisit dans choices-2024.json.",
+    "activation": {
+      "activations": [
+        {
+          "id": "colossus-slayer",
+          "label": {
+            "fr": "Goût du sang",
+            "en": "Colossus Slayer"
+          },
+          "requires": {
+            "op": "has_feature",
+            "who": "self",
+            "key": "choice:hunter-hunters-prey.option=colossus-slayer"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled",
+            "automatic": true,
+            "target_wounded": true
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "num",
+                  "value": 1
+                },
+                "faces": {
+                  "op": "num",
+                  "value": 8
+                }
+              }
+            }
+          ],
+          "when": {
+            "wielding": [
+              "melee",
+              "ranged"
+            ]
+          },
+          "limit": {
+            "per": "turn"
+          },
+          "passages": {
+            "cost": "Lorsque vous touchez une créature avec une arme, celle-ci inflige 1d8 dégâts supplémentaires à la cible s’il lui manque des points de vie."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "hunter-superior-hunters-defense": {
+    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit des dégâts, d'une attaque ou non (`damage_against_self`), la Résistance à leur type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; la variante du type subi se joue d'office (`damage_type`, `varianteSelonLesDegats`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "superior-hunters-defense",
+          "label": {
+            "fr": "Défense de chasseur supérieure",
+            "en": "Superior Hunter's Defense"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "acid",
+              "label": {
+                "fr": "Acide",
+                "en": "Acid"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-acid"
+                }
+              ],
+              "damage_type": "acid"
+            },
+            {
+              "id": "bludgeoning",
+              "label": {
+                "fr": "Contondant",
+                "en": "Bludgeoning"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-bludgeoning"
+                }
+              ],
+              "damage_type": "bludgeoning"
+            },
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Froid",
+                "en": "Cold"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-cold"
+                }
+              ],
+              "damage_type": "cold"
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Feu",
+                "en": "Fire"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-fire"
+                }
+              ],
+              "damage_type": "fire"
+            },
+            {
+              "id": "force",
+              "label": {
+                "fr": "Force",
+                "en": "Force"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-force"
+                }
+              ],
+              "damage_type": "force"
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Foudre",
+                "en": "Lightning"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-lightning"
+                }
+              ],
+              "damage_type": "lightning"
+            },
+            {
+              "id": "necrotic",
+              "label": {
+                "fr": "Nécrotique",
+                "en": "Necrotic"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-necrotic"
+                }
+              ],
+              "damage_type": "necrotic"
+            },
+            {
+              "id": "piercing",
+              "label": {
+                "fr": "Perforant",
+                "en": "Piercing"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-piercing"
+                }
+              ],
+              "damage_type": "piercing"
+            },
+            {
+              "id": "poison",
+              "label": {
+                "fr": "Poison",
+                "en": "Poison"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-poison"
+                }
+              ],
+              "damage_type": "poison"
+            },
+            {
+              "id": "psychic",
+              "label": {
+                "fr": "Psychique",
+                "en": "Psychic"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-psychic"
+                }
+              ],
+              "damage_type": "psychic"
+            },
+            {
+              "id": "radiant",
+              "label": {
+                "fr": "Radiant",
+                "en": "Radiant"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-radiant"
+                }
+              ],
+              "damage_type": "radiant"
+            },
+            {
+              "id": "slashing",
+              "label": {
+                "fr": "Tranchant",
+                "en": "Slashing"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-slashing"
+                }
+              ],
+              "damage_type": "slashing"
+            },
+            {
+              "id": "thunder",
+              "label": {
+                "fr": "Tonnerre",
+                "en": "Thunder"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "superior-hunters-defense-thunder"
+                }
+              ],
+              "damage_type": "thunder"
+            }
+          ],
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "damage_against_self",
+            "when": "rolled"
+          },
+          "passages": {
+            "cost": "Quand vous subissez des dégâts, vous pouvez jouer votre Réaction pour vous octroyer la Résistance aux éventuels autres dégâts du même type jusqu’à la fin de ce tour."
+          },
+          "roll_operations": [
+            {
+              "op": "damage_multiplier",
+              "factor": 0.5
+            }
+          ]
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "superior-hunters-defense-acid",
+          "label": {
+            "fr": "Défense de chasseur supérieure (acide)",
+            "en": "Superior Hunter's Defense (acid)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.acid",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-bludgeoning",
+          "label": {
+            "fr": "Défense de chasseur supérieure (contondant)",
+            "en": "Superior Hunter's Defense (bludgeoning)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.bludgeoning",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-cold",
+          "label": {
+            "fr": "Défense de chasseur supérieure (froid)",
+            "en": "Superior Hunter's Defense (cold)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.cold",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-fire",
+          "label": {
+            "fr": "Défense de chasseur supérieure (feu)",
+            "en": "Superior Hunter's Defense (fire)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.fire",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-force",
+          "label": {
+            "fr": "Défense de chasseur supérieure (force)",
+            "en": "Superior Hunter's Defense (force)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.force",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-lightning",
+          "label": {
+            "fr": "Défense de chasseur supérieure (foudre)",
+            "en": "Superior Hunter's Defense (lightning)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.lightning",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-necrotic",
+          "label": {
+            "fr": "Défense de chasseur supérieure (nécrotique)",
+            "en": "Superior Hunter's Defense (necrotic)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.necrotic",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-piercing",
+          "label": {
+            "fr": "Défense de chasseur supérieure (perforant)",
+            "en": "Superior Hunter's Defense (piercing)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.piercing",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-poison",
+          "label": {
+            "fr": "Défense de chasseur supérieure (poison)",
+            "en": "Superior Hunter's Defense (poison)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.poison",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-psychic",
+          "label": {
+            "fr": "Défense de chasseur supérieure (psychique)",
+            "en": "Superior Hunter's Defense (psychic)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.psychic",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-radiant",
+          "label": {
+            "fr": "Défense de chasseur supérieure (radiant)",
+            "en": "Superior Hunter's Defense (radiant)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.radiant",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-slashing",
+          "label": {
+            "fr": "Défense de chasseur supérieure (tranchant)",
+            "en": "Superior Hunter's Defense (slashing)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.slashing",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "superior-hunters-defense-thunder",
+          "label": {
+            "fr": "Défense de chasseur supérieure (tonnerre)",
+            "en": "Superior Hunter's Defense (thunder)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "resist.thunder",
+              "op": "add",
+              "value": 1
+            }
+          ],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "current",
+            "which": "current"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null
         }
       ]
     }

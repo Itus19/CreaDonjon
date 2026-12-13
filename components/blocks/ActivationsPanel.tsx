@@ -14,6 +14,7 @@ import {
   basculerCible,
   ciblesActivationJoueur,
   ciblesActivationMj,
+  apercuDeReserve,
   epargnablesJoueur,
   epargnablesMj,
   ligneResultat,
@@ -30,11 +31,13 @@ import {
 import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche } from "@/lib/ui/ficheDesApi";
+import { PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
 import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
 import RangeeFormesSauvages from "./RangeeFormesSauvages";
+import CarteArmeDePacte, { type ArmeTenue } from "./CarteArmeDePacte";
 import { FORME_SAUVAGE, porteeDuSortMineur } from "@/src/core/rules/druide";
 import PoseTeleportation from "./PoseTeleportation";
 import { monParticipant } from "@/lib/ui/combatJoueur";
@@ -92,6 +95,8 @@ export interface ActivationsPanelProps {
   };
   /** V3.1-166 : les actions permises en action bonus (`bonusActionOptions` de la fiche). */
   actionsBonus?: readonly BonusActionOption[];
+  /** V4-137 : les armes tenues, pour nommer l'arme liée et proposer « Lier une arme du sac » ; absent : la liste est vide. */
+  armesTenues?: readonly ArmeTenue[];
   /** Après une activation réussie : la fiche se relit (même mécanisme que les autres actions). */
   apresActivation: () => void;
   busy: boolean;
@@ -109,8 +114,10 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
     activationsVisibles(s.bloc, effets, s.cle).map((activation) => ({ sort: s, activation }))
   );
   const actionsBonus = props.actionsBonus ?? [];
+  // V4-137 : la carte « Arme de pacte » remplace la carte générique de l'activation `pact-weapon`.
+  const aPacte = props.campaignId !== null && features.some((f) => f.key === PACTE_DE_LA_LAME);
 
-  if (ressources.length === 0 && capacites.length === 0 && effets.length === 0 && sorts.length === 0 && actionsBonus.length === 0) return null;
+  if (ressources.length === 0 && capacites.length === 0 && !aPacte && effets.length === 0 && sorts.length === 0 && actionsBonus.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -129,9 +136,12 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
         </p>
       )}
 
-      {capacites.length > 0 && (
+      {(capacites.length > 0 || aPacte) && (
         <section className="flex flex-col gap-1.5" aria-label={t("capacites")}>
           <span className={ETIQUETTE}>{t("capacites")}</span>
+          {aPacte && props.campaignId !== null && (
+            <CarteArmeDePacte entityId={props.entityId} campaignId={props.campaignId} armes={props.armesTenues ?? []} effets={effets} apres={props.apresActivation} busy={props.busy} />
+          )}
           {capacites.map(({ feature, bloc, activation }) => (
             <CarteCapacite key={`${feature.key}:${activation.id}`} {...props} ruleKey={feature.key} nomRegle={feature.label} bloc={bloc} activation={activation} />
           ))}
@@ -325,6 +335,10 @@ function CarteCapacite(
   const nomCapacite = localized(activation.label, locale);
   const visePersonne = activation.targets.kind !== "self";
   const max = resume.cibles?.max ?? null;
+  // V4-171 (Survivance, esquisse 1A) : une réserve de soins se répartit dans l'ordre coché ; l'aperçu montre la part de chacune.
+  const apercu = Array.isArray(cibles)
+    ? apercuDeReserve(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects, nombres, choisies.flatMap((id) => cibles.filter((c) => c.id === id)))
+    : null;
 
   async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[]) {
     if (campaignId === null) return;
@@ -730,8 +744,17 @@ function CarteCapacite(
                   />
                   <span className="min-w-0 flex-1 break-words text-ink">{c.label}</span>
                   {c.info && <span className="text-xs text-ink-muted">{c.info}</span>}
+                  {apercu?.parts.some((x) => x.id === c.id) && (
+                    <span className="mech text-xs text-accent">
+                      {(() => {
+                        const part = apercu.parts.find((x) => x.id === c.id)!.soin;
+                        return part === null ? t("partAuLancer") : t("partDeReserve", { n: part });
+                      })()}
+                    </span>
+                  )}
                 </div>
               ))}
+              {apercu && <p className="mech text-xs text-ink-muted">{t("reserveDeSoins", { reserve: apercu.reserve, reste: apercu.reste })}</p>}
             </>
           )}
           <div className="flex flex-wrap gap-2">

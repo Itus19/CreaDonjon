@@ -167,6 +167,7 @@ export function ItemCard({
   cost,
   strMod,
   dexMod,
+  chaMod,
   proficiencyBonus,
   isMonk,
   masteryKey,
@@ -185,6 +186,7 @@ export function ItemCard({
   aChoisir,
   onChoisir,
   precision,
+  etiquette,
 }: {
   worldSlug: string;
   item: InventoryItem;
@@ -195,6 +197,8 @@ export function ItemCard({
   cost: ItemCost | null;
   strMod: number;
   dexMod: number;
+  /** V4-137 : le Charisme, pour l'arme de pacte. Absent : jamais choisi. */
+  chaMod?: number;
   proficiencyBonus: number;
   /** Masque la propriete "monk" (V1-C12 suite, sur retour utilisateur) : pertinente seulement pour un personnage qui a des niveaux de Moine, contrairement aux autres proprietes d'arme qui restent des faits sur l'objet lui-meme. */
   isMonk: boolean;
@@ -220,6 +224,8 @@ export function ItemCard({
   onChoisir?: (key: string) => void;
   /** V4-59 : le nom du sort inscrit ou de la fiche magique posée sur la base, entre parenthèses après le titre. */
   precision?: string;
+  /** V4-137 : une petite étiquette à côté du nom (« Pacte » : l'arme est liée au pacte). */
+  etiquette?: string;
 }) {
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
@@ -300,15 +306,17 @@ export function ItemCard({
   // Meme regle que le serveur (`weaponAttackAbilityMod`, resolveAction.ts) —
   // le libelle affiche ici doit refleter la meme caracteristique que celle
   // reellement utilisee au clic, jamais une supposition separee.
-  const abilityMod = weapon ? weaponAttackAbilityMod(weapon.properties, weapon.isRanged, strMod, dexMod) : 0;
-  const abilityLabel = weapon ? (weapon.isRanged || (weapon.properties.includes("finesse") && dexMod > strMod) ? "DEX" : "FOR") : "";
+  // V4-137 : l'arme de pacte (propriété `pact`) au Charisme s'il est meilleur.
+  const caracteristique = weapon ? weaponAttackAbility(weapon.properties, weapon.isRanged, strMod, dexMod, chaMod) : undefined;
+  const abilityMod = weapon ? weaponAttackAbilityMod(weapon.properties, weapon.isRanged, strMod, dexMod, chaMod) : 0;
+  const abilityLabel = caracteristique === "cha" ? "CHA" : caracteristique === "dex" ? "DEX" : caracteristique === "str" ? "FOR" : "";
   // V3.1-157 : ce que les règles du personnage ajoutent à l'attaque et aux dégâts (même calcul que le serveur : `rollBonus`).
   const sheetRolls = { rollModifiers: rollModifiers ? [...rollModifiers] : [] };
   const bonusAttaque = rollBonus(sheetRolls, { roll: "attack", kind: "weapon" });
   const bonusDegats = rollBonus(sheetRolls, {
     roll: "damage",
     kind: "weapon",
-    ability: weapon ? weaponAttackAbility(weapon.properties, weapon.isRanged, strMod, dexMod) : undefined,
+    ability: caracteristique,
     ...(weapon?.damageType ? { damageType: weapon.damageType } : {}),
   });
   const critique = plageCritique(bonusAttaque.critRange);
@@ -407,6 +415,7 @@ export function ItemCard({
                   {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {etiquette && <span className="rounded-full border border-accent/50 bg-accent/20 px-2 py-0.5 text-xs text-accent">{etiquette}</span>}
                   {aChoisir && onChoisir && <PuceChoixRecu recoit={aChoisir} ouvert={choixOuvert} onBasculer={() => setChoixOuvert((o) => !o)} />}
                   {onToggleAttuned && (
                     <button

@@ -172,6 +172,11 @@ describe("activationsVisibles", () => {
   it("la cache quand le jeton est épuisé", () => {
     expect(activationsVisibles(bloc, [effet({ tokenGrants: "extra", tokenUsesLeft: 0 })], "x").map((a) => a.id)).toEqual(["abjure"]);
   });
+
+  it("V4-137 : cache l'activation qu'une autre enchaîne (`follow_up`, À terre de la Frappe occulte)", () => {
+    const enchaine = { ...bloc, activations: [{ ...bloc.activations[0]!, follow_up: "suite" }, { ...bloc.activations[0]!, id: "suite" }] };
+    expect(activationsVisibles(enchaine, [], "x").map((a) => a.id)).toEqual(["abjure"]);
+  });
 });
 
 describe("ressources", () => {
@@ -303,10 +308,37 @@ describe("V4-108 — les créatures que la zone épargne (esquisse A)", () => {
   });
 });
 
+describe("V4-137 — l'arme de pacte a sa carte", () => {
+  it("la carte générique de l'activation pact-weapon est cachée pour le Pacte de la lame ; ailleurs elle reste", () => {
+    const bloc = { activations: [{ id: "pact-weapon", label: { fr: "Arme de pacte" }, cost: { action: "bonus" as const, resources: [] }, targets: { kind: "self" as const }, effects: [], variants: null }], durable_effects: [] };
+    expect(activationsVisibles(bloc, [], "pact-of-the-blade")).toHaveLength(0);
+    expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
+  });
+});
+
 describe("V4-146 — l'Arme sacrée n'a plus de carte", () => {
   it("se prend dans l'outil d'attaque : la carte est cachée ; une autre activation de la même fiche resterait", () => {
     const bloc = { activations: [{ id: "sacred-weapon", label: { fr: "Arme sacrée" }, cost: { action: "none" as const, resources: [] }, targets: { kind: "self" as const }, effects: [], variants: null }], durable_effects: [] };
     expect(activationsVisibles(bloc, [], "devotion-sacred-weapon")).toHaveLength(0);
     expect(activationsVisibles(bloc, [], "autre-regle")).toHaveLength(1);
+  });
+});
+
+describe("apercuDeReserve (V4-171, Survivance esquisse 1A)", () => {
+  const reserve = [
+    { action: "heal" as const, who: "target", amount: { op: "mul" as const, args: [{ op: "num" as const, value: 5 }, { op: "ref" as const, name: "class.level" }] as [FormulaNode, FormulaNode] }, up_to_half: true as const, pool: true as const },
+  ];
+  it("répartit dans l'ordre coché, chacune jusqu'à la moitié de son maximum", async () => {
+    const { apercuDeReserve } = await import("./activationFiche");
+    const a = apercuDeReserve(reserve, { "class.level": 4 }, [
+      { id: "a", pv: { current: 2, max: 30 } },
+      { id: "b" },
+      { id: "c", pv: { current: 1, max: 20 } },
+    ]);
+    expect(a).toEqual({ reserve: 20, parts: [{ id: "a", soin: 13 }, { id: "b", soin: null }, { id: "c", soin: 7 }], reste: 0 });
+  });
+  it("rien sans réserve", async () => {
+    const { apercuDeReserve } = await import("./activationFiche");
+    expect(apercuDeReserve([{ action: "heal", who: "target", amount: { op: "num", value: 3 } }], {}, [{ id: "a" }])).toBeNull();
   });
 });

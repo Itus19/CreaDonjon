@@ -1,5 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
+import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
@@ -11,7 +13,7 @@ import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, mod
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
-import { rollBonus } from "@/src/core/rules/sheet";
+import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -20,6 +22,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
@@ -38,6 +41,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -71,6 +75,8 @@ import {
 } from "@/src/server/services/engineSigning";
 import { canonicalJson } from "@/src/core/rules/engineChange";
 import { randomUUID } from "node:crypto";
+import { BRISEUR_DE_HORDES, DEFENSE_MULTIATTAQUE, MARQUE_DU_CHASSEUR, poserDefenseMultiattaque, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
+import { secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, type TacticalMastery } from "@/src/core/rules/weaponMastery";
 import { rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
@@ -298,6 +304,11 @@ export async function applyResolvedEffects(
     gmJournal?: boolean;
     /** V3.1-169 (ADR 0077) : défenses aux dégâts par clé d'acteur, appliquées d'office aux dégâts typés. */
     defenses?: Readonly<Record<string, TurnActor["defenses"]>>;
+    /**
+     * V4-173 : les lignes de PJ dont la sauvegarde de concentration attend une réaction aux dégâts subis (Défense du
+     * chasseur supérieure, offerte après coup) ; elle sera demandée à sa reprise, sur les dégâts réduits.
+     */
+    concentrationPlusTard?: ReadonlySet<string>;
   }
 ): Promise<ApplyEffectsOutcome> {
   const participants = params.participants ?? (params.combatId ? await listCombatParticipants(supabase, params.combatId) : []);
@@ -539,6 +550,7 @@ export async function applyResolvedEffects(
       const id = c.who.slice("participant:".length);
       const ligne = participants.find((p) => p.id === id);
       const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      if (params.concentrationPlusTard?.has(id)) return [];
       return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
     });
     if (coupsSurPj.length > 0) {
@@ -655,6 +667,8 @@ export type TargetedRollErrorReason =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-171 : l'Intervention divine refusée. */
+  | RefusIntervention
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
@@ -1031,6 +1045,9 @@ export async function resolveTargetedRoll(
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
     const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
+    const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
@@ -1081,6 +1098,8 @@ export async function resolveTargetedRoll(
   };
   const effects: ResolvedEffect[] = [];
   const hintsBefore: string[] = [];
+  /** V4-171 : le sort lancé (niveau, listes), pour Incantation puissante améliorée après les dégâts. */
+  let sortLance: { level?: number; lists?: string[] } | null = null;
   let verdict: AttackVerdict | null = null;
   let amount: number | null = null;
   let chained: ChainedDamage | null = null;
@@ -1128,7 +1147,9 @@ export async function resolveTargetedRoll(
     if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-    const donnees = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
+    const donnees = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
     return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
   })();
 
@@ -1212,8 +1233,12 @@ export async function resolveTargetedRoll(
     // alliés debout, non Neutralisé, au contact de la cible sur le plan ; la cible qui ne le voit pas ; les états de chacun.
     const posDe = (row: CombatParticipantRow | undefined) => (row && row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
     const alliesDeLAssaillant = attaquant ? tousParticipants.filter((p) => p.id !== attaquant.id && p.id !== target.id && p.is_ally === attaquant.is_ally && (p.hp_current ?? 1) > 0) : [];
+    // V4-173 : Chasseur précis, les marques que le PJ a posées sur sa cible comptent dans les faits de l'attaque.
+    const marquesDuJet = action.kind === "weapon" ? await faitsDesMarques() : undefined;
     const faitsDuJet: FaitsDuJet = {
+      ...(marquesDuJet?.marques ? { marques: marquesDuJet.marques } : {}),
       situations: [
+        ...(marquesDuJet?.situations ?? []),
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
@@ -1326,11 +1351,30 @@ export async function resolveTargetedRoll(
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
-        attacksPerAction: ctx?.sheet.attacksPerAction ?? (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
+        // V4-137 : Lame assoiffée / dévorante, avec l'arme de pacte seulement.
+        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
+        ...(action.kind === "weapon" && ctx && !enPlus && !frappeDuMoine
+          ? {
+              horde: {
+                cible: target.id,
+                demande: action.hordeBreaker === true,
+                aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES),
+                distanceDe: (initiale: string) => {
+                  const avant = tousParticipants.find((p) => p.id === initiale);
+                  return avant && avant.pos_x !== null && avant.pos_y !== null && target.pos_x !== null && target.pos_y !== null
+                    ? Math.hypot(Number(avant.pos_x) - Number(target.pos_x), Number(avant.pos_y) - Number(target.pos_y))
+                    : null;
+                },
+              },
+            }
+          : {}),
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
+      if (budget?.hordeBreaker === true) hintsBefore.push(`Briseur de hordes : cette attaque contre ${target.label} ne coûte rien au tour.`);
+      else if (budget?.hordeBreaker === false) hintsBefore.push(`Briseur de hordes refusé (une fois par tour, après une attaque d'arme, contre une autre créature à 1,5 m de la première) : l'attaque se paie comme une autre. Le MJ tranche.`);
       if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);
       else if (budget?.over) {
         hintsBefore.push(
@@ -1430,13 +1474,14 @@ export async function resolveTargetedRoll(
     if (action.kind === "weapon" && ctx && target.ac !== null && verdict !== null) {
       const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
       const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-      const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const arme = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
       const botteJouee =
         ref?.kind === "rule" && arme
           ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
-        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
         const botte = masteryOnAttack({
           mastery: botteJouee,
           verdict,
@@ -1502,6 +1547,22 @@ export async function resolveTargetedRoll(
     if (ctx && target.ac !== null && verdict !== null) {
       effects.push(...studiedAttackMark({ studied: ctx.sheet.features.some((f) => f.key === "fighter-studied-attacks"), verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round }));
     }
+    // V4-173 : Défense contre les attaques multiples, le monstre qui touche un rôdeur qui l'a choisie a le Désavantage à
+    // ses autres attaques contre lui jusqu'à la fin de son tour. La fiche du PJ n'est lue que pour un coup de monstre.
+    if (action.kind === "monster_action" && verdict === "hit" && targetIsPc && target.entity_id && attaquant) {
+      const ficheDuRodeur = ficheCible ?? (await resolveCharacterActionContext(supabase, target.entity_id, params.campaignId, params.locale));
+      const defense = poserDefenseMultiattaque({
+        aLOption: (ficheDuRodeur ? clesDesAptitudes(ficheDuRodeur.sheet.features) : []).includes(DEFENSE_MULTIATTAQUE),
+        touche: true,
+        assaillant: attaquant.id,
+        round: combat.round,
+        etatsDuRodeur: etats(target),
+      });
+      if (defense) {
+        effects.push({ action: "apply_condition", who: targetKey, key: defense });
+        hintsBefore.push(`Défense contre les attaques multiples : les autres attaques de ${attaquant.label} contre ${target.label} ont le Désavantage ce tour.`);
+      }
+    }
     if (verdict === "hit") {
       // V4-125 : la condition de l'Attaque sournoise (avantage, ou un allié au contact de la cible), lue sur les lignes
       // du combat déjà chargées ; elle suit la demande de dégâts (signée pour un joueur).
@@ -1542,12 +1603,15 @@ export async function resolveTargetedRoll(
     let weaponDice: { count: number; faces: number; sum: number; min?: number } | undefined;
     // V4-107 : les dégâts en plus d'un autre type, lancés avec le jet et appliqués à part (gardés à travers une fenêtre de réactions).
     let extras: { damageType: string; total: number }[] = [];
+    // V4-173 : le coup porte la Marque du chasseur posée par ce PJ (Proie supérieure).
+    let coupMarque = false;
     if (params.preset?.damage) {
       total = params.preset.damage.total;
       damageType = params.preset.damage.type;
       extras = params.preset.damage.extras ?? [];
     } else if (action.kind === "weapon" && ctx) {
       const faitsDegats = await faitsDesMarques();
+      coupMarque = faitsDegats?.marques?.includes(MARQUE_DU_CHASSEUR) === true;
       const rolled = await rollWeaponDamage(supabase, {
         entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
         ...(faitsDegats ? { faits: faitsDegats } : {}),
@@ -1606,6 +1670,10 @@ export async function resolveTargetedRoll(
         ...(damageType ? { damageType } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
+        // V4-173 (Pourfendeur de colosses) : la cible est-elle déjà blessée ?
+        ...(target.hp_current !== null && target.hp_max !== null ? { targetWounded: target.hp_current < target.hp_max } : {}),
+        // V4-173 (Défense du chasseur supérieure) : la résistance se choisit d'après le type des dégâts.
+        ...(damageType ? { damageType } : {}),
       };
       const pool = await reactorPool();
       // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
@@ -1683,12 +1751,31 @@ export async function resolveTargetedRoll(
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
     degatsAPart(extras, critique);
+    // V4-173 (Proie supérieure, Chasseur 11) : une fois par tour, les dégâts en plus de la Marque touchent aussi une autre
+    // créature vue à 9 m de la proie. Sans choix nommé, la plus proche des hostiles (la moins valide à égalité).
+    const forceDeLaMarque = extras.find((x) => x.damageType === "force")?.total ?? 0;
+    if (coupMarque && forceDeLaMarque > 0 && ctx && ctx.sheet.features.some((f) => f.key === PROIE_SUPERIEURE)) {
+      const ligne = await secondeProie(supabase, {
+        campaignId: params.campaignId,
+        entityId: ctx.entityId,
+        proie: target,
+        lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)),
+        pcEntityIds,
+        callerIsGm: !joueur,
+        nommee: (action.kind === "weapon" ? action.proieSuperieure : undefined) ?? null,
+      });
+      if (ligne) {
+        fait(`Proie supérieure : ${ligne.label} subit aussi ${forceDeLaMarque} dégâts de force.`);
+        effects.push({ action: "deal_damage", who: `participant:${ligne.id}`, amount: forceDeLaMarque, damage_type: "force", critical: false });
+      }
+    }
     if (actorTriggerKey) events = eventsForDamage({ attacker: actorTriggerKey, target: targetKey, damage: total, critical: critique });
   } else {
     // Les trois genres de sort : un personnage, un sort connu.
     if (action.kind !== "spell" || !ctx) return { ok: false, reason: "invalid_action" };
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
+    sortLance = mechanics;
     if (mechanics?.target) {
       const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -1751,6 +1838,8 @@ export async function resolveTargetedRoll(
       ...(params.freeCast || objet ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
+      // V4-171 (esquisse 2A) : l'Intervention divine cochée au lancer ; `castSpell` vérifie le sort et l'usage.
+      ...(action.divineIntervention ? { interventionDivine: true } : {}),
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
@@ -1794,6 +1883,7 @@ export async function resolveTargetedRoll(
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.
       if (cast.spellRecall) fait(cast.spellRecall.fait);
+      if (cast.interventionDivine) fait(cast.interventionDivine.souhait ? `Intervention divine suprême : ${actorName} obtient Souhait de sa divinité ; plus d'Intervention avant 2d4 repos longs.` : `Intervention divine : ${actorName} lance ce sort sans emplacement ni composante matérielle.`);
       if (!cast.overchannel) return;
       const contrecoup = cast.overchannel.backlash;
       fait(contrecoup ? `Surcharge magique : dégâts au maximum ; contrecoup de ${contrecoup.total} dégâts nécrotiques pour ${actorName}.` : "Surcharge magique : dégâts au maximum, sans contrecoup (la première depuis le repos long).");
@@ -1807,7 +1897,9 @@ export async function resolveTargetedRoll(
       // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
       const caDuSort = await caAvecAbri();
       if (caDuSort === "total") return { ok: false, reason: "total_cover" };
-      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
+      // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
+      const faitsAttaqueDeSort = await faitsDesMarques();
+      const rolled = await rollSpellAttack(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, spellKey: action.spellKey, advantage: input.advantage, locale: params.locale, rng: rngAttaque, ...(faitsAttaqueDeSort ? { faits: faitsAttaqueDeSort } : {}), ...(objet ? { depuisObjet: { ...(objet.attackBonus !== undefined ? { attackBonus: objet.attackBonus } : {}) } } : {}) });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       // V3.1-144 : le fait nomme le sort comme la branche « sauvegarde » le fait déjà — son nom traduit, jamais sa clé.
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
@@ -2130,6 +2222,12 @@ export async function resolveTargetedRoll(
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);
       effects.push({ action: "heal", who: targetKey, amount });
+      // V4-171 (Guérisseur béni) : soigner une autre créature par un emplacement soigne aussi le clerc.
+      if (cast.guerisseurBeni && ctx && target.entity_id !== ctx.entityId && amount > 0) {
+        const ligne = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId);
+        effects.push({ action: "heal", who: ligne ? `participant:${ligne.id}` : ctx.entityId, amount: cast.guerisseurBeni });
+        fait(`Guérisseur béni : ${actorName} regagne ${cast.guerisseurBeni} PV.`);
+      }
     }
   }
 
@@ -2164,6 +2262,12 @@ export async function resolveTargetedRoll(
     ...(rollPayload.mj ? { gmDetails: rollPayload.mj } : {}),
   });
 
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc dont les dégâts attendent la réponse d'un PJ
+  // porte l'entité du clerc ; la réponse date son usage du tour si elle blesse.
+  if (ctx && sortLance && ouvreLaVitalite(ctx, sortLance)) {
+    if (pendingSave) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, potent_caster: ctx.entityId } };
+    demandesDeZone = demandesDeZone.map((d) => ({ ...d, effect: { ...d.effect, potent_caster: ctx.entityId } }));
+  }
   if (pendingSave && joueur) {
     // V3.1-200 (ADR 0099) : la demande d'une joueuse s'écrit par un changement signé. Le serveur a calculé
     // l'effet ; la base déduit la fiche de la cible et le compte qui répond, et vérifie la campagne.
@@ -2298,6 +2402,15 @@ export async function resolveTargetedRoll(
   // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.
   if (ctx && !params.preset && (input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect") && ctx.sheet.features.some((f) => f.key === FAVEUR_DEPLACEMENT_DIMENSIONNEL)) {
     await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [ONCE_MAGIE], callerIsGm: !joueur });
+  }
+
+  // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé date l'usage du tour ; la carte de l'aptitude s'ouvre.
+  if (ctx && sortLance) {
+    const soi = new Set([ctx.entityId, ...(participantsSignes ?? []).filter((l) => l.entity_id === ctx.entityId).map((l) => `participant:${l.id}`)]);
+    const degats = effects.reduce((n, e) => n + (e.action === "deal_damage" && !soi.has(e.who) ? e.amount : 0), 0);
+    if (await daterSortMineurBlessant(supabase, { ctx, campaignId: params.campaignId, callerIsGm: !joueur, sort: sortLance, degats })) {
+      fait("Incantation puissante : des PV temporaires à donner, à soi ou à une créature à 18 m (carte de l'aptitude).");
+    }
   }
 
   const targetAfter = outcome.applied.state.actors[targetKey];

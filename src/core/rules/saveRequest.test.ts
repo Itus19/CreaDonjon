@@ -55,3 +55,11 @@ describe("V4-145 — les états en jeu d'une demande (Contre-charme)", () => {
     expect(etatsEnJeuDeLaDemande(zSaveRequestEffect.parse({ on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: ["prone"] } }))).toEqual([]);
   });
 });
+
+describe("V4-171 — potent_caster", () => {
+  it("garde l'entité du clerc, refuse autre chose qu'un uuid", () => {
+    const base = { on_fail: { damage: 4, conditions: [] }, on_success: { damage: 0, conditions: [] } };
+    expect(zSaveRequestEffect.parse({ ...base, potent_caster: "00000000-0000-4000-8000-000000000001" }).potent_caster).toBe("00000000-0000-4000-8000-000000000001");
+    expect(zSaveRequestEffect.safeParse({ ...base, potent_caster: "clerc" }).success).toBe(false);
+  });
+});

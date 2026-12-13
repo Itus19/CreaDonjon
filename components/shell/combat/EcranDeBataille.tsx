@@ -6,7 +6,8 @@ import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
-import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
+import { entreesDuJournal, avecSecondsToursCompacts, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import { lireObstacles, memesObstacles, peindreCase, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
@@ -43,6 +44,7 @@ export default function EcranDeBataille({
   combat,
   participants,
   porteursDAura,
+  secondsTours,
   actifId,
   selectionId,
   onSelection,
@@ -57,6 +59,7 @@ export default function EcranDeBataille({
   nombreEnAttente,
   corrections,
   rendreLeFil,
+  barrePlan,
   enPause = false,
   demandes = [],
   onRepondre,
@@ -66,6 +69,8 @@ export default function EcranDeBataille({
   combat: CombatRow;
   participants: CombatParticipantRow[];
   porteursDAura: string[];
+  /** V4-126 : les seconds tours du round 1 (index dans `participants`). */
+  secondsTours: SecondTourDansLOrdre[];
   actifId: string | null;
   selectionId: string | null;
   onSelection: (id: string) => void;
@@ -94,6 +99,8 @@ export default function EcranDeBataille({
   demandes?: readonly DemandeDuBandeau[];
   /** V4-162 : « Répondre à sa place » ouvre la fenêtre de cette demande. */
   onRepondre?: (id: string) => void;
+  /** V4-174 : une barre au-dessus du plan (à distance : « Montrer le plan aux joueuses »). */
+  barrePlan?: ReactNode;
 }) {
   const t = useTranslations("bataille");
   const centre = useRef<HTMLDivElement | null>(null);
@@ -130,7 +137,7 @@ export default function EcranDeBataille({
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
-  const lignes = lignesCompactes(participants, actifId);
+  const lignes = avecSecondsToursCompacts(lignesCompactes(participants, actifId), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" });
   const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
 
   return (
@@ -143,6 +150,7 @@ export default function EcranDeBataille({
         </aside>
 
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
+          {barrePlan}
           <section className="flex min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
             <div className="min-h-0 flex-1 overflow-hidden">
             <PlanCombat

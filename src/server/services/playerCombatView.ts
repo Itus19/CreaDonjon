@@ -1,4 +1,5 @@
 import { zTurnBudget, type TurnBudget } from "@/src/core/rules/turnBudget";
+import { CLE_DECALAGE_SECOND_TOUR, CLE_SECOND_TOUR, secondTourLu } from "@/src/core/rules/roublard";
 import { offresOuvertes } from "@/src/core/rules/opportunite";
 import { offresDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp } from "@/src/core/rules/rollWindow";
@@ -7,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { getActiveCombatForCampaign, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import {
   orderPlayerCombatView,
   type PlayerCombatParticipant,
@@ -21,7 +23,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean };
       participants: PlayerCombatParticipant[];
     };
 
@@ -50,8 +52,13 @@ function reactionsOf(value: Json | null | undefined, stamp: string): { regle: st
 }
 
 /** Adapte une ligne de la base (snake_case) vers le noyau ; ce qui n'est pas « allié » est traité en adversaire. */
-function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
+function toRow(row: PlayerCombatViewRow, stamp: string, round: number): PlayerCombatRow {
   const ally = row.side === "ally";
+  // V4-126 : le second tour lu comme sur le compte de tour du MJ (`secondTourLu`), avec les deux clés que la vue rend.
+  const once: Record<string, string> = {};
+  if (typeof row.second_turn_offset === "string") once[CLE_DECALAGE_SECOND_TOUR] = row.second_turn_offset;
+  if (typeof row.second_turn === "string") once[CLE_SECOND_TOUR] = row.second_turn;
+  const secondTour = ally ? secondTourLu({ reaction_at: null, once }, round, row.initiative) : null;
   return {
     id: row.id,
     label: row.label,
@@ -70,6 +77,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string): PlayerCombatRow {
     spellObject: row.spell_object === true,
     dansLAuraDe: ally && Array.isArray(row.in_aura_of) ? row.in_aura_of : [],
     ...(ally && row.reaction_at !== undefined ? { reactionAt: row.reaction_at } : {}),
+    ...(secondTour && secondTour !== "a_lire" ? { secondTour } : {}),
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }
@@ -89,6 +97,7 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
   const campaign = await getCampaignById(supabase, campaignId);
   if (!campaign) return { kind: "forbidden" };
 
+  const planVisible = planVisibleAuxJoueuses(parseTableSettings(campaign.table_settings));
   const combat = await getActiveCombatForCampaign(supabase, campaignId);
   // V3.1-38 : un combat suspendu n'est plus en cours pour les joueuses — elles retrouvent leur fiche.
   if (!combat || combat.status === "paused") return { kind: "none" };
@@ -109,8 +118,12 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       createdAt: combat.created_at,
       lighting: combat.lighting,
       // V4-161 : les obstacles peints se voient sur le plan, comme la lumière ; ce n'est pas un secret du MJ.
-      obstacles: combat.obstacles,
+      // Plan caché (V4-174) : pas plus les cases que les positions.
+      obstacles: planVisible ? combat.obstacles : [],
+      // V4-174 : le MJ a montré le plan (ou la partie n'est pas à distance) ; sinon, aucune position n'est rendue.
+      planVisible,
     },
-    participants: orderPlayerCombatView(rows.map((r) => toRow(r, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),
+    // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
+    participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),
   };
 }
