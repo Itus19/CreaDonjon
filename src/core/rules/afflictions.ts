@@ -1,0 +1,869 @@
+import { z } from "zod";
+import donnees from "../../../data/srd/afflictions-2024.json";
+import { zOfferPrice } from "../schemas/blocks/priceList";
+import { priceCp } from "./priceList";
+import type { ActiveDurableEffect } from "./durableEffects";
+import type { Modifier } from "./sheet";
+
+/**
+ * V4-94 — Poisons, contagions magiques, peur et grand stress (SRD 5.2.1,
+ * « Boîte à outils » et « Équipement »), en fonctions pures.
+ *
+ * Les chiffres vivent dans `data/srd/afflictions-2024.json`, validé au
+ * chargement : un DD mal saisi casse les tests, pas une partie. Les dés
+ * viennent du serveur (règle 8) par `Jets` ; ici on décide seulement, et
+ * chaque décision rend ses faits en mots (ADR 0148).
+ *
+ * Une affliction vit dans un effet qui dure (`ActiveDurableEffect`), avec
+ * l'état propre que la mécanique commune n'a pas (`EtatDAffliction`) :
+ * réussites comptées, prochain jet à l'heure du jeu, incubation, niveaux
+ * d'Épuisement posés, ignorance du porteur. Ce que la mécanique commune sait
+ * déjà faire, elle le fait : une durée (Empoisonné 1 heure), un JS refait à
+ * la fin du tour (Mucus de rampant, la peur), l'état Neutralisé d'une crise.
+ *
+ * Le temps se compte en minutes de jeu absolues (`minuteDeJeu`).
+ */
+
+export const CARACS = ["str", "dex", "con", "int", "wis", "cha"] as const;
+export type Carac = (typeof CARACS)[number];
+
+const zCarac = z.enum(CARACS);
+const zDes = z.object({ nombre: z.number().int().min(1).max(40), faces: z.number().int().min(2).max(100) });
+const zDegats = zDes.extend({ type: z.string().min(1).max(30) });
+const zSauvegarde = z.object({ caracteristique: zCarac, dd: z.number().int().min(1).max(30) });
+const zDuree = z.union([
+  z.object({ minutes: z.number().positive() }),
+  z.object({ des: zDes, unite: z.enum(["minute", "heure"]), fois: z.number().int().positive().optional() }),
+]);
+const zEtats = z.array(z.string().min(1)).min(1);
+
+export const VOIES = ["contact", "ingestion", "inhalation", "blessure"] as const;
+export type Voie = (typeof VOIES)[number];
+
+const zPoison = z
+  .object({
+    cle: z.string().min(1),
+    nom: z.string().min(1),
+    voie: z.enum(VOIES),
+    prix: zOfferPrice,
+    /** Le poison basique de l'Équipement : des dégâts en plus, pas de sauvegarde. */
+    basique: z.object({ degats: zDegats, munitions: z.number().int().positive(), dureeMinutes: z.number().positive() }).optional(),
+    sauvegarde: zSauvegarde.optional(),
+    echec: z
+      .object({
+        degats: zDegats.optional(),
+        etats: zEtats.optional(),
+        duree: zDuree.optional(),
+        /** Raté de 5 ou plus : ces états en plus, tant que dure l'empoisonnement (Dard de l'Araignée). */
+        etatsSiRateDe5: zEtats.optional(),
+        vitesseMoitie: z.literal(true).optional(),
+        note: z.string().min(1).optional(),
+      })
+      .optional(),
+    reussite: z.enum(["rien", "moitie"]).optional(),
+    repetition: z
+      .object({
+        quand: z.enum(["debut_tour", "fin_tour", "24h"]),
+        degatsSurEchec: zDegats.optional(),
+        reussitesPourFinir: z.number().int().min(1).max(10),
+      })
+      .optional(),
+    /** Larmes de minuit : rien jusqu'aux douze coups ; alors le jet. */
+    differe: z.literal("minuit").optional(),
+    /** Ce qui réveille l'Inconscient de ce poison : des dégâts, une action pour le secouer. */
+    reveil: z.array(z.enum(["degats", "secoue"])).min(1).optional(),
+    /** Teinture pâle : ses dégâts ne se soignent pas tant que dure l'empoisonnement. */
+    soinsBloques: z.literal(true).optional(),
+  })
+  .refine((p) => p.basique !== undefined || (p.sauvegarde !== undefined && p.echec !== undefined && p.reussite !== undefined), { message: "Un poison a une sauvegarde, un échec et une réussite (ou il est basique)." });
+export type Poison = z.infer<typeof zPoison>;
+
+const zContagion = z.object({
+  cle: z.string().min(1),
+  nom: z.string().min(1),
+  cibles: z.object({ types: z.array(z.string().min(1)).min(1), saufEspeces: z.array(z.string().min(1)).optional() }),
+  /** `null` : on est infecté sans jet (une potion contaminée). */
+  exposition: zSauvegarde.nullable(),
+  /** Absent : les effets sont immédiats (Pourriture oculaire). */
+  incubationJours: zDes.optional(),
+  symptomes: z.object({
+    epuisement: z.number().int().min(1).max(6).optional(),
+    etats: zEtats.optional(),
+    desDeVieMoitie: z.literal(true).optional(),
+    reposLongSansSoin: z.literal(true).optional(),
+  }),
+  crise: z
+    .object({ sauvegarde: zSauvegarde, degats: zDegats, etats: zEtats, dureeMinutes: z.number().positive(), saufDegats: z.array(z.string().min(1)) })
+    .optional(),
+  lutte: z.object({
+    quand: z.enum(["repos_long", "aube"]).optional(),
+    sauvegarde: zSauvegarde.optional(),
+    reussitesPourFinir: z.number().int().min(1).max(10).optional(),
+    immuniteJours: z.number().int().positive().optional(),
+    echecEpuisement: z.number().int().optional(),
+    reussiteEpuisement: z.number().int().optional(),
+    finAEpuisementZero: z.literal(true).optional(),
+    remedes: z.array(z.string().min(1)).optional(),
+    onguent: z.object({ outil: z.string().min(1), fabricationMinutes: z.number().positive(), repitHeures: z.number().positive(), totalHeuresPourFinir: z.number().positive() }).optional(),
+  }),
+  propagation: z
+    .object({ declencheur: z.enum(["emanation_debut_tour", "contact_peau"]), rayonM: z.number().positive().optional(), sauvegarde: zSauvegarde, repitHeures: z.number().positive() })
+    .optional(),
+});
+export type Contagion = z.infer<typeof zContagion>;
+
+const zExempleDePeur = z.object({ cle: z.string().min(1), nom: z.string().min(1), dd: z.number().int().min(1).max(30) });
+export const EFFETS_DE_PEUR_EN_PLUS = ["fuir", "attaques_avantage", "une_chose_par_tour"] as const;
+export type EffetDePeurEnPlus = (typeof EFFETS_DE_PEUR_EN_PLUS)[number];
+
+const zProlonge = z.object({ etats: zEtats.optional(), duree: zDuree.optional(), repriment: z.array(z.string().min(1)), levent: z.array(z.string().min(1)) });
+
+const zAfflictions = z.object({
+  recolte: z.object({ caracteristique: zCarac, competence: z.string().min(1), outil: z.string().min(1), dd: z.number().int(), duree: zDuree, echecQuiExpose: z.number().int().positive(), creatures: z.record(z.string(), z.string()) }),
+  enduire: z.object({ action: z.literal("bonus"), typesDeDegats: z.array(z.string().min(1)).min(1) }),
+  voies: z.object({ inhalationCubeM: z.number().positive(), dosePartielle: z.literal("avantage") }),
+  poisons: z.array(zPoison).min(1),
+  contagions: z.object({
+    recuperation: z.object({ jours: z.number().int().positive(), caracteristique: zCarac, dd: z.number().int(), avantageHeures: z.number().positive() }),
+    exemples: z.array(zContagion).min(1),
+  }),
+  peur: z.object({ caracteristique: zCarac, exemples: z.array(zExempleDePeur).min(1), effetsEnPlus: z.array(z.enum(EFFETS_DE_PEUR_EN_PLUS)) }),
+  tension: z.object({
+    caracteristique: zCarac,
+    autres: z.array(zCarac),
+    exemples: z.array(zExempleDePeur.extend({ degats: zDegats })).min(1),
+    prolonges: z.object({ court: zProlonge, long: zProlonge, indefini: zProlonge }),
+  }),
+});
+export type TablesDAfflictions = z.infer<typeof zAfflictions>;
+
+export function lireAfflictions(brut: unknown): TablesDAfflictions {
+  const d = zAfflictions.parse(brut);
+  const cles = new Set(d.poisons.map((p) => p.cle));
+  for (const [creature, poison] of Object.entries(d.recolte.creatures)) if (!cles.has(poison)) throw new Error(`Récolte : ${creature} donne un poison inconnu (${poison}).`);
+  return d;
+}
+
+export const AFFLICTIONS_SRD: TablesDAfflictions = lireAfflictions(donnees);
+
+export function poisonDuSrd(cle: string, tables: TablesDAfflictions = AFFLICTIONS_SRD): Poison | null {
+  return tables.poisons.find((p) => p.cle === cle) ?? null;
+}
+export function contagionDuSrd(cle: string, tables: TablesDAfflictions = AFFLICTIONS_SRD): Contagion | null {
+  return tables.contagions.exemples.find((c) => c.cle === cle) ?? null;
+}
+/** Le prix d'une dose, en pièces de cuivre (prix indicatif du SRD). */
+export function prixDeLaDoseCp(p: Poison): number {
+  return priceCp(p.prix);
+}
+
+// --- le temps --------------------------------------------------------------
+
+export const MINUTES_PAR_JOUR = 1440;
+const HEURE_DE_L_AUBE = 6;
+export function minuteDeJeu(t: { day: number; hour: number; minute: number }): number {
+  return t.day * MINUTES_PAR_JOUR + t.hour * 60 + t.minute;
+}
+/** Le prochain minuit strictement après `m`. */
+export function prochainMinuit(m: number): number {
+  return (Math.floor(m / MINUTES_PAR_JOUR) + 1) * MINUTES_PAR_JOUR;
+}
+/** La prochaine aube (6 h) strictement après `m`. */
+export function prochaineAube(m: number): number {
+  const aube = Math.floor(m / MINUTES_PAR_JOUR) * MINUTES_PAR_JOUR + HEURE_DE_L_AUBE * 60;
+  return aube > m ? aube : aube + MINUTES_PAR_JOUR;
+}
+
+// --- les dés, venus du serveur ----------------------------------------------
+
+export type Avantage = "advantage" | "normal" | "disadvantage";
+export interface Jets {
+  /** Le total d'un jet de sauvegarde du porteur (d20 + son bonus), avec ou sans Avantage ; lancé par le serveur. */
+  sauvegarde(carac: Carac, avantage: Avantage): number;
+  /** Un dé de `faces` faces, lancé par le serveur. */
+  de(faces: number): number;
+}
+
+function lancer(d: { nombre: number; faces: number }, jets: Jets): number {
+  let t = 0;
+  for (let i = 0; i < d.nombre; i++) t += jets.de(d.faces);
+  return t;
+}
+function dureeEnMinutes(d: z.infer<typeof zDuree>, jets: Jets): number {
+  if ("minutes" in d) return d.minutes;
+  const n = lancer(d.des, jets) * (d.fois ?? 1);
+  return d.unite === "heure" ? n * 60 : n;
+}
+
+// --- l'état propre d'une affliction -----------------------------------------
+
+export const FAMILLES = ["poison", "contagion", "peur", "tension", "enduit"] as const;
+export type Famille = (typeof FAMILLES)[number];
+
+export const zEtatDAffliction = z.object({
+  cle: z.string().min(1),
+  famille: z.enum(FAMILLES),
+  /** Le porteur ne sait pas qu'il l'a (un poison bu à son insu) : rien n'en part au navigateur avant ses effets, et alors sans son nom. */
+  ignore: z.literal(true).optional(),
+  /** Rien ne se voit encore (Larmes de minuit avant minuit, contagion en incubation). */
+  dormante: z.literal(true).optional(),
+  reussites: z.number().int().nonnegative().optional(),
+  /** La minute de jeu du prochain jet (toutes les 24 heures, minuit, aube) ou de la fin d'incubation. */
+  prochain: z.number().int().optional(),
+  /** Les niveaux d'Épuisement que l'affliction a posés (et qu'elle reprend en finissant, Fièvre rieuse). */
+  epuisement: z.number().int().nonnegative().optional(),
+  /** Récupération réussie : l'Avantage aux jets contre la contagion jusqu'à cette minute. */
+  avantageJusqua: z.number().int().optional(),
+  /** Onguent : la contagion est réprimée jusqu'à cette minute ; `repitMinutes`, le total réprimé de suite. */
+  repitJusqua: z.number().int().optional(),
+  repitMinutes: z.number().int().nonnegative().optional(),
+  /** Ce qui réveille l'Inconscient de ce poison. */
+  reveil: z.array(z.enum(["degats", "secoue"])).optional(),
+  /** Le JS répété propre : quand, DD, dégâts d'un échec, réussites pour finir. */
+  repetition: z
+    .object({ quand: z.enum(["debut_tour", "24h", "repos_long", "aube"]), caracteristique: zCarac, dd: z.number().int(), degats: zDegats.optional(), pourFinir: z.number().int().positive().optional() })
+    .optional(),
+  /** Teinture pâle : les dégâts du poison, qui ne se soignent pas tant qu'il dure. */
+  degatsNonSoignables: z.number().int().nonnegative().optional(),
+  /** Arme enduite : l'objet et les doses (projectiles) qui restent. */
+  doses: z.number().int().positive().optional(),
+});
+export type EtatDAffliction = z.infer<typeof zEtatDAffliction>;
+
+/** Ce qu'une décision demande au serveur d'écrire : jamais en silence, chaque pas a son fait. */
+export interface Consequence {
+  degats: { porteur: string; montant: number; type: string }[];
+  /** Niveaux d'Épuisement à ajouter (négatif : à retirer), par porteur. */
+  epuisement: { porteur: string; niveaux: number }[];
+  poser: ActiveDurableEffect[];
+  remplacer: ActiveDurableEffect[];
+  retirer: string[];
+  /** Une immunité gagnée (contagion vaincue), jusqu'à cette minute. */
+  immunites: { porteur: string; cle: string; jusqua: number }[];
+  faits: string[];
+}
+export function consequenceVide(): Consequence {
+  return { degats: [], epuisement: [], poser: [], remplacer: [], retirer: [], immunites: [], faits: [] };
+}
+function fusionner(a: Consequence, b: Consequence): Consequence {
+  return {
+    degats: [...a.degats, ...b.degats],
+    epuisement: [...a.epuisement, ...b.epuisement],
+    poser: [...a.poser, ...b.poser],
+    remplacer: [...a.remplacer.filter((x) => !b.remplacer.some((y) => y.instanceId === x.instanceId) && !b.retirer.includes(x.instanceId)), ...b.remplacer],
+    retirer: [...a.retirer, ...b.retirer],
+    immunites: [...a.immunites, ...b.immunites],
+    faits: [...a.faits, ...b.faits],
+  };
+}
+
+interface Pose {
+  porteur: string;
+  source: string;
+  /** Le nom du porteur, pour les faits. */
+  qui: string;
+  round: number | null;
+  /** La minute de jeu de la pose. */
+  maintenant: number;
+}
+
+function effet(
+  p: Pose,
+  o: { id: string; label: string; conditions: string[]; minutes: number | null; affliction: EtatDAffliction; modifiers?: Modifier[]; repeatSave?: ActiveDurableEffect["repeatSave"]; item?: string },
+): ActiveDurableEffect {
+  return {
+    instanceId: `affliction:${o.affliction.ignore ? "mal" : o.id}:${p.porteur}:${p.maintenant}`,
+    effectId: o.id,
+    activationId: `affliction:${o.affliction.cle}`,
+    label: o.label,
+    bearer: p.porteur,
+    source: p.source,
+    conditions: o.conditions,
+    modifiers: o.modifiers ?? [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: o.minutes === null ? null : Math.round(o.minutes * 10),
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: p.round,
+    ...(o.repeatSave ? { repeatSave: o.repeatSave } : {}),
+    ...(o.item ? { item: o.item } : {}),
+    ruleKey: `affliction:${o.affliction.cle}`,
+    affliction: o.affliction,
+  };
+}
+
+const NOMS_D_ETATS: Record<string, string> = {
+  poisoned: "Empoisonné",
+  paralyzed: "Paralysé",
+  unconscious: "Inconscient",
+  blinded: "Aveuglé",
+  incapacitated: "Neutralisé",
+  frightened: "Effrayé",
+  stunned: "Étourdi",
+};
+const etatsEnMots = (e: readonly string[]) => e.map((k) => NOMS_D_ETATS[k] ?? k).join(", ");
+const caracFr: Record<Carac, string> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
+
+// --- le poison ----------------------------------------------------------------
+
+export interface Exposition extends Pose {
+  /** Le porteur ne sait pas qu'il a pris ce poison (bu à son insu). */
+  aSonInsu?: boolean;
+  /** Une dose partielle (ingestion) : l'Avantage au jet (SRD). */
+  dosePartielle?: boolean;
+  /** Le porteur est immunisé contre l'état Empoisonné ou les dégâts de poison : lu sur sa fiche par le serveur. */
+  immuniseAuPoison?: boolean;
+}
+
+/**
+ * Une créature exposée à un poison : le jet, les dégâts, ce qui dure. Un poison
+ * différé (Larmes de minuit) pose seulement son attente : le jet vient à minuit.
+ */
+export function exposerAuPoison(poison: Poison, x: Exposition, jets: Jets): Consequence {
+  const c = consequenceVide();
+  if (poison.basique) {
+    c.degats.push({ porteur: x.porteur, montant: lancer(poison.basique.degats, jets), type: poison.basique.degats.type });
+    c.faits.push(`${x.qui} subit le ${poison.nom.toLowerCase()} : ${c.degats[0]!.montant} dégâts de poison.`);
+    return c;
+  }
+  if (x.immuniseAuPoison) {
+    c.faits.push(`${x.qui} ne craint pas le poison : ${x.aSonInsu ? "rien ne se passe" : `${poison.nom} reste sans effet`}.`);
+    return c;
+  }
+  const sauvegarde = poison.sauvegarde!;
+  if (poison.differe === "minuit") {
+    c.poser.push(
+      effet(x, {
+        id: poison.cle,
+        label: poison.nom,
+        conditions: [],
+        minutes: null,
+        affliction: { cle: poison.cle, famille: "poison", dormante: true, prochain: prochainMinuit(x.maintenant), ...(x.aSonInsu ? { ignore: true } : {}) },
+      }),
+    );
+    if (!x.aSonInsu) c.faits.push(`${x.qui} a pris des ${poison.nom.toLowerCase()} : rien avant les douze coups de minuit.`);
+    return c;
+  }
+  const total = jets.sauvegarde(sauvegarde.caracteristique, x.dosePartielle ? "advantage" : "normal");
+  return issueDuPoison(poison, x, total, jets);
+}
+
+/** Le jet de sauvegarde d'un poison est connu (`total`) : dégâts, états, ce qui dure. */
+function issueDuPoison(poison: Poison, x: Exposition, total: number, jets: Jets): Consequence {
+  const c = consequenceVide();
+  const s = poison.sauvegarde!;
+  const echec = poison.echec!;
+  const reussi = total >= s.dd;
+  const nom = x.aSonInsu ? "un poison" : poison.nom;
+  const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
+  const des = echec.degats;
+  const montant = des ? lancer(des, jets) : 0;
+  if (reussi) {
+    const moitie = poison.reussite === "moitie" && des ? Math.floor(montant / 2) : 0;
+    if (moitie > 0) c.degats.push({ porteur: x.porteur, montant: moitie, type: des!.type });
+    c.faits.push(`${x.qui} résiste à ${nom} (${jet})${moitie > 0 ? ` : ${moitie} dégâts de poison` : ""}.`);
+    return c;
+  }
+  if (des) c.degats.push({ porteur: x.porteur, montant, type: des.type });
+  const etats = [...(echec.etats ?? []), ...(echec.etatsSiRateDe5 && s.dd - total >= 5 ? echec.etatsSiRateDe5 : [])];
+  const r = poison.repetition;
+  if (etats.length > 0 || r !== undefined) {
+    const minutes = echec.duree ? dureeEnMinutes(echec.duree, jets) : null;
+    const propre = r && r.quand !== "fin_tour" ? { quand: r.quand, caracteristique: s.caracteristique, dd: s.dd, ...(r.degatsSurEchec ? { degats: r.degatsSurEchec } : {}), pourFinir: r.reussitesPourFinir } : undefined;
+    c.poser.push(
+      effet(x, {
+        id: poison.cle,
+        label: poison.nom,
+        conditions: etats,
+        minutes,
+        modifiers: echec.vitesseMoitie ? [{ target: "speed_halved", op: "add", value: 1, source: `affliction:${poison.cle}`, label: poison.nom, layer: 7 }] : [],
+        ...(r?.quand === "fin_tour" ? { repeatSave: { ability: s.caracteristique, dc: s.dd } } : {}),
+        affliction: {
+          cle: poison.cle,
+          famille: "poison",
+          ...(x.aSonInsu ? { ignore: true as const } : {}),
+          ...(propre ? { repetition: propre, reussites: 0 } : {}),
+          ...(propre?.quand === "24h" ? { prochain: x.maintenant + MINUTES_PAR_JOUR } : {}),
+          ...(poison.reveil && etats.includes("unconscious") ? { reveil: poison.reveil } : {}),
+          ...(poison.soinsBloques && des ? { degatsNonSoignables: montant } : {}),
+        },
+      }),
+    );
+  }
+  const suite = [des ? `${montant} dégâts de poison` : null, etats.length > 0 ? etatsEnMots(etats) : null, echec.note ?? null].filter(Boolean).join(", ");
+  c.faits.push(`${x.qui} succombe à ${nom} (${jet})${suite ? ` : ${suite}` : ""}.`);
+  return c;
+}
+
+// --- ce qui fait avancer une affliction ---------------------------------------
+
+/** Ce qui met fin à une affliction, d'après le SRD : un remède dit son nom. */
+export const REMEDES = ["fin_empoisonne", "lesser-restoration", "greater-restoration", "heal", "onguent"] as const;
+export type Remede = (typeof REMEDES)[number];
+
+export type MomentDAffliction =
+  | { kind: "debut_tour"; acteur: string }
+  /** Le temps du jeu atteint cette minute : jets de 24 heures, minuit, aube, fin d'incubation, fin d'un répit. */
+  | { kind: "temps"; jusqua: number }
+  | { kind: "repos_long"; porteur: string; fin: number }
+  | { kind: "degats"; porteur: string; type: string; maintenant: number; round: number | null }
+  | { kind: "secoue"; porteur: string }
+  | { kind: "remede"; porteur: string; remede: Remede; maintenant: number };
+
+export interface ContexteDAvance {
+  /** Le nom du porteur, pour les faits. */
+  qui(porteur: string): string;
+  /** Son niveau d'Épuisement actuel (toutes sources) : la Peste des égouts finit quand il tombe à 0. */
+  epuisement(porteur: string): number;
+  tables?: TablesDAfflictions;
+}
+
+const reussitDe = (total: number, dd: number) => total >= dd;
+
+/**
+ * Fait avancer les afflictions des effets actifs face à un moment du jeu. Seuls
+ * les effets qui portent une affliction sont lus ; les autres ne bougent pas.
+ * Les dés viennent de `jets` (le serveur) ; tout départ est dit.
+ */
+export function avancerLesAfflictions(effets: readonly ActiveDurableEffect[], moment: MomentDAffliction, jets: Jets, ctx: ContexteDAvance): Consequence {
+  let c = consequenceVide();
+  for (const e of effets) {
+    if (!e.affliction) continue;
+    const a = e.affliction;
+    if (a.famille === "poison") c = fusionner(c, avancerPoison(e, a, moment, jets, ctx));
+    else if (a.famille === "contagion") c = fusionner(c, avancerContagion(e, a, moment, jets, ctx));
+    else if (a.famille === "tension" || a.famille === "peur") c = fusionner(c, avancerEsprit(e, moment, ctx));
+  }
+  return c;
+}
+
+function fin(e: ActiveDurableEffect, fait: string): Consequence {
+  return { ...consequenceVide(), retirer: [e.instanceId], faits: [fait] };
+}
+const nomVu = (e: ActiveDurableEffect) => (e.affliction?.ignore ? "le mal" : e.label);
+
+function jetRepete(e: ActiveDurableEffect, a: EtatDAffliction, jets: Jets, ctx: ContexteDAvance, avantage: Avantage = "normal"): { e: ActiveDurableEffect; c: Consequence; fini: boolean } {
+  const r = a.repetition!;
+  const c = consequenceVide();
+  const total = jets.sauvegarde(r.caracteristique, avantage);
+  const jet = `JS de ${caracFr[r.caracteristique]} ${total} contre DD ${r.dd}`;
+  if (reussitDe(total, r.dd)) {
+    const reussites = (a.reussites ?? 0) + 1;
+    if (reussites >= (r.pourFinir ?? 1)) return { e, c: fin(e, `${ctx.qui(e.bearer)} se remet de ${nomVu(e)} (${jet}, ${reussites} réussite${reussites > 1 ? "s" : ""}).`), fini: true };
+    c.faits.push(`${ctx.qui(e.bearer)} tient bon contre ${nomVu(e)} (${jet}, ${reussites} sur ${r.pourFinir}).`);
+    return { e: { ...e, affliction: { ...a, reussites } }, c, fini: false };
+  }
+  const montant = r.degats ? lancer(r.degats, jets) : 0;
+  if (montant > 0) c.degats.push({ porteur: e.bearer, montant, type: r.degats!.type });
+  c.faits.push(`${ctx.qui(e.bearer)} souffre encore de ${nomVu(e)} (${jet})${montant > 0 ? ` : ${montant} dégâts de poison` : ""}.`);
+  const nonSoignables = a.degatsNonSoignables !== undefined ? { degatsNonSoignables: a.degatsNonSoignables + montant } : {};
+  return { e: { ...e, affliction: { ...a, ...nonSoignables } }, c, fini: false };
+}
+
+function avancerPoison(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentDAffliction, jets: Jets, ctx: ContexteDAvance): Consequence {
+  const tables = ctx.tables ?? AFFLICTIONS_SRD;
+  switch (m.kind) {
+    case "debut_tour": {
+      if (m.acteur !== e.bearer || a.repetition?.quand !== "debut_tour") return consequenceVide();
+      const r = jetRepete(e, a, jets, ctx);
+      return r.fini ? r.c : { ...r.c, remplacer: [r.e] };
+    }
+    case "temps": {
+      // Larmes de minuit : aux douze coups, le jet, puis plus rien.
+      if (a.dormante && a.prochain !== undefined && a.prochain <= m.jusqua) {
+        const poison = poisonDuSrd(a.cle, tables);
+        if (!poison?.sauvegarde) return fin(e, `${nomVu(e)} se dissipe.`);
+        const total = jets.sauvegarde(poison.sauvegarde.caracteristique, "normal");
+        const x: Exposition = { porteur: e.bearer, source: e.source, qui: ctx.qui(e.bearer), round: null, maintenant: a.prochain, ...(a.ignore ? { aSonInsu: true } : {}) };
+        const issue = issueDuPoison(poison, x, total, jets);
+        return { ...issue, retirer: [e.instanceId], faits: [`Minuit sonne.`, ...issue.faits] };
+      }
+      if (a.repetition?.quand !== "24h" || a.prochain === undefined) return consequenceVide();
+      let cur = e;
+      let c = consequenceVide();
+      while (cur.affliction!.prochain! <= m.jusqua) {
+        const r = jetRepete(cur, cur.affliction!, jets, ctx);
+        c = fusionner(c, r.c);
+        if (r.fini) return c;
+        cur = { ...r.e, affliction: { ...r.e.affliction!, prochain: cur.affliction!.prochain! + MINUTES_PAR_JOUR } };
+      }
+      return cur === e ? c : { ...c, remplacer: [cur] };
+    }
+    case "degats":
+    case "secoue": {
+      const pourquoi = m.kind === "degats" ? "degats" : "secoue";
+      if (m.porteur !== e.bearer || !a.reveil?.includes(pourquoi) || !e.conditions.includes("unconscious")) return consequenceVide();
+      return { ...consequenceVide(), remplacer: [{ ...e, conditions: e.conditions.filter((k) => k !== "unconscious") }], faits: [`${ctx.qui(e.bearer)} reprend conscience${pourquoi === "secoue" ? ", secoué" : ""}.`] };
+    }
+    case "remede": {
+      // « Tout effet qui met fin à l'état Empoisonné neutralise ce poison » ; Restauration partielle et Guérison y mettent fin.
+      if (m.porteur !== e.bearer || !["fin_empoisonne", "lesser-restoration", "heal"].includes(m.remede)) return consequenceVide();
+      return fin(e, `${nomVu(e)} est neutralisé chez ${ctx.qui(e.bearer)}.`);
+    }
+    default:
+      return consequenceVide();
+  }
+}
+
+function avancerEsprit(e: ActiveDurableEffect, m: MomentDAffliction, ctx: ContexteDAvance): Consequence {
+  if (m.kind !== "remede" || m.porteur !== e.bearer) return consequenceVide();
+  const tables = ctx.tables ?? AFFLICTIONS_SRD;
+  const p = tables.tension.prolonges;
+  const levent = e.affliction!.famille === "peur" ? ["lesser-restoration", "greater-restoration", "heal"] : e.effectId === "tension-indefini" ? p.indefini.levent : e.effectId === "tension-long" ? p.long.levent : p.court.levent;
+  return levent.includes(m.remede) ? fin(e, `${e.label} quitte ${ctx.qui(e.bearer)}.`) : consequenceVide();
+}
+
+// --- la contagion -------------------------------------------------------------
+
+export interface ExpositionAContagion extends Exposition {
+  /** Le type de la créature (`humanoid`, `beast`) et son espèce (`gnome`), lus sur sa fiche ; `null` : inconnu, la règle ne refuse pas. */
+  typeDeCreature: string | null;
+  espece: string | null;
+  /** Déjà infectée par cette contagion, ou immunisée (Fièvre rieuse vaincue) : rien de neuf. */
+  dejaAtteinte: boolean;
+  /** Le jet de propagation plutôt que celui d'exposition (au contact d'une créature infectée). */
+  parPropagation?: boolean;
+}
+
+/** La contagion peut-elle prendre sur cette créature (type, espèce) ? */
+export function contagionPossible(c: Contagion, typeDeCreature: string | null, espece: string | null): boolean {
+  if (typeDeCreature !== null && !c.cibles.types.includes(typeDeCreature.toLowerCase())) return false;
+  if (espece !== null && (c.cibles.saufEspeces ?? []).includes(espece.toLowerCase())) return false;
+  return true;
+}
+
+export function exposerALaContagion(contagion: Contagion, x: ExpositionAContagion, jets: Jets): Consequence {
+  const c = consequenceVide();
+  if (x.dejaAtteinte || !contagionPossible(contagion, x.typeDeCreature, x.espece)) return c;
+  const s = x.parPropagation ? contagion.propagation?.sauvegarde : contagion.exposition;
+  const nom = x.aSonInsu ? "un mal" : contagion.nom;
+  if (s) {
+    const total = jets.sauvegarde(s.caracteristique, "normal");
+    const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
+    if (reussitDe(total, s.dd)) {
+      if (x.parPropagation && contagion.propagation) c.immunites.push({ porteur: x.porteur, cle: `${contagion.cle}:${x.source}`, jusqua: x.maintenant + contagion.propagation.repitHeures * 60 });
+      if (!x.aSonInsu) c.faits.push(`${x.qui} échappe à ${nom} (${jet}).`);
+      return c;
+    }
+    if (!x.aSonInsu) c.faits.push(`${x.qui} contracte ${nom} (${jet}).`);
+  }
+  const base: EtatDAffliction = { cle: contagion.cle, famille: "contagion", ...(x.aSonInsu ? { ignore: true as const } : {}) };
+  if (contagion.incubationJours) {
+    const jours = lancer(contagion.incubationJours, jets);
+    c.poser.push(effet(x, { id: contagion.cle, label: contagion.nom, conditions: [], minutes: null, affliction: { ...base, dormante: true, prochain: x.maintenant + jours * MINUTES_PAR_JOUR } }));
+    return c;
+  }
+  const e = effet(x, { id: contagion.cle, label: contagion.nom, conditions: [], minutes: null, affliction: base });
+  const m = manifester(e, contagion, x.maintenant, x.qui);
+  return { ...fusionner(c, m.c), poser: [m.e] };
+}
+
+/** La fin de l'incubation : les symptômes, et le calendrier de la lutte. */
+function manifester(e: ActiveDurableEffect, k: Contagion, a: number, qui: string): { e: ActiveDurableEffect; c: Consequence } {
+  const c = consequenceVide();
+  const niveaux = k.symptomes.epuisement ?? 0;
+  if (niveaux > 0) c.epuisement.push({ porteur: e.bearer, niveaux });
+  const etats = k.symptomes.etats ?? [];
+  const reste: EtatDAffliction = { ...e.affliction! };
+  delete reste.dormante;
+  delete reste.prochain;
+  const prochain = k.lutte.quand === "aube" ? prochaineAube(a) : undefined;
+  const suite = [niveaux > 0 ? `${niveaux} niveau d'Épuisement` : null, etats.length > 0 ? etatsEnMots(etats) : null].filter(Boolean).join(", ");
+  c.faits.push(`${qui} tombe malade${e.affliction!.ignore ? "" : ` : ${k.nom}`}${suite ? ` (${suite})` : ""}.`);
+  return {
+    e: { ...e, conditions: etats, affliction: { ...reste, ...(niveaux > 0 ? { epuisement: niveaux } : {}), ...(prochain !== undefined ? { prochain } : {}), reussites: 0 } },
+    c,
+  };
+}
+
+function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentDAffliction, jets: Jets, ctx: ContexteDAvance): Consequence {
+  const k = contagionDuSrd(a.cle, ctx.tables);
+  if (!k) return consequenceVide();
+  const qui = ctx.qui(e.bearer);
+  const avantage = (t: number): Avantage => (a.avantageJusqua !== undefined && a.avantageJusqua >= t ? "advantage" : "normal");
+  const vaincue = (cur: ActiveDurableEffect, jet: string, quand: number): Consequence => {
+    const c = fin(cur, `${qui} guérit de ${nomVu(cur)} (${jet}).`);
+    const niveaux = cur.affliction!.epuisement ?? 0;
+    // Fièvre rieuse : son niveau d'Épuisement dure « jusqu'à ce que la contagion prenne fin ».
+    if (niveaux > 0 && k.lutte.finAEpuisementZero !== true) c.epuisement.push({ porteur: cur.bearer, niveaux: -niveaux });
+    if (k.lutte.immuniteJours) c.immunites.push({ porteur: cur.bearer, cle: k.cle, jusqua: quand + k.lutte.immuniteJours * MINUTES_PAR_JOUR });
+    return c;
+  };
+  switch (m.kind) {
+    case "temps": {
+      let cur = e;
+      let c = consequenceVide();
+      if (cur.affliction!.dormante && cur.affliction!.prochain !== undefined && cur.affliction!.prochain <= m.jusqua) {
+        const r = manifester(cur, k, cur.affliction!.prochain, qui);
+        cur = r.e;
+        c = fusionner(c, r.c);
+      }
+      // L'onguent : le répit fini, la contagion reprend, ou s'achève après son total.
+      const at = cur.affliction!;
+      if (at.repitJusqua !== undefined && at.repitJusqua <= m.jusqua) {
+        const onguent = k.lutte.onguent;
+        if (onguent && (at.repitMinutes ?? 0) >= onguent.totalHeuresPourFinir * 60) return fusionner(c, fin(cur, `${qui} guérit de ${nomVu(cur)} : l'onguent a fait son œuvre.`));
+        const reste: EtatDAffliction = { ...at };
+        delete reste.repitJusqua;
+        delete reste.repitMinutes;
+        cur = { ...cur, conditions: k.symptomes.etats ?? [], affliction: reste };
+        c.faits.push(`L'onguent ne fait plus effet : ${nomVu(cur)} reprend ${qui}.`);
+      }
+      // À l'aube, chaque jour : la lutte (Peste des égouts).
+      if (k.lutte.quand === "aube" && k.lutte.sauvegarde && !cur.affliction!.dormante) {
+        let niveauActuel = ctx.epuisement(cur.bearer) + c.epuisement.filter((x) => x.porteur === cur.bearer).reduce((s, x) => s + x.niveaux, 0);
+        while (cur.affliction!.prochain !== undefined && cur.affliction!.prochain <= m.jusqua) {
+          const quand = cur.affliction!.prochain;
+          const s = k.lutte.sauvegarde;
+          const total = jets.sauvegarde(s.caracteristique, avantage(quand));
+          const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
+          const delta = reussitDe(total, s.dd) ? (k.lutte.reussiteEpuisement ?? 0) : (k.lutte.echecEpuisement ?? 0);
+          const applique = Math.max(-niveauActuel, delta);
+          if (applique !== 0) c.epuisement.push({ porteur: cur.bearer, niveaux: applique });
+          niveauActuel += applique;
+          const pose = Math.max(0, (cur.affliction!.epuisement ?? 0) + applique);
+          if (k.lutte.finAEpuisementZero && niveauActuel <= 0) return fusionner(c, vaincue(cur, jet, quand));
+          c.faits.push(`À l'aube, ${qui} ${delta < 0 ? "va mieux" : "s'affaiblit"} (${jet}) : Épuisement ${niveauActuel}.`);
+          cur = { ...cur, affliction: { ...cur.affliction!, epuisement: pose, prochain: quand + MINUTES_PAR_JOUR } };
+        }
+      }
+      return cur === e ? c : { ...c, remplacer: [cur] };
+    }
+    case "repos_long": {
+      if (m.porteur !== e.bearer || a.dormante || k.lutte.quand !== "repos_long" || !k.lutte.sauvegarde) return consequenceVide();
+      const s = k.lutte.sauvegarde;
+      const total = jets.sauvegarde(s.caracteristique, avantage(m.fin));
+      const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
+      if (!reussitDe(total, s.dd)) return { ...consequenceVide(), faits: [`${qui} lutte encore contre ${nomVu(e)} (${jet}).`] };
+      const reussites = (a.reussites ?? 0) + 1;
+      if (reussites >= (k.lutte.reussitesPourFinir ?? 1)) return vaincue(e, `${jet}, ${reussites} réussites`, m.fin);
+      return { ...consequenceVide(), remplacer: [{ ...e, affliction: { ...a, reussites } }], faits: [`${qui} gagne du terrain sur ${nomVu(e)} (${jet}, ${reussites} sur ${k.lutte.reussitesPourFinir}).`] };
+    }
+    case "degats": {
+      // Fièvre rieuse : la crise de fou rire, tant que dure son Épuisement.
+      const crise = k.crise;
+      if (!crise || m.porteur !== e.bearer || a.dormante || (a.epuisement ?? 0) <= 0 || crise.saufDegats.includes(m.type)) return consequenceVide();
+      const s = crise.sauvegarde;
+      const total = jets.sauvegarde(s.caracteristique, avantage(m.maintenant));
+      const jet = `JS de ${caracFr[s.caracteristique]} ${total} contre DD ${s.dd}`;
+      if (reussitDe(total, s.dd)) return { ...consequenceVide(), faits: [`${qui} réprime un fou rire (${jet}).`] };
+      const montant = lancer(crise.degats, jets);
+      const x: Pose = { porteur: e.bearer, source: e.source, qui, round: m.round, maintenant: m.maintenant };
+      return {
+        ...consequenceVide(),
+        degats: [{ porteur: e.bearer, montant, type: crise.degats.type }],
+        poser: [effet(x, { id: `${k.cle}-crise`, label: `${a.ignore ? "Crise" : k.nom} : fou rire`, conditions: crise.etats, minutes: crise.dureeMinutes, repeatSave: { ability: s.caracteristique, dc: s.dd }, affliction: { cle: `${k.cle}-crise`, famille: "tension" } })],
+        faits: [`${qui} est pris d'un fou rire incontrôlable (${jet}) : ${montant} dégâts psychiques, ${etatsEnMots(crise.etats)}.`],
+      };
+    }
+    case "remede": {
+      if (m.porteur !== e.bearer) return consequenceVide();
+      const onguent = k.lutte.onguent;
+      if (m.remede === "onguent" && onguent && !a.dormante) {
+        // Réprimée 24 heures ; un total de 72 heures de suite y met fin.
+        const deSuite = a.repitJusqua !== undefined && a.repitJusqua >= m.maintenant;
+        const repitMinutes = (deSuite ? (a.repitMinutes ?? 0) : 0) + onguent.repitHeures * 60;
+        return {
+          ...consequenceVide(),
+          remplacer: [{ ...e, conditions: [], affliction: { ...a, repitJusqua: m.maintenant + onguent.repitHeures * 60, repitMinutes } }],
+          faits: [`L'onguent réprime ${nomVu(e)} chez ${qui} pour ${onguent.repitHeures} heures (${repitMinutes / 60} heures de suite sur ${onguent.totalHeuresPourFinir}).`],
+        };
+      }
+      if ((k.lutte.remedes ?? []).includes(m.remede)) return vaincue(e, m.remede, m.maintenant);
+      return consequenceVide();
+    }
+    default:
+      return consequenceVide();
+  }
+}
+
+/**
+ * Repos et récupération : après 3 jours de repos, un JS de Constitution DD 15 ;
+ * réussi, l'Avantage contre chaque contagion du porteur pendant 24 heures.
+ */
+export function recuperer(effets: readonly ActiveDurableEffect[], porteur: string, total: number, maintenant: number, qui: string, tables: TablesDAfflictions = AFFLICTIONS_SRD): Consequence {
+  const r = tables.contagions.recuperation;
+  const siennes = effets.filter((e) => e.bearer === porteur && e.affliction?.famille === "contagion");
+  const c = consequenceVide();
+  if (siennes.length === 0) return c;
+  const jet = `JS de ${caracFr[r.caracteristique]} ${total} contre DD ${r.dd}`;
+  if (!reussitDe(total, r.dd)) return { ...c, faits: [`${qui} se repose, sans prendre le dessus (${jet}).`] };
+  return { ...c, remplacer: siennes.map((e) => ({ ...e, affliction: { ...e.affliction!, avantageJusqua: maintenant + r.avantageHeures * 60 } })), faits: [`${qui} sort de sa convalescence plus fort (${jet}) : Avantage contre la maladie pendant ${r.avantageHeures} heures.`] };
+}
+
+/** Peste des égouts : tant que dure l'Épuisement, les dés de vie ne rendent que la moitié, et un Repos long ne rend ni PV ni niveau d'Épuisement. */
+export function entraveDuRepos(effets: readonly ActiveDurableEffect[], porteur: string, epuisement: number, tables: TablesDAfflictions = AFFLICTIONS_SRD): { desDeVieMoitie: boolean; reposLongSansSoin: boolean } {
+  let desDeVieMoitie = false;
+  let reposLongSansSoin = false;
+  if (epuisement <= 0) return { desDeVieMoitie, reposLongSansSoin };
+  for (const e of effets) {
+    if (e.bearer !== porteur || e.affliction?.famille !== "contagion" || e.affliction.dormante) continue;
+    const k = contagionDuSrd(e.affliction.cle, tables);
+    if (k?.symptomes.desDeVieMoitie) desDeVieMoitie = true;
+    if (k?.symptomes.reposLongSansSoin) reposLongSansSoin = true;
+  }
+  return { desDeVieMoitie, reposLongSansSoin };
+}
+
+/** Teinture pâle : les PV que les soins ne peuvent rendre tant que dure le poison (le plafond des soins est `pvMax - ceci`). */
+export function pvNonSoignables(effets: readonly ActiveDurableEffect[], porteur: string): number {
+  return effets.filter((e) => e.bearer === porteur).reduce((s, e) => s + (e.affliction?.degatsNonSoignables ?? 0), 0);
+}
+
+// --- l'arme enduite -------------------------------------------------------------
+
+/**
+ * Enduire une arme (une action Bonus) : l'effet est porté par qui la tient,
+ * lié à l'objet (il tombe s'il quitte la main). Le poison basique enduit une
+ * arme ou trois projectiles et dure 1 minute ; un poison par blessure, une
+ * dose qui attend sa blessure.
+ */
+export function enduire(poison: Poison, x: Pose & { itemId: string; munitions: boolean }): { effet: ActiveDurableEffect; fait: string } | { refus: string } {
+  if (poison.voie !== "blessure") return { refus: `${poison.nom} ne s'applique pas sur une arme : c'est un poison par ${poison.voie}.` };
+  const doses = poison.basique && x.munitions ? poison.basique.munitions : 1;
+  const minutes = poison.basique ? poison.basique.dureeMinutes : null;
+  const e = effet(x, { id: `enduit-${poison.cle}`, label: `${poison.nom} (arme enduite)`, conditions: [], minutes, item: `item:${x.itemId}`, affliction: { cle: poison.cle, famille: "enduit", doses } });
+  return { effet: e, fait: `${x.qui} enduit ${x.munitions ? (doses > 1 ? `${doses} projectiles` : "un projectile") : "son arme"} de ${poison.nom.toLowerCase()}.` };
+}
+
+/**
+ * Un coup porté avec une arme enduite : seul un coup qui touche et blesse
+ * (dégâts perforants ou tranchants) expose la cible, et la dose part.
+ * `poison` : celui auquel la cible est exposée ; `null` : rien.
+ */
+export function coupEnduit(
+  effets: readonly ActiveDurableEffect[],
+  coup: { porteur: string; itemId: string; touche: boolean; typesDeDegats: readonly string[] },
+  tables: TablesDAfflictions = AFFLICTIONS_SRD,
+): { poison: Poison | null; consequence: Consequence } {
+  const c = consequenceVide();
+  const e = effets.find((x) => x.bearer === coup.porteur && x.affliction?.famille === "enduit" && x.item === `item:${coup.itemId}`);
+  if (!e || !coup.touche || !coup.typesDeDegats.some((t) => tables.enduire.typesDeDegats.includes(t))) return { poison: null, consequence: c };
+  const poison = poisonDuSrd(e.affliction!.cle, tables);
+  const doses = (e.affliction!.doses ?? 1) - 1;
+  if (doses <= 0) c.retirer.push(e.instanceId);
+  else c.remplacer.push({ ...e, affliction: { ...e.affliction!, doses } });
+  return { poison, consequence: c };
+}
+
+// --- récolter ------------------------------------------------------------------
+
+export type Recolte =
+  | { kind: "impossible"; raison: string }
+  | { kind: "dose"; poison: Poison; fait: string }
+  | { kind: "rien"; fait: string }
+  /** Raté de 5 ou plus : l'extracteur s'expose au poison de la créature (`exposerAuPoison`). */
+  | { kind: "expose"; poison: Poison; fait: string };
+
+/** Le poison qu'on peut tirer d'une créature (clé du SRD) ; `null` : aucun poison connu pour elle. */
+export function poisonDeLaCreature(cleDeCreature: string | null, tables: TablesDAfflictions = AFFLICTIONS_SRD): Poison | null {
+  const cle = cleDeCreature ? tables.recolte.creatures[cleDeCreature] : undefined;
+  return cle ? poisonDuSrd(cle, tables) : null;
+}
+
+/** Ce qu'il faut avant le test : une créature venimeuse, morte ou Neutralisée, pas encore vidée, et le matériel d'empoisonneur. */
+export function recoltePossible(p: { cleDeCreature: string | null; morte: boolean; neutralisee: boolean; dejaRecoltee: boolean; aLOutil: boolean }, tables: TablesDAfflictions = AFFLICTIONS_SRD): { poison: Poison } | { raison: string } {
+  const poison = poisonDeLaCreature(p.cleDeCreature, tables);
+  if (!poison) return { raison: "cette créature n'a pas de poison que l'on sache recueillir" };
+  if (!p.morte && !p.neutralisee) return { raison: "la créature doit être morte ou neutralisée" };
+  if (p.dejaRecoltee) return { raison: "on a déjà tiré de cette créature tout son poison" };
+  if (!p.aLOutil) return { raison: "il faut un matériel d'empoisonneur" };
+  return { poison };
+}
+
+/** Le test est fait (`total`, Intelligence (Nature) avec le matériel) : une dose, rien, ou l'exposition. */
+export function recolterPoison(poison: Poison, total: number, qui: string, tables: TablesDAfflictions = AFFLICTIONS_SRD): Recolte {
+  const r = tables.recolte;
+  const jet = `Intelligence (Nature) ${total} contre DD ${r.dd}`;
+  if (total >= r.dd) return { kind: "dose", poison, fait: `${qui} recueille une dose de ${poison.nom.toLowerCase()} (${jet}).` };
+  if (r.dd - total >= r.echecQuiExpose) return { kind: "expose", poison, fait: `${qui} se pique en voulant recueillir le poison (${jet}).` };
+  return { kind: "rien", fait: `${qui} ne parvient pas à extraire le poison (${jet}).` };
+}
+
+export function dureeDeRecolte(jets: Jets, tables: TablesDAfflictions = AFFLICTIONS_SRD): number {
+  return dureeEnMinutes(tables.recolte.duree, jets);
+}
+
+// --- la peur et le grand stress ----------------------------------------------------
+
+/**
+ * La peur : l'état Effrayé (source : ce qui fait peur), un JS de Sagesse au DD
+ * de la terreur, refait à la fin de chaque tour. `enPlus` : les effets que le
+ * MJ ajoute (fuir en Pointe, attaques avec Avantage, une seule chose par tour).
+ */
+export function effrayer(p: Pose & { dd: number; enPlus?: readonly EffetDePeurEnPlus[]; nomDeLaSource: string }, jets: Jets, tables: TablesDAfflictions = AFFLICTIONS_SRD): Consequence {
+  const c = consequenceVide();
+  const carac = tables.peur.caracteristique;
+  const total = jets.sauvegarde(carac, "normal");
+  const jet = `JS de ${caracFr[carac]} ${total} contre DD ${p.dd}`;
+  if (reussitDe(total, p.dd)) return { ...c, faits: [`${p.qui} garde son sang-froid devant ${p.nomDeLaSource} (${jet}).`] };
+  const enPlus = new Set(p.enPlus ?? []);
+  const e = effet(p, { id: "peur", label: `Peur : ${p.nomDeLaSource}`, conditions: ["frightened"], minutes: null, repeatSave: { ability: carac, dc: p.dd }, affliction: { cle: "peur", famille: "peur" } });
+  c.poser.push({
+    ...e,
+    ...(enPlus.has("une_chose_par_tour") ? { restrictions: ["one_thing_per_turn"] } : {}),
+    ...(enPlus.has("attaques_avantage") ? { rolls: { attacks_against: [{ roll: "advantage", range: "any" }] } } : {}),
+    ...(enPlus.has("fuir") ? { conduct: { order: "flee" } } : {}),
+  });
+  c.faits.push(`${p.qui} est saisi d'effroi devant ${p.nomDeLaSource} (${jet}) : Effrayé.`);
+  return c;
+}
+
+/** Le grand stress : des dégâts psychiques, un JS (Sagesse d'ordinaire) ; réussi, rien ou la moitié, au choix du MJ. */
+export function grandStress(p: Pose & { dd: number; degats: { nombre: number; faces: number; type: string }; caracteristique?: Carac; moitieSiReussi?: boolean; nomDeLaSource: string }, jets: Jets, tables: TablesDAfflictions = AFFLICTIONS_SRD): Consequence {
+  const c = consequenceVide();
+  const carac = p.caracteristique ?? tables.tension.caracteristique;
+  const total = jets.sauvegarde(carac, "normal");
+  const jet = `JS de ${caracFr[carac]} ${total} contre DD ${p.dd}`;
+  const montant = lancer(p.degats, jets);
+  const subi = reussitDe(total, p.dd) ? (p.moitieSiReussi ? Math.floor(montant / 2) : 0) : montant;
+  if (subi > 0) c.degats.push({ porteur: p.porteur, montant: subi, type: p.degats.type });
+  c.faits.push(`${p.nomDeLaSource} assaille l'esprit de ${p.qui} (${jet})${subi > 0 ? ` : ${subi} dégâts psychiques` : " : il tient"}.`);
+  return c;
+}
+
+export type EffetProlonge = { kind: "court"; etat: string } | { kind: "long"; caracteristique: Carac } | { kind: "indefini"; caracteristique: Carac };
+
+/**
+ * Les effets prolongés du grand stress : à court terme, un état 1d10 minutes ;
+ * à long terme, le Désavantage aux tests d'une caractéristique 1d10 × 10 heures ;
+ * à durée illimitée, le même jusqu'à Restauration suprême.
+ */
+export function effetProlonge(p: Pose & { effet: EffetProlonge }, jets: Jets, tables: TablesDAfflictions = AFFLICTIONS_SRD): Consequence {
+  const pr = tables.tension.prolonges;
+  const c = consequenceVide();
+  const f = p.effet;
+  if (f.kind === "court") {
+    if (!(pr.court.etats ?? []).includes(f.etat)) return { ...c, faits: [`Un effet à court terme est Effrayé, Neutralisé ou Étourdi.`] };
+    const minutes = dureeEnMinutes(pr.court.duree!, jets);
+    c.poser.push(effet(p, { id: "tension-court", label: `Choc : ${etatsEnMots([f.etat])}`, conditions: [f.etat], minutes, affliction: { cle: "tension-court", famille: "tension" } }));
+    c.faits.push(`${p.qui} est ébranlé : ${etatsEnMots([f.etat])} pendant ${minutes} minutes.`);
+    return c;
+  }
+  const minutes = f.kind === "long" ? dureeEnMinutes(pr.long.duree!, jets) : null;
+  const mod: Modifier = { target: `check.${f.caracteristique}`, op: "disadvantage", source: `affliction:tension-${f.kind}`, label: "Grand stress", layer: 7 };
+  c.poser.push(effet(p, { id: `tension-${f.kind}`, label: `Séquelle : tests de ${caracFr[f.caracteristique]}`, conditions: [], minutes, modifiers: [mod], affliction: { cle: `tension-${f.kind}`, famille: "tension" } }));
+  c.faits.push(`${p.qui} garde une séquelle : Désavantage aux tests de ${caracFr[f.caracteristique]}${minutes !== null ? ` pendant ${minutes / 60} heures` : ", jusqu'à Restauration suprême"}.`);
+  return c;
+}
+
+// --- ce que voit le navigateur (règle 5) --------------------------------------------
+
+/**
+ * Un effet tel qu'il peut partir vers le joueur qui porte l'affliction : un mal
+ * qu'il ignore et qui dort encore n'existe pas pour lui (`null`) ; un mal qu'il
+ * ignore mais qui agit montre ses états, sans son nom ni son état propre.
+ */
+export function afflictionPourLeJoueur(e: ActiveDurableEffect): ActiveDurableEffect | null {
+  const a = e.affliction;
+  if (!a) return e;
+  if (a.dormante && (a.ignore || a.famille === "contagion")) return null;
+  if (!a.ignore) return e;
+  const reste: ActiveDurableEffect = { ...e };
+  delete reste.affliction;
+  delete reste.ruleKey;
+  return { ...reste, label: "Un mal inconnu", effectId: "mal-inconnu", activationId: "mal-inconnu", instanceId: e.instanceId, source: e.bearer };
+}

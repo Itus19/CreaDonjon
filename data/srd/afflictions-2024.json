@@ -1,0 +1,250 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0), « Boîte à outils » : Contagions magiques, Peur et grand stress, Poison (data/srd/fr-source/srd-5.2.1-fr.txt, lignes 20008 à 20460) ; Équipement : Poison basique. Les durées sont en minutes ; un dé de durée se compte dans l'unité qu'il dit. Lu par src/core/rules/afflictions.ts (V4-94).",
+  "recolte": {
+    "_regle": "Recueillir du poison : une créature venimeuse morte ou Neutralisée, 1d6 minutes, test d'Intelligence (Nature) DD 20 avec le matériel d'empoisonneur ; réussi, une dose et plus rien à tirer ; raté de 5 ou plus, on s'expose au poison de la créature.",
+    "caracteristique": "int",
+    "competence": "nature",
+    "outil": "poisoners-kit",
+    "dd": 20,
+    "duree": { "des": { "nombre": 1, "faces": 6 }, "unite": "minute" },
+    "echecQuiExpose": 5,
+    "_creatures": "Choix de l'auteur (le SRD ne relie pas ses poisons à des créatures) : la créature venimeuse du SRD et le poison qui porte son nom ou celui de son espèce.",
+    "creatures": {
+      "purple-worm": "purple-worm-poison",
+      "wyvern": "wyvern-poison",
+      "poisonous-snake": "serpent-venom",
+      "giant-poisonous-snake": "serpent-venom",
+      "flying-snake": "serpent-venom",
+      "swarm-of-venomous-snakes": "serpent-venom",
+      "spider": "spiders-sting",
+      "giant-spider": "spiders-sting",
+      "giant-wolf-spider": "spiders-sting",
+      "phase-spider": "spiders-sting"
+    }
+  },
+  "enduire": {
+    "_regle": "Un poison par blessure s'applique par une action Bonus à une arme ou un projectile, et reste actif jusqu'à ce qu'il passe par une blessure (dégâts perforants ou tranchants) ou qu'on le lave. Le poison basique enduit une arme ou trois projectiles et garde son effet 1 minute.",
+    "action": "bonus",
+    "typesDeDegats": ["piercing", "slashing"]
+  },
+  "voies": {
+    "_regle": "Inhalation : un Cube de 1,50 m, le nuage se dissipe aussitôt ; retenir son souffle ne sert à rien. Ingestion : une dose entière ; une dose partielle donne l'Avantage au jet.",
+    "inhalationCubeM": 1.5,
+    "dosePartielle": "avantage"
+  },
+  "poisons": [
+    {
+      "cle": "basic-poison",
+      "nom": "Poison basique",
+      "voie": "blessure",
+      "prix": { "amount": 100, "coin": "gp" },
+      "basique": { "degats": { "nombre": 1, "faces": 4, "type": "poison" }, "munitions": 3, "dureeMinutes": 1 }
+    },
+    {
+      "cle": "assassins-blood",
+      "nom": "Sang d'assassin",
+      "voie": "ingestion",
+      "prix": { "amount": 150, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 10 },
+      "echec": { "degats": { "nombre": 1, "faces": 12, "type": "poison" }, "etats": ["poisoned"], "duree": { "minutes": 1440 } },
+      "reussite": "moitie"
+    },
+    {
+      "cle": "burnt-othur-fumes",
+      "nom": "Fumées d'othur",
+      "voie": "inhalation",
+      "prix": { "amount": 500, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 13 },
+      "echec": { "degats": { "nombre": 3, "faces": 6, "type": "poison" } },
+      "reussite": "rien",
+      "repetition": { "quand": "debut_tour", "degatsSurEchec": { "nombre": 1, "faces": 6, "type": "poison" }, "reussitesPourFinir": 3 }
+    },
+    {
+      "cle": "crawler-mucus",
+      "nom": "Mucus de rampant",
+      "voie": "contact",
+      "prix": { "amount": 200, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 13 },
+      "echec": { "etats": ["poisoned", "paralyzed"], "duree": { "minutes": 1 } },
+      "reussite": "rien",
+      "repetition": { "quand": "fin_tour", "reussitesPourFinir": 1 }
+    },
+    {
+      "cle": "essence-of-ether",
+      "nom": "Essence éthérée",
+      "voie": "inhalation",
+      "prix": { "amount": 300, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 15 },
+      "echec": { "etats": ["poisoned", "unconscious"], "duree": { "minutes": 480 } },
+      "reussite": "rien",
+      "reveil": ["degats", "secoue"]
+    },
+    {
+      "cle": "malice",
+      "nom": "Malice",
+      "voie": "inhalation",
+      "prix": { "amount": 250, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 15 },
+      "echec": { "etats": ["poisoned", "blinded"], "duree": { "minutes": 60 } },
+      "reussite": "rien"
+    },
+    {
+      "cle": "midnight-tears",
+      "nom": "Larmes de minuit",
+      "voie": "ingestion",
+      "prix": { "amount": 1500, "coin": "gp" },
+      "differe": "minuit",
+      "sauvegarde": { "caracteristique": "con", "dd": 17 },
+      "echec": { "degats": { "nombre": 9, "faces": 6, "type": "poison" } },
+      "reussite": "moitie"
+    },
+    {
+      "cle": "oil-of-taggit",
+      "nom": "Huile de taggit",
+      "voie": "contact",
+      "prix": { "amount": 400, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 13 },
+      "echec": { "etats": ["poisoned", "unconscious"], "duree": { "minutes": 1440 } },
+      "reussite": "rien",
+      "reveil": ["degats"]
+    },
+    {
+      "cle": "pale-tincture",
+      "nom": "Teinture pâle",
+      "voie": "ingestion",
+      "prix": { "amount": 250, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 16 },
+      "echec": { "degats": { "nombre": 1, "faces": 6, "type": "poison" }, "etats": ["poisoned"] },
+      "reussite": "rien",
+      "repetition": { "quand": "24h", "degatsSurEchec": { "nombre": 1, "faces": 6, "type": "poison" }, "reussitesPourFinir": 7 },
+      "soinsBloques": true
+    },
+    {
+      "cle": "purple-worm-poison",
+      "nom": "Poison de ver pourpre",
+      "voie": "blessure",
+      "prix": { "amount": 2000, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 21 },
+      "echec": { "degats": { "nombre": 10, "faces": 6, "type": "poison" } },
+      "reussite": "moitie"
+    },
+    {
+      "cle": "serpent-venom",
+      "nom": "Venin de serpent",
+      "voie": "blessure",
+      "prix": { "amount": 200, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 11 },
+      "echec": { "degats": { "nombre": 3, "faces": 6, "type": "poison" } },
+      "reussite": "moitie"
+    },
+    {
+      "cle": "spiders-sting",
+      "nom": "Dard de l'Araignée",
+      "voie": "blessure",
+      "prix": { "amount": 200, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 13 },
+      "echec": { "etats": ["poisoned"], "duree": { "minutes": 60 }, "etatsSiRateDe5": ["unconscious"] },
+      "reussite": "rien",
+      "reveil": ["degats", "secoue"]
+    },
+    {
+      "cle": "torpor",
+      "nom": "Torpeur",
+      "voie": "ingestion",
+      "prix": { "amount": 600, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 15 },
+      "echec": { "etats": ["poisoned"], "duree": { "des": { "nombre": 4, "faces": 6 }, "unite": "heure" }, "vitesseMoitie": true },
+      "reussite": "rien"
+    },
+    {
+      "cle": "truth-serum",
+      "nom": "Sérum de vérité",
+      "voie": "ingestion",
+      "prix": { "amount": 150, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 11 },
+      "echec": { "etats": ["poisoned"], "duree": { "minutes": 60 }, "note": "ne peut pas mentir sciemment" },
+      "reussite": "rien"
+    },
+    {
+      "cle": "wyvern-poison",
+      "nom": "Poison de vouivre",
+      "voie": "blessure",
+      "prix": { "amount": 1200, "coin": "gp" },
+      "sauvegarde": { "caracteristique": "con", "dd": 14 },
+      "echec": { "degats": { "nombre": 7, "faces": 6, "type": "poison" } },
+      "reussite": "moitie"
+    }
+  ],
+  "contagions": {
+    "recuperation": {
+      "_regle": "3 jours de repos sans rien qui interromprait un Repos long, puis un jet de sauvegarde de Constitution DD 15 : réussi, l'Avantage aux jets contre la contagion pendant 24 heures.",
+      "jours": 3,
+      "caracteristique": "con",
+      "dd": 15,
+      "avantageHeures": 24
+    },
+    "exemples": [
+      {
+        "cle": "cackle-fever",
+        "nom": "Fièvre rieuse",
+        "cibles": { "types": ["humanoid"], "saufEspeces": ["gnome"] },
+        "exposition": null,
+        "incubationJours": { "nombre": 1, "faces": 4 },
+        "symptomes": { "epuisement": 1 },
+        "crise": {
+          "_regle": "Tant que dure l'Épuisement de la fièvre : JS de Constitution DD 13 à chaque dégât non psychique ; raté, 1d10 dégâts psychiques et Neutralisé, à refaire à la fin de chaque tour, réussi d'office au bout d'1 minute.",
+          "sauvegarde": { "caracteristique": "con", "dd": 13 },
+          "degats": { "nombre": 1, "faces": 10, "type": "psychic" },
+          "etats": ["incapacitated"],
+          "dureeMinutes": 1,
+          "saufDegats": ["psychic"]
+        },
+        "lutte": { "quand": "repos_long", "sauvegarde": { "caracteristique": "con", "dd": 13 }, "reussitesPourFinir": 3, "immuniteJours": 365 },
+        "propagation": { "declencheur": "emanation_debut_tour", "rayonM": 3, "sauvegarde": { "caracteristique": "con", "dd": 10 }, "repitHeures": 24 }
+      },
+      {
+        "cle": "sewer-plague",
+        "nom": "Peste des égouts",
+        "cibles": { "types": ["humanoid"] },
+        "exposition": { "caracteristique": "con", "dd": 11 },
+        "incubationJours": { "nombre": 1, "faces": 4 },
+        "symptomes": { "epuisement": 1, "desDeVieMoitie": true, "reposLongSansSoin": true },
+        "lutte": { "quand": "aube", "sauvegarde": { "caracteristique": "con", "dd": 11 }, "echecEpuisement": 1, "reussiteEpuisement": -1, "finAEpuisementZero": true }
+      },
+      {
+        "cle": "sight-rot",
+        "nom": "Pourriture oculaire",
+        "cibles": { "types": ["beast", "humanoid"] },
+        "exposition": { "caracteristique": "con", "dd": 15 },
+        "symptomes": { "etats": ["blinded"] },
+        "lutte": { "remedes": ["heal", "lesser-restoration"], "onguent": { "outil": "herbalism-kit", "fabricationMinutes": 60, "repitHeures": 24, "totalHeuresPourFinir": 72 } },
+        "propagation": { "declencheur": "contact_peau", "sauvegarde": { "caracteristique": "con", "dd": 15 }, "repitHeures": 24 }
+      }
+    ]
+  },
+  "peur": {
+    "_regle": "L'état Effrayé est l'effet de base ; JS de Sagesse, DD selon la terreur ; la créature refait le JS à la fin de chacun de ses tours. Effets en plus, au choix du MJ : fuir en Pointe, attaques contre elle avec Avantage, une seule chose par tour.",
+    "caracteristique": "wis",
+    "exemples": [
+      { "cle": "apparition", "nom": "Une apparition inoffensive mais terrifiante", "dd": 10 },
+      { "cle": "pires-terreurs", "nom": "La manifestation illusoire de ses pires terreurs", "dd": 15 },
+      { "cle": "portail-abysses", "nom": "Un portail ouvert sur les Abysses", "dd": 20 }
+    ],
+    "effetsEnPlus": ["fuir", "attaques_avantage", "une_chose_par_tour"]
+  },
+  "tension": {
+    "_regle": "Grand stress : dégâts psychiques, JS de Sagesse d'ordinaire (Intelligence ou Charisme parfois) ; réussi, rien ou la moitié, au choix du MJ.",
+    "caracteristique": "wis",
+    "autres": ["int", "cha"],
+    "exemples": [
+      { "cle": "hallucinogene", "nom": "Une substance hallucinogène", "dd": 10, "degats": { "nombre": 1, "faces": 6, "type": "psychic" } },
+      { "cle": "idole-fielonne", "nom": "Une idole fiélonne qui assaille l'esprit", "dd": 15, "degats": { "nombre": 3, "faces": 6, "type": "psychic" } },
+      { "cle": "royaume-lointain", "nom": "Projeté au Royaume Lointain", "dd": 20, "degats": { "nombre": 9, "faces": 6, "type": "psychic" } }
+    ],
+    "prolonges": {
+      "court": { "etats": ["frightened", "incapacitated", "stunned"], "duree": { "des": { "nombre": 1, "faces": 10 }, "unite": "minute" }, "repriment": ["calm-emotions"], "levent": ["lesser-restoration"] },
+      "long": { "duree": { "des": { "nombre": 1, "faces": 10 }, "unite": "heure", "fois": 10 }, "repriment": ["calm-emotions"], "levent": ["lesser-restoration"] },
+      "indefini": { "repriment": ["calm-emotions"], "levent": ["greater-restoration"] }
+    }
+  }
+}
