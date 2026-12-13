@@ -2165,6 +2165,13 @@ export async function resolveTargetedRoll(
         else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
         // V4-134 — Sort intensifié : la cible a le désavantage à sa sauvegarde.
         if (issueImposee !== "fail" && cast.metamagie?.ids.includes("heightened")) issueImposee = "disadvantage";
+        // V4-180 (Domination) : en combat, la cible que le camp du personnage combat sauvegarde avec l'Avantage ;
+        // un désavantage l'annule, un échec d'office reste. Aux vrais dés, l'étiquette le dit à la table.
+        const combattue = mechanics?.save?.advantageIfFighting === true && !targetIsPc && !target.is_ally;
+        if (combattue && issueImposee === "disadvantage") issueImposee = null;
+        else if (combattue && issueImposee === null) {
+          pendingSave = { ...pendingSave, label: `${pendingSave.label} · avantage`, effect: { ...pendingSave.effect, roll_mode: "advantage" } };
+        }
         if (issueImposee === "disadvantage") {
           pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
         }
