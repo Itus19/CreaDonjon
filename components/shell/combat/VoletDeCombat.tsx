@@ -6,7 +6,7 @@ import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES } from "@/lib/ui/commandesFiche";
-import { corrigerALaMain, jouerActionCommune, jouerActionRestante, lireOptionsDesActions, modifierParticipant, seCacher, type ActionCommune, type ActionRestanteCorps } from "@/lib/ui/initiativeApi";
+import { corrigerALaMain, jouerActionCommune, jouerActionRestante, poserOrdreDesEffets, lireOptionsDesActions, modifierParticipant, seCacher, type ActionCommune, type ActionRestanteCorps } from "@/lib/ui/initiativeApi";
 import type { OptionsDesActions } from "@/src/server/services/combatActionsRestantes";
 import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMain";
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
@@ -15,6 +15,7 @@ import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeComb
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
 import OrdreDesEffets from "./OrdreDesEffets";
+import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
 /**
@@ -64,6 +65,8 @@ export interface LigneMonstre {
   conditions: string[];
   /** V4-166 : le sort tenu en concentration (ligne du combat), affiché dans la capsule des états. */
   concentration?: string | null;
+  /** V4-185 : l'ordre des effets simultanés posé par le MJ sur sa ligne (absent : soins d'abord). */
+  ordreDesEffets?: PreferenceDOrdre;
 }
 
 export type CibleDuVolet =
@@ -336,6 +339,21 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
     }
   }
 
+  /** V4-185 : l'ordre des effets simultanés du monstre, posé par le MJ sur sa ligne. */
+  async function poserOrdre(preference: PreferenceDOrdre) {
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await poserOrdreDesEffets(campaignId, combatId, ligne.id, preference, t("erreurGeste"));
+      apresGeste?.();
+    } catch (e) {
+      console.error("Ordre des effets du monstre non posé", e);
+      setErreur(e instanceof Error ? e.message : t("erreurGeste"));
+    } finally {
+      setOccupe(false);
+    }
+  }
+
   return (
     <>
       <HautDuVolet
@@ -368,6 +386,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           concentration: ligne.concentration ? { sort: ligne.concentration } : null,
         }}
         tour={capsule(tour)}
+        ordre={estMj ? <OrdreDesEffets valeur={ligne.ordreDesEffets} occupe={occupe} permis onChoisir={(preference) => void poserOrdre(preference)} /> : undefined}
       />
       {erreur && (
         <p role="alert" className="text-xs text-danger">

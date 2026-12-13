@@ -1,5 +1,5 @@
 import "server-only";
-import { ordreDesEffetsSimultanes } from "@/src/core/rules/effetsSimultanes";
+import { ordreDesEffetsSimultanes, preferenceDeLaLigne } from "@/src/core/rules/effetsSimultanes";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -286,7 +286,9 @@ export async function zonesALaBascule(
     // V4-90 : plusieurs effets au même moment : l'ordre des effets simultanés (soins d'abord, puis le plus ancien, par défaut).
     // V4-183 (choix A) : pour un personnage, la préférence posée d'avance (lue seulement quand deux effets tombent ensemble).
     const duMoment = periodiquesDuMoment(scene.effets, cle, m.moment);
-    const preference = duMoment.length > 1 && ligne.entity_id && p.pcEntityIds.has(ligne.entity_id) ? (await getEntityRuntimeState(supabase, ligne.entity_id, p.campaignId)).ordre_des_effets : undefined;
+    // V4-185 : pour un monstre, celle que le MJ a posée sur sa ligne.
+    const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
+    const preference = duMoment.length < 2 ? undefined : estPj && ligne.entity_id ? (await getEntityRuntimeState(supabase, ligne.entity_id, p.campaignId)).ordre_des_effets : preferenceDeLaLigne(zTurnUsage.safeParse(ligne.turn_usage).data?.once);
     const periodiques = ordreDesEffetsSimultanes(duMoment, { cle: (x) => x.instanceId, soigne: (x) => x.effet.kind === "heal", ...(preference ? { preference } : {}) });
     if (periodiques.length > 0) {
       const who = `participant:${ligne.id}`;

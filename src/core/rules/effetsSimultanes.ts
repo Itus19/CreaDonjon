@@ -35,3 +35,15 @@ export function ordreDesEffetsSimultanes<T>(
   if (p.preference === "degats") return [...choisis, ...reste.filter((e) => !p.soigne(e)), ...reste.filter((e) => p.soigne(e))];
   return [...choisis, ...reste.filter((e) => p.soigne(e)), ...reste.filter((e) => !p.soigne(e))];
 }
+
+/**
+ * V4-185 — la préférence d'un monstre, posée par le MJ : un monstre n'a pas
+ * d'état de jeu, elle vit sur sa ligne de combat, dans les usages du tour
+ * (`turn_usage.once`, sous cette clé ; la valeur est la préférence).
+ */
+export const ONCE_ORDRE_DES_EFFETS = "ordre-des-effets";
+
+export function preferenceDeLaLigne(once: Readonly<Record<string, string>> | undefined): PreferenceDOrdre | undefined {
+  const v = once?.[ONCE_ORDRE_DES_EFFETS];
+  return (PREFERENCES_D_ORDRE as readonly string[]).includes(v ?? "") ? (v as PreferenceDOrdre) : undefined;
+}

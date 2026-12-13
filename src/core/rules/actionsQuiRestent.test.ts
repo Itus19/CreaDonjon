@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONS_SRD, lireActionsSrd, outilSrd } from "./actionsSrd";
 import { conditionPourSeCacher, raisonSansAbri, DD_SE_CACHER } from "./cache";
-import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, noterInfluenceRatee, nomsDesLangues, testDInfluence, type Demande } from "./influence";
+import { attitudeDnd, cleDInfluenceRatee, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, noterInfluenceRatee, nomsDesLangues, testDInfluence, type Demande } from "./influence";
 import { ceQuOnApprend, competencePourLaCreature, etudeDeLaCreature } from "./etudier";
 import { cleDOutil, testAvecOutil, usageDOutil, usagesParCompetence } from "./outils";
 import { EMPTY_TURN_BUDGET, interagirAvecUnObjet, spendTurnBudget } from "./turnBudget";
-import { ordreDesEffetsSimultanes, PREFERENCES_D_ORDRE, type PreferenceDOrdre } from "./effetsSimultanes";
+import { coutDeLEquipement } from "./outils";
+import { ONCE_ORDRE_DES_EFFETS, ordreDesEffetsSimultanes, preferenceDeLaLigne, PREFERENCES_D_ORDRE, type PreferenceDOrdre } from "./effetsSimultanes";
 import { payerSeCacher } from "./actionsCommunes";
 import { DEMANDES_FR, LANGUAGE_LABELS_FR } from "../../i18n/fr";
 import { mergeRuntimeState } from "./runtimeState";
@@ -243,5 +244,34 @@ describe("V4-183 — la préférence d'ordre se garde dans l'état de jeu", () =
     expect(pose.ordre_des_effets).toBe("degats");
     expect(mergeRuntimeState(pose, { inspiration: 1 }).ordre_des_effets).toBe("degats");
     expect(mergeRuntimeState(defaultRuntimeState(), { inspiration: 1 }).ordre_des_effets).toBeUndefined();
+  });
+});
+
+describe("V4-185 — l'échec d'une Influence à la table se note par créature et par manière", () => {
+  it("la clé distingue la créature et la compétence", () => {
+    expect(cleDInfluenceRatee("ligne-1", "persuasion")).toBe("influence-ratee:ligne-1:persuasion");
+    expect(cleDInfluenceRatee("ligne-1", "intimidation")).not.toBe(cleDInfluenceRatee("ligne-1", "persuasion"));
+  });
+});
+
+describe("V4-185 — équiper en combat : arme, bouclier, armure", () => {
+  it("une arme (ou un objet qui n'est pas une armure) : l'interaction", () => {
+    expect(coutDeLEquipement(null, true)).toEqual({ kind: "interaction" });
+  });
+  it("un bouclier : l'action Utiliser", () => {
+    expect(coutDeLEquipement("Shield", true)).toEqual({ kind: "action" });
+  });
+  it("une armure : des minutes, pas en combat (enfiler et ôter diffèrent)", () => {
+    expect(coutDeLEquipement("Heavy", true)).toEqual({ kind: "minutes", minutes: 10 });
+    expect(coutDeLEquipement("Heavy", false)).toEqual({ kind: "minutes", minutes: 5 });
+    expect(coutDeLEquipement("Light", true)).toEqual({ kind: "minutes", minutes: 1 });
+  });
+});
+
+describe("V4-185 — la préférence d'ordre d'un monstre, sur sa ligne", () => {
+  it("lue dans les usages du tour ; une valeur inconnue est ignorée", () => {
+    expect(preferenceDeLaLigne({ [ONCE_ORDRE_DES_EFFETS]: "degats" })).toBe("degats");
+    expect(preferenceDeLaLigne({ [ONCE_ORDRE_DES_EFFETS]: "2:1" })).toBeUndefined();
+    expect(preferenceDeLaLigne(undefined)).toBeUndefined();
   });
 });

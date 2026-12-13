@@ -5,16 +5,18 @@ import { resolveCheckRoll } from "@/src/core/rules/action";
 import { SKILL_ABILITIES, usesProficiency, type Skill } from "@/src/core/rules/sheet";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { ACTIONS_SRD, outilSrd } from "@/src/core/rules/actionsSrd";
-import { attitudeDnd, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
+import { attitudeDnd, cleDInfluenceRatee, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
 import { ceQuOnApprend, competencePourLaCreature } from "@/src/core/rules/etudier";
-import { testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
+import { coutDeLEquipement, testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
 import { facetsRevealedByCheck } from "@/src/core/rules/facetReveal";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { getActiveCombatForCampaign, getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { getClaimedCharacterEntityId, isCampaignGm, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
+import { getActiveCombatForCampaign, getCombatById, getCombatParticipantById, listCombatParticipants, updateCombatParticipant, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCampaignById, getClaimedCharacterEntityId, isCampaignGm, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
+import { resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -25,7 +27,9 @@ import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
-import { interagirPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { interagirPour, reecrireLesUsagesDuTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { ONCE_ORDRE_DES_EFFETS, type PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { serverRng } from "@/src/server/services/rng";
 import { LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { Locale } from "@/src/i18n/request";
@@ -261,6 +265,14 @@ export async function jouerActionRestante(
   if (action.kind === "influence") {
     if (!estUneInfluence(action.skill, profil.type)) return { ok: false, reason: "bad_target" };
     if (action.disposition && !callerIsGm) return { ok: false, reason: "not_gm" };
+    // V4-185 : déjà ratée de cette manière ce combat : l'essai n'a pas lieu, rien n'est payé (le MJ peut toujours accorder).
+    const cleRatee = cleDInfluenceRatee(cible.id, action.skill);
+    const usage = zTurnUsage.safeParse(row.turn_usage);
+    if (!action.disposition && usage.success && usage.data.once[cleRatee] !== undefined) {
+      const texte = `${cible.label} a déjà repoussé ${qui} de cette manière (${SKILL_LABELS_FR[action.skill]}) : pas de nouvel essai avant 24 heures.`;
+      await journal(texte);
+      return { ok: true, texte, over: false, interdit: null, jet: null };
+    }
     const r = await paie();
     if (r?.interdit) {
       const texte = `${qui} ne peut pas influencer ${cible.label} (${r.interdit}).`;
@@ -284,6 +296,7 @@ export async function jouerActionRestante(
     const m = modificateurDuTest(ctx, profilDuLanceur, action.skill);
     const etat = m.etat === "normal" ? test.avantage : m.etat === test.avantage || test.avantage === "normal" ? m.etat : "normal";
     const jet = await lancer({ quoi: `Influencer ${cible.label} (${SKILL_LABELS_FR[action.skill]})`, mod: m.mod, etat, des: m.des, dd: test.dd });
+    if (!jet.reussi) await reecrireLesUsagesDuTour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, callerIsGm }, (once, stamp) => ({ ...once, [cleRatee]: stamp }));
     const texte = `${qui} tente d'influencer ${cible.label} (${SKILL_LABELS_FR[action.skill]}, ${ATTITUDE_FR[attitude]}) : ${jet.total} contre DD ${jet.dd}, ${jet.reussi ? "réussite, la créature fait ce qui est demandé" : "échec, pas de nouvel essai de la même manière avant 24 heures"}.`;
     await journal(texte);
     return { ok: true, texte, over: r?.over === true, interdit: null, jet };
@@ -335,24 +348,57 @@ export async function jouerActionRestante(
 
 
 /**
- * V4-183 — équiper ou ranger un objet depuis la fiche pendant son tour, en
- * combat, est l'interaction avec un objet : la gratuite du tour, puis
- * l'action. Hors combat, hors de son tour, rien n'est compté. Jamais
- * bloquant : l'objet est déjà équipé, un échec ici se journalise.
- * Coût : les campagnes du personnage, le combat actif de chacune ; en combat,
- * l'écriture du compte de tour et une ligne de journal.
+ * V4-183, V4-185 — équiper ou ranger un objet depuis la fiche pendant son
+ * tour, en combat : une arme est l'interaction avec un objet (la gratuite du
+ * tour, puis l'action) ; un bouclier, l'action Utiliser ; une armure prend des
+ * minutes (rien n'est compté, le journal le dit). Hors combat, hors de son
+ * tour, rien. Jamais bloquant : l'objet est déjà équipé, un échec ici se
+ * journalise. Coût : les campagnes du personnage, le combat actif de chacune ;
+ * en combat, la catégorie d'armure de l'objet (une lecture), l'écriture du
+ * compte de tour et une ligne de journal.
  */
-export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string }): Promise<void> {
+export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string; cleDeRegle: string | null; enfiler: boolean }): Promise<void> {
   const campagnes = await listCampaignIdsForCharacter(supabase, params.entityId);
   for (const campaignId of campagnes) {
     const combat = await getActiveCombatForCampaign(supabase, campaignId);
     if (!combat || combat.status !== "running") continue;
     const callerIsGm = await isCampaignGm(supabase, { campaignId, userId: params.userId });
-    const r = await interagirPour(supabase, { campaignId, actor: { entityId: params.entityId }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, seulementSonTour: true });
-    if (!r) continue;
-    const ligne = (callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId, combatId: combat.id })).find((l) => l.entity_id === params.entityId);
+    const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId, combatId: combat.id });
+    const ligne = lignes.find((l) => l.entity_id === params.entityId);
     if (!ligne) continue;
-    const note = r.payee === "action" ? `${ligne.label} change d'équipement (${params.nomDeLObjet}) : seconde interaction, elle prend l'action${r.over ? " (déjà dépensée)" : ""}.` : `${ligne.label} change d'équipement (${params.nomDeLObjet}) : interaction gratuite du tour.`;
+    const ordre = orderParticipants(lignes);
+    if (ordre[combat.turn_index]?.id !== ligne.id) continue;
+    const campagne = await getCampaignById(supabase, campaignId);
+    const armure = params.cleDeRegle && campagne ? ((await resolveEquipmentData(supabase, campagne.ruleset_id, [params.cleDeRegle])).armor[params.cleDeRegle] ?? null) : null;
+    const cout = coutDeLEquipement(armure?.category ?? null, params.enfiler);
+    let note: string;
+    if (cout.kind === "minutes") {
+      note = `${ligne.label} ${params.enfiler ? "revêt" : "ôte"} ${params.nomDeLObjet} : cela prend ${cout.minutes} minute${cout.minutes > 1 ? "s" : ""}, pas le temps d'un tour de combat (rien n'est compté, le MJ tranche).`;
+    } else if (cout.kind === "action") {
+      const r = await spendTurnBudgetFor(supabase, { campaignId, actor: { participantId: ligne.id }, kind: "action", attacksPerAction: 1, callerIsGm, callerId: params.userId });
+      note = r?.interdit ? `${ligne.label} ne peut pas manier ${params.nomDeLObjet} (${r.interdit}).` : `${ligne.label} ${params.enfiler ? "prend" : "range"} ${params.nomDeLObjet} : l'action Utiliser${r?.over ? " (déjà dépensée)" : ""}.`;
+    } else {
+      const r = await interagirPour(supabase, { campaignId, actor: { participantId: ligne.id }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, seulementSonTour: true });
+      if (!r) continue;
+      note = r.payee === "action" ? `${ligne.label} change d'équipement (${params.nomDeLObjet}) : seconde interaction, elle prend l'action${r.over ? " (déjà dépensée)" : ""}.` : `${ligne.label} change d'équipement (${params.nomDeLObjet}) : interaction gratuite du tour.`;
+    }
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   }
+}
+
+/**
+ * V4-185 — le MJ pose l'ordre des effets simultanés d'un monstre : sur sa
+ * ligne, dans les usages du tour (`ONCE_ORDRE_DES_EFFETS`). La route est
+ * gardée MJ. Coût : la ligne, une écriture, une ligne de journal.
+ */
+export async function poserOrdreDuMonstre(supabase: TypedClient, params: { campaignId: string; combatId: string; participantId: string; preference: PreferenceDOrdre; userId: string }): Promise<boolean> {
+  const combat = await getCombatById(supabase, params.combatId);
+  const ligne = await getCombatParticipantById(supabase, params.participantId);
+  if (!combat || combat.campaign_id !== params.campaignId || !ligne || ligne.combat_id !== combat.id) return false;
+  const lu = zTurnUsage.safeParse(ligne.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  await updateCombatParticipant(supabase, ligne.id, { turnUsage: { ...usage, once: { ...usage.once, [ONCE_ORDRE_DES_EFFETS]: params.preference } } as unknown as Json });
+  const note = `${ligne.label}, effets au même moment : ${params.preference === "soins" ? "soins d'abord" : params.preference === "degats" ? "dégâts d'abord" : "dans l'ordre d'arrivée"} (MJ)`;
+  await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note, actorUserId: params.userId, actor: "gm" });
+  return true;
 }

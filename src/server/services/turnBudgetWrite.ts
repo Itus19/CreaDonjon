@@ -455,7 +455,7 @@ export async function daterPourLeTour(supabase: TypedClient, params: { campaignI
  */
 export async function reecrireLesUsagesDuTour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean },
+  params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
   onceTransform: (once: TurnUsage["once"], stamp: string) => TurnUsage["once"],
 ): Promise<boolean> {
   const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: initial, over: false }), undefined, onceTransform);

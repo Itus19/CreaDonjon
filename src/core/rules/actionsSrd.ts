@@ -28,6 +28,12 @@ const zActions = z.object({
     comprendreRequis: z.array(zSkill),
   }),
   etudier: z.object({ domaines: z.array(z.object({ competence: zSkill, types: z.array(z.string().min(1)) })).min(1) }),
+  /** V4-185 : revêtir ou ôter une armure prend des minutes ; un bouclier, l'action Utiliser (SRD 5.2.1, « Armor »). */
+  armures: z.object({
+    minutesPourEnfiler: z.object({ Light: z.number().int().positive(), Medium: z.number().int().positive(), Heavy: z.number().int().positive() }),
+    minutesPourRetirer: z.object({ Light: z.number().int().positive(), Medium: z.number().int().positive(), Heavy: z.number().int().positive() }),
+    bouclierEnAction: z.boolean(),
+  }),
   interaction: z.object({ gratuitesParTour: z.number().int().min(0) }),
   outils: z
     .array(

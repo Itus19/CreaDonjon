@@ -69,6 +69,11 @@
    }
   ]
  },
+ "armures": {
+  "minutesPourEnfiler": {"Light": 1, "Medium": 5, "Heavy": 10},
+  "minutesPourRetirer": {"Light": 1, "Medium": 1, "Heavy": 5},
+  "bouclierEnAction": true
+ },
  "interaction": {
   "gratuitesParTour": 1
  },

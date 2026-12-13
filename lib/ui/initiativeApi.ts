@@ -281,6 +281,11 @@ export function jouerActionRestante(campaignId: string, combatId: string, partic
   return post(`${base(campaignId)}/${combatId}/remaining-action`, { participantId, action }, parDefaut);
 }
 
+/** V4-185 : le MJ pose l'ordre des effets simultanés d'un monstre. */
+export function poserOrdreDesEffets(campaignId: string, combatId: string, participantId: string, preference: "soins" | "degats" | "arrivee", parDefaut: string): Promise<unknown> {
+  return appeler(`${base(campaignId)}/${combatId}/effect-order`, { method: "POST", headers: ENTETES_JSON, body: JSON.stringify({ participantId, preference }) }, parDefaut);
+}
+
 // ---- V4-67 : Se tenir prêt ------------------------------------------------------------
 
 export type DeclencheurPret = "approche" | "attaque" | "sort" | "sortie";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
 import { zDesDeLaTable } from "@/src/core/dice/deLaTable";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "@/src/core/schemas/techniquesDuMoine";
@@ -165,6 +166,9 @@ export const remainingActionSchema = z.object({
 }).strict();
 
 export type RemainingActionInput = z.infer<typeof remainingActionSchema>;
+
+/** V4-185 : le MJ pose l'ordre des effets simultanés d'un monstre (sa ligne de combat). */
+export const effectOrderParticipantSchema = z.object({ participantId: z.string().uuid(), preference: z.enum(PREFERENCES_D_ORDRE) }).strict();
 
 /**
  * V4-67 — Se tenir prêt à la table : préparer (déclencheur et action en listes

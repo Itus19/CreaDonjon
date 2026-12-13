@@ -46,3 +46,17 @@ export function usageDOutil(outil: string, usage: string): UsageDOutil | null {
 export function usagesParCompetence(outil: string, competence: Skill): UsageDOutil[] {
   return outilSrd(outil)?.usages.filter((u) => u.competence === competence) ?? [];
 }
+
+/**
+ * V4-185 — ce que coûte, en combat, d'équiper (`enfiler`) ou de ranger un
+ * objet : une armure prend des minutes (rien ne se compte sur le tour, le
+ * journal le dit), un bouclier l'action Utiliser, le reste (une arme)
+ * l'interaction avec un objet. `categorie` : celle de l'armure, `null` si
+ * l'objet n'en est pas une.
+ */
+export function coutDeLEquipement(categorie: "Light" | "Medium" | "Heavy" | "Shield" | null, enfiler: boolean): { kind: "interaction" } | { kind: "action" } | { kind: "minutes"; minutes: number } {
+  if (categorie === null) return { kind: "interaction" };
+  if (categorie === "Shield") return ACTIONS_SRD.armures.bouclierEnAction ? { kind: "action" } : { kind: "interaction" };
+  const table = enfiler ? ACTIONS_SRD.armures.minutesPourEnfiler : ACTIONS_SRD.armures.minutesPourRetirer;
+  return { kind: "minutes", minutes: table[categorie] };
+}

@@ -185,3 +185,14 @@ export function noterInfluenceRatee(ratees: readonly InfluenceRatee[], essai: Pi
 export function influenceEnAttente(ratees: readonly InfluenceRatee[] | undefined, essai: Pick<InfluenceRatee, "cible" | "demande" | "skill">, maintenant: Heure): InfluenceRatee | null {
   return (ratees ?? []).find((r) => memeManiere(r, essai) && enMinutes(r.jusqua) > enMinutes(maintenant)) ?? null;
 }
+
+/**
+ * V4-185 — à la table, l'échec d'une Influence se note sur le compte du tour
+ * de qui a influencé (`turn_usage.once`) : la même créature, de la même
+ * manière (compétence), ne se réessaie plus de tout le combat (un combat dure
+ * bien moins que les 24 heures de la règle). La demande n'y est pas : à la
+ * table, le MJ la dit de vive voix.
+ */
+export function cleDInfluenceRatee(cibleLigneId: string, skill: Skill): string {
+  return `influence-ratee:${cibleLigneId}:${skill}`;
+}
