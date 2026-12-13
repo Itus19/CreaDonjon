@@ -1,5 +1,6 @@
 "use client";
 
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Dropdown from "@/components/shared/Dropdown";
@@ -44,6 +45,7 @@ export default function LigneParticipant({
   worldSlug,
   campaignId,
   combatId,
+  obstacles,
   participants,
   porteursDAura,
   profilLegendaire,
@@ -71,6 +73,8 @@ export default function LigneParticipant({
   worldSlug: string;
   campaignId: string;
   combatId: string;
+  /** V4-161 : les cases peintes du plan ; l'outil de dés en lit l'abri, même depuis la liste. */
+  obstacles?: readonly Obstacle[];
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura du combat. */
   porteursDAura: readonly string[];
@@ -472,7 +476,7 @@ export default function LigneParticipant({
               <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
               <ActionsParticipant
                 details={details}
-                contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif, ...(tourEnCours ? { tour: tourEnCours } : {}) }}
+                contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif, ...(tourEnCours ? { tour: tourEnCours } : {}), ...(obstacles ? { obstacles } : {}) }}
               />
             </div>
           )}

@@ -25,6 +25,7 @@ import * as api from "@/lib/ui/initiativeApi";
 import BandeauCombat from "./initiative/BandeauCombat";
 import FormulaireAjout from "./initiative/FormulaireAjout";
 import ListeCombats from "./initiative/ListeCombats";
+import { usePeintureDesObstacles } from "./combat/usePeintureDesObstacles";
 import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
 import { useSauvegardes } from "./SauvegardesProvider";
 import { demandesDuCombat } from "@/lib/ui/sauvegardes";
@@ -121,6 +122,8 @@ export default function InitiativeTracker({
   const [details, setDetails] = useState<Record<string, DetailsParticipant | "chargement" | "erreur">>({});
   /** V3.1-170 : la liste du tour, ou le plan (jetons déplaçables). */
   const [affichage, setAffichage] = useState<"liste" | "plan">("liste");
+  // V4-161 (limite comblée) : sur petit écran aussi, le plan se peint et ses cases nourrissent l'abri de l'outil de dés.
+  const peindre = usePeintureDesObstacles(combat?.obstacles, enregistrerObstacles, t("plan.erreurObstacles"));
   /** V3.1-184 : le dernier test de Discrétion de chaque ligne (rendu par le serveur). */
   const [discretions, setDiscretions] = useState<Record<string, api.ReponseSeCacher>>({});
   /** V4-66 : la dernière action commune jouée par ligne (Esquiver, Se désengager, Foncer, Aider). */
@@ -851,7 +854,7 @@ export default function InitiativeTracker({
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
-          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
+          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable {...peindre} />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
           {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}
@@ -885,6 +888,7 @@ export default function InitiativeTracker({
                   campaignId={campaignId}
                   combatId={combat.id}
                   participants={participants}
+                  obstacles={peindre.obstacles}
                   porteursDAura={porteursDAura}
                   profilLegendaire={profilsLegendaires[p.id]}
                   actif={entree.actif}

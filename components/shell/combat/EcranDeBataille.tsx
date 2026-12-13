@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
@@ -8,8 +8,8 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
 import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { entreesDuJournal, avecSecondsToursCompacts, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
-import { lireObstacles, memesObstacles, peindreCase, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { usePeintureDesObstacles } from "./usePeintureDesObstacles";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -109,30 +109,8 @@ export default function EcranDeBataille({
   const distance = rendreLeFil !== undefined;
   const [onglet, setOnglet] = useState<OngletBataille>(distance ? "fil" : "journal");
 
-  // V4-161 : la peinture des obstacles. `brouillon` n'existe qu'en peinture ; quitter sans « Terminé » le jette, le plan redevient celui du serveur.
-  const posees = useMemo(() => lireObstacles(combat.obstacles), [combat.obstacles]);
-  const [brouillon, setBrouillon] = useState<Obstacle[] | null>(null);
-  const [outil, setOutil] = useState<OutilDePeinture>("wall");
-  const [peintureOccupee, setPeintureOccupee] = useState(false);
-  const [erreurPeinture, setErreurPeinture] = useState<string | null>(null);
-  async function terminerPeinture() {
-    if (brouillon === null) return;
-    if (memesObstacles(brouillon, posees)) {
-      setBrouillon(null);
-      return;
-    }
-    setPeintureOccupee(true);
-    setErreurPeinture(null);
-    try {
-      await onEnregistrerObstacles(brouillon);
-      setBrouillon(null);
-    } catch (e) {
-      console.error("Enregistrement des obstacles en échec", e);
-      setErreurPeinture(e instanceof Error ? e.message : t("obstaclesErreur"));
-    } finally {
-      setPeintureOccupee(false);
-    }
-  }
+  // V4-161 : la peinture des obstacles (partagée avec le plan du petit écran).
+  const peindre = usePeintureDesObstacles(combat.obstacles, onEnregistrerObstacles, t("obstaclesErreur"));
 
   const zones = useZonesDurables(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
@@ -160,27 +138,7 @@ export default function EcranDeBataille({
               lumiere={combat.lighting}
               deplacables={() => true}
               onDeplacer={onDeplacer}
-              obstacles={brouillon ?? posees}
-              onObstacles={() => {
-                setErreurPeinture(null);
-                setBrouillon([...posees]);
-              }}
-              {...(brouillon !== null
-                ? {
-                    peinture: {
-                      outil,
-                      onOutil: setOutil,
-                      onPeindre: (c: number, r: number) => setBrouillon((b) => (b === null ? b : peindreCase(b, c, r, outil))),
-                      onTermine: () => void terminerPeinture(),
-                      onAnnuler: () => {
-                        setBrouillon(null);
-                        setErreurPeinture(null);
-                      },
-                      occupe: peintureOccupee,
-                      erreur: erreurPeinture,
-                    },
-                  }
-                : {})}
+              {...peindre}
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
