@@ -1,4 +1,4 @@
-# ☐ V4-94 — Poisons, contagions magiques, peur et tension mentale · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-94 — Poisons, contagions magiques, peur et tension mentale · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -18,15 +18,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Chaque poison du SRD est lu depuis les données et s'applique par sa voie, avec son DD et sa durée (tests).
-- [ ] Une arme enduite n'empoisonne qu'un coup qui touche, et la dose part (test).
-- [ ] Récolter un poison demande le test de la règle ; l'échec de 5 ou plus empoisonne (test).
-- [ ] Une contagion suit ses sauvegardes jour après jour et se termine comme la règle le dit (test).
-- [ ] Un poison que le personnage ignore avoir bu n'apparaît pas dans ce que reçoit le navigateur (test).
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Chaque poison du SRD est lu depuis les données et s'applique par sa voie, avec son DD et sa durée (tests).
+- [x] Une arme enduite n'empoisonne qu'un coup qui touche, et la dose part (test).
+- [x] Récolter un poison demande le test de la règle ; l'échec de 5 ou plus empoisonne (test).
+- [x] Une contagion suit ses sauvegardes jour après jour et se termine comme la règle le dit (test).
+- [x] Un poison que le personnage ignore avoir bu n'apparaît pas dans ce que reçoit le navigateur (test).
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** Rien. V4-56 pour les états, s'il est fait ; V4-77 attend ce ticket pour ses plantes toxiques.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (13 décembre 2026, fil « Jouer poisons, contagions et peur »).
+- Données : `data/srd/afflictions-2024.json` (quatorze poisons et le poison basique, trois contagions, peur, grand stress et effets prolongés, récolte et enduction ; la table créature → poison de la récolte est un choix de l'auteur, lu des blocs de stats du SRD).
+- Noyau : `src/core/rules/afflictions.ts` et ses tests. Une affliction est un effet qui dure (`entity_active_effects`) portant un champ `affliction` (compteurs, prochain jet, répit, immunité) : aucune migration. Le noyau décide (une `Consequence`), le serveur écrit.
+- Serveur : `afflictionsEnBase.ts` (porteurs, dés du serveur, écriture ; le moteur des fiches est injecté pour éviter un cycle d'imports), `afflictions.ts` (repos long), `afflictionsSolo.ts`, `afflictionsDuMj.ts` et la route `/api/campaigns/[id]/afflictions` (MJ seul). Branché au début de tour, aux dégâts (réveil, crise), au repos (Peste des égouts, Teinture pâle), au temps du tour solo, au coup qui touche (arme enduite).
+- Vue joueuse : la fiche envoyée au navigateur remplace un mal ignoré par « Un mal inconnu » (`effetsPourLeJoueur`).
+- Table (option C de l'auteur) : « Exposer à… » sous les Gestes du MJ de la créature choisie, et la page Afflictions des Outils du MJ (plusieurs personnes, « Un jour passe »).
+- Limites : « à son insu » à la table protège la fiche, pas une lecture directe de la base (la ligne d'effet d'un PJ reste lisible par sa joueuse, RLS) ; l'Épuisement d'un PNJ n'est pas tenu ; la propagation d'une créature à l'autre et la récupération de trois jours ne sont pas automatiques ; l'achat attend V4-88 ; le MJ joue les sauvegardes avec les dés du serveur, pas les vrais dés de la table.
