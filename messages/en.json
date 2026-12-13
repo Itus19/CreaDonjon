@@ -3190,6 +3190,7 @@
     "verdict": "{verdict}: {total} against DC {dd}",
     "seReferme": "closing in {secondes}s…",
     "listeTitre": "Requested saving throws",
+    "listeTitreTests": "Requested checks",
     "attend": "waiting for {nom}",
     "attendJoueuse": "waiting for the player",
     "aToi": "yours to answer",

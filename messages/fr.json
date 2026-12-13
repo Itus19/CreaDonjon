@@ -3195,6 +3195,7 @@
     "verdict": "{verdict} : {total} contre DD {dd}",
     "seReferme": "se referme dans {secondes} s…",
     "listeTitre": "Sauvegardes demandées",
+    "listeTitreTests": "Tests demandés",
     "attend": "attend {nom}",
     "attendJoueuse": "attend sa réponse",
     "aToi": "à toi",

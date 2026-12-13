@@ -35,4 +35,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - **Le jet d'atterrissage** : « Acrobaties DD 10 » par la fenêtre des sauvegardes, des deux côtés (`effect.skill` d'une demande : aucune migration).
   - **L'allure des monstres** à la table : pastilles d'après leur bloc de statistiques (journal, sans compte du mouvement).
   - Vérifié à l'écran du MJ : un jeune dragon rouge monte à 4,5 m (badge, état « En l'air : 4,5 m »), mis à terre, la fenêtre « Chute de 4,5 m : 1d6 contondants » applique les dégâts et le pose.
-- **Reste → V4-186** : le Mur d'épines en solo et le Mur de vent qui laisse passer qui vole (PR 379), la hauteur des cases peintes à la table, la chute vue de la joueuse, le jeton qui recule pour l'élan.
+- **Deuxième complément** (« Compléter d'abord » encore, esquisses A, A, A du 13 décembre, sans migration) :
+  - **Obstacle bas / obstacle haut** : deux pinceaux de plus (`low`, `high`) ; sauter par-dessus un bas demande « Athlétisme DD 10 » par la fenêtre des tests (raté : le jeton revient devant, `effect.retour`) ; un haut refuse le saut (`jump_blocked`). À pied, le bas compte comme un terrain difficile, le haut se grimpe. `obstaclesSousLeSaut`.
+  - **La chute des deux côtés** : la joueuse a la même fenêtre pour son PJ (dés de l'app ou vrais dés, écritures signées) ; « se pose sans dommage » reste au MJ ; la seconde réponse lit « déjà résolue ».
+  - **L'élan** : une trace pointillée de 3 m derrière le jeton pendant le glissé (rouge sans place, `traceDElan`) ; le serveur refuse un élan payé sans 3 m libres (`no_run_up`).
+  - Vérifié à l'écran : trace d'élan, obstacle haut refusé, obstacle bas raté au vrai dé (le jeton revient devant), fenêtre « Tu tombes » sur le téléphone de la joueuse (2d6 lancés, À terre). Données d'essai effacées, état du personnage rétabli.
+- **Reste → V4-186** : le Mur d'épines en solo et le Mur de vent qui laisse passer qui vole (PR 379).
