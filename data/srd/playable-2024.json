@@ -16029,15 +16029,6 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse",
-          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "stinking-cloud": {
@@ -16130,15 +16121,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) le disperse",
-          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
-          "brick": "other"
         }
       ]
     }
@@ -16241,15 +16223,6 @@
               "away_from": "source"
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse et mette fin au sort",
-          "missing": "Bourrasque n'est pas encore jouée (V4-187) : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
-          "brick": "other"
         }
       ]
     }
@@ -16387,6 +16360,101 @@
         {
           "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
           "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "gust-of-wind": {
+    "_regle": "Bourrasque (sort, niveau 2, concentration 1 minute) : une Ligne de vent de 18 m sur 3 m part du lanceur, dans la direction qu'il touche sur le plan après le lancer (esquisse A de l'auteur) ; qui s'y trouve à la pose ou y finit son tour : sauvegarde de Force, sinon repoussé de 4,50 m le long de la Ligne ; avancer vers le lanceur dans la Ligne coûte le double ; elle disperse les gaz qu'elle touche (leur sort prend fin) ; une action Bonus change sa direction (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "gust-of-wind",
+          "label": {
+            "fr": "Bourrasque",
+            "en": "Gust of Wind"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "gust-of-wind"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Une Ligne de vent fort longue de 18 m et large de 3 m souffle depuis vous dans la direction de votre choix pour toute la durée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "gust-of-wind",
+          "label": {
+            "fr": "Bourrasque",
+            "en": "Gust of Wind"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 18,
+              "width": 3,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "all",
+            "aimed": true,
+            "wind": {
+              "disperses_gas": true,
+              "headwind": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "push": {
+                  "metres": 4.5
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "éteint les bougies et autres flammes exposées de la zone",
+          "missing": "Les flammes ne sont pas sur le plan ; cela se joue au récit.",
           "brick": "other"
         }
       ]

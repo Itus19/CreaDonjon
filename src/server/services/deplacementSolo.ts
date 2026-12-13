@@ -7,7 +7,7 @@ import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, ty
 import type { Point } from "@/src/core/rules/geometry";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
-import { MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
+import { dansLaZone, directionDeLaLigne, MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
 import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
@@ -66,6 +66,8 @@ export async function terrainDuPjEnCombat(
     taille: Taille;
     allure: Allure;
     lieuDifficile: boolean;
+    /** V4-187 : où il va ; dans une ligne de vent, aller vers son porteur coûte le double (Bourrasque). */
+    vers?: Point;
   },
 ): Promise<TerrainDuPlan> {
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
@@ -90,7 +92,13 @@ export async function terrainDuPjEnCombat(
     const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.rows, pcEntityIds: pcIds, callerIsGm: true });
     const creature = { id: porteurDeLaLigne(p.pj, pcIds), team: campDeLaLigne(p.pj, pcIds) };
     const touchent = scene.zones.filter((z) => z.zone.scene?.difficult_terrain && toucheParLaZone(z, creature, scene.campDe));
-    if (touchent.length > 0) facteurDesZones = (pt) => (sceneEn(touchent, pt).difficultTerrain ? FACTEUR_TERRAIN_DIFFICILE : 1);
+    const ici = p.at[p.pj.id];
+    const contraires = scene.zones.filter((z) => {
+      const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
+      return u !== null && ici !== undefined && p.vers !== undefined && (p.vers.x - ici.x) * u.x + (p.vers.y - ici.y) * u.y < -1e-9;
+    });
+    if (touchent.length > 0 || contraires.length > 0)
+      facteurDesZones = (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((z) => dansLaZone(z, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
   } catch (e) {
     console.error("Zones du combat illisibles pour le coût du pas", p.combatId, e);
   }

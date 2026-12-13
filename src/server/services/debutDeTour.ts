@@ -12,7 +12,7 @@ import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { advanceCombatTurn, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
 import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { deriveDesZones, zonesALaBascule } from "@/src/server/services/zonesALaTable";
+import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 
@@ -161,6 +161,9 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
           callerId: params.actorUserId,
         });
         if (phrases.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+        // V4-187 : une poussée de la Bourrasque ne bouge aucun jeton à la table ; le journal l'annonce, la table place le jeton.
+        const poussees = phrases.filter((x) => x.includes(LE_LONG_DE_LA_LIGNE));
+        if (poussees.length > 0) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: poussees.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
       }
     } catch (err) {
       console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);

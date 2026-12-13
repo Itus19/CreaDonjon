@@ -1,4 +1,5 @@
 import "server-only";
+import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -1075,8 +1076,16 @@ export async function castSoloSpell(
     const resume = premierEffet?.summary ?? null;
     const def = resume?.buff ?? null;
     const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
-    facts.push(`${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
-    if (def && params.campaignId) {
+    facts.push(def?.zone?.aimed ? `${who} lance ${spell.label}.` : `${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
+    if (def?.zone?.aimed && params.campaignId) {
+      // V4-187 (esquisse A) : une ligne de vent (Bourrasque) part du lanceur ; le moteur la dirige vers la cible nommée,
+      // sinon vers l'adversaire le plus proche.
+      const effet = instantiateDurableEffect(def, { bearer: ctx.entityId, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+      const row = effectToRow({ ...effet, label: spell.label }, spell.key);
+      const pose = await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: ctx.entityId }, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      facts.push(...(await dirigerLeVentEnSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: ctx.entityId, zoneId: pose.id, cibleId: target?.id ?? null, label: spell.label })));
+      detail.buff = { effect: def.id, bearers: [`entity:${ctx.entityId}`] };
+    } else if (def && params.campaignId) {
       const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
       const poses: string[] = [];
       for (const c of porteurs) {

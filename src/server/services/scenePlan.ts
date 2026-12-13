@@ -1,4 +1,5 @@
 import "server-only";
+import { disperserLesGaz } from "@/src/server/services/dirigerLeVent";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
@@ -511,6 +512,7 @@ async function deplacerEnCombat(
       pas.reached
         ? `Le personnage ${comment} près ${deLandmark(vers)}${trainant} (${m} m${cout}).`
         : `Le personnage ${comment} vers ${vers}${trainant} (${m} m${cout}) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+      ...(pas.disperses ?? []).map((x) => `${x}.`),
       ...opportunites,
       ...prets.faits,
     ],
@@ -718,7 +720,7 @@ export async function pasDuPjEnCombat(
     /** V4-91 : le sol du lieu est difficile (`solDifficileDuLieu`). */
     lieuDifficile?: boolean;
   },
-): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
+): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point>; /** V4-187 : les gaz que sa Bourrasque disperse à sa nouvelle place. */ disperses?: string[] } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
@@ -757,7 +759,7 @@ export async function pasDuPjEnCombat(
   const allure: Allure = { mode, aTerre: etatsPj.includes("prone"), traine: ralentit, vitesses: vitessesSpeciales };
   const vole = mode === "vol" && (vitessesSpeciales.fly ?? 0) > 0;
   const terrain = params.campaignId
-    ? await terrainDuPjEnCombat(supabase, { campaignId: params.campaignId, combatId: params.combatId, rows: params.rows, pj, at, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, allure, lieuDifficile: !vole && (params.lieuDifficile ?? false) })
+    ? await terrainDuPjEnCombat(supabase, { campaignId: params.campaignId, combatId: params.combatId, rows: params.rows, pj, at, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, allure, lieuDifficile: !vole && (params.lieuDifficile ?? false), vers: params.dest })
     : { surcout: surcoutDeLAllure(allure) };
   // En vol, il passe au-dessus des meubles.
   const planDuPas = vole ? { ...params.plan, furniture: [] } : params.plan;
@@ -765,13 +767,26 @@ export async function pasDuPjEnCombat(
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, cout: 0, reached: pas?.reached ?? false, reste };
   // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas ; rien n'est lu sans objet de sort posé.
   // V4-181 : le Mur de vent n'arrête que le personnage qui vole ce pas-ci en étant de taille P ou moins, ou sous Forme gazeuse.
+  let scene: Awaited<ReturnType<typeof lireLesZones>> | null = null;
   if (params.rows.some((r) => estObjetDeSort(r) && r.pos_x !== null && r.pos_y !== null)) {
-    const zones = await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true });
-    const mur = murQuiBloqueLePas(zones.zones, at[pj.id]!, pas.point, { vole, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, etats: etatsPj });
+    scene = await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true });
+    const mur = murQuiBloqueLePas(scene.zones, at[pj.id]!, pas.point, { vole, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, etats: etatsPj });
     if (mur) return { point: at[pj.id]!, metres: 0, cout: 0, reached: false, reste, mur: mur.label };
   }
   const depense = spendMovement(budget, pas.metres, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  // V4-187 : la Bourrasque suit le personnage : à sa nouvelle place, elle disperse les gaz qu'elle touche (un gaz a un objet de sort posé).
+  const disperses: string[] = [];
+  const vents = scene ? scene.zones.filter((z) => z.zone.aimed && z.zone.wind?.disperses_gas && z.bearer === params.pcId) : [];
+  if (scene && vents.length > 0) {
+    for (const vent of vents) {
+      try {
+        disperses.push(...(await disperserLesGaz(supabase, { campaignId: combat.campaign_id, combat, lignes: params.rows, scene, vent: { ...vent, centre: pas.point }, callerIsGm: true })));
+      } catch (e) {
+        console.error("V4-187 : dispersion des gaz impossible après le pas du personnage", combat.id, e);
+      }
+    }
+  }
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
   const ici = { ...at, [pj.id]: pas.point };
   const suivis: string[] = [];
@@ -787,7 +802,7 @@ export async function pasDuPjEnCombat(
     await updateCombatParticipant(supabase, r.id, { position: place });
     suivis.push(r.label);
   }
-  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}) };
+  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}), ...(disperses.length > 0 ? { disperses } : {}) };
 }
 
 /**

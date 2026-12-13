@@ -275,8 +275,10 @@ export const zZoneHit = z
           .optional(),
       })
       .optional(),
+    /** V4-181 : sur un échec, la créature est repoussée de tant de mètres le long de la ligne, loin de son départ (Bourrasque : 4,50 m). */
+    push: z.object({ metres: z.number().positive().max(30) }).optional(),
   })
-  .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
+  .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0 || h.push !== undefined, { message: "Une zone qui agit inflige des dégâts, un état ou une poussée." });
 
 /** D6 — ce que la zone change à la scène : la vue (voilée ou nulle), l'obscurité (magique : la vision dans le noir n'y voit pas), le terrain, le silence. */
 export const zZoneScene = z.object({
@@ -409,8 +411,16 @@ export const zZoneBrick = z
     area_size: zFormulaNode.optional(),
     /** V4-181 : au début de chaque tour de la source, la zone s'éloigne d'elle de tant de mètres (Brume mortelle : 3 m). */
     drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
+    /**
+     * V4-181 : une ligne qui part du porteur, dans la direction que choisit le lanceur après le lancer (Bourrasque) ;
+     * tant qu'elle n'est pas dirigée, elle n'est nulle part. `wind` : son vent disperse les gaz qu'elle touche
+     * (`disperses_gas`), et avancer vers le porteur dedans coûte le double (`headwind`).
+     */
+    aimed: z.literal(true).optional(),
+    wind: z.object({ disperses_gas: z.boolean().optional(), headwind: z.boolean().optional() }).optional(),
   })
-  .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur." })
+  .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined || z0.aimed === true), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur ou une ligne dirigée." })
+  .refine((z0) => z0.aimed === undefined || (z0.area.shape === "line" && z0.anchor === "bearer" && z0.wall === undefined), { message: "Une ligne dirigée part de son porteur, et n'est pas un mur." })
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
   .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })

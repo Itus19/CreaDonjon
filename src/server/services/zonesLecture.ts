@@ -149,6 +149,17 @@ export interface ZoneDuPlan {
   duree?: DureeDeLaZone;
   /** V4-143 : la zone est un mur, centré sur son jeton. */
   mur?: MurDuPlan;
+  /** V4-187 (esquisse A) : une ligne dirigée depuis son porteur (Bourrasque). */
+  ligne?: LigneDuPlan;
+}
+
+/** V4-187 (esquisse A) — une ligne de vent sur le plan : sa direction (`null` tant qu'elle attend la touche), sa taille. */
+export interface LigneDuPlan {
+  angle: number | null;
+  longueur: number;
+  largeur: number;
+  /** Celle ou celui qui regarde peut la diriger (le MJ ; la joueuse dont le personnage l'a lancée). */
+  dirigeable: boolean;
 }
 
 /** V4-143 (esquisse A) — un mur tel que le plan le peint, et ce qu'on peut en faire. */
@@ -249,6 +260,7 @@ export function zonesDuPlan(
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
       ...(epargnes.length > 0 ? { epargnes } : {}),
+      ...(e.zone.aimed ? { ligne: { angle: e.zone.aim ?? null, longueur: e.zone.area.size, largeur: e.zone.area.width ?? 3, dirigeable: peutPoser ? peutPoser(e) : false } } : {}),
       ...(e.zone.wall
         ? {
             mur: {

@@ -13,6 +13,9 @@ import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
   arretAvantLeMur,
+  angleVers,
+  gazDisperses,
+  repousseeLeLongDeLaLigne,
   pointDeDerive,
   MARQUE_FORME_GAZEUSE,
   coucheDuDessus,
@@ -729,5 +732,42 @@ describe("V4-181 — les nuages : taille selon l'emplacement, apparition, dériv
     expect(z.drift).toEqual({ metres: 3, away_from: "source" });
     expect(pointDeDerive({ x: 10, y: 10 }, { x: 4, y: 10 }, 3)).toEqual({ x: 13, y: 10 });
     expect(pointDeDerive({ x: 10, y: 10 }, { x: 10, y: 10 }, 3)).toBeNull();
+  });
+});
+
+describe("V4-181 (esquisse A) — la Bourrasque : une ligne dirigée depuis le lanceur", () => {
+  const ensemble = (poses: [ActiveDurableEffect[], Point][]) => {
+    const relus = poses.flatMap(([effets, centre], j) => effets.map((e, i) => ({ e: effectFromRow({ id: `row-${j}-${i}`, ...effectToRow(e, e.instanceId) }, MAGE)!, centre })));
+    return zonesPosees(relus.map((r) => r.e), (e) => relus.find((r) => r.e.instanceId === e.instanceId)!.centre);
+  };
+  const dirige = (effets: ActiveDurableEffect[], angle: number) => effets.map((e) => ({ ...e, zone: { ...e.zone!, aim: angle } }));
+
+  it("non dirigée, elle n'est nulle part ; dirigée vers +x, elle couvre 18 m sur 3 m devant le lanceur", () => {
+    const [nulle] = ensemble([[lancer("gust-of-wind", 2), { x: 0, y: 10 }]]);
+    expect(dansLaZone(nulle!, { x: 5, y: 10 })).toBe(false);
+    const [vent] = ensemble([[dirige(lancer("gust-of-wind", 2), 0), { x: 0, y: 10 }]]);
+    expect(dansLaZone(vent!, { x: 5, y: 10 })).toBe(true);
+    expect(dansLaZone(vent!, { x: 5, y: 11.4 })).toBe(true);
+    expect(dansLaZone(vent!, { x: 5, y: 12 })).toBe(false);
+    expect(dansLaZone(vent!, { x: 19, y: 10 })).toBe(false);
+    expect(angleVers({ x: 0, y: 10 }, { x: 0, y: 20 })).toBe(90);
+  });
+
+  it("repousse de 4,50 m le long de la ligne ; avancer vers le lanceur coûte le double, s'en éloigner non", () => {
+    const [vent] = ensemble([[dirige(lancer("gust-of-wind", 2), 0), { x: 0, y: 10 }]]);
+    expect(vent!.zone.hits![0]).toMatchObject({ when: ["appear", "turn_end"], save: { ability: "str", dc: 16 }, push: { metres: 4.5 } });
+    expect(repousseeLeLongDeLaLigne(vent!, { x: 6, y: 10 }, 4.5)).toEqual({ x: 10.5, y: 10 });
+    expect(coutDuPas([vent!], { x: 9, y: 10 }, { x: 6, y: 10 })).toBe(6);
+    expect(coutDuPas([vent!], { x: 6, y: 10 }, { x: 9, y: 10 })).toBe(3);
+  });
+
+  it("disperse la Brume mortelle qu'elle touche, pas celle qu'elle manque", () => {
+    const zones = ensemble([
+      [dirige(lancer("gust-of-wind", 2), 0), { x: 0, y: 10 }],
+      [lancer("cloudkill", 5), { x: 20, y: 10 }],
+      [lancer("fog-cloud", 1), { x: 10, y: 40 }],
+    ]);
+    const vent = zones.find((z) => z.zone.aimed)!;
+    expect(gazDisperses(zones, vent).map((z) => z.label)).toEqual(["Brume mortelle"]);
   });
 });

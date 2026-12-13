@@ -22,6 +22,7 @@ const { resolveTargetedRoll } = await import("./targetedRoll");
 const { lumiereEnPlace } = await import("./combatPerception");
 const { apparitionDesZonesDeLObjet, deriveDesZones } = await import("./zonesALaTable");
 const { getCombatById } = await import("@/src/server/repos/combats");
+const { dirigerLeVent } = await import("./dirigerLeVent");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -50,13 +51,15 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
   const pv = async (id: string) => (await admin.from("combat_participants").select("hp_current").eq("id", id).single()).data?.hp_current ?? null;
 
   /** Pose l'effet du sort sur Mira, comme l'activation, et son objet de sort au point donné. */
-  async function lancer(cle: string, slotLevel: number, objet: { x: number; y: number }): Promise<string> {
-    const { data: o, error: oe } = await admin
-      .from("combat_participants")
-      .insert({ combat_id: combatId, source_kind: "custom", label: cle, display_order: 9, is_ally: false, conditions: [], temp_hp: 0, pos_x: objet.x, pos_y: objet.y, rule_key: cle, source_rule_key: cle, summoned_by: ligne.Mira })
-      .select("id")
-      .single();
-    if (oe || !o) throw new Error(oe?.message ?? "objet");
+  async function lancer(cle: string, slotLevel: number, objet: { x: number; y: number } | null): Promise<string> {
+    if (objet) {
+      const { data: o, error: oe } = await admin
+        .from("combat_participants")
+        .insert({ combat_id: combatId, source_kind: "custom", label: cle, display_order: 9, is_ally: false, conditions: [], temp_hp: 0, pos_x: objet.x, pos_y: objet.y, rule_key: cle, source_rule_key: cle, summoned_by: ligne.Mira })
+        .select("id")
+        .single();
+      if (oe || !o) throw new Error(oe?.message ?? "objet");
+    }
     const bloc = zActivationBlockData.parse(PLAYABLE[cle]?.activation);
     const r = planActivation({
       block: bloc, activationId: cle, actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel,
@@ -290,6 +293,30 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect({ x: Number(bouge.pos_x), y: Number(bouge.pos_y) }).toEqual({ x: 82.12, y: 82.12 });
     await admin.from("entity_active_effects").delete().eq("id", zoneId);
     await admin.from("combat_participants").delete().in("id", [objet.id, cible!.id]);
+  }, 120000);
+
+  it("V4-187 — Bourrasque : une touche la dirige depuis Mira ; elle disperse la Nappe de brouillard et ne bouge aucun jeton à la table", async () => {
+    await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
+    const { data: cible } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Dans le vent", display_order: 8, ac: 10, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: false, conditions: [], pos_x: 46, pos_y: 40 })
+      .select("id")
+      .single();
+    const brume = await lancer("fog-cloud", 1, { x: 52, y: 40 });
+    const vent = await lancer("gust-of-wind", 2, null);
+    const r = await dirigerLeVent(client(gm), { campaignId, combatId, userId: gm.id, zoneId: vent, vers: { x: 60, y: 40 } });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.phrases.join(" ; ")).toContain("disperse");
+    const { data: reste } = await admin.from("entity_active_effects").select("id").eq("id", brume);
+    expect(reste ?? []).toHaveLength(0);
+    const { data: dirige } = await admin.from("entity_active_effects").select("payload").eq("id", vent).single();
+    expect(JSON.stringify(dirige?.payload)).toContain('"aim":0');
+    // À la table, la poussée s'annonce : le jeton ne bouge pas (V4-147).
+    const apres = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === cible!.id)!;
+    expect({ x: Number(apres.pos_x), y: Number(apres.pos_y) }).toEqual({ x: 46, y: 40 });
+    await admin.from("entity_active_effects").delete().eq("id", vent);
+    await admin.from("combat_participants").delete().in("id", [cible!.id]);
+    await admin.from("combat_participants").delete().eq("combat_id", combatId).eq("rule_key", "fog-cloud");
   }, 120000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {

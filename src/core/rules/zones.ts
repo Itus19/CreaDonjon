@@ -40,6 +40,8 @@ export interface CoupFige {
   needs_sight?: boolean;
   /** V4-181 : les états tiennent par un effet qui dure (durée, sauvegarde répétée au DD figé). */
   hold?: TenueFigee;
+  /** V4-187 : sur un échec, repoussée le long de la ligne (Bourrasque). */
+  push?: { metres: number };
 }
 
 /** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
@@ -74,6 +76,10 @@ export interface ZoneFigee {
   wall?: MurFige;
   /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
   drift?: NonNullable<ZoneBrick["drift"]>;
+  /** V4-187 : une ligne dirigée depuis son porteur (Bourrasque) ; `aim`, sa direction en degrés une fois choisie. */
+  aimed?: true;
+  aim?: number;
+  wind?: NonNullable<ZoneBrick["wind"]>;
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -132,6 +138,7 @@ export const zZoneFigee = z.object({
               .optional(),
           })
           .optional(),
+        push: z.object({ metres: z.number().positive() }).optional(),
       }),
     )
     .optional(),
@@ -141,6 +148,9 @@ export const zZoneFigee = z.object({
     .max(20)
     .optional(),
   drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
+  aimed: z.literal(true).optional(),
+  aim: z.number().min(-360).max(360).optional(),
+  wind: z.object({ disperses_gas: z.boolean().optional(), headwind: z.boolean().optional() }).optional(),
   wall: zZoneWall
     .extend({
       angle: z.number().min(-360).max(360),
@@ -228,6 +238,7 @@ export function figerZone(
                   },
                 }
               : {}),
+            ...(h.push ? { push: { metres: h.push.metres } } : {}),
           })),
         }
       : {}),
@@ -235,6 +246,8 @@ export function figerZone(
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
+    ...(zone.aimed ? { aimed: true as const } : {}),
+    ...(zone.wind ? { wind: { ...zone.wind } } : {}),
   };
 }
 
@@ -358,7 +371,59 @@ export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
   // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.
   if (z.chasseePar?.some((w) => dansLeMur(w, p))) return false;
+  if (z.zone.aimed) {
+    const bout = boutDeLaLigne(z);
+    return bout !== null && inArea(forme(z.zone), z.centre, bout, p);
+  }
   return inArea(forme(z.zone), z.centre, z.centre, p);
+}
+
+// --- la ligne dirigée (V4-187 : Bourrasque) ---
+
+/** La direction d'une ligne dirigée (vecteur unitaire), `null` tant qu'elle n'est pas dirigée. */
+export function directionDeLaLigne(z: { zone: ZoneFigee }): Point | null {
+  if (!z.zone.aimed || z.zone.aim === undefined) return null;
+  const a = (z.zone.aim * Math.PI) / 180;
+  return { x: Math.cos(a), y: Math.sin(a) };
+}
+
+/** Le bout de la ligne, à sa longueur depuis son porteur ; `null` tant qu'elle n'est pas dirigée. */
+export function boutDeLaLigne(z: ZonePosee): Point | null {
+  const u = directionDeLaLigne(z);
+  return u ? { x: z.centre.x + u.x * z.zone.area.size, y: z.centre.y + u.y * z.zone.area.size } : null;
+}
+
+/** L'angle (degrés) d'une ligne dirigée du porteur vers le point touché ; `null` si l'on touche le porteur même. */
+export function angleVers(depuis: Point, vers: Point): number | null {
+  const dx = vers.x - depuis.x;
+  const dy = vers.y - depuis.y;
+  if (Math.hypot(dx, dy) < 1e-6) return null;
+  return normaliserAngle((Math.atan2(dy, dx) * 180) / Math.PI);
+}
+
+/** Où une créature repoussée le long d'une ligne dirigée arrive : `metres` plus loin dans sa direction. */
+export function repousseeLeLongDeLaLigne(z: { zone: ZoneFigee }, p: Point, metres: number): Point | null {
+  const u = directionDeLaLigne(z);
+  if (!u) return null;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  return { x: arrondi(p.x + u.x * metres), y: arrondi(p.y + u.y * metres) };
+}
+
+/**
+ * Les gaz que touche une ligne de vent qui les disperse (Bourrasque) : la
+ * ligne et le gaz ont un point commun (échantillonné tous les demi-mètres,
+ * sur l'axe et sur les deux bords de la ligne).
+ */
+export function gazDisperses(zones: readonly ZonePosee[], vent: ZonePosee): ZonePosee[] {
+  const u = directionDeLaLigne(vent);
+  if (!u || !vent.zone.wind?.disperses_gas) return [];
+  const demi = (vent.zone.area.width ?? 3) / 2 - 0.01;
+  const n = { x: -u.y, y: u.x };
+  const points: Point[] = [];
+  for (let t = 0.5; t <= vent.zone.area.size + 1e-9; t += 0.5) {
+    for (const k of [-demi, 0, demi]) points.push({ x: vent.centre.x + u.x * t + n.x * k, y: vent.centre.y + u.y * t + n.y * k });
+  }
+  return zones.filter((g) => g.instanceId !== vent.instanceId && g.zone.scene?.gas && points.some((q) => inArea(forme(g.zone), g.centre, g.centre, q)));
 }
 
 // --- les murs (V4-143) ---
@@ -1093,14 +1158,19 @@ export function coutDuPas(
   const difficiles = zones.filter((z) => z.zone.scene?.difficult_terrain);
   // V4-181 : un mur qu'on traverse lentement (Mur d'épines : quatre mètres par mètre).
   const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
-  if (difficiles.length === 0 && lents.length === 0 && !autreTerrain) return d;
+  // V4-187 : dans une ligne de vent, avancer vers son porteur coûte le double (Bourrasque).
+  const contraires = zones.filter((z) => {
+    const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
+    return u !== null && (apres.x - avant.x) * u.x + (apres.y - avant.y) * u.y < -1e-9;
+  });
+  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
   for (let i = 1; i < pts.length; i++) {
     const milieu = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
     const facteur = Math.max(
-      difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) ? 2 : 1,
+      difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) || contraires.some((z) => dansLaZone(z, milieu)) ? 2 : 1,
       ...lents.filter((z) => dansLaZone(z, milieu)).map((z) => z.zone.wall!.movement_cost!),
     );
     cout += troncon * facteur;

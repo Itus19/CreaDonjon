@@ -22,6 +22,7 @@ import {
   periodiquesDuMoment,
   pointDeDerive,
   poussesHorsDuMur,
+  repousseeLeLongDeLaLigne,
   resoudreCoup,
   type CoupDue,
   type ZonePosee,
@@ -77,9 +78,28 @@ interface Coup {
  * états et ses règles contre un sort), dégâts et états, puis date chaque zone
  * sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
  */
+/**
+ * V4-187 — la fin de la phrase d'une poussée le long d'une ligne de vent. À la table, la poussée
+ * ne change rien en base (la table place le jeton, V4-147) : l'appelant écrit ces phrases au journal.
+ */
+export const LE_LONG_DE_LA_LIGNE = "le long de la ligne";
+
 async function jouerLesCoups(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; coups: readonly Coup[]; stamp: string; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    coups: readonly Coup[];
+    stamp: string;
+    callerId: string;
+    callerIsGm: boolean;
+    ownEntityId?: string;
+    /** V4-187 : déplacer les jetons repoussés (le solo) ; à la table, la poussée s'annonce au journal et la table place le jeton (V4-147). */
+    deplacerLesPousses?: boolean;
+  },
 ): Promise<string[]> {
   if (p.coups.length === 0) return [];
   const phrases: string[] = [];
@@ -92,6 +112,8 @@ async function jouerLesCoups(
   const employees = new Map<string, number>();
   /** V4-181 : les effets qui tiennent les états posés par un coup (`hold`). */
   const tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[] = [];
+  /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
+  const pousses: { ligne: CombatParticipantRow; point: Point }[] = [];
   for (const { ligne, du } of p.coups) {
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
     const who = `participant:${ligne.id}`;
@@ -127,11 +149,24 @@ async function jouerLesCoups(
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
     if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round, ligne.id) });
-    const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
+    const depart = posOf(ligne);
+    const repousseVers = du.coup.push && !(du.coup.save && issue.reussie) && depart ? repousseeLeLongDeLaLigne(du.zone, depart, du.coup.push.metres) : null;
+    if (repousseVers) pousses.push({ ligne, point: repousseVers });
+    const suite = [
+      issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null,
+      issue.conditions.length > 0 ? issue.conditions.join(", ") : null,
+      repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${LE_LONG_DE_LA_LIGNE}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
 
+  if (pousses.length > 0 && p.deplacerLesPousses) {
+    if (p.callerIsGm) for (const x of pousses) await updateCombatParticipant(supabase, x.ligne.id, { position: x.point });
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: pousses.map((x) => ({ kind: "position" as const, id: x.ligne.id, position: x.point })) });
+  }
   if (effets.length > 0) {
     // V4-173 : la fenêtre d'une réaction aux dégâts subis s'ouvre d'abord ; la concentration de ces PJ attend sa reprise.
     const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: surDesPj, callerIsGm: p.callerIsGm, locale: "fr" });
@@ -368,7 +403,7 @@ export async function zonesAuMomentEnSolo(
     const dus = coupsDuMoment({ zones: scene.zones, creature: { id: porteurDeLaLigne(ligne, p.pcEntityIds), team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne), etats: etatsBruts(ligne) }, moment: p.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, stamp) });
     for (const du of dus) coups.push({ ligne, du });
   }
-  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true });
+  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true, deplacerLesPousses: true });
 }
 
 /**
@@ -382,7 +417,7 @@ export async function zonesAuMomentEnSolo(
  */
 export async function apparitionDuMur(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; zone: ZonePosee; campDe: (id: string) => string | null; callerId: string; callerIsGm: boolean; ownEntityId?: string; /** V4-181 : les lignes que le lanceur pousse de l'autre côté que le leur. */ retournes?: readonly string[] },
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; zone: ZonePosee; campDe: (id: string) => string | null; callerId: string; callerIsGm: boolean; ownEntityId?: string; /** V4-181 : les lignes que le lanceur pousse de l'autre côté que le leur. */ retournes?: readonly string[]; /** V4-187 : le solo déplace les jetons repoussés le long d'une ligne de vent. */ deplacerLesPousses?: boolean },
 ): Promise<string[]> {
   const creatures = p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
   const phrases: string[] = [];
@@ -408,7 +443,7 @@ export async function apparitionDuMur(
     return ligne ? [{ ligne, du }] : [];
   });
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
-  phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, deplacerLesPousses: p.deplacerLesPousses === true, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
   return phrases;
 }
 

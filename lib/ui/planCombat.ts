@@ -396,6 +396,23 @@ export interface ZoneDurable {
   duree?: DureeDeZone;
   /** V4-143 : la zone est un mur (miroir de `MurDuPlan`, côté serveur). */
   mur?: MurDurable;
+  /** V4-187 (esquisse A) : une ligne de vent dirigée depuis son porteur (miroir de `LigneDuPlan`). */
+  ligne?: LigneDurable;
+}
+
+/** V4-187 (esquisse A) — une ligne de vent (Bourrasque) : sa direction (`null` : elle attend la touche), sa taille. */
+export interface LigneDurable {
+  angle: number | null;
+  longueur: number;
+  largeur: number;
+  dirigeable: boolean;
+}
+
+/** Le dessin d'une ligne de vent depuis son porteur : vers `vers` (l'aperçu qui suit le doigt), sinon selon son angle. */
+export function ligneDeVent(ligne: Pick<LigneDurable, "angle" | "longueur" | "largeur">, depuis: Point, vers?: Point): ContourZone | null {
+  const r = ligne.angle === null ? null : (ligne.angle * Math.PI) / 180;
+  const aim = vers ?? (r === null ? undefined : { x: depuis.x + Math.cos(r), y: depuis.y + Math.sin(r) });
+  return contourZone({ shape: "line", size: ligne.longueur, width: ligne.largeur, origin: "self" }, depuis, aim);
 }
 
 /** V4-143 — un mur sur le plan : sa forme, son orientation, son côté actif. */
@@ -475,6 +492,14 @@ export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pic
       const peint = murPeint(z.mur, centre);
       const couleur = z.mur.bloqueVue ? OPAQUE : TEINTES[i % TEINTES.length];
       out.push({ id: z.id, label: z.label, ...peint, teinte: couleur.teinte, texte: couleur.texte, opaque: false });
+      return;
+    }
+    if (z.ligne) {
+      // V4-187 : une ligne de vent pas encore dirigée n'est nulle part.
+      const trace = ligneDeVent(z.ligne, centre);
+      if (!trace) return;
+      const couleur = TEINTES[i % TEINTES.length];
+      out.push({ id: z.id, label: z.label, contour: trace, teinte: couleur.teinte, texte: couleur.texte, opaque: false, etiquette: { x: centre.x, y: centre.y - 0.6 } });
       return;
     }
     const contour = contourZone({ shape: z.forme === "carre" ? "cube" : "sphere", size: z.taille, origin: "point" }, centre);

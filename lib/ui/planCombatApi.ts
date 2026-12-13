@@ -108,11 +108,14 @@ export type CorpsDeMur =
   | { zoneId: string; retourner: true }
   | { objetId: string; faireTomber: number }
   /** V4-181 (esquisse A) : un mur à forme libre posé par coudes (Mur de vent). */
-  | { zoneId: string; points: Point[] };
+  | { zoneId: string; points: Point[] }
+  /** V4-181 (esquisse A) : une ligne de vent (Bourrasque) dirigée d'une touche, vers où souffler (route `vent`). */
+  | { zoneId: string; vers: Point };
 
 /** V4-143 (esquisse A) — poser un mur par deux touches, ou retourner son côté actif. Lève une erreur dont le message s'affiche. */
 export async function envoyerMur(campaignId: string, combatId: string, corps: CorpsDeMur): Promise<void> {
-  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/wall`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const route = "vers" in corps ? "vent" : "wall";
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
   if (!res.ok) {
     const lu: unknown = await res.json().catch(() => null);
     const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : "Le mur n'a pas pu être posé.";

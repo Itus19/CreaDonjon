@@ -27,6 +27,7 @@ import {
   zonesPeintes,
   panDeMurSous,
   ajouterUnCoude,
+  ligneDeVent,
   longueurRestante,
   traitsDesPans,
   type PanDeMurTouche,
@@ -184,10 +185,13 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   /** V4-143 : le mur en cours de pose (sa première touche, une fois posée). */
   // V4-181 (esquisse A) : un mur à forme libre (Mur de vent) prend des coudes, jusqu'à sa longueur.
   const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point; coudes?: Point[]; tailleMax?: number } | null>(null);
+  /** V4-187 (esquisse A) : une ligne de vent (Bourrasque) qu'une touche dirige ; `visee`, l'aperçu qui suit le doigt ou la souris. */
+  const [ventEnPose, setVentEnPose] = useState<{ id: string; label: string; ancreId: string; tourner: boolean } | null>(null);
+  const [visee, setVisee] = useState<Point | null>(null);
   /** V4-181 (esquisse A) : le mur tracé mais pas encore validé, quand il repousse des créatures ; `retournes` : celles poussées de l'autre côté. */
   const [poussee, setPoussee] = useState<{ zoneId: string; label: string; a: Point; b: Point; mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number }; retournes: string[] } | null>(null);
   /** Un outil de pose occupe le plan : les jetons ne se glissent pas. */
-  const outilActif = Boolean(zone) || murEnPose !== null || poussee !== null;
+  const outilActif = Boolean(zone) || murEnPose !== null || poussee !== null || ventEnPose !== null;
   const [erreur, setErreur] = useState<string | null>(null);
   const [mouvement, setMouvement] = useState<{ id: string; nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
   const [selectionVue, setSelectionVue] = useState<string | null>(selectionId);
@@ -334,6 +338,14 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   function toucherFond(p: Point) {
+    if (ventEnPose && onMur) {
+      const vers = arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current));
+      const corps = { zoneId: ventEnPose.id, vers };
+      setVentEnPose(null);
+      setVisee(null);
+      void envoyer(corps);
+      return;
+    }
     if (murEnPose && onMur) {
       const point = arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current));
       if (murEnPose.coudes && murEnPose.tailleMax !== undefined) {
@@ -403,6 +415,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   function surMouvement(e: React.PointerEvent<HTMLDivElement>) {
+    // V4-187 (esquisse A) : la ligne de vent suit le doigt ou la souris depuis son porteur.
+    if (ventEnPose) setVisee(ecranVersMetres(pointEcran(e), vueRef.current, cadreRef.current));
     if (!pointeurs.current.has(e.pointerId)) return;
     const p = pointEcran(e);
     pointeurs.current.set(e.pointerId, p);
@@ -559,6 +573,30 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         {onMur &&
           !zone &&
           !poussee &&
+          !murEnPose &&
+          (ventEnPose ? (
+            <button type="button" className={BOUTON_PETIT} onClick={() => { setVentEnPose(null); setVisee(null); }}>
+              {t("ventAnnuler")}
+            </button>
+          ) : (
+            zonesDurables
+              .filter((z) => z.ligne?.dirigeable)
+              .map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  className={BOUTON_PETIT}
+                  data-testid="plan-vent-diriger"
+                  onClick={() => setVentEnPose({ id: z.id, label: z.label, ancreId: z.ancreId, tourner: z.ligne!.angle !== null })}
+                >
+                  {z.ligne!.angle === null ? t("ventDiriger", { nom: z.label }) : t("ventTourner", { nom: z.label })}
+                </button>
+              ))
+          ))}
+        {onMur &&
+          !zone &&
+          !poussee &&
+          !ventEnPose &&
           (murEnPose ? (
             <button type="button" className={BOUTON_PETIT} onClick={() => setMurEnPose(null)}>
               {t("murAnnuler")}
@@ -712,6 +750,14 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             const centre = affiches.find((j) => j.id === zone.zone.lanceurId)?.pos;
             return centre ? (
               <circle cx={ecran(centre).x} cy={ecran(centre).y} r={zone.zone.portee * k} className="fill-none stroke-accent" strokeWidth={2} strokeDasharray="6 5" data-testid="plan-portee" />
+            ) : null;
+          })()}
+          {ventEnPose && visee && (() => {
+            const depuis = affiches.find((j) => j.id === ventEnPose.ancreId)?.pos;
+            const ligne = zonesDurables.find((z) => z.id === ventEnPose.id)?.ligne;
+            const trace = depuis && ligne ? ligneDeVent(ligne, depuis, visee) : null;
+            return trace?.type === "polygone" ? (
+              <polygon points={trace.points.map((q) => `${ecran(q).x},${ecran(q).y}`).join(" ")} className="fill-accent/15 stroke-accent" strokeWidth={2} strokeDasharray="6 5" data-testid="plan-vent-apercu" />
             ) : null;
           })()}
           {murEnPose?.a && <circle cx={ecran(murEnPose.a).x} cy={ecran(murEnPose.a).y} r={5} className="fill-accent" data-testid="plan-mur-a" />}
@@ -978,6 +1024,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 {t("murTerminer")}
               </button>
             )}
+          </p>
+        )}
+        {ventEnPose && (
+          <p className="text-ink-soft" data-testid="plan-vent-consigne">
+            {t(ventEnPose.tourner ? "ventConsigneTourner" : "ventConsigne", { nom: ventEnPose.label })}
           </p>
         )}
         {murEnPose && !(murEnPose.coudes && murEnPose.coudes.length > 0) && (

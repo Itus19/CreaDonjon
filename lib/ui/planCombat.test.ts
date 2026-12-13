@@ -11,6 +11,7 @@ import {
   arrondiPose,
   ciblesAEnvoyer,
   contourZone,
+  ligneDeVent,
   deplacerVue,
   distanceAffichee,
   echelleBarre,
@@ -394,5 +395,20 @@ describe("V4-143 — les murs peints sur le plan", () => {
   it("la zone d'un mur se peint par son jeton central", () => {
     const peintes = zonesPeintes([{ id: "z", label: "Mur de feu", forme: "cercle", taille: 18, ancreId: "o", opaque: false, mur }], [{ id: "o", pos: { x: 10, y: 10 } }]);
     expect(peintes[0]?.bande).toBeDefined();
+  });
+});
+
+describe("ligneDeVent (V4-187, esquisse A)", () => {
+  const ligne = { longueur: 18, largeur: 3 };
+  it("attend la touche tant qu'elle n'a pas de direction", () => {
+    expect(ligneDeVent({ ...ligne, angle: null }, { x: 0, y: 0 })).toBeNull();
+  });
+  it("suit le doigt pendant la visée, puis son angle figé", () => {
+    const apercu = ligneDeVent({ ...ligne, angle: null }, { x: 0, y: 0 }, { x: 5, y: 0 });
+    const figee = ligneDeVent({ ...ligne, angle: 0 }, { x: 0, y: 0 });
+    expect(apercu).not.toBeNull();
+    expect(figee).toEqual(apercu);
+    if (figee?.type !== "polygone") throw new Error("ligne attendue en polygone");
+    expect(Math.max(...figee.points.map((p) => p.x))).toBeCloseTo(18);
   });
 });
