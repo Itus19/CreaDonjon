@@ -6,6 +6,7 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
 import { reactionAvailable, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
 import { etatsDe } from "@/lib/ui/initiative";
+import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
 
@@ -108,7 +109,7 @@ export default function VoletDeLaSelection({
           apresGeste={apresGeste}
         >
           {!estPj && (
-            <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste, sonTour: actif }} />
+            <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste, sonTour: actif, obstacles: lireObstacles(combat.obstacles) }} />
           )}
         </VoletDeCombat>
       </div>

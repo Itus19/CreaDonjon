@@ -21,7 +21,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json };
       participants: PlayerCombatParticipant[];
     };
 
@@ -108,6 +108,8 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       // V4-163 : le début du combat borne l'historique des joueuses (ce qui s'est passé depuis).
       createdAt: combat.created_at,
       lighting: combat.lighting,
+      // V4-161 : les obstacles peints se voient sur le plan, comme la lumière ; ce n'est pas un secret du MJ.
+      obstacles: combat.obstacles,
     },
     participants: orderPlayerCombatView(rows.map((r) => toRow(r, turnStamp(combat.round, combat.turn_index))), { status: combat.status, turnIndex: combat.turn_index }),
   };

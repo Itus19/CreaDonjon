@@ -1,5 +1,6 @@
 "use client";
 
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
@@ -532,6 +533,13 @@ export default function InitiativeTracker({
     return reponse.movement;
   }
 
+  /** V4-161 : « Terminé » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
+  async function enregistrerObstacles(obstacles: readonly Obstacle[]) {
+    if (!combat) return;
+    await api.ecrireObstaclesDuPlan(campaignId, combat.id, obstacles, t("plan.erreurObstacles"));
+    await relire(combat.id);
+  }
+
   const dialogues = (
     <>
       <ConfirmDialog
@@ -695,6 +703,7 @@ export default function InitiativeTracker({
           cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`}
           cleJournal={`${combat.round}:${combat.turn_index}:${relectures}`}
           onDeplacer={deplacerSurLePlan}
+          onEnregistrerObstacles={enregistrerObstacles}
           corrections={corrections}
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}

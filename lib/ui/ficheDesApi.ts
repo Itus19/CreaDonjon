@@ -1,3 +1,5 @@
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
@@ -28,6 +30,8 @@ export async function posterActionFiche<T>(entityId: string, chemin: string, cor
 export interface CombatEnCours {
   combatId: string;
   participants: CombatParticipantRow[];
+  /** V4-161 : les cases peintes du plan, lues avec le combat (aucune requête de plus). */
+  obstacles: Obstacle[];
 }
 
 /**
@@ -41,7 +45,7 @@ export async function lireCombatEnCours(campaignId: string, parDefaut: string): 
     const enCours = combats.find((c) => c.status === "running");
     if (!enCours) return null;
     const detail = await lireCombat(campaignId, enCours.id, parDefaut);
-    return { combatId: enCours.id, participants: detail.participants };
+    return { combatId: enCours.id, participants: detail.participants, obstacles: lireObstacles(detail.combat.obstacles) };
   } catch (e) {
     // Le combat n'a pas pu être lu : le jet reste un simple jet, et la raison reste dans la console.
     console.error("Combat en cours non lu", e);

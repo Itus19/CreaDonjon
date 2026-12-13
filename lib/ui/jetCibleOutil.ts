@@ -3,6 +3,9 @@ import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
+import { abriLuSurLePlan } from "@/lib/ui/obstaclesPlan";
 import {
   ciblesCocheesDOffice,
   ciblesCocheesDOfficeJoueur,
@@ -109,6 +112,18 @@ export interface ParametresJetCible {
    * sur deux cibles au plus ; le serveur vérifie le nombre et les 3 m.
    */
   ciblesMax?: number;
+  /**
+   * V4-161 : les cases peintes du plan, quand le MJ attaque. Données, l'outil montre l'abri qu'elles donnent à la
+   * cible choisie (`abriLuSurLePlan`), sans lecture de plus : les jetons sont ceux de `participants`.
+   */
+  obstacles?: readonly Obstacle[];
+}
+
+/** V4-161 — le participant qui attaque : la ligne de ce personnage, ou celle du monstre. */
+function ligneDeLActeur(p: ParametresJetCible): string | null {
+  const a = p.acteur;
+  const ligne = p.participants.find((x) => (a.kind === "character" ? x.entity_id === a.entityId : x.id === a.participantId));
+  return ligne?.id ?? null;
 }
 
 /** V4-144 — les cibles cochées d'office à la première, depuis la vue du MJ ou celle de la joueuse. */
@@ -231,13 +246,22 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     ...(zoneDuSort ? { ciblesMultiples: (premiere: string) => cocheesDOffice(p, zoneDuSort, premiere), epargnePar: [PASTILLE_EPARGNE, `${PREFIXE_METAMAGIE}careful`] } : {}),
     // V4-151 : plusieurs cibles cochées à la main, sans zone (la seconde cible du Verbe de la création).
     ...(!zoneDuSort && p.ciblesMax !== undefined && p.ciblesMax > 1 ? { ciblesMultiples: (premiere: string) => [premiere], ciblesMax: p.ciblesMax } : {}),
+    // V4-161 : l'abri du plan pour une attaque du MJ dont l'attaquant et la cible ont un jeton.
+    ...(!p.joueur && p.obstacles !== undefined && (p.kind === "attack" || p.kind === "spell_attack")
+      ? {
+          abri: (cibleId: string): CoverLevel | null => {
+            const acteurId = ligneDeLActeur(p);
+            return acteurId ? abriLuSurLePlan(p.obstacles ?? [], p.participants, acteurId, cibleId) : null;
+          },
+        }
+      : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
       const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? "";
 
       /** Un jet ciblé : le serveur lance, tranche et applique ; on affiche ses dés, et la suite qu'il propose. */
-      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[] }): Promise<SortieJet> => {
+      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[]; cover?: "none" | "half" | "three_quarters" }): Promise<SortieJet> => {
         try {
           // Une joueuse : le critique des dégâts vient du jeton signé à la touche, jamais d'elle.
           const reponse = p.joueur
@@ -295,7 +319,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}) });
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}), ...(options.cover && !p.joueur && (p.kind === "attack" || p.kind === "spell_attack") ? { cover: options.cover } : {}) });
     },
   };
 }

@@ -18,6 +18,8 @@ export interface InfosCombatJoueur {
   createdAt?: string;
   /** V3.1-184 : la lumière ambiante du combat, réglée par le MJ (pas un secret : elle se voit). */
   lighting?: string;
+  /** V4-161 : les cases que le MJ a peintes (murs, abris, terrain difficile) ; elles se voient sur la table. */
+  obstacles?: unknown;
 }
 
 export type VueCombatJoueur =

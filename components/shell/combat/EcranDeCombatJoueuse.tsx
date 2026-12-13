@@ -42,6 +42,7 @@ import ZoneAOnglets from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
+import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 
 /**
  * V4-163 (maquette du 12 décembre 2026, esquisse C) — l'écran de combat des
@@ -154,6 +155,7 @@ export default function EcranDeCombatJoueuse({
       remplir
       jetons={jetonsDepuisVue(participants)}
       lumiere={combat.lighting}
+      obstacles={lireObstacles(combat.obstacles)}
       deplacables={jetonsDeplacables(participants, moiId)}
       onDeplacer={deplacer}
       moiId={moiId}

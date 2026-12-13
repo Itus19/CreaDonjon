@@ -172,6 +172,20 @@
     "aucunJet": "No roll yet.",
     "historiqueSansCampagne": "This world has no campaign yet.",
     "jetSecret": "secret",
+    "abri": {
+      "titre": "Cover",
+      "aucun": "No cover",
+      "partiel": "Half cover",
+      "important": "Three-quarters cover",
+      "total": "Total cover",
+      "luSurLePlan": "read from the plan",
+      "ignorer": "Ignore",
+      "reprendre": "Use the plan again",
+      "ajouterPartiel": "+ Half cover",
+      "ajouterImportant": "+ Three-quarters cover",
+      "mur": "A wall hides the target completely: it cannot be targeted. Move, or pick another target.",
+      "aLaMain": "set by hand"
+    },
     "ciblerChoisir": "Choose the target",
     "ciblerJusqua": "{n, plural, one {One target} other {Up to # targets}}: tick them; the second within 3 m of the first.",
     "ciblerZone": "Area spell: tick the creatures caught. The first one ticks those the area covers on the map.",
@@ -2456,7 +2470,8 @@
       "affichage": "Initiative display",
       "liste": "List",
       "plan": "Plan",
-      "erreurDeplacement": "The move could not be saved."
+      "erreurDeplacement": "The move could not be saved.",
+      "erreurObstacles": "The obstacles could not be saved."
     },
     "jetAttenteReactions": "Waiting for reactions — {cible}",
     "titre": "Initiative",
@@ -2645,6 +2660,7 @@
     }
   },
   "bataille": {
+    "obstaclesErreur": "The obstacles could not be saved.",
     "demandes": {
       "aria": "Answers awaited",
       "pastille": "to answer",
@@ -2750,7 +2766,28 @@
     "garderCible": "Keep {nom} in the area",
     "garderUneCible": "Keep at least one target, or cancel.",
     "validerZone": "Confirm the area",
-    "annulerZone": "Cancel"
+    "annulerZone": "Cancel",
+    "obstacles": {
+      "ouvrir": "Obstacles and cover",
+      "barre": "Paint obstacles",
+      "consigne": "Click cells to place",
+      "outil": {
+        "wall": "Wall · blocks, total cover",
+        "troisQuarts": "Three-quarters cover · +5",
+        "moitie": "Half cover · +2",
+        "difficile": "Difficult terrain",
+        "gomme": "Eraser"
+      },
+      "termine": "Done",
+      "annuler": "Cancel",
+      "legende": "Obstacles on the plan",
+      "sorte": {
+        "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
+        "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
+        "half": "{n, plural, one {# half cover} other {# half covers}}",
+        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}"
+      }
+    }
   },
   "opportunite": {
     "aria": "Opportunity attack on {partant}",

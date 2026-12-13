@@ -4,6 +4,7 @@ import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } fro
 import { advantagePairFromTrace, type AdvantagePair } from "@/src/core/dice/diceTool";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import type { AdvantageState } from "@/src/core/rules/action";
+import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
@@ -214,7 +215,7 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[]; /** V4-159 : le dé de la table, saisi seul. */ desDeLaTable?: readonly DeSaisiUi[] }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[]; /** V4-159 : le dé de la table, saisi seul. */ desDeLaTable?: readonly DeSaisiUi[]; /** V4-161 : l'abri que le MJ impose à l'attaque ; absent, le serveur lit le plan. */ cover?: "none" | "half" | "three_quarters" }) => Promise<SortieJet | null>;
   /**
    * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
    * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.
@@ -244,6 +245,11 @@ export interface PreReglage {
    * cocher se lit « jusqu'à N cibles » au lieu d'une zone, et la première cochée n'entraîne personne.
    */
   ciblesMax?: number;
+  /**
+   * V4-161 : l'abri que le plan donne à cette cible (`null` : rien à lire, un jeton n'est pas posé). Fourni pour
+   * l'attaque ciblée du MJ ; l'outil l'affiche et laisse l'ignorer ou en ajouter un (`cover` de `lancer`).
+   */
+  abri?: (cibleId: string) => CoverLevel | null;
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */

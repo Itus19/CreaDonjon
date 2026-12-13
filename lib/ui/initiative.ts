@@ -372,7 +372,7 @@ export interface DemandeJetCible {
  * Le jet d'un monstre reste caché aux joueuses (le serveur le consigne en
  * secret) ; celui d'une fiche reste public.
  */
-export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[] } = {}): TargetedRollInput {
+export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[]; cover?: "none" | "half" | "three_quarters" } = {}): TargetedRollInput {
   return {
     kind: demande.kind,
     actor: demande.acteur,
@@ -384,6 +384,8 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
     ...(options.vingt ? { natural20: true } : {}),
     ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),
+    // V4-161 : l'abri que le MJ impose ; absent, le serveur lit le plan tout seul.
+    ...(options.cover ? { cover: options.cover } : {}),
     secret: demande.acteur.kind === "participant",
   };
 }

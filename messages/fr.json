@@ -173,6 +173,20 @@
     "aucunJet": "Aucun jet pour le moment.",
     "historiqueSansCampagne": "Ce monde n'a pas encore de campagne.",
     "jetSecret": "secret",
+    "abri": {
+      "titre": "Abri",
+      "aucun": "Aucun abri",
+      "partiel": "Abri partiel",
+      "important": "Abri important",
+      "total": "Abri total",
+      "luSurLePlan": "lu sur le plan",
+      "ignorer": "Ignorer",
+      "reprendre": "Reprendre le plan",
+      "ajouterPartiel": "+ Abri partiel",
+      "ajouterImportant": "+ Abri important",
+      "mur": "Un mur cache entièrement la cible : elle ne peut pas être visée. Déplace-toi ou choisis une autre cible.",
+      "aLaMain": "réglé à la main"
+    },
     "ciblerChoisir": "Choisir la cible",
     "ciblerJusqua": "{n, plural, one {Une cible} other {Jusqu'à # cibles}} : coche-les ; la seconde à 3 m au plus de la première.",
     "ciblerZone": "Sort de zone : coche les créatures prises. La première entraîne celles que la zone couvre sur le plan.",
@@ -2457,7 +2471,8 @@
       "affichage": "Affichage de l'initiative",
       "liste": "Liste",
       "plan": "Plan",
-      "erreurDeplacement": "Le déplacement n'a pas pu être enregistré."
+      "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
+      "erreurObstacles": "Les obstacles n'ont pas pu être enregistrés."
     },
     "jetAttenteReactions": "En attente des réactions — {cible}",
     "titre": "Initiative",
@@ -2646,6 +2661,7 @@
     }
   },
   "bataille": {
+    "obstaclesErreur": "Les obstacles n'ont pas pu être enregistrés.",
     "demandes": {
       "aria": "Réponses attendues",
       "pastille": "à répondre",
@@ -2755,7 +2771,28 @@
     "garderCible": "Garder {nom} dans la zone",
     "garderUneCible": "Garde au moins une cible, ou annule.",
     "validerZone": "Valider la zone",
-    "annulerZone": "Annuler"
+    "annulerZone": "Annuler",
+    "obstacles": {
+      "ouvrir": "Obstacles et abris",
+      "barre": "Peindre des obstacles",
+      "consigne": "Clique des cases pour poser",
+      "outil": {
+        "wall": "Mur · bloque, abri total",
+        "troisQuarts": "Abri important · +5",
+        "moitie": "Abri partiel · +2",
+        "difficile": "Terrain difficile",
+        "gomme": "Gomme"
+      },
+      "termine": "Terminé",
+      "annuler": "Annuler",
+      "legende": "Obstacles posés sur le plan",
+      "sorte": {
+        "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
+        "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
+        "half": "{n, plural, one {# abri partiel} other {# abris partiels}}",
+        "difficult": "{n, plural, one {# case de terrain difficile} other {# cases de terrain difficile}}"
+      }
+    }
   },
   "opportunite": {
     "aria": "Attaque d'opportunité sur {partant}",

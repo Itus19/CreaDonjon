@@ -19,6 +19,7 @@ import { legendairesDeLaLigne, type AttaqueLegendaire, type LegendairesDeLaLigne
 import RangeeDegager from "./RangeeDegager";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
@@ -110,11 +111,13 @@ function useOuvrirJet(params: {
   campaignId: string;
   combatId: string;
   apresJet: () => void;
+  /** V4-161 : les cases peintes du plan ; l'outil de dés en tire l'abri de la cible. */
+  obstacles?: readonly Obstacle[];
 }): (jet: OuvrirJet) => void {
   const t = useTranslations("initiative");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
-  const { acteur, participants, campaignId, combatId, apresJet } = params;
+  const { acteur, participants, campaignId, combatId, apresJet, obstacles } = params;
 
   return (jet) => {
     const acteurJet: DemandeJetCible["acteur"] =
@@ -137,6 +140,7 @@ function useOuvrirJet(params: {
         combatId,
         textes,
         apresJet,
+        ...(obstacles ? { obstacles } : {}),
         ...(jet.pastilles && jet.pastilles.length > 0 ? { pastilles: jet.pastilles } : {}),
         ...(jet.pastillesCoupBrutal && jet.pastillesCoupBrutal.length > 0 ? { pastillesCoupBrutal: jet.pastillesCoupBrutal } : {}),
         ...(jet.pastillesDuMoine && jet.pastillesDuMoine.length > 0 ? { pastillesDuMoine: jet.pastillesDuMoine } : {}),
@@ -161,6 +165,8 @@ interface Contexte {
   sonTour: boolean;
   /** V4-172 : la date du tour en cours (`round:turn_index`) ; absente, le Déluge en cours n'est pas montré. */
   tour?: string;
+  /** V4-161 : les cases peintes du plan (l'écran de bataille) ; absentes, l'outil de dés ne montre pas d'abri. */
+  obstacles?: readonly Obstacle[];
 }
 
 /** Toutes les actions d'un participant, deux boutons « touche » puis « dégâts » (ou la sauvegarde). */

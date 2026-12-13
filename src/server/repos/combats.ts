@@ -16,9 +16,11 @@ export interface CombatRow {
   updated_at: string;
   /** V3.1-181 (ADR 0078) : la lumière ambiante du combat (`bright`, `dim`, `dark`), réglée par le MJ. */
   lighting: string;
+  /** V4-161 (ADR 0167) : les cases peintes du plan (`{ c, r, k }`), lues avec le combat ; validées côté client par `zObstacles`. */
+  obstacles: Json;
 }
 
-const COMBAT_COLUMNS = "id, campaign_id, session_id, name, round, turn_index, status, created_at, updated_at, lighting";
+const COMBAT_COLUMNS = "id, campaign_id, session_id, name, round, turn_index, status, created_at, updated_at, lighting, obstacles";
 
 export async function insertCombat(
   supabase: TypedClient,

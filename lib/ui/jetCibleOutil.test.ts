@@ -286,3 +286,30 @@ describe("techniquesPourLaFrappe (V4-172, esquisse 2A)", () => {
     expect(techniquesPourLaFrappe(undefined, { kind: "weapon", itemId: "unarmed" })).toEqual([]);
   });
 });
+
+describe("preReglageCible — l'abri du plan (V4-161)", () => {
+  const posee = (id: string, label: string, x: number, y: number, allie: boolean) => ({ ...participant(id, label, allie), pos_x: x, pos_y: y }) as unknown as CombatParticipantRow;
+  const sur = [posee("worg", "Worg", 0.75, 0.75, false), posee("leonie", "Léonie", 6.75, 0.75, true)];
+  const caisse = [{ c: 2, r: 0, k: "half" as const }];
+
+  it("lit l'abri entre l'attaquant et la cible, seulement pour une attaque du MJ", () => {
+    expect(preReglageCible(parametres({ participants: sur, obstacles: caisse })).abri?.("leonie")).toBe("half");
+    expect(preReglageCible(parametres({ participants: sur, obstacles: [{ c: 2, r: 0, k: "wall" }] })).abri?.("leonie")).toBe("total");
+    expect(preReglageCible(parametres({ participants: sur })).abri).toBeUndefined();
+    expect(preReglageCible(parametres({ participants: sur, obstacles: caisse, kind: "damage", touche: false })).abri).toBeUndefined();
+  });
+
+  it("un jeton non posé : rien à lire", () => {
+    const nonPosees = participants.map((x) => ({ ...x, pos_x: null, pos_y: null }));
+    expect(preReglageCible(parametres({ participants: nonPosees, obstacles: caisse })).abri?.("leonie")).toBeNull();
+  });
+
+  it("sans réglage, le corps n'a pas de cover ; avec, il le porte", async () => {
+    const f = reponduPar({ ...reponseTouche("leonie"), chained: null });
+    await preReglageCible(parametres({ participants: sur, obstacles: caisse })).lancer?.("leonie", { avantage: "normal" });
+    const corps = (n: number) => JSON.parse(String((f.mock.calls[n] as unknown as [string, RequestInit])[1].body)) as Record<string, unknown>;
+    expect(corps(0)).not.toHaveProperty("cover");
+    await preReglageCible(parametres({ participants: sur, obstacles: caisse })).lancer?.("leonie", { avantage: "normal", cover: "none" });
+    expect(corps(1).cover).toBe("none");
+  });
+});

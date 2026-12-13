@@ -37,6 +37,8 @@ import {
   type ZoneDurable,
   type ZonePeinte,
 } from "@/lib/ui/planCombat";
+import { compteParSorte, OUTILS_DE_PEINTURE, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
+import { caseDe, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
 
 /**
  * V3.1-170 (ADR 0077) — le plan du combat : une surface sans grille où les
@@ -69,6 +71,18 @@ export interface ZonePosee {
   consigne?: string;
 }
 
+/** V4-161 : la peinture des obstacles et abris, tenue par l'écran du MJ (le plan dessine et relaie les clics, rien de plus). */
+export interface PeintureDesObstacles {
+  outil: OutilDePeinture;
+  onOutil: (o: OutilDePeinture) => void;
+  /** Une case touchée (un clic, ou chaque case traversée d'un glissé) : l'écran pose la sorte choisie. */
+  onPeindre: (c: number, r: number) => void;
+  onTermine: () => void;
+  onAnnuler: () => void;
+  occupe: boolean;
+  erreur: string | null;
+}
+
 export interface PlanCombatProps {
   jetons: readonly JetonPlan[];
   /** Les jetons que cette personne déplace (le MJ : tous ; la joueuse : le sien). */
@@ -92,6 +106,12 @@ export interface PlanCombatProps {
   onSelection?: (id: string) => void;
   /** V4-158 : le plan prend toute la hauteur que son parent lui laisse (l'écran de bataille, où la poignée la règle), au lieu de sa hauteur fixe. */
   remplir?: boolean;
+  /** V4-161 : les cases peintes du plan (teintes par sorte, légende sous le plan). En peinture : le brouillon. */
+  obstacles?: readonly Obstacle[];
+  /** V4-161 (MJ) : le bouton « Obstacles et abris » de la barre du plan. */
+  onObstacles?: () => void;
+  /** V4-161 (MJ) : en mode peinture, la barre des sortes ; les jetons ne bougent plus. */
+  peinture?: PeintureDesObstacles;
 }
 
 interface Glisse {
@@ -103,7 +123,17 @@ type Geste =
   | { type: "aucun" }
   | { type: "jeton"; id: string; pointeur: number; decalage: Point; depart: Point; bouge: boolean }
   | { type: "pan"; pointeur: number; dernier: Point; depart: Point; bouge: boolean; jetonTouche: string | null }
-  | { type: "pincer"; dist: number; milieu: Point };
+  | { type: "pincer"; dist: number; milieu: Point }
+  | { type: "peindre"; pointeur: number; derniere: string };
+
+/** V4-161 : une teinte sobre par sorte, lisible sur le fond sombre et sans dépendre de la couleur seule (motif distinct). */
+const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string; trait: string; pointille?: string }> = {
+  wall: { motif: null, fond: "fill-ink-muted", trait: "stroke-ink" },
+  three_quarters: { motif: "obstacle-trois-quarts", fond: "", trait: "stroke-accent" },
+  half: { motif: "obstacle-moitie", fond: "", trait: "stroke-accent", pointille: "4 3" },
+  difficult: { motif: "obstacle-difficile", fond: "", trait: "stroke-success", pointille: "1 3" },
+};
+const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", erase: "gomme" };
 
 const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
   ally: { rond: "fill-accent stroke-accent", texte: "fill-accent-ink" },
@@ -113,7 +143,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -278,6 +308,14 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       return;
     }
 
+    if (peinture) {
+      // En peinture, un doigt pose des cases : ni jeton déplacé, ni plan glissé (deux doigts zooment toujours).
+      const sous = caseDe(ecranVersMetres(p, vueRef.current, cadreRef.current));
+      peinture.onPeindre(sous.c, sous.r);
+      geste.current = { type: "peindre", pointeur: e.pointerId, derniere: `${sous.c}:${sous.r}` };
+      return;
+    }
+
     const cible = e.target instanceof Element ? e.target.closest("[data-jeton]") : null;
     const id = cible?.getAttribute("data-jeton") ?? null;
     const jeton = id ? affiches.find((j) => j.id === id) : undefined;
@@ -302,6 +340,13 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       const facteur = g.dist > 0 ? dist / g.dist : 1;
       setVue((v) => deplacerVue(zoomerAutour(v, cadreRef.current, milieu, facteur), milieu.x - g.milieu.x, milieu.y - g.milieu.y));
       geste.current = { type: "pincer", dist, milieu };
+    } else if (g.type === "peindre" && g.pointeur === e.pointerId && peinture) {
+      const sous = caseDe(ecranVersMetres(p, vueRef.current, cadreRef.current));
+      const cle = `${sous.c}:${sous.r}`;
+      if (cle !== g.derniere) {
+        peinture.onPeindre(sous.c, sous.r);
+        geste.current = { ...g, derniere: cle };
+      }
     } else if (g.type === "jeton" && g.pointeur === e.pointerId) {
       const bouge = g.bouge || Math.hypot(p.x - g.depart.x, p.y - g.depart.y) > SEUIL_GLISSE;
       if (bouge) {
@@ -421,12 +466,48 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {t("toutRanger")}
           </button>
         )}
+        {onObstacles && !zone && !peinture && (
+          <button type="button" className={BOUTON_PETIT} onClick={onObstacles}>
+            {t("obstacles.ouvrir")}
+          </button>
+        )}
         {peutRetirer && jetonChoisi && (
           <button type="button" className={`${BOUTON_PETIT} border-danger text-danger`} onClick={() => void poser(jetonChoisi.id, null)}>
             {t("retirerDuPlan", { nom: jetonChoisi.label })}
           </button>
         )}
       </div>
+
+      {peinture && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent bg-accent/10 px-2.5 py-1.5" role="group" aria-label={t("obstacles.barre")} data-testid="barre-obstacles">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("obstacles.consigne")}</span>
+          {OUTILS_DE_PEINTURE.map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={peinture.outil === o}
+              disabled={peinture.occupe}
+              onClick={() => peinture.onOutil(o)}
+              className={`min-h-11 rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50 ${peinture.outil === o ? "border-accent bg-accent/15 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+            >
+              {t(`obstacles.outil.${PINCEAU_OBSTACLE[o]}`)}
+            </button>
+          ))}
+          <span className="ml-auto flex items-center gap-2">
+            <button type="button" disabled={peinture.occupe} onClick={peinture.onAnnuler} className={BOUTON_PETIT}>
+              {t("obstacles.annuler")}
+            </button>
+            <button type="button" disabled={peinture.occupe} onClick={peinture.onTermine} className="min-h-11 rounded-full bg-accent px-4 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">
+              {t("obstacles.termine")}
+            </button>
+          </span>
+        </div>
+      )}
+      {peinture?.erreur && (
+        <p role="alert" className="text-xs text-danger">
+          {peinture.erreur}
+        </p>
+      )}
 
       <div
         ref={conteneur}
@@ -448,6 +529,37 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               <rect width={cadre.largeur} height={cadre.hauteur} fill="url(#plan-grille)" pointerEvents="none" data-testid="plan-grille" />
             </>
           )}
+          <defs>
+            <pattern id="obstacle-trois-quarts" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1={0} y1={0} x2={0} y2={7} className="stroke-accent" strokeWidth={3.5} />
+            </pattern>
+            <pattern id="obstacle-moitie" width={9} height={9} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1={0} y1={0} x2={0} y2={9} className="stroke-accent" strokeWidth={1.5} strokeOpacity={0.7} />
+            </pattern>
+            <pattern id="obstacle-difficile" width={9} height={9} patternUnits="userSpaceOnUse">
+              <circle cx={4.5} cy={4.5} r={1.5} className="fill-success" fillOpacity={0.7} />
+            </pattern>
+          </defs>
+          {obstacles.map((o) => {
+            const m = MOTIF_OBSTACLE[o.k];
+            const coin = ecran({ x: o.c * CASE_M, y: o.r * CASE_M });
+            return (
+              <rect
+                key={`${o.c}:${o.r}`}
+                x={coin.x}
+                y={coin.y}
+                width={casePx}
+                height={casePx}
+                fill={m.motif ? `url(#${m.motif})` : undefined}
+                className={`${m.fond} ${m.trait}`}
+                fillOpacity={o.k === "wall" ? 0.85 : undefined}
+                strokeWidth={1}
+                strokeDasharray={m.pointille}
+                pointerEvents="none"
+                data-obstacle={o.k}
+              />
+            );
+          })}
           {dessous.map(peindre)}
           {contour?.type === "cercle" && (
             <circle cx={ecran(contour.centre).x} cy={ecran(contour.centre).y} r={contour.rayon * k} className="fill-accent/15 stroke-accent" strokeWidth={2} />
@@ -555,6 +667,21 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-4 text-center text-xs italic text-ink-muted">{t("planVide")}</p>
         )}
       </div>
+
+      {obstacles.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft" aria-label={t("obstacles.legende")} data-testid="legende-obstacles">
+          {(Object.entries(compteParSorte(obstacles)) as [ObstacleKind, number][])
+            .filter(([, n]) => n > 0)
+            .map(([k, n]) => (
+              <li key={k} className="flex items-center gap-1.5">
+                <svg width={14} height={14} aria-hidden="true" className="shrink-0">
+                  <rect width={14} height={14} fill={MOTIF_OBSTACLE[k].motif ? `url(#${MOTIF_OBSTACLE[k].motif})` : undefined} className={`${MOTIF_OBSTACLE[k].fond} ${MOTIF_OBSTACLE[k].trait}`} fillOpacity={k === "wall" ? 0.85 : undefined} strokeWidth={1} strokeDasharray={MOTIF_OBSTACLE[k].pointille} />
+                </svg>
+                {t(`obstacles.sorte.${k}`, { n })}
+              </li>
+            ))}
+        </ul>
+      )}
 
       {/* Ce que le plan dit, pour tout le monde (lecteurs d'écran compris). */}
       <div className="flex flex-col gap-1 text-xs" aria-live="polite">

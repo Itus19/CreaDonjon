@@ -1,3 +1,4 @@
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
@@ -198,6 +199,11 @@ export function lancerJetCible(campaignId: string, combatId: string, corps: Targ
  */
 export function lancerJetCibleJoueur(campaignId: string, combatId: string, corps: PlayerTargetedRollInput, parDefaut: string): Promise<ReponseJetCible> {
   return post<ReponseJetCible>(`${base(campaignId)}/${combatId}/player-targeted-roll`, corps, parDefaut);
+}
+
+/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Terminé ») : une requête, pas une par case. */
+export function ecrireObstaclesDuPlan(campaignId: string, combatId: string, obstacles: readonly Obstacle[], parDefaut: string): Promise<{ count: number }> {
+  return appeler<{ count: number }>(`${base(campaignId)}/${combatId}/obstacles`, { method: "PUT", headers: ENTETES_JSON, body: JSON.stringify({ obstacles }) }, parDefaut);
 }
 
 // ---- V3.1-184 : lumière et Se cacher ----------------------------------------------

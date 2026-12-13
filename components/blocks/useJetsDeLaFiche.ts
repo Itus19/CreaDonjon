@@ -95,6 +95,7 @@ export function useJetsDeLaFiche(params: {
       acteur: { kind: "character", entityId },
       nomActeur: nom,
       participants: combat.participants,
+      obstacles: combat.obstacles,
       campaignId: campagne,
       combatId: combat.combatId,
       textes,
