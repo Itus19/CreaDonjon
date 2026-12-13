@@ -31,6 +31,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
+import { reprendreApresDegatsALaTable, zResumeDegatsSubis } from "@/src/server/services/reactionApresDegatsTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -59,7 +60,9 @@ export type ResumedRoll =
   /** V4-65 : une attaque d'opportunité de la table, tranchée après la réaction du personnage visé (Bouclier). */
   | { origin: "table_opportunity"; result: { faits: string[] } }
   /** V4-156 : un monstre qui se dégage d'une empoignade à la table, tranché après la réaction d'un PJ (Mots cinglants). */
-  | { origin: "table_monster_check"; result: { faits: string[] } };
+  | { origin: "table_monster_check"; result: { faits: string[] } }
+  /** V4-173 : des dégâts de zone déjà écrits sur un PJ ; sa réaction aux dégâts subis rend la part retirée. */
+  | { origin: "table_damage_taken"; result: { faits: string[] } };
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
@@ -75,7 +78,14 @@ const zResumeTargeted = z.object({
   /** V4-107 : les dégâts en plus d'un autre type, lancés avant la fenêtre. */
   extras: z.array(z.object({ damageType: z.string().min(1).max(30), total: z.number().int().min(0) })).max(8).optional(),
 });
-const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRequestSchema });
+const zResumeSave = z.object({
+  requestId: z.string().uuid(),
+  input: answerSaveRequestSchema,
+  /** V4-173 : la fenêtre portait sur les dégâts de la sauvegarde déjà tranchée (Défense du chasseur supérieure). */
+  apresSauvegarde: z.object({ natural: z.number().int().nullable(), total: z.number().int() }).optional(),
+  /** V4-173 : la réponse saisie par le MJ pour un PJ ; la reprise joue la réaction avec ses droits. */
+  callerIsGm: z.boolean().optional(),
+});
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeOpportunite = zResumeSoloPnj.extend({
   opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
@@ -193,7 +203,16 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const answers = zAnswers.parse(row.answers);
   // Qui joue les réactions : l'auteur, avec ses droits (MJ : écriture directe ; joueuse : signée sur ce qui n'est pas à elle).
   const authorIsGm =
-    state.origin === "targeted" ? zResumeTargeted.parse(state.resume).callerIsGm : state.origin === "sheet_check" ? row.choices !== null && zChoicesGm(row.choices) : false;
+    state.origin === "targeted"
+      ? zResumeTargeted.parse(state.resume).callerIsGm
+      : state.origin === "sheet_check"
+        ? row.choices !== null && zChoicesGm(row.choices)
+        : // V4-173 : le MJ qui a saisi la sauvegarde d'un PJ, ou fait basculer le tour (zones), reprend avec ses droits.
+          state.origin === "save_request"
+          ? zResumeSave.parse(state.resume).callerIsGm === true
+          : state.origin === "table_damage_taken"
+            ? zResumeDegatsSubis.parse(state.resume).callerIsGm
+            : false;
 
   // Les réactions utilisées, dans l'ordre de la fenêtre (auteur, cible, autres).
   const used = [];
@@ -222,6 +241,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       ruleKey: c.ruleKey,
       activationId: c.activationId,
       variantId: null,
+      // V4-173 : une réaction aux dégâts subis joue la variante de leur type (Défense du chasseur supérieure).
+      ...(state.roll.damageType ? { typeDesDegats: state.roll.damageType } : {}),
       targetParticipantIds: [],
       callerId: params.callerId,
       callerIsGm: authorIsGm,
@@ -298,7 +319,9 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   if (state.origin === "save_request") {
     const r = zResumeSave.parse(state.resume);
-    return { origin: "save_request", result: await answerSaveRequest(supabase, { campaignId: params.campaignId, requestId: r.requestId, callerId: params.callerId, locale: params.locale, input: r.input, preset }) };
+    // V4-173 : sur les dégâts, la sauvegarde reste celle d'avant ; seuls les dégâts changent (le multiplicateur du jet).
+    const reprise = r.apresSauvegarde ? { ...r.apresSauvegarde, degatsMultiplies: roll.damage?.multiplier ?? 1 } : preset;
+    return { origin: "save_request", result: await answerSaveRequest(supabase, { campaignId: params.campaignId, requestId: r.requestId, callerId: params.callerId, locale: params.locale, input: r.input, preset: reprise }) };
   }
   if (state.origin === "solo_npc_turn") {
     const r = zResumeSoloPnj.parse(state.resume);
@@ -334,6 +357,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       opportunite: r.opportunite,
     });
     return { origin: "solo_opportunity", result: { faits } };
+  }
+  if (state.origin === "table_damage_taken") {
+    const reprise = zResumeDegatsSubis.parse(state.resume);
+    return { origin: "table_damage_taken", result: { faits: await reprendreApresDegatsALaTable(supabase, { callerId: params.callerId, totalApres: roll.total, reprise }) } };
   }
   if (state.origin === "table_opportunity") {
     const reprise = zResumeOpportuniteTable.parse(state.resume);

@@ -105,7 +105,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       situationalModifiers: [],
       features: [],
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
-      savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
+      concentrationKept: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
   }),
 }));

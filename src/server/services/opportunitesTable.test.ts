@@ -15,6 +15,8 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
   return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
 });
 vi.mock("server-only", () => ({}));
+// V4-173 : Cauchemar de la horde, lu sur la fiche du PJ qui part ; aucun ici.
+vi.mock("@/src/server/services/rodeurEnCombat", () => ({ cauchemarDeLaHorde: async () => false }));
 
 const ligne = (p: Partial<CombatParticipantRow> & { id: string }): CombatParticipantRow =>
   ({

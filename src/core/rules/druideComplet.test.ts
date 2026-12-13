@@ -150,7 +150,9 @@ describe("Cercle de la Terre", () => {
     if (terre.from.kind !== "option") throw new Error("option attendue");
     const aride = terre.from.options.find((o) => o.id === "arid")!.spells!;
     expect(aride.find((s) => s.key === "fire-bolt")!.free_cast).toBeUndefined();
-    const fc = aride.find((s) => s.key === "fireball")!.free_cast!;
+    const brut = aride.find((s) => s.key === "fireball")!.free_cast!;
+    if (typeof brut.uses === "object") throw new Error("nombre attendu");
+    const fc = { ...brut, uses: brut.uses };
     expect(fc).toEqual({ uses: 1, refresh: "long_rest", pool: "natural-recovery", from_level: 6 });
     expect(freeCastKey("fireball", fc)).toBe(freeCastKey("blur", fc));
     expect(freeCastTrackers([{ key: "blur", freeCast: fc }, { key: "fireball", freeCast: fc }])).toEqual([{ key: "free-cast:natural-recovery", recharge: "long_rest" }]);

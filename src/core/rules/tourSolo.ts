@@ -1,3 +1,4 @@
+import { briseurDeHordesPermis, depenserBriseurDeHordes } from "./rodeur";
 import { spendLightExtraAttack, spendTurnBudget, type TurnBudget, type TurnSpend } from "./turnBudget";
 
 /**
@@ -16,13 +17,25 @@ export interface CoutDuGeste {
   light?: "weapon" | "extra";
   /** V4-125 : une action qu'une règle permet en action bonus (Se cacher par Ruse, Escamotage par Mains lestes) : l'action bonus, une fois l'action épuisée. */
   enBonusSi?: boolean;
+  /**
+   * V4-173 : une attaque d'arme contre cette cible (`participant:<id>`), retenue comme cible initiale du tour. Avec
+   * Briseur de hordes (`aLOption`), l'attaque qui dépasse le compte se joue gratuitement contre une autre créature à
+   * 1,5 m de la cible initiale (`distanceM` de l'une à l'autre ; `null` sans plan), une fois par tour.
+   */
+  horde?: { aLOption: boolean; cible: string; distanceM: number | null };
 }
 
 /** Dépenser un geste : la dépense de la table, et un geste de plus compté dans le tour. */
-export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean } {
+export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean; hordeBreaker?: true } {
+  const h = cout.horde;
+  if (h && cout.kind === "attack" && cout.light === undefined && actionEpuisee(budget) && briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: h.distanceM })) {
+    return { budget: { ...depenserBriseurDeHordes(budget, h.cible), gestures: (budget.gestures ?? 0) + 1 }, over: false, hordeBreaker: true };
+  }
   const kind = cout.enBonusSi && cout.kind === "action" && actionEpuisee(budget) && budget.bonus > 0 ? "bonus" : cout.kind;
   const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
-  return { budget: { ...r.budget, gestures: (budget.gestures ?? 0) + 1 }, over: r.over };
+  // La cible de la dernière attaque d’arme : la cible initiale d’un Briseur de hordes qui suivrait.
+  const cible = h && cout.kind === "attack" ? { derniereCible: h.cible } : {};
+  return { budget: { ...r.budget, ...cible, gestures: (budget.gestures ?? 0) + 1 }, over: r.over };
 }
 
 /**
