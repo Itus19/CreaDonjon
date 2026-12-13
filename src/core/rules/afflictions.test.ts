@@ -15,6 +15,9 @@ import {
   exposerAuPoison,
   grandStress,
   lireAfflictions,
+  nommeDansLaPhrase,
+  poisonsDuSac,
+  viseDesProjectiles,
   MINUTES_PAR_JOUR,
   minuteDeJeu,
   poisonDuSrd,
@@ -180,7 +183,7 @@ describe("l'arme enduite", () => {
     expect(touche.consequence.retirer).toEqual([r.effet.instanceId]);
   });
   it("le poison basique enduit trois projectiles, une minute", () => {
-    const r = enduire(P("basic-poison"), { ...pose, itemId: "fleches", munitions: true });
+    const r = enduire(P("poison-basic"), { ...pose, itemId: "fleches", munitions: true });
     if ("refus" in r) throw new Error(r.refus);
     expect(r.effet).toMatchObject({ remainingRounds: 10, affliction: { doses: 3 } });
     const coup = coupEnduit([r.effet], { porteur: "pj", itemId: "fleches", touche: true, typesDeDegats: ["piercing"] });
@@ -354,5 +357,25 @@ describe("ce qui part au navigateur (règle 5)", () => {
     expect(afflictionPourLeJoueur(connu)).toBe(connu);
     const incub = exposerALaContagion(contagionDuSrd("cackle-fever")!, { ...pose, typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([], [3])).poser[0]!;
     expect(afflictionPourLeJoueur(incub)).toBeNull();
+  });
+});
+
+describe("le sac et la phrase", () => {
+  const sac = [
+    { id: "a", qty: 1, ref: { kind: "rule", key: "serpent-venom" } },
+    { id: "b", qty: 2, ref: { kind: "rule", key: "truth-serum" } },
+    { id: "c", qty: 1, ref: { kind: "rule", key: "longsword" } },
+    { id: "d", qty: 0, ref: { kind: "rule", key: "malice" } },
+    { id: "e", qty: 1, label: "Pomme" },
+  ];
+  it("trouve les doses de poison du sac, pas le reste", () => {
+    expect(poisonsDuSac(sac).map((x) => x.item.id)).toEqual(["a", "b"]);
+  });
+  it("prend celui que la phrase nomme, sinon le seul", () => {
+    const doses = poisonsDuSac(sac);
+    expect(nommeDansLaPhrase(doses, (d) => d.poison.nom, "j'enduis ma dague de venin de serpent")?.item.id).toBe("a");
+    expect(nommeDansLaPhrase(doses, (d) => d.poison.nom, "j'enduis ma dague")).toBeNull();
+    expect(nommeDansLaPhrase(doses.slice(0, 1), (d) => d.poison.nom, "j'enduis ma dague")?.item.id).toBe("a");
+    expect(viseDesProjectiles("j'enduis mes flèches")).toBe(true);
   });
 });

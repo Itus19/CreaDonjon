@@ -8,6 +8,7 @@ import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
+import { afflictionsSolo } from "@/src/server/services/afflictionsSolo";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
@@ -670,10 +671,16 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
+  const poison =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+      ? null
+      : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || poison ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? poisonEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -899,6 +906,7 @@ async function applyResolvedTurn(
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (pageDesNoms && !pageDesNoms.geste) faitsDuPlan.push(pageDesNoms.fait);
+  if (poison && !poison.geste) faitsDuPlan.push(poison.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
@@ -1468,7 +1476,7 @@ async function applyResolvedTurn(
   // V4-94 — le temps du tour fait avancer poisons et contagions du personnage (24 heures, minuit, aube, incubation, onguent).
   // Une lecture de ses effets quand il n'en porte aucun.
   let faitsDesAfflictions: string[] = [];
-  if (scene && ctx.activeEffects.some((e) => e.affliction)) {
+  if (scene && (ctx.activeEffects ?? []).some((e) => e.affliction)) {
     try {
       faitsDesAfflictions = await avancerLesAfflictionsEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, moment: { kind: "temps", jusqua: minuteDeJeu(scene.time) }, seulement: [params.entityId], note: "Le temps passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
     } catch (e) {

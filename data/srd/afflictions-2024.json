@@ -34,7 +34,7 @@
   },
   "poisons": [
     {
-      "cle": "basic-poison",
+      "cle": "poison-basic",
       "nom": "Poison basique",
       "voie": "blessure",
       "prix": { "amount": 100, "coin": "gp" },

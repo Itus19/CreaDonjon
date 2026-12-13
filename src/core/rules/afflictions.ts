@@ -893,3 +893,31 @@ export function effetsPourLeJoueur(effets: readonly ActiveDurableEffect[]): Acti
     return v ? [v] : [];
   });
 }
+
+// --- le sac et la phrase (le solo) -----------------------------------------------
+
+/** Les doses de poison du sac : un objet qui renvoie à un poison du SRD par sa clé de règle. */
+export function poisonsDuSac<T extends { id: string; qty: number }>(items: readonly (T & ({ ref: { kind: string; key?: string } } | { label: string }))[], tables: TablesDAfflictions = AFFLICTIONS_SRD): { item: T; poison: Poison }[] {
+  return items.flatMap((i) => {
+    if (!("ref" in i) || i.ref.kind !== "rule" || !i.ref.key || i.qty <= 0) return [];
+    const poison = poisonDuSrd(i.ref.key, tables);
+    return poison ? [{ item: i as T, poison }] : [];
+  });
+}
+
+const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Parmi des candidats, celui que la phrase nomme (son nom, sinon un mot de plus de 3 lettres) ; à défaut, le seul. */
+export function nommeDansLaPhrase<T>(candidats: readonly T[], nom: (c: T) => string, texte: string): T | null {
+  const t = sansAccents(texte);
+  const entier = candidats.find((c) => t.includes(sansAccents(nom(c))));
+  if (entier) return entier;
+  const parMot = candidats.filter((c) => sansAccents(nom(c)).split(/[^a-z]+/).some((m) => m.length > 3 && t.includes(m)));
+  if (parMot.length === 1) return parMot[0]!;
+  return candidats.length === 1 ? candidats[0]! : null;
+}
+
+/** La phrase vise-t-elle des projectiles (flèches, carreaux, billes) plutôt que l'arme ? */
+export function viseDesProjectiles(texte: string): boolean {
+  return /fleche|carreau|bille|projectile|munition|aiguille/.test(sansAccents(texte));
+}
