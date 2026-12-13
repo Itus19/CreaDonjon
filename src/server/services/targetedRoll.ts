@@ -11,7 +11,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
+import { ddInvestiDuTexte, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -23,7 +23,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
-import { estUnFamilier, payerAttaqueDuFamilierALaTable, typeInvestiPermis, type PaiementALaTable } from "@/src/server/services/familierALaTable";
+import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
@@ -1680,10 +1680,14 @@ export async function resolveTargetedRoll(
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
       // V4-138 : l'Engagement du maître des chaînes rend radiants ou nécrotiques les dégâts physiques du familier (vérifié sur la fiche du maître).
-      const investi =
-        action.familier?.type && actorParticipant && estUnFamilier(actorParticipant)
-          ? await typeInvestiPermis(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier.type, locale: params.locale })
+      const engagement =
+        actorParticipant && estUnFamilier(actorParticipant)
+          ? await engagementDuFamilier(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier?.type ?? null, locale: params.locale })
           : null;
+      const investi = engagement?.type ?? null;
+      // Le MJ joue la sauvegarde d'après le texte de l'action : le journal lui donne le DD du maître.
+      const ddInvesti = engagement ? ddInvestiDuTexte(monsterAction.description ?? "", engagement.dd, engagement.maitre) : null;
+      if (ddInvesti) fait(ddInvesti);
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;
         const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);

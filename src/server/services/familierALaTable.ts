@@ -10,6 +10,8 @@ import {
   ENGAGEMENT_DU_MAITRE,
   PERCEPTION_TRANSFEREE,
   PACTE_DE_LA_CHAINE,
+  lancerDepuis,
+  lancerDepuisDemande,
   paiementDuFamilier,
   refusDuFamilier,
   type PaiementDuFamilier,
@@ -100,18 +102,20 @@ export async function payerAttaqueDuFamilierALaTable(
 }
 
 /**
- * V4-138 — le type investi demandé pour les dégâts du familier, s'il est
- * permis : le maître a l'Engagement du maître des chaînes. `null` sinon.
- * Coût : la fiche du maître, seulement quand un type est demandé.
+ * V4-138 — l'Engagement du maître des chaînes du familier, s'il est permis :
+ * le type investi demandé, et le DD des sorts du maître que ses attaques
+ * imposent. `null` : pas d'Engagement. Coût : la fiche du maître, une lecture
+ * aux dégâts d'une attaque de familier.
  */
-export async function typeInvestiPermis(
+export async function engagementDuFamilier(
   supabase: TypedClient,
-  p: { campaignId: string; familier: CombatParticipantRow; participants: readonly CombatParticipantRow[]; type: TypeInvesti; locale: Locale },
-): Promise<TypeInvesti | null> {
+  p: { campaignId: string; familier: CombatParticipantRow; participants: readonly CombatParticipantRow[]; type: TypeInvesti | null; locale: Locale },
+): Promise<{ type: TypeInvesti | null; dd: number | null; maitre: string } | null> {
   const maitre = p.participants.find((l) => l.id === p.familier.summoned_by);
   if (!maitre?.entity_id) return null;
   const ctx = await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale);
-  return ctx?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ? p.type : null;
+  if (!ctx?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE)) return null;
+  return { type: p.type, dd: ctx.sheet.spellcasting?.saveDc ?? null, maitre: maitre.label };
 }
 
 /** V4-138 (esquisse 1A) : ce que la carte du familier piloté doit savoir du pacte de son maître. */
@@ -153,4 +157,32 @@ export async function lienDePerception(
   const lien = effets.find((e) => e.ruleKey === PERCEPTION_TRANSFEREE && e.effectId === EFFET_PERCEPTION && e.source === p.entityId);
   const ligne = lien ? lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === lien.bearer) : undefined;
   return ligne ? { participantId: ligne.id, label: ligne.label } : null;
+}
+
+/**
+ * V4-138 — en solo, le sort que la phrase lance depuis la créature liée par la
+ * Perception transférée (« … depuis Grisaille », « par les yeux de… ») : la
+ * créature d'où l'abri se mesure, et le fait du journal. `null` : la phrase ne
+ * le demande pas, ou rien n'est lié. Le moteur seul lit le lien et la distance
+ * (18 m). Coût : le combat, ses lignes et ses effets, seulement en combat.
+ */
+export async function origineDuSortSolo(
+  supabase: TypedClient,
+  p: { entityId: string; nom: string; campaignId: string; text: string },
+): Promise<{ origine: string; fait: string } | { origine: null; fait: string } | null> {
+  if (!/\b(?:depuis|yeux|sens|oreilles)\b/i.test(p.text)) return null;
+  const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  const pcEntityIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: true });
+  const lien = effets.find((e) => e.ruleKey === PERCEPTION_TRANSFEREE && e.effectId === EFFET_PERCEPTION && e.source === p.entityId);
+  const lie = lien ? lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === lien.bearer) : undefined;
+  if (!lie || !lancerDepuisDemande(p.text, lie.label)) return null;
+  const moi = lignes.find((l) => l.entity_id === p.entityId);
+  const distanceM = moi && lie.pos_x !== null && lie.pos_y !== null && moi.pos_x !== null && moi.pos_y !== null ? Math.hypot(Number(lie.pos_x) - Number(moi.pos_x), Number(lie.pos_y) - Number(moi.pos_y)) : null;
+  const r = lancerDepuis({ effets, porteur: porteurDeLaLigne(lie, pcEntityIds), lanceur: p.entityId, distanceM });
+  if (!r.ok) return { origine: null, fait: `${lie.label} est trop loin de ${p.nom} (plus de 18 m) : le sort part de ${p.nom}.` };
+  if (!lie.entity_id) return { origine: null, fait: `${p.nom} perçoit par les sens de ${lie.label}, mais le sort part de ${p.nom}.` };
+  return { origine: lie.entity_id, fait: `${p.nom} lance depuis l'espace de ${lie.label} (Perception transférée).` };
 }

@@ -1141,10 +1141,12 @@ export async function jouerTourDesPnj(
       let reactionAuxDegats = "";
       // V4-173 : une attaque légendaire (sans autre fenêtre) ouvre celle des dégâts sur son dernier coup (Défense du chasseur supérieure).
       const fenetreLegendaire = sansFenetre && contexteLegendaire !== null && pausePossible() && i === attaques.length - 1;
-      if ((!sansFenetre || fenetreLegendaire) && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
+      // V4-138 : son familier touché, le personnage peut lui donner la Résistance (Engagement du maître des chaînes, sa Réaction).
+      const familierDuPj = cible.id !== pj.id && cible.entity_id !== null && pj.entity_id !== null && maitreDuFamilier.get(cible.entity_id) === pj.entity_id;
+      if ((!sansFenetre || fenetreLegendaire) && (cible.id === pj.id || familierDuPj) && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null, ...(familierDuPj && cible.entity_id ? { familier: cible.entity_id } : {}) })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1161,6 +1163,7 @@ export async function jouerTourDesPnj(
             types,
             parts: jet.parts,
             surLesDegats: true,
+            ...(familierDuPj ? { cibleId: cible.id } : {}),
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
             ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
           });
@@ -1920,10 +1923,12 @@ export async function jouerTourDesPnj(
       }
       if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
       else if (!enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche) await toucher(pj, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+      // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
+      const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
-      if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
+      if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,

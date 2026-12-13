@@ -76,6 +76,32 @@ function avecLeDd<T>(n: T, dd: number): T {
   return n;
 }
 
+/**
+ * À la table, le MJ joue les sauvegardes d'une attaque de créature d'après son
+ * texte : avec l'Engagement du maître des chaînes, le familier impose le DD des
+ * sorts de son maître. La phrase le rappelle au journal ; `null` si le texte
+ * n'impose aucune sauvegarde (« DD 12 », « DC 10 ») ou sans DD de lanceur.
+ */
+export function ddInvestiDuTexte(texte: string, dd: number | null, maitre: string): string | null {
+  if (dd === null) return null;
+  const lu = /\b(?:DD|DC)\s*(\d{1,2})\b/.exec(texte);
+  if (!lu) return null;
+  const elision = /^[aeiouyhéèêàâîôû]/i.test(maitre) ? "d'" : "de ";
+  return `Engagement du maître des chaînes : la sauvegarde de cette attaque se fait contre le DD ${dd} ${elision}${maitre}, pas le DD ${lu[1]} de la fiche.`;
+}
+
+/**
+ * Le sort de la phrase part-il de la créature liée par la Perception
+ * transférée ? « … depuis Grisaille », « par les yeux de ma chouette », « à
+ * travers ses sens ». Lexique fermé (ADR 0145) ; `lie` : le nom de la créature.
+ */
+export function lancerDepuisDemande(texte: string, lie: string): boolean {
+  const t = sansAccents(texte);
+  if (/\b(?:par|a travers) (?:les|ses) (?:yeux|sens|oreilles)\b/.test(t)) return true;
+  const mot = sansAccents(lie).split(/\s+/).find((m) => m.length >= 3);
+  return mot !== undefined && new RegExp(`\\bdepuis (?:l'|le |la |les )?${mot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
+}
+
 /** Le type de dégâts que la phrase donne à l'attaque du familier : « radiants », « nécrotiques ». */
 export function typeInvestiDemande(texte: string): TypeInvesti | null {
   const t = sansAccents(texte);
