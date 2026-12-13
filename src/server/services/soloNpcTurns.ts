@@ -2657,7 +2657,8 @@ export async function jouerTourDesPnj(
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
-  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0) })));
+  // V4-126 : avant le second tour du Voleur, le round 1 n'est pas fini : les durées ne se décomptent qu'une fois par round.
+  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0), decompter: reflexes?.etape !== "entre" })));
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
@@ -2806,7 +2807,15 @@ export async function jouerTourDesPnj(
  */
 export async function finDuRoundSolo(
   supabase: TypedClient,
-  params: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; pnjs: readonly CombatParticipantRow[] }
+  params: {
+    campaignId: string;
+    callerId: string;
+    combatId: string;
+    pjEntityId: string;
+    pnjs: readonly CombatParticipantRow[];
+    /** V4-126 : `false` entre les deux tours du Voleur au round 1 — les sauvegardes des PNJ, pas le décompte des durées. */
+    decompter?: boolean;
+  }
 ): Promise<string[]> {
   // V4-130 : les effets que le personnage porte lui-même (Rage, Témérité) comptent aussi leurs rounds.
   const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
@@ -2818,7 +2827,7 @@ export async function finDuRoundSolo(
     for (const j of jets) faits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
   }
   const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
-  if (lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
+  if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
     const partis = await expireFeatureEffects(supabase, {
       campaignId: params.campaignId,
       events: [{ kind: "turn_start", actor: params.pjEntityId }],

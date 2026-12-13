@@ -23,7 +23,7 @@ let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 let decalage = 10;
 const epee = { name: "Épée longue", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 6 (1d8 + 2) slashing damage." };
-let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
+let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown; duration?: unknown }[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 
@@ -100,7 +100,13 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   },
 }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
-vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
+const decomptes: unknown[] = [];
+vi.mock("@/src/server/services/effectExpiry", () => ({
+  expireFeatureEffects: async (_s: unknown, p: { events: unknown[] }) => {
+    decomptes.push(p.events);
+    return [];
+  },
+}));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
 /** Un dé qui fait toujours 10. */
@@ -134,6 +140,7 @@ beforeEach(() => {
   effetsEnBase = [];
   effetsPoses.length = 0;
   effetsRetires.length = 0;
+  decomptes.length = 0;
 });
 
 describe("V4-126 — Réflexes de voleur en solo", () => {
@@ -150,6 +157,16 @@ describe("V4-126 — Réflexes de voleur en solo", () => {
     expect(compte.reaction_at).toBeNull();
     expect(compte.once["rogue-sneak-attack:sneak"]).toBe("1:-1");
     expect(compte.once["thief-thiefs-reflexes:second_turn"]).toBe("1|8");
+  });
+
+  it("les durées posées par le Voleur ne se décomptent qu'une fois au round 1 : pas avant son second tour", async () => {
+    effetsEnBase = [{ id: "e1", entity_id: null, combat_participant_id: "p-ogre", source_key: "x", payload: { source: "pj" }, duration: { remainingRounds: 10 } }];
+    lignes = [nyx(), ...autres()];
+    await jouer();
+    expect(decomptes).toEqual([]);
+    lignes = [nyx({ reaction_at: null, once: { "thief-thiefs-reflexes:second_turn": "1|8" } }), ...autres()];
+    await jouer();
+    expect(decomptes).toEqual([[{ kind: "turn_start", actor: "pj" }]]);
   });
 
   it("round 1, fin du second tour : le loup (5) joue, puis le round passe à 2", async () => {
