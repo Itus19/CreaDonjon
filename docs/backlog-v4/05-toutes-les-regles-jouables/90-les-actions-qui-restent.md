@@ -1,4 +1,4 @@
-# ☐ V4-90 — Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-90 — Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -20,14 +20,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Se cacher en combat sans abri ni obscurité est refusé, avec la raison en mots ; avec un abri, le test se fait contre DD 15 (tests).
-- [ ] Une demande contraire aux intérêts de la créature est refusée sans test ; une demande qu'elle souhaite est accordée sans test ; si elle hésite, le test a l'avantage quand elle est amicale et le désavantage quand elle est hostile (tests).
-- [ ] Un test avec des outils de voleur maîtrisés ajoute le bonus de maîtrise ; avec la compétence maîtrisée en plus, il a l'avantage (test).
-- [ ] Dégainer puis attaquer ne coûte qu'une action ; une seconde interaction dans le tour coûte l'action (test).
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Se cacher en combat sans abri ni obscurité est refusé, avec la raison en mots ; avec un abri, le test se fait contre DD 15 (tests).
+- [x] Une demande contraire aux intérêts de la créature est refusée sans test ; une demande qu'elle souhaite est accordée sans test ; si elle hésite, le test a l'avantage quand elle est amicale et le désavantage quand elle est hostile (tests).
+- [x] Un test avec des outils de voleur maîtrisés ajoute le bonus de maîtrise ; avec la compétence maîtrisée en plus, il a l'avantage (test).
+- [x] Dégainer puis attaquer ne coûte qu'une action ; une seconde interaction dans le tour coûte l'action (test).
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-64. Rien d'autre.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (13 décembre 2026).
+- **Données** : `data/srd/actions-2024.json` (SRD 5.2.1, CC-BY) porte le DD de Se cacher et les abris suffisants, les compétences d'Influence et le DD plancher, la table des domaines d'Étude, l'interaction gratuite par tour, et les 36 outils avec leurs usages et DD. Lues par `src/core/rules/actionsSrd.ts` (Zod).
+- **Noyau** : `cache.ts` (`conditionPourSeCacher`, `raisonSansAbri`), `influence.ts` (choix A de l'auteur : demande en liste fermée × attitude × but et état de combat ; accordée, refusée ou test DD max(15, Int) avec avantage ou désavantage), `etudier.ts`, `outils.ts` (règle des outils), `effetsSimultanes.ts` (ordre fixe : choix, soins, arrivée), `turnBudget.ts` (`interagirAvecUnObjet`, clé `interaction`). Tests : `actionsQuiRestent.test.ts`. Fiche dérivée : `toolProficiencies`.
+- **Solo** : se cacher refusé en mots sans abri ni obscurité (plan de la pièce) ; l'Influence classée avant tout jet (faits « sans test ») ; Étudier change la compétence selon le type de la créature et découvre ses traits ; les outils de voleur jouent sur le jet (plus sur le DD) ; « je dégaine », « j'ouvre la porte »… comptés comme interaction.
+- **Table** (esquisse A) : boutons « Influencer… », « Étudier… », « Utiliser… » dans les actions de base du volet de combat, case « Interaction » dans la capsule du tour ; route `combats/[combatId]/remaining-action` (GET options, POST geste), service `combatActionsRestantes.ts` ; se cacher refusé sans abri d'après les obstacles du plan. Migration `20261213170000_interaction_dans_le_budget` (clé `interaction` dans la liste blanche du budget).
+- **Effets simultanés** : les effets périodiques des zones à la table suivent l'ordre fixe.
+- Restes : V4-183.

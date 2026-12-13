@@ -186,6 +186,7 @@ export function CapsuleDuTour({ tour, reactionDepensee }: { tour: CapsuleTour; r
       {tour.attaques > 0 && <span className="rounded-full border border-accent px-2 text-accent">{t("attaques", { n: tour.attaques })}</span>}
       {point(t("bonus"), tour.bonus)}
       {reactionDepensee !== undefined && point(t("reaction"), !reactionDepensee)}
+      {point(t("interaction"), tour.interaction)}
       <span className="flex-1" />
       <span role="img" aria-label={t("mouvement")} className="h-1.5 w-12 overflow-hidden rounded-full bg-panel">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${tour.fraction}%` }} />

@@ -1,6 +1,9 @@
 import type { Rng } from "../dice/rng";
 import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 import { TAILLES, type Taille } from "./tailles";
+import { ABRIS_POUR_SE_CACHER, DD_SE_CACHER_SRD } from "./actionsSrd";
+import type { Sight } from "./perception";
+import type { CoverLevel } from "../worldgen/spacePlan";
 
 /**
  * V4-125 — Se cacher en combat solo, et chercher qui s'est caché (règles 2024,
@@ -12,7 +15,8 @@ import { TAILLES, type Taille } from "./tailles";
  * contre quoi un adversaire cherchera (`stealth_total`, comme à la table).
  */
 
-export const DD_SE_CACHER = 15;
+/** V4-90 : lu dans les données du SRD (`data/srd/actions-2024.json`). */
+export const DD_SE_CACHER = DD_SE_CACHER_SRD;
 
 /**
  * V4-110 (capacité `hide.behind_larger`, Discrétion naturelle du halfelin) :
@@ -66,4 +70,24 @@ export function bonusDeDiscretion(fiche: { skills?: Readonly<Record<string, numb
 export function bonusDePerception(fiche: { skills?: Readonly<Record<string, number>>; abilities: { wis: number } }): number {
   const ecrit = Object.entries(fiche.skills ?? {}).find(([nom]) => /^perception$/i.test(nom.trim()));
   return ecrit ? ecrit[1] : Math.floor((fiche.abilities.wis - 10) / 2);
+}
+
+/**
+ * V4-90 — la condition de Se cacher (SRD 5.2.1) : être dans une zone à
+ * visibilité nulle, ou derrière un abri important ou total, hors de la ligne
+ * de vue de tout ennemi. Une entrée par ennemi debout : ce qu'il voit du
+ * personnage (`canSee`, `perception.ts`) et l'abri entre eux (`planCover.ts`).
+ * `null` (pas de plan, rien ne se mesure) : le récit trouve l'abri, comme
+ * avant (V4-125). Rend les ennemis qui le voient à découvert.
+ */
+export function conditionPourSeCacher(vues: readonly { label: string; voit: Sight; abri: CoverLevel }[] | null): { ok: true } | { ok: false; vuPar: string[] } {
+  if (vues === null) return { ok: true };
+  const vuPar = vues.filter((v) => v.voit !== "unseen" && !ABRIS_POUR_SE_CACHER.includes(v.abri)).map((v) => v.label);
+  return vuPar.length === 0 ? { ok: true } : { ok: false, vuPar };
+}
+
+/** La raison du refus, en mots, pour les faits du tour et l'écran. */
+export function raisonSansAbri(qui: string, vuPar: readonly string[]): string {
+  const par = vuPar.length === 1 ? vuPar[0]! : `${vuPar.slice(0, -1).join(", ")} et ${vuPar[vuPar.length - 1]!}`;
+  return `${qui} ne peut pas se cacher : ni abri suffisant ni obscurité ne le dérobe à la vue de ${par}.`;
 }

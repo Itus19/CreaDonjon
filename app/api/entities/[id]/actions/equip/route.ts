@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { equipItemSchema } from "@/lib/characterActions/schemas";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
+import { interactionALEquipement } from "@/src/server/services/combatActionsRestantes";
 
 const ERROR_RESPONSES = {
   not_found: { message: "Fiche introuvable.", status: 404 },
@@ -24,6 +25,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if ("error" in result) {
     const { message, status } = ERROR_RESPONSES[result.error];
     return NextResponse.json({ error: message }, { status });
+  }
+  // V4-183, V4-185 : en combat, pendant son tour, équiper ou ranger se compte (interaction, action pour un bouclier, minutes pour une armure ; jamais bloquant).
+  if (body.equipped !== undefined) {
+    const objet = result.block.data.items.find((i) => i.id === body.itemId);
+    try {
+      const cleDeRegle = objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
+      await interactionALEquipement(supabase, { entityId, userId, nomDeLObjet: objet && "label" in objet ? objet.label : (cleDeRegle?.replace(/-/g, " ") ?? "un objet"), cleDeRegle, enfiler: body.equipped });
+    } catch (e) {
+      console.error("Interaction du changement d'équipement non comptée", e);
+    }
   }
   return NextResponse.json(result.block, { status: 200 });
 }

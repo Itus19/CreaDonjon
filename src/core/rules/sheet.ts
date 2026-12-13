@@ -19,6 +19,7 @@ import type { SoinsDeLaFiche } from "./clerc";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
 import { conditionVaut, figerAptitudes, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
+import { cleDOutil } from "./outils";
 import { armorTrainingsOf, capabilitiesOf, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 import { computeEncumbrance, encumbranceModifiers, type EncumbranceResult } from "./encumbrance";
@@ -459,6 +460,8 @@ export interface DerivedSheet {
   speeds: Partial<Record<SpecialSpeed, { value: number; sources: Source[] }>>;
   /** V3.1-155 : maîtrises d'arme, d'armure ou d'outil accordées par une règle (`prof.weapon.martial`…). */
   grantedProficiencies: { target: string; label: string }[];
+  /** V4-90 : les outils maîtrisés, en clés du SRD (`thieves-tools`) : classe, historique, choix, ou règle (`prof.tool.<clé>`). */
+  toolProficiencies: string[];
   /** V3.1-155 : les modificateurs résolus des cibles de jet (attaque, dégâts, critique), lus par `rollBonus`. */
   rollModifiers: Modifier[];
   /**
@@ -1197,6 +1200,16 @@ export function characterSheet(
   const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
+  // V4-90 : les outils maîtrisés, lus sur les maîtrises du ruleset (classe, historique, choix) et des règles.
+  const toolProficiencies = [
+    ...new Set(
+      [...(ruleset.proficiencyKeys ?? []), ...grantedProficiencies.map((g) => g.target.replace(/^prof\.tool\./, ""))].flatMap((k) => {
+        const cle = cleDOutil(k);
+        return cle ? [cle] : [];
+      })
+    ),
+  ];
+
   const prerequisiteFacts: PrerequisiteFacts = {
     level: totalLevel,
     scores: Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].score])) as Record<Ability, number>,
@@ -1260,7 +1273,7 @@ export function characterSheet(
 
   return {
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),

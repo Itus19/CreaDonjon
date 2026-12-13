@@ -1,4 +1,6 @@
 import { REVEAL_KINDS } from "./reveler";
+import { SKILLS, type Skill } from "./abilities";
+import { DEMANDES, type InfluenceRatee } from "./influence";
 import { z } from "zod";
 import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
@@ -213,6 +215,8 @@ export interface SceneState {
   familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
+  /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
+  influencesRatees?: InfluenceRatee[];
   /**
    * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
    * par ligne de combat : leur maître, les noms qui les désignent dans une
@@ -521,6 +525,10 @@ export const zSceneState = z.object({
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  influencesRatees: z
+    .array(z.object({ cible: z.string().min(1), demande: z.enum(DEMANDES).nullable(), skill: z.enum(SKILLS as unknown as [Skill, ...Skill[]]), jusqua: zGameTime }))
+    .max(20)
+    .optional(),
   convoques: z.array(zConvoqueEnScene).max(12).optional(),
   actionsPreparees: z
     .array(

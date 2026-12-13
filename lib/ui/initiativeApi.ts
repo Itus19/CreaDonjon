@@ -1,7 +1,8 @@
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
-import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
+import type { PlayerTargetedRollInput, RemainingActionInput, TargetedRollInput } from "@/lib/combats/schemas";
+import type { OptionsDesActions } from "@/src/server/services/combatActionsRestantes";
 import type { ReponseJetCible } from "@/lib/ui/initiative";
 import type { FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
 import type { Correction } from "@/src/core/rules/correctionsALaMain";
@@ -225,6 +226,10 @@ export interface ReponseSeCacher {
   /** Le total du test de Discrétion, lancé par le serveur. */
   total: number;
   hidden: boolean;
+  /** V4-183 : payé en action bonus (Ruse). */
+  enBonus?: boolean;
+  /** V4-183 : hors budget, l'action était déjà prise (signalé, pas bloqué). */
+  over?: boolean;
 }
 
 /** « Se cacher » : le serveur lance le test de Discrétion (règle 8). Le MJ pour tous, une joueuse pour son PJ. */
@@ -251,6 +256,34 @@ export interface ReponseActionCommune {
 /** Une action commune : le MJ pour tous, une joueuse pour son PJ. Aider nomme l'allié. */
 export function jouerActionCommune(campaignId: string, combatId: string, corps: { participantId: string; action: ActionCommune; allyParticipantId?: string }, parDefaut: string): Promise<ReponseActionCommune> {
   return post<ReponseActionCommune>(`${base(campaignId)}/${combatId}/common-action`, corps, parDefaut);
+}
+
+// ---- V4-90 : les actions qui restent (esquisse A) ---------------------------------------
+
+export type ActionRestanteCorps = RemainingActionInput["action"];
+
+export interface ReponseActionRestante {
+  ok: true;
+  /** La phrase du journal : ce qui s'est passé, en mots. */
+  texte: string;
+  over: boolean;
+  interdit: string | null;
+  jet: { total: number; dd: number; reussi: boolean } | null;
+}
+
+/** Ce que les menus proposent : les autres créatures (Influencer, Étudier) et les outils du sac (Utiliser). Lu à l'ouverture du menu. */
+export function lireOptionsDesActions(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<{ ok: true; options: OptionsDesActions }> {
+  return appeler(`${base(campaignId)}/${combatId}/remaining-action?participantId=${encodeURIComponent(participantId)}`, {}, parDefaut);
+}
+
+/** Joue une action qui reste : le MJ pour tous, une joueuse pour son PJ. Le serveur lance le dé et fixe le DD. */
+export function jouerActionRestante(campaignId: string, combatId: string, participantId: string, action: ActionRestanteCorps, parDefaut: string): Promise<ReponseActionRestante> {
+  return post(`${base(campaignId)}/${combatId}/remaining-action`, { participantId, action }, parDefaut);
+}
+
+/** V4-185 : le MJ pose l'ordre des effets simultanés d'un monstre. */
+export function poserOrdreDesEffets(campaignId: string, combatId: string, participantId: string, preference: "soins" | "degats" | "arrivee", parDefaut: string): Promise<unknown> {
+  return appeler(`${base(campaignId)}/${combatId}/effect-order`, { method: "POST", headers: ENTETES_JSON, body: JSON.stringify({ participantId, preference }) }, parDefaut);
 }
 
 // ---- V4-67 : Se tenir prêt ------------------------------------------------------------

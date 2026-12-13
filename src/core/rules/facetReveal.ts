@@ -17,6 +17,11 @@ import type { Ability, Skill } from "./abilities";
  * - Un jet de caractéristique : celle qu'on jauge (la Sagesse lit aussi le
  *   Charisme, comme la Perspicacité).
  *
+ * - V4-90 (Étude) : Arcanes, Histoire, Nature, Religion — le savoir sur ce
+ *   genre de créature (le moteur a déjà choisi la compétence de son type,
+ *   `etudier.ts`) : ses traits ; à 5, ses façons de se battre (actions) ; à
+ *   10, sa robustesse (CA, PV).
+ *
  * Ce qui est déjà connu n'est jamais révélé deux fois ; un objet porté à la
  * vue de tous n'est pas un indice (il est découvert d'un coup d'œil).
  *
@@ -36,7 +41,7 @@ export interface RevealNpc {
   marks?: readonly { id: string; dc: number }[];
 }
 
-type Facet = "ability:str" | "ability:dex" | "ability:con" | "ability:int" | "ability:wis" | "ability:cha" | "ac" | "hp" | "purse" | "concealed" | "actions";
+type Facet = "ability:str" | "ability:dex" | "ability:con" | "ability:int" | "ability:wis" | "ability:cha" | "ac" | "hp" | "purse" | "concealed" | "actions" | "traits";
 
 /** Par palier de marge : 0, 5, 10. */
 const BY_SKILL: Partial<Record<Skill, readonly (readonly Facet[])[]>> = {
@@ -45,6 +50,10 @@ const BY_SKILL: Partial<Record<Skill, readonly (readonly Facet[])[]>> = {
   investigation: [["purse", "concealed"], ["ability:int"]],
   medicine: [["ability:con"]],
   athletics: [["ability:str"], ["ability:con"]],
+  arcana: [["traits"], ["actions"], ["ac", "hp"]],
+  history: [["traits"], ["actions"], ["ac", "hp"]],
+  nature: [["traits"], ["actions"], ["ac", "hp"]],
+  religion: [["traits"], ["actions"], ["ac", "hp"]],
 };
 
 const BY_ABILITY: Record<Ability, readonly (readonly Facet[])[]> = {
@@ -76,6 +85,7 @@ export function facetsRevealedByCheck(params: { check: RevealCheck; total: numbe
     }
     if (facet === "purse") return gear ? ["purse"] : [];
     if (facet === "actions") return sheet ? Array.from({ length: sheet.actions }, (_, i) => `action:${i}`) : [];
+    if (facet === "traits") return sheet ? Array.from({ length: sheet.traits }, (_, i) => `trait:${i}`) : [];
     return sheet ? [facet] : [];
   });
   return [...new Set(keys)].filter((k) => !params.known.has(k));

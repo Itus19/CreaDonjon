@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERENCES_D_ORDRE } from "../rules/effetsSimultanes";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
 import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "./techniquesDuMoine";
@@ -105,6 +106,8 @@ const zPendingRequestBase = z.object({
   /** V4-172 : les techniques du moine choisies par la phrase, jouées aux dégâts si le coup a porté (Frappe étourdissante, Technique de la Paume, Paume vibratoire). */
   monk_techniques: z.array(z.enum(TECHNIQUES_DU_MOINE)).max(3).optional(),
   inspiration_offer: z.object({ natural: z.number().int().min(1).max(20), total: z.number().int() }).optional(),
+  /** V4-183 : un test d'Influence (la créature, la demande lue) ; raté, la même demande de la même manière attendra 24 heures. */
+  influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
 });
 
 /**
@@ -179,6 +182,12 @@ export const zRuntimeState = z.object({
    * (les lignes déjà en base n'en ont pas) : aucune migration SQL.
    */
   dawn_checked_at: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).nullable().optional(),
+  /**
+   * V4-183 (choix A de l'auteur) — l'ordre des effets simultanés que la
+   * personne a posé d'avance pour son personnage (`effetsSimultanes.ts`).
+   * Absent : soins d'abord. Facultatif : aucune migration SQL.
+   */
+  ordre_des_effets: z.enum(PREFERENCES_D_ORDRE).optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 
