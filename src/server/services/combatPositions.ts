@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
@@ -63,7 +64,7 @@ const arrondi = (n: number) => Math.round(n * 2) / 2;
 const zBudgetDuPas = z.object({ at: z.string(), moved: z.number().optional(), extraMovement: z.number().optional() }).passthrough();
 
 /** V4-182 : les vitesses d'escalade, de nage et de vol de la fiche, en mètres du plan ; absentes sans elles. */
-function vitessesSpecialesEnMetres(sheet: { speeds: Partial<Record<"climb" | "swim" | "fly", { value: number } | undefined>> }): Allure["vitesses"] {
+export function vitessesSpecialesEnMetres(sheet: { speeds: Partial<Record<"climb" | "swim" | "fly", { value: number } | undefined>> }): Allure["vitesses"] {
   const v: Allure["vitesses"] = {};
   for (const k of ["climb", "swim", "fly"] as const) {
     const s = sheet.speeds[k];
@@ -131,7 +132,11 @@ export async function moveParticipant(
   let ficheLue: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
   // Assigné dans `verifierLaManiere` : l'assertion garde le type entier (TypeScript ne suit pas l'affectation dans la fonction).
   let sautCompte = null as { cout: number; elan: boolean; portee: number } | null;
-  const autrement = params.allure !== undefined && params.allure !== "marche" ? params.allure : null;
+  // V4-182 (esquisse A) : un jeton en l'air (marque `en_vol`) vole, quelle que soit la pastille ; « Marcher » le pose d'abord.
+  let autrement: Exclude<AllureDuPas, "marche"> | null = params.allure !== undefined && params.allure !== "marche" ? params.allure : null;
+  const enLAir = (c: unknown) => {
+    if (autrement === null && !params.saut && hauteurEnVol(c) !== null) autrement = "vol";
+  };
   /**
    * V4-182 — avant d'écrire : voler demande une vitesse de vol ; un saut ne va pas au-delà de sa portée.
    * Seulement pendant le tour de ce PJ (le budget du tour dit ce qu'il a déjà couru, pour l'élan).
@@ -167,6 +172,7 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    enLAir(etats);
     objetDeSort = estObjetDeSort(row);
     // L'objet de sort (l'Arme spirituelle) flotte : ni vide, ni allure.
     const refus = objetDeSort ? null : await verifierLaManiere(before, entityId, turnUsageOf(row.turn_usage).budget);
@@ -190,6 +196,7 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    enLAir(etats);
     objetDeSort = row.spell_object === true;
     const refus = objetDeSort ? null : await verifierLaManiere(before, entityId, row.budget);
     if (refus) return refus;

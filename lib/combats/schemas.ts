@@ -116,6 +116,17 @@ export const moveParticipantSchema = z
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;
 
+/** V4-182 (esquisse A) — la hauteur d'un jeton en vol (flèches ▲▼ de la capsule) ; 0 : il se pose. */
+export const hauteurSchema = z.object({ participantId: z.string().uuid(), metres: z.number().finite().min(0).max(150) }).strict();
+export type HauteurInput = z.infer<typeof hauteurSchema>;
+
+/** V4-182 (esquisse A) — la chute d'un jeton en l'air devenu À terre : dés de l'app, total des vrais dés, ou posé sans dommage (MJ). */
+export const chuteSchema = z
+  .object({ participantId: z.string().uuid(), resolution: z.enum(["rouler", "saisir", "poser"]), total: z.number().int().min(0).max(120).optional() })
+  .strict()
+  .refine((c) => c.resolution !== "saisir" || c.total !== undefined, { message: "Le total des dés manque." });
+export type ChuteInput = z.infer<typeof chuteSchema>;
+
 /** V4-147 (esquisse A) — « Placer les jetons » : la place signée par le serveur à l'annonce d'une poussée. */
 export const placerJetonSchema = z.object({ jeton: z.string().min(10).max(2000).regex(/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/) }).strict();
 export type PlacerJetonInput = z.infer<typeof placerJetonSchema>;

@@ -10,10 +10,11 @@ const depense = vi.fn();
 const journal = vi.fn();
 let fiche: { sheet: unknown } = { sheet: {} };
 let budget: unknown = null;
+let etatsDeLaLigne: string[] = [];
 
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", campaign_id: "camp", status: "running", round: 2, turn_index: 0 }),
-  getCombatParticipantById: async () => ({ id: "p1", combat_id: "c1", entity_id: "e1", label: "Ilda", pos_x: 0, pos_y: 0, conditions: [], turn_usage: { reaction_at: null, once: {}, budget }, source_kind: "entity" }),
+  getCombatParticipantById: async () => ({ id: "p1", combat_id: "c1", entity_id: "e1", label: "Ilda", pos_x: 0, pos_y: 0, conditions: etatsDeLaLigne, turn_usage: { reaction_at: null, once: {}, budget }, source_kind: "entity" }),
   updateCombatParticipant: async (...a: unknown[]) => {
     ecrit(...a);
     return {};
@@ -64,6 +65,7 @@ beforeEach(() => {
   depense.mockReset();
   journal.mockReset();
   budget = null;
+  etatsDeLaLigne = [];
   obstacles = [];
   demandes.mockReset();
 });
@@ -75,6 +77,15 @@ describe("V4-182 — l'allure à la table", () => {
     expect(r.ok).toBe(true);
     expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 6, speedMetres: 9 }));
     expect(String(journal.mock.calls[0]?.[2]?.note)).toContain("en grimpant");
+  });
+
+  it("en l'air (marque en_vol) : le pas vole, même sans pastille ; sans vitesse de vol, refusé", async () => {
+    etatsDeLaLigne = ["en_vol:6"];
+    fiche = ficheDe({ fly: { value: 60 } });
+    expect((await bouger({})).ok).toBe(true);
+    expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 3, speedMetres: 18 }));
+    fiche = ficheDe({});
+    expect(await bouger({})).toEqual({ ok: false, reason: "no_fly" });
   });
 
   it("voler : la vitesse de vol compte ; sans elle, refusé avant d'écrire", async () => {

@@ -6,6 +6,7 @@ import { STEADY_AIM_MARKER } from "./roublard";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
+import { libelleEnVol } from "./enVol";
 import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
 /**
@@ -213,6 +214,9 @@ export function conditionLabel(condition: string): string {
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   if (parseAideMarker(condition)) return "Aidé";
+  // V4-182 : en l'air à la table (« En l'air : 6 m »).
+  const enVol = libelleEnVol(condition);
+  if (enVol) return enVol;
   if (lireDefenseMultiattaque(condition)) return "Défense contre les attaques multiples";
   if (condition === MARQUE_HESITATION) return "Hésitant";
   if (condition === MARQUE_OUVERTURE) return "Ébranlé";

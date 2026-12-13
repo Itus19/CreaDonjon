@@ -6,6 +6,7 @@ import type { TerrainDuPlan } from "./planPaths";
 import { freePlaces, PLACE_STEP_METRES } from "./scenePositions";
 import type { SpacePlan } from "../worldgen/spacePlan";
 import { TAILLES, type Taille } from "./tailles";
+import { ETATS_QUI_FONT_TOMBER } from "./enVol";
 
 /**
  * V4-91 — Se déplacer autrement : grimper, nager, ramper, voler, sauter, le
@@ -187,8 +188,6 @@ export function etatDeVolApres(p: {
   return p.avant;
 }
 
-/** Les états qui font tomber une créature en vol (glossaire : Vol) : À terre, et ceux qui la neutralisent. */
-const ETATS_QUI_FONT_TOMBER = ["prone", "incapacitated", "unconscious", "paralyzed", "petrified", "stunned"];
 
 /** V4-182 — la hauteur dont tombe une créature en vol (`tombeEnVol`), ou `null` si elle reste en l'air. */
 export function chuteDuVol(p: { enVol: EnVol | null; etats: readonly string[]; vitesseVol: number; stationnaire?: boolean }): number | null {
