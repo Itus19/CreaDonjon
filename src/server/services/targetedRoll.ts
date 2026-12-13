@@ -9,7 +9,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { concentrationDeLaLigne, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,6 +38,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -529,6 +530,35 @@ export async function applyResolvedEffects(
       ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
       : { mj: [], publiques: [] };
 
+  // V4-168 : à la table (journal du MJ, ou geste signé d'une joueuse), un PJ concentré qui perd des PV reçoit sa
+  // sauvegarde de Constitution, une par coup, par la fenêtre des deux côtés ; tombé à 0 PV, sa concentration tombe
+  // sans jet. Le solo et l'attaque d'opportunité lancent ce jet par le serveur (`jetsDeConcentration`).
+  // Coût (QUOTAS) : rien sans PJ touché.
+  if (params.combatId && (params.gmJournal || params.signedWrites)) {
+    const coupsSurPj = applied.changes.flatMap((c) => {
+      if (c.kind !== "hp" || !c.who.startsWith("participant:")) return [];
+      const id = c.who.slice("participant:".length);
+      const ligne = participants.find((p) => p.id === id);
+      const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
+    });
+    if (coupsSurPj.length > 0) {
+      hintsRompues.push(
+        ...(await demandesDeConcentrationDesPj(supabase, {
+          campaignId: params.campaignId,
+          combatId: params.combatId,
+          callerId: params.callerId,
+          originRollId: params.fromEventId,
+          participants,
+          coups: coupsSurPj,
+          joueuses: new Map((await listCampaignCharacters(supabase, params.campaignId)).map((c) => [c.entity_id, c.user_id])),
+          locale: "fr",
+          callerIsGm: !params.signedWrites,
+        }))
+      );
+    }
+  }
+
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -1002,6 +1032,9 @@ export async function resolveTargetedRoll(
     const lignes = lus ?? participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
     const aura = await abriDeLaCible(lignes);
     const attaquantRow = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-142 : une créature engloutie n'atteint que celle qui l'a engloutie, et seule celle-ci l'atteint.
+    const etatsDe = (r: CombatParticipantRow) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+    if (attaquantRow && abriTotalDEngloutissement({ id: attaquantRow.id, conditions: etatsDe(attaquantRow) }, { id: target.id, conditions: etatsDe(target) })) return "total";
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";

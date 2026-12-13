@@ -1,0 +1,142 @@
+/**
+ * V4-112 (brique C20) — mettre fin à un effet qui dure. Fonction pure : le
+ * service lit les effets en cours sur la cible (`entity_active_effects`) et
+ * ses états ; ici, le moteur tranche ce qui tombe. Le d20 d'un test vient du
+ * générateur du serveur (règle 8).
+ *
+ * Trois manières, qu'une règle combine :
+ *  - **par niveau de sort** (Dissipation de la magie) : tout sort de niveau au
+ *    plus `max_level` prend fin ; au-delà, un test d'incantation (bonus
+ *    `check_bonus`) contre 10 + le niveau du sort. Un effet qui ne vient pas
+ *    d'un sort (la Rage, une aptitude) n'est pas touché ;
+ *  - **par étiquette** (Délivrance des malédictions : `curse`) ;
+ *  - **par état** (Restauration suprême : Charmé, Pétrifié) : les effets qui
+ *    imposent l'état tombent, et l'état posé sans effet (à la main) est retiré.
+ *
+ * `which: "one"` : un seul de ces effets (les Restaurations), celui que la
+ * phrase nomme (`prefer`) d'abord, sinon le premier de la liste de la règle.
+ */
+
+/** Les étiquettes qu'un effet qui dure peut porter ; liste fermée (règle des trois). */
+export const EFFECT_TAGS = ["curse"] as const;
+export type EffectTag = (typeof EFFECT_TAGS)[number];
+
+export interface EndEffectSpec {
+  spells?: { max_level: number; /** `null` : pas de test au-delà. */ check_bonus: number | null };
+  tags?: readonly string[];
+  conditions?: readonly string[];
+  which: "all" | "one";
+}
+
+export interface EffetEnCours {
+  instanceId: string;
+  label: string;
+  /** Le niveau du sort qui l'a posé ; `null` : pas un sort. */
+  spellLevel: number | null;
+  tags: readonly string[];
+  conditions: readonly string[];
+}
+
+export interface CheckRoll {
+  roll: number;
+  total: number;
+  dc: number;
+}
+
+export interface DissipationResult {
+  ended: { instanceId: string; label: string; how: "level" | "check" | "tag" | "condition"; check?: CheckRoll }[];
+  resisted: { instanceId: string; label: string; check: CheckRoll }[];
+  /** Les états de la cible qui tombent (portés par un effet qui tombe, ou posés seuls). */
+  conditionsRemoved: string[];
+}
+
+type Rng = { nextInt(max: number): number };
+
+export function dissiper(spec: EndEffectSpec, effets: readonly EffetEnCours[], etatsDeLaCible: readonly string[], rng: Rng, prefer?: string): DissipationResult {
+  const out: DissipationResult = { ended: [], resisted: [], conditionsRemoved: [] };
+  const finis = new Set<string>();
+  const finir = (e: EffetEnCours, how: DissipationResult["ended"][number]["how"], check?: CheckRoll) => {
+    finis.add(e.instanceId);
+    out.ended.push({ instanceId: e.instanceId, label: e.label, how, ...(check ? { check } : {}) });
+  };
+
+  if (spec.which === "one") {
+    const choix = [...(spec.conditions ?? []).map((k) => ({ k, etat: true })), ...(spec.tags ?? []).map((k) => ({ k, etat: false }))];
+    const ordonnes = prefer ? [...choix.filter((c) => c.k === prefer), ...choix.filter((c) => c.k !== prefer)] : choix;
+    for (const c of ordonnes) {
+      if (c.etat) {
+        const tenants = effets.filter((e) => e.conditions.includes(c.k));
+        if (tenants.length === 0 && !etatsDeLaCible.includes(c.k)) continue;
+        for (const e of tenants) finir(e, "condition");
+        out.conditionsRemoved.push(c.k);
+        return out;
+      }
+      const marque = effets.find((e) => e.tags.includes(c.k));
+      if (marque) {
+        finir(marque, "tag");
+        out.conditionsRemoved.push(...etatsLaches(marque, effets, finis));
+        return out;
+      }
+    }
+    return out;
+  }
+
+  for (const e of effets) {
+    if (spec.tags && e.tags.some((t) => spec.tags!.includes(t))) {
+      finir(e, "tag");
+      continue;
+    }
+    if (spec.conditions && e.conditions.some((k) => spec.conditions!.includes(k))) {
+      finir(e, "condition");
+      continue;
+    }
+    if (spec.spells && e.spellLevel !== null) {
+      if (e.spellLevel <= spec.spells.max_level) {
+        finir(e, "level");
+        continue;
+      }
+      if (spec.spells.check_bonus === null) continue;
+      const roll = rng.nextInt(20) + 1;
+      const check = { roll, total: roll + spec.spells.check_bonus, dc: 10 + e.spellLevel };
+      if (check.total >= check.dc) finir(e, "check", check);
+      else out.resisted.push({ instanceId: e.instanceId, label: e.label, check });
+    }
+  }
+  for (const e of effets) if (finis.has(e.instanceId)) out.conditionsRemoved.push(...etatsLaches(e, effets, finis).filter((k) => !out.conditionsRemoved.includes(k)));
+  for (const k of spec.conditions ?? []) if (etatsDeLaCible.includes(k) && !out.conditionsRemoved.includes(k) && !effets.some((e) => !finis.has(e.instanceId) && e.conditions.includes(k))) out.conditionsRemoved.push(k);
+  return out;
+}
+
+/** Les états d'un effet qui tombe, sauf ceux qu'un autre effet qui reste tient encore. */
+function etatsLaches(e: EffetEnCours, effets: readonly EffetEnCours[], finis: ReadonlySet<string>): string[] {
+  return e.conditions.filter((k) => !effets.some((o) => !finis.has(o.instanceId) && o.conditions.includes(k)));
+}
+
+/** Les mots d'une phrase qui nomment un état ou une étiquette (la Restauration qui lève « la malédiction »). */
+const MOTS: readonly [RegExp, string][] = [
+  [/charm/i, "charmed"],
+  [/p[ée]trifi/i, "petrified"],
+  [/mal[ée]diction|maudit/i, "curse"],
+  [/aveugl/i, "blinded"],
+  [/assourdi|sourd/i, "deafened"],
+  [/empoison|poison/i, "poisoned"],
+  [/paralys/i, "paralyzed"],
+];
+
+/** V4-112 — ce que la phrase du joueur nomme parmi ce que la règle peut lever ; `undefined` : rien de nommé. */
+export function choixNommeDansLaPhrase(texte: string, spec: Pick<EndEffectSpec, "tags" | "conditions">): string | undefined {
+  const possibles = [...(spec.conditions ?? []), ...(spec.tags ?? [])];
+  return MOTS.find(([re, cle]) => possibles.includes(cle) && re.test(texte))?.[1];
+}
+
+/** La phrase du moteur : ce qui prend fin, ce qui résiste (le test lu), ou rien. Le récit la raconte. */
+export function faitsDeDissipation(sort: string, cible: string, r: DissipationResult, nomDEtat: (cle: string) => string): string[] {
+  const faits: string[] = [];
+  const finis = r.ended.map((e) => (e.check ? `${e.label} (test d'incantation : ${e.check.total} contre DD ${e.check.dc})` : e.label));
+  if (finis.length > 0) faits.push(`${sort} : ${finis.join(", ")} prend fin sur ${cible}.`);
+  // Un état posé sans effet qui le tienne (à la main) : il est retiré seul.
+  else if (r.conditionsRemoved.length > 0) faits.push(`${sort} : ${cible} n'est plus ${r.conditionsRemoved.map(nomDEtat).join(", ")}.`);
+  for (const e of r.resisted) faits.push(`${e.label} résiste (test d'incantation : ${e.check.total} contre DD ${e.check.dc}).`);
+  if (faits.length === 0) faits.push(`${sort} : rien à lever sur ${cible}.`);
+  return faits;
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ResolvedEffect } from "./triggers";
 import { estNeutralise } from "./roublard";
+import { concentrationSaveDc } from "./spellCast";
 
 /**
  * V3.1-111 (ADR 0044) — la sauvegarde DEMANDÉE à la cible.
@@ -72,6 +73,11 @@ export const zSaveRequestEffect = z.object({
    * proposées si la sauvegarde est ratée. Leur forme est celle de la fenêtre, validée côté serveur (`zReactionDAllie`).
    */
   allies: z.array(z.unknown()).max(8).optional(),
+  /**
+   * V4-168 : la sauvegarde de Constitution d'un PJ concentré touché à la table, avec le nom de ce qu'il tient.
+   * Ratée, la concentration tombe par le point unique (`breakConcentration`) ; réussie, elle tient.
+   */
+  concentration: z.object({ label: z.string().min(1).max(200) }).strict().optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 /** V4-144 : l'effet qui dure d'une demande, tel que la base l'accepte. */
@@ -120,4 +126,24 @@ export function effectsForSaveOutcome(
   }
   for (const key of outcome.conditions) effects.push({ action: "apply_condition", who, key });
   return effects;
+}
+
+/**
+ * V4-168 — la sauvegarde de Constitution demandée à un PJ concentré qu'un coup touche à la table :
+ * DD 10 ou la moitié des dégâts (plafonné à 30, `concentrationSaveDc`), l'avantage de sa fiche figé
+ * (Esprit occulte). Elle ne fait rien d'elle-même : c'est sa réponse qui rompt ou garde la concentration.
+ */
+export function demandeDeConcentration(p: { cible: string; tenu: string; degats: number; avantage: boolean }): {
+  label: string;
+  ability: "con";
+  dc: number;
+  effect: SaveRequestEffect;
+} {
+  const rien = { damage: 0, conditions: [] };
+  return {
+    label: `Concentration de ${p.cible} (${p.tenu})`,
+    ability: "con",
+    dc: concentrationSaveDc(p.degats),
+    effect: { on_fail: rien, on_success: { ...rien, conditions: [] }, ...(p.avantage ? { roll_mode: "advantage" as const } : {}), concentration: { label: p.tenu } },
+  };
 }
