@@ -173,6 +173,11 @@ describe("V4-91 — le pas sur le plan, avec le terrain", () => {
     expect(ogre.bloque).toBeUndefined();
     expect(ogre.facteur?.({ x: 3.25, y: 3.25 })).toBe(2);
   });
+
+  it("V4-181 — sous Forme gazeuse, aucun espace ne le barre", () => {
+    const ennemi = { point: { x: 3.25, y: 3.25 }, taille: "medium" as const, allie: false, neutralise: false };
+    expect(terrainPourLePas({ allure: marche, soi: "medium", autres: [ennemi], lieuDifficile: false, penetre: true }).bloque).toBeUndefined();
+  });
 });
 
 describe("V4-91 — où retombe un saut sur le plan", () => {

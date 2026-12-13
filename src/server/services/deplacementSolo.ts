@@ -7,7 +7,7 @@ import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, ty
 import type { Point } from "@/src/core/rules/geometry";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
-import { sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
+import { MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
 import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
@@ -94,5 +94,7 @@ export async function terrainDuPjEnCombat(
   } catch (e) {
     console.error("Zones du combat illisibles pour le coût du pas", p.combatId, e);
   }
-  return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
+  // V4-181 : sous Forme gazeuse, il entre dans l'espace des autres et l'occupe.
+  const penetre = Array.isArray(p.pj.conditions) && p.pj.conditions.some((c) => typeof c === "string" && c === MARQUE_FORME_GAZEUSE);
+  return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, penetre, ...(facteurDesZones ? { facteurDesZones } : {}) });
 }

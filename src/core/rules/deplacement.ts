@@ -186,10 +186,12 @@ export function terrainPourLePas(p: {
   autres: readonly AutreSurLePlan[];
   lieuDifficile: boolean;
   facteurDesZones?: (pt: Point) => number;
+  /** V4-181 : il entre dans l'espace d'une autre créature et l'occupe (Forme gazeuse) : aucun espace ne le barre. */
+  penetre?: boolean;
 }): TerrainDuPlan {
   const sol = p.lieuDifficile ? FACTEUR_TERRAIN_DIFFICILE : 1;
   const dansLEspace = (o: AutreSurLePlan, pt: Point) => distance(o.point, pt) < rayonDeLEspace(o.taille) - 1e-9;
-  const barres = p.autres.filter((o) => !peutTraverser({ soi: p.soi, autre: o.taille, allie: o.allie, neutralise: o.neutralise }));
+  const barres = p.penetre ? [] : p.autres.filter((o) => !peutTraverser({ soi: p.soi, autre: o.taille, allie: o.allie, neutralise: o.neutralise }));
   const genants = p.autres.filter((o) => !barres.includes(o) && espaceDifficilePour({ autre: o.taille, allie: o.allie }));
   return {
     surcout: surcoutDeLAllure(p.allure),

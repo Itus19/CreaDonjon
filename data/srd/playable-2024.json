@@ -16382,11 +16382,6 @@
     "coverage": {
       "gaps": [
         {
-          "text": "Elle peut pénétrer dans l’espace d’une autre créature et l’occuper.",
-          "missing": "Le plan ne laisse pas encore deux jetons sur la même case ; le MJ pose le jeton à la main.",
-          "brick": "other"
-        },
-        {
           "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
           "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
           "brick": "other"
