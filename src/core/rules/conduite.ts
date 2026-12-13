@@ -1,0 +1,162 @@
+import { z } from "zod";
+import type { Rng } from "../dice/rng";
+import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+
+/**
+ * V4-114 (C18) — imposer une conduite : le tour de la cible pris dans une
+ * liste FERMÉE d'ordres (Injonction, Suggestion, Confusion, Renvoi des
+ * morts-vivants). Une brique d'effet qui dure (`conduct`) : son porteur, à
+ * son tour, suit l'ordre AVANT son but de combat et son moral (ADR 0122).
+ * L'ordre est fixé à la pose (la variante du sort choisie dans la phrase), ou
+ * tiré au début de chaque tour sur une table (G4, Confusion). Jamais l'IA
+ * pour choisir le geste (règle 8) : le moteur tranche, le récit raconte.
+ */
+export const CONDUCT_ORDERS = [
+  /** Approche : droit vers la source, fin du tour à son contact. */
+  "approach",
+  /** Lâche : laisse tomber ce qu'il tient, fin du tour. */
+  "drop",
+  /** Fuis : tout son tour à s'éloigner de la source. */
+  "flee",
+  /** À terre : se jette À terre, fin du tour. */
+  "grovel",
+  /** Halte : ne bouge pas, ni action ni action Bonus. */
+  "halt",
+  /** « Cesse le combat » : n'attaque ni la source ni ses alliés ; le reste du tour est libre. */
+  "no_attack",
+  /** Confusion 1 : tout son mouvement dans une direction tirée au d4, sans action. */
+  "wander",
+  /** Confusion 7-8 : une attaque au contact contre une créature tirée au hasard ; personne à portée, rien. */
+  "attack_random",
+  /** Confusion 9-10 : il agit à sa guise (son but de combat reprend la main). */
+  "free",
+] as const;
+export type ConductOrder = (typeof CONDUCT_ORDERS)[number];
+
+export const DIRECTIONS = ["north", "east", "south", "west"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+const zConductTable = z
+  .object({
+    die: z.number().int().min(2).max(DE_DE_TABLE_MAX),
+    entries: z.array(z.object({ from: z.number().int().min(1), to: z.number().int().min(1), order: z.enum(CONDUCT_ORDERS) })).min(2).max(20),
+  })
+  .superRefine((t, ctx) => {
+    const erreur = erreurDePlages(t.die, t.entries);
+    if (erreur) ctx.addIssue({ code: "custom", message: erreur });
+  });
+
+/** La brique : un ordre fixé, ou une table tirée à chaque tour du porteur. */
+export const zConductBrick = z.union([z.object({ order: z.enum(CONDUCT_ORDERS) }).strict(), z.object({ table: zConductTable }).strict()]);
+export type ConductBrick = { order: ConductOrder; table?: undefined } | { table: z.infer<typeof zConductTable>; order?: undefined };
+
+/** Ce que le porteur fait de son tour, tranché par le moteur. */
+export type GesteImpose =
+  | { kind: "approach" | "drop" | "flee" | "grovel" | "halt" | "no_attack" | "free" }
+  | { kind: "wander"; direction: Direction }
+  | { kind: "attack_random"; targetId: string | null };
+
+export interface ConduiteDuTour {
+  order: ConductOrder;
+  /** Le dé de la table (Confusion) ; `null` pour un ordre fixé. */
+  roll: number | null;
+  /** Les faces du dé de la table ; `null` pour un ordre fixé. */
+  die: number | null;
+  geste: GesteImpose;
+}
+
+/**
+ * La conduite de ce tour : l'ordre fixé, ou celui que le dé de la table
+ * désigne ; puis ce que l'ordre demande au hasard (la direction au d4, la
+ * créature frappée parmi celles au contact, alliées comprises).
+ */
+export function conduiteDuTour(brique: ConductBrick, rng: Rng, ctx: { aPortee: readonly string[] }): ConduiteDuTour {
+  let order: ConductOrder;
+  let roll: number | null = null;
+  let die: number | null = null;
+  if (brique.table) {
+    die = brique.table.die;
+    const t = tirerSurTable(brique.table.die, brique.table.entries, rng);
+    roll = t.roll;
+    order = t.entree?.order ?? "free";
+  } else {
+    order = brique.order;
+  }
+  return { order, roll, die, geste: gesteDeLOrdre(order, rng, ctx) };
+}
+
+function gesteDeLOrdre(order: ConductOrder, rng: Rng, ctx: { aPortee: readonly string[] }): GesteImpose {
+  if (order === "wander") return { kind: "wander", direction: DIRECTIONS[rng.nextInt(4)] ?? "north" };
+  if (order === "attack_random") return { kind: "attack_random", targetId: ctx.aPortee.length > 0 ? (ctx.aPortee[rng.nextInt(ctx.aPortee.length)] ?? null) : null };
+  return { kind: order };
+}
+
+/** Les mots de chaque ordre, dans l'ordre où on les cherche : « arrête de te battre » avant « arrête ». */
+const MOTS_DES_ORDRES: readonly [ConductOrder, RegExp][] = [
+  ["no_attack", /(cesse[rz]? (le combat|de (te |vous |se )?battre)|arr[êe]te[rz]? de (te |vous |se )?battre|ne (m'|nous )?attaque|baisse[rz]? (ton|votre|les) arme|d[ée]pose[rz]? les armes)/],
+  ["flee", /\b(fuis|fuyez|fuir|va-t-en|allez-vous-en|d[ée]guerpi|d[ée]campe|sauve-toi|partir|pars)\b/],
+  ["approach", /\b(approche[rz]?|viens|venez|venir|rapproche[rz]?|avance[rz]?)\b/],
+  ["drop", /\b(l[âa]che[rz]?|laisse[rz]? tomber|jette[rz]? (ton|votre|ses|son|ta|tes))\b/],
+  ["grovel", /(à genoux|a genoux|prosterne|couche[-\s]toi|couchez-vous|à plat ventre|a plat ventre|\bà terre\b|\brampe[rz]?\b)/],
+  ["halt", /\b(halte|stop|arr[êe]te[rz]?|arr[êe]te-toi|immobile|ne bouge[rz]? plus|fige-toi)\b/],
+];
+
+/** L'ordre que la phrase du joueur nomme, parmi ceux que le sort offre ; aucun nommé : `null`. */
+export function ordreDansLaPhrase(texte: string, offerts: readonly ConductOrder[]): ConductOrder | null {
+  const t = texte.toLowerCase();
+  for (const [ordre, motif] of MOTS_DES_ORDRES) {
+    if (offerts.includes(ordre) && motif.test(t)) return ordre;
+  }
+  return null;
+}
+
+/** Le nom d'un ordre, tel qu'on le crie. */
+export const ORDRE_FR: Record<ConductOrder, string> = {
+  approach: "Approche",
+  drop: "Lâche",
+  flee: "Fuis",
+  grovel: "À terre",
+  halt: "Halte",
+  no_attack: "Cesse le combat",
+  wander: "Erre",
+  attack_random: "Frappe au hasard",
+  free: "Agis à ta guise",
+};
+
+const DIRECTION_FR: Record<Direction, string> = { north: "le nord", east: "l'est", south: "le sud", west: "l'ouest" };
+
+/** La phrase que le moteur donne au récit pour la conduite d'un tour. */
+export function faitDeConduite(p: { nom: string; sourceNom: string; conduite: ConduiteDuTour; libelle?: string; cibleNom?: string | null }): string {
+  const { nom, sourceNom, conduite } = p;
+  const g = conduite.geste;
+  if (conduite.roll !== null) {
+    const tete = `${nom}, sous ${p.libelle ?? "un sort"} (d${conduite.die ?? "?"} : ${conduite.roll}),`;
+    switch (g.kind) {
+      case "wander":
+        return `${tete} n'agit pas et use tout son mouvement vers ${DIRECTION_FR[g.direction]}.`;
+      case "attack_random":
+        return g.targetId ? `${tete} frappe au hasard la créature à son contact : ${p.cibleNom ?? "une créature"}.` : `${tete} n'a personne à son contact à frapper et ne fait rien.`;
+      case "free":
+        return `${tete} agit à sa guise.`;
+      default:
+        return `${tete} ne bouge pas et ne fait rien de son tour.`;
+    }
+  }
+  const ordre = `${nom} obéit à l'ordre « ${ORDRE_FR[conduite.order]} » de ${sourceNom}`;
+  switch (g.kind) {
+    case "approach":
+      return `${ordre} : il va droit vers sa source et finit son tour à son contact.`;
+    case "drop":
+      return `${ordre} : il laisse tomber ce qu'il tient et finit son tour.`;
+    case "flee":
+      return `${ordre} : il passe son tour à s'éloigner.`;
+    case "grovel":
+      return `${ordre} : il se jette à terre et finit son tour.`;
+    case "halt":
+      return `${ordre} : il ne bouge pas et ne fait rien de son tour.`;
+    case "no_attack":
+      return `${ordre} : il n'attaque ni ${sourceNom} ni ses alliés.`;
+    default:
+      return `${ordre}.`;
+  }
+}

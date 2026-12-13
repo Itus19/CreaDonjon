@@ -1,4 +1,5 @@
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
+import { zConductBrick, type ConductBrick } from "./conduite";
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
@@ -76,6 +77,8 @@ export interface ActiveDurableEffect {
   spellLevel?: number;
   /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
   tags?: EffectTag[];
+  /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
+  conduct?: ConductBrick;
 }
 
 export interface RepeatSave {
@@ -158,6 +161,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
+    ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
 
@@ -441,6 +445,8 @@ export const zStoredEffectPayload = z.object({
   /** V4-112 : absents des lignes antérieures. */
   spellLevel: z.number().int().min(0).max(9).optional(),
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
+  /** V4-114 : absent des lignes antérieures. */
+  conduct: zConductBrick.optional(),
 });
 
 export interface StoredEffectRow {
@@ -481,6 +487,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.form ? { form: e.form } : {}),
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
+      ...(e.conduct ? { conduct: e.conduct } : {}),
     },
   };
 }

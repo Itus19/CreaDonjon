@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
 import { EFFECT_TAGS } from "../../rules/dissiper";
+import { zConductBrick } from "../../rules/conduite";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
 
 /**
@@ -323,6 +324,11 @@ export const zDurableEffect = z.object({
   periodic: z.array(zPeriodicBrick).max(4).optional(),
   /** V4-112 (C20) : ses étiquettes, liste fermée (`curse` : une malédiction, que Délivrance des malédictions lève). */
   tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
+  /**
+   * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
+   * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
+   */
+  conduct: zConductBrick.optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

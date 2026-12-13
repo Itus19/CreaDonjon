@@ -3,7 +3,8 @@ import type { EffectNode } from "./triggers";
 import type { EffectsBlockData, SpellCastingTime, SpellDuration } from "../schemas/rule-blocks/spellBlocks";
 import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import type { BudgetKind } from "./actionBudget";
-import type { DurableEffect, TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
+import { appliedEffectIds, type DurableEffect, type TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
+import type { ConductOrder } from "./conduite";
 
 /**
  * V3.2-96 — Lancer un sort en solo : ce que le moteur sait en jouer, et où
@@ -76,6 +77,32 @@ export interface SpellSummary {
   /** V4-112 (C17, C20) : l'effet tel que la fiche l'écrit ; résolu au lancer avec les nombres du lanceur. */
   raise: Extract<EffectNode, { action: "raise_dead" }> | null;
   endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
+  /**
+   * V4-114 (C18) : les ordres fixés que le sort peut imposer, un par variante (Injonction : cinq) ;
+   * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
+   */
+  orders: { variant: string | null; order: ConductOrder }[];
+}
+
+/** V4-114 : l'ordre fixé que pose une liste d'effets (le premier effet qui dure à brique `conduct.order`). */
+function ordreDeLaListe(liste: readonly EffectNode[], durables: readonly DurableEffect[]): ConductOrder | null {
+  for (const id of appliedEffectIds(liste)) {
+    const c = durables.find((d) => d.id === id)?.conduct;
+    if (c && "order" in c) return c.order;
+  }
+  return null;
+}
+
+/** V4-114 : les ordres du sort, effets de base puis variantes. */
+export function ordresDuSort(effects: EffectsBlockData): SpellSummary["orders"] {
+  const base = ordreDeLaListe(effects.effects, effects.durable_effects);
+  return [
+    ...(base ? [{ variant: null, order: base }] : []),
+    ...(effects.variants ?? []).flatMap((v) => {
+      const o = ordreDeLaListe(v.effects, effects.durable_effects);
+      return o ? [{ variant: v.id, order: o }] : [];
+    }),
+  ];
 }
 
 function pushOf(list: readonly EffectNode[] | undefined): SpellSummary["push"] {
@@ -93,14 +120,14 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false, reveal: null, raise: null, endEffect: null };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false, reveal: null, raise: null, endEffect: null, orders: [] };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
   const choix = effects.variants && effects.variants.length > 1 ? effects.variants.map((v) => v.id) : null;
   const compte = effects.targets.count;
   const maxTargets = compte && compte.op === "num" && compte.value >= 1 ? compte.value : 1;
-  const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix, maxTargets };
+  const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix, maxTargets, orders: ordresDuSort(effects) };
   switch (first.action) {
     case "attack": {
       const hit = amountOf(first.on_hit);
