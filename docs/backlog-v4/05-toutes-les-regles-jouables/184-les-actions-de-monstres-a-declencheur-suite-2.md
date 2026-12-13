@@ -12,7 +12,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Sorts de renfort** lancés en action bonus en solo : Bénédiction, Sanctuaire, Invisibilité, Arme spirituelle, Restauration partielle (Aide divine de l'acolyte et du prêtre).
 - **Engloutir, la suite** : la grenouille et le crapaud géants (une action, sans sauvegarde), le kraken (des dégâts d'abord) ; un PNJ englouti qui fait régurgiter ; l'abri de l'engloutissement contre un sort du personnage en solo.
 - **Le trajet d'un téléport** (il suit aujourd'hui le chemin à pied) ; **la taille d'une forme** (l'hybride de taille G d'un lycanthrope, les formes du vampire).
-- **Limites de V4-176** : le Moulinet qui quitte l'allonge du personnage (attaque d'opportunité offerte) ; Détourner l'attaque à la table, contre un sort à jet d'attaque, contre l'attaque d'un allié du personnage, et quand le coup aurait raté (le moteur ne le joue que s'il touche, comme la Parade) ; l'abri de l'allié qui prend la place.
+- **Les états à durée en tours** (« until the end of the cloaker's next turn ») : Gémissement, Regard effroyable ; l'immunité de 24 h après une réussite ; Effroi et Visage troublant à la table (en solo depuis V4-176), et leur fin d'office après 1 minute.
+- **Limites de V4-176** : Détourner l'attaque à la table, contre un sort à jet d'attaque, contre l'attaque d'un allié du personnage, et quand le coup aurait raté (le moteur ne le joue que s'il touche, comme la Parade) ; l'abri de l'allié qui prend la place.
 
 **Critères d'acceptation**
 - [ ] En solo, une pieuvre géante lâche son Nuage d'encre et s'éloigne, et un prêtre lance Bénédiction en action bonus.

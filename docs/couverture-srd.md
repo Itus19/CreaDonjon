@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 275 | 18 | 98 | 391 | 70 % |
+| Aptitudes et dons | 279 | 14 | 98 | 391 | 71 % |
 | Sorts | 113 | 7 | 219 | 339 | 33 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 100 | 234 | 0 | 334 | 30 % |
+| Monstres | 101 | 233 | 0 | 334 | 30 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 600 | 291 | 599 | 1490 | 40 % |
+| **Ensemble** | 605 | 286 | 599 | 1490 | 41 % |
 
 ## Lacunes par brique
 
@@ -38,9 +38,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 95 |
+| `monster_action` (Action de monstre) | 93 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 29 |
+| `other` (Autre) | 25 |
 
 ## Règles concernées, par brique
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 95
+### `monster_action` (Action de monstre) — 93
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
@@ -95,7 +95,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Fanatique de secte (`cult-fanatic`) : Spiritual Weapon (2/Day)
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Déva (`deva`) : Divine Aid (2/Day)
-- Doppelganger (`doppelganger`) : Unsettling Visage (Recharge 6)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Dryade (`dryad`) : Tree Stride
@@ -129,7 +128,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Araignée de phase (`phase-spider`) : Ethereal Jaunt
 - Planétar (`planetar`) : Divine Aid (2/Day)
 - Prêtre (`priest`) : Divine Aid (3/Day)
-- Quasit (`quasit`) : Scare (1/Day)
 - Quasit (`quasit`) : Shape-Shift
 - Rukh (`roc`) : Swoop (Recharge 5-6)
 - Enlaceur (`roper`) : Reel
@@ -505,18 +503,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 29
+### `other` (Autre) — 25
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
-- Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
-- Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
-- Engagement du maître des chaînes (`eldritch-invocation-investment-of-the-chain-master`) : Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
-- Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné

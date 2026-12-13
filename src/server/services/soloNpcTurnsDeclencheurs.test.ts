@@ -89,6 +89,15 @@ FICHES.gnoll = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.quasit = {
+  __v: 1, size: "Tiny", creature_type: "Fiend", ac: { value: 13 }, hp: { value: 25 }, speed: "12 m",
+  abilities: { str: 5, dex: 17, con: 10, int: 7, wis: 10, cha: 10 }, traits: [],
+  actions: [
+    { name: "Rend", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Slashing damage, and the target has the Poisoned condition until the start of the quasit's next turn." },
+    { name: "Scare (1/Day)", text: "Wisdom Saving Throw: DC 12, one creature within 20 feet. Failure: The target has the Frightened condition. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success. After 1 minute, it succeeds automatically.", play: { cost: "action", usage: { kind: "per_day", times: 1 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -234,5 +243,17 @@ describe("V4-176 — le Moulinet du gnoll", () => {
     lignes = [{ ...pj(), hp_current: 30 }, gnoll({ resources_used: { rampage: 1 } })];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("enchaîne");
+  });
+});
+
+describe("V4-176 — l'Effroi du quasit, une sauvegarde refaite", () => {
+  it("raté, le personnage est effrayé, tenu par un effet qui dure dont la sauvegarde se refait à la fin de ses tours", async () => {
+    lignes = [pj(), { id: "p-quasit", entity_id: "quasit", label: "le quasit", is_ally: false, initiative: 10, display_order: 1, hp_current: 25, hp_max: 25, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le quasit utilise Scare.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "frightened" });
+    expect(effetsPoses).toHaveLength(1);
+    expect(effetsPoses[0]!.bearer).toEqual({ entityId: "pj" });
+    expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "wis", dc: 12 }, conditions: ["frightened"] });
   });
 });

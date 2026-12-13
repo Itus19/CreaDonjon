@@ -4,6 +4,7 @@ import { rollDice } from "../dice/roll";
 import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
+import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 
 /**
  * V4-142 — les actions de monstres à déclencheur que la fiche de créature
@@ -338,5 +339,12 @@ export function allieDuDetournement<T extends { id: string; taille: Taille | nul
 
 /** Une action que ce module joue (engloutir, se fractionner, Moulinet, Détourner l'attaque) : le relevé ne la compte plus « décrite ». */
 export function actionADeclencheur(a: ActionDeFiche): boolean {
-  return engloutissementDe([a]) !== null || divisionDe([a]) !== null || moulinetDe([a]) !== null || detournementDe([a]) !== null;
+  return (
+    engloutissementDe([a]) !== null ||
+    divisionDe([a]) !== null ||
+    moulinetDe([a]) !== null ||
+    detournementDe([a]) !== null ||
+    // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
+    (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
+  );
 }

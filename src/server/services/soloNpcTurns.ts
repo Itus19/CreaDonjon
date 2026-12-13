@@ -312,7 +312,7 @@ export async function jouerTourDesPnj(
     if (usages.length > 0) {
       ressources.set(b.entity_id, usages);
       const bornees = parsed.data.actions.flatMap((a) => {
-        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a) : null;
+        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a, { repetee: true }) : null;
         return lue ? [lue] : [];
       });
       if (bornees.length > 0) capacites.set(b.entity_id, bornees);
@@ -1660,6 +1660,11 @@ export async function jouerTourDesPnj(
       payload: row.payload as unknown as Json,
     });
   };
+  /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
+  const tenirSiRepetee = async (cap: NpcSaveAction, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
+    if (!cap.repetee || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
+    await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id });
+  };
   /**
    * V4-114 (C18) — la conduite imposée par le sort d'un PNJ (l'ordre d'Injonction, la table de Confusion), rangée sur
    * la ligne de qui a raté (le personnage : son entité), comme `soloSpells` pour le personnage qui lance. Son état
@@ -1757,8 +1762,8 @@ export async function jouerTourDesPnj(
   /**
    * V4-176 — le Moulinet (gnoll, hyène géante), en action bonus juste après ses attaques : la moitié de sa
    * Vitesse, puis l'attaque nommée par la fiche, contre l'ennemi debout le plus proche qu'il atteint ainsi (sa
-   * cible d'avant d'abord). Il ne quitte pas l'allonge du personnage pour ça (l'attaque d'opportunité n'est pas
-   * offerte ici). Rend `true` si le tour attend une réponse du personnage (sa fenêtre de réaction).
+   * cible d'avant d'abord). S'il quitte l'allonge du personnage, le tour attend sa réponse (l'attaque
+   * d'opportunité), puis il frappe. Rend `true` si le tour attend une réponse du personnage.
    */
   const moulinetApres = async (pnj: CombatParticipantRow, cibleDAvant: CombatParticipantRow, vitesse: number): Promise<boolean> => {
     const ouvert = moulinetsOuverts.delete(pnj.id);
@@ -1777,7 +1782,28 @@ export async function jouerTourDesPnj(
         const auContact = contactEntre(pnj, cible) === true;
         const m = auContact || !(attaque.melee && !attaque.ranged) ? null : moveToward(plan!, at, pnj.id, cible.id, demi);
         if (!auContact && attaque.melee && !attaque.ranged && !m?.contact) continue;
-        if (m && m.metres > 0 && quitteLAllongeDuPj(pnj, m.point)) continue;
+        // Son bond le sort de l'allonge du personnage, sans se désengager : le tour attend sa réponse (V4-65), puis il frappe.
+        if (m && m.metres > 0 && quitteLAllongeDuPj(pnj, m.point)) {
+          depenserActionBonus(pnj, profil.usage);
+          faits.push(`${pnj.label} enchaîne (${abilityName(profil.nom)}, action bonus) et quitte l'allonge de ${pj.label} sans se désengager : ${pj.label} peut le frapper au passage.`);
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: 0,
+            total: 0,
+            degats: 0,
+            critique: false,
+            ca: 0,
+            phrase: ` bondit (${metresFr(m.metres)}) et`,
+            types: "",
+            opportunite: true,
+            vers: m.point,
+            cibleId: cible.id,
+            suite: [attaque.name],
+          };
+          return true;
+        }
         const abri = (() => {
           const avant = m && m.metres > 0 ? at[pnj.id] : undefined;
           if (m && m.metres > 0) at[pnj.id] = m.point;
@@ -2206,6 +2232,8 @@ export async function jouerTourDesPnj(
         faits.push(reussi ? `${pj.label} réussit finalement sa sauvegarde de ${ABILITY_LABELS[sv.ability]} contre ${sv.nom}${quoi}.` : `${enAttente.phrase}, même après sa réaction${quoi}.`);
         // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
         await toucher(pj, 0, refaite.etats);
+        // V4-176 : l'état qu'elle secoue par une sauvegarde refaite à la fin de ses tours, tenu par un effet qui dure.
+        if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: false, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id });
         if (await degatsSansAttaqueSurLePj(pnj, refaite.degats, clesDesTypesDeDegats(enAttente.types)[0] ?? null, `${sv.nom} de ${pnj.label} atteint ${pj.label}`)) break;
         continue;
       }
@@ -3235,6 +3263,7 @@ export async function jouerTourDesPnj(
                   etat: cap.failCondition,
                   moitie: cap.halfOnSuccess,
                   ...(derobade ? { derobade } : {}),
+                  ...(cap.repetee ? { repetee: true as const } : {}),
                 },
               };
               faits.push(`${p.label} rate sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})… ${p.label} peut réagir.`);
@@ -3245,6 +3274,7 @@ export async function jouerTourDesPnj(
               const refaite = issueDeSauvegardeRefaite(cap, r.degatsLances, true, derobade);
               faits.push(`${p.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}${refaite.degats > 0 ? ` : ${refaite.degats} dégâts ${type}` : ""}.`);
               await toucher(p, 0, refaite.etats);
+              await tenirSiRepetee(cap, p, refaite.etats, pnj);
               degatsDuPjCap = refaite.degats;
               continue;
             }
@@ -3255,10 +3285,12 @@ export async function jouerTourDesPnj(
           );
           if (p.id === pj.id) {
             await toucher(p, 0, issue.etats);
+            await tenirSiRepetee(cap, p, issue.etats, pnj);
             degatsDuPjCap = issue.degats;
             continue;
           }
           await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
+          await tenirSiRepetee(cap, p, issue.etats, pnj);
         }
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
         if (enPause) break;

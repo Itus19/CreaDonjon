@@ -201,5 +201,9 @@ describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
   it("le relevé de couverture les compte jouées", () => {
     expect(actionADeclencheur({ name: "Redirect Attack", text: DETOURNER, play: { cost: "reaction" } })).toBe(true);
     expect(actionADeclencheur(bonus("Rampage (1/Day)", MOULINET_GNOLL))).toBe(true);
+    const effroi = "Wisdom Saving Throw: DC 10, one creature within 20 feet. Failure: The target has the Frightened condition. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success. After 1 minute, it succeeds automatically.";
+    expect(actionADeclencheur({ name: "Scare (1/Day)", text: effroi })).toBe(true);
+    // Sans usage borné, le tour solo ne la choisit pas encore.
+    expect(actionADeclencheur({ name: "Scare", text: effroi })).toBe(false);
   });
 });

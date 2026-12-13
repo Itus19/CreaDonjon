@@ -37,6 +37,16 @@ export interface NpcSaveAction {
   failCondition: string | null;
   /** « Success: Half damage ». */
   halfOnSuccess: boolean;
+  /**
+   * V4-176 : l'état se secoue par une sauvegarde refaite à la fin de chacun des tours de la cible (« repeats the
+   * save at the end of each of its turns ») ; seulement lu avec l'option `repetee` (l'appelant tient l'état par un effet qui dure).
+   */
+  repetee?: true;
+}
+
+/** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
+export interface OptionsDeLecture {
+  repetee?: boolean;
 }
 
 const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
@@ -46,9 +56,9 @@ const DEGATS = /^\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+([A-Za-z]+) d
 const ETAT = /the target has the (\w+) condition/i;
 
 /** V4-60 (ADR 0160) — l'action à sauvegarde que décrit la fiche en briques (`play`), sinon son texte (anglais, puis français). */
-export function npcSaveActionFromAction(action: ActionDeFiche): NpcSaveAction | null {
+export function npcSaveActionFromAction(action: ActionDeFiche, options: OptionsDeLecture = {}): NpcSaveAction | null {
   const jouee = action.play ? npcSaveActionFromPlay(action.name, action.play) : null;
-  return jouee ?? npcSaveActionFromText(action);
+  return jouee ?? npcSaveActionFromText(action, options);
 }
 
 /** La moitié d'une formule, arrondie à l'inférieur, telle que l'écrit une branche « Réussite : demi-dégâts ». */
@@ -111,12 +121,14 @@ function npcSaveActionFromFrench(action: { name: string; text: string }): NpcSav
 }
 
 /** L'action à sauvegarde lue dans son texte : la forme anglaise du SRD 2024, sinon sa traduction officielle. */
-export function npcSaveActionFromText(action: { name: string; text: string }): NpcSaveAction | null {
+export function npcSaveActionFromText(action: { name: string; text: string }, options: OptionsDeLecture = {}): NpcSaveAction | null {
   const m = TETE.exec(action.text.trim());
   if (!m) return npcSaveActionFromFrench(action);
   const echec = m[4]!;
+  // V4-176 : un état seul que la cible secoue à la fin de chacun de ses tours, quand l'appelant sait le tenir.
+  const repetee = options.repetee === true && /repeats the save,? (?:at the end of each of its turns, )?ending the effect on itself on a success|At the end of each of its turns, the target repeats the save/i.test(echec) && !/until the end of|first failure/i.test(action.text);
   // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
-  if (/repeats the save|until the end of|first failure/i.test(action.text)) return null;
+  if (!repetee && /repeats the save|until the end of|first failure/i.test(action.text)) return null;
   const z = ZONE.exec(m[3]!);
   const type = z ? z[2]!.toLowerCase() : null;
   // V4-55 : la zone est une `EffectArea` en mètres, comme celle d'un sort.
@@ -131,6 +143,8 @@ export function npcSaveActionFromText(action: { name: string; text: string }): N
   const etat = ETAT.exec(echec);
   const failCondition = etat ? etat[1]!.toLowerCase() : null;
   if (!failDamage && !failCondition) return null;
+  // V4-176 : seulement un état seul ; des dégâts avec l'état répété ne se lisent pas encore.
+  if (repetee && (failDamage || !failCondition)) return null;
   return {
     name: action.name,
     ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
@@ -139,6 +153,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }): N
     failDamage,
     failCondition,
     halfOnSuccess: /^half damage/i.test((m[5] ?? "").trim()),
+    ...(repetee ? { repetee: true as const } : {}),
   };
 }
 

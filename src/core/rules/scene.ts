@@ -293,6 +293,8 @@ export interface SceneState {
       etat: string | null;
       moitie: boolean;
       derobade?: { conditions: string[] };
+      /** V4-176 : l'état ratée se secoue par une sauvegarde refaite à la fin de chacun de ses tours (tenu par un effet qui dure). */
+      repetee?: true;
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -583,6 +585,7 @@ export const zSceneState = z.object({
           etat: z.string().max(40).nullable(),
           moitie: z.boolean(),
           derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
+          repetee: z.literal(true).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),
