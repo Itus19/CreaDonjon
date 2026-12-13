@@ -33,6 +33,7 @@ import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUs
 import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
+import { fenetresApresDegatsALaTable, type DegatsSurUnPj } from "@/src/server/services/reactionApresDegatsTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -77,6 +78,8 @@ async function jouerLesCoups(
   const effets: ResolvedEffect[] = [];
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const datees = new Map<string, Set<string>>();
+  /** V4-173 : les dégâts tombés sur un PJ ; une réaction aux dégâts subis s'offre après coup. */
+  const surDesPj: DegatsSurUnPj[] = [];
   /** V4-115 (F3) : les Résistances légendaires employées dans ce lot, par ligne. */
   const employees = new Map<string, number>();
   for (const { ligne, du } of p.coups) {
@@ -108,6 +111,7 @@ async function jouerLesCoups(
     }
     if (issue.degats) {
       effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
+      if (estPj) surDesPj.push({ ligne, montant: issue.degats.amount, type: issue.degats.damage_type, quoi: du.zone.label });
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
@@ -131,6 +135,8 @@ async function jouerLesCoups(
       defenses,
       ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
     });
+    const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: surDesPj, callerIsGm: p.callerIsGm, locale: "fr" });
+    if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
   // V4-115 (F3) : les Résistances employées, décomptées sur la ligne du monstre (journal du MJ, ou écriture signée).
@@ -292,6 +298,11 @@ export async function zonesALaBascule(
       }
       await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true });
       phrases.push(...dites);
+      // V4-173 : un PJ qui subit l'effet de chaque tour peut encore y réagir (Défense du chasseur supérieure), après coup.
+      if (ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id)) {
+        const coups = effets.flatMap((e) => (e.action === "deal_damage" ? [{ ligne, montant: e.amount, type: e.damage_type ?? null, quoi: periodiques.map((x) => x.label).join(", ") }] : []));
+        if ((await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups, callerIsGm: true, locale: "fr" })).length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
+      }
     }
     // D5 : les zones où la créature commence ou finit son tour.
     const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });

@@ -262,22 +262,30 @@ export async function answerSaveRequest(
   }
 
   // V4-173 : la sauvegarde tranchée, ses dégâts sur le PJ peuvent appeler une réaction aux dégâts subis (Défense du
-  // chasseur supérieure, d'office dans le type des dégâts). Rien n'est encore écrit : la demande reste en attente.
-  // Coût : aucune lecture sans réaction aux dégâts sur sa fiche ; sinon le réservoir du PJ et une écriture si elle s'ouvre.
-  if (params.preset?.degatsMultiplies === undefined && answeringAsTarget && ctx && request.target_entity_id && ctx.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.roll === "damage"))) {
-    const degats = effectsForSaveOutcome(effect.data, total >= request.dc, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: [] }).find(
-      (e): e is Extract<ReturnType<typeof effectsForSaveOutcome>[number], { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0,
-    );
+  // chasseur supérieure, d'office dans le type des dégâts), que la joueuse réponde ou que le MJ saisisse sa réponse
+  // (sa joueuse répond alors à la fenêtre). Rien n'est encore écrit : la demande reste en attente.
+  // Coût : rien sans dégâts sur un PJ ; le MJ lit sa fiche (une lecture) ; sans réaction aux dégâts dessus, rien de plus ;
+  // sinon le réservoir du PJ et une écriture si la fenêtre s'ouvre.
+  const pjVise = request.target_entity_id !== null && request.target_user_id !== null ? { entityId: request.target_entity_id, userId: request.target_user_id } : null;
+  const degatsSurLePj =
+    params.preset?.degatsMultiplies === undefined && pjVise
+      ? effectsForSaveOutcome(effect.data, total >= request.dc, pjVise.entityId, { ability: request.ability, evasion: ctx?.sheet.evasion ?? false, conditions: [] }).find(
+          (e): e is Extract<ReturnType<typeof effectsForSaveOutcome>[number], { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0,
+        )
+      : undefined;
+  const fichePj = degatsSurLePj && pjVise ? (answeringAsTarget ? ctx : await resolveCharacterActionContext(supabase, pjVise.entityId, request.campaign_id, params.locale)) : null;
+  if (pjVise && fichePj && fichePj.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.roll === "damage"))) {
+    const degats = degatsSurLePj;
     if (degats) {
-      const { pool, combat } = await selfReactorPool(supabase, { campaignId: request.campaign_id, entityId: request.target_entity_id, userId: params.callerId, callerIsGm: false, loaded: ctx, locale: params.locale });
+      const { pool, combat } = await selfReactorPool(supabase, { campaignId: request.campaign_id, entityId: pjVise.entityId, userId: pjVise.userId, callerIsGm: !answeringAsTarget, loaded: fichePj, locale: params.locale });
       const r = await interveneOnRoll(supabase, {
-        callerIsGm: false,
+        callerIsGm: !answeringAsTarget,
         campaignId: request.campaign_id,
         combat,
         roll: {
           kind: "damage",
           roller: `save_request:${request.id}`,
-          target: request.target_entity_id,
+          target: pjVise.entityId,
           natural: null,
           total: degats.amount,
           critRange: 20,
@@ -290,7 +298,7 @@ export async function answerSaveRequest(
         },
         pool,
         label: `${request.label} : ${degats.amount} dégâts`,
-        resume: { requestId: request.id, input: params.input, apresSauvegarde: { natural, total } },
+        resume: { requestId: request.id, input: params.input, apresSauvegarde: { natural, total }, ...(answeringAsTarget ? {} : { callerIsGm: true }) },
         origin: "save_request",
         locale: params.locale,
       });
@@ -430,7 +438,11 @@ export async function answerSaveRequest(
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
   // V4-125 : la Esquive totale d'un personnage visé, lue sur sa fiche quand elle est chargée.
   const etatsCible = Array.isArray(cibleParticipant?.conditions) ? cibleParticipant.conditions.filter((c): c is string => typeof c === "string") : [];
-  const effetsMj = effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasion, conditions: etatsCible } : undefined);
+  // V4-173 : les dégâts réduits par une réaction aux dégâts subis du PJ dont le MJ a saisi la réponse.
+  const effetsMj = multiplierLesDegats(
+    effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasion, conditions: etatsCible } : undefined),
+    params.preset?.degatsMultiplies ?? 1,
+  );
   const defensesCible =
     cibleParticipant && effetsMj.some((e) => e.action === "deal_damage" && e.damage_type)
       ? await targetDamageDefenses(supabase, { target: cibleParticipant, isPc: request.target_user_id !== null, campaignId: request.campaign_id, worldId: campaign.worldId, locale: params.locale })

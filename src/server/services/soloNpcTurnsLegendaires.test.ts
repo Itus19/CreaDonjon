@@ -29,12 +29,22 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone: "engaged" })),
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "dragon", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but: "vaincre", protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+    ...(pauseStockee ? { npcEnPause: pauseStockee } : {}),
   }),
-  putSceneState: async () => undefined,
+  putSceneState: async (_s: unknown, p: { state: { npcEnPause?: unknown } }) => {
+    pauseStockee = p.state.npcEnPause;
+  },
 }));
+/** V4-173 : la pause écrite par le tour (et relue à la reprise), et la réponse de la fenêtre sur les dégâts. */
+let pauseStockee: unknown = undefined;
+let fenetreOuverte = false;
 vi.mock("@/src/server/services/soloRollWindow", () => ({
   fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
-  fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => ({ kind: "continue", degats: p.degats, names: null }),
+  fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => {
+    if (!fenetreOuverte) return { kind: "continue", degats: p.degats, names: null };
+    fenetreOuverte = false;
+    return { kind: "window", windowId: "w1" };
+  },
 }));
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 2 }),
@@ -131,6 +141,8 @@ beforeEach(() => {
   };
   effetsAppliques = [];
   ecritures.length = 0;
+  pauseStockee = undefined;
+  fenetreOuverte = false;
 });
 
 describe("V4-115 — les actions légendaires au tour solo", () => {
@@ -219,5 +231,23 @@ describe("V4-115 — la Régénération du troll au tour solo", () => {
     lignes = [pj(), troll(0)];
     const faits = await jouer();
     expect(faits.some((f) => f.includes("régénère"))).toBe(false);
+  });
+});
+
+describe("V4-173 — une action légendaire qui blesse le personnage ouvre la fenêtre sur ses dégâts", () => {
+  it("le tour attend avant celui du dragon ; à la reprise, les dégâts réduits tombent puis le dragon joue son tour", async () => {
+    lignes = [pj(), dragon(), gobelin()];
+    fenetreOuverte = true;
+    const avant = await jouer();
+    expect(avant.join(" ")).toContain("Ysolde peut réagir.");
+    expect(avant.some((f) => f.startsWith("le dragon attaque") && !f.includes("légendaire"))).toBe(false);
+    expect(pauseStockee).toMatchObject({ pnjParticipantId: "p-dragon", surLesDegats: true, legendaire: { fin: false, finissantAvant: "p-pj" } });
+    effetsAppliques = [];
+    const apres = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-dragon", touche: true, bonusCaPj: 0, degats: 3 } });
+    expect(apres.join(" ")).toContain("Dégâts : 3");
+    expect(effetsAppliques.find((e) => e.action === "deal_damage" && e.who === "participant:p-pj")?.amount).toBe(3);
+    // Puis son tour, et celui du gobelin.
+    expect(apres.some((f) => f.startsWith("le dragon attaque") && !f.includes("légendaire"))).toBe(true);
+    expect(apres.some((f) => f.startsWith("le gobelin attaque"))).toBe(true);
   });
 });
