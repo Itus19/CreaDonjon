@@ -144,7 +144,7 @@ export default function EcranDeBataille({
 
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
           <section className="flex min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
-            <div className="min-h-0 flex-1">
+            <div className="min-h-0 flex-1 overflow-hidden">
             <PlanCombat
               remplir
               jetons={jetonsDepuisLignes(participants, actifId)}

@@ -440,6 +440,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
 
   return (
     <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
+      {/* V4-166 : en peinture, la barre des sortes prend la place des boutons du plan, sur une seule ligne, pour que le plan garde sa hauteur. */}
+      {!peinture && (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BOUTON_PETIT} onClick={() => setVue((v) => zoomerAutour(v, cadre, { x: cadre.largeur / 2, y: cadre.hauteur / 2 }, 1.5))} aria-label={t("zoomer")}>
           +
@@ -477,10 +479,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           </button>
         )}
       </div>
+      )}
 
       {peinture && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent bg-accent/10 px-2.5 py-1.5" role="group" aria-label={t("obstacles.barre")} data-testid="barre-obstacles">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("obstacles.consigne")}</span>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto rounded-xl border border-accent bg-accent/10 px-2.5 py-1.5" role="group" aria-label={t("obstacles.barre")} data-testid="barre-obstacles">
+          <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-ink-muted">{t("obstacles.consigne")}</span>
           {OUTILS_DE_PEINTURE.map((o) => (
             <button
               key={o}
@@ -488,12 +491,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               aria-pressed={peinture.outil === o}
               disabled={peinture.occupe}
               onClick={() => peinture.onOutil(o)}
-              className={`min-h-11 rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50 ${peinture.outil === o ? "border-accent bg-accent/15 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50 ${peinture.outil === o ? "border-accent bg-accent/15 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
             >
               {t(`obstacles.outil.${PINCEAU_OBSTACLE[o]}`)}
             </button>
           ))}
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             <button type="button" disabled={peinture.occupe} onClick={peinture.onAnnuler} className={BOUTON_PETIT}>
               {t("obstacles.annuler")}
             </button>
@@ -511,7 +514,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
 
       <div
         ref={conteneur}
-        className={`relative w-full touch-none select-none overflow-hidden rounded-xl border border-edge bg-panel-sunken ${remplir ? "min-h-0 flex-1" : "h-[min(60vh,26rem)]"}`}
+        className={`relative w-full touch-none select-none overflow-hidden rounded-xl border border-edge bg-panel-sunken ${remplir ? "min-h-24 flex-1" : "h-[min(60vh,26rem)]"}`}
         onPointerDown={surAppui}
         onPointerMove={surMouvement}
         onPointerUp={(e) => surLever(e, false)}
@@ -669,7 +672,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       </div>
 
       {obstacles.length > 0 && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft" aria-label={t("obstacles.legende")} data-testid="legende-obstacles">
+        <ul className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft" aria-label={t("obstacles.legende")} data-testid="legende-obstacles">
           {(Object.entries(compteParSorte(obstacles)) as [ObstacleKind, number][])
             .filter(([, n]) => n > 0)
             .map(([k, n]) => (
@@ -684,13 +687,13 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       )}
 
       {/* Ce que le plan dit, pour tout le monde (lecteurs d'écran compris). */}
-      <div className="flex flex-col gap-1 text-xs" aria-live="polite">
+      <div className={`flex shrink-0 flex-col gap-1 text-xs ${remplir ? "[&>p]:truncate" : ""}`} aria-live="polite">
         {mesure ? (
           <p className="text-ink" data-testid="plan-distance">
             {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, cases: mesure.cases, n: mesure.metres })}
           </p>
         ) : (
-          <p className="text-ink-muted">{t("aide")}</p>
+          <p className="text-ink-muted" title={t(peinture ? "obstacles.aide" : "aide")}>{t(peinture ? "obstacles.aide" : "aide")}</p>
         )}
         {mouvement && (
           <p className={mouvement.depasse ? "text-accent" : "text-ink-soft"} data-testid="plan-mouvement">

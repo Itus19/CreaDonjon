@@ -2786,6 +2786,7 @@
       "termine": "Terminé",
       "annuler": "Annuler",
       "legende": "Obstacles posés sur le plan",
+      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
       "sorte": {
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",

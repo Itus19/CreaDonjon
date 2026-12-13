@@ -22,7 +22,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Geste | Composant(s) aujourd'hui | Qui le voit | Forme aujourd'hui | Dans l'écran de bataille | Rejoué MJ / joueuse |
 |---|---|---|---|---|---|
 | Jet d'initiative, invitation | `InvitationInitiative` (via `CombatJoueur`), gestes de `BandeauCombat` | joueuse ; MJ | bouton dans l'écran joueuse ; bandeau MJ | Fenêtre chez la joueuse ; ligne « En attente » + saisie par le MJ (V4-159) | ☐ / ☐ |
-| Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☐ / ☐ |
+| Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☑ / ☑ |
 | Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☐ / ☐ |
 | Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
 | Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☐ / ☐ |
@@ -36,7 +36,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☐ / ☐ |
 | Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☐ / — |
 | Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☐ / — |
-| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☐ / ☐ |
+| Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☑ / ☐ |
 | Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☐ / ☐ |
 | Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☐ / ☐ |
 | Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☐ / ☐ |
@@ -46,7 +46,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | PV, PV temporaires, retrait d'un participant | `LigneParticipant` (PATCH et DELETE `participants/[id]`) | MJ | champs de la ligne | Flèches ▲▼ et « ··· » du volet (V4-160) | ☐ / — |
 | Caractéristiques d'un participant | `ActionsParticipant` (route `characteristics`) | MJ | rangée dépliée | Volet de la créature | ☐ / — |
 | Ajouter un participant | `FormulaireAjout` | MJ | formulaire | « + Créature » de la barre du haut | ☐ / — |
-| Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☐ / — |
+| Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☑ / — |
 | Liste des combats | `ListeCombats` | MJ | liste | Inchangée, avant d'entrer dans un combat | ☐ / — |
 | Anneau de PV, origine du combattant | `AnneauPv`, `IconeGenre` | MJ | pastille | Ordre du tour (les deux, sans PV chiffrés des adversaires chez la joueuse) | ☐ / ☐ |
 | Pastilles de classe (Rage, Métamagie, Frappe malicieuse…) | `usePastillesDuBarbare`, `usePastillesDeLEnsorceleur`, `OutilDes` | les deux | pastilles de l'outil de dés | Inchangées dans l'outil de dés ; ressources dans l'`Egaliseur` | ☐ / ☐ |
@@ -64,3 +64,15 @@ Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce prem
 **Dépend de.** V4-158, V4-162, V4-163 (le relevé se fait avant, le contrôle après).
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+*Second temps, premier passage à l'écran (13 décembre 2026).* Rejoué dans le Banc d'essai sur un combat préparé (un gobelin, deux PJ, deux cases de mur, deux abris partiels, deux cases de terrain difficile, une sauvegarde « Toile d'araignée » demandée à Testeuse A), écran du MJ à 1388 × 794 et téléphone de la joueuse (iPhone 13). Combat effacé ensuite.
+- Sauvegarde demandée (ligne 25) : côté MJ, le bandeau doré sous le plan et la pastille « à répondre » de l'ordre du tour ; « Répondre à sa place » ouvre la fenêtre, le dé de la table 15 donne « Toile d'araignée : 16 — réussie (réponse saisie par le MJ) ». Côté joueuse, une seule feuille en bas (Lancer, J'ai un vrai dé, Laisser le MJ saisir), jamais en double ; un 9 saisi donne « 10 — ratée » et pose l'état. ☑ / ☑
+- Attaque ciblée avec abri lu sur le plan et dé de la table (ligne 39, MJ) : « Abri partiel · lu sur le plan · Ignorer », dé 14 → « 14 (dé de la table) + 4 = 18 », l'action du gobelin se marque dépensée. ☑ côté MJ.
+- Barre du haut, « ··· » des corrections rares, peinture des obstacles (lignes 46, 49) : affichés et ouverts côté MJ. La joueuse voit les cases peintes et leur légende sur son plan.
+
+Trois défauts trouvés et corrigés dans la même PR :
+1. En peinture, la barre des sortes passait sur trois lignes et écrasait le plan (on ne voyait plus les cases à peindre). Elle remplace maintenant les boutons du plan, sur une ligne qui défile ; la consigne de peinture prend la place de l'aide.
+2. Le texte sous le plan passait sous le bandeau des demandes. Dans l'écran de bataille, il tient sur une ligne (le texte entier au survol), et le plan garde au moins 6 rem.
+3. Le journal disait « 18 contre CA 16 — touché » alors que l'abri portait la CA à 18 : il donne maintenant la CA qui a tranché (abri, Bouclier compris), pour les attaques d'arme et de sort. Et un état de la SRD posé par une sauvegarde s'écrivait par sa clé anglaise (« subit : restrained ») : il se lit « Entravé ».
+
+Reste à rejouer : les autres lignes du relevé (fenêtres de jet et réactions à un événement, attaque d'opportunité, concentration, jets contre la mort, Se tenir prêt, zones, déplacement forcé, créature pilotée, pastilles de classe), côté MJ et côté joueuse.

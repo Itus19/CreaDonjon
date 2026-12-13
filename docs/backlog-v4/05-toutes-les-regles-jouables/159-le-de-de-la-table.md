@@ -1,4 +1,4 @@
-# ☐ V4-159 — Le dé de la table : saisir le dé seul, l'app applique les règles · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-159 — Le dé de la table : saisir le dé seul, l'app applique les règles · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Le MJ fait attaquer un PJ, saisit 14 : le journal donne « 14 + 7 = 21, touché », et les PV de la cible baissent après les dégâts saisis ou lancés.
-- [ ] Un 20 saisi donne un coup critique ; un 1 un échec.
-- [ ] Une valeur hors bornes est refusée par le schéma.
-- [ ] Le journal distingue un dé saisi d'un dé lancé.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le MJ fait attaquer un PJ, saisit 14 : le journal donne « 14 + 7 = 21, touché », et les PV de la cible baissent après les dégâts saisis ou lancés.
+- [x] Un 20 saisi donne un coup critique ; un 1 un échec.
+- [x] Une valeur hors bornes est refusée par le schéma.
+- [x] Le journal distingue un dé saisi d'un dé lancé.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-158.
 

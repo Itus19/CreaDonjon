@@ -1,4 +1,4 @@
-# ☐ V4-160 — Corriger à la main en combat : PV, épuisement, inspiration, CA, tour · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-160 — Corriger à la main en combat : PV, épuisement, inspiration, CA, tour · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Baisser les PV d'un PJ par la flèche se voit sur sa fiche et au journal, sans jet de concentration.
-- [ ] Rendre l'action d'une créature lui permet de rejouer un bouton d'action ce tour.
-- [ ] Une CA corrigée de +2 change le verdict d'une attaque et disparaît à la fin du combat.
-- [ ] Une joueuse ne peut corriger que ce que Règles actives lui ouvre (test RLS ou de service).
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Baisser les PV d'un PJ par la flèche se voit sur sa fiche et au journal, sans jet de concentration.
+- [x] Rendre l'action d'une créature lui permet de rejouer un bouton d'action ce tour.
+- [x] Une CA corrigée de +2 change le verdict d'une attaque et disparaît à la fin du combat.
+- [x] Une joueuse ne peut corriger que ce que Règles actives lui ouvre (test RLS ou de service).
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-157.
 

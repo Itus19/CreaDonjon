@@ -2781,6 +2781,7 @@
       "termine": "Done",
       "annuler": "Cancel",
       "legende": "Obstacles on the plan",
+      "aide": "Click or drag over squares; the wheel or two fingers zoom. Nothing is saved before “Done”.",
       "sorte": {
         "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
         "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",

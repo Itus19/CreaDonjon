@@ -1,4 +1,4 @@
-# ☐ V4-162 — Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-162 — Réactions et sauvegardes : la même fenêtre chez la joueuse et chez le MJ · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Une attaque d'opportunité offerte à un PJ ouvre la fenêtre des deux côtés ; la réponse du MJ ferme celle de la joueuse.
-- [ ] Une sauvegarde demandée se remplit par le MJ avec un dé saisi.
-- [ ] Deux réponses simultanées : une seule compte, l'autre reçoit un message clair.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une attaque d'opportunité offerte à un PJ ouvre la fenêtre des deux côtés ; la réponse du MJ ferme celle de la joueuse.
+- [x] Une sauvegarde demandée se remplit par le MJ avec un dé saisi.
+- [x] Deux réponses simultanées : une seule compte, l'autre reçoit un message clair.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-158, V4-159.
 

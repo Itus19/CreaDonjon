@@ -18,7 +18,7 @@ describe("ce qu'un joueur lit d'un jet ciblé (V3.1-107, ADR 0069)", () => {
     expect(describeChangeForPlayer({ kind: "hp", who: "n", from: { current: 12, max: 20, temp: 0 }, to: { current: 8, max: 20, temp: 0 }, note: "dégâts" }, () => naivara)).toBe(
       "Naivara : 12 → 8 PV (dégâts)"
     );
-    expect(describeChangeForPlayer({ kind: "condition", who: "w", key: "prone", added: true }, () => gobelin)).toBe("Worg subit : prone");
+    expect(describeChangeForPlayer({ kind: "condition", who: "w", key: "prone", added: true }, () => gobelin)).toBe("Worg subit : À terre");
     expect(describeChangeForPlayer({ kind: "hint", text: "x" }, () => gobelin)).toBeNull();
   });
 
