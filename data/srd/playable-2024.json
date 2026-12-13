@@ -14065,7 +14065,7 @@
     }
   },
   "silence": {
-    "_regle": "Silence (sort, niveau 2, rituel, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 36 m ; les créatures entièrement dedans sont Assourdies et ne peuvent lancer aucun sort à composante verbale (V4-143 : zone posée sur l'objet du sort, D6).",
+    "_regle": "Silence (sort, niveau 2, rituel, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 36 m ; les créatures entièrement dedans sont Assourdies, immunisées aux dégâts de tonnerre, et ne peuvent lancer aucun sort à composante verbale (V4-143 : zone posée sur l'objet du sort, D6 ; V4-179 : immunité au tonnerre par la zone).",
     "activation": {
       "activations": [
         {
@@ -14130,17 +14130,15 @@
             "self": true,
             "scene": {
               "silence": true
-            }
+            },
+            "modifiers": [
+              {
+                "target": "immune.thunder",
+                "op": "add",
+                "value": 1
+              }
+            ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ont l’Immunité contre les dégâts de tonnerre",
-          "missing": "L'immunité au tonnerre dans la sphère se joue à la main.",
-          "brick": "other"
         }
       ]
     }

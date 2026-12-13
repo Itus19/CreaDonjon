@@ -14,12 +14,14 @@ import {
   coteOppose,
   coupsALEntree,
   coupsDuMoment,
+  defensesAvecLesZones,
   dansLeMur,
   etatsDeLaScene,
   figerZone,
   murEntre,
   murEntreLanceurEtCibles,
   murPoseParDeuxPoints,
+  modificateursDesZones,
   murQuiBloqueLePas,
   normaliserAngle,
   presDuCoteActif,
@@ -251,5 +253,21 @@ describe("V4-179 — la forme du mur se lit dans la phrase", () => {
     expect(varianteNommee(variantes, "je lance Mur de feu entre moi et les gobelins")).toBe("line");
     expect(varianteNommee(bloc("wall-of-force").activations[0]!.variants ?? [], "un GLOBE de force sur l'ogre")).toBe("globe");
     expect(varianteNommee([], "rien")).toBeNull();
+  });
+});
+
+describe("V4-179 — le Silence protège du tonnerre", () => {
+  const silence = poser(lancer("silence", 2), { x: 0, y: 0 });
+  it("dans la sphère, l'Immunité au tonnerre ; dehors, rien", () => {
+    expect(modificateursDesZones([silence], { ...ogre, pos: { x: 3, y: 0 } }, camp)[0]?.modifiers).toEqual([{ target: "immune.thunder", op: "add", value: 1 }]);
+    expect(modificateursDesZones([silence], { ...ogre, pos: { x: 9, y: 0 } }, camp)).toEqual([]);
+  });
+});
+
+describe("V4-179 — les défenses d'une zone, pour un monstre", () => {
+  it("s'ajoutent aux siennes, sans doublon", () => {
+    expect(defensesAvecLesZones({ resist: ["fire"], vulnerable: [], immune: ["poison"] }, [{ target: "immune.thunder" }, { target: "immune.poison" }])).toEqual({ resist: ["fire"], vulnerable: [], immune: ["poison", "thunder"] });
+    expect(defensesAvecLesZones(undefined, [{ target: "immune.thunder" }])).toEqual({ resist: [], vulnerable: [], immune: ["thunder"] });
+    expect(defensesAvecLesZones(undefined, [{ target: "speed" }])).toBeUndefined();
   });
 });

@@ -1,5 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { etatsDeLaSceneDeLaLigne } from "@/src/server/services/zonesLecture";
+import { ETAT_SOUS_SILENCE } from "@/src/core/rules/zones";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -76,7 +78,7 @@ const zEnAttente = z.object({
   cibleIds: z.array(z.string().min(1).max(60)).min(1).max(30),
 });
 
-export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible";
+export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible" | /** V4-179 : un sort à composante verbale, lancé depuis un Silence. */ "sous_silence";
 
 /** La fiche d'un lanceur : ses actions écrites (actions et actions légendaires), ses caractéristiques. */
 interface FicheDeLanceur {
@@ -457,6 +459,11 @@ async function jouer(
 
   // V4-109 : un personnage ennemi qui a Contresort à portée ; le sort attend sa réponse, rien n'est dépensé.
   const composantes = (mecanique?.composantes ?? []).filter((c) => !(c === "M" && incantation.sansMateriel));
+  // V4-179 : dans un Silence, la bouche n'est pas libre (rien n'est lu sans objet de sort posé).
+  if (composantes.includes("V")) {
+    const scene = await etatsDeLaSceneDeLaLigne(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: pcs, callerIsGm: true, ligne: acteur });
+    if (scene.includes(ETAT_SOUS_SILENCE)) return { ok: false, reason: "sous_silence" };
+  }
   if (!p.sansContresort && mecanique && niveau >= 1 && composantes.length > 0) {
     const stamp = turnStamp(p.combat.round, p.combat.turn_index);
     const ici = position(acteur);

@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { defensesAvecLesZones } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -896,6 +897,14 @@ export async function targetDamageDefenses(
     }
     return ctx.sheet.damageDefenses;
   }
+  const base = await defensesDeLaFiche(supabase, params);
+  // V4-179 : ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
+  if (!params.zones || !params.lireLignes) return base;
+  const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm });
+  return defensesAvecLesZones(base, deZones.flatMap((z) => z.modifiers));
+}
+
+async function defensesDeLaFiche(supabase: TypedClient, params: { target: CombatParticipantRow; worldId: string; locale: Locale }): Promise<TurnActor["defenses"]> {
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     return monster?.statBlock ? defensesFromStatBlock(monster.statBlock) : undefined;

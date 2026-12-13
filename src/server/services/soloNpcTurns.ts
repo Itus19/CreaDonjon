@@ -4,6 +4,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
+import { etatsDeLaScene, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -21,7 +22,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
-import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { effetsDesZonesPour, lireLesZones, posOf } from "@/src/server/services/zonesLecture";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -361,7 +362,15 @@ export async function jouerTourDesPnj(
     }
     couteuses = reglages !== "not_found" && reglages.solo_costly_components;
   }
-  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac. */
+  // V4-179 : les zones qui durent du combat (un Silence), lues une fois, seulement quand un objet de sort est posé.
+  const zonesDuCombat: ZonePosee[] =
+    incantations.size > 0 && lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
+      ? (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
+          console.error("V4-179 : zones du combat illisibles, le Silence n'est pas lu", combat.id, err);
+          return { zones: [] as ZonePosee[] };
+        })).zones
+      : [];
+  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac (V4-179 : et ceux de la zone où il se tient). */
   const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
     const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
     const nom = (i: InventoryBlockData["items"][number]) => ("label" in i ? i.label : i.ref.kind === "rule" ? i.ref.key : "");
@@ -370,7 +379,7 @@ export async function jouerTourDesPnj(
     return verifierComposantes({
       composantes: m.composantes ?? [],
       material: m.material,
-      etats: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      etats: [...(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []), ...etatsDeLaScene(zonesDuCombat, at[p.id] ?? posOf(p))],
       tenus,
       mageDeGuerre: traits.some((t) => /war caster|mage de guerre/i.test(t.name)),
       couteuses,

@@ -751,3 +751,19 @@ export function varianteNommee(variantes: readonly { id: string; label: Partial<
 function plier(t: string): string {
   return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
+
+/**
+ * V4-179 — les défenses aux dégâts qu'une zone donne à qui s'y tient (le
+ * Silence : Immunité au tonnerre), ajoutées à celles d'une créature sans
+ * fiche de personnage (monstre, PNJ). Un PJ les reçoit par sa fiche relue.
+ */
+export function defensesAvecLesZones<T extends { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] }>(
+  base: T | undefined,
+  modificateurs: readonly { target: string }[],
+): { resist: string[]; vulnerable: string[]; immune: string[] } | T | undefined {
+  const de = (prefixe: string) => modificateurs.flatMap((m) => (m.target.startsWith(prefixe) && !m.target.startsWith("immune.spell.") ? [m.target.slice(prefixe.length)] : []));
+  const ajout = { resist: de("resist."), vulnerable: de("vulnerable."), immune: de("immune.") };
+  if (ajout.resist.length + ajout.vulnerable.length + ajout.immune.length === 0) return base;
+  const union = (a: readonly string[] | undefined, b: string[]) => [...new Set([...(a ?? []), ...b])];
+  return { resist: union(base?.resist, ajout.resist), vulnerable: union(base?.vulnerable, ajout.vulnerable), immune: union(base?.immune, ajout.immune) };
+}
