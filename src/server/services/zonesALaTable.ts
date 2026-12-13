@@ -121,6 +121,8 @@ async function jouerLesCoups(
   }
 
   if (effets.length > 0) {
+    // V4-173 : la fenêtre d'une réaction aux dégâts subis s'ouvre d'abord ; la concentration de ces PJ attend sa reprise.
+    const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: surDesPj, callerIsGm: p.callerIsGm, locale: "fr" });
     await applyResolvedEffects(supabase, {
       campaignId: p.campaignId,
       callerId: p.callerId,
@@ -134,8 +136,8 @@ async function jouerLesCoups(
       participants: p.lignes,
       defenses,
       ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(p.ownEntityId ? [p.ownEntityId] : []) } }),
+      ...(fenetres.length > 0 ? { concentrationPlusTard: new Set(fenetres.map((f) => f.participantId)) } : {}),
     });
-    const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: surDesPj, callerIsGm: p.callerIsGm, locale: "fr" });
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
@@ -296,13 +298,13 @@ export async function zonesALaBascule(
         else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });
         dites.push(`${ligne.label} (${per.label}) : ${per.effet.kind === "heal" ? `regagne ${n} PV` : `${n} dégâts${per.effet.damage_type ? ` (${per.effet.damage_type})` : ""}`}`);
       }
-      await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true });
+      // V4-173 : un PJ qui subit l'effet de chaque tour peut y réagir (Défense du chasseur supérieure) ; la fenêtre
+      // s'ouvre d'abord, sa concentration attend la reprise.
+      const coupsPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id) ? effets.flatMap((e) => (e.action === "deal_damage" ? [{ ligne, montant: e.amount, type: e.damage_type ?? null, quoi: periodiques.map((x) => x.label).join(", ") }] : [])) : [];
+      const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: coupsPj, callerIsGm: true, locale: "fr" });
+      await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true, ...(fenetres.length > 0 ? { concentrationPlusTard: new Set([ligne.id]) } : {}) });
       phrases.push(...dites);
-      // V4-173 : un PJ qui subit l'effet de chaque tour peut encore y réagir (Défense du chasseur supérieure), après coup.
-      if (ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id)) {
-        const coups = effets.flatMap((e) => (e.action === "deal_damage" ? [{ ligne, montant: e.amount, type: e.damage_type ?? null, quoi: periodiques.map((x) => x.label).join(", ") }] : []));
-        if ((await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups, callerIsGm: true, locale: "fr" })).length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
-      }
+      if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
     }
     // D5 : les zones où la créature commence ou finit son tour.
     const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });

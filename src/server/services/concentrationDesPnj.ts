@@ -208,6 +208,11 @@ export async function demandesDeConcentrationDesPj(
     }
     const ctx = await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale);
     if (!ctx) throw new Error(`Fiche introuvable pour la demande de concentration : ${entityId}`);
+    // V4-173 (Chasseur implacable) : subir des dégâts ne rompt pas sa Concentration sur la Marque du chasseur ; aucune demande.
+    if (concentrationTenueSousLesCoups({ sortTenu: concentration.spell_key, protegees: ctx.sheet.concentrationKept })) {
+      faits.push(`${ligne.label} est touché, mais sa concentration sur ${concentration.label} tient (Chasseur implacable).`);
+      continue;
+    }
     for (const degats of coups.degats) {
       const d = demandeDeConcentration({ cible: ligne.label, tenu: concentration.label, degats, avantage: ctx.sheet.concentrationAdvantage === true });
       if (!params.callerIsGm) {

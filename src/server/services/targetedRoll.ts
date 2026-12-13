@@ -303,6 +303,11 @@ export async function applyResolvedEffects(
     gmJournal?: boolean;
     /** V3.1-169 (ADR 0077) : défenses aux dégâts par clé d'acteur, appliquées d'office aux dégâts typés. */
     defenses?: Readonly<Record<string, TurnActor["defenses"]>>;
+    /**
+     * V4-173 : les lignes de PJ dont la sauvegarde de concentration attend une réaction aux dégâts subis (Défense du
+     * chasseur supérieure, offerte après coup) ; elle sera demandée à sa reprise, sur les dégâts réduits.
+     */
+    concentrationPlusTard?: ReadonlySet<string>;
   }
 ): Promise<ApplyEffectsOutcome> {
   const participants = params.participants ?? (params.combatId ? await listCombatParticipants(supabase, params.combatId) : []);
@@ -544,6 +549,7 @@ export async function applyResolvedEffects(
       const id = c.who.slice("participant:".length);
       const ligne = participants.find((p) => p.id === id);
       const degats = c.from.current + c.from.temp - (c.to.current + c.to.temp);
+      if (params.concentrationPlusTard?.has(id)) return [];
       return ligne?.entity_id && pcEntityIds.has(ligne.entity_id) && degats > 0 ? [{ participantId: id, degats, aTerre: c.to.current <= 0 }] : [];
     });
     if (coupsSurPj.length > 0) {
