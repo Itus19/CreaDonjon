@@ -7,7 +7,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -33,7 +33,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -522,14 +522,17 @@ export async function jouerTourDesPnj(
   );
   // V4-130 (D8, D9) : les briques des effets que porte le personnage (Témérité : les attaques contre lui ont l'avantage). Une lecture.
   const pjEntite = pj.entity_id;
-  const briquesDuPj = pjEntite
+  const effetsDuPj = pjEntite
     ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [pjEntite], participantIds: [] }))
         .filter((r) => r.entity_id === pjEntite)
         .flatMap((r) => {
           const e = effectFromRow(r, pjEntite);
-          return e ? [briquesDeLEffet(e)] : [];
+          return e ? [e] : [];
         })
     : [];
+  const briquesDuPj = effetsDuPj.map(briquesDeLEffet);
+  /** V4-114 : le personnage suit déjà un ordre imposé ; un PNJ ne lui en redonne pas un. */
+  let pjSousConduite = effetsDuPj.some((e) => e.conduct);
   // V4-114 (C18) : les conduites imposées (Injonction, Suggestion, Confusion) portées par les PNJ, lues une fois par tour des PNJ.
   const conduites = new Map(
     (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: lignes.filter((l) => l.id !== pj.id).map((l) => l.id) }))
@@ -1365,6 +1368,33 @@ export async function jouerTourDesPnj(
       payload: row.payload as unknown as Json,
     });
   };
+  /**
+   * V4-114 (C18) — la conduite imposée par le sort d'un PNJ (l'ordre d'Injonction, la table de Confusion), rangée sur
+   * la ligne de qui a raté (le personnage : son entité), comme `soloSpells` pour le personnage qui lance. Son état
+   * (Charmé de Suggestion) suit le chemin des sorts qui imposent ; l'effet ne porte que la conduite. Une cible qui
+   * joue plus loin dans ce tour des PNJ la suit déjà.
+   */
+  const poserLesConduites = async (poses: readonly ActiveDurableEffect[], lanceur: CombatParticipantRow, sortKey: string, nom: string, quoi: string) => {
+    for (const c of poses) {
+      const ligne = lignes.find((l) => l.id === c.bearer);
+      if (!ligne || !c.conduct || (pv.get(ligne.id) ?? 0) <= 0) continue;
+      const parEntite = ligne.id === pj.id && pj.entity_id !== null;
+      const effet: ActiveDurableEffect = { ...c, bearer: parEntite ? pj.entity_id! : `participant:${ligne.id}`, source: `participant:${lanceur.id}`, label: nom, conditions: [] };
+      const row = effectToRow(effet, sortKey);
+      const ecrit = await insertFeatureEffect(supabase, {
+        campaignId: params.campaignId,
+        bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: ligne.id },
+        label: row.label,
+        sourceKey: row.source_key,
+        modifiers: row.modifiers as unknown as Json,
+        duration: row.duration as unknown as Json,
+        payload: row.payload as unknown as Json,
+      });
+      if (ligne.id === pj.id) pjSousConduite = true;
+      else conduites.set(ligne.id, { ...effet, instanceId: ecrit.id });
+      faits.push(c.conduct.table ? `${ligne.label} est sous ${quoi} : son comportement se tire au d${c.conduct.table.die} au début de chacun de ses tours.` : c.untilTurnEnd ? `${ligne.label} suivra l'ordre à son prochain tour.` : `${ligne.label} suit l'ordre tant que dure le sort.`);
+    }
+  };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[], types: readonly string[] = [], parts?: readonly PartDeDegats[]) => {
     if (degats > 0) {
@@ -1679,6 +1709,12 @@ export async function jouerTourDesPnj(
             await toucher(ligne, 0, tenu.etats);
             if (tenu.concentration || tenu.repete) await tenirLEtatDuSort(ligne, { sortKey: sortEnAttente.cle, nom: sortEnAttente.nom, etats: tenu.etats, concentration: tenu.concentration, repete: tenu.repete, lanceurId: pnj.id });
           }
+          // V4-114 : la conduite qu'il impose (relue comme une ligne d'effet).
+          const conduitesEnAttente = (sortEnAttente.conduites ?? []).flatMap((c) => {
+            const e = effectFromRow({ id: "en-attente", ...c }, c.bearer);
+            return e ? [e] : [];
+          });
+          await poserLesConduites(conduitesEnAttente, pnj, sortEnAttente.cle, sortEnAttente.nom, sortEnAttente.nom);
           continue;
         }
         if ((pv.get(pnj.id) ?? 0) <= 0 || !auCombat(pnj)) continue;
@@ -1773,6 +1809,9 @@ export async function jouerTourDesPnj(
         );
         await toucher(pj, subis, reussi ? [] : sp.etats, clesDesTypesDeDegats(enAttente.types));
         if (!reussi && (sp.concentration || sp.repete)) await tenirLEtatDuSort(pj, { ...sp, repete: sp.repete ?? null });
+        // V4-114 : la conduite qu'il impose (Suggestion), s'il rate encore.
+        const conduiteEnAttente = !reussi && sp.conduite ? effectFromRow({ id: "en-attente", ...sp.conduite }, sp.conduite.bearer) : null;
+        if (conduiteEnAttente) await poserLesConduites([conduiteEnAttente], pnj, sp.sortKey, sp.nom, sp.nom);
         continue;
       }
       // V4-154 : la sauvegarde que la touche imposait est tranchée par la réaction ; réussie, ses dégâts et états d'une réussite.
@@ -2301,6 +2340,8 @@ export async function jouerTourDesPnj(
         ...(esprit ? { but: esprit.but } : {}),
         // V4-154 : un sort qui impose un état que sa cible ne porte pas passe d'abord.
         etatsDeLaCible: etatsActuels(visee),
+        // V4-114 : un sort de conduite aussi, tant qu'elle ne suit aucun ordre.
+        cibleSousConduite: visee.id === pj.id ? pjSousConduite : conduites.has(visee.id),
       });
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
@@ -2358,6 +2399,8 @@ export async function jouerTourDesPnj(
           // V3.2-147 : le nom seulement s'il est reconnu ; sinon « un sort ».
           nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
+          // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
+          variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
         });
         // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
         const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast") : null;
@@ -2393,6 +2436,8 @@ export async function jouerTourDesPnj(
                   const repete = repeteDuMot(lance) ?? (r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
                   return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
                 })(),
+                // V4-114 : la conduite qu'il impose, rangée s'il part.
+                ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
               },
             },
           };
@@ -2482,7 +2527,15 @@ export async function jouerTourDesPnj(
                 ca: 0,
                 phrase: `${pj.label} rate sa sauvegarde de ${carac} (${jetDuPj.total} contre DD ${incantation.dd})`,
                 types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
-                sortDuPnj: { ...tenuDuSort, degatsSiReussi },
+                sortDuPnj: {
+                  ...tenuDuSort,
+                  degatsSiReussi,
+                  // V4-114 : la conduite qu'il impose au personnage (Suggestion), rangée s'il rate encore.
+                  ...(() => {
+                    const c = lance.conduites?.find((x) => x.bearer === pj.id);
+                    return c ? { conduite: { bearer: c.bearer, ...effectToRow(c, sort.key) } } : {};
+                  })(),
+                },
               };
               faits.push(`${pj.label} peut réagir à sa sauvegarde ratée.`);
               pauseSurLeSort = true;
@@ -2498,6 +2551,9 @@ export async function jouerTourDesPnj(
           await toucher(ligne, 0, etatsDuSort);
           if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
         }
+        // V4-114 (C18) : l'ordre ou la table de conduite, sur la ligne de qui a raté (sans fenêtre : sa réaction est jouée plus haut).
+        // Le personnage qui réagit à sa sauvegarde ratée : la sienne attend sa réponse.
+        await poserLesConduites((lance.conduites ?? []).filter((c) => !(pauseSurLeSort && c.bearer === pj.id)), pnj, sort.key, mecanique.nom, connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort");
         // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état) jusqu'au début du prochain tour du lanceur, sur la ligne qui le subit.
         for (const a of lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? []) {
           const ligne = lignes.find((l) => l.id === a.bearer);

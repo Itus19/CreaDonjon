@@ -1,5 +1,6 @@
 import { REVEAL_KINDS } from "./reveler";
 import { z } from "zod";
+import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
 import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey";
@@ -271,6 +272,8 @@ export interface SceneState {
       repete: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number } | null;
       lanceurId: string;
       degatsSiReussi: number;
+      /** V4-114 (C18) : la conduite qu'il impose au personnage (Suggestion), rangée s'il rate encore. */
+      conduite?: ConduiteEnAttente;
     };
     sauvegardeDuCoup?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; total: number; degats: number; etats: string[] };
     sauvegardeDuPj?: {
@@ -323,6 +326,8 @@ export interface SceneState {
         concentration?: string;
         /** V4-154 : l'état qu'il impose à ceux qui ont raté, posé (et tenu) s'il part. */
         etats?: { ratees: string[]; etats: string[]; concentration: boolean; repete: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number } | null };
+        /** V4-114 (C18) : la conduite qu'il impose à ceux qui ont raté, rangée s'il part. */
+        conduites?: ConduiteEnAttente[];
       };
     };
   };
@@ -452,6 +457,20 @@ const zSceneSketch = z.object({
   trueName: z.string().min(1).max(160).optional(),
 });
 
+/**
+ * V4-114 (C18) — une conduite imposée par le sort d'un PNJ, en attente le temps d'une réaction du personnage :
+ * la forme stockée d'un effet (`effectToRow`) et son porteur (l'identifiant de ligne), relue par `effectFromRow`.
+ */
+const zConduiteEnAttente = z.object({
+  bearer: z.string().min(1).max(120),
+  label: z.string().min(1).max(120),
+  source_key: z.string().max(120).nullable(),
+  modifiers: z.array(z.unknown()).max(20),
+  duration: zStoredEffectDuration,
+  payload: zStoredEffectPayload,
+});
+export type ConduiteEnAttente = z.infer<typeof zConduiteEnAttente>;
+
 export const zSceneState = z.object({
   __v: z.literal(4),
   locationId: z.string().min(1),
@@ -533,6 +552,7 @@ export const zSceneState = z.object({
           repete: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(0).max(40) }).nullable(),
           lanceurId: z.string().min(1),
           degatsSiReussi: z.number().int().min(0),
+          conduite: zConduiteEnAttente.optional(),
         })
         .optional(),
       sauvegardeDuCoup: z
@@ -584,6 +604,7 @@ export const zSceneState = z.object({
                   repete: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(0).max(40) }).nullable(),
                 })
                 .optional(),
+              conduites: z.array(zConduiteEnAttente).max(20).optional(),
             })
             .optional(),
         })
