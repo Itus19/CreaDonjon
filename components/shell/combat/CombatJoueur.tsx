@@ -25,6 +25,7 @@ export default function CombatJoueur({
   entityId,
   entityName,
   reperes = null,
+  savoirDuChasseur = false,
   children,
 }: {
   worldSlug: string;
@@ -34,6 +35,8 @@ export default function CombatJoueur({
   entityName: string;
   /** La CA et la vitesse de la fiche, tirées de la fiche que la page calcule déjà (promesse, ADR 0056). */
   reperes?: Promise<ReperesFiche | null> | null;
+  /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur. */
+  savoirDuChasseur?: boolean;
   children: React.ReactNode;
 }) {
   const partage = useCombatJoueuse();
@@ -70,6 +73,7 @@ export default function CombatJoueur({
           moi={monParticipant(vue.participants, entityId)}
           reperes={lesReperes}
           onRelire={reliree}
+          savoirDuChasseur={savoirDuChasseur}
         />
       ) : (
         <Largeur>{children}</Largeur>

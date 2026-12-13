@@ -38,6 +38,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     dc: parsed.data.dc,
     hidden: parsed.data.hidden,
     dcPrivate: parsed.data.dcPrivate,
+    ...(parsed.data.cible ? { cible: parsed.data.cible } : {}),
     locale,
   });
 

@@ -94,6 +94,9 @@ const zPendingRoll = z.object({
   critical: z.boolean().optional(),
   /** V4-146 : le type de la créature visée (Châtiment divin contre un Fiélon ou un Mort-vivant). */
   targetCreatureType: z.string().max(40).nullable().optional(),
+  targetWounded: z.boolean().optional(),
+  fromAttack: z.literal(false).optional(),
+  damageType: z.string().max(40).nullable().optional(),
 });
 
 const zVueDeFrappe = z.object({
@@ -135,7 +138,7 @@ export type WindowChoice = z.infer<typeof zWindowChoice>;
 export const zRollWindowState = z.object({
   __v: z.literal(1),
   /** D'où vient le jet : la reprise rejoue ce chemin (jet ciblé, sauvegarde demandée, test ou sauvegarde de la fiche). */
-  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn", "solo_opportunity", "table_opportunity", "table_monster_check"]),
+  origin: z.enum(["targeted", "save_request", "sheet_check", "solo_turn", "solo_npc_turn", "solo_opportunity", "table_opportunity", "table_monster_check", "table_damage_taken"]),
   campaignId: z.string().uuid(),
   combatId: z.string().uuid().nullable(),
   stamp: z.string().nullable(),

@@ -3,6 +3,7 @@ import { combinerTous } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { concentrationCheck, concentrationSaveDc } from "@/src/core/rules/spellCast";
+import { concentrationTenueSousLesCoups } from "@/src/core/rules/rodeur";
 import type { Locale } from "@/src/i18n/request";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -139,6 +140,10 @@ export async function jetsDeConcentration(
   }
   const ctx = await resolveCharacterActionContext(supabase, params.pjEntityId, params.campaignId, params.locale);
   if (!ctx) throw new Error(`Fiche introuvable pour le jet de concentration : ${params.pjEntityId}`);
+  // V4-173 (Chasseur implacable) : subir des dégâts ne rompt pas la Concentration sur la Marque du chasseur.
+  if (concentrationTenueSousLesCoups({ sortTenu: concentration.spell_key, protegees: ctx.sheet.concentrationKept })) {
+    return [`${params.pjLabel} garde sa concentration sur ${concentration.label} : rien ne la rompt sous les coups (Chasseur implacable).`];
+  }
   const sauvegarde = ctx.sheet.savingThrows.con;
   const faits: string[] = [];
   for (const degats of params.coups) {
@@ -203,6 +208,11 @@ export async function demandesDeConcentrationDesPj(
     }
     const ctx = await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale);
     if (!ctx) throw new Error(`Fiche introuvable pour la demande de concentration : ${entityId}`);
+    // V4-173 (Chasseur implacable) : subir des dégâts ne rompt pas sa Concentration sur la Marque du chasseur ; aucune demande.
+    if (concentrationTenueSousLesCoups({ sortTenu: concentration.spell_key, protegees: ctx.sheet.concentrationKept })) {
+      faits.push(`${ligne.label} est touché, mais sa concentration sur ${concentration.label} tient (Chasseur implacable).`);
+      continue;
+    }
     for (const degats of coups.degats) {
       const d = demandeDeConcentration({ cible: ligne.label, tenu: concentration.label, degats, avantage: ctx.sheet.concentrationAdvantage === true });
       if (!params.callerIsGm) {

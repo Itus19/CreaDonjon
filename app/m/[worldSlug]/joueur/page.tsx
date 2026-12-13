@@ -13,6 +13,8 @@ import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { ReperesFiche } from "@/lib/ui/ecranJoueuse";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import CombatJoueur from "@/components/shell/combat/CombatJoueur";
+import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { choixDuRodeur } from "@/lib/ui/rodeurALaTable";
 import ChooseCharacterScreen from "./ChooseCharacterScreen";
 import { listerPersonnagesTires } from "@/src/server/services/personnagesTires";
 
@@ -112,6 +114,10 @@ export default async function JoueurPersonnagePage({
     blocks,
   });
 
+  // V4-173 (esquisse 4A) : le Savoir du chasseur ne se lit que pour une fiche de Chasseur de niveau 3 ou plus.
+  const fiche = zCharacterBlockData.safeParse(blocks.find((b) => b.blockType === "character")?.data);
+  const savoirDuChasseur = fiche.success && choixDuRodeur({ classes: fiche.data.classes, choices: fiche.data.choices }).savoir;
+
   // V4-163 : la CA et la vitesse de l'écran de combat, tirées de la fiche déjà lancée (aucune lecture de plus).
   const reperes: Promise<ReperesFiche | null> | null = ficheAvecPage
     ? ficheAvecPage.then(
@@ -137,7 +143,7 @@ export default async function JoueurPersonnagePage({
           {t("reclame", { prenom: entity.name.split(" ")[0] })}
         </p>
       )}
-      <CombatJoueur worldSlug={worldSlug} campaignId={campaign.id} entityId={entityId} entityName={entity.name} reperes={reperes}>
+      <CombatJoueur worldSlug={worldSlug} campaignId={campaign.id} entityId={entityId} entityName={entity.name} reperes={reperes} savoirDuChasseur={savoirDuChasseur}>
         <ParticipantCharacterSheet
           worldSlug={worldSlug}
           campaignId={campaign.id}

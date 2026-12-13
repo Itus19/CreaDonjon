@@ -641,5 +641,20 @@
         "always_prepared": true
       }
     ]
+  },
+  "ranger-favored-enemy": {
+    "_regle": "Ennemi juré (Rôdeur 1, V4-173) : Marque du chasseur toujours préparée, lancée sans emplacement autant de fois que la colonne Ennemi juré (2 au niveau 1, 6 au niveau 17), rendues au repos long.",
+    "spells": [
+      {
+        "key": "hunters-mark",
+        "always_prepared": true,
+        "free_cast": {
+          "uses": {
+            "column": "class_specific_favored_enemies"
+          },
+          "refresh": "long_rest"
+        }
+      }
+    ]
   }
 }

@@ -7,11 +7,13 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
+import { lireCiblesDeRecherche } from "@/lib/ui/ficheDesApi";
 import OutilDes, { PanneauFlottant, type PositionPanneau } from "./OutilDes";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
 import type { DiceRollRow } from "@/src/server/repos/diceRolls";
 import {
+  cherchePeutViser,
   fusionnerJets,
   jetDepuisLigne,
   lireDiffusionDd,
@@ -300,9 +302,21 @@ export default function DiceRollProvider({
     [ouvrir]
   );
   const rollSkill = useCallback(
-    (entityId: string, skill: Skill, advantage: AdvantageState, apercu: ApercuFiche) =>
-      ouvrir(preReglageDepuisFiche({ kind: "skill", entityId, skill }, advantage, apercu)),
-    [ouvrir]
+    (entityId: string, skill: Skill, advantage: AdvantageState, apercu: ApercuFiche) => {
+      const preReglage = preReglageDepuisFiche({ kind: "skill", entityId, skill }, advantage, apercu);
+      if (!campaignId || !cherchePeutViser(preReglage.action)) {
+        ouvrir(preReglage);
+        return;
+      }
+      // V4-173 (esquisse 1A) : Perception ou Survie pendant un combat : « Qui cherchez-vous ? » ; le combat se lit au toucher.
+      void lireCiblesDeRecherche(campaignId, isGm, entityId, t("ouvertureImpossible"))
+        .catch((e: unknown) => {
+          console.error("Créatures à chercher non lues", e);
+          return [];
+        })
+        .then((cibles) => ouvrir(cibles.length > 0 ? { ...preReglage, chercher: { cibles } } : preReglage));
+    },
+    [ouvrir, campaignId, isGm, t]
   );
   const rollSave = useCallback(
     (entityId: string, ability: Ability, advantage: AdvantageState, apercu: ApercuFiche) =>

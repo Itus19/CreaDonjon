@@ -120,8 +120,11 @@ export type CastOption = z.infer<typeof zCastOption>;
 
 /** `d20` : une attaque, une sauvegarde ou un test. */
 export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as const;
-/** Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise. */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "ally", "enemy", "any"] as const;
+/**
+ * Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise.
+ * `damage_against_self` (V4-173) : tous les dégâts qu'il subit, d'une attaque ou non (sort à sauvegarde, souffle).
+ */
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "ally", "enemy", "any"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
@@ -157,6 +160,11 @@ export const zRollTrigger = z
      */
     against_conditions: z.array(z.string().min(1)).min(1).optional(),
     /**
+     * V4-173 (Pourfendeur de colosses) : la cible a perdu des points de vie (sous son maximum). Le jet le dit
+     * (`PendingRoll.targetWounded`) ; ne le sachant pas, on ne refuse pas.
+     */
+    target_wounded: z.literal(true).optional(),
+    /**
      * V4-172 (Déviation d'assaut) : des dégâts dont le type est l'un de ceux-ci (contondants, perforants, tranchants).
      * Le jet le dit (`PendingRoll.damageType`) ; ne le disant pas, la réaction reste proposée (le joueur tranche).
      */
@@ -173,6 +181,7 @@ export const zRollTrigger = z
     if (t.damage_types && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« des dégâts de ce type » ne se dit que d'un jet de dégâts." });
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
+    if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
 export type RollTrigger = z.infer<typeof zRollTrigger>;
@@ -339,6 +348,8 @@ const zActivationVariant = zEffectVariant.extend({
   cost: zActivationCost.optional(),
   /** V3.1-159 : absent, celles de l'activation. */
   roll_operations: z.array(zRollOperation).optional(),
+  /** V4-173 : la variante jouée d'office en réaction à des dégâts de ce type (Défense du chasseur supérieure). */
+  damage_type: z.string().min(1).max(40).optional(),
 });
 
 export const zRemovableConditions = z.object({
