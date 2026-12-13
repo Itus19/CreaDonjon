@@ -314,3 +314,26 @@ describe("V4-114 — une fin sur les dégâts du camp de la source seulement (Su
     expect(expireEffects([suggestion()], { kind: "game_event", event: "damage_taken", subject: "garde" }).expired).toHaveLength(1);
   });
 });
+
+describe("V4-114 — un JS répété quand le porteur subit des dégâts (Domination)", () => {
+  const domine = instantiateDurableEffect(
+    { ...EFFRAYE, id: "dominate-person", conditions: ["charmed"], ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 15 }, on: "damage_taken" } },
+    { bearer: "garde", source: "mira", activationId: "dominate-person", round: 1, currentTurn: "mira", repeatSaveDc: 15 },
+  );
+  it("garde le moment du jet", () => {
+    expect(domine.repeatSave).toEqual({ ability: "wis", dc: 15, on: "damage_taken" });
+  });
+  it("n'est pas dû en fin de tour, il l'est aux dégâts", () => {
+    expect(effectsDueForRepeatSave([domine], "garde")).toEqual([]);
+    expect(effectsDueForRepeatSave([domine], "garde", "damage_taken")).toEqual([domine]);
+  });
+  it("un JS répété ordinaire reste dû en fin de tour seulement", () => {
+    const tenu = { ...domine, repeatSave: { ability: "wis" as const, dc: 15 } };
+    expect(effectsDueForRepeatSave([tenu], "garde")).toEqual([tenu]);
+    expect(effectsDueForRepeatSave([tenu], "garde", "damage_taken")).toEqual([]);
+  });
+  it("se relit d'une ligne stockée", () => {
+    const row = effectToRow(domine, "dominate-person");
+    expect(effectFromRow({ id: "x", ...row }, "garde")?.repeatSave).toEqual({ ability: "wis", dc: 15, on: "damage_taken" });
+  });
+});

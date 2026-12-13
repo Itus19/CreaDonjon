@@ -501,6 +501,22 @@ export async function applyResolvedEffects(
     } catch (err) {
       console.error("Expiration des effets aux dégâts impossible", err);
     }
+    // V4-114 (Domination) : une créature blessée refait la sauvegarde d'un effet qui le demande à chaque dégât. Lu seulement
+    // pour une ligne qui porte un état (ces effets en tiennent un : Charmé), au MJ ou en solo (écriture directe).
+    if (params.combatId && !params.signedWrites) {
+      const touchees = participants.filter((p) => Array.isArray(p.conditions) && p.conditions.length > 0 && blesses.some((b) => b.who === `participant:${p.id}` || (p.entity_id !== null && b.who === p.entity_id)));
+      if (touchees.length > 0) {
+        // Import différé : `repeatSaves` passe par la fiche du personnage, qui revient ici.
+        const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
+        for (const ligne of touchees) {
+          try {
+            await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: ligne, actorUserId: params.callerId, quand: "damage_taken" });
+          } catch (err) {
+            console.error("JS répété aux dégâts impossible", ligne.id, err);
+          }
+        }
+      }
+    }
   }
 
   // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé : la concentration du porteur tombe.

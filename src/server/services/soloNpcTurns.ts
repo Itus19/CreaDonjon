@@ -544,6 +544,18 @@ export async function jouerTourDesPnj(
   );
   /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
   const conduitesSuivies: string[] = [];
+  /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
+  const sourceDeLaConduite = (e: ActiveDurableEffect) => lignes.find((l) => l.entity_id === e.source || `participant:${l.id}` === e.source) ?? null;
+  /**
+   * V4-114 (Domination) — le camp où se bat une ligne : sous l'ordre « Sers », celui de sa source ; sinon le sien.
+   * Ses anciens alliés la voient comme une ennemie, et elle eux.
+   */
+  const campDe = (l: CombatParticipantRow): boolean => {
+    const e = conduites.get(l.id);
+    if (e?.conduct?.order !== "serve") return l.is_ally;
+    const maitre = sourceDeLaConduite(e);
+    return maitre && maitre.id !== l.id ? maitre.is_ally : l.is_ally;
+  };
   const profilDe = (row: CombatParticipantRow) =>
     profilDEtats({
       conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
@@ -1989,28 +2001,36 @@ export async function jouerTourDesPnj(
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
     const vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
-    const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
-    const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
+    // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
+    const campDuPnj = campDe(pnj);
+    const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
+    const adversaires = lignes.filter((p) => p.id !== pnj.id && campDe(p) !== campDuPnj);
 
     // V4-114 (C18) : une conduite imposée passe avant son but de combat et son moral (ADR 0122) : Injonction,
     // Suggestion, Confusion (tirée au d10 par le serveur au début de son tour). Le moteur tranche le geste (règle 8).
     let motifDeFuite: string | null = null;
+    /** V4-114 : sous l'emprise d'une Domination, il ne teste pas son moral. */
+    let sousEmprise = false;
     /** « Cesse le combat » : le camp qu'il n'attaque plus (celui de la source). */
     let campEpargne: boolean | null = null;
     const imposee = conduites.get(pnj.id);
     if (imposee?.conduct) {
       if (imposee.untilTurnEnd) conduitesSuivies.push(imposee.instanceId);
-      const source = lignes.find((l) => l.entity_id === imposee.source || `participant:${l.id}` === imposee.source) ?? null;
+      const source = sourceDeLaConduite(imposee);
       const aPortee = lignes.filter((l) => l.id !== pnj.id && auCombat(l) && contactEntre(pnj, l) === true).map((l) => l.id);
       const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee });
       const g = conduite.geste;
       const visee = g.kind === "attack_random" && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
       const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
-      if (g.kind === "flee") {
+      if (g.kind === "serve") {
+        // Domination : son tour suit sa tactique, pour le camp de sa source (plus haut), sans test de moral.
+        faits.push(fait);
+        sousEmprise = true;
+      } else if (g.kind === "flee") {
         motifDeFuite = `obéit à l'ordre « Fuis » de ${source?.label ?? "sa source"}`;
       } else if (g.kind === "no_attack") {
         faits.push(fait);
-        campEpargne = source?.is_ally ?? null;
+        campEpargne = source ? campDe(source) : null;
       } else if (g.kind === "free") {
         faits.push(fait);
       } else if (g.kind === "grovel") {
@@ -2046,7 +2066,7 @@ export async function jouerTourDesPnj(
           continue;
         }
         const posPj = at[pj.id];
-        const quitteLAllonge = posPj !== undefined && pnj.is_ally !== pj.is_ally && distance(depart!, posPj) <= CONTACT_METRES + 0.01 && distance(pas.point, posPj) > CONTACT_METRES + 0.01;
+        const quitteLAllonge = posPj !== undefined && campDuPnj !== campDe(pj) && distance(depart!, posPj) <= CONTACT_METRES + 0.01 && distance(pas.point, posPj) > CONTACT_METRES + 0.01;
         faits.push(`${fait.replace(/\.$/, "")} (${String(pas.metres).replace(".", ",")} m).`);
         // V4-65 : il quitte l'allonge du personnage sans se désengager : le personnage peut le frapper au passage.
         if (quitteLAllonge && pjPeutFrapper && pj.entity_id) {
@@ -2089,7 +2109,7 @@ export async function jouerTourDesPnj(
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);
-    if (esprit && !motifDeFuite) {
+    if (esprit && !motifDeFuite && !sousEmprise) {
       const pvMax = pnj.hp_max ?? 0;
       const declencheurs = declencheursDeMoral({
         pv: pv.get(pnj.id) ?? 0,
@@ -2173,14 +2193,14 @@ export async function jouerTourDesPnj(
     }
 
     // Celui qui menace ce qu'il défend : l'agresseur pour la défense, la cible pour l'attaque.
-    const menace = pnj.is_ally === campAgresseur ? minds?.cibleId : minds?.agresseurId;
+    const menace = campDuPnj === campAgresseur ? minds?.cibleId : minds?.agresseurId;
     // V4-105 (D10) : un Charmé ne vise pas celle qui le charme ; un Effrayé ne s'approche pas de sa source ; Vitesse 0, il ne bouge pas.
     const profilPnj = profilDe(pnj);
     const ennemisTous = adversaires
       .filter(auCombat)
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
       // V4-114 : « Cesse le combat » (Suggestion) : ni la source ni son camp.
-      .filter((p) => campEpargne === null || p.is_ally !== campEpargne)
+      .filter((p) => campEpargne === null || campDe(p) !== campEpargne)
       // V4-142 : l'engloutie est à l'abri total du dehors et ne vise que celle qui l'a engloutie ; celle-ci la ronge sans la frapper.
       .filter((p) => engloutiPar(etatsActuels(p)) === null && !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
@@ -2342,7 +2362,7 @@ export async function jouerTourDesPnj(
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
-          ennemi: p.is_ally !== pnj.is_ally,
+          ennemi: campDe(p) !== campDuPnj,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
       // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
@@ -2638,7 +2658,7 @@ export async function jouerTourDesPnj(
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
-          ennemi: p.is_ally !== pnj.is_ally,
+          ennemi: campDe(p) !== campDuPnj,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
       const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj.entity_id, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
@@ -2742,9 +2762,9 @@ export async function jouerTourDesPnj(
     if (action.kind === "dodge") {
       // V4-66 (CAP §2 ter) : un allié du personnage sans attaque utile l'aide ; sinon il esquive vraiment (la marque, jusqu'à son prochain tour).
       const pjAuContact = lignes.some(
-        (e) => e.is_ally !== pj.is_ally && (pv.get(e.id) ?? 0) > 0 && (plan && at[e.id] && at[pj.id] ? distance(at[e.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : e.entity_id !== null && zones.get(e.entity_id) === "engaged")
+        (e) => campDe(e) !== campDe(pj) && (pv.get(e.id) ?? 0) > 0 && (plan && at[e.id] && at[pj.id] ? distance(at[e.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : e.entity_id !== null && zones.get(e.entity_id) === "engaged")
       );
-      const aider = aideDuPnjAllie({ action: "dodge", allieDuPj: pnj.is_ally === pj.is_ally, survivre: esprit?.but === "survivre", pjDebout: (pv.get(pj.id) ?? 0) > 0, pjAuContact });
+      const aider = aideDuPnjAllie({ action: "dodge", allieDuPj: campDuPnj === campDe(pj), survivre: esprit?.but === "survivre", pjDebout: (pv.get(pj.id) ?? 0) > 0, pjAuContact });
       if (aider && pj.entity_id) {
         faits.push(faitDAide(pnj.label, pj.label));
         if (!aideRecue.includes(pj.entity_id)) {
@@ -2762,7 +2782,7 @@ export async function jouerTourDesPnj(
     const avancerait = action.kind === "approach" || (action.kind === "attack" && (action.approche || (surLePlan && action.attack.melee && !action.attack.ranged && !auContactDuPjPour(pnj))));
     if (
       avancerait &&
-      pnj.is_ally !== pj.is_ally &&
+      campDuPnj !== campDe(pj) &&
       pnjSeTientPret({ but: esprit?.but ?? null, pvPleins: (pv.get(pnj.id) ?? 0) >= (pnj.hp_max ?? 0), auContactDUnEnnemi: auContactDuPjPour(pnj), contactSeulement: attaques.length > 0 && attaques.every((a) => a.melee && !a.ranged), peutAgir: true })
     ) {
       preparees = poserPreparation(preparees, { combatId: combat.id, participantId: pnj.id, declencheur: "approche", action: "attaque", round: combat.round });
@@ -2917,9 +2937,10 @@ export async function jouerTourDesPnj(
     convoques = convoques.filter((y) => y.participantId !== l.id);
   }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
-  const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
+  // V4-114 : un ennemi dominé par le personnage se bat de son côté.
+  const gagne = lignes.some((p) => campDe(p) !== campDe(pj)) && lignes.filter((p) => campDe(p) !== campDe(pj)).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
-  const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => p.is_ally === pj.is_ally && p.id !== pj.id).every((p) => !auCombat(p));
+  const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => campDe(p) === campDe(pj) && p.id !== pj.id).every((p) => !auCombat(p));
   const fini = pause === null && (gagne || perdu);
   if (fini && gagne) faits.push("Le combat est terminé.");
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);

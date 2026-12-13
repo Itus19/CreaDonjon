@@ -31,6 +31,8 @@ export const CONDUCT_ORDERS = [
   "attack_random",
   /** Confusion 9-10 : il agit à sa guise (son but de combat reprend la main). */
   "free",
+  /** Domination : il se bat pour le camp de sa source (ses ennemis deviennent les siens), sans test de moral. */
+  "serve",
 ] as const;
 export type ConductOrder = (typeof CONDUCT_ORDERS)[number];
 
@@ -70,7 +72,7 @@ export type ConductBrick = { order: ConductOrder; table?: undefined } | { table:
 
 /** Ce que le porteur fait de son tour, tranché par le moteur. */
 export type GesteImpose =
-  | { kind: "approach" | "drop" | "flee" | "grovel" | "halt" | "no_attack" | "free" }
+  | { kind: "approach" | "drop" | "flee" | "grovel" | "halt" | "no_attack" | "free" | "serve" }
   | { kind: "wander"; direction: Direction }
   | { kind: "attack_random"; targetId: string | null };
 
@@ -139,6 +141,7 @@ export const ORDRE_FR: Record<ConductOrder, string> = {
   wander: "Erre",
   attack_random: "Frappe au hasard",
   free: "Agis à ta guise",
+  serve: "Sers",
 };
 
 const DIRECTION_FR: Record<Direction, string> = { north: "le nord", east: "l'est", south: "le sud", west: "l'ouest" };
@@ -160,6 +163,7 @@ export function faitDeConduite(p: { nom: string; sourceNom: string; conduite: Co
         return `${tete} ne bouge pas et ne fait rien de son tour.`;
     }
   }
+  if (g.kind === "serve") return `${nom}, sous l'emprise de ${sourceNom}${p.libelle ? ` (${p.libelle})` : ""}, se bat pour son camp.`;
   const ordre = `${nom} obéit à l'ordre « ${ORDRE_FR[conduite.order]} » de ${sourceNom}`;
   switch (g.kind) {
     case "approach":

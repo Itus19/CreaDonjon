@@ -314,7 +314,8 @@ export const zDurableEffect = z.object({
     })
     .nullable(),
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
+  /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
+  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.literal("damage_taken").optional() }).optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */

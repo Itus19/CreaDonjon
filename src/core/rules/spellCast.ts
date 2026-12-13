@@ -123,7 +123,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
   const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false, reveal: null, raise: null, endEffect: null, orders: [] };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
-  const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined);
+  // V4-114 : un JS refait aux dégâts (Domination) n'est pas celui de fin de tour que lisent les lanceurs.
+  const repeatSave = effects.durable_effects.some((d) => d.repeat_save !== undefined && d.repeat_save.on === undefined);
   const choix = effects.variants && effects.variants.length > 1 ? effects.variants.map((v) => v.id) : null;
   const compte = effects.targets.count;
   const maxTargets = compte && compte.op === "num" && compte.value >= 1 ? compte.value : 1;

@@ -84,6 +84,8 @@ export interface ActiveDurableEffect {
 export interface RepeatSave {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   dc: number;
+  /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
+  on?: "damage_taken";
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -151,7 +153,7 @@ export function instantiateDurableEffect(
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
-    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc } } : {}),
+    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
@@ -269,8 +271,8 @@ export function activationUnlocked(
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
-export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string): ActiveDurableEffect[] {
-  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined);
+export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" = "turn_end"): ActiveDurableEffect[] {
+  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
 }
 
 /**
@@ -434,7 +436,7 @@ export const zStoredEffectPayload = z.object({
   tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
-  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
+  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), on: z.literal("damage_taken").optional() }).optional(),
   /** V3.1-163 : absent des lignes antérieures. */
   tokenValues: z.record(z.string(), z.number()).optional(),
   /** V4-105 : absents des lignes antérieures. */

@@ -113,3 +113,17 @@ describe("V4-114 — Suggestion ne tombe que sur les dégâts du camp de la lanc
     for (const d of durables) expect(d.ends_on).toEqual([{ event: "damage_taken", subject: "bearer", by: "source_side" }]);
   });
 });
+
+describe("V4-114 — Domination (bête, personne, monstre)", () => {
+  it.each([
+    ["dominate-beast", ["beast"]],
+    ["dominate-person", ["humanoid"]],
+    ["dominate-monster", undefined],
+  ])("%s : Charmée, l'ordre « Sers », JS refait aux dégâts, filtre de cible", (cle, types) => {
+    const c = charge(cle);
+    expect(c.targets?.filter?.creature_types).toEqual(types);
+    expect(spellSummary(c).orders).toEqual([{ variant: null, order: "serve" }]);
+    const r = lancer(cle, null, [2]);
+    expect(r.ok && r.applied[0]).toMatchObject({ bearer: "garde", conditions: ["charmed"], conduct: { order: "serve" }, repeatSave: { ability: "wis", dc: 13, on: "damage_taken" }, concentration: true });
+  });
+});

@@ -813,7 +813,7 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     const resolus = cast.jeu?.effects ?? [];
     const poses = cast.jeu?.applied ?? [];
-    if (ordreChoisi) facts.push(`${spell.label} : ordre « ${ORDRE_FR[ordreChoisi.order]} »${ordreNomme ? "" : " (la phrase n'en nomme aucun : celui de base)"}.`);
+    if (ordreChoisi && ordres.length > 1) facts.push(`${spell.label} : ordre « ${ORDRE_FR[ordreChoisi.order]} »${ordreNomme ? "" : " (la phrase n'en nomme aucun : celui de base)"}.`);
     // V4-115 (F3) : les Résistances légendaires employées, décomptées sur leur ligne.
     facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
     // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).

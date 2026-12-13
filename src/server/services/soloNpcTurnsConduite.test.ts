@@ -189,3 +189,18 @@ describe("V4-114 — Confusion au tour du garde", () => {
     expect(faits).toContain("Épée longue");
   });
 });
+
+describe("V4-114 — Domination au tour du garde", () => {
+  const sergent = (): Ligne => ({ ...garde(), id: "p-sergent", entity_id: "sergent", label: "le sergent", initiative: 5, display_order: 2, hp_current: 40, hp_max: 40 });
+  it("il se bat pour le camp d'Ysolde : il frappe le sergent, qui se retrouve seul contre deux", async () => {
+    lignes = [pj(), garde(), sergent()];
+    effetsEnBase = [poseSurLeGarde("dominate-person", "dominate-person", "Domination")];
+    const faits = await jouer();
+    const dit = faits.join(" ");
+    expect(dit).toContain("le garde, sous l'emprise de Ysolde (Domination), se bat pour son camp.");
+    expect(faits.find((f) => f.startsWith("le garde") && f.includes("Épée longue"))).toContain("le sergent");
+    // Le garde passé dans l'autre camp, le sergent est en infériorité numérique : son moral se teste.
+    expect(faits.find((f) => f.startsWith("le sergent"))).toContain("perd courage");
+    expect(effetsRetires).not.toContain("eff-dominate-person");
+  });
+});

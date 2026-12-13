@@ -112,3 +112,12 @@ describe("pointDErrance — V4-114, Confusion 1 : toute sa vitesse dans une dire
     expect(pointDErrance({ x: 5, y: 5 }, "west", 3)).toEqual({ x: 2, y: 5 });
   });
 });
+
+describe("V4-114 — « Sers » (Domination) : il se bat pour le camp de sa source", () => {
+  it("l'ordre fixé donne le geste « serve »", async () => {
+    const { conduiteDuTour, faitDeConduite } = await import("./conduite");
+    const c = conduiteDuTour({ order: "serve" }, { nextInt: () => 0 }, { aPortee: [] });
+    expect(c.geste).toEqual({ kind: "serve" });
+    expect(faitDeConduite({ nom: "Le garde", sourceNom: "Mira", conduite: c, libelle: "Domination" })).toBe("Le garde, sous l'emprise de Mira (Domination), se bat pour son camp.");
+  });
+});
