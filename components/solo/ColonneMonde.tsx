@@ -131,7 +131,9 @@ function OngletQuetes({ quests }: { quests: QuestColumnEntry[] }) {
  * conduite imposée), avec « Ramasser » qui le remet en main.
  */
 function AuSolIci({ auSol, entityId, campaignId }: { auSol: NonNullable<SceneView["auSol"]>; entityId: string; campaignId: string }) {
-  const router = useRouter();
+  // docs/CABLAGE.md C5 : seule cette ligne change, l'objet ramassé disparaît localement (pas de `router.refresh()`) ;
+  // la scène relue au tour suivant ne le porte plus.
+  const [ramasses, setRamasses] = useState<ReadonlySet<string>>(new Set());
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -145,7 +147,7 @@ function AuSolIci({ auSol, entityId, campaignId }: { auSol: NonNullable<SceneVie
         body: JSON.stringify({ campaignId, itemId }),
       });
       if (res.ok) {
-        router.refresh();
+        setRamasses((avant) => new Set([...avant, itemId]));
       } else {
         const corps: unknown = await res.json().catch(() => null);
         const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" ? corps.error : null;
@@ -156,10 +158,12 @@ function AuSolIci({ auSol, entityId, campaignId }: { auSol: NonNullable<SceneVie
     }
   }
 
+  const restants = auSol.filter((o) => !ramasses.has(o.itemId));
+  if (restants.length === 0) return null;
   return (
     <section aria-label="Au sol, ici" className="flex flex-col gap-1.5">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Au sol, ici</h3>
-      {auSol.map((o) => (
+      {restants.map((o) => (
         <div key={o.itemId} className="flex items-center justify-between gap-2 rounded-md border border-edge p-2">
           <span className="min-w-0 text-sm text-ink">
             {o.label} <span className="text-xs text-ink-muted">(lâché par toi)</span>
