@@ -1,4 +1,4 @@
-# ☐ V4-185 — Se déplacer autrement, fin : être en vol, la hauteur, l'eau, le Mur d'épines · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-186 — Se déplacer autrement, fin : être en vol, la hauteur, l'eau, le Mur d'épines · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
