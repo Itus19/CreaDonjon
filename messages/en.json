@@ -2602,6 +2602,7 @@
     "round": "Round {n}",
     "round1": "Round 1",
     "rouvrir": "Reopen",
+    "saisirDansEnAttente": "open the « Waiting » tab to enter the value for someone playing without the app.",
     "saisirPourUnJoueur": "tap “…” to enter a player's value without the app.",
     "sauvegarde": "Saving throw",
     "sauvegardeDd": "Saving throw DC {dd}",
@@ -2763,7 +2764,9 @@
       "vide": "Nobody is awaited: no reaction, no saving throw.",
       "reactions": "Reactions and opportunity attacks",
       "sauvegardes": "Saving throws requested",
-      "prets": "Readied actions"
+      "prets": "Readied actions",
+      "initiatives": "Awaited initiatives",
+      "lancerPour": "Roll for them"
     },
     "volet": {
       "aucun": "Pick a creature in the turn order or on the plan.",

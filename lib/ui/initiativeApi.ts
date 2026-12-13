@@ -95,6 +95,11 @@ export function annulerDerniereAction(campaignId: string, combatId: string, parD
 }
 
 /** Le serveur lance l'initiative de ces participants (un appel chacun, ensemble : règle 8, jamais dans le navigateur). */
+/** V4-166 : l'initiative d'un PJ d'après le d20 jeté à la table ; le serveur ajoute son modificateur. */
+export async function initiativeDuDeDeLaTable(campaignId: string, combatId: string, participantId: string, natural: number, parDefaut: string): Promise<void> {
+  await post<unknown>(`${base(campaignId)}/${combatId}/roll-initiative`, { participantId, natural }, parDefaut);
+}
+
 export async function lancerInitiatives(campaignId: string, combatId: string, participantIds: readonly string[], parDefaut: string): Promise<void> {
   await Promise.all(participantIds.map((participantId) => post<unknown>(`${base(campaignId)}/${combatId}/roll-initiative`, { participantId }, parDefaut)));
 }

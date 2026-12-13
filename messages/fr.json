@@ -2603,6 +2603,7 @@
     "round": "Round {n}",
     "round1": "Round 1",
     "rouvrir": "Rouvrir",
+    "saisirDansEnAttente": "ouvrez l'onglet « En attente » pour saisir la valeur de quelqu'un qui joue sans l'application.",
     "saisirPourUnJoueur": "touchez « … » pour saisir la valeur de quelqu'un qui joue sans l'application.",
     "sauvegarde": "Sauvegarde",
     "sauvegardeDd": "Sauvegarde DD {dd}",
@@ -2764,7 +2765,9 @@
       "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",
       "reactions": "Réactions et attaques d'opportunité",
       "sauvegardes": "Sauvegardes demandées",
-      "prets": "Actions préparées"
+      "prets": "Actions préparées",
+      "initiatives": "Initiatives attendues",
+      "lancerPour": "Lancer pour sa part"
     },
     "volet": {
       "aucun": "Choisissez une créature dans l'ordre du tour ou sur le plan.",

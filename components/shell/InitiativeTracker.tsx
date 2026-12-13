@@ -46,6 +46,7 @@ import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type Entr
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import FenetreDeDemande from "./combat/FenetreDeDemande";
+import InitiativesAttendues from "./combat/InitiativesAttendues";
 import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
@@ -705,7 +706,9 @@ export default function InitiativeTracker({
   // ---- grand écran : l'écran de bataille (V4-158) ----
   if (grandEcran) {
     const demandes = demandesDuBandeau({ participants, offres, reactions, sauvegardes: sauvegardesDuCombat, prets: prets.filter((r) => !pretsEcartes.has(clePret(r))), actif: actif?.label ?? null });
-    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length;
+    // V4-166 : pendant les jets d'initiative, les PJ attendus se saisissent dans « En attente ».
+    const initiativesAttendues = combat.status === "rolling" ? joueusesQuiManquent : [];
+    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length + initiativesAttendues.length;
     return (
       <div ref={mesurerRacine} className="flex flex-col gap-3">
         <EcranDeBataille
@@ -736,6 +739,29 @@ export default function InitiativeTracker({
           }}
           enAttente={
             <div className="flex flex-col gap-3">
+              {initiativesAttendues.length > 0 && (
+                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.initiatives")}>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.initiatives")}</h3>
+                  <InitiativesAttendues
+                    lignes={initiativesAttendues}
+                    occupe={occupe}
+                    onLancer={(id) => {
+                      const p = participants.find((x) => x.id === id);
+                      if (p) void relancer(p);
+                    }}
+                    onDe={(id, natural) =>
+                      void executer(async () => {
+                        await api.initiativeDuDeDeLaTable(campaignId, combat.id, id, natural, t("erreurGeste"));
+                        await relire(combat.id);
+                      })
+                    }
+                    onTotal={(id, total) => {
+                      const p = participants.find((x) => x.id === id);
+                      if (p) void modifier(p, { initiative: total }, t("initiativeModifiee"));
+                    }}
+                  />
+                </section>
+              )}
               {offres.length + reactions.length > 0 && (
                 <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
                   <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
