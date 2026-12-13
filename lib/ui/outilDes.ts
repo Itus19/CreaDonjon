@@ -1,3 +1,4 @@
+import type { DeSaisiUi, SaisieDeLaTable } from "@/lib/ui/deDeLaTable";
 import { DIE_TYPES, type DieType } from "@/src/core/dice/roll";
 import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } from "@/src/core/dice/parseRollDetail";
 import { advantagePairFromTrace, type AdvantagePair } from "@/src/core/dice/diceTool";
@@ -170,7 +171,8 @@ export interface SortieJet {
 /** Un geste proposé après un jet : son libellé, et le jet qu'il lance (même forme qu'un `lancer`). */
 export interface SuiteDeJet {
   libelle: string;
-  lancer: () => Promise<SortieJet | null>;
+  /** V4-159 : `des` = les dés saisis à la table (dégâts), ou rien. */
+  lancer: (desDeLaTable?: readonly DeSaisiUi[]) => Promise<SortieJet | null>;
   /** V3.1-106 : quand la suite est lancée, ce réglage remplace celui de l'outil (la grille montre les dés des dégâts, pas le d20 de l'attaque). */
   preReglage?: PreReglage;
   /** V3.1-106 : le second bouton de la bande (« Faire échouer ») ; sa sortie s'affiche telle quelle, sans rien lancer ni écrire. */
@@ -192,6 +194,8 @@ export function sortieSansDes(who: string, what: string): SortieJet {
 export class ErreurLancer extends Error {}
 
 export interface PreReglage {
+  /** V4-159 : ce que le jet laisse saisir à la table (le d20 d'une attaque, les dés des dégâts) ; absent, pas d'entrée « Dé de la table ». */
+  saisieTable?: SaisieDeLaTable;
   label: string;
   dice: Partial<Record<DieType, number>>;
   modifier: number;
@@ -210,7 +214,7 @@ export interface PreReglage {
    * rend de quoi afficher le jet. Grille, modificateur, avantage et DD sont alors
    * figés (ils le sont dans la demande). Échec : `null`, ou une `ErreurLancer`.
    */
-  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[] }) => Promise<SortieJet | null>;
+  lancer?: (cibleId: string | null, options: { avantage: AdvantageState; pastilles?: readonly string[]; /** V4-144 : les autres cibles cochées d'un sort de zone. */ autresCibles?: readonly string[]; /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné ». */ protegees?: readonly string[]; /** V4-159 : le dé de la table, saisi seul. */ desDeLaTable?: readonly DeSaisiUi[] }) => Promise<SortieJet | null>;
   /**
    * V4-129 (esquisse A, choix de l'auteur) : des choix à cocher avant « Lancer » (Surcharge, épargne du
    * Façonneur de sorts). `lancer` reçoit les identifiants cochés ; le serveur vérifie qu'ils s'appliquent.

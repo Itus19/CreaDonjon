@@ -8,6 +8,7 @@ import { spellGenre } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { SortieJet } from "@/lib/ui/outilDes";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
@@ -371,7 +372,7 @@ export interface DemandeJetCible {
  * Le jet d'un monstre reste caché aux joueuses (le serveur le consigne en
  * secret) ; celui d'une fiche reste public.
  */
-export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean } = {}): TargetedRollInput {
+export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[] } = {}): TargetedRollInput {
   return {
     kind: demande.kind,
     actor: demande.acteur,
@@ -382,6 +383,7 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     critical: options.critique ?? false,
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
     ...(options.vingt ? { natural20: true } : {}),
+    ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),
     secret: demande.acteur.kind === "participant",
   };
 }
@@ -430,7 +432,7 @@ export function demandeDegatsApres(reponse: ReponseJetCible): { demande: Demande
  * que la route d'une joueuse accepte (action de monstre) est une
  * erreur de programmation, pas une saisie.
  */
-export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: AdvantageState; jeton?: string | null } = {}): PlayerTargetedRollInput {
+export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: AdvantageState; jeton?: string | null; tableDice?: readonly DeSaisiUi[] } = {}): PlayerTargetedRollInput {
   const { kind, acteur, action } = demande;
   // Son PJ avec ses armes et sorts ; ou (V3.1-184) la créature qu'elle pilote, avec une action de son bloc de stats.
   const avecSonPj = acteur.kind === "character" && action.kind !== "monster_action";
@@ -444,6 +446,7 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     advantage: options.avantage ?? "normal",
     ...(options.jeton ? { damageToken: options.jeton } : {}),
+    ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),
   };
 }
 

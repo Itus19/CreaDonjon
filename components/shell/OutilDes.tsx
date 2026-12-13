@@ -38,6 +38,8 @@ import { useMatchMedia } from "./useMatchMedia";
 import { CarreDe as Carre, useBruit } from "@/components/shared/DeAnime";
 import { ATTENTE_MIN_MS, PAS_FIGE_MS, REDUIT_QUERY } from "@/lib/ui/animationDe";
 import { useSauvegardes } from "./SauvegardesProvider";
+import SaisieDeLaTable from "./SaisieDeLaTable";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import FenetreDeplacement from "./combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
@@ -231,7 +233,7 @@ export default function OutilDes({
   }
 
   /** V3.1-38 (suite) : le geste proposé par le jet précédent (« Lancer les dégâts »), même cible. */
-  async function lancerSuite() {
+  async function lancerSuite(desSaisis?: readonly DeSaisiUi[]) {
     const suite = resultat?.suite;
     if (!suite || enCours) return;
     // V3.1-106 : la grille passe aux dés des dégâts (et non plus le d20 de l'attaque) ; la cible reste.
@@ -246,7 +248,7 @@ export default function OutilDes({
     setErreur(null);
     try {
       const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-      const [sortie] = await Promise.all([suite.lancer(), attente]);
+      const [sortie] = await Promise.all([suite.lancer(desSaisis), attente]);
       if (sortie === null) {
         setErreur(t("erreurJet"));
         return;
@@ -269,7 +271,7 @@ export default function OutilDes({
     setResultat({ jet: jetDepuisSortie(refus.sortie), contexte: { dc: null, avantage: "normal", secret: false, ddPrive: false }, relance: false });
   }
 
-  async function lancer(relance: boolean) {
+  async function lancer(relance: boolean, desSaisis?: readonly DeSaisiUi[]) {
     if (enCours) return;
     let url: string;
     let corps: object;
@@ -290,7 +292,7 @@ export default function OutilDes({
         setErreur(null);
         try {
           const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}), ...(protegees.length > 0 ? { protegees } : {}) }), attente]);
+          const [sortie] = await Promise.all([lancerFourni(cibleEff, { avantage: avantageEff, pastilles: cochees, ...(multiple && cocheesZone.length > 1 ? { autresCibles: cocheesZone.slice(1) } : {}), ...(protegees.length > 0 ? { protegees } : {}), ...(desSaisis ? { desDeLaTable: desSaisis } : {}) }), attente]);
           if (sortie === null) {
             setErreur(t("erreurJet"));
             return;
@@ -529,6 +531,7 @@ export default function OutilDes({
           </button>
         )}
         {!afficheBande && termine && resultat?.suite && (
+          <div className="flex flex-col gap-2">
           <div className={resultat.suite.refus ? "grid grid-cols-2 gap-2" : ""}>
             <button
               type="button"
@@ -548,6 +551,11 @@ export default function OutilDes({
                 {resultat.suite.refus.libelle}
               </button>
             )}
+          </div>
+          {/* V4-159 : les dés des dégâts lus sur le vrai dé ; un dé laissé vide est lancé par l'app. */}
+          {resultat.suite.preReglage?.saisieTable && (
+            <SaisieDeLaTable saisie={resultat.suite.preReglage.saisieTable} avantage="normal" desactive={enCours} onValider={(des) => void lancerSuite(des)} />
+          )}
           </div>
         )}
       </div>
@@ -666,6 +674,11 @@ export default function OutilDes({
           {t("effacer")}
         </button>
       </div>
+
+      {/* V4-159 : « Dé de la table » à côté de « Lancer » : le d20 de l'attaque, lu sur le vrai dé (jamais le total). */}
+      {lancerFourni && actif?.saisieTable && (
+        <SaisieDeLaTable key={actif.saisieTable.faces + ":" + actif.saisieTable.nombre} saisie={actif.saisieTable} avantage={avantageEff} desactive={lancerDesactive} onValider={(des) => void lancer(false, des)} />
+      )}
 
       {/* Derniers jets (30), avec l'ascenseur fin de globals.css. */}
       <ListeJets jets={jets} etat={etatHistorique} onReessayer={onReessayer} />

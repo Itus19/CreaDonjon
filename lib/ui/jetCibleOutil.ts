@@ -16,6 +16,7 @@ import {
   type DemandeJetCible,
   type GenreJetCible,
 } from "@/lib/ui/initiative";
+import { saisieDeLaTable, type DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -214,6 +215,7 @@ export function ciblesDuCombatJoueur(participants: readonly PlayerCombatParticip
 export function preReglageCible(p: ParametresJetCible): PreReglage {
   const { participants, textes } = p;
   const grille = p.touche ? { dice: { d20: 1 }, modifier: p.modifier ?? 0 } : desDeLaFormule(p.formule);
+  const saisieTable = saisieDeLaTable({ touche: p.touche, kind: p.kind, formule: p.formule, critique: p.critique });
   const zoneDuSort = p.kind === "spell_save" ? (p.zone ?? null) : null;
 
   return {
@@ -221,6 +223,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     dice: grille.dice,
     modifier: grille.modifier,
     advantage: p.avantageInitial,
+    ...(saisieTable ? { saisieTable } : {}),
     cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes) : ciblesDuCombat(participants, textes),
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
@@ -234,7 +237,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? "";
 
       /** Un jet ciblé : le serveur lance, tranche et applique ; on affiche ses dés, et la suite qu'il propose. */
-      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean }): Promise<SortieJet> => {
+      const executer = async (demande: DemandeJetCible, options2: { avantage?: AdvantageState; critique?: boolean; jeton?: string | null; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[] }): Promise<SortieJet> => {
         try {
           // Une joueuse : le critique des dégâts vient du jeton signé à la touche, jamais d'elle.
           const reponse = p.joueur
@@ -255,7 +258,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
           const degats = demandeDegatsApres(reponse);
           if (!degats) return sortie;
 
-          const lancerDegats = () => executer(degats.demande, { critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
+          const lancerDegats = (desSaisis?: readonly DeSaisiUi[]) => executer(degats.demande, { ...(desSaisis && desSaisis.length > 0 ? { tableDice: desSaisis } : {}), critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
           // La grille de l'outil passe aux dés des dégâts quand la suite est lancée.
           const preReglage = preReglageCible({
             ...p,
@@ -292,7 +295,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique });
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}) });
     },
   };
 }
