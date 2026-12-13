@@ -3,6 +3,7 @@ import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/cor
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
+import { tournerLeVentSolo } from "@/src/server/services/dirigerLeVent";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
@@ -668,10 +669,16 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-187 : « je tourne le vent vers l'ogre » (Bourrasque) ; action Bonus en combat.
+  const vent =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+      ? null
+      : await tournerLeVentSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
+  const ventEnCombat = vent?.geste ? { geste: vent.geste, fait: vent.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -910,6 +917,7 @@ async function applyResolvedTurn(
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (pageDesNoms && !pageDesNoms.geste) faitsDuPlan.push(pageDesNoms.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
+  if (vent && !vent.geste) faitsDuPlan.push(vent.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;

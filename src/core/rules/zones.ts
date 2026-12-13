@@ -1146,6 +1146,14 @@ export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
  * deux. Le trajet est découpé tous les 0,5 m ; un tronçon compte double si
  * son milieu est en terrain difficile.
  */
+/** V4-187 — les lignes de vent (Bourrasque) contre lesquelles on avance en allant de `de` vers `vers` : vers leur porteur. */
+export function ventsContraires(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee[] {
+  return zones.filter((z) => {
+    const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
+    return u !== null && (vers.x - de.x) * u.x + (vers.y - de.y) * u.y < -1e-9;
+  });
+}
+
 export function coutDuPas(
   zones: readonly ZonePosee[],
   avant: Point,
@@ -1159,10 +1167,7 @@ export function coutDuPas(
   // V4-181 : un mur qu'on traverse lentement (Mur d'épines : quatre mètres par mètre).
   const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
   // V4-187 : dans une ligne de vent, avancer vers son porteur coûte le double (Bourrasque).
-  const contraires = zones.filter((z) => {
-    const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
-    return u !== null && (apres.x - avant.x) * u.x + (apres.y - avant.y) * u.y < -1e-9;
-  });
+  const contraires = ventsContraires(zones, avant, apres);
   if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);

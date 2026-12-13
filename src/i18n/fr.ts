@@ -289,6 +289,15 @@ export const ACTIONS_COMMUNES_FR = {
   help: ["j'aide", "j aide", "je prends l'action aider", "je viens en aide a", "je prete main forte a"],
 } as const;
 
+/** V4-187 — « je tourne le vent » (Bourrasque), lu sans modèle en solo (`lireTournerLeVent`). Normalisées sans accents. */
+export const TOURNER_LE_VENT_FR = {
+  tourner: [
+    "je tourne le vent", "je tourne la bourrasque", "je dirige le vent", "je dirige la bourrasque", "je redirige le vent", "je redirige la bourrasque",
+    "j'oriente le vent", "j oriente le vent", "j'oriente la bourrasque", "j oriente la bourrasque", "je fais tourner le vent", "je fais tourner la bourrasque",
+    "je fais souffler le vent", "je fais souffler la bourrasque",
+  ],
+} as const;
+
 /**
  * V4-67 — Se tenir prêt, reconnu sans modèle en combat (`lireSeTenirPret`) :
  * la tournure d'entrée, puis l'action préparée et son déclencheur, en liste

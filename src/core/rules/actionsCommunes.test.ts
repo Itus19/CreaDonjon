@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS_COMMUNES_FR } from "../../i18n/fr";
+import { ACTIONS_COMMUNES_FR, TOURNER_LE_VENT_FR } from "../../i18n/fr";
 import {
   DODGE_MARKER,
   aideDuPnjAllie,
@@ -8,6 +8,7 @@ import {
   issuesAvecEsquive,
   jouerActionCommune,
   lireActionCommune,
+  lireTournerLeVent,
   nomAideDans,
   sauvegardesAvecAvantage,
 } from "./actionsCommunes";
@@ -152,5 +153,16 @@ describe("V4-66 — Aider à la table : la marque sur l'allié", () => {
     expect(expiredMasteryMarkers([aideMarker("mabelle")], { startingSource: "mabelle", endingSource: null, round: 3 })).toEqual(["aide:mabelle"]);
     expect(expiredMasteryMarkers([aideMarker("mabelle")], { startingSource: "garin", endingSource: "mabelle", round: 3 })).toEqual([]);
     expect(conditionLabel(aideMarker("mabelle"))).toBe("Aidé");
+  });
+});
+
+describe("V4-187 — « je tourne le vent » (Bourrasque) en solo", () => {
+  it("lit la tournure et rend ce qui suit (la cible)", () => {
+    expect(lireTournerLeVent("Je tourne la bourrasque vers le gobelin", TOURNER_LE_VENT_FR)).toEqual({ reste: "vers le gobelin" });
+    expect(lireTournerLeVent("J'oriente le vent sur l'ogre", TOURNER_LE_VENT_FR)?.reste).toContain("ogre");
+  });
+  it("ignore une hypothèse et une phrase sans vent", () => {
+    expect(lireTournerLeVent("si je tourne le vent, il tombera", TOURNER_LE_VENT_FR)).toBeNull();
+    expect(lireTournerLeVent("je tourne la tête", TOURNER_LE_VENT_FR)).toBeNull();
   });
 });

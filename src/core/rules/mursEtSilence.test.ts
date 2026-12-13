@@ -38,6 +38,7 @@ import {
   coupsALApparition,
   coupsALEntree,
   coutDuPas,
+  ventsContraires,
   coupsDuMoment,
   defensesAvecLesZones,
   dansLeMur,
@@ -759,6 +760,12 @@ describe("V4-181 (esquisse A) — la Bourrasque : une ligne dirigée depuis le l
     expect(repousseeLeLongDeLaLigne(vent!, { x: 6, y: 10 }, 4.5)).toEqual({ x: 10.5, y: 10 });
     expect(coutDuPas([vent!], { x: 9, y: 10 }, { x: 6, y: 10 })).toBe(6);
     expect(coutDuPas([vent!], { x: 6, y: 10 }, { x: 9, y: 10 })).toBe(3);
+  });
+
+  it("un PNJ qui va vers le lanceur a le vent contre lui ; celui qui s'en éloigne, non", () => {
+    const [vent] = ensemble([[dirige(lancer("gust-of-wind", 2), 0), { x: 0, y: 10 }]]);
+    expect(ventsContraires([vent!], { x: 12, y: 10 }, { x: 0, y: 10 })).toHaveLength(1);
+    expect(ventsContraires([vent!], { x: 12, y: 10 }, { x: 20, y: 10 })).toHaveLength(0);
   });
 
   it("disperse la Brume mortelle qu'elle touche, pas celle qu'elle manque", () => {

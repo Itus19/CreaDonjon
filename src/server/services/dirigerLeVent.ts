@@ -14,7 +14,13 @@ import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/com
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
 import { ancreDeLaZone, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { lireTournerLeVent } from "@/src/core/rules/actionsCommunes";
+import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import { TOURNER_LE_VENT_FR } from "@/src/i18n/fr";
+import type { SceneState } from "@/src/core/rules/scene";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -140,4 +146,38 @@ export async function dirigerLeVentEnSolo(
     console.error("V4-187 : le vent n'a pas pu être dirigé en solo", p.zoneId, e);
     return [`${p.label} souffle ; le moteur n'a pas pu le diriger, son effet reste au récit.`];
   }
+}
+
+const sansAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * V4-187 (esquisse A, en solo) — « je tourne le vent vers l'ogre » : le
+ * personnage qui porte une Bourrasque la tourne, pour son action Bonus, vers
+ * la créature nommée (sinon l'adversaire le plus proche). Lexique fermé, aucun
+ * modèle (ADR 0145). `null` : la phrase ne le demande pas, ou le personnage ne
+ * porte aucun vent à diriger.
+ *
+ * Coût (QUOTAS) : rien sans la tournure ; sinon le compte du tour (une
+ * écriture), puis le geste de `dirigerLeVent`.
+ */
+export async function tournerLeVentSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; text: string; scene: SceneState | null },
+): Promise<{ geste: ActionCommuneJouee["geste"] | null; fait: string } | null> {
+  const lue = lireTournerLeVent(p.text, TOURNER_LE_VENT_FR);
+  if (!lue) return null;
+  const vent = p.ctx.activeEffects.find((e) => e.zone?.aimed === true);
+  if (!vent) return null;
+  const nom = p.ctx.entityName;
+  if (!p.scene?.activeCombatId) return { geste: null, fait: `${nom} tourne ${vent.label} ; hors combat, sa direction reste au récit.` };
+  const geste = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: { kind: "bonus" }, attacksPerAction: p.ctx.sheet.attacksPerAction, effets: p.ctx.activeEffects.map(briquesDeLEffet), callerId: p.callerId });
+  if (!geste) return null;
+  if (geste.interdit) return { geste, fait: `${nom} ne peut pas tourner ${vent.label} : ${geste.interdit}.` };
+  if (geste.over) return { geste, fait: `${nom} a déjà pris son action Bonus ce tour : ${vent.label} garde sa direction.` };
+  const reste = sansAccents(lue.reste);
+  const nommee = geste.lu.lignes.find(
+    (l) => l.id !== geste.lu.ligne.id && (l.hp_current ?? 1) > 0 && l.label.split(/[\s'’\-,]+/).some((m) => m.length >= 3 && reste.includes(sansAccents(m))),
+  );
+  const phrases = await dirigerLeVentEnSolo(supabase, { campaignId: p.campaignId, callerId: p.callerId, pjEntityId: p.ctx.entityId, zoneId: vent.instanceId, cibleId: nommee ? `participant:${nommee.id}` : null, label: vent.label });
+  return { geste, fait: phrases.join(" ") };
 }

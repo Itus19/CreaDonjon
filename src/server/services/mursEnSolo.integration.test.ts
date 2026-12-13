@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient, type SupabaseClient } from "@supa
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Database, Json } from "@/src/types/database";
+import type { SceneState } from "@/src/core/rules/scene";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "@/src/core/rules/activation";
 import { effectToRow } from "@/src/core/rules/durableEffects";
@@ -16,6 +17,7 @@ const { finDuRoundSolo } = await import("./soloNpcTurns");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
 const { buildIntentBarData } = await import("./turnIntent");
+const { dirigerLeVentEnSolo, tournerLeVentSolo } = await import("./dirigerLeVent");
 
 /**
  * V4-179 (esquisse C) — en solo, le moteur pose le Mur de feu de Mira entre
@@ -123,6 +125,39 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     // Le mur va de x = -15 à 15 en y = 6 ; Mira est en (0, 0) : le pan 5 (x de -3 à 0), qui a déjà pris 20 dégâts.
     expect(pan).toMatchObject({ label: "Mur de pierre, pan 5", ac: 15, hpCurrent: 160 });
     expect(barre?.catalog.targets.find((t) => t.id === `participant:${o!.id}`)?.terms).toContain("mur");
+  }, 90000);
+
+  it("V4-187 — Bourrasque : dirigée vers le gobelin au lancer, « je tourne le vent vers le mercenaire » la retourne pour l'action Bonus", async () => {
+    const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+    const r = planActivation({
+      block: zActivationBlockData.parse(PLAYABLE["gust-of-wind"]?.activation), activationId: "gust-of-wind", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 2,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const row = effectToRow(r.plan.applied[0]!, "gust-of-wind");
+    const { data: e } = await admin
+      .from("entity_active_effects")
+      .insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: "Bourrasque", modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json })
+      .select("id")
+      .single();
+    const aim = async () => ((await admin.from("entity_active_effects").select("payload").eq("id", e!.id).single()).data?.payload as { zone?: { aim?: number } } | null)?.zone?.aim;
+    const lancer = await dirigerLeVentEnSolo(client(), { campaignId, callerId: gm.id, pjEntityId: mira, zoneId: e!.id, cibleId: `participant:${ligne.Gobelin}`, label: "Bourrasque" });
+    expect(lancer.join(" ")).toContain("souffle depuis Mira");
+    expect(await aim()).toBe(0);
+
+    const ctx = await resolveCharacterActionContext(client(), mira, campaignId, "fr");
+    if (!ctx) throw new Error("fiche");
+    const scene = { activeCombatId: combatId } as unknown as SceneState;
+    const tour = await tournerLeVentSolo(client(), { ctx, campaignId, callerId: gm.id, text: "Je tourne le vent vers le mercenaire", scene });
+    expect(tour?.fait).toContain("tourne Bourrasque (action Bonus)");
+    expect(tour?.geste?.budget.bonus).toBe(0);
+    expect(Math.abs((await aim()) ?? 0)).toBe(180);
+    // L'action Bonus est prise : une seconde fois, le vent garde sa direction.
+    const encore = await tournerLeVentSolo(client(), { ctx, campaignId, callerId: gm.id, text: "je tourne le vent vers le gobelin", scene });
+    expect(encore?.fait).toContain("garde sa direction");
+    expect(Math.abs((await aim()) ?? 0)).toBe(180);
+    await admin.from("entity_active_effects").delete().eq("id", e!.id);
   }, 90000);
 
   it("Silence : posé sur la cible nommée", async () => {

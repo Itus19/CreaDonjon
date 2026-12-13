@@ -66,6 +66,12 @@ export function lireActionCommune(texte: string, lexique: Readonly<Record<Action
   return lue ? { action: lue.cle, reste: lue.reste } : null;
 }
 
+/** V4-187 — « je tourne le vent » (Bourrasque) : `reste`, ce qui suit (la cible nommée, s'il y en a une). */
+export function lireTournerLeVent(texte: string, lexique: Readonly<{ tourner: readonly string[] }>): { reste: string } | null {
+  const lue = premiereTournure(texte, lexique, ["tourner"] as const);
+  return lue ? { reste: lue.reste } : null;
+}
+
 /**
  * Le lecteur commun des lexiques fermés du combat (V4-66, repris par la lutte
  * de V4-68) : la tournure la plus tôt dans la phrase, en mots entiers, hors

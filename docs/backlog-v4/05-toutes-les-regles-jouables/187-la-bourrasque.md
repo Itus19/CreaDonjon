@@ -26,4 +26,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Données** : `gust-of-wind` dans `playable-2024.json` (ligne 18 × 3 m, sauvegarde de Force à l'apparition et à la fin du tour, poussée 4,5 m) ; les nuages n'ont plus d'écart « Bourrasque ».
 - **Tests** : noyau (`mursEtSilence.test.ts`), plan (`planCombat.test.ts`, `ligneDeVent`), intégration (la Nappe de brouillard dispersée, le jeton qui ne bouge pas à la table).
 
-**Reste à la main.** En solo, « je tourne le vent » n'est pas encore lu dans le texte du tour (la direction se fixe au lancer) ; les PNJ ignorent le vent contraire dans leurs pas ; les bougies, torches et flammes que le vent éteint se jouent au récit (écart dans `playable-2024.json`).
+**Compléter d'abord** (choix de l'auteur, 13 décembre, 21 h UTC) : en solo, « je tourne le vent vers l'ogre » se lit sans modèle (`lireTournerLeVent`, lexique `TOURNER_LE_VENT_FR`, `tournerLeVentSolo`) et coûte l'action Bonus ; sans cible nommée, le vent va vers l'adversaire le plus proche ; l'action Bonus déjà prise, il garde sa direction. Les PNJ paient le vent contraire dans leurs pas (`ventsContraires`, terrain de `moveToward`).
+
+**Reste à la main.** Les bougies, torches et flammes que le vent éteint se jouent au récit (écart dans `playable-2024.json`).

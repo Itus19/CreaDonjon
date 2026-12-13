@@ -7,7 +7,7 @@ import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, ty
 import type { Point } from "@/src/core/rules/geometry";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
-import { dansLaZone, directionDeLaLigne, MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
+import { dansLaZone, MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone, ventsContraires } from "@/src/core/rules/zones";
 import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
@@ -93,10 +93,7 @@ export async function terrainDuPjEnCombat(
     const creature = { id: porteurDeLaLigne(p.pj, pcIds), team: campDeLaLigne(p.pj, pcIds) };
     const touchent = scene.zones.filter((z) => z.zone.scene?.difficult_terrain && toucheParLaZone(z, creature, scene.campDe));
     const ici = p.at[p.pj.id];
-    const contraires = scene.zones.filter((z) => {
-      const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
-      return u !== null && ici !== undefined && p.vers !== undefined && (p.vers.x - ici.x) * u.x + (p.vers.y - ici.y) * u.y < -1e-9;
-    });
+    const contraires = ici && p.vers ? ventsContraires(scene.zones, ici, p.vers) : [];
     if (touchent.length > 0 || contraires.length > 0)
       facteurDesZones = (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((z) => dansLaZone(z, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
   } catch (e) {

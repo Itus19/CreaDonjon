@@ -4,7 +4,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, estUnProjectile, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -762,8 +762,11 @@ export async function jouerTourDesPnj(
   /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
   // V4-181 : le Mur de vent n'arrête que certains : ses états (Forme gazeuse), et (`passant`) le familier qui vole, de taille P ou moins.
   const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant) => {
-    const m = moveToward(plan0, places, id, cibleId, metres);
     const de = places[id];
+    // V4-187 : dans une ligne de vent qui souffle contre lui (Bourrasque), chaque mètre vers son porteur lui coûte le double.
+    const vise = places[cibleId];
+    const contraires = de && vise ? ventsContraires(zonesDuCombat, de, vise) : [];
+    const m = moveToward(plan0, places, id, cibleId, metres, contraires.length > 0 ? { facteur: (pt) => (contraires.some((z) => dansLaZone(z, pt)) ? 2 : 1) } : undefined);
     const ligne = lignes.find((l) => l.id === id);
     const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [] };
     const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
