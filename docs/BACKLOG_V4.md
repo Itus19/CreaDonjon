@@ -123,7 +123,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-123](backlog-v4/05-toutes-les-regles-jouables/123-les-convocations-en-solo.md) | ☑ | Opus | sans | Les convocations en solo : une créature alliée que le moteur fait jouer | — |
 | [V4-124](backlog-v4/05-toutes-les-regles-jouables/124-le-moteur-lit-les-etats-sur-leur-fiche.md) | ☑ | Opus | sans | Le moteur lit les états sur leur fiche | — |
 | [V4-125](backlog-v4/05-toutes-les-regles-jouables/125-le-roublard-complet.md) | ☑ | Opus | sans | Le roublard complet, niveaux 1 à 20, Voleur compris | — |
-| [V4-126](backlog-v4/05-toutes-les-regles-jouables/126-reflexes-de-voleur.md) | ☐ | Opus | sans | Réflexes de voleur : deux tours au premier round | V4-125 |
+| [V4-126](backlog-v4/05-toutes-les-regles-jouables/126-reflexes-de-voleur.md) | ☑ | Opus | sans | Réflexes de voleur : deux tours au premier round | V4-125 |
 | [V4-127](backlog-v4/05-toutes-les-regles-jouables/127-les-monstres-lancent-sorts-et-actions-a-la-table.md) | ☑ | Opus | sans | Les monstres lancent leurs sorts et leurs actions à sauvegarde par le moteur, à la table | — |
 | [V4-128](backlog-v4/05-toutes-les-regles-jouables/128-le-moteur-lit-les-fiches-cachees-des-pnj.md) | ☑ | Opus | sans | Le moteur lit les fiches cachées des PNJ quand une joueuse agit | — |
 | [V4-129](backlog-v4/05-toutes-les-regles-jouables/129-le-magicien-complet.md) | ☑ | Opus | sans | Le magicien complet, niveaux 1 à 20, Évocateur compris | — |

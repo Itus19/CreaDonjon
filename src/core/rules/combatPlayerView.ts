@@ -46,6 +46,8 @@ export interface PlayerCombatRow {
   dansLAuraDe?: string[];
   /** V4-163 : le tour (« round:rang ») où la réaction de cet allié est dépensée ; `null` : jamais ; absent : la vue ne le dit pas (avant la migration). */
   reactionAt?: string | null;
+  /** V4-126 (esquisse A) : au round 1, le second tour d'un allié Voleur (son rang, et s'il est ouvert) ; absent : aucun. */
+  secondTour?: { rang: number; ouvert: boolean };
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

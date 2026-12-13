@@ -286,3 +286,150 @@ export function frappesValides(choisies: readonly string[], vue: VueDeFrappe): F
   }
   return coutDesFrappes(gardees) <= vue.des ? gardees : null;
 }
+
+// --- Réflexes de voleur (Voleur 17, V4-126) -----------------------------------------
+
+/**
+ * « Vous pouvez jouer deux tours lors du premier round de chaque combat : le
+ * premier à votre rang d'Initiative normal, le second à ce même rang moins 10. »
+ * Le décalage se lit sur la fiche (cible `initiative.second_turn`, 0 sans la
+ * règle), jamais en dur. Rend le rang du second tour, ou `null`.
+ */
+export function rangDuSecondTour(initiative: number | null, decalage: number): number | null {
+  if (initiative === null || decalage <= 0) return null;
+  return initiative - decalage;
+}
+
+/**
+ * Ceux qui suivent le personnage dans l'ordre du round 1 (déjà triés) : ceux
+ * qui jouent avant son second tour (Initiative strictement au-dessus du rang)
+ * et ceux d'après. À égalité, le second tour passe d'abord, comme le personnage
+ * garde son rang à égalité dans l'ordre ; sans Initiative, après.
+ */
+export function partagerAutourDuSecondTour<T extends { initiative: number | null }>(apres: readonly T[], rang: number): { avant: T[]; ensuite: T[] } {
+  const avant = apres.filter((p) => p.initiative !== null && p.initiative > rang);
+  return { avant, ensuite: apres.filter((p) => !avant.includes(p)) };
+}
+
+/** La marque, sur le compte du tour du personnage, de son second tour ouvert (au round qu'elle date). */
+export const CLE_SECOND_TOUR = "thief-thiefs-reflexes:second_turn";
+
+type CompteDuTour = { reaction_at: string | null; once: Record<string, string>; budget?: unknown };
+
+/**
+ * Le second tour s'ouvre : un tour neuf. Le budget repart, la réaction revient
+ * (elle revient au début de chaque tour), et les limites « une fois par tour »
+ * datées du tour qui s'achève sont rendues : leur date passe à `<round>:-1`,
+ * que `limitAllows` « turn » ne confond plus avec ce tour, et que « round » lit
+ * toujours comme ce round (une limite par round tient). Les deux tours ont la
+ * même date (`stamp`) : c'est la marque `CLE_SECOND_TOUR` qui les distingue.
+ * La marque note le round du combat (pas la date du tour, que `ownTurnStamp`
+ * peut compter au round d'avant) et le rang du second tour.
+ */
+export function ouvrirLeSecondTour<U extends CompteDuTour>(usage: U, p: { stamp: string; round: number; rang: number }): U {
+  const { stamp, rang } = p;
+  const round = stamp.split(":")[0];
+  const rendue = `${round}:-1`;
+  const once: Record<string, string> = {};
+  for (const [cle, date] of Object.entries(usage.once)) {
+    if (date === stamp) once[cle] = rendue;
+    else if (date.startsWith(`${stamp}|`)) once[cle] = `${rendue}${date.slice(stamp.length)}`;
+    else once[cle] = date;
+  }
+  // La marque garde le rang du second tour : la fin de ce tour sait qui reste à jouer.
+  once[CLE_SECOND_TOUR] = `${p.round}|${rang}`;
+  const { budget: _budget, ...reste } = usage;
+  void _budget;
+  return { ...reste, reaction_at: null, once } as U;
+}
+
+/** Le second tour est-il déjà ouvert à ce round ? */
+export function secondTourOuvert(usage: CompteDuTour, round: number): boolean {
+  return usage.once[CLE_SECOND_TOUR]?.split("|")[0] === String(round);
+}
+
+/** Le rang du second tour ouvert, gardé dans sa marque ; `null` sans marque lisible. */
+export function rangDuSecondTourOuvert(usage: CompteDuTour): number | null {
+  const rang = Number(usage.once[CLE_SECOND_TOUR]?.split("|")[1]);
+  return Number.isFinite(rang) && usage.once[CLE_SECOND_TOUR]?.includes("|") ? rang : null;
+}
+
+/** Le second tour d'une ligne de l'ordre (son index dans l'ordre trié), son rang, et s'il est déjà ouvert à ce round. */
+export interface SecondTourDansLOrdre {
+  index: number;
+  rang: number;
+  ouvert: boolean;
+}
+
+/**
+ * V4-126 (table, esquisse A) — l'ordre du round 1 avec les seconds tours : une
+ * entrée par ligne de l'ordre trié (`index`), plus une entrée `second` par
+ * Voleur, placée après tous ceux dont l'Initiative dépasse son rang (à égalité,
+ * le second tour d'abord, comme en solo ; une ligne sans Initiative, après).
+ */
+export function ordreDuPremierRound(initiatives: readonly (number | null)[], secondsTours: readonly SecondTourDansLOrdre[]): { index: number; second: boolean }[] {
+  const entrees = initiatives.map((_, index) => ({ index, second: false }));
+  const valeur = (e: { index: number; second: boolean }): number =>
+    e.second ? (secondsTours.find((s) => s.index === e.index)?.rang ?? -Infinity) : (initiatives[e.index] ?? -Infinity);
+  for (const s of secondsTours) {
+    let pos = entrees.findIndex((e) => e.index === s.index && !e.second) + 1;
+    if (pos <= 0) continue;
+    while (pos < entrees.length && valeur(entrees[pos]!) > s.rang) pos++;
+    entrees.splice(pos, 0, { index: s.index, second: true });
+  }
+  return entrees;
+}
+
+/**
+ * V4-126 (table) — « Tour suivant » au round 1 quand un Voleur y a un second
+ * tour : le pas suit `ordreDuPremierRound`. Le second tour est la ligne du
+ * Voleur elle-même (`turnIndex`, la même date de tour) ; `ouvrir` dit qu'il
+ * faut l'ouvrir (`ouvrirLeSecondTour`). Le tour en cours est son second tour
+ * quand c'est sa ligne et que sa marque est posée. Les lignes hors de combat
+ * sont sautées. `null` : rien à changer au pas ordinaire (un autre round, aucun
+ * second tour).
+ */
+export function prochainTourAvecReflexes(p: {
+  round: number;
+  turnIndex: number;
+  initiatives: readonly (number | null)[];
+  out: readonly boolean[];
+  secondsTours: readonly SecondTourDansLOrdre[];
+}): { round: number; turnIndex: number; ouvrir: number | null } | null {
+  if (p.round !== 1 || p.secondsTours.length === 0) return null;
+  const entrees = ordreDuPremierRound(p.initiatives, p.secondsTours);
+  const enSecond = p.secondsTours.find((s) => s.index === p.turnIndex)?.ouvert === true;
+  const ici = entrees.findIndex((e) => e.index === p.turnIndex && e.second === enSecond);
+  for (let k = ici + 1; k < entrees.length; k++) {
+    const e = entrees[k]!;
+    if (p.out[e.index]) continue;
+    return { round: 1, turnIndex: e.index, ouvrir: e.second ? e.index : null };
+  }
+  const premier = p.out.findIndex((o) => !o);
+  return { round: 2, turnIndex: premier < 0 ? 0 : premier, ouvrir: null };
+}
+
+/**
+ * Le décalage lu sur la fiche, noté au début du combat sur le compte de tour de
+ * chaque personnage (« 0 » sans la règle) : l'ordre du round 1 se montre sans
+ * recalculer de fiche à chaque lecture.
+ */
+export const CLE_DECALAGE_SECOND_TOUR = "thief-thiefs-reflexes:offset";
+
+/**
+ * Le second tour d'une ligne au round `round`, lu sur son compte : ouvert (son
+ * rang dans la marque), prévu (le décalage noté, appliqué à son Initiative du
+ * moment), `null` sans second tour, `"a_lire"` quand rien n'est noté (sa fiche
+ * reste à lire).
+ */
+export function secondTourLu(usage: CompteDuTour, round: number, initiative: number | null): { rang: number; ouvert: boolean } | null | "a_lire" {
+  if (round !== 1) return null;
+  if (secondTourOuvert(usage, round)) {
+    const rang = rangDuSecondTourOuvert(usage);
+    return rang === null ? null : { rang, ouvert: true };
+  }
+  const note = usage.once[CLE_DECALAGE_SECOND_TOUR];
+  if (note === undefined) return "a_lire";
+  const rang = rangDuSecondTour(initiative, Number(note) || 0);
+  return rang === null ? null : { rang, ouvert: false };
+}
