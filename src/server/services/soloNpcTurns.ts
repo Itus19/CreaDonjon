@@ -4,7 +4,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, etatsDeLaScene, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, estUnProjectile, etatsDeLaScene, murQuiDevie, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -1005,6 +1005,13 @@ export async function jouerTourDesPnj(
     const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
     for (const [i, attaque] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
+      // V4-181 : un Mur de vent sur la ligne de tir dévie la flèche ou le carreau, qui rate.
+      const devie = attaque.ranged && estUnProjectile({ texte: attaque.name }) && at[pnj.id] && at[cible.id] ? murQuiDevie(zonesDuCombat, at[pnj.id]!, at[cible.id]!) : null;
+      if (devie) {
+        faits.push(`${avant ? `${pnj.label}${avant.replace(/ et$/, "")}, puis` : pnj.label} tire (${attaque.name}) : ${devie.label} dévie le projectile vers le haut, l'attaque rate.`);
+        avant = "";
+        continue;
+      }
       const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);

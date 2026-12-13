@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { brechesDuMur, coutDuPas, degatsDesPans, nombreDePans, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { brechesDuMur, murQuiDevie, coutDuPas, degatsDesPans, nombreDePans, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -310,6 +310,16 @@ export async function murEntreLesLignes(
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
   return abriDesMurs(zones, p.de, p.vers);
+}
+
+/** V4-181 — le mur qui dévie un projectile tiré de `de` vers `vers` (Mur de vent) : son nom, ou `null`. Même coût que `murEntreLesLignes`. */
+export async function murQuiDevieEntreLesLignes(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
+): Promise<string | null> {
+  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
+  const { zones } = await lireLesZones(supabase, p);
+  return murQuiDevie(zones, p.de, p.vers)?.label ?? null;
 }
 
 /**

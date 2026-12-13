@@ -1,6 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
-import { defensesAvecLesZones } from "@/src/core/rules/zones";
+import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -42,7 +42,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
-import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
+import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
@@ -1477,6 +1477,15 @@ export async function resolveTargetedRoll(
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
     if (params.preset?.attack?.forcedHit) toucheForcee = true;
+    // V4-181 : une flèche, un carreau (arme à munitions, ou attaque de monstre à l'arc ou à l'arbalète) tirés à travers un Mur de vent ratent d'office.
+    const projectile = estUnProjectile({ proprietes: armeDuJet?.properties, texte: monsterAction ? `${monsterAction.name} ${monsterAction.description ?? ""}` : undefined });
+    if (!attaqueRatee && projectile && attaquant && attaquant.pos_x !== null && target.pos_x !== null) {
+      const devie = await murQuiDevieEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: tousParticipants, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquant.pos_x), y: Number(attaquant.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
+      if (devie) {
+        attaqueRatee = true;
+        fait(`${devie} dévie le projectile vers le haut : l'attaque rate.`);
+      }
+    }
     // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.
     const dechirant = bonusDechirant(etats(target), attaquant?.id ?? "");
     if (dechirant.marque) {

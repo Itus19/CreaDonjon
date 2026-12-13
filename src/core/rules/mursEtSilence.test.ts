@@ -22,6 +22,7 @@ import {
   coteOppose,
   coupsALApparition,
   coupsALEntree,
+  coutDuPas,
   coupsDuMoment,
   defensesAvecLesZones,
   dansLeMur,
@@ -29,6 +30,8 @@ import {
   figerZone,
   murEntre,
   murEntreLanceurEtCibles,
+  murQuiDevie,
+  estUnProjectile,
   murPoseParDeuxPoints,
   modificateursDesZones,
   murQuiBloqueLePas,
@@ -405,3 +408,42 @@ describe("V4-179 — briser un mur (esquisse A : des pans qu'on vise)", () => {
     expect(canSee({ id: "a", pos: { x: 8.5, y: 7 }, conditions: [], senses: {} }, { id: "b", pos: { x: 8.5, y: 13 }, conditions: [], senses: {} }, { ambient: "bright", sources: [], planned: true, zones: [breche] })).toBe("clear");
   });
 });
+
+describe("V4-181 — les derniers détails des murs", () => {
+  it("Mur d'épines : chaque mètre dans la haie en coûte quatre", () => {
+    const epines = poser(lancer("wall-of-thorns", 6), { x: 10, y: 10 });
+    // Traverser la haie (1,5 m d'épaisseur) de y = 8 à y = 12 : 4 m, dont environ 1 à 1,5 m dans la haie (tronçons de 0,5 m).
+    const cout = coutDuPas([epines], { x: 5, y: 8 }, { x: 5, y: 12 });
+    expect(cout).toBeGreaterThanOrEqual(3 + 1 * 4);
+    expect(cout).toBeLessThanOrEqual(2.5 + 1.5 * 4);
+    expect(coutDuPas([epines], { x: 5, y: 2 }, { x: 5, y: 6 })).toBe(4);
+  });
+
+  it("Mur de glace : la nappe d'air glacial d'un pan brisé frappe qui y entre (Constitution, 5d6 froid)", () => {
+    const glace = { ...poser(lancer("wall-of-ice", 6), { x: 10, y: 10 }), breches: [4] };
+    // Le pan 4 couvre x = 7..10 (le mur va de -5 à 25).
+    const dus = coupsALEntree({ zones: [glace], creature: ogre, avant: { x: 8.5, y: 7 }, apres: { x: 8.5, y: 13 }, campDe: camp, dejaFrappe: jamais });
+    expect(dus).toHaveLength(1);
+    expect(dus[0]!.coup.save).toMatchObject({ ability: "con", dc: 16, half_on_success: true });
+    expect(resoudreCoup(dus[0]!.coup, 1, auMax).degats).toEqual({ amount: 30, damage_type: "cold" });
+    // À côté, le mur tient : on n'y entre pas, rien.
+    expect(coupsALEntree({ zones: [glace], creature: ogre, avant: { x: 5, y: 7 }, apres: { x: 5, y: 9 }, campDe: camp, dejaFrappe: jamais })).toEqual([]);
+  });
+  it("Mur de vent : Force 4d8 contondants à l'apparition, et un projectile tiré à travers rate", () => {
+    const vent = poser(lancer("wind-wall", 3), { x: 10, y: 10 });
+    const dus = coupsALApparition({ zone: vent, creatures: [{ ...ogre, pos: { x: 8, y: 10 } }], campDe: camp });
+    expect(dus).toHaveLength(1);
+    expect(dus[0]!.coup.save).toMatchObject({ ability: "str", dc: 16, half_on_success: true });
+    expect(resoudreCoup(dus[0]!.coup, 1, auMax).degats).toEqual({ amount: 32, damage_type: "bludgeoning" });
+    // Le vent ne bloque ni le pas ni la vue, mais dévie ce qui le traverse.
+    expect(vent.zone.wall?.blocks_movement).toBeUndefined();
+    expect(murQuiDevie([vent], { x: 10, y: 5 }, { x: 10, y: 15 })).toBe(vent);
+    expect(murQuiDevie([vent], { x: 10, y: 5 }, { x: 12, y: 8 })).toBeNull();
+    expect(murEntre([vent], { x: 10, y: 5 }, { x: 10, y: 15 })).toBeNull();
+    expect(estUnProjectile({ proprietes: ["ammunition", "two-handed"] })).toBe(true);
+    expect(estUnProjectile({ texte: "Arc long. Attaque à distance" })).toBe(true);
+    expect(estUnProjectile({ texte: "Longbow" })).toBe(true);
+    expect(estUnProjectile({ texte: "Rock. Ranged Attack" })).toBe(false);
+  });
+});
+

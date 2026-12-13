@@ -14415,7 +14415,7 @@
     }
   },
   "wall-of-thorns": {
-    "_regle": "Mur d'épines (sort, niveau 6, concentration 10 minutes) : une haie d'épines droite de 18 m (ou un anneau de 6 m de diamètre), 1,50 m d'épaisseur, posée sur l'objet du sort ; elle bloque la vue ; à son apparition, sauvegarde de Dextérité, 7d8 perforants ; y entrer ou y finir son tour, sauvegarde de Dextérité, 7d8 tranchants, une fois par tour ; la moitié sur une réussite ; +1d8 par niveau au-delà du 6e (V4-179).",
+    "_regle": "Mur d'épines (sort, niveau 6, concentration 10 minutes) : une haie d'épines droite de 18 m (ou un anneau de 6 m de diamètre), 1,50 m d'épaisseur, posée sur l'objet du sort ; elle bloque la vue ; à son apparition, sauvegarde de Dextérité, 7d8 perforants ; y entrer ou y finir son tour, sauvegarde de Dextérité, 7d8 tranchants, une fois par tour ; la moitié sur une réussite ; +1d8 par niveau au-delà du 6e (V4-179) ; chaque mètre parcouru dans la haie en coûte quatre (V4-181).",
     "activation": {
       "activations": [
         {
@@ -14594,7 +14594,8 @@
               "difficult_terrain": true
             },
             "wall": {
-              "blocks_sight": true
+              "blocks_sight": true,
+              "movement_cost": 4
             }
           }
         },
@@ -14697,24 +14698,16 @@
               "difficult_terrain": true
             },
             "wall": {
-              "blocks_sight": true
+              "blocks_sight": true,
+              "movement_cost": 4
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Toute distance parcourue à travers le mur lui coûte le quadruple en termes de déplacement",
-          "missing": "Le mur se joue en terrain difficile (le double) ; le quadruple se compte à la main.",
-          "brick": "other"
         }
       ]
     }
   },
   "wall-of-ice": {
-    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e ; chaque section de 3 m a CA 12 et 30 PV, immunisée au froid, au poison et au psychique, vulnérable au feu ; une brèche s'ouvre à 0 PV (V4-179).",
+    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e ; chaque section de 3 m a CA 12 et 30 PV, immunisée au froid, au poison et au psychique, vulnérable au feu ; une brèche s'ouvre à 0 PV (V4-179) ; traverser la nappe d'air glacial d'une brèche, une fois par tour : sauvegarde de Constitution, 5d6 froid, moitié sur une réussite, +1d6 par niveau au-delà du 6e (V4-181).",
     "activation": {
       "activations": [
         {
@@ -14862,6 +14855,40 @@
                   },
                   "damage_type": "cold"
                 }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "where": "breach",
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
               }
             ],
             "wall": {
@@ -14953,6 +14980,40 @@
                   },
                   "damage_type": "cold"
                 }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "where": "breach",
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
               }
             ],
             "wall": {
@@ -14985,10 +15046,129 @@
           "text": "la créature est repoussée du côté du mur que vous choisissez",
           "missing": "Le moteur repousse chaque créature du côté où elle se tient ; un autre côté se joue à la main.",
           "brick": "other"
+        }
+      ]
+    }
+  },
+  "wind-wall": {
+    "_regle": "Mur de vent (sort, niveau 3, concentration 1 minute) : un mur de vent droit de 15 m, 4,50 m de haut et 30 cm d'épaisseur, posé sur l'objet du sort ; à son apparition, qui est dans le mur fait une sauvegarde de Force, 4d8 contondants, la moitié sur une réussite ; une flèche, un carreau ou un autre projectile ordinaire tiré à travers le mur dévie vers le haut et rate (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wind-wall",
+          "label": {
+            "fr": "Mur de vent",
+            "en": "Wind Wall"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wind-wall",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wind-wall"
+            }
+          ],
+          "variants": [],
+          "passages": {
+            "effects.0": "Un mur de vent fort se dresse depuis le sol en un point que vous choisissez à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wind-wall",
+          "label": {
+            "fr": "Mur de vent",
+            "en": "Wind Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 15,
+              "width": 0.3,
+              "height": 4.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 4
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "bludgeoning"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_projectiles": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous pouvez lui donner la forme de votre choix tant que le mur reste au contact du sol tout du long",
+          "missing": "Le moteur pose un mur droit ; une autre forme se joue à la main.",
+          "brick": "other"
         },
         {
-          "text": "Une créature qui traverse une telle nappe pour la première fois d’un tour effectue un jet de sauvegarde de Constitution",
-          "missing": "La nappe d’air glacial d’une section détruite se joue à la main.",
+          "text": "Le vent fort repousse le brouillard, la fumée et autres gaz et vapeurs",
+          "missing": "Les nuées et brouillards posés ne sont pas dissipés par le mur.",
+          "brick": "other"
+        },
+        {
+          "text": "Les créatures et objets volants de taille P ou inférieure ne peuvent pas traverser le mur",
+          "missing": "Le moteur ne suit pas le vol ; ce barrage se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Les créatures sous forme gazeuse ne peuvent pas le traverser",
+          "missing": "La forme gazeuse n'est pas suivie par le mur ; elle se joue à la main.",
           "brick": "other"
         }
       ]

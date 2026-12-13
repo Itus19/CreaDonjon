@@ -29,8 +29,8 @@ export interface CoupFige {
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
   escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
-  /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif. */
-  where?: "inside" | "active_side";
+  /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif ; V4-181 : ou dans une brèche. */
+  where?: "inside" | "active_side" | "breach";
 }
 
 /** V4-143 — un mur figé : ce qu'il bloque, son côté actif, et son orientation sur le plan (degrés, 0 : vers +x). */
@@ -87,7 +87,7 @@ export const zZoneFigee = z.object({
         conditions: z.array(z.string().min(1)).optional(),
         while_inside: z.boolean().optional(),
         escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
-        where: z.enum(["inside", "active_side"]).optional(),
+        where: z.enum(["inside", "active_side", "breach"]).optional(),
       }),
     )
     .optional(),
@@ -452,7 +452,16 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
 
 /** Où frappe un coup : dans le mur (ou la zone), ou près du côté actif d'un mur. */
 export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): boolean {
+  if (coup.where === "breach") return dansUneBrecheDuMur(z, p);
   return coup.where === "active_side" ? presDuCoteActif(z, p) : dansLaZone(z, p);
+}
+
+/** V4-181 : le point est-il dans l'épaisseur d'un pan brisé (la nappe d'air glacial qu'il laisse) ? */
+export function dansUneBrecheDuMur(z: ZonePosee, p: Point): boolean {
+  if (!estUnMur(z) || !z.breches || z.breches.length === 0) return false;
+  const bande = demiBande(z) - EPS_MUR;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuSegment(p, ...boutsDuMur(z)!) < bande;
+  return dedans && dansUneBreche(z, p);
 }
 
 /** Le trajet ou la ligne [de, vers] traverse-t-il le tracé du mur ? */
@@ -500,6 +509,22 @@ export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point)
     if (!meilleur || bonus > meilleur.bonus) meilleur = { label: z.label, bonus };
   }
   return meilleur;
+}
+
+/**
+ * V4-181 (Mur de vent) — un tir ordinaire, qu'un vent fort dévie : une arme à munitions,
+ * * ou une attaque dont le nom ou le texte parle d’arc, d’arbalète, de flèche ou de carreau
+ * (pas « bolt » seul : Fire Bolt est un sort).
+ * Un rocher lancé, un engin de siège, un sort ne sont pas concernés.
+ */
+export function estUnProjectile(p: { proprietes?: readonly string[]; texte?: string }): boolean {
+  if (p.proprietes?.includes("ammunition")) return true;
+  return p.texte !== undefined && /\b(arc|arbal[eè]te|fl[eè]ches?|carreaux?|(?:long|short|cross)?bows?|arrows?)\b/i.test(p.texte);
+}
+
+/** V4-181 : un mur qui dévie les projectiles ordinaires (Mur de vent) sur la ligne du tireur à la cible. */
+export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
+  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_projectiles === true && traverseLeMur(z, de, vers)) ?? null;
 }
 
 /** Un mur qui bloque le passage sur la ligne de l'attaquant à la cible : abri total (rien ne le traverse). */
@@ -782,13 +807,19 @@ export function coutDuPas(
   const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
   if (d === 0) return 0;
   const difficiles = zones.filter((z) => z.zone.scene?.difficult_terrain);
-  if (difficiles.length === 0 && !autreTerrain) return d;
+  // V4-181 : un mur qu'on traverse lentement (Mur d'épines : quatre mètres par mètre).
+  const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
+  if (difficiles.length === 0 && lents.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
   for (let i = 1; i < pts.length; i++) {
     const milieu = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
-    cout += difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) ? troncon * 2 : troncon;
+    const facteur = Math.max(
+      difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) ? 2 : 1,
+      ...lents.filter((z) => dansLaZone(z, milieu)).map((z) => z.zone.wall!.movement_cost!),
+    );
+    cout += troncon * facteur;
   }
   return Math.round(cout * 100) / 100;
 }

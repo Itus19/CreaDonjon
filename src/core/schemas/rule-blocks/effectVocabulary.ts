@@ -233,7 +233,8 @@ export const zZoneHit = z
      * V4-143 — où le coup frappe, pour un mur (`wall`) : dans le mur (défaut), ou
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
      */
-    where: z.enum(["inside", "active_side"]).optional(),
+    /** V4-181 : `breach`, dans la brèche d'un pan brisé (la nappe d'air glacial du Mur de glace). */
+    where: z.enum(["inside", "active_side", "breach"]).optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 
@@ -281,6 +282,10 @@ export const zZoneWall = z.object({
       broken_by: z.array(z.string().min(1).max(120)).max(10).optional(),
     })
     .optional(),
+  /** V4-181 : un projectile ordinaire (flèche, carreau) tiré à travers le mur rate d'office (Mur de vent). */
+  blocks_projectiles: z.boolean().optional(),
+  /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
+  movement_cost: z.number().int().min(2).max(10).optional(),
   /** V4-179 : les sorts qui font tomber le mur entier (Désintégration contre un Mur de force). */
   destroyed_by: z.array(z.string().min(1).max(120)).max(10).optional(),
 });
