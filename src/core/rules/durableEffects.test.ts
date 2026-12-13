@@ -297,3 +297,20 @@ describe("V4-133 — un effet qui finit quand son porteur attaque ou lance un so
     expect(r.expired.map((e) => e.reason)).toEqual(["ends_on:spell_cast"]);
   });
 });
+
+describe("V4-114 — une fin sur les dégâts du camp de la source seulement (Suggestion)", () => {
+  const suggestion = (): ActiveDurableEffect =>
+    instantiateDurableEffect(
+      { ...EFFRAYE, id: "suggestion-flee", conditions: ["charmed"], ends_on: [{ event: "damage_taken", subject: "bearer", by: "source_side" }] },
+      { bearer: "garde", source: "mira", activationId: "suggestion", round: 1, currentTurn: "mira" },
+    );
+  it("des dégâts de la lanceuse ou de ses alliés y mettent fin", () => {
+    expect(expireEffects([suggestion()], { kind: "game_event", event: "damage_taken", subject: "garde", by: ["brug", "mira"] }).expired).toHaveLength(1);
+  });
+  it("ceux d'un ennemi de la lanceuse, non", () => {
+    expect(expireEffects([suggestion()], { kind: "game_event", event: "damage_taken", subject: "garde", by: ["chef-des-gardes"] }).expired).toEqual([]);
+  });
+  it("un auteur inconnu : prudence, l'effet tombe comme avant", () => {
+    expect(expireEffects([suggestion()], { kind: "game_event", event: "damage_taken", subject: "garde" }).expired).toHaveLength(1);
+  });
+});

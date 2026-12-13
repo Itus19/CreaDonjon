@@ -136,7 +136,12 @@ export type DurableEffectDuration = z.infer<typeof zEffectDuration>;
 
 /** Une fin sur événement : un événement du vocabulaire fermé, pour le porteur ou la source ; `dismissed` : au choix. */
 export const zEndsOn = z.union([
-  z.object({ event: z.enum(TRIGGER_EVENTS), subject: z.enum(["bearer", "source"]) }),
+  z.object({
+    event: z.enum(TRIGGER_EVENTS),
+    subject: z.enum(["bearer", "source"]),
+    /** V4-114 : seulement si l'auteur de l'événement est la source ou un de ses alliés (Suggestion : « toi ou tes alliés »). */
+    by: z.literal("source_side").optional(),
+  }),
   z.object({ event: z.literal("dismissed") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;

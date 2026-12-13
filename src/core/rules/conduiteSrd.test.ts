@@ -66,10 +66,10 @@ describe("V4-114 — Injonction", () => {
 });
 
 describe("V4-114 — Suggestion", () => {
-  it("Charmé, cesse le combat, jusqu'à subir des dégâts", () => {
+  it("Charmé, cesse le combat, jusqu'à subir des dégâts de la lanceuse ou de ses alliés", () => {
     const r = lancer("suggestion", null, [2]);
     expect(r.applied[0]).toMatchObject({ conditions: ["charmed"], conduct: { order: "no_attack" }, concentration: true });
-    expect(r.applied[0]!.endsOn).toContainEqual({ event: "damage_taken", subject: "bearer" });
+    expect(r.applied[0]!.endsOn).toContainEqual({ event: "damage_taken", subject: "bearer", by: "source_side" });
   });
 });
 
@@ -103,5 +103,13 @@ describe("V4-114 (G4) — Sac à malices", () => {
   it("le sac fauve, sa propre table", () => {
     const fauve = bloc.activations[0]!.variants!.find((v) => v.id === "tan")!;
     expect(tirer(fauve.effects, 8)[1]).toMatchObject({ action: "summon", creature: "tiger" });
+  });
+});
+
+describe("V4-114 — Suggestion ne tombe que sur les dégâts du camp de la lanceuse", () => {
+  it("ses deux effets portent la fin « source_side »", () => {
+    const durables = charge("suggestion").durable_effects ?? [];
+    expect(durables.length).toBeGreaterThan(0);
+    for (const d of durables) expect(d.ends_on).toEqual([{ event: "damage_taken", subject: "bearer", by: "source_side" }]);
   });
 });

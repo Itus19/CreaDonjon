@@ -479,12 +479,19 @@ export async function applyResolvedEffects(
   }
 
   // V3.1-130 (ADR 0060 §3) : des dégâts subis font tomber les effets qui finissent ainsi (l'Effrayé d'Abjuration).
-  const blesses = [...new Set(params.effects.filter((e) => e.action === "deal_damage" && e.amount > 0).map((e) => (e as { who: string }).who))];
+  // V4-114 : chaque coup dit son auteur et son camp (ses alliés au combat), pour les fins « du camp de la source » (Suggestion).
+  const coups = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0);
+  const blesses = [...new Map(coups.map((e) => { const by = e.by ?? params.actor?.entityId; return [`${e.who}|${by ?? ""}`, { who: e.who, by }] as const; })).values()];
+  const campDe = (auteur: string): string[] => {
+    const ligne = participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+    if (!ligne) return [auteur];
+    return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+  };
   if (blesses.length > 0) {
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: blesses.map((who) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who })),
+        events: blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })),
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,

@@ -947,6 +947,7 @@ export async function jouerTourDesPnj(
    * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
    */
   const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
+    auteurDuCoup = pnj;
     let avant = avantDepart;
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
@@ -1204,6 +1205,8 @@ export async function jouerTourDesPnj(
     const fiche = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr", { receivedAuras: deZones })) ?? ficheDuPj) : ficheDuPj;
     return (defensesDuPjLues = fiche.sheet.damageDefenses ?? null);
   };
+  /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
+  let auteurDuCoup: CombatParticipantRow | null = null;
   const coupPorte = async (
     id: string,
     brut: number,
@@ -1227,7 +1230,7 @@ export async function jouerTourDesPnj(
     }
     const avant = pv.get(id) ?? 0;
     const apres = Math.max(0, avant - degats);
-    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats };
+    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}) };
     if (id === pj.id && avant > 0 && apres === 0 && pj.entity_id) {
       if (chuteDuPj === undefined) {
         chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
@@ -1677,6 +1680,8 @@ export async function jouerTourDesPnj(
       if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
+    // V4-114 : après les actions légendaires d'une autre créature, c'est lui qui porte les coups.
+    auteurDuCoup = pnj;
     if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;

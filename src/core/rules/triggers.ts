@@ -378,6 +378,8 @@ export type ResolvedEffect =
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
       /** V4-151 : une mort (Mot de pouvoir mortel), pas des dégâts — le montant vide les PV et passe le maximum. */
       lethal?: true;
+      /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
+      by?: string;
     }
   /** V4-151 : le seuil lu ; `hp` et `under` valent `null` quand les PV de la cible sont inconnus (aucune branche suivie). */
   | { action: "hp_threshold"; who: string; max: number; hp: number | null; under: boolean | null }

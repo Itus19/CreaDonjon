@@ -183,7 +183,8 @@ export type ExpiryEvent =
   | { kind: "round_end" }
   | { kind: "rest"; rest: "short" | "long" }
   | { kind: "time"; minutes: number }
-  | { kind: "game_event"; event: TriggerEvent; subject: string }
+  /** V4-114 : `by`, l'auteur de l'événement et son camp (ses alliés), sous les clés des effets ; absent : inconnu. */
+  | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[] }
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
   /** V3.1-195 : le porteur a réussi son JS répété contre CETTE instance. */
@@ -228,7 +229,12 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
     }
     case "game_event": {
       const fin = e.endsOn.find(
-        (f) => f.event !== "dismissed" && f.event === ev.event && (f.subject === "bearer" ? e.bearer : e.source) === ev.subject,
+        (f) =>
+          f.event !== "dismissed" &&
+          f.event === ev.event &&
+          (f.subject === "bearer" ? e.bearer : e.source) === ev.subject &&
+          // V4-114 : d'un autre camp que la source, l'événement ne compte pas ; d'un auteur inconnu, si (comme avant).
+          (f.by !== "source_side" || !ev.by || ev.by.includes(e.source)),
       );
       return fin ? { reason: `ends_on:${ev.event}` } : { next: e };
     }
