@@ -17,6 +17,8 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { RAGE, RAGE_EFFECT, RAGE_IMPLACABLE, ddRageImplacable, pvRageImplacable } from "@/src/core/rules/barbare";
+import { pageDesNoms, PRESENT_DES_SAUVEURS, RESSOURCE_DU_PRESENT } from "@/src/core/rules/pacteDeLaChaine";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 
 /** V4-130 : la ressource qui compte les usages de Rage implacable depuis le dernier repos (`playable-2024.json`). */
 const COMPTEUR_RAGE_IMPLACABLE = "relentless-rage";
@@ -72,6 +74,36 @@ async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; c
   return null;
 }
 
+/**
+ * V4-138 — le Présent des sauveurs : une créature dont le nom est sur la page
+ * d'un occultiste de la partie reste à 1 PV, une fois par repos long de cet
+ * occultiste (sa ressource, payée sur sa fiche : `ressource.entityId`).
+ *
+ * Coût : les blocs de personnage des PJ de la partie (une lecture), puis la
+ * fiche de l'occultiste qui porte le nom ; seulement quand une chute à 0 PV
+ * n'a pas d'autre règle.
+ */
+async function chuteDuPresent(supabase: TypedClient, p: { entityId: string; nom: string; campaignId: string; locale: Locale }): Promise<Chute | null> {
+  const pjs = (await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id);
+  if (pjs.length === 0) return null;
+  const blocs = await listBlocksByTypeForEntities(supabase, pjs, "character");
+  for (const b of blocs) {
+    const data = b.data as { choices?: Record<string, unknown> } | null;
+    if (!pageDesNoms(data?.choices ?? {}).includes(p.entityId)) continue;
+    const ctx = await resolveCharacterActionContext(supabase, b.entity_id, p.campaignId, p.locale);
+    if (!ctx?.sheet.features.some((f) => f.key === PRESENT_DES_SAUVEURS)) continue;
+    const etat = await getEntityRuntimeState(supabase, b.entity_id, p.campaignId);
+    const max = ctx.sheet.resources.find((r) => r.key === RESSOURCE_DU_PRESENT)?.max ?? 1;
+    return {
+      label: `Présent des sauveurs (${ctx.entityName})`,
+      nom: p.nom,
+      op: { op: "stay_at_1" },
+      ressource: { key: RESSOURCE_DU_PRESENT, disponible: (etat.resources[RESSOURCE_DU_PRESENT] ?? 0) < max, entityId: b.entity_id },
+    };
+  }
+  return null;
+}
+
 /** La Robustesse de mort-vivant d'un monstre : son bloc de règle (créature du SRD) ou sa fiche allégée du wiki. */
 async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipantRow; campaignId: string; locale: Locale }): Promise<Chute | null> {
   if (p.row.rule_key) {
@@ -117,8 +149,14 @@ export async function reglesDeChute(
           row.entity_id && p.pcEntityIds.has(row.entity_id)
             ? await chuteDuPersonnage(supabase, { entityId: row.entity_id, campaignId: p.campaignId, locale: p.locale })
             : await chuteDuMonstre(supabase, { row, campaignId: p.campaignId, locale: p.locale });
+        // V4-138 : sans règle à elle, la page des noms d'un occultiste (une créature du wiki : PJ, compagnon, PNJ).
+        if ((!chute || chute.ressource?.disponible === false) && row.entity_id) chute = (await chuteDuPresent(supabase, { entityId: row.entity_id, nom: row.label, campaignId: p.campaignId, locale: p.locale })) ?? chute;
       } else {
         chute = await chuteDuPersonnage(supabase, { entityId: key, campaignId: p.campaignId, locale: p.locale });
+        if (!chute || chute.ressource?.disponible === false) {
+          const nom = p.participants.find((x) => x.entity_id === key)?.label ?? "La créature";
+          chute = (await chuteDuPresent(supabase, { entityId: key, nom, campaignId: p.campaignId, locale: p.locale })) ?? chute;
+        }
       }
       if (chute) out[key] = chute;
     } catch (e) {

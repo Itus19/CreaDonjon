@@ -1,0 +1,256 @@
+import { z } from "zod";
+import donnees from "../../../data/srd/deplacement-2024.json";
+import { normalizeForMatching } from "../linker/normalize";
+import { distance, feetToPlanMetres, type Point } from "./geometry";
+import type { TerrainDuPlan } from "./planPaths";
+import { freePlaces, PLACE_STEP_METRES } from "./scenePositions";
+import type { SpacePlan } from "../worldgen/spacePlan";
+import { TAILLES, type Taille } from "./tailles";
+
+/**
+ * V4-91 — Se déplacer autrement : grimper, nager, ramper, voler, sauter, le
+ * terrain difficile, l'espace des autres créatures. Fonctions PURES ; les
+ * chiffres du SRD 5.2.1 sont lus dans `data/srd/deplacement-2024.json`.
+ *
+ * L'idée qui tient tout : un mètre parcouru coûte un mètre, plus un mètre par
+ * gêne (grimper, nager, ramper, traîner une prise) ; le terrain multiplie à
+ * part (difficile : deux, un Mur d'épines : quatre), et les gênes s'y
+ * ajoutent. D'où « ramper en terrain difficile coûte trois mètres » et
+ * « grimper en terrain difficile, le triple » (glossaire : Escalade, Reptation).
+ * Le terrain difficile ne se cumule pas avec lui-même (« même quand plusieurs
+ * critères de la zone en font un Terrain difficile ») : c'est un facteur, le
+ * plus fort l'emporte, et c'est à l'appelant de le prendre.
+ */
+
+const zDonnees = z.object({
+  surcoutParMetre: z.object({ escalade: z.number().min(0), nage: z.number().min(0), reptation: z.number().min(0), traine: z.number().min(0), terrainDifficile: z.number().min(0) }),
+  saut: z.object({ elanMinMetres: z.number().positive(), facteurSansElan: z.number().positive().max(1), ddAtterrissageDifficile: z.number().int().positive() }),
+  traverser: z.object({ ecartDeTailleLibre: z.number().int().positive(), taillesToujoursFranchissables: z.array(z.enum(TAILLES)) }),
+});
+
+const D = zDonnees.parse(donnees);
+
+/** Le DD du test de Dextérité (Acrobaties) d'un saut qui finit en terrain difficile ; à défaut, À terre. */
+export const DD_ATTERRISSAGE_DIFFICILE = D.saut.ddAtterrissageDifficile;
+
+/** Le facteur d'un terrain difficile (un mètre en coûte deux). */
+export const FACTEUR_TERRAIN_DIFFICILE = 1 + D.surcoutParMetre.terrainDifficile;
+
+export const MODES_DE_DEPLACEMENT = ["marche", "escalade", "nage", "vol", "saut"] as const;
+export type ModeDeDeplacement = (typeof MODES_DE_DEPLACEMENT)[number];
+
+/** Comment la créature bouge ce pas-ci. Les vitesses spéciales sont en mètres, absentes sans elles. */
+export interface Allure {
+  mode: ModeDeDeplacement;
+  /** À terre : elle rampe (sauf en vol, où elle tombe : `tombeEnVol`). */
+  aTerre: boolean;
+  /** Elle traîne une prise qui la ralentit (`vitesseEnTrainant`, V4-68). */
+  traine: boolean;
+  vitesses: { climb?: number; swim?: number; fly?: number };
+}
+
+const aLaVitesse = (v: number | undefined) => (v ?? 0) > 0;
+
+/** Les mètres de plus par mètre, hors terrain : grimper, nager, ramper, traîner. */
+export function surcoutDeLAllure(a: Allure): number {
+  const s = D.surcoutParMetre;
+  let n = 0;
+  if (a.mode === "escalade" && !aLaVitesse(a.vitesses.climb)) n += s.escalade;
+  if (a.mode === "nage" && !aLaVitesse(a.vitesses.swim)) n += s.nage;
+  // En vol, on ne rampe pas (on tombe) ; partout ailleurs, à terre, on rampe.
+  if (a.aTerre && !(a.mode === "vol" && aLaVitesse(a.vitesses.fly))) n += s.reptation;
+  if (a.traine) n += s.traine;
+  return n;
+}
+
+/** Ce que coûte un mètre, sur un terrain de facteur `terrain` (1 ordinaire, 2 difficile, plus pour un mur lent). */
+export function coutParMetre(a: Allure, terrain: number): number {
+  return Math.max(1, terrain) + surcoutDeLAllure(a);
+}
+
+/** Les mètres qu'un reste de mouvement permet, à cette allure, sur ce terrain (arrondis au centimètre, par défaut). */
+export function metresPourUnReste(reste: number, a: Allure, terrain: number): number {
+  return Math.floor((Math.max(0, reste) / coutParMetre(a, terrain)) * 100) / 100;
+}
+
+/**
+ * La vitesse qui compte pour cette allure : la vitesse d'escalade, de nage
+ * ou de vol si la créature en a une et l'emploie, sinon sa vitesse au sol.
+ * (Glossaire, Vitesse : on retire de la nouvelle vitesse ce qu'on a déjà parcouru.)
+ */
+export function vitesseDeLAllure(a: Allure, auSol: number): number {
+  if (a.mode === "escalade" && aLaVitesse(a.vitesses.climb)) return a.vitesses.climb!;
+  if (a.mode === "nage" && aLaVitesse(a.vitesses.swim)) return a.vitesses.swim!;
+  if (a.mode === "vol" && aLaVitesse(a.vitesses.fly)) return a.vitesses.fly!;
+  return auSol;
+}
+
+/**
+ * La portée d'un saut, en mètres, d'après le saut de la fiche (`sheet.jump`,
+ * en pieds : la valeur de Force en longueur, 3 + son modificateur en hauteur,
+ * avec élan). Sans élan, la moitié.
+ */
+export function porteeDuSaut(p: { saut: { long: number; high: number }; genre: "longueur" | "hauteur"; elan: boolean }): number {
+  const pieds = p.genre === "longueur" ? p.saut.long : p.saut.high;
+  return feetToPlanMetres(Math.max(0, pieds) * (p.elan ? 1 : D.saut.facteurSansElan));
+}
+
+/**
+ * L'élan d'un saut : 3 m courus juste avant. Le moteur l'accorde quand le
+ * personnage a déjà couru 3 m ce tour, ou quand il dit prendre son élan et
+ * qu'il lui reste de quoi courir puis sauter (les 3 m se paient alors).
+ */
+export function elanDuSaut(p: { dejaParcouru: number; demandeElan: boolean; reste: number; saut: number }): { elan: boolean; coutElan: number } {
+  const min = D.saut.elanMinMetres;
+  if (p.dejaParcouru >= min - 1e-9) return { elan: true, coutElan: 0 };
+  if (p.demandeElan && p.reste >= min + p.saut - 1e-9) return { elan: true, coutElan: min };
+  return { elan: false, coutElan: 0 };
+}
+
+/** Une créature en vol tombe si elle est À terre, Neutralisée ou sans vitesse de vol, sauf en vol stationnaire (glossaire : Vol). */
+export function tombeEnVol(p: { enVol: boolean; stationnaire: boolean; aTerre: boolean; neutralise: boolean; vitesseVol: number }): boolean {
+  if (!p.enVol || p.stationnaire) return false;
+  return p.aTerre || p.neutralise || p.vitesseVol <= 0;
+}
+
+const rang = (t: Taille) => TAILLES.indexOf(t);
+
+/** Peut-on traverser l'espace de cette créature ? Une alliée, une Neutralisée, une très petite, ou deux crans de taille d'écart. */
+export function peutTraverser(p: { soi: Taille; autre: Taille; allie: boolean; neutralise: boolean }): boolean {
+  if (p.allie || p.neutralise) return true;
+  if (D.traverser.taillesToujoursFranchissables.includes(p.autre)) return true;
+  return Math.abs(rang(p.soi) - rang(p.autre)) >= D.traverser.ecartDeTailleLibre;
+}
+
+/** L'espace d'une autre créature est un terrain difficile, sauf si elle est alliée ou très petite. */
+export function espaceDifficilePour(p: { autre: Taille; allie: boolean }): boolean {
+  return !p.allie && !D.traverser.taillesToujoursFranchissables.includes(p.autre);
+}
+
+/** Le côté de l'espace d'une taille, en mètres (table « Tailles et espaces des créatures »). */
+const COTE: Record<Taille, number> = { tiny: 0.75, small: 1.5, medium: 1.5, large: 3, huge: 4.5, gargantuan: 6 };
+
+/**
+ * Le rayon de l'espace d'une créature sur un plan d'espace : on s'y tient à
+ * un demi-mètre les uns des autres (`freePlaces`), c'est donc l'espace d'une
+ * créature Moyenne ; les autres tailles suivent leur côté.
+ */
+export function rayonDeLEspace(t: Taille): number {
+  return (PLACE_STEP_METRES * COTE[t]) / COTE.medium;
+}
+
+/** L'allure que dit la phrase (« je grimpe », « je nage »…), d'après un lexique fermé ; `null` : à pied. */
+export function allureDuTexte(texte: string, lexique: Readonly<Partial<Record<Exclude<ModeDeDeplacement, "marche">, readonly string[]>>>): Exclude<ModeDeDeplacement, "marche"> | null {
+  const t = ` ${normalizeForMatching(texte)} `;
+  let mieux: { mode: Exclude<ModeDeDeplacement, "marche">; i: number } | null = null;
+  for (const [mode, mots] of Object.entries(lexique) as [Exclude<ModeDeDeplacement, "marche">, readonly string[]][]) {
+    for (const mot of mots) {
+      const i = t.indexOf(` ${normalizeForMatching(mot)} `);
+      if (i !== -1 && (!mieux || i < mieux.i)) mieux = { mode, i };
+    }
+  }
+  return mieux?.mode ?? null;
+}
+
+/**
+ * Sans plan (ou partout sur le plan), le lieu dit si le sol est difficile :
+ * un mot du lexique dans son nom ou celui de la pièce (marais, éboulis,
+ * broussailles…), ou la neige qui tombe dehors.
+ */
+export function terrainDifficileDuLieu(p: { noms: readonly string[]; mots: readonly string[]; neigeDehors: boolean }): boolean {
+  if (p.neigeDehors) return true;
+  const mots = p.mots.map((m) => normalizeForMatching(m));
+  return p.noms.some((nom) => {
+    const t = ` ${normalizeForMatching(nom)} `;
+    return mots.some((m) => t.includes(` ${m} `));
+  });
+}
+
+/** Une autre créature posée sur le plan, vue par celle qui bouge. */
+export interface AutreSurLePlan {
+  point: Point;
+  taille: Taille;
+  allie: boolean;
+  neutralise: boolean;
+}
+
+/**
+ * Le terrain d'un pas sur le plan, pour `walkDistances` / `stepToward` : le
+ * sol du lieu (`terrainDifficileDuLieu`), les zones posées (`facteurDesZones`,
+ * terrain difficile ou mur lent), l'espace des autres (terrain difficile
+ * qu'on traverse, ou barré), et les gênes de l'allure.
+ */
+export function terrainPourLePas(p: {
+  allure: Allure;
+  soi: Taille;
+  autres: readonly AutreSurLePlan[];
+  lieuDifficile: boolean;
+  facteurDesZones?: (pt: Point) => number;
+}): TerrainDuPlan {
+  const sol = p.lieuDifficile ? FACTEUR_TERRAIN_DIFFICILE : 1;
+  const dansLEspace = (o: AutreSurLePlan, pt: Point) => distance(o.point, pt) < rayonDeLEspace(o.taille) - 1e-9;
+  const barres = p.autres.filter((o) => !peutTraverser({ soi: p.soi, autre: o.taille, allie: o.allie, neutralise: o.neutralise }));
+  const genants = p.autres.filter((o) => !barres.includes(o) && espaceDifficilePour({ autre: o.taille, allie: o.allie }));
+  return {
+    surcout: surcoutDeLAllure(p.allure),
+    facteur: (pt) => Math.max(sol, p.facteurDesZones?.(pt) ?? 1, genants.some((o) => dansLEspace(o, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1),
+    ...(barres.length > 0 ? { bloque: (pt: Point) => barres.some((o) => dansLEspace(o, pt)) } : {}),
+  };
+}
+
+type Rect = { x: number; y: number; w: number; d: number };
+
+/**
+ * Le segment `a`→`b` passe-t-il au-dessus du rectangle, franchement ? Il doit
+ * le survoler sur au moins la moitié de son petit côté : frôler un coin ne
+ * compte pas comme sauter par-dessus. (Échantillonné tous les 5 cm.)
+ */
+function survole(a: Point, b: Point, r: Rect): boolean {
+  const pasDe = 0.05;
+  const n = Math.max(1, Math.ceil(distance(a, b) / pasDe));
+  const longueur = distance(a, b) / n;
+  let dessus = 0;
+  for (let i = 1; i < n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const y = a.y + ((b.y - a.y) * i) / n;
+    if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.d) dessus += longueur;
+  }
+  return dessus >= Math.min(r.w, r.d) / 2 - 1e-9;
+}
+
+const arrondiDm = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * V4-91 — où retombe un saut en longueur sur le plan, en ligne droite (on
+ * saute par-dessus, on ne contourne pas) : vers un point déjà choisi, ou
+ * par-dessus un meuble (la place libre la plus proche de l'autre côté). Au-
+ * delà de la portée, `trop` dit la longueur qu'il aurait fallu. La hauteur
+ * des meubles n'est pas connue du plan : un saut en longueur passe au-dessus.
+ */
+export function atterrissageDuSaut(p: {
+  plan: SpacePlan;
+  at: Record<string, Point>;
+  actorId: string;
+  portee: number;
+  vers?: Point;
+  parDessus?: readonly Rect[];
+}): { point: Point; metres: number } | { trop: number } | null {
+  const from = p.at[p.actorId];
+  if (!from) return null;
+  if (p.vers) {
+    const d = distance(from, p.vers);
+    return d <= p.portee + 1e-9 ? { point: p.vers, metres: arrondiDm(d) } : { trop: arrondiDm(d) };
+  }
+  if (!p.parDessus || p.parDessus.length === 0) return null;
+  const obstacles = p.parDessus;
+  let mieux: { point: Point; metres: number } | null = null;
+  let plusCourt = Number.POSITIVE_INFINITY;
+  for (const q of freePlaces(p.plan, p.at, p.actorId)) {
+    if (!obstacles.some((r) => survole(from, q, r))) continue;
+    const d = distance(from, q);
+    plusCourt = Math.min(plusCourt, d);
+    if (d <= p.portee + 1e-9 && (!mieux || d < mieux.metres)) mieux = { point: q, metres: d };
+  }
+  if (mieux) return { point: mieux.point, metres: arrondiDm(mieux.metres) };
+  return plusCourt === Number.POSITIVE_INFINITY ? null : { trop: arrondiDm(plusCourt) };
+}

@@ -206,7 +206,7 @@ export default function BandeauCombat({
         <div className={`${ANNONCE} border-edge bg-panel-sunken`}>
           <span className="min-w-0 flex-1">
             {t("invitationEnvoyee")} <b>{enAttente.length > 0 ? t("enAttente", { noms: enAttente.join(", ") }) : t("toutLeMondeALance")}</b>
-            {enAttente.length > 0 && <> — {t("saisirPourUnJoueur")}</>}
+            {enAttente.length > 0 && <> — {t(enBarre ? "saisirDansEnAttente" : "saisirPourUnJoueur")}</>}
           </span>
         </div>
       )}

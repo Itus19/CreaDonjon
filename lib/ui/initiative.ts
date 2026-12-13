@@ -3,11 +3,13 @@ import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
 import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks";
 import { spellGenre } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { SortieJet } from "@/lib/ui/outilDes";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { RollDisplay } from "@/src/core/dice/diceTool";
 import type { AdvantageState } from "@/src/core/rules/action";
@@ -217,7 +219,8 @@ export function actionsDeMonstre(caracteristiques: ParticipantCharacteristics): 
     nom: a.name,
     description: a.description,
     touche: a.attack_bonus ?? null,
-    degats: a.damage && a.damage.length > 0 ? a.damage.map((d) => `${formatFormulaNode(d.dice)}${d.type ? ` ${d.type}` : ""}`).join(" + ") : null,
+    // V4-166 : le type de dégâts en français (« tranchants »), la donnée du SRD l'écrit en anglais (« Slashing »).
+    degats: a.damage && a.damage.length > 0 ? a.damage.map((d) => `${formatFormulaNode(d.dice)}${d.type ? ` ${(DAMAGE_TYPE_LABELS_FR[d.type.toLowerCase()] ?? d.type).toLowerCase()}` : ""}`).join(" + ") : null,
     dd: a.attack_bonus === undefined ? ddDeLaDescription(a.description) : null,
   }));
 }
@@ -380,6 +383,8 @@ export interface DemandeJetCible {
   cibleId: string;
   /** V4-144 : les autres cibles cochées d'un sort de zone à sauvegarde. */
   autresCibleIds?: readonly string[];
+  /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée (sa ligne). */
+  depuis?: string;
 }
 
 /**
@@ -396,17 +401,21 @@ export function cibleEtPan(cibleId: string): { targetId: string; pan?: number } 
   return m ? { targetId: m[1]!, pan: Number(m[2]) } : { targetId: cibleId };
 }
 
-export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean } = {}): TargetedRollInput {
+export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[]; cover?: "none" | "half" | "three_quarters" } = {}): TargetedRollInput {
   return {
     kind: demande.kind,
     actor: demande.acteur,
     action: demande.action,
     ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
+    ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",
     critical: options.critique ?? false,
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
     ...(options.vingt ? { natural20: true } : {}),
+    ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),
+    // V4-161 : l'abri que le MJ impose ; absent, le serveur lit le plan tout seul.
+    ...(options.cover ? { cover: options.cover } : {}),
     secret: demande.acteur.kind === "participant",
   };
 }
@@ -455,7 +464,7 @@ export function demandeDegatsApres(reponse: ReponseJetCible): { demande: Demande
  * que la route d'une joueuse accepte (action de monstre) est une
  * erreur de programmation, pas une saisie.
  */
-export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: AdvantageState; jeton?: string | null } = {}): PlayerTargetedRollInput {
+export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: AdvantageState; jeton?: string | null; tableDice?: readonly DeSaisiUi[] } = {}): PlayerTargetedRollInput {
   const { kind, acteur, action } = demande;
   // Son PJ avec ses armes et sorts ; ou (V3.1-184) la créature qu'elle pilote, avec une action de son bloc de stats.
   const avecSonPj = acteur.kind === "character" && action.kind !== "monster_action";
@@ -467,8 +476,10 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     action,
     ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
+    ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",
     ...(options.jeton ? { damageToken: options.jeton } : {}),
+    ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),
   };
 }
 

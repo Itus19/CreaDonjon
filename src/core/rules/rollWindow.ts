@@ -96,6 +96,8 @@ export interface PendingRoll {
    * Une réaction « contre une attaque » (Esquive instinctive) ne s'y offre pas ; une réaction aux dégâts subis, si.
    */
   fromAttack?: false;
+  /** V4-138 : la cible est le familier de ce réacteur (sa clé) : l'Engagement du maître des chaînes lui donne la Résistance. */
+  targetFamiliarOf?: string;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -235,6 +237,8 @@ function subjectMatches(trigger: RollTrigger, roll: PendingRoll, actorId: string
       return (roll.kind === "attack" || (roll.kind === "damage" && roll.fromAttack !== false)) && roll.target === actorId;
     case "damage_against_self":
       return roll.kind === "damage" && roll.target === actorId;
+    case "damage_against_familiar":
+      return roll.kind === "damage" && roll.targetFamiliarOf === actorId;
     case "ally":
       return roll.roller !== actorId && mine !== undefined && mine === theirs;
     case "enemy":

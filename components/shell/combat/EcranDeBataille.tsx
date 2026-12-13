@@ -5,8 +5,11 @@ import { useTranslations } from "next-intl";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { entreesDuJournal, avecSecondsToursCompacts, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { usePeintureDesObstacles } from "./usePeintureDesObstacles";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
@@ -51,6 +54,7 @@ export default function EcranDeBataille({
   cle,
   cleJournal,
   onDeplacer,
+  onEnregistrerObstacles,
   volet,
   enAttente,
   nombreEnAttente,
@@ -58,6 +62,8 @@ export default function EcranDeBataille({
   rendreLeFil,
   barrePlan,
   enPause = false,
+  demandes = [],
+  onRepondre,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -76,6 +82,8 @@ export default function EcranDeBataille({
   /** Le signal du journal : le tour et les relectures du combat (le temps réel existant). */
   cleJournal: string;
   onDeplacer: (id: string, position: Point | null) => Promise<MouvementRecu | null>;
+  /** V4-161 : « Terminé » : le tracker écrit toutes les cases d'un bloc, puis relit le combat. Un refus lève. */
+  onEnregistrerObstacles: (obstacles: readonly Obstacle[]) => Promise<void>;
   volet: ReactNode;
   enAttente: ReactNode;
   nombreEnAttente: number;
@@ -88,6 +96,10 @@ export default function EcranDeBataille({
   rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
   /** V4-165 : l'écran est masqué (la vue « Récit » a la place) : le fil du combat ne se relit pas. */
   enPause?: boolean;
+  /** V4-162 : ce qu'on demande à un PJ (réaction, sauvegarde) ; une ligne dans le bandeau doré, une pastille sur son rang. */
+  demandes?: readonly DemandeDuBandeau[];
+  /** V4-162 : « Répondre à sa place » ouvre la fenêtre de cette demande. */
+  onRepondre?: (id: string) => void;
   /** V4-174 : une barre au-dessus du plan (à distance : « Montrer le plan aux joueuses »). */
   barrePlan?: ReactNode;
 }) {
@@ -96,6 +108,9 @@ export default function EcranDeBataille({
   const [fraction, definirFraction] = usePositionPoignee(CLE_STOCKAGE, BORNES.defaut, BORNES.min, BORNES.max);
   const distance = rendreLeFil !== undefined;
   const [onglet, setOnglet] = useState<OngletBataille>(distance ? "fil" : "journal");
+
+  // V4-161 : la peinture des obstacles (partagée avec le plan du petit écran).
+  const peindre = usePeintureDesObstacles(combat.obstacles, onEnregistrerObstacles, t("obstaclesErreur"));
 
   const { zones, conduites } = useZonesEtConduites(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
@@ -110,18 +125,20 @@ export default function EcranDeBataille({
       {messages}
       <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
         <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("ordreDuTour")}>
-          <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} />
+          <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} aRepondre={participantsARepondre(demandes)} />
         </aside>
 
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
           {barrePlan}
-          <section className="min-h-0 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
+          <section className="flex min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
+            <div className="min-h-0 flex-1 overflow-hidden">
             <PlanCombat
               remplir
               jetons={jetonsDepuisLignes(participants, actifId)}
               lumiere={combat.lighting}
               deplacables={() => true}
               onDeplacer={onDeplacer}
+              {...peindre}
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
@@ -130,6 +147,19 @@ export default function EcranDeBataille({
               selectionId={selectionId}
               onSelection={onSelection}
             />
+            </div>
+            {demandes.length > 0 && (
+              <ul className="flex shrink-0 flex-col gap-1 rounded-xl border border-accent bg-accent/10 px-3 py-1.5" aria-label={t("demandes.aria")} data-testid="bandeau-demandes">
+                {demandes.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="min-w-0 flex-1 text-sm text-ink">{t(`demandes.${d.genre}`, { nom: d.qui, objet: d.objet })}</span>
+                    <button type="button" onClick={() => onRepondre?.(d.id)} className="min-h-9 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover">
+                      {t(d.genre === "pret" ? "demandes.decider" : "demandes.repondre")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <PoigneeVerticale conteneur={centre} fraction={fraction} min={BORNES.min} max={BORNES.max} onChange={definirFraction} etiquette={t("poignee")} />
           <div className="min-h-0" style={{ flex: `${1 - fraction} 1 0` }}>
@@ -146,7 +176,8 @@ export default function EcranDeBataille({
           </div>
         </div>
 
-        <aside className="min-h-0 overflow-hidden rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("creatureSelectionnee")}>
+        {/* V4-166 : le volet défile en entier ; borné à la colonne, la fiche d'un PJ écrasait ses onglets (Actions, Sac…). */}
+        <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("creatureSelectionnee")}>
           {volet}
         </aside>
       </div>

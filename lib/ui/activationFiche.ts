@@ -1,3 +1,4 @@
+import { ACTIVATION_ATTAQUE_DU_FAMILIER, PACTE_DE_LA_CHAINE } from "@/src/core/rules/pacteDeLaChaine";
 import { evaluate } from "@/src/core/formula/evaluate";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { activationUnlocked, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
@@ -136,8 +137,9 @@ export function activationsVisibles(bloc: ActivationBlockData, effets: readonly 
   // V4-146 (esquisse A) : l'Arme sacrée se prend dans l'outil d'attaque, plus par une carte à part.
   // V4-137 : l'arme de pacte a sa carte (`CarteArmeDePacte`), plus la carte générique.
   // V4-137 : une activation enchaînée par une autre (`follow_up`) n'a pas de carte : elle suit la réaction.
+  // V4-138 : l'attaque du familier se joue depuis la carte du familier piloté, pas depuis une carte de la fiche.
   return bloc.activations.filter(
-    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !(ruleKey === PACTE_DE_LA_LAME && a.id === ACTIVATION_ARME_DE_PACTE) && !bloc.activations.some((b) => b.follow_up === a.id),
+    (a) => activationUnlocked(bloc, a.id, effets, ruleKey) && !(ruleKey === ARME_SACREE && a.id === ARME_SACREE_ACTIVATION) && !(ruleKey === PACTE_DE_LA_LAME && a.id === ACTIVATION_ARME_DE_PACTE) && !(ruleKey === PACTE_DE_LA_CHAINE && a.id === ACTIVATION_ATTAQUE_DU_FAMILIER) && !bloc.activations.some((b) => b.follow_up === a.id),
   );
 }
 

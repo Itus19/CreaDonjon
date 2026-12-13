@@ -58,6 +58,7 @@ import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible, ciblesDeZoneDuPj, murQuiArreteLeSortSolo } from "@/src/server/services/scenePlan";
 import { sortSurUnMurEnSolo } from "@/src/server/services/pansDeMur";
+import { origineDuSortSolo } from "@/src/server/services/familierALaTable";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { pousserUnPresent } from "@/src/server/services/deplacementForceSolo";
 import { teleportationParSortSolo } from "@/src/server/services/teleportationSolo";
@@ -551,10 +552,13 @@ export async function castSoloSpell(
       if (await murQuiArreteLeSortSolo(supabase, { campaignId: params.campaignId, actorEntityId: ctx.entityId, targetId: c.id })) return { error: "total_cover" };
     }
   }
+  // V4-138 (Perception transférée) : « … depuis Grisaille » : le sort part de l'espace de la créature liée, l'abri se lit depuis elle.
+  const depuis = params.campaignId ? await origineDuSortSolo(supabase, { entityId: ctx.entityId, nom: who, campaignId: params.campaignId, text: params.text ?? "" }) : null;
+  if (depuis) facts.push(depuis.fait);
   if (params.campaignId && (spell.genre === "attack" || saveAbility === "dex")) {
     for (const c of cibles) {
       try {
-        const abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: ctx.entityId, targetId: c.id });
+        const abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: depuis?.origine ?? ctx.entityId, targetId: c.id });
         if (abri?.bonus === null && spell.genre === "attack") return { error: "total_cover" };
         if (abri?.bonus) abris.set(c.id, abri.bonus);
       } catch (e) {

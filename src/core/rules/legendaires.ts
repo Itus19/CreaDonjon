@@ -304,7 +304,8 @@ export function marquesDeDegats(conditions: readonly string[]): string[] {
   return conditions.filter((c) => c.startsWith(MARQUE_DEGATS));
 }
 
-const TYPES_FR: Record<string, string> = {
+/** Le nom français d'un type de dégâts (« feu ») ; exporté pour les phrases du moteur (V4-166). */
+export const TYPES_FR: Record<string, string> = {
   acid: "acide", fire: "feu", radiant: "radiant", cold: "froid", lightning: "foudre", necrotic: "nécrotique", poison: "poison",
   psychic: "psychique", thunder: "tonnerre", force: "force", slashing: "tranchant", piercing: "perforant", bludgeoning: "contondant",
 };

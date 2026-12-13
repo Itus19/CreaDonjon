@@ -20,18 +20,22 @@ import { lireConduiteDuPj, phraseObeir } from "@/src/server/services/conduiteALa
  */
 /** V3.2-244 : `apres`, le dernier `seq` que l'écran connaît (facultatif : sans lui, tout le fil). */
 /** V4-64 : `pj`, le personnage de l'écran solo, dont le compte du tour se lit en combat (facultatif). */
-const requete = z.object({ apres: z.coerce.number().int().min(0).optional(), pj: z.string().uuid().optional() });
+/** V4-166 : `deplie=1`, le journal de l'écran de bataille : chaque effet à part, sans la ligne du tour du solo. */
+const requete = z.object({ apres: z.coerce.number().int().min(0).optional(), pj: z.string().uuid().optional(), deplie: z.literal("1").optional() });
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ campaignId: string }> }) {
   const { campaignId } = await params;
-  const lue = requete.safeParse({ apres: request.nextUrl.searchParams.get("apres") ?? undefined, pj: request.nextUrl.searchParams.get("pj") ?? undefined });
-  if (!lue.success) return NextResponse.json({ error: "Paramètre « apres » ou « pj » invalide." }, { status: 400 });
+  const lue = requete.safeParse({ apres: request.nextUrl.searchParams.get("apres") ?? undefined, pj: request.nextUrl.searchParams.get("pj") ?? undefined, deplie: request.nextUrl.searchParams.get("deplie") ?? undefined });
+  if (!lue.success) return NextResponse.json({ error: "Paramètre « apres », « pj » ou « deplie » invalide." }, { status: 400 });
   const { apres, pj } = lue.data;
+  const replier = lue.data.deplie === undefined;
   const supabase = await createClient();
   const [sessionId, scene] = await Promise.all([getOrOpenSessionForCampaign(supabase, campaignId), getSceneState(supabase, campaignId)]);
   // V3.2-244 : avec `apres`, seulement la fin du fil, de `depuis` (début de tour) ; sans, tout (`depuis` 0).
   const { items, depuis } =
-    apres === undefined ? { items: await buildFilForSession(supabase, sessionId, scene?.time ?? null), depuis: 0 } : await buildFilApres(supabase, sessionId, apres, scene?.time ?? null);
+    apres === undefined
+      ? { items: await buildFilForSession(supabase, sessionId, scene?.time ?? null, replier), depuis: 0 }
+      : await buildFilApres(supabase, sessionId, apres, scene?.time ?? null, replier);
   // V4-64 (ADR 0151) : en combat, le compte du tour du personnage (le bandeau du tour) ; deux lectures (le combat,
   // ses lignes, sous la RLS de l'appelant), seulement quand la scène a un combat en cours. Hors combat : `null`.
   const tour = pj && scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId, entityId: pj }) : null;

@@ -22,6 +22,12 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   invalid_target: { status: 422, error: "Cet effet ne peut pas viser cette cible." },
   untargetable: { status: 422, error: "L'arme spirituelle est un objet de sort : on ne peut pas la viser." },
   total_cover: { status: 422, error: "La cible est entièrement à l'abri (un mur sur la ligne) : on ne peut pas la viser directement." },
+  familiar_cannot_attack: {
+    status: 409,
+    error: "Un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui lui cède une attaque (avec la Réaction du familier) ou, avec l'Engagement, son action Bonus : rien de cela n'est libre.",
+  },
+  gaze_link_missing: { status: 409, error: "Pour lancer depuis l'espace d'une créature, il faut la Perception transférée sur elle (action Bonus, jusqu'à la fin du prochain tour)." },
+  gaze_too_far: { status: 409, error: "La créature liée est à plus de 18 m : le sort ne peut pas partir de son espace." },
   save_gm_only: { status: 409, error: "Un sort à jet de sauvegarde se résout par le MJ." },
   // V4-59 : un sort lancé depuis un objet du sac.
   item_attunement_required: { status: 400, error: "Cet objet demande un lien : harmonise-toi avec lui avant de t'en servir." },

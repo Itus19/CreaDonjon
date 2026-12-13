@@ -17,6 +17,8 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import { fenetreSurAttaqueDePnj, fenetreSurDegatsDePnj, fenetreSurSauvegardeDuPj, fenetreSurTestDePnj } from "@/src/server/services/soloRollWindow";
 import { faitDAide } from "@/src/core/rules/familier";
+import { ENGAGEMENT_DU_MAITRE, vitesseDuFamilier } from "@/src/core/rules/pacteDeLaChaine";
+import { vitessesDeLaPhrase, type CreatureSpeeds } from "@/src/core/rules/vitessesCreature";
 import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -70,6 +72,8 @@ import {
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
+import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
+import { FACTEUR_TERRAIN_DIFFICILE } from "@/src/core/rules/deplacement";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -279,6 +283,8 @@ export async function jouerTourDesPnj(
   const medecine = new Map<string, number>();
   /** V3.2-127 : la vitesse au sol de chaque fiche allégée, en mètres. */
   const vitesses = new Map<string, number>();
+  /** V4-138 : toutes les vitesses de la fiche (marche, vol, nage), pour le familier qui rejoint l'ennemi de son maître. */
+  const vitessesDesFiches = new Map<string, CreatureSpeeds>();
   /** V3.2-161 : les fiches allégées entières (sauvegardes d'une cible de sort) et les sorts de ceux qui en lancent. */
   const statblocks = new Map<string, StatblockBlockData>();
   const incantations = new Map<string, IncantationPnj>();
@@ -326,6 +332,7 @@ export async function jouerTourDesPnj(
     // V4-115 (F3) : une action légendaire qui lance un sort de l'incantation (« uses Spellcasting to cast Scorching Ray »).
     if (incantation && parsed.data.legendary_actions.some((a) => sortDeLegendaire(a.text, incantation))) incantationsLegendaires.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
+    vitessesDesFiches.set(b.entity_id, vitessesDeLaPhrase(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
@@ -736,9 +743,14 @@ export async function jouerTourDesPnj(
   const at: Record<string, Point> = {};
   for (const l of lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
   let plan: SpacePlan | null = null;
+  /** V4-91 : le sol du lieu est difficile (marais, éboulis, neige dehors) : sur le plan, chaque mètre leur coûte double, comme au personnage. */
+  let lieuDifficile = false;
   if (at[pj.id] && Object.keys(at).length >= 2) {
     try {
-      plan = (await planDeLaPiece(supabase, scene))?.plan ?? null;
+      const luDuPlan = await planDeLaPiece(supabase, scene);
+      plan = luDuPlan?.plan ?? null;
+      const partie = luDuPlan ? await getCampaignById(supabase, params.campaignId) : null;
+      if (luDuPlan && partie) lieuDifficile = await solDifficileDuLieu(supabase, { scene, exposure: luDuPlan.exposure, worldId: partie.world_id, campaignId: params.campaignId });
     } catch (e) {
       console.error("Plan de la pièce illisible pour le tour des PNJ : combat par zones", e);
     }
@@ -1428,10 +1440,12 @@ export async function jouerTourDesPnj(
       let reactionAuxDegats = "";
       // V4-173 : une attaque légendaire (sans autre fenêtre) ouvre celle des dégâts sur son dernier coup (Défense du chasseur supérieure).
       const fenetreLegendaire = sansFenetre && contexteLegendaire !== null && pausePossible() && i === attaques.length - 1;
-      if ((!sansFenetre || fenetreLegendaire) && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
+      // V4-138 : son familier touché, le personnage peut lui donner la Résistance (Engagement du maître des chaînes, sa Réaction).
+      const familierDuPj = cible.id !== pj.id && cible.entity_id !== null && pj.entity_id !== null && maitreDuFamilier.get(cible.entity_id) === pj.entity_id;
+      if ((!sansFenetre || fenetreLegendaire) && (cible.id === pj.id || familierDuPj) && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null, ...(familierDuPj && cible.entity_id ? { familier: cible.entity_id } : {}) })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1448,6 +1462,7 @@ export async function jouerTourDesPnj(
             types,
             parts: jet.parts,
             surLesDegats: true,
+            ...(familierDuPj ? { cibleId: cible.id } : {}),
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
             ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
           });
@@ -1567,7 +1582,17 @@ export async function jouerTourDesPnj(
         if (decision.jet && chuteDuPj.sauvegarde) chuteDuPj = { ...chuteDuPj, sauvegarde: { ...chuteDuPj.sauvegarde, d20s: chuteDuPj.sauvegarde.d20s.slice(1) } };
         if (decision.fait) faits.push(decision.fait);
         pv.set(id, decision.reste ? (chuteDuPj.pv ?? 1) : 0);
-        return { ...effet, at_zero: { stays: decision.reste, text: decision.fait, depense: decision.depense, ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}) } };
+        return {
+          ...effet,
+          at_zero: {
+            stays: decision.reste,
+            text: decision.fait,
+            depense: decision.depense,
+            ...(chuteDuPj.pv !== undefined ? { pv: chuteDuPj.pv } : {}),
+            // V4-138 : le Présent des sauveurs se paie sur la fiche de l'occultiste.
+            ...(decision.depense && chuteDuPj.ressource?.entityId ? { depensePar: chuteDuPj.ressource.entityId } : {}),
+          },
+        };
       }
     }
     pv.set(id, apres);
@@ -2239,10 +2264,12 @@ export async function jouerTourDesPnj(
       }
       if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
       else if (!enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
-      if (touche) await toucher(pj, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+      // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
+      const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
-      if (restantes.length > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
+      if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
@@ -2359,6 +2386,24 @@ export async function jouerTourDesPnj(
     if (maitre !== undefined) {
       const ligneMaitre = lignes.find((p) => p.entity_id === maitre);
       if (ligneMaitre && auCombat(ligneMaitre)) {
+        // V4-138 : sur le plan, il rejoint l'ennemi le plus proche de son maître (vol ou nage de l'Engagement compris) ;
+        // l'Aide sur une attaque vise une créature à 1,5 m de lui : hors de portée, il approche sans aider.
+        const ennemi = surLePlanPnj(pnj) && at[ligneMaitre.id]
+          ? lignes.filter((l) => l.is_ally !== pj.is_ally && auCombat(l) && at[l.id]).sort((a, b) => distance(at[a.id]!, at[ligneMaitre.id]!) - distance(at[b.id]!, at[ligneMaitre.id]!))[0]
+          : undefined;
+        if (ennemi && distance(at[pnj.id]!, at[ennemi.id]!) > CONTACT_METRES + 0.01) {
+          if (pj.entity_id === maitre) ficheDuPj ??= await resolveCharacterActionContext(supabase, maitre, params.campaignId, params.locale ?? "fr");
+          const engage = pj.entity_id === maitre && (ficheDuPj?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ?? false);
+          const v = vitesseDuFamilier(vitessesDesFiches.get(pnj.entity_id) ?? {}, engage);
+          const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1)) : null;
+          const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
+          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (!m?.contact) {
+            faits.push(m && m.metres > 0 ? `${pnj.label} ${verbe} vers ${ennemi.label} (${metresFr(m.metres)}) sans l'atteindre.` : `${pnj.label} ne trouve pas de chemin jusqu'à ${ennemi.label}.`);
+            continue;
+          }
+          faits.push(`${pnj.label} ${verbe} et rejoint ${ennemi.label} (${metresFr(m.metres)}).`);
+        }
         faits.push(faitDAide(pnj.label, ligneMaitre.label));
         if (!aideRecue.includes(maitre)) {
           aideRecue = [...aideRecue, maitre];
@@ -2374,7 +2419,8 @@ export async function jouerTourDesPnj(
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
+    // V4-91 : sur un sol difficile partout, chaque mètre coûte double : c'est la moitié de la vitesse.
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);

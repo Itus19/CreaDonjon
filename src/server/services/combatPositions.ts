@@ -23,7 +23,9 @@ import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipant
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
-import { coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { espaceDifficilePour, rayonDeLEspace, surcoutDeLAllure } from "@/src/core/rules/deplacement";
+import { cleDEtat } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -52,6 +54,24 @@ const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(
  * ligne de journal ; pendant le tour d'un PJ seulement, une fiche et le
  * compte de tour en plus.
  */
+/**
+ * V4-91 — les espaces des autres créatures non alliées posées, en terrain
+ * difficile pour celle qui bouge (SRD : « L'espace d'une autre créature est
+ * considéré pour vous comme Terrain difficile, sauf si elle est votre alliée »).
+ * `undefined` s'il n'y en a aucune.
+ */
+function espacesTraverses(lignes: readonly CombatParticipantRow[], bouge: CombatParticipantRow, pcIds: ReadonlySet<string>): ((p: Point) => boolean) | undefined {
+  const camp = campDeLaLigne(bouge, pcIds);
+  const autres = lignes.flatMap((l) =>
+    l.id !== bouge.id && l.pos_x !== null && l.pos_y !== null && !estObjetDeSort(l) && espaceDifficilePour({ autre: "medium", allie: campDeLaLigne(l, pcIds) === camp })
+      ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }]
+      : [],
+  );
+  if (autres.length === 0) return undefined;
+  const r = rayonDeLEspace("medium");
+  return (p) => autres.some((a) => distance(a, p) < r - 1e-9);
+}
+
 export async function moveParticipant(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; userId: string; participantId: string; position: Point | null; locale: Locale },
@@ -146,7 +166,14 @@ export async function moveParticipant(
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
     // V4-161 : et un mètre sur une case de terrain difficile peinte par le MJ.
     const terrainPeint = terrainDifficilePeint(await lireObstacles(supabase, combat.id));
-    const metres = zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrainPeint) : coutDuPas([], before, params.position, terrainPeint);
+    // V4-91 : l'espace d'une autre créature (non alliée) qu'on traverse est un terrain difficile ;
+    // la taille n'est pas lue à la table, chacun compte comme Moyen (un demi-mètre, comme au plan).
+    const espaces = zones && ligneBougee ? espacesTraverses(zones.lignes, ligneBougee, zones.pcIds) : undefined;
+    const terrain = terrainPeint && espaces ? (pt: Point) => terrainPeint(pt) || espaces(pt) : (terrainPeint ?? espaces);
+    const etatsBouge = (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
+    // V4-91 : à terre, il rampe : chaque mètre en coûte un de plus (le terrain difficile s'y ajoute).
+    const rampe = surcoutDeLAllure({ mode: "marche", aTerre: etatsBouge.includes("prone"), traine: false, vitesses: {} }) * distance(before, params.position);
+    const metres = Math.round(((zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrain) : coutDuPas([], before, params.position, terrain)) + rampe) * 100) / 100;
     const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
     if (ctx) {
       aptitudes = ctx.sheet.features.map((f) => f.key);

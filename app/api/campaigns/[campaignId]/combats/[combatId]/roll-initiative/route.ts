@@ -4,10 +4,11 @@ import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { rollInitiativeSchema } from "@/lib/combats/schemas";
 import { checkCombatAccess, rollAllInitiatives, rollParticipantInitiative } from "@/src/server/services/combats";
 import { serverRng } from "@/src/server/services/rng";
+import { rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerALInitiativePourLesPj } from "@/src/server/services/aLInitiative";
 import type { Locale } from "@/src/i18n/request";
 
-/** "Lancer toutes les initiatives" (sans `participantId`) ou une seule relance (specs/outils-mj.md §5.4) — un seul appel serveur, `serverRng` (jamais Math.random()). MJ seulement (V3.1-101). */
+/** "Lancer toutes les initiatives" (sans `participantId`) ou une seule relance (avec `natural` : le d20 jeté à la table, V4-166) (specs/outils-mj.md §5.4) — un seul appel serveur, `serverRng` (jamais Math.random()). MJ seulement (V3.1-101). */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ campaignId: string; combatId: string }> }) {
   const guard = await guardCombatRoute(params);
   if (!guard.ok) return guard.response;
@@ -33,7 +34,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       participantId: parsed.data.participantId,
       campaignId,
       locale,
-      rng: serverRng,
+      // V4-166 : le d20 jeté à la table d'abord (un second d20, avec avantage, vient de l'app).
+      rng: parsed.data.natural === null ? serverRng : rngDeLaTable([{ faces: 20, value: parsed.data.natural }], serverRng),
     });
     if (!participant) {
       return NextResponse.json({ error: "Participant introuvable." }, { status: 404 });

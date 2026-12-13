@@ -1,5 +1,6 @@
 "use client";
 
+import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
@@ -24,6 +25,7 @@ import * as api from "@/lib/ui/initiativeApi";
 import BandeauCombat from "./initiative/BandeauCombat";
 import FormulaireAjout from "./initiative/FormulaireAjout";
 import ListeCombats from "./initiative/ListeCombats";
+import { usePeintureDesObstacles } from "./combat/usePeintureDesObstacles";
 import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
 import { useSauvegardes } from "./SauvegardesProvider";
 import { demandesDuCombat } from "@/lib/ui/sauvegardes";
@@ -43,6 +45,9 @@ import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
 import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
+import FenetreDeDemande from "./combat/FenetreDeDemande";
+import InitiativesAttendues from "./combat/InitiativesAttendues";
+import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
@@ -89,6 +94,7 @@ export default function InitiativeTracker({
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
+  const tFenetre = useTranslations("fenetreDemande");
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
@@ -117,6 +123,8 @@ export default function InitiativeTracker({
   const [details, setDetails] = useState<Record<string, DetailsParticipant | "chargement" | "erreur">>({});
   /** V3.1-170 : la liste du tour, ou le plan (jetons déplaçables). */
   const [affichage, setAffichage] = useState<"liste" | "plan">("liste");
+  // V4-161 (limite comblée) : sur petit écran aussi, le plan se peint et ses cases nourrissent l'abri de l'outil de dés.
+  const peindre = usePeintureDesObstacles(combat?.obstacles, enregistrerObstacles, t("plan.erreurObstacles"));
   /** V3.1-184 : le dernier test de Discrétion de chaque ligne (rendu par le serveur). */
   const [discretions, setDiscretions] = useState<Record<string, api.ReponseSeCacher>>({});
   /** V4-66 : la dernière action commune jouée par ligne (Esquiver, Se désengager, Foncer, Aider). */
@@ -130,6 +138,10 @@ export default function InitiativeTracker({
   const [vitessesPj, setVitessesPj] = useState<Record<string, number>>({});
   /** V4-158 : compte les relectures du combat, signal du journal (aucun sondage de plus). */
   const [relectures, setRelectures] = useState(0);
+  /** V4-162 : la fenêtre « Répondre à sa place » (la demande au moment de l'ouverture), son refus « déjà répondu » éventuel, la réponse partie. */
+  /** V4-166 : les actions préparées écartées par « Pas encore » ce tour-ci (clé holder:actif:round) : le bandeau ne les repropose plus. */
+  const [pretsEcartes, setPretsEcartes] = useState<ReadonlySet<string>>(() => new Set());
+  const [fenetreDemande, setFenetreDemande] = useState<{ demande: DemandeDuBandeau; refus: string | null; termine: boolean } | null>(null);
   const ecranLarge = useMatchMedia(`(min-width: ${LARGEUR_GRAND_ECRAN_PX}px)`);
   const [largeurRacine, mesurerRacine] = useLargeurElement();
   const grandEcran = estGrandEcran(ecranLarge, largeurRacine);
@@ -168,10 +180,11 @@ export default function InitiativeTracker({
   };
   /** V4-67 (esquisse A) : les actions préparées à rappeler, pendant le tour d'un ennemi de qui les tient. */
   const prets = combat ? pretsARappeler(participants, combat) : [];
-  const pretUI = (r: (typeof prets)[number]) =>
+  const clePret = (r: (typeof prets)[number]) => `${r.holderId}:${actif?.id ?? ""}:${combat?.round ?? 0}`;
+  const pretUI = (r: (typeof prets)[number], dansFenetre = false) =>
     combat && actif ? (
       <RappelPret
-        key={`${r.holderId}:${actif.id}:${combat.round}`}
+        key={clePret(r)}
         campaignId={campaignId}
         combatId={combat.id}
         holderId={r.holderId}
@@ -180,10 +193,19 @@ export default function InitiativeTracker({
         cible={actif.label}
         declencheur={r.declencheur}
         action={r.action}
-        onJoue={relireApresOffre}
+        onJoue={dansFenetre ? () => { setFenetreDemande((f) => (f ? { ...f, termine: true } : f)); relireApresOffre(); } : relireApresOffre}
+        onPasEncore={() => {
+          setPretsEcartes((e) => new Set(e).add(clePret(r)));
+          if (dansFenetre) setFenetreDemande(null);
+        }}
       />
     ) : null;
-  const offreUI = (o: (typeof offres)[number]) =>
+  /** V4-162 : l'autre côté a répondu le premier : la fenêtre le dit, puis l'écran se relit (l'offre disparaît). */
+  const refuserLaFenetre = () => {
+    setFenetreDemande((f) => (f ? { ...f, refus: tFenetre(cleDuRefus("mj"), { nom: f.demande.qui }) } : f));
+    relireApresOffre();
+  };
+  const offreUI = (o: (typeof offres)[number], dansFenetre = false) =>
     combat ? (
       <OffreOpportunite
         key={`${o.reactorId}:${o.moverId}`}
@@ -194,11 +216,12 @@ export default function InitiativeTracker({
         attaquant={o.attaquant}
         partant={o.partant}
         vue="mj"
-        onRepondu={relireApresOffre}
+        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
+        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
       />
     ) : null;
 
-  const reactionUI = (r: (typeof reactions)[number]) =>
+  const reactionUI = (r: (typeof reactions)[number], dansFenetre = false) =>
     combat ? (
       <OffreReaction
         key={`${r.reactorId}:${r.regle}:${r.sourceId}`}
@@ -210,7 +233,8 @@ export default function InitiativeTracker({
         reacteur={r.reacteur}
         source={r.source}
         vue="mj"
-        onRepondu={relireApresOffre}
+        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
+        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
       />
     ) : null;
 
@@ -529,6 +553,13 @@ export default function InitiativeTracker({
     return reponse.movement;
   }
 
+  /** V4-161 : « Terminé » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
+  async function enregistrerObstacles(obstacles: readonly Obstacle[]) {
+    if (!combat) return;
+    await api.ecrireObstaclesDuPlan(campaignId, combat.id, obstacles, t("plan.erreurObstacles"));
+    await relire(combat.id);
+  }
+
   const dialogues = (
     <>
       <ConfirmDialog
@@ -668,13 +699,16 @@ export default function InitiativeTracker({
           {erreur}
         </p>
       )}
-      {ajoutOuvert && <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />}
+      {ajoutOuvert && !grandEcran && <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />}
     </>
   );
 
   // ---- grand écran : l'écran de bataille (V4-158) ----
   if (grandEcran) {
-    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length;
+    const demandes = demandesDuBandeau({ participants, offres, reactions, sauvegardes: sauvegardesDuCombat, prets: prets.filter((r) => !pretsEcartes.has(clePret(r))), actif: actif?.label ?? null });
+    // V4-166 : pendant les jets d'initiative, les PJ attendus se saisissent dans « En attente ».
+    const initiativesAttendues = combat.status === "rolling" ? joueusesQuiManquent : [];
+    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length + initiativesAttendues.length;
     return (
       <div ref={mesurerRacine} className="flex flex-col gap-3">
         <EcranDeBataille
@@ -692,24 +726,53 @@ export default function InitiativeTracker({
           cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`}
           cleJournal={`${combat.round}:${combat.turn_index}:${relectures}`}
           onDeplacer={deplacerSurLePlan}
+          onEnregistrerObstacles={enregistrerObstacles}
           corrections={corrections}
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
           {...(barrePlan ? { barrePlan } : {})}
           nombreEnAttente={nbReponses}
+          demandes={demandes}
+          onRepondre={(id) => {
+            const demande = demandes.find((d) => d.id === id);
+            if (demande) setFenetreDemande({ demande, refus: null, termine: false });
+          }}
           enAttente={
             <div className="flex flex-col gap-3">
+              {initiativesAttendues.length > 0 && (
+                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.initiatives")}>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.initiatives")}</h3>
+                  <InitiativesAttendues
+                    lignes={initiativesAttendues}
+                    occupe={occupe}
+                    onLancer={(id) => {
+                      const p = participants.find((x) => x.id === id);
+                      if (p) void relancer(p);
+                    }}
+                    onDe={(id, natural) =>
+                      void executer(async () => {
+                        await api.initiativeDuDeDeLaTable(campaignId, combat.id, id, natural, t("erreurGeste"));
+                        await relire(combat.id);
+                      })
+                    }
+                    onTotal={(id, total) => {
+                      const p = participants.find((x) => x.id === id);
+                      if (p) void modifier(p, { initiative: total }, t("initiativeModifiee"));
+                    }}
+                  />
+                </section>
+              )}
               {offres.length + reactions.length > 0 && (
                 <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
                   <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
-                  {offres.map(offreUI)}
-                  {reactions.map(reactionUI)}
+                  {offres.map((o) => offreUI(o))}
+                  {reactions.map((x) => reactionUI(x))}
                 </section>
               )}
               {prets.length > 0 && (
                 <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.prets")}>
                   <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.prets")}</h3>
-                  {prets.map(pretUI)}
+                  {prets.map((r) => pretUI(r))}
                 </section>
               )}
               {sauvegardesDuCombat.length > 0 && (
@@ -752,6 +815,48 @@ export default function InitiativeTracker({
         />
         <ListeCombats combats={combatsList} actifId={combat.id} onChoisir={choisirCombat} onSupprimer={setASupprimer} />
         {dialogues}
+        {/* V4-166 : « + Créature » ouvre une fenêtre ; dans la colonne, le formulaire écrasait le plan. */}
+        {ajoutOuvert && (
+          <FenetreDeDemande variante="modale" titre={tBataille("ajoutTitre")} refus={null} termine onPlusTard={() => setAjoutOuvert(false)}>
+            <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />
+          </FenetreDeDemande>
+        )}
+        {fenetreDemande && (() => {
+          const { demande, refus, termine } = fenetreDemande;
+          const offre = offres.find((o) => idDOffre(o) === demande.id);
+          const reaction = reactions.find((x) => idDeReaction(x) === demande.id);
+          const sauvegarde = sauvegardesDuCombat.find((d) => demande.id === `sav:${d.id}`);
+          const pret = prets.find((r) => idDePret(r) === demande.id);
+          // L'autre côté a répondu avant que la fenêtre ne s'ouvre ou pendant : la demande n'existe plus.
+          const disparue = !offre && !reaction && !sauvegarde && !pret && !termine;
+          return (
+            <FenetreDeDemande
+              variante="modale"
+              titre={tFenetre(demande.genre === "sauvegarde" ? "titreSauvegarde" : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
+              note={demande.genre === "pret" ? tFenetre("notePret") : tFenetre("note", { nom: demande.qui })}
+              refus={refus ?? (disparue ? tFenetre(cleDuRefus("mj"), { nom: demande.qui }) : null)}
+              termine={termine}
+              onPlusTard={() => setFenetreDemande(null)}
+            >
+              {offre && offreUI(offre, true)}
+              {reaction && reactionUI(reaction, true)}
+              {pret && pretUI(pret, true)}
+              {demande.genre === "sauvegarde" && (
+                <ListeSauvegardesMj
+                  campaignId={campaignId}
+                  demandes={sauvegarde ? [sauvegarde] : []}
+                  nomDeLaCible={() => demande.qui}
+                  deDeLaTable
+                  onDejaRepondue={refuserLaFenetre}
+                  onRepondue={() => {
+                    setFenetreDemande((f) => (f ? { ...f, termine: true } : f));
+                    apresSauvegarde();
+                  }}
+                />
+              )}
+            </FenetreDeDemande>
+          );
+        })()}
       </div>
     );
   }
@@ -790,10 +895,10 @@ export default function InitiativeTracker({
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
-          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable mj />
-          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
-          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map(reactionUI)}</div>}
-          {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}
+          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable mj {...peindre} />
+          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
+          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
+          {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map((r) => pretUI(r))}</div>}
         </section>
       )}
 
@@ -824,6 +929,7 @@ export default function InitiativeTracker({
                   campaignId={campaignId}
                   combatId={combat.id}
                   participants={participants}
+                  obstacles={peindre.obstacles}
                   porteursDAura={porteursDAura}
                   profilLegendaire={profilsLegendaires[p.id]}
                   actif={entree.actif}
@@ -850,9 +956,9 @@ export default function InitiativeTracker({
                   }}
                   tourEnCours={`${combat.round}:${combat.turn_index}`}
                 />
-                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
-                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}
-                {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map(pretUI)}</li>}
+                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map((o) => offreUI(o))}</li>}
+                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map((x) => reactionUI(x))}</li>}
+                {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map((r) => pretUI(r))}</li>}
               </Fragment>
               );
             })}

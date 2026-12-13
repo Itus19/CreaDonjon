@@ -30,9 +30,13 @@ export const turnSchema = z.object({
   direction: z.enum(["next", "previous"]),
 });
 
-export const rollInitiativeSchema = z.object({
-  participantId: z.string().trim().min(1).nullable().default(null),
-});
+export const rollInitiativeSchema = z
+  .object({
+    participantId: z.string().trim().min(1).nullable().default(null),
+    /** V4-166 : le d20 jeté à la table pour ce participant (le MJ le tape à la place de la joueuse) ; l'app ajoute le modificateur. */
+    natural: z.number().int().min(1).max(20).nullable().default(null),
+  })
+  .refine((v) => v.natural === null || v.participantId !== null, { message: "Le dé de la table vaut pour un seul participant.", path: ["natural"] });
 
 /** Ajout d'un participant en cours de combat — trois provenances (specs/outils-mj.md §5.1), une seule renseignee a la fois. */
 export const addParticipantSchema = z.discriminatedUnion("sourceKind", [
@@ -179,6 +183,11 @@ const MAGICIEN_AU_LANCER = {
  * (première attaque du tour, de Force), renoncer à l'avantage pour un Coup brutal, puis aux dégâts qui
  * suivent la touche, l'effet du Coup brutal (deux au niveau 17). Le service vérifie tout.
  */
+/** V4-138 (esquisse 1A) : l'attaque du familier payée par une attaque cédée ou l'action Bonus de l'occultiste ; ses dégâts radiants ou nécrotiques. */
+const FAMILIER_AU_JET = z
+  .object({ paiement: z.enum(["attaque", "bonus"]).optional(), type: z.enum(["radiant", "necrotic"]).optional() })
+  .strict();
+
 const BARBARE_AU_JET = {
   reckless: z.boolean().optional(),
   brutal: z.boolean().optional(),
@@ -229,7 +238,8 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }),
     // V4-59 (ADR 0157) : `itemSpell`, lancé depuis un objet du sac (`objet:<ligne>:<activation>`) ; `slotLevel` dit alors le niveau choisi.
     z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }),
-    z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
+    // V4-138 : l'attaque du familier (Pacte de la chaîne) : qui la paie, et le type investi (Engagement du maître des chaînes).
+    z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200), familier: FAMILIER_AU_JET.optional() }),
   ]),
   targetId: z.string().uuid(),
   /**
@@ -255,6 +265,8 @@ export const targetedRollSchema = z.object({
   cover: z.enum(["auto", "none", "half", "three_quarters"]).optional(),
   /** V4-179 (esquisse A) : la cible est un mur (son objet de sort), et ce pan-ci est visé. */
   pan: z.number().int().min(0).max(200).optional(),
+  /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée (sa ligne). */
+  depuis: z.string().uuid().optional(),
 }).superRefine(desDeLaTableSelonLeJet);
 export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 
@@ -276,7 +288,7 @@ export const playerTargetedRollSchema = z
     action: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }).strict(),
       z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }).strict(),
-      z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
+      z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200), familier: FAMILIER_AU_JET.optional() }).strict(),
     ]),
     targetId: z.string().uuid(),
     /** V4-144 : les autres cibles cochées d'un sort à sauvegarde. */
@@ -287,6 +299,8 @@ export const playerTargetedRollSchema = z
     tableDice: zDesDeLaTable.optional(),
     /** V4-179 : un pan de mur visé (la cible est l'objet de sort du mur). */
     pan: z.number().int().min(0).max(200).optional(),
+    /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée (Perception transférée). */
+    depuis: z.string().uuid().optional(),
   })
   .strict()
   .superRefine(desDeLaTableSelonLeJet)

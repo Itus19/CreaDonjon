@@ -8146,49 +8146,146 @@
     }
   },
   "pact-of-the-chain": {
-    "_regle": "V4-136 — Pacte de la chaîne : le familier sans emplacement est accordé (granted-spells) ; l'attaque du familier attend V4-138.",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-138 — Pacte de la chaîne : renoncer à une attaque de l'action Attaque pour que le familier fasse l'une des siennes avec sa Réaction. Joué par le moteur, pas par la fiche : en solo la phrase (« mon familier attaque le garde », familierDuPacte.ts), à la table la carte de la créature pilotée (familierALaTable.ts). L'activation ci-dessous ne sert qu'à le dire : elle est cachée des cartes.",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction",
-          "missing": "Renoncer à une attaque pour que le familier attaque avec sa Réaction — V4-138. Le familier et ses formes spéciales se convoquent déjà (V4-122).",
-          "brick": "other"
+          "id": "pact-familiar-attack",
+          "label": {
+            "fr": "Attaque du familier",
+            "en": "Familiar Attack"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "passages": {
+            "cost": "vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction"
+          }
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "eldritch-invocation-investment-of-the-chain-master": {
-    "_regle": "V4-136 — Engagement du maître des chaînes : attend le familier qui attaque (V4-138).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-138 — Engagement du maître des chaînes : la Résistance aux dégâts que subit le familier, par la Réaction du maître (déclencheur `damage_against_familiar`, moitié des dégâts). L'attaque par action Bonus, les dégâts radiants ou nécrotiques et le DD du maître sont joués par le moteur (familierDuPacte.ts en solo, familierALaTable.ts à la table). Vol ou nage de 12 m : au récit.",
+    "activation": {
+      "activations": [
         {
-          "text": "Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.",
-          "missing": "Familier renforcé : vol ou nage, attaque par action Bonus, dégâts radiants ou nécrotiques, DD du lanceur, Résistance par Réaction — V4-138.",
-          "brick": "other"
+          "id": "investment-resistance",
+          "label": {
+            "fr": "Résistance du familier",
+            "en": "Familiar Resistance"
+          },
+          "cost": {
+            "action": "reaction",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "damage_against_familiar",
+            "when": "rolled"
+          },
+          "roll_operations": [
+            {
+              "op": "damage_multiplier",
+              "factor": 0.5
+            }
+          ],
+          "passages": {
+            "cost": "Lorsque le familier subit des dégâts, vous pouvez jouer votre Réaction pour lui octroyer la Résistance contre ces dégâts."
+          }
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "eldritch-invocation-gift-of-the-protectors": {
-    "_regle": "V4-136 — Présent des sauveurs : attend la page des noms (V4-138).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-138 — Présent des sauveurs : la page des noms (choix de la fiche `warlock-gift-of-the-protectors-names`, autant que le Charisme, un au moins) ; la première créature inscrite qui tombe à 0 sans être tuée sur le coup reste à 1 PV, une fois par repos long (la ressource ci-dessous, sur la fiche de l'occultiste ; chuteAZero.ts).",
+    "resources": {
+      "resources": [
         {
-          "text": "elle tombe en fait magiquement à 1 point de vie",
-          "missing": "Une page de noms, et la première chute à 0 qui reste à 1 point de vie jusqu'au repos long — V4-138 (la brique stay_at_1 existe, V4-109).",
-          "brick": "other"
+          "key": "gift-of-the-protectors",
+          "label": {
+            "fr": "Présent des sauveurs",
+            "en": "Gift of the Protectors"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois cette magie activée, aucune créature ne peut plus en profiter jusqu’à ce que vous terminiez un Repos long."
         }
       ]
     }
   },
   "eldritch-invocation-gaze-of-two-minds": {
-    "_regle": "V4-136 — Perception transférée : attend le lien sensoriel (V4-138).",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-138 — Perception transférée : par une action Bonus, toucher une créature consentante ; l'effet `gaze-of-two-minds` se pose sur elle, de la source de l'occultiste, jusqu'à la fin de son prochain tour (se rejouer le prolonge). Tant qu'il dure, l'occultiste peut lancer un sort depuis l'espace de cette créature à 18 m ou moins (pastille « Depuis » à la table, « depuis mon familier » en solo).",
+    "activation": {
+      "activations": [
         {
-          "text": "vous pouvez toucher une créature consentante afin de percevoir à travers ses sens",
-          "missing": "Percevoir par les sens d'une créature consentante et lancer depuis son espace — V4-138.",
-          "brick": "other"
+          "id": "gaze-of-two-minds",
+          "label": {
+            "fr": "Perception transférée",
+            "en": "Gaze of Two Minds"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "gaze-of-two-minds"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous pouvez toucher une créature consentante afin de percevoir à travers ses sens jusqu’à la fin de votre tour suivant."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "gaze-of-two-minds",
+          "label": {
+            "fr": "Perception transférée",
+            "en": "Gaze of Two Minds"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "until_turn_end",
+            "whose": "source",
+            "which": "next"
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null
         }
       ]
     }
