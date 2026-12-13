@@ -39,8 +39,10 @@ export function useJetsDeLaFiche(params: {
   ensorceleur?: { pour: (genre: GenreJetCible) => PastilleDeJet[] };
   /** V4-173 (esquisses 2A, 3A, 4A) : le rôdeur Chasseur ; `savoir` : la fiche porte le Savoir du chasseur (lu au toucher, pour la joueuse). */
   rodeur?: { rodeur: ParametresJetCible["rodeur"]; savoir: boolean };
+  /** V4-172 (esquisses 1A et 2A) : la frappe du moine au jet à mains nues, ses techniques aux dégâts qui suivent la touche. */
+  moine?: { frappe: PastilleDeJet[]; techniques: PastilleDeJet[] };
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur, moine } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -79,7 +81,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -95,7 +97,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -165,6 +167,13 @@ export function useJetsDeLaFiche(params: {
     // V4-130 : la Témérité et le Coup brutal au jet ciblé ; pas sur l'attaque en plus d'une arme Légère.
     const pastillesRodeur = rodeur?.rodeur && !enPlus ? { rodeur: rodeur.rodeur } : {};
     const pastillesDArme = barbare && !enPlus && barbare.attaque.length > 0 ? { pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal } : {};
+    // V4-172 : à mains nues, la frappe d'action Bonus ou du Déluge se coche au jet ; les techniques suivent la touche.
+    const pastillesMoine = moine && !enPlus
+      ? {
+          ...(arme.itemId === "unarmed" && moine.frappe.length > 0 ? { pastilles: [...(barbare?.attaque ?? []), ...moine.frappe] } : {}),
+          ...(moine.techniques.length > 0 ? { pastillesDuMoine: moine.techniques } : {}),
+        }
+      : {};
     void ouvrir(
       () => attaqueArmeSimple(arme, advantage, enPlus),
       (combat, campagne) =>
@@ -179,6 +188,7 @@ export function useJetsDeLaFiche(params: {
           avantageInitial: advantage,
           ...pastillesDArme,
           ...pastillesRodeur,
+          ...pastillesMoine,
         }),
       (combat, campagne) =>
         cibleeJoueur(combat, campagne, arme.nom, {
@@ -192,6 +202,7 @@ export function useJetsDeLaFiche(params: {
           avantageInitial: advantage,
           ...pastillesDArme,
           ...pastillesRodeur,
+          ...pastillesMoine,
         })
     );
   }

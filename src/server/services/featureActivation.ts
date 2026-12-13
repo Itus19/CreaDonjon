@@ -47,10 +47,11 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
+import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
@@ -372,10 +373,14 @@ export async function activateFeature(
       ...(portee !== undefined ? { range: portee } : {}),
       others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
     });
-    if (!zone.ok) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
+    // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
+    const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;
     // V4-167 (Aval de la terre) : « les créatures que vous choisissez dans la zone » : la joueuse aussi garde celles qu'elle veut.
     const choisies = params.callerIsGm || activation.targets.area.chosen === true;
-    if (choisies && params.targetParticipantIds.length > 0) {
+    if (!zone.ok) {
+      if (!sansPlan) return { ok: false, reason: zone.reason === "out_of_range" ? "out_of_range" : "area_unplaced", detail: zone.reason };
+      avertissements.push("Personne n'est posé sur le plan : la zone n'est pas mesurée, le MJ tranche.");
+    } else if (choisies && params.targetParticipantIds.length > 0) {
       const hors = params.targetParticipantIds.find((id) => !zone.ids.includes(id));
       if (hors) return { ok: false, reason: "target_out_of_area", detail: hors };
     } else {
@@ -423,6 +428,17 @@ export async function activateFeature(
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
   }
+  // V4-171 (Incantation puissante améliorée) : « lorsque vous lancez un sort mineur de Clerc et infligez des dégâts » — daté du tour
+  // par le lancer (`apresSortMineurDeClerc`) ; hors combat, il n'y a pas de tour : permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.cantrip_damage"')) {
+    const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_SORT_MINEUR_BLESSANT], callerIsGm: params.callerIsGm });
+    actorNumbers["turn.cantrip_damage"] = fait === false ? 0 : 1;
+  }
+  // V4-172 (Foulée preste) : « aussitôt après une autre action Bonus » — l'action Bonus de son tour déjà dépensée ; hors combat, permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.bonus_spent"')) {
+    const prise = await actionBonusPriseCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+    actorNumbers["turn.bonus_spent"] = prise === false ? 0 : 1;
+  }
   // V4-133 (Fusion avec l'ombre) : « dans une zone de Lumière faible ou de Ténèbres » — la lumière à sa place sur le plan du combat
   // (l'ambiante, éclaircie par les lumières portées), sinon celle de la scène (solo hors combat).
   if (JSON.stringify(activation.requires ?? null).includes('"scene.shadow"')) {
@@ -438,9 +454,10 @@ export async function activateFeature(
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
   // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
-  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.left"/g)) {
+  for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.(left|max)"/g)) {
     const r = sheet.resources.find((x) => x.key === m[1]);
-    actorNumbers[`resource.${m[1]}.left`] = r ? Math.max(0, r.max - (state.resources[r.key] ?? 0)) : 0;
+    // V4-172 (Métabolisme surnaturel) : le maximum aussi, pour « des points de Credo dépensés ».
+    actorNumbers[`resource.${m[1]}.${m[2]}`] = !r ? 0 : m[2] === "max" ? r.max : Math.max(0, r.max - (state.resources[r.key] ?? 0));
   }
   const actors: Record<string, TriggerActorState> = {
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
@@ -449,7 +466,8 @@ export async function activateFeature(
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
-    const numbers: Record<string, number> = {};
+    // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
+    const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -476,7 +494,10 @@ export async function activateFeature(
   if (activation.targets.filter) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
-      profiles[`participant:${id}`] = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      const profil = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+      profiles[`participant:${id}`] = profil;
+      const n = actors[`participant:${id}`]?.numbers;
+      if (n && n["hp.current"] === undefined && profil.hp) Object.assign(n, { "hp.current": profil.hp.current, "hp.max": profil.hp.max });
     }
   }
 
@@ -500,6 +521,8 @@ export async function activateFeature(
     round,
     rng: serverRng,
     locale: params.locale,
+    // V4-171 (Soins suprêmes) : les dés de soins au maximum.
+    ...(sheet.healing.maxDice ? { maxHealDice: true } : {}),
     ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),

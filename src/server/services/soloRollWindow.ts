@@ -338,6 +338,8 @@ export async function fenetreSurDegatsDePnj(
     type?: string;
     /** V4-173 : des dégâts sans attaque (sort à sauvegarde, souffle) ; Esquive instinctive ne s'y offre pas. */
     horsAttaque?: boolean;
+    /** V4-172 (Déviation des attaques) : le type des dégâts du coup, pour les réactions filtrées par type ; absent : non filtré. */
+    typeDeDegats?: string | null;
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
   const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
@@ -359,7 +361,7 @@ export async function fenetreSurDegatsDePnj(
     dc: null,
     acBonus: 0,
     damage: { base: params.degats, multiplier: 1 },
-    ...(params.type ? { damageType: params.type } : {}),
+    ...(params.type ?? params.typeDeDegats ? { damageType: (params.type ?? params.typeDeDegats)! } : {}),
     ...(params.horsAttaque ? { fromAttack: false as const } : {}),
   };
   const result = await interveneOnRoll(supabase, {

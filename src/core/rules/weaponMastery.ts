@@ -5,6 +5,7 @@ import { STEADY_AIM_MARKER } from "./roublard";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
+import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
 /**
  * V3.1-148 — Les bottes des armes maîtrisées (SRD 5.2.1, « Weapon Mastery
@@ -151,7 +152,9 @@ export function advantageFromMarkers(p: {
   const aide = p.attackerConditions.find((c) => parseAideMarker(c) !== null);
   // V4-125 : Visée appliquée, l'avantage à sa prochaine attaque de ce tour ; consommée.
   const visee = p.attackerConditions.find((c) => c === STEADY_AIM_MARKER);
-  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0) + (visee ? 1 : 0);
+  // V4-172 : la cible ébranlée par une Frappe étourdissante : l'avantage au prochain jet contre elle, de qui que ce soit ; consommée.
+  const ouverture = p.targetConditions.find((c) => c === MARQUE_OUVERTURE);
+  const avantages = (p.chosen === "advantage" ? 1 : 0) + (vexe ? 1 : 0) + (etudie ? 1 : 0) + (aide ? 1 : 0) + (visee ? 1 : 0) + (ouverture ? 1 : 0);
   // V4-66 : la cible esquive (et voit l'attaquant) ; la marque dure jusqu'au début de son tour, rien n'est consommé.
   const esquive = p.targetSeesAttacker !== false && esquiveActive(p.targetConditions);
   // V4-173 (Défense contre les attaques multiples) : cet assaillant a déjà touché le rôdeur ce tour.
@@ -161,7 +164,7 @@ export function advantageFromMarkers(p: {
   return {
     advantage,
     removeFromAttacker: [...(sape ? [sape] : []), ...(aide ? [aide] : []), ...(visee ? [visee] : [])],
-    removeFromTarget: [...(vexe ? [vexe] : []), ...(etudie ? [etudie] : [])],
+    removeFromTarget: [...(vexe ? [vexe] : []), ...(etudie ? [etudie] : []), ...(ouverture ? [ouverture] : [])],
     notes: [
       ...(sape ? ["Sapé : désavantage à ce jet."] : []),
       ...(vexe ? ["Cible vexée : avantage à ce jet."] : []),
@@ -170,6 +173,7 @@ export function advantageFromMarkers(p: {
       ...(defenseMulti ? ["Défense contre les attaques multiples : désavantage à ce jet."] : []),
       ...(aide ? ["Aidé : avantage à ce jet."] : []),
       ...(visee ? ["Visée appliquée : avantage à ce jet."] : []),
+      ...(ouverture ? ["Cible ébranlée (Frappe étourdissante) : avantage à ce jet."] : []),
     ],
   };
 }
@@ -183,8 +187,10 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
   const brutales = new Set(marquesDeCoupBrutalEteintes(conditions, { startingSource: p.startingSource }));
   // V4-173 : la Défense contre les attaques multiples tombe à la fin du tour de l'assaillant.
   const defensesMulti = new Set(defensesMultiattaqueEteintes(conditions, p.endingSource));
+  // V4-172 : l'hésitation au début du tour de son porteur (l'ouverture tombe avec son effet).
+  const duMoine = new Set(marquesDuMoineEteintes(conditions, { startingSource: p.startingSource, ...(p.bearer !== undefined ? { bearer: p.bearer } : {}) }));
   return conditions.filter((c) => {
-    if (brutales.has(c) || defensesMulti.has(c)) return true;
+    if (brutales.has(c) || defensesMulti.has(c) || duMoine.has(c)) return true;
     // V4-152 : le Châtiment de protection tombe lui aussi au début du tour suivant de son porteur.
     if (c === DODGE_MARKER || c === SHIELD_MARKER || c === MARQUE_CHATIMENT_DE_PROTECTION) return p.bearer !== undefined && p.bearer === p.startingSource;
     // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
@@ -207,6 +213,8 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   if (parseAideMarker(condition)) return "Aidé";
   if (lireDefenseMultiattaque(condition)) return "Défense contre les attaques multiples";
+  if (condition === MARQUE_HESITATION) return "Hésitant";
+  if (condition === MARQUE_OUVERTURE) return "Ébranlé";
   const subi = libelleDeMarqueDeDegats(condition);
   if (subi) return subi;
   const brutale = nomDeMarqueDeCoupBrutal(condition);

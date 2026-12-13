@@ -2,11 +2,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { EFFETS_QUI_TOMBENT_SI_NEUTRALISE, formeSauvageInterrompue } from "@/src/core/rules/druide";
+import { DEFENSE_SUPERIEURE, EFFET_DEFENSE_SUPERIEURE } from "@/src/core/rules/moine";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** V4-172 : la Défense supérieure du moine tombe elle aussi sous Neutralisé, à 0 PV ou mort. */
+const FINS_SOUS_NEUTRALISE = [...EFFETS_QUI_TOMBENT_SI_NEUTRALISE, { ruleKey: DEFENSE_SUPERIEURE, effectId: EFFET_DEFENSE_SUPERIEURE, fin: "est neutralisé : la Défense supérieure prend fin" }];
 
 /**
  * V4-167 (ADR 0164) — la Forme sauvage tombe quand le druide est Neutralisé
@@ -27,7 +31,7 @@ export async function formesSauvagesInterrompues(
   if (p.entityIds.length === 0) return [];
   const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: p.entityIds, participantIds: [] });
   const regleDe = (r: (typeof rows)[number]) =>
-    EFFETS_QUI_TOMBENT_SI_NEUTRALISE.find((x) => x.ruleKey === r.source_key && (r.payload as { effectId?: unknown } | null)?.effectId === x.effectId);
+    FINS_SOUS_NEUTRALISE.find((x) => x.ruleKey === r.source_key && (r.payload as { effectId?: unknown } | null)?.effectId === x.effectId);
   const formes = rows.filter((r) => r.entity_id && regleDe(r));
   const phrases: string[] = [];
   for (const forme of formes) {

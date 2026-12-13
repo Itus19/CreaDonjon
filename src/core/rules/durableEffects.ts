@@ -1,3 +1,4 @@
+import { EFFECT_TAGS, type EffectTag } from "./dissiper";
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
@@ -71,6 +72,10 @@ export interface ActiveDurableEffect {
    * et en pose le profil sur la fiche (`modificateursDeForme`) tant que l'effet dure.
    */
   form?: string;
+  /** V4-112 (C20) : le niveau du sort qui l'a posé (Dissipation de la magie) ; absent : pas un sort, ou une ligne antérieure (le service relit la fiche). */
+  spellLevel?: number;
+  /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
+  tags?: EffectTag[];
 }
 
 export interface RepeatSave {
@@ -110,6 +115,8 @@ export function instantiateDurableEffect(
     durationAmount?: number;
     /** V4-167 : la forme que l'activation donne au porteur (Forme sauvage). */
     form?: string;
+    /** V4-112 (C20) : le niveau du sort lancé (l'emplacement), pour Dissipation de la magie. */
+    spellLevel?: number;
   },
 ): ActiveDurableEffect {
   const d = def.duration;
@@ -149,6 +156,8 @@ export function instantiateDurableEffect(
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
+    ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
+    ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
   };
 }
 
@@ -174,9 +183,11 @@ export type ExpiryEvent =
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
   /** V3.1-195 : le porteur a réussi son JS répété contre CETTE instance. */
-  | { kind: "save_passed"; effectInstanceId: string };
+  | { kind: "save_passed"; effectInstanceId: string }
+  /** V4-112 (C20) : ces instances prennent fin (dissipées, levées), d'après `dissiper`. */
+  | { kind: "ended"; effectInstanceIds: readonly string[] };
 
-export type ExpiryReason = "duration" | "rest" | "concentration" | "dismissed" | "token_used" | "save" | `ends_on:${TriggerEvent}`;
+export type ExpiryReason = "duration" | "rest" | "concentration" | "dismissed" | "token_used" | "save" | "ended" | `ends_on:${TriggerEvent}`;
 
 export interface ExpiryResult {
   kept: ActiveDurableEffect[];
@@ -225,6 +236,8 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
       return e.concentration && e.source === ev.source ? { reason: "concentration" } : { next: e };
     case "save_passed":
       return e.instanceId === ev.effectInstanceId && e.repeatSave ? { reason: "save" } : { next: e };
+    case "ended":
+      return ev.effectInstanceIds.includes(e.instanceId) ? { reason: "ended" } : { next: e };
   }
 }
 
@@ -425,6 +438,9 @@ export const zStoredEffectPayload = z.object({
   item: z.string().regex(/^item:/).optional(),
   /** V4-167 : absent des lignes antérieures. */
   form: z.string().min(1).optional(),
+  /** V4-112 : absents des lignes antérieures. */
+  spellLevel: z.number().int().min(0).max(9).optional(),
+  tags: z.array(z.enum(EFFECT_TAGS)).optional(),
 });
 
 export interface StoredEffectRow {
@@ -463,6 +479,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.periodic ? { periodic: e.periodic } : {}),
       ...(e.item ? { item: e.item } : {}),
       ...(e.form ? { form: e.form } : {}),
+      ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
+      ...(e.tags ? { tags: e.tags } : {}),
     },
   };
 }

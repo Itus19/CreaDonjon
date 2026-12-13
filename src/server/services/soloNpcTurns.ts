@@ -1,11 +1,14 @@
 import "server-only";
 import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiattaque, poserDefenseMultiattaque } from "@/src/core/rules/rodeur";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
+import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
+import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
+import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
 import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
@@ -45,6 +48,25 @@ import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateC
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
+import {
+  MARQUE_ENTRAVE_PAR_PRISE,
+  MARQUE_PV_ENGLOUTISSEMENT,
+  abriTotalDEngloutissement,
+  ddDEvasion,
+  divisionDe,
+  doitRegurgiter,
+  engloutiPar,
+  engloutissementDe,
+  etatsDeLEngloutie,
+  etatsLevesParLaRegurgitation,
+  lancerLesDegats,
+  priseALaTouche,
+  tailleDeLaLigne,
+  type ProfilDEngloutissement,
+  type ProfilDeDivision,
+} from "@/src/core/rules/declencheursDeMonstre";
+import { TAILLES } from "@/src/core/rules/tailles";
+import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -193,6 +215,12 @@ export async function jouerTourDesPnj(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
     for (const j of jets) finDuTourDuPj.push(j.passed ? `${ligneDuPj.label} se libère de ${j.label} (sauvegarde réussie).` : `${ligneDuPj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
     if (jets.some((j) => j.passed)) lignes = await listCombatParticipants(supabase, combat.id);
+    // V4-172 (Autosubsistance) : les déclencheurs de la fin de son tour (un état retiré).
+    const retires = await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", moment: "turn_end" });
+    if (retires.length > 0) {
+      finDuTourDuPj.push(...retires);
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
   }
 
   // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
@@ -225,11 +253,18 @@ export async function jouerTourDesPnj(
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
   const legendairesDe = new Map<string, (ActionLegendaire & ActionDeFiche)[]>();
   const regenerations = new Map<string, Regeneration>();
+  /** V4-142 : engloutir (action bonus) et se fractionner (réaction), par fiche. */
+  const engloutissements = new Map<string, ProfilDEngloutissement>();
+  const divisions = new Map<string, ProfilDeDivision>();
   for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     if (parsed.data.legendary_actions.length > 0) legendairesDe.set(b.entity_id, parsed.data.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })));
     const regen = regenerationDesTraits(parsed.data.traits);
+    const englouti = engloutissementDe(parsed.data.actions);
+    if (englouti) engloutissements.set(b.entity_id, englouti);
+    const division = divisionDe(parsed.data.reactions);
+    if (division) divisions.set(b.entity_id, division);
     if (regen) regenerations.set(b.entity_id, regen);
     fiches.set(b.entity_id, npcAttacks(parsed.data.actions));
     statblocks.set(b.entity_id, parsed.data);
@@ -253,6 +288,25 @@ export async function jouerTourDesPnj(
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
     const competence = Object.entries(parsed.data.skills ?? {}).find(([cle]) => /^m[eé]dec?ine$/i.test(cle))?.[1];
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
+  }
+
+  // V4-142 : au début du passage, juste après le tour du personnage, une créature touchée qui se fractionne (pouding noir) :
+  // la nouvelle ligne joue juste après celle d'origine, ce round déjà. Pas à la reprise (le passage a déjà commencé).
+  const faitsDeDivision: string[] = [];
+  if (divisions.size > 0 && !params.reprise) {
+    const d = await fractionnerEnDebutDePassage(supabase, { combat, lignes, statblocks, pcEntityId: params.pcEntityId, scene, definitions, callerId: params.callerId });
+    if (d.nees.length > 0) {
+      lignes = d.lignes;
+      for (const n of d.nees) {
+        for (const liste of [suite, ordre]) {
+          const i = liste.findIndex((x) => x.id === n.apres);
+          if (i >= 0) liste.splice(i + 1, 0, n.ligne);
+          const j = liste.findIndex((x) => x.id === n.apres);
+          if (j >= 0) liste[j] = lignes.find((x) => x.id === n.apres)!;
+        }
+      }
+    }
+    faitsDeDivision.push(...d.faits);
   }
 
   // V3.2-161 : la mécanique de leurs sorts, et ce que le personnage en a reconnu (V3.2-147). Rien sans lanceur de sorts.
@@ -318,7 +372,7 @@ export async function jouerTourDesPnj(
 
   const pv = new Map(lignes.map((p) => [p.id, p.hp_current ?? 0]));
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
-  const faits: string[] = [...finDuTourDuPj];
+  const faits: string[] = [...finDuTourDuPj, ...faitsDeDivision];
   const effets: ResolvedEffect[] = [];
   // V4-130 : le tour du personnage s'achève ; sa Rage, que rien n'a prolongée pendant ce tour, retombe.
   // Pas à la reprise (son tour est déjà fini), ni quand les PNJ jouent avant lui.
@@ -460,6 +514,13 @@ export async function jouerTourDesPnj(
           participantIds: lignesLiees.map((l) => l.id),
         })
       : [];
+  // V4-171 : les PNJ que le personnage a renvoyés (Renvoi des morts-vivants) : Neutralisés, ils passent leur tour à s'éloigner de lui.
+  const renvoyes = new Set(
+    effetsLies.flatMap((r) => {
+      const payload = r.payload as { effectId?: unknown; source?: unknown } | null;
+      return r.combat_participant_id && r.source_key === CONDUIT_DU_CLERC && payload?.effectId === EFFET_RENVOYEE && payload.source === pj.entity_id ? [r.combat_participant_id] : [];
+    }),
+  );
   // V4-130 (D8, D9) : les briques des effets que porte le personnage (Témérité : les attaques contre lui ont l'avantage). Une lecture.
   const pjEntite = pj.entity_id;
   const briquesDuPj = pjEntite
@@ -493,9 +554,17 @@ export async function jouerTourDesPnj(
     if (b.id === pj.id && a.entity_id) return zones.get(a.entity_id) === "engaged";
     return null;
   };
+  /** V4-142 : la prise cesse ; l'entrave qu'elle tenait (« Restrained until the grapple ends ») tombe avec elle. */
+  const leverLaPrise = (cible: CombatParticipantRow) => {
+    retirerMarque(cible, "grappled");
+    if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) {
+      retirerMarque(cible, "restrained");
+      retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
+    }
+  };
   const finirPrise = (x: { cibleId: string; effetId: string }) => {
     const cible = lignes.find((l) => l.id === x.cibleId);
-    if (cible) retirerMarque(cible, "grappled");
+    if (cible) leverLaPrise(cible);
     prisesFinies.push(x.effetId);
     prises = prises.filter((y) => y.effetId !== x.effetId);
   };
@@ -518,10 +587,11 @@ export async function jouerTourDesPnj(
   const ddDeLutteDe = async (ligne: CombatParticipantRow): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-      return ficheDuPj ? ddDeLutte({ forMod: ficheDuPj.sheet.abilities.str.mod, maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
+      return ficheDuPj ? ddDeLutte({ forMod: modDeLutte(ficheDuPj.sheet), maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
-    return fiche ? ddDeLaFiche(fiche) : 10;
+    // V4-142 : le DD d'évasion que sa fiche écrit (« escape DC 19 »), sinon celui de la lutte.
+    return fiche ? (ddDEvasion(fiche.actions) ?? ddDeLaFiche(fiche)) : 10;
   };
   /** V4-68 : un PNJ empoigné tente de se dégager (son action) : Athlétisme ou Acrobaties, le meilleur, contre le DD de l'agrippeur. */
   const seDegager = async (pnj: CombatParticipantRow, fiche: StatblockBlockData, avecFenetre = true): Promise<boolean | "pause"> => {
@@ -568,7 +638,7 @@ export async function jouerTourDesPnj(
     }
     faits.push(`${pnj.label} se dégage (${lu})${agrippeur ? ` : ${agrippeur.label} ne le tient plus` : ""}.`);
     if (x) finirPrise(x);
-    else retirerMarque(pnj, "grappled");
+    else leverLaPrise(pnj);
     return true;
   };
 
@@ -1053,7 +1123,7 @@ export async function jouerTourDesPnj(
       if ((!sansFenetre || fenetreLegendaire) && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, ...(jet.typesPortes[0] ? { type: jet.typesPortes[0] } : {}) })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1089,6 +1159,8 @@ export async function jouerTourDesPnj(
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
       if (jet.touche) await toucher(cible, degats, defenseMulti ? [...jet.etats, defenseMulti] : jet.etats, jet.typesPortes, jet.parts);
+      // V4-142 : la touche qui empoigne sous condition de taille (Morsure du ver pourpre), avec sa source et son entrave.
+      if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
@@ -1278,7 +1350,8 @@ export async function jouerTourDesPnj(
    */
   const subisDuPassage = new Map<string, Set<string>>();
   const marquerSubis = (cible: CombatParticipantRow, types: readonly string[]) => {
-    if (cible.id === pj.id || !cible.entity_id || !regenerations.has(cible.entity_id)) return;
+    // V4-142 : la foudre ou le tranchant subis fractionnent aussi le pouding (lu au début du passage suivant).
+    if (cible.id === pj.id || !cible.entity_id || (!regenerations.has(cible.entity_id) && !divisions.has(cible.entity_id))) return;
     for (const type of new Set(types.map((x) => x.toLowerCase()))) {
       effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marqueDeDegats(type) });
       // Son tour peut venir plus loin dans ce même passage : la marque n'est pas encore sur sa ligne relue.
@@ -1342,6 +1415,67 @@ export async function jouerTourDesPnj(
     if (note) faits.push(note.trim());
     await toucher(pj, degats, [], typeCle ? [typeCle.toLowerCase()] : []);
     return false;
+  };
+
+  /** V4-142 : la taille d'une ligne (le personnage par sa fiche, un PNJ par sa marque de division ou sa fiche). */
+  const tailleDeLaCible = async (l: CombatParticipantRow): Promise<Taille | null> =>
+    l.id === pj.id ? await tailleDuPj() : tailleDeLaLigne(etatsActuels(l), l.entity_id ? statblocks.get(l.entity_id)?.size : null);
+  /**
+   * V4-142 — la touche qui empoigne (« If the target is a Large or smaller creature, it has the Grappled condition
+   * (escape DC 19), and it has the Restrained condition until the grapple ends ») : la prise garde sa source (pour
+   * s'en dégager et pour être engloutie), et l'entrave tombe avec elle (marque `entrave_par_prise`).
+   */
+  const priseALaTouchePourDe = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string, dejaPoses: readonly string[]) => {
+    const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
+    const prise = action ? priseALaTouche(action.text) : null;
+    if (!prise || (pv.get(cible.id) ?? 0) <= 0 || prises.some((x) => x.cibleId === cible.id && x.sourceId === pnj.id)) return;
+    if (prise.tailleMax) {
+      const taille = await tailleDeLaCible(cible);
+      if (taille && TAILLES.indexOf(taille) > TAILLES.indexOf(prise.tailleMax)) return;
+    }
+    const etats = [...(dejaPoses.includes("grappled") ? [] : ["grappled"]), ...(prise.entrave ? ["restrained", MARQUE_ENTRAVE_PAR_PRISE] : [])];
+    await toucher(cible, 0, etats);
+    prisesPosees.push({ cibleId: cible.id, sourceId: pnj.id });
+    prises = [...prises, { cibleId: cible.id, sourceId: pnj.id, effetId: "" }];
+    faits.push(`${cible.label} est empoigné par ${pnj.label} (évasion DD ${prise.dd})${prise.entrave ? ", et entravé tant que dure la prise" : ""}.`);
+  };
+  /** V4-142 : celles que cette créature a englouties, encore en vie. */
+  const engloutiesPar = (source: CombatParticipantRow) => lignes.filter((l) => engloutiPar(etatsActuels(l)) === source.id && (pv.get(l.id) ?? 0) > 0);
+  /**
+   * V4-142 — engloutir (action bonus du ver pourpre, du béhir, du remorhaz, de la tarasque) : une créature qu'elle
+   * empoigne, assez petite, fait sa sauvegarde ; ratée, elle est engloutie : plus empoignée, Aveuglée et Entravée, à
+   * l'abri total de ce qui vient du dehors (marque `englouti_par:<ligne>`). Le personnage d'abord, s'il est tenu.
+   */
+  const engloutirApres = async (pnj: CombatParticipantRow) => {
+    const profil = pnj.entity_id ? engloutissements.get(pnj.entity_id) : undefined;
+    if (!profil || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || engloutiesPar(pnj).length >= profil.max) return;
+    const tenues = prises.filter((x) => x.sourceId === pnj.id).sort((a, b) => Number(b.cibleId === pj.id) - Number(a.cibleId === pj.id));
+    for (const x of tenues) {
+      const cible = lignes.find((l) => l.id === x.cibleId);
+      if (!cible || (pv.get(cible.id) ?? 0) <= 0) continue;
+      const taille = await tailleDeLaCible(cible);
+      if (taille && TAILLES.indexOf(taille) > TAILLES.indexOf(profil.tailleMax)) continue;
+      depenserActionBonus(pnj, null);
+      const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(cible), profil.ability) ?? undefined }, etatsActuels(cible))[profil.ability] ?? null;
+      const jet = resoudreJetPnj(await sauvegardeDe(cible, profil.ability), profil.dd, serverRng, issue);
+      const lu = `sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}`;
+      if (jet.reussi) {
+        faits.push(`${pnj.label} tente d'engloutir ${cible.label} (${abilityName(profil.nom)}, action bonus ; ${lu}) : ${cible.label} lui échappe.`);
+        return;
+      }
+      retirerMarque(cible, "grappled");
+      if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
+      prisesFinies.push(x.effetId);
+      prises = prises.filter((y) => y !== x);
+      const poses = prisesPosees.findIndex((y) => y.cibleId === cible.id && y.sourceId === pnj.id);
+      if (poses >= 0) prisesPosees.splice(poses, 1);
+      await toucher(cible, 0, etatsDeLEngloutie(pnj.id));
+      faits.push(
+        `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, action bonus ; ${lu}) : ${cible.label} n'est plus empoigné, mais aveuglé et entravé, ` +
+          `à l'abri de tout ce qui vient du dehors ; il ne peut frapper que ${pnj.label}, et ses sucs le rongent au début de chacun de ses tours.`
+      );
+      return;
+    }
   };
 
   // V4-109 (esquisse A) : une réaction offerte restée sans réponse (une autre phrase) : laisser faire. Le sort qui
@@ -1495,6 +1629,8 @@ export async function jouerTourDesPnj(
       }
       const autres = lignes
         .filter((p) => p.id !== l.id && (pv.get(p.id) ?? 0) > 0)
+        // V4-142 : une créature engloutie est à l'abri total de ce qui vient du dehors.
+        .filter((p) => !abriTotalDEngloutissement({ id: l.id, conditions: etatsActuels(l) }, { id: p.id, conditions: etatsActuels(p) }))
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
@@ -1528,6 +1664,39 @@ export async function jouerTourDesPnj(
   const eteindreDefensesMulti = (finissantId: string): void => {
     for (const l of lignes) for (const key of defensesMultiattaqueEteintes(clesDEtats(l), finissantId)) retirerMarque(l, key);
   };
+  // V4-142 : la fin du tour du personnage. Englouti, s'il a porté assez de dégâts depuis l'intérieur (lus contre les PV que la
+  // créature avait à la fin du passage d'avant, `MARQUE_PV_ENGLOUTISSEMENT`), elle fait sa sauvegarde de Constitution ou
+  // régurgite ce qu'elle a englouti, À terre. Une créature morte libère ce qu'elle avait englouti (il s'en extrait, À terre).
+  if (!params.reprise && !avantLePjSeulement && engloutissements.size > 0) {
+    for (const ventre of lignes) {
+      const profil = ventre.entity_id ? engloutissements.get(ventre.entity_id) : undefined;
+      const dedans = profil ? engloutiesPar(ventre) : [];
+      if (!profil || dedans.length === 0) continue;
+      const liberer = (fait: string) => {
+        for (const l of dedans) {
+          for (const key of etatsLevesParLaRegurgitation(etatsActuels(l))) retirerMarque(l, key);
+          if (!etatsActuels(l).includes("prone")) {
+            effets.push({ action: "apply_condition", who: `participant:${l.id}`, key: "prone" });
+            etatsPoses.set(l.id, [...(etatsPoses.get(l.id) ?? []), "prone"]);
+          }
+        }
+        faits.push(fait);
+      };
+      const qui = dedans.map((l) => l.label).join(", ");
+      if ((pv.get(ventre.id) ?? 0) <= 0) {
+        liberer(`${qui} ${dedans.length > 1 ? "s'extraient" : "s'extrait"} du cadavre de ${ventre.label}, à terre.`);
+        continue;
+      }
+      const avant = ((ventre.resources_used ?? {}) as Record<string, number>)[MARQUE_PV_ENGLOUTISSEMENT];
+      if (!dedans.some((l) => l.id === pj.id) || avant === undefined || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) continue;
+      const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
+      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng);
+      const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
+      if (jet.reussi) faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
+      else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
+    }
+  }
+
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
 
@@ -1649,7 +1818,7 @@ export async function jouerTourDesPnj(
           const x = prises.find((y) => y.cibleId === pnj.id);
           faits.push(`${enAttente.phrase} — réussi : ${pnj.label} se dégage.`);
           if (x) finirPrise(x);
-          else retirerMarque(pnj, "grappled");
+          else leverLaPrise(pnj);
         }
         continue;
       }
@@ -1709,7 +1878,7 @@ export async function jouerTourDesPnj(
       if (touche && !enAttente.surLesDegats && !enAttente.parBouclier && degatsRepris > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris, ...(clesDesTypesDeDegats(enAttente.types)[0] ? { type: clesDesTypesDeDegats(enAttente.types)[0] } : {}) })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris, typeDeDegats: clesDesTypesDeDegats(enAttente.types)[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           pause = { ...enAttente, phrase: `${enAttente.phrase} — touché${enAttente.critique ? " — critique" : ""}`, surLesDegats: true };
@@ -1747,8 +1916,19 @@ export async function jouerTourDesPnj(
       const utilisesL = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
       if (pnj.entity_id && legendairesDe.has(pnj.entity_id) && budgetEntame(utilisesL)) usagesApres.set(pnj.id, rendreLeBudgetLegendaire(utilisesL));
     }
+    // V4-142 : au début de chacun de ses tours, ses sucs rongent ce qu'elle a englouti (dés du serveur).
+    const sucs = pnj.entity_id ? engloutissements.get(pnj.entity_id) : undefined;
+    if (sucs && (pv.get(pnj.id) ?? 0) > 0) {
+      for (const dedans of engloutiesPar(pnj)) {
+        const parts = lancerLesDegats(sucs.degats, serverRng).filter((x) => x.montant > 0);
+        for (const x of parts) await toucher(dedans, x.montant, [], [x.type]);
+        const lu = parts.map((x) => `${x.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[x.type] ?? x.type}`).join(" et ");
+        if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
+      }
+    }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
-    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER) retirerMarque(pnj, key);
+    // V4-172 : son Hésitation (Technique de la Paume) aussi.
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION) retirerMarque(pnj, key);
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {
@@ -1805,6 +1985,12 @@ export async function jouerTourDesPnj(
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
     const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions);
     if (empeche) {
+      // V4-171 : renvoyé, il s'éloigne du personnage autant qu'il peut (sa Vitesse), sans rien faire d'autre.
+      if (renvoyes.has(pnj.id) && (pv.get(pnj.id) ?? 0) > 0 && !interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET)) {
+        const metres = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj));
+        faits.push(await pousseeDuPnj(pj, pnj, metres, { quoi: "Renvoi des morts-vivants", sansLimiteDeTaille: true }));
+        continue;
+      }
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
@@ -1954,6 +2140,8 @@ export async function jouerTourDesPnj(
     const ennemisTous = adversaires
       .filter(auCombat)
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
+      // V4-142 : l'engloutie est à l'abri total du dehors et ne vise que celle qui l'a engloutie ; celle-ci la ronge sans la frapper.
+      .filter((p) => engloutiPar(etatsActuels(p)) === null && !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
     // V4-125 : le personnage est Caché. Sa Perception passive le trouve sans rien dépenser ; sinon il vise un autre
     // ennemi, ou, faute d'autre, il prend l'action Chercher (test de Perception contre le total de Discrétion).
@@ -2108,6 +2296,8 @@ export async function jouerTourDesPnj(
       // Les autres debout, avec leur place sur le plan et leur zone vis-à-vis du personnage.
       const autres = lignes
         .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+        // V4-142 : une créature engloutie est à l'abri total de ce qui vient du dehors.
+        .filter((p) => !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
@@ -2392,6 +2582,8 @@ export async function jouerTourDesPnj(
       const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
       const autres = lignes
         .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+        // V4-142 : une créature engloutie est à l'abri total de ce qui vient du dehors.
+        .filter((p) => !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
@@ -2657,6 +2849,8 @@ export async function jouerTourDesPnj(
     if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).
     if (await surveiller("attaque", pnj)) break;
+    // V4-142 : son attaque faite, il engloutit en action bonus ce qu'il tient (ver pourpre).
+    await engloutirApres(pnj);
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.
     await seCacherApres(pnj);
   }
@@ -2737,6 +2931,8 @@ export async function jouerTourDesPnj(
   // V4-167 (ADR 0164) : touché, le druide sous Forme sauvage la perd s'il tombe à 0 PV ou sous un état qui neutralise.
   if (coupsSurPj.length > 0 && pj.entity_id) {
     faits.push(...(await formesSauvagesInterrompues(supabase, { campaignId: params.campaignId, entityIds: [pj.entity_id], callerId: params.callerId, callerIsGm: true, noms: new Map([[pj.entity_id, pj.label]]) })));
+    // V4-171 : de même, son Renvoi des morts-vivants tombe.
+    faits.push(...(await renvoisInterrompus(supabase, { campaignId: params.campaignId, lignes: [pj, ...suite], callerId: params.callerId, callerIsGm: true })));
   }
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
@@ -2778,6 +2974,12 @@ export async function jouerTourDesPnj(
   }
   // V3.2-161 : les usages de sorts dépensés, sur la ligne de combat (relevée avant : « Annuler ce tour » les rend).
   // V4-65 : et la concentration posée, dans la même écriture.
+  // V4-142 : les PV de chaque créature qui garde le personnage englouti, pour lire à la fin de son tour à lui les dégâts portés de l'intérieur.
+  for (const ventre of lignes) {
+    if (!ventre.entity_id || !engloutissements.has(ventre.entity_id) || (pv.get(ventre.id) ?? 0) <= 0) continue;
+    if (!engloutiesPar(ventre).some((l) => l.id === pj.id)) continue;
+    usagesApres.set(ventre.id, { ...(usagesApres.get(ventre.id) ?? ((ventre.resources_used ?? {}) as Record<string, number>)), [MARQUE_PV_ENGLOUTISSEMENT]: pv.get(ventre.id) ?? 0 });
+  }
   for (const participantId of new Set([...usagesApres.keys(), ...concentrationsApres.keys()])) {
     const resourcesUsed = usagesApres.get(participantId);
     const concentration = concentrationsApres.get(participantId);

@@ -289,6 +289,10 @@ export interface BrouillonDeclencheur {
   automatique: boolean;
   /** La portée du déclencheur (m), conservée telle quelle : elle ne se saisit pas encore ici. */
   portee: RollTrigger["range"];
+  /** V4-172 (Déviation d'assaut) : un jet de dégâts de l'un de ces types (clés : `slashing`) ; vide, tous. */
+  typesDegats: string[];
+  /** Les autres filtres du déclencheur (V4-125, V4-145), conservés tels quels : ils ne se saisissent pas encore ici. */
+  conserve: Pick<RollTrigger, "edge" | "sees_roller" | "against_conditions">;
 }
 
 /** V3.1-205 : « après un sort lancé » — les écoles (aucune : toutes), et s'il faut un emplacement. */
@@ -317,6 +321,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
   /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
   | { op: "force_hit" }
+  /** V4-172 (Déviation d'assaut) : les dégâts diminuent de la formule, jamais sous 0. */
+  | { op: "reduce_damage"; formule: string }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -636,6 +642,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "reroll_weapon_dice" },
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
+  { op: "reduce_damage", formula: { op: "num", value: 1 } },
 ];
 
 /** Les opérations qui ont un sens sur le jet visé (le noyau en décide : `rollOperationProblems`). */
@@ -651,7 +658,7 @@ export function momentsPermis(jet: JetReaction): MomentReaction[] {
 }
 
 export function nouveauDeclencheur(): BrouillonDeclencheur {
-  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", auPlus: false, maitrise: false, automatique: false, portee: undefined };
+  return { jet: "attack", sujet: "any", moment: "rolled", naturel: "", auPlus: false, maitrise: false, automatique: false, portee: undefined, typesDegats: [], conserve: {} };
 }
 
 export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
@@ -679,6 +686,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op };
     case "replace_mastery":
       return { ...base, op, botte: "sap" };
+    case "reduce_damage":
+      return { ...base, op, formule: "1d10" };
   }
 }
 
@@ -699,6 +708,7 @@ export function avecDeclencheur(a: BrouillonActivation, changement: Partial<Brou
     d.auPlus = false;
   } else if (d.naturel.trim() === "") d.naturel = "1";
   if (d.jet !== "check") d.maitrise = false;
+  if (d.jet !== "damage") d.typesDegats = [];
   const permises = operationsPermises(d.jet);
   return { ...a, declencheur: d, operations: a.operations.filter((o) => permises.includes(o.op)) };
 }
@@ -927,6 +937,12 @@ function declencheurVersBrouillon(t: RollTrigger): BrouillonDeclencheur {
     maitrise: t.proficient === true,
     automatique: t.automatic === true,
     portee: t.range,
+    typesDegats: t.damage_types ? [...t.damage_types] : [],
+    conserve: {
+      ...(t.edge ? { edge: t.edge } : {}),
+      ...(t.sees_roller ? { sees_roller: t.sees_roller } : {}),
+      ...(t.against_conditions ? { against_conditions: [...t.against_conditions] } : {}),
+    },
   };
 }
 
@@ -957,6 +973,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "replace_mastery", botte: o.mastery };
     case "force_hit":
       return { ...base, op: "force_hit" };
+    case "reduce_damage":
+      return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
   }
 }
 
@@ -1087,6 +1105,9 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     // V4-104 : le jet d'attaque ne se saisit pas encore dans le formulaire (V4-63) ; il est conservé tel quel.
     case "attack":
     case "reveal":
+    // V4-112 (C17, C20) : relever un mort, mettre fin à un effet, conservés tels quels (V4-63).
+    case "raise_dead":
+    case "end_effect":
     // V4-113 (C12) : la téléportation ne se saisit pas encore dans le formulaire (V4-63) ; conservée telle quelle.
     case "teleport":
     case "transfer_effect":
@@ -1374,6 +1395,10 @@ function declencheurEcrit(d: BrouillonDeclencheur, contexte: string, ctx: CtxEcr
     ...(d.maitrise && d.jet === "check" ? { proficient: true as const } : {}),
     ...(d.portee ? { range: d.portee } : {}),
     ...(d.automatique ? { automatic: true } : {}),
+    ...(d.jet === "damage" && d.typesDegats.length > 0 ? { damage_types: [...d.typesDegats] } : {}),
+    ...(d.conserve.edge ? { edge: d.conserve.edge } : {}),
+    ...(d.conserve.sees_roller ? { sees_roller: d.conserve.sees_roller } : {}),
+    ...(d.jet === "save" && d.conserve.against_conditions ? { against_conditions: [...d.conserve.against_conditions] } : {}),
   };
 }
 
@@ -1403,6 +1428,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "replace_mastery", mastery: o.botte };
     case "force_hit":
       return { op: "force_hit" };
+    case "reduce_damage":
+      return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
   }
 }
 

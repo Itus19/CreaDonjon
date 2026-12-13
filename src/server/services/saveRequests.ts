@@ -1,4 +1,5 @@
 import "server-only";
+import { concentrationApresReponse, demandesDeConcentrationDesPj } from "@/src/server/services/concentrationDesPnj";
 import { z } from "zod";
 import type { BonusDie, DamageDefenses } from "@/src/core/rules/sheet";
 import { defensesEnSituation } from "@/src/core/rules/situation";
@@ -7,7 +8,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect } from "@/src/core/rules/saveRequest";
+import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
+import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import { daterVitaliteDuLanceur } from "@/src/server/services/vitalitePuissante";
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -378,6 +381,21 @@ export async function answerSaveRequest(
     if (passed || !effect.data.hold || request.target_kind !== "participant") return;
     await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
   };
+  // V4-168 : la sauvegarde de concentration d'un PJ touché à la table ; ratée, sa concentration tombe.
+  const concentrationDemandee = effect.data.concentration;
+  const apresConcentration = async (): Promise<string[]> =>
+    concentrationDemandee && request.target_entity_id
+      ? [
+          await concentrationApresReponse(supabase, {
+            campaignId: request.campaign_id,
+            callerId: params.callerId,
+            entityId: request.target_entity_id,
+            cible: ctx?.entityName ?? cibleParticipant?.label ?? request.label,
+            tenu: concentrationDemandee.label,
+            passed,
+          }),
+        ]
+      : [];
   if (answeringAsTarget && ctx && request.target_entity_id) {
     // V3.1-38 : l'état de jeu recopie lui-même PV et états vers la ligne de
     // combat (déclencheur `sync_combat_participants_from_runtime_state`). Les
@@ -389,17 +407,18 @@ export async function answerSaveRequest(
         ? ((await listPlayerCombatViewRows(supabase, request.combat_id)) ?? []).find((row) => row.id === request.target_id) ?? null
         : null;
     // Le joueur, sur SON PJ : l'état de jeu par le cœur commun…
+    // V4-173 : les dégâts réduits par une réaction aux dégâts subis (Défense du chasseur supérieure).
+    const effetsPj = multiplierLesDegats(
+      effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+      params.preset?.degatsMultiplies ?? 1,
+    );
     const outcome = await applyResolvedEffects(supabase, {
       campaignId: request.campaign_id,
       callerId: params.callerId,
       actor: { entityId: request.target_entity_id, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
       scene: null,
       spend: null,
-      // V4-173 : les dégâts réduits par une réaction aux dégâts subis (Défense du chasseur supérieure).
-      effects: multiplierLesDegats(
-        effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
-        params.preset?.degatsMultiplies ?? 1,
-      ),
+      effects: effetsPj,
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
       // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
       defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }) },
@@ -432,7 +451,25 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
-    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+    hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
+    // V4-168 : ses dégâts touchent sa concentration ; la sauvegarde de Constitution lui est demandée par un changement signé.
+    const perte = outcome.applied.changes.find((c) => c.kind === "hp" && c.who === request.target_entity_id);
+    const degatsSubis = perte && perte.kind === "hp" ? perte.from.current + perte.from.temp - (perte.to.current + perte.to.temp) : 0;
+    const concentrationTouchee =
+      degatsSubis > 0 && perte?.kind === "hp" && request.combat_id && request.target_kind === "participant" && !concentrationDemandee
+        ? await demandesDeConcentrationDesPj(supabase, {
+            campaignId: request.campaign_id,
+            combatId: request.combat_id,
+            callerId: params.callerId,
+            originRollId: saveEvent.id,
+            participants: [{ id: request.target_id, entity_id: request.target_entity_id, label: ctx.entityName }],
+            coups: [{ participantId: request.target_id, degats: degatsSubis, aTerre: perte.to.current <= 0 }],
+            joueuses: new Map([[request.target_entity_id, request.target_user_id]]),
+            locale: params.locale,
+            callerIsGm: false,
+          })
+        : [];
+    return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration()), ...concentrationTouchee], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
   }
 
   // Le MJ : la cible telle que le combat la porte, par le cœur commun.
@@ -462,7 +499,22 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
-  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+  hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));
+  return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
+}
+
+/**
+ * V4-171 (Incantation puissante améliorée) : la réponse a blessé, et la demande vient d'un sort mineur de clerc ;
+ * l'usage du tour du clerc se date, sa carte de PV temporaires s'ouvre. Rien sans `potent_caster` ni dégâts.
+ */
+async function vitaliteApresReponse(
+  supabase: TypedClient,
+  p: { campaignId: string; effect: SaveRequestEffect; effets: readonly ResolvedEffect[]; changes: readonly string[]; callerIsGm: boolean },
+): Promise<string[]> {
+  if (!p.effect.potent_caster || p.changes.length === 0) return [];
+  if (!p.effets.some((e) => e.action === "deal_damage" && e.amount > 0)) return [];
+  const date = await daterVitaliteDuLanceur(supabase, { campaignId: p.campaignId, casterEntityId: p.effect.potent_caster, callerIsGm: p.callerIsGm });
+  return date ? ["Incantation puissante : le clerc peut donner ses PV temporaires (carte de l'aptitude)."] : [];
 }
 
 /** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */

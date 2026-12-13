@@ -293,6 +293,8 @@ export interface CibleDeJet {
   info?: string;
   /** V4-173 (esquisse 4A) : le Savoir du chasseur sur cette créature (« Résiste : froid »), en petite étiquette. */
   savoir?: string;
+  /** V4-171 (Survivance, esquisse 1A) : ses PV quand l'écran les connaît (jamais ceux d'un adversaire pour une joueuse). */
+  pv?: { current: number; max: number };
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */

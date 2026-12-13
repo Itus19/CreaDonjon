@@ -86,8 +86,11 @@ export interface PendingRoll {
   targetCreatureType?: string | null;
   /** V4-173 (Pourfendeur de colosses) : la cible est sous son maximum de PV ; absent : inconnu (on ne refuse pas). */
   targetWounded?: boolean;
-  /** V4-173 (Défense du chasseur supérieure) : le type principal des dégâts, quand le jet le sait ; il choisit la variante d'une réaction selon le type. */
-  damageType?: string;
+  /**
+   * V4-172 (Déviation d'assaut) : le type des dégâts du jet (`slashing`) ; absent : inconnu, et une réaction qui filtre le type reste proposée.
+   * V4-173 (Défense du chasseur supérieure) : il choisit aussi la variante d'une réaction selon le type.
+   */
+  damageType?: string | null;
   /**
    * V4-173 : des dégâts qui ne viennent pas d'une attaque (sort à sauvegarde, souffle) ; `false` seulement.
    * Une réaction « contre une attaque » (Esquive instinctive) ne s'y offre pas ; une réaction aux dégâts subis, si.
@@ -357,10 +360,12 @@ export function eligibleReactions(p: {
     if (t.target_wounded && p.roll.targetWounded === false) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
-    if (parType.length > 0 && p.roll.damageType !== undefined && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
+    if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
+    // V4-172 : Déviation d'assaut, seulement contre des dégâts contondants, perforants ou tranchants, quand le jet le sait.
+    if (t.damage_types && p.roll.damageType && !t.damage_types.includes(p.roll.damageType.toLowerCase())) continue;
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;
@@ -539,6 +544,22 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
+        case "reduce_damage": {
+          // V4-172 : retirer d'abord de la somme du jet, puis des ajouts typés ; jamais sous 0.
+          if (!roll.damage) break;
+          const valeur = Math.max(0, evaluate(op.formula, a.numbers, rng, "roll").value);
+          let reste = valeur;
+          const base = Math.max(0, roll.damage.base - reste);
+          reste -= roll.damage.base - base;
+          const ajouts = (roll.damage.ajouts ?? []).map((x) => {
+            const garde = Math.max(0, x.amount - reste);
+            reste -= x.amount - garde;
+            return { ...x, amount: garde };
+          });
+          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base, ...(roll.damage.ajouts ? { ajouts } : {}) } });
+          steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
+          break;
+        }
         case "attacker_save": {
           if (roll.kind !== "attack") break;
           const d = rollDie(20, rng);
@@ -594,7 +615,7 @@ export function wouldChangeOutcome(roll: PendingRoll, operations: readonly RollO
  * (Défense du chasseur supérieure : la Résistance au type subi). `null` : aucune
  * variante pour ce type, ou une activation sans variante selon le type.
  */
-export function varianteSelonLesDegats(activation: { variants?: readonly { id: string; damage_type?: string }[] | null }, type: string | undefined): string | null {
+export function varianteSelonLesDegats(activation: { variants?: readonly { id: string; damage_type?: string }[] | null }, type: string | null | undefined): string | null {
   if (!type) return null;
   const t = type.toLowerCase();
   return activation.variants?.find((v) => v.damage_type?.toLowerCase() === t)?.id ?? null;

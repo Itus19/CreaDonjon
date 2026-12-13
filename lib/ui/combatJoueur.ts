@@ -18,6 +18,8 @@ export interface InfosCombatJoueur {
   createdAt?: string;
   /** V3.1-184 : la lumière ambiante du combat, réglée par le MJ (pas un secret : elle se voit). */
   lighting?: string;
+  /** V4-174 : le plan est montré aux joueuses (à distance, le MJ l'allume). Absent : montré. */
+  planVisible?: boolean;
 }
 
 export type VueCombatJoueur =

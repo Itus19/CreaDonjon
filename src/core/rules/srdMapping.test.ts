@@ -587,6 +587,7 @@ describe("weaponDataFromBlock", () => {
       properties: [{ kind: "rule", key: "weapon-property-finesse" }, { kind: "rule", key: "weapon-property-light" }],
     };
     expect(weaponDataFromBlock(data)).toEqual({
+      category: "martial",
       damageDice: "1d6",
       damageType: "piercing",
       versatileDamageDice: null,
@@ -605,6 +606,7 @@ describe("weaponDataFromBlock", () => {
       properties: [{ kind: "rule", key: "weapon-property-versatile" }],
     };
     expect(weaponDataFromBlock(data)).toEqual({
+      category: "martial",
       damageDice: "1d8",
       damageType: "slashing",
       versatileDamageDice: "1d10",

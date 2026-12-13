@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import { getCombatById, listCombatParticipants, listPlayerCombatViewRows } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { checkCombatAccess } from "@/src/server/services/combats";
@@ -33,6 +35,9 @@ export async function lireZonesDuPlan(
   }
   const vue = await listPlayerCombatViewRows(supabase, combat.id);
   if (!vue) return { ok: false, reason: "not_found" };
+  // V4-174 : plan caché aux joueuses à distance, ses zones le sont aussi.
+  const campagne = await getCampaignById(supabase, p.campaignId);
+  if (!campagne || !planVisibleAuxJoueuses(parseTableSettings(campagne.table_settings))) return { ok: true, zones: [], liberations: [] };
   const visibles = new Set(vue.filter((r) => r.pos_x !== null && r.pos_y !== null).map((r) => r.id));
   if (visibles.size === 0) return { ok: true, zones: [], liberations: [] };
   const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });

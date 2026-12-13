@@ -95,7 +95,7 @@ const zPendingRoll = z.object({
   targetCreatureType: z.string().max(40).nullable().optional(),
   targetWounded: z.boolean().optional(),
   fromAttack: z.literal(false).optional(),
-  damageType: z.string().max(40).optional(),
+  damageType: z.string().max(40).nullable().optional(),
 });
 
 const zVueDeFrappe = z.object({

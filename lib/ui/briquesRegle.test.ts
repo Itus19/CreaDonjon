@@ -442,6 +442,30 @@ describe("réactions à un jet (V3.1-161)", () => {
     expect(r.activation?.activations[0].roll_operations).toEqual(data.activations[0].roll_operations);
   });
 
+  it("V4-172 : les types de dégâts (Déviation d'assaut) et les filtres conservés font l'aller-retour", () => {
+    const data: ActivationBlockData = zActivationBlockData.parse({
+      activations: [
+        {
+          id: "deflect",
+          label: { fr: "Déviation" },
+          cost: { action: "reaction", resources: [] },
+          targets: { kind: "self" },
+          effects: [],
+          variants: null,
+          trigger: { on: "roll", roll: "damage", subject: "attack_against_self", when: "rolled", damage_types: ["slashing", "piercing"], sees_roller: true },
+          roll_operations: [{ op: "add_die", count: { op: "num", value: 1 }, faces: { op: "num", value: 10 }, sign: -1 }],
+        },
+      ],
+      durable_effects: [],
+    });
+    const brouillon = blocsVersBrouillon([{ blockType: "activation", data }]);
+    expect(brouillon.activations[0].declencheur?.typesDegats).toEqual(["slashing", "piercing"]);
+    const r = brouillonVersBlocs(brouillon, NOMS_VIDES);
+    if (!r.ok) throw new Error(r.erreurs.join(" ; "));
+    expect(r.activation?.activations[0].trigger).toEqual(data.activations[0].trigger);
+    expect(avecDeclencheur(brouillon.activations[0], { jet: "attack" }).declencheur?.typesDegats).toEqual([]);
+  });
+
   it("V3.2-269 : « au plus » disparaît avec le moment « naturel », « maîtrise » avec le test", () => {
     let a = avecDeclencheur(nouvelleActivation(brouillonVide()), { jet: "check", moment: "natural", auPlus: true, maitrise: true });
     expect(a.declencheur).toMatchObject({ auPlus: true, maitrise: true });
@@ -452,7 +476,7 @@ describe("réactions à un jet (V3.1-161)", () => {
   });
 
   it("ne propose que les opérations et les moments qui ont un sens sur le jet visé", () => {
-    expect(operationsPermises("damage").sort()).toEqual(["add_damage", "add_die", "damage_multiplier", "reroll_weapon_dice"]);
+    expect(operationsPermises("damage").sort()).toEqual(["add_damage", "add_die", "damage_multiplier", "reduce_damage", "reroll_weapon_dice"]);
     expect(operationsPermises("save")).not.toContain("ac_bonus");
     expect(operationsPermises("attack")).toContain("ac_bonus");
     expect(momentsPermis("damage")).toEqual(["rolled"]);

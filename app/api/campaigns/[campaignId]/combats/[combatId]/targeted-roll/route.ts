@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { moineALaTable } from "@/src/server/services/moineSolo";
 import { getLocale } from "next-intl/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { targetedRollSchema } from "@/lib/combats/schemas";
@@ -41,6 +42,8 @@ export async function POST(request: NextRequest, { params }: Params) {
             activerTemerite: temeriteParLaFiche(guard.supabase, { entityId: acteur.entityId, campaignId: guard.params.campaignId, callerId: guard.userId, callerIsGm: true, locale }),
             // V4-146 : l'Arme sacrée demandée dans l'outil de dés, par la fiche du PJ.
             activerArmeSacree: armeSacreeParLaFiche(guard.supabase, { entityId: acteur.entityId, campaignId: guard.params.campaignId, callerId: guard.userId, callerIsGm: true, locale }),
+            // V4-172 : la frappe du moine (action Bonus, Déluge) et ses techniques aux dégâts, par la fiche du PJ.
+            moine: moineALaTable(guard.supabase, { campaignId: guard.params.campaignId, callerId: guard.userId, callerIsGm: true, locale }),
           }
       : {}),
   });

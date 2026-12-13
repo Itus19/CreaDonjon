@@ -266,6 +266,11 @@ export const summonChoicesSchema = z.object({
   ruleKey: z.string().min(1).max(200),
 });
 
+/** V4-171 (esquisse 3A) — les sorts que l'Intervention divine du clerc peut lancer, pour la rangée de la table. Lecture seule. */
+export const divineInterventionSpellsSchema = z.object({
+  campaignId: z.string().uuid(),
+});
+
 /**
  * V4-167 (esquisses 1A et 2A) — la Forme sauvage à la table : lire les formes
  * connues (`permises` : aussi les Bêtes qu'on peut ajouter), en ajouter ou en
@@ -276,6 +281,13 @@ export const wildShapeSchema = z.discriminatedUnion("geste", [
   z.object({ geste: z.literal("ajouter"), campaignId: z.string().uuid(), cle: z.string().min(1).max(200) }),
   z.object({ geste: z.literal("retirer"), campaignId: z.string().uuid(), cle: z.string().min(1).max(200) }),
   z.object({ geste: z.literal("redevenir"), campaignId: z.string().uuid() }),
+]);
+
+/** V4-172 (esquisse 3A) : la Paume vibratoire à la table — lire les créatures qui vibrent, achever ou laisser. */
+export const quiveringPalmSchema = z.discriminatedUnion("geste", [
+  z.object({ geste: z.literal("lire"), campaignId: z.string().uuid() }),
+  z.object({ geste: z.literal("achever"), campaignId: z.string().uuid(), participantId: z.string().uuid() }),
+  z.object({ geste: z.literal("laisser"), campaignId: z.string().uuid(), participantId: z.string().uuid() }),
 ]);
 
 export const activateFeatureSchema = z.object({
