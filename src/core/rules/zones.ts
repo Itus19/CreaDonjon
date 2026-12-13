@@ -72,6 +72,8 @@ export interface ZoneFigee {
   modifiers?: ModificateurDeZone[];
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
+  /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
+  drift?: NonNullable<ZoneBrick["drift"]>;
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -138,6 +140,7 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
+  drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   wall: zZoneWall
     .extend({
       angle: z.number().min(-360).max(360),
@@ -184,8 +187,9 @@ export function figerZone(
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
     return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
   });
+  const taille = zone.area_size ? evaluate(zone.area_size, refs, SANS_DE, "roll").value : null;
   return {
-    area: zone.area,
+    area: taille !== null && taille > 0 ? { ...zone.area, size: taille } : zone.area,
     anchor: zone.anchor,
     affects: zone.affects,
     ...(zone.self ? { self: true } : {}),
@@ -230,7 +234,22 @@ export function figerZone(
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
+    ...(zone.drift ? { drift: { ...zone.drift } } : {}),
   };
+}
+
+/**
+ * V4-181 — où va une zone qui dérive (Brume mortelle) au début du tour de sa
+ * source : `metres` plus loin d'elle, en ligne droite depuis sa place.
+ * `null` : la source est au centre même (aucune direction n'est « plus loin »).
+ */
+export function pointDeDerive(centre: Point, source: Point, metres: number): Point | null {
+  const dx = centre.x - source.x;
+  const dy = centre.y - source.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return null;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  return { x: arrondi(centre.x + (dx / d) * metres), y: arrondi(centre.y + (dy / d) * metres) };
 }
 
 /** Un angle ramené entre −180 et 180 degrés. */

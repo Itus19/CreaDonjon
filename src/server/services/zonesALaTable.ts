@@ -9,7 +9,7 @@ import type { Ability } from "@/src/core/rules/abilities";
 import { issueAvecSituation } from "@/src/core/rules/situation";
 import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
-import { campDeLaLigne, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { ancreDeLaZone, campDeLaLigne, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
 import {
@@ -20,6 +20,7 @@ import {
   etatsQuiTombentEnSortant,
   lancerPeriodique,
   periodiquesDuMoment,
+  pointDeDerive,
   poussesHorsDuMur,
   resoudreCoup,
   type CoupDue,
@@ -408,6 +409,67 @@ export async function apparitionDuMur(
   });
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  return phrases;
+}
+
+/**
+ * V4-181 — un objet de sort posé pour la première fois sur le plan (la Brume mortelle) :
+ * les coups `appear` des zones qu'il porte frappent qui s'y trouve déjà (« chaque créature
+ * prise dans la Sphère effectue un jet de sauvegarde »). Un mur passe par `poserUnMur`.
+ *
+ * Coût (QUOTAS) : à la première pose d'un objet de sort seulement ; les zones relues, puis les coups.
+ */
+export async function apparitionDesZonesDeLObjet(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; objetId: string; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+): Promise<string[]> {
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
+  const phrases: string[] = [];
+  for (const effet of scene.effets) {
+    const zone = effet.zone;
+    if (!zone || zone.wall || zone.anchor !== "spell_object" || !(zone.hits ?? []).some((h) => h.when.includes("appear"))) continue;
+    if (ancreDeLaZone({ ...effet, zone }, p.lignes, p.pcEntityIds) !== p.objetId) continue;
+    const posee = scene.zones.find((z) => z.instanceId === effet.instanceId);
+    if (!posee) continue;
+    phrases.push(...(await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, zone: posee, campDe: scene.campDe, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  }
+  return phrases;
+}
+
+/**
+ * V4-181 — au début du tour d'une créature, ses zones qui dérivent (Brume
+ * mortelle) s'éloignent d'elle : l'objet du sort avance de `drift.metres`, et
+ * la zone qui arrive sur d'autres les frappe comme un objet déplacé
+ * (`zonesAuPas`). Rend les phrases du journal.
+ *
+ * Coût (QUOTAS) : rien n'est lu si la créature n'a pas d'objet de sort posé ;
+ * sinon les zones, une écriture par objet qui dérive, puis les coups.
+ */
+export async function deriveDesZones(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; starting: CombatParticipantRow; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+): Promise<string[]> {
+  const objets = p.lignes.filter((l) => l.summoned_by === p.starting.id && estObjetDeSort(l) && posOf(l) !== null);
+  const depuis = posOf(p.starting);
+  if (objets.length === 0 || !depuis) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
+  const phrases: string[] = [];
+  let lignes = p.lignes;
+  for (const effet of scene.effets) {
+    const zone = effet.zone;
+    if (!zone?.drift) continue;
+    const objetId = ancreDeLaZone({ ...effet, zone }, lignes, p.pcEntityIds);
+    const objet = objets.find((o) => o.id === objetId);
+    const avant = objet ? posOf(lignes.find((l) => l.id === objet.id) ?? objet) : null;
+    const apres = avant ? pointDeDerive(avant, depuis, zone.drift.metres) : null;
+    if (!objet || !avant || !apres) continue;
+    if (p.callerIsGm) await updateCombatParticipant(supabase, objet.id, { position: apres });
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "position", id: objet.id, position: apres }] });
+    lignes = lignes.map((l) => (l.id === objet.id ? { ...l, pos_x: apres.x, pos_y: apres.y } : l));
+    phrases.push(`${effet.label} s'éloigne de ${p.starting.label} de ${String(zone.drift.metres).replace(".", ",")} m`);
+    const apresLaDerive = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
+    phrases.push(...(await zonesAuPas(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, scene: apresLaDerive, moverId: objet.id, avant, apres, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  }
   return phrases;
 }
 

@@ -15949,7 +15949,7 @@
     }
   },
   "fog-cloud": {
-    "_regle": "Nappe de brouillard (sort, niveau 1, concentration 1 heure) : une Sphère de brouillard de 6 m de rayon en un point à 36 m, Visibilité nulle ; un gaz, qu'un vent fort disperse et qu'un Mur de vent tient à distance (V4-181 : zone posée sur l'objet du sort, D6).",
+    "_regle": "Nappe de brouillard (sort, niveau 1, concentration 1 heure) : une Sphère de brouillard de 6 m de rayon en un point à 36 m, Visibilité nulle ; un gaz, qu'un vent fort disperse et qu'un Mur de vent tient à distance (V4-181 : zone posée sur l'objet du sort, D6). V4-181 : 6 m de rayon de plus par niveau d'emplacement au-delà du 1er.",
     "activation": {
       "activations": [
         {
@@ -16012,6 +16012,19 @@
             "scene": {
               "obscured": "heavy",
               "gas": true
+            },
+            "area_size": {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 6
+                },
+                {
+                  "op": "ref",
+                  "name": "slot.level"
+                }
+              ]
             }
           }
         }
@@ -16019,11 +16032,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Le rayon du brouillard augmente de 6 m par niveau d’emplacement au-delà du 1er",
-          "missing": "La zone garde 6 m de rayon quel que soit l'emplacement ; le MJ en tient compte à la main.",
-          "brick": "other"
-        },
         {
           "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse",
           "missing": "Bourrasque n'est pas encore jouée par le moteur : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
@@ -16136,7 +16144,7 @@
     }
   },
   "cloudkill": {
-    "_regle": "Brume mortelle (sort, niveau 5, concentration 10 minutes) : une Sphère de brume de 6 m de rayon en un point à 36 m, Visibilité nulle ; qui y entre ou y finit son tour : sauvegarde de Constitution, 5d8 poison (moitié sur une réussite), +1d8 par niveau d'emplacement au-delà du 5e, une fois par tour ; un gaz (V4-181).",
+    "_regle": "Brume mortelle (sort, niveau 5, concentration 10 minutes) : une Sphère de brume de 6 m de rayon en un point à 36 m, Visibilité nulle ; qui s'y trouve quand elle apparaît, qui y entre ou y finit son tour : sauvegarde de Constitution, 5d8 poison (moitié sur une réussite), +1d8 par niveau d'emplacement au-delà du 5e, une fois par tour ; elle s'éloigne du lanceur de 3 m au début de chacun de ses tours ; un gaz (V4-181).",
     "activation": {
       "activations": [
         {
@@ -16203,6 +16211,7 @@
             "hits": [
               {
                 "when": [
+                  "appear",
                   "enter",
                   "turn_end"
                 ],
@@ -16226,7 +16235,11 @@
                   "damage_type": "poison"
                 }
               }
-            ]
+            ],
+            "drift": {
+              "metres": 3,
+              "away_from": "source"
+            }
           }
         }
       ]
@@ -16236,16 +16249,6 @@
         {
           "text": "à moins qu’un vent fort (comme celui engendré par bourrasque) la disperse et mette fin au sort",
           "missing": "Bourrasque n'est pas encore jouée par le moteur : le MJ retire la zone quand un vent fort la disperse. Un Mur de vent, lui, la tient à distance là où il se dresse.",
-          "brick": "other"
-        },
-        {
-          "text": "La Sphère s’éloigne de vous de 3 m au début de chacun de vos tours",
-          "missing": "Le MJ déplace le jeton de la brume de 3 m au début de chaque tour du lanceur.",
-          "brick": "other"
-        },
-        {
-          "text": "Chaque créature prise dans la Sphère effectue un jet de sauvegarde de Constitution",
-          "missing": "Poser la brume n'est pas une entrée : la sauvegarde de qui s'y trouve déjà au lancer se joue à la main.",
           "brick": "other"
         }
       ]

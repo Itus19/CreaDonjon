@@ -21,7 +21,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
-import { zonesAuPas } from "@/src/server/services/zonesALaTable";
+import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { espaceDifficilePour, rayonDeLEspace, surcoutDeLAllure } from "@/src/core/rules/deplacement";
@@ -252,6 +252,17 @@ export async function moveParticipant(
       });
     } catch (e) {
       console.error("Zones au pas impossibles", params.participantId, e);
+    }
+  }
+
+  // V4-181 : la première pose d'un objet de sort est l'apparition de sa zone (Brume mortelle : qui s'y trouve sauvegarde).
+  if (zones && objetDeSort && before === null && params.position) {
+    try {
+      frappes.push(
+        ...(await apparitionDesZonesDeLObjet(supabase, { campaignId: params.campaignId, worldId: zones.worldId, combat, lignes: zones.lignes, pcEntityIds: zones.pcIds, objetId: params.participantId, callerId: params.userId, callerIsGm, ...(mine ? { ownEntityId: mine } : {}) })),
+      );
+    } catch (e) {
+      console.error("Apparition de la zone impossible à la pose de son objet", params.participantId, e);
     }
   }
 

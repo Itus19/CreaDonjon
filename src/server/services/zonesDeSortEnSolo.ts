@@ -14,6 +14,8 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { poserUnMur } from "@/src/server/services/poserUnMur";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { posOf } from "@/src/server/services/zonesLecture";
+import { apparitionDesZonesDeLObjet } from "@/src/server/services/zonesALaTable";
+import { getCampaign } from "@/src/server/services/campaigns";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -98,7 +100,17 @@ export async function poserLaZoneEnSolo(
   // Une zone posée sur un point (Silence, Ténèbres, Toile) : sur les cibles nommées, sinon sur le lanceur.
   const centre = visees.length > 0 ? centreDe(visees.map((v) => v.pos)) : ici;
   await updateCombatParticipant(supabase, objet.id, { position: centre });
-  return { facts: [`${p.spellLabel} est posé ${visees.length > 0 ? `sur ${listeFr(nomsDesVisees)}` : `autour de ${pj.label}`}.`] };
+  const pose = `${p.spellLabel} est posé ${visees.length > 0 ? `sur ${listeFr(nomsDesVisees)}` : `autour de ${pj.label}`}.`;
+  // V4-181 : son apparition frappe qui s'y trouve déjà (Brume mortelle : sauvegarde de Constitution).
+  let apparition: string[] = [];
+  try {
+    const campagne = await getCampaign(supabase, p.campaignId);
+    const lignesPosees = apres.map((l) => (l.id === objet.id ? { ...l, pos_x: centre.x, pos_y: centre.y } : l));
+    if (campagne) apparition = await apparitionDesZonesDeLObjet(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes: lignesPosees, pcEntityIds: pcIds, objetId: objet.id, callerId: p.callerId, callerIsGm: gm });
+  } catch (e) {
+    console.error("V4-181 : l'apparition de la zone n'a pas été jouée en solo", p.spellKey, e);
+  }
+  return { facts: [pose, ...apparition.map((x) => `${x}.`)] };
 }
 
 function ciblesPosees(lignes: readonly CombatParticipantRow[], ids: readonly string[], pj: CombatParticipantRow): { ligne: CombatParticipantRow; pos: Point }[] {

@@ -20,6 +20,8 @@ const { castSpell } = await import("./characterActions");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
 const { resolveTargetedRoll } = await import("./targetedRoll");
 const { lumiereEnPlace } = await import("./combatPerception");
+const { apparitionDesZonesDeLObjet, deriveDesZones } = await import("./zonesALaTable");
+const { getCombatById } = await import("@/src/server/repos/combats");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -262,6 +264,33 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const feu = await lancer("wall-of-fire", 4, { x: 260, y: 260 });
     expect(await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId: feu, geste: { points: [{ x: 250, y: 260 }, { x: 255, y: 260 }] } })).toEqual({ ok: false, reason: "not_free" });
   }, 90000);
+
+  it("V4-181 — Brume mortelle : qui s'y trouve à son apparition sauvegarde ; au début du tour de Mira, elle s'éloigne d'elle de 3 m", async () => {
+    const { data: cible } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Pris dans la brume", display_order: 8, ac: 10, hp_max: 200, hp_current: 200, temp_hp: 0, is_ally: false, conditions: [], pos_x: 80, pos_y: 80 })
+      .select("id")
+      .single();
+    const zoneId = await lancer("cloudkill", 5, { x: 80, y: 80 });
+    const combat = (await getCombatById(client(gm), combatId))!;
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const objet = lignes.find((l) => l.rule_key === "cloudkill")!;
+    const pcs = new Set([mira]);
+    const phrases = await apparitionDesZonesDeLObjet(client(gm), { campaignId, worldId, combat, lignes, pcEntityIds: pcs, objetId: objet.id, callerId: gm.id, callerIsGm: true });
+    expect(phrases.length).toBeGreaterThan(0);
+    const restant = (await pv(cible!.id))!;
+    expect(restant).toBeLessThan(200);
+    expect(restant).toBeGreaterThanOrEqual(200 - 40);
+
+    // Mira est en (40 ; 40) : la brume part en diagonale, à l'opposé d'elle.
+    const miraLigne = lignes.find((l) => l.id === ligne.Mira)!;
+    const derive = await deriveDesZones(client(gm), { campaignId, worldId, combat, lignes, pcEntityIds: pcs, starting: miraLigne, callerId: gm.id, callerIsGm: true });
+    expect(derive[0]).toContain("s'éloigne de Mira de 3 m");
+    const bouge = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === objet.id)!;
+    expect({ x: Number(bouge.pos_x), y: Number(bouge.pos_y) }).toEqual({ x: 82.12, y: 82.12 });
+    await admin.from("entity_active_effects").delete().eq("id", zoneId);
+    await admin.from("combat_participants").delete().in("id", [objet.id, cible!.id]);
+  }, 120000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
     await lancer("silence", 2, { x: 40, y: 42 });

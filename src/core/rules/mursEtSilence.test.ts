@@ -13,6 +13,7 @@ import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
   arretAvantLeMur,
+  pointDeDerive,
   MARQUE_FORME_GAZEUSE,
   coucheDuDessus,
   couchesTombees,
@@ -677,7 +678,7 @@ describe("V4-181 — les gaz : le Mur de vent les tient à distance", () => {
   it("Brume mortelle : 5d8 poison au niveau 5, un d8 de plus par niveau", () => {
     const au7 = ensemble([[lancer("cloudkill", 7), { x: 10, y: 10 }]])[0]!;
     const coup = au7.zone.hits![0]!;
-    expect(coup.when).toEqual(["enter", "turn_end"]);
+    expect(coup.when).toEqual(["appear", "enter", "turn_end"]);
     expect(resoudreCoup(coup, 0, auMax).degats).toEqual({ amount: 56, damage_type: "poison" });
   });
 });
@@ -713,5 +714,20 @@ describe("V4-181 — le Mur de vent arrête les petits volants et la forme gazeu
     expect(e!.modifiers).toEqual(expect.arrayContaining([{ target: "resist.slashing", op: "set", value: 1 }, { target: "immune_condition.prone", op: "set", value: 1 }, { target: "speed.fly", op: "set", value: 10 }]));
     expect(e!.restrictions).toEqual(["no_speech", "no_spellcasting", "no_attack"]);
     expect(e!.endsOn).toEqual(expect.arrayContaining([{ event: "drops_to_zero", subject: "bearer" }]));
+  });
+});
+
+describe("V4-181 — les nuages : taille selon l'emplacement, apparition, dérive", () => {
+  it("la Nappe de brouillard grandit de 6 m de rayon par niveau au-delà du 1er", () => {
+    expect(lancer("fog-cloud", 1)[0]!.zone!.area.size).toBe(6);
+    expect(lancer("fog-cloud", 3)[0]!.zone!.area.size).toBe(18);
+  });
+
+  it("la Brume mortelle frappe aussi à son apparition, et s'éloigne de 3 m de son lanceur au début de ses tours", () => {
+    const z = lancer("cloudkill", 5)[0]!.zone!;
+    expect(z.hits![0]!.when).toEqual(["appear", "enter", "turn_end"]);
+    expect(z.drift).toEqual({ metres: 3, away_from: "source" });
+    expect(pointDeDerive({ x: 10, y: 10 }, { x: 4, y: 10 }, 3)).toEqual({ x: 13, y: 10 });
+    expect(pointDeDerive({ x: 10, y: 10 }, { x: 10, y: 10 }, 3)).toBeNull();
   });
 });

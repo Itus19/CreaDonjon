@@ -405,9 +405,14 @@ export const zZoneBrick = z
     modifiers: z.array(zModifier).optional(),
     /** V4-143 : la zone est un mur (en ligne ou en anneau). */
     wall: zZoneWall.optional(),
+    /** V4-181 : la taille de la zone selon la source, figée à la pose (Nappe de brouillard : 6 m de plus par niveau) ; remplace `area.size`. */
+    area_size: zFormulaNode.optional(),
+    /** V4-181 : au début de chaque tour de la source, la zone s'éloigne d'elle de tant de mètres (Brume mortelle : 3 m). */
+    drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   })
   .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur." })
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
+  .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
   .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;

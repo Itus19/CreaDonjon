@@ -3,7 +3,7 @@ import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiatt
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
-import { zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
+import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
 import { arretAvantLeMur, estUnProjectile, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -3757,6 +3757,8 @@ export async function finDuRoundSolo(
   const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
   const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
   const faits: string[] = deZones.map((f) => `${f}.`);
+  // V4-181 : le tour du personnage commence : ses zones qui dérivent (Brume mortelle) s'éloignent de lui.
+  if (params.zones) faits.push(...(await deriveEnSolo(supabase, params)).map((f) => `${f}.`));
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
@@ -3795,6 +3797,19 @@ export { jetsDeConcentration };
  * lignes relues (les PV d'après le tour), puis les coups de `zonesAuMomentEnSolo`.
  * Coût : le combat, ses lignes et la partie, seulement quand un objet de sort est posé.
  */
+/** V4-181 — la dérive des zones du personnage au début de son tour, en solo (`deriveDesZones`). Une panne se dit à la console. */
+async function deriveEnSolo(supabase: TypedClient, p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string }): Promise<string[]> {
+  try {
+    const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
+    const pj = lignes.find((l) => l.entity_id === p.pjEntityId);
+    if (!combat || combat.status !== "running" || !partie || !pj) return [];
+    return await deriveDesZones(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), starting: pj, callerId: p.callerId, callerIsGm: true });
+  } catch (err) {
+    console.error("V4-181 : dérive des zones en solo impossible", p.combatId, err);
+    return [];
+  }
+}
+
 async function zonesDeFinDeTourSolo(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; ids: readonly string[] },
