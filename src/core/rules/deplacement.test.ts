@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   allureDuTexte,
+  chuteDuVol,
+  etatDeVolApres,
   sautALaTable,
   atterrissageDuSaut,
   coutParMetre,
@@ -215,5 +217,28 @@ describe("V4-182 — le saut à la table (glisser le jeton, la portée vérifié
   });
   it("en hauteur : chaque mètre franchi se paie, en plus du pas", () => {
     expect(sautALaTable({ saut, genre: "hauteur", demandeElan: false, dejaParcouru: 3, reste: 9, horizontal: 1 })).toEqual({ ok: true, cout: 2.5, elan: true, portee: 1.5 });
+  });
+});
+
+describe("V4-182 — être en vol, et tomber (SRD : Vol ; Chute)", () => {
+  const lexique = { vol: ["je vole", "je m'envole"], escalade: ["je grimpe"] };
+  const atterrir = ["j'atterris", "je me pose"];
+  it("« je m'envole à 6 m » le met en l'air à 6 m ; sans hauteur dite, au ras du sol (0 m)", () => {
+    expect(etatDeVolApres({ texte: "je m'envole à 6 m vers la tour", avant: null, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 6 });
+    expect(etatDeVolApres({ texte: "je vole vers la porte", avant: null, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 0 });
+  });
+  it("sans vitesse de vol, il ne s'envole pas ; il garde sa hauteur d'un tour à l'autre, se pose en le disant ou en grimpant", () => {
+    expect(etatDeVolApres({ texte: "je vole", avant: null, vitesseVol: 0, lexique, atterrir })).toBeNull();
+    expect(etatDeVolApres({ texte: "je frappe le gobelin", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 6 });
+    expect(etatDeVolApres({ texte: "je me pose près du puits", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toBeNull();
+    expect(etatDeVolApres({ texte: "je grimpe au mur", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toBeNull();
+  });
+  it("à terre ou neutralisé en l'air, il tombe de sa hauteur ; debout, non", () => {
+    expect(chuteDuVol({ enVol: { metres: 6 }, etats: ["prone"], vitesseVol: 18 })).toBe(6);
+    expect(chuteDuVol({ enVol: { metres: 9 }, etats: ["unconscious"], vitesseVol: 18 })).toBe(9);
+    expect(chuteDuVol({ enVol: { metres: 6 }, etats: [], vitesseVol: 18 })).toBeNull();
+    expect(chuteDuVol({ enVol: null, etats: ["prone"], vitesseVol: 18 })).toBeNull();
+    // Sa vitesse de vol tombée à rien (une Forme sauvage qui finit) : il tombe aussi.
+    expect(chuteDuVol({ enVol: { metres: 3 }, etats: [], vitesseVol: 0 })).toBe(3);
   });
 });

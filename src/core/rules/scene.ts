@@ -422,6 +422,8 @@ export interface SceneState {
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /** V4-110 — sous l'eau, par personnage : le souffle dépensé (minutes) et l'Épuisement de la suffocation (`souffleSousLEau`). */
   sousLEau?: Record<string, { minutes: number; epuisement: number }>;
+  /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
+  enVol?: Record<string, { metres: number }>;
 }
 
 export interface SceneCombatMinds {
@@ -675,6 +677,7 @@ export const zSceneState = z.object({
   voyage: zVoyage.optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
+  enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
   releve: z.literal(true).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),

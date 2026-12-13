@@ -242,6 +242,9 @@ export const MOVEMENT_MODE_VERBS_FR: Readonly<Record<"escalade" | "nage" | "vol"
   saut: ["je saute", "je bondis", "je m'elance", "je m elance", "je prends mon elan"],
 };
 
+/** V4-182 — « je me pose » : une créature en vol revient au sol (`etatDeVolApres`). */
+export const LANDING_WORDS_FR: readonly string[] = ["j'atterris", "j atterris", "je me pose", "je redescends", "je descends au sol", "je reprends pied"];
+
 /** V4-91 — « par-dessus la table » : le saut franchit le meuble nommé au lieu de le contourner. */
 export const JUMP_OVER_WORDS_FR: readonly string[] = ["par-dessus", "par dessus", "au-dessus", "au dessus"];
 

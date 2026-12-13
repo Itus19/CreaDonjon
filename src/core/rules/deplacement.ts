@@ -136,6 +136,58 @@ export function tombeEnVol(p: { enVol: boolean; stationnaire: boolean; aTerre: b
   return p.aTerre || p.neutralise || p.vitesseVol <= 0;
 }
 
+/** V4-182 — une créature en l'air, à cette hauteur (mètres ; 0 : au ras du sol, aucune hauteur dite). */
+export interface EnVol {
+  metres: number;
+}
+
+const HAUTEUR_DITE = /(\d+(?:[.,]\d+)?)\s*(?:m|mètres?|metres?)\b/i;
+const contientUnMot = (texte: string, mots: readonly string[]) => {
+  const t = ` ${normalizeForMatching(texte)} `;
+  return mots.some((m) => t.includes(` ${normalizeForMatching(m)} `));
+};
+
+/**
+ * V4-182 — l'état de vol après la phrase du tour : « je m'envole (à 6 m) »
+ * le met en l'air (à la hauteur dite, sinon au ras du sol : le moteur
+ * n'invente pas la hauteur) ; « je me pose », ou une autre allure dite
+ * (grimper, nager), le ramène au sol ; toute autre phrase garde l'état.
+ */
+export function etatDeVolApres(p: {
+  texte: string;
+  avant: EnVol | null;
+  vitesseVol: number;
+  lexique: Readonly<Partial<Record<Exclude<ModeDeDeplacement, "marche">, readonly string[]>>>;
+  atterrir: readonly string[];
+}): EnVol | null {
+  if (contientUnMot(p.texte, p.atterrir)) return null;
+  const allure = allureDuTexte(p.texte, p.lexique);
+  if (allure === "vol") {
+    if (!aLaVitesse(p.vitesseVol)) return p.avant;
+    const h = HAUTEUR_DITE.exec(p.texte);
+    const metres = h?.[1] ? Number(h[1].replace(",", ".")) : NaN;
+    return { metres: Number.isFinite(metres) && metres > 0 ? metres : (p.avant?.metres ?? 0) };
+  }
+  if (allure === "escalade" || allure === "nage") return null;
+  return p.avant;
+}
+
+/** Les états qui font tomber une créature en vol (glossaire : Vol) : À terre, et ceux qui la neutralisent. */
+const ETATS_QUI_FONT_TOMBER = ["prone", "incapacitated", "unconscious", "paralyzed", "petrified", "stunned"];
+
+/** V4-182 — la hauteur dont tombe une créature en vol (`tombeEnVol`), ou `null` si elle reste en l'air. */
+export function chuteDuVol(p: { enVol: EnVol | null; etats: readonly string[]; vitesseVol: number; stationnaire?: boolean }): number | null {
+  if (!p.enVol) return null;
+  const tombe = tombeEnVol({
+    enVol: true,
+    stationnaire: p.stationnaire ?? false,
+    aTerre: p.etats.includes("prone"),
+    neutralise: p.etats.some((e) => e !== "prone" && ETATS_QUI_FONT_TOMBER.includes(e)),
+    vitesseVol: p.vitesseVol,
+  });
+  return tombe ? p.enVol.metres : null;
+}
+
 const rang = (t: Taille) => TAILLES.indexOf(t);
 
 /** Peut-on traverser l'espace de cette créature ? Une alliée, une Neutralisée, une très petite, ou deux crans de taille d'écart. */
