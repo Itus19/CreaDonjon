@@ -1,4 +1,7 @@
 import "server-only";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { murQuiBloqueLePas } from "@/src/core/rules/zones";
+import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -424,6 +427,7 @@ async function deplacerEnCombat(
   }
   const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest: visee.point, vitesse: params.vitesse ?? 9, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
+  if (pas?.mur) return { scene, faits: [`${pas.mur} bloque le passage : le personnage reste où il est.`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
   }
@@ -484,6 +488,7 @@ async function reculerEnCombat(
     if (!dest) return { scene, faits: ["Le personnage ne trouve pas où reculer."] };
     const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId, ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}) });
     if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
+    if (pas?.mur) return { scene, faits: [`${pas.mur} bloque le passage : le personnage ne peut pas reculer par là.`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
     return { scene: next, faits: [`Le personnage recule${pas.traines ? ` en traînant ${pas.traines.join(", ")}` : ""} (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, next))] };
@@ -539,7 +544,7 @@ export function zonesDepuis(scene: SceneState, rows: readonly LigneDeCombat[], a
 export async function pasDuPjEnCombat(
   supabase: TypedClient,
   params: { combatId: string; rows: readonly LigneDeCombat[]; plan: SpacePlan; dest: Point; vitesse: number; taille?: Taille; pcId: string; /** V4-124 : la partie, pour lire ses états sur leurs fiches. */ campaignId?: string },
-): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
+): Promise<{ point: Point; metres: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
@@ -574,6 +579,12 @@ export async function pasDuPjEnCombat(
   const facteur = 1 + (etatsPj.includes("prone") ? 1 : 0) + (ralentit ? 1 : 0);
   const pas = stepToward(params.plan, at, pj.id, params.dest, reste / facteur);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, reached: pas?.reached ?? false, reste };
+  // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas ; rien n'est lu sans objet de sort posé.
+  if (params.rows.some((r) => estObjetDeSort(r) && r.pos_x !== null && r.pos_y !== null)) {
+    const zones = await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true });
+    const mur = murQuiBloqueLePas(zones.zones, at[pj.id]!, pas.point);
+    if (mur) return { point: at[pj.id]!, metres: 0, reached: false, reste, mur: mur.label };
+  }
   const depense = spendMovement(budget, pas.metres * facteur, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.

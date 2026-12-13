@@ -767,3 +767,22 @@ export function defensesAvecLesZones<T extends { resist: readonly string[]; vuln
   const union = (a: readonly string[] | undefined, b: string[]) => [...new Set([...(a ?? []), ...b])];
   return { resist: union(base?.resist, ajout.resist), vulnerable: union(base?.vulnerable, ajout.vulnerable), immune: union(base?.immune, ajout.immune) };
 }
+
+/**
+ * V4-179 — un pas qui traverserait un mur qui bloque le passage s'arrête
+ * avant lui : le dernier point du trajet en ligne droite (par demi-mètre)
+ * qui ne le franchit pas encore. `null` : aucun mur n'arrête ce pas.
+ */
+export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Point): { point: Point; metres: number } | null {
+  if (!murQuiBloqueLePas(zones, de, vers)) return null;
+  const d = Math.hypot(vers.x - de.x, vers.y - de.y);
+  let dernier = de;
+  for (let t = 0.5; t < d; t += 0.5) {
+    const p = { x: de.x + ((vers.x - de.x) * t) / d, y: de.y + ((vers.y - de.y) * t) / d };
+    if (murQuiBloqueLePas(zones, de, p)) break;
+    dernier = p;
+  }
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const point = { x: arrondi(dernier.x), y: arrondi(dernier.y) };
+  return { point, metres: arrondi(Math.hypot(point.x - de.x, point.y - de.y)) };
+}

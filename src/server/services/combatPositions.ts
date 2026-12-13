@@ -35,7 +35,7 @@ export type MoveResult =
       /** Le mouvement du tour, quand le déplacement a eu lieu pendant le tour d'un PJ ; jamais bloquant. */
       movement: { moved: number; speed: number; over: boolean } | null;
     }
-  | { ok: false; reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" };
+  | { ok: false; reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-179 : le pas d'une joueuse traverse un mur qui bloque le passage. */ "wall" };
 
 const arrondi = (n: number) => Math.round(n * 2) / 2;
 const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(p.y)})` : "retiré du plan");
@@ -109,6 +109,14 @@ export async function moveParticipant(
       const pas = await spendSpellObjectMovement(supabase, { campaignId: params.campaignId, participantId: row.id, metres: distance(before, params.position), callerIsGm: false, bloquer: true });
       if (pas?.over) return { ok: false, reason: "too_far" };
       objetCompte = pas;
+    }
+    // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas d'une joueuse, lu AVANT d'écrire.
+    // Rien n'est lu sans objet de sort posé (le cas courant) ; le MJ, lui, déplace librement (le journal le signale).
+    if (!objetDeSort && before && combat.status === "running" && (rows ?? []).some((r) => r.spell_object === true && r.pos_x != null && r.pos_y != null)) {
+      const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+      const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: false });
+      if (murQuiBloqueLePas(scene.zones, before, params.position)) return { ok: false, reason: "wall" };
     }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
@@ -185,8 +193,8 @@ export async function moveParticipant(
     }
   }
 
-  // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet : signalé au journal, comme la peur ;
-  // le MJ arbitre (le jeton est déjà posé, et le MJ seul peut le reprendre). L'objet de sort qui porte le mur le déplace, lui.
+  // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet du MJ : signalé au journal, comme la peur ;
+  // le MJ arbitre (V4-179 : le pas d'une joueuse est refusé plus haut). L'objet de sort qui porte le mur le déplace, lui.
   const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position) : null;
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.

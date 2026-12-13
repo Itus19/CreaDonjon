@@ -10,6 +10,7 @@ import { canSee, type Perceiver, type PerceptionWorld } from "./perception";
 import { refusComposantes } from "./composantes";
 import type { TriggerContext } from "./triggers";
 import {
+  arretAvantLeMur,
   boutsDuMur,
   coteOppose,
   coupsALEntree,
@@ -269,5 +270,17 @@ describe("V4-179 — les défenses d'une zone, pour un monstre", () => {
     expect(defensesAvecLesZones({ resist: ["fire"], vulnerable: [], immune: ["poison"] }, [{ target: "immune.thunder" }, { target: "immune.poison" }])).toEqual({ resist: ["fire"], vulnerable: [], immune: ["poison", "thunder"] });
     expect(defensesAvecLesZones(undefined, [{ target: "immune.thunder" }])).toEqual({ resist: [], vulnerable: [], immune: ["thunder"] });
     expect(defensesAvecLesZones(undefined, [{ target: "speed" }])).toBeUndefined();
+  });
+});
+
+describe("V4-179 — un pas arrêté par un mur", () => {
+  const force = poser(lancer("wall-of-force", 5), { x: 10, y: 10 });
+  it("s'arrête avant le mur ; sans mur sur le trajet, rien", () => {
+    const arret = arretAvantLeMur([force], { x: 5, y: 6 }, { x: 5, y: 14 });
+    expect(arret).not.toBeNull();
+    expect(arret!.point.x).toBe(5);
+    expect(arret!.point.y).toBeLessThan(10);
+    expect(murQuiBloqueLePas([force], { x: 5, y: 6 }, arret!.point)).toBeNull();
+    expect(arretAvantLeMur([force], { x: 5, y: 6 }, { x: 8, y: 6 })).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { etatsDeLaScene, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, etatsDeLaScene, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -364,9 +364,9 @@ export async function jouerTourDesPnj(
   }
   // V4-179 : les zones qui durent du combat (un Silence), lues une fois, seulement quand un objet de sort est posé.
   const zonesDuCombat: ZonePosee[] =
-    incantations.size > 0 && lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
+    lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
       ? (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
-          console.error("V4-179 : zones du combat illisibles, le Silence n'est pas lu", combat.id, err);
+          console.error("V4-179 : zones du combat illisibles, ni Silence ni mur n'y sont lus", combat.id, err);
           return { zones: [] as ZonePosee[] };
         })).zones
       : [];
@@ -530,6 +530,15 @@ export async function jouerTourDesPnj(
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
+  /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
+  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number) => {
+    const m = moveToward(plan0, places, id, cibleId, metres);
+    const de = places[id];
+    const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point) : null;
+    if (!m || !arret) return m;
+    const cible = places[cibleId];
+    return { point: arret.point, metres: arret.metres, contact: cible !== undefined && distance(arret.point, cible) <= CONTACT_METRES + 1e-9 };
+  };
   const deplacer = (pnj: CombatParticipantRow, point: Point) => {
     at[pnj.id] = point;
     bouges.add(pnj.id);
@@ -1648,7 +1657,7 @@ export async function jouerTourDesPnj(
         if (seq.every((x) => x.melee && !x.ranged) && !contact() && bouge) {
           if (surLePlanPnj(l)) {
             const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
-            const m = moveToward(plan!, at, l.id, cible.id, portee);
+            const m = allerVers(plan!, at, l.id, cible.id, portee);
             if (m) deplacer(l, m.point);
           } else {
             present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "engaged" } : p));
@@ -2240,7 +2249,7 @@ export async function jouerTourDesPnj(
       let approche = "";
       if (geste && !contact && !immobile) {
         if (surLePlan && at[cible.id]) {
-          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+          const m = allerVers(plan!, at, pnj.id, cible.id, vitesse);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
             deplacer(pnj, m.point);
@@ -2779,7 +2788,7 @@ export async function jouerTourDesPnj(
       }
     }
     if (action.kind === "approach") {
-      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
+      const m = surLePlan ? allerVers(plan!, at, pnj.id, pj.id, vitesse) : null;
       if (m) deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
@@ -2800,12 +2809,12 @@ export async function jouerTourDesPnj(
       let bondPris: DeplacementBonus | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
-        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        let m = allerVers(plan!, at, pnj.id, cible.id, vitesse);
         // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
           for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
-            const plus = moveToward(plan!, at, pnj.id, cible.id, vitesse + o.metres);
+            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres);
             if (plus?.contact) {
               m = plus;
               bond = o;
