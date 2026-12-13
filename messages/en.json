@@ -2749,6 +2749,8 @@
     "pousseeValider": "Confirm the wall",
     "murAnnuler": "Cancel placing the wall",
     "murErreur": "The wall could not be placed.",
+    "murCoudes": "{nom}: {n, plural, =0 {} one {# bend placed, } other {# bends placed, }}{reste} m left. Touch the plan for another bend.",
+    "murTerminer": "Finish the wall",
     "murEtape": { "debut": "Touch the plan where {nom} starts.", "fin": "Touch the plan where {nom} ends (its length stops at the spell's maximum).", "centre": "Touch the plan at the centre of {nom}.", "bord": "Touch the plan on the edge of {nom} (its radius stops at the spell's maximum)." },
     "cache": "hidden",
     "invisible": "invisible",

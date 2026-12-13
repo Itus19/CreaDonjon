@@ -16,6 +16,8 @@ import {
   couchesTombees,
   coupsActifs,
   frapperUneCouche,
+  longueurDuTrace,
+  murPoseParCoudes,
   brechesDuMur,
   degatsDesPans,
   frapperUnPan,
@@ -566,5 +568,35 @@ describe("V4-181 (esquisse A) — les couches du Mur prismatique se détruisent 
     expect(orange).toMatchObject({ cede: true, murTombe: false });
     const derniere = frapperUneCouche(wall, orange.conditions, 6, { ouvrir: true });
     expect(derniere.murTombe).toBe(true);
+  });
+});
+
+describe("V4-181 (esquisse A) — le Mur de vent posé à coudes, jusqu'à 15 m", () => {
+  const vent = () => poser(lancer("wind-wall", 3), { x: 0, y: 0 });
+
+  it("les touches font des coudes ; la longueur est coupée à 15 m ; l'objet du sort va à mi-longueur", () => {
+    const z = vent();
+    expect(z.zone.wall?.free_shape).toBe(true);
+    // Un L : 6 m vers l'est, puis 6 m vers le sud, puis 10 m vers l'ouest (coupé à 3 m).
+    const pose = murPoseParCoudes(z.zone.wall!, z.zone.area, [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 6 }, { x: -4, y: 6 }])!;
+    expect(pose.wall.size).toBe(15);
+    expect(pose.centre).toEqual({ x: 6, y: 1.5 });
+    const absolus = pose.wall.trace!.map((p) => ({ x: p.x + pose.centre.x, y: p.y + pose.centre.y }));
+    expect(absolus).toEqual([{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 6 }, { x: 3, y: 6 }]);
+    expect(longueurDuTrace(absolus)).toBe(15);
+    expect(murPoseParCoudes(z.zone.wall!, z.zone.area, [{ x: 1, y: 1 }, { x: 1, y: 1 }])).toBeNull();
+  });
+
+  it("chaque tronçon compte : dedans, traversé, et la flèche déviée derrière le coude", () => {
+    const z = vent();
+    const pose = murPoseParCoudes(z.zone.wall!, z.zone.area, [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 6 }])!;
+    const coude: ZonePosee = { ...z, centre: pose.centre, zone: { ...z.zone, wall: pose.wall } };
+    expect(dansLeMur(coude, { x: 6, y: 4 })).toBe(true);
+    expect(dansLeMur(coude, { x: 3, y: 3 })).toBe(false);
+    // Tirer d'est en ouest à travers le second tronçon (x = 6) : dévié ; le long, sans croiser : non.
+    expect(murQuiDevie([coude], { x: 10, y: 3 }, { x: 3, y: 3 })).toBe(coude);
+    expect(murQuiDevie([coude], { x: 3, y: 3 }, { x: 3, y: 5 })).toBeNull();
+    // Deux touches refont un mur droit : le tracé à coudes ne tient plus.
+    expect(murPoseParDeuxPoints(pose.wall, z.zone.area, { x: 0, y: 0 }, { x: 5, y: 0 }).wall.trace).toBeUndefined();
   });
 });

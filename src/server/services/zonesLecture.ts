@@ -174,6 +174,10 @@ export interface MurDuPlan {
   tombeSous?: string[];
   /** V4-181 : sa première pose repousse qui est pris dedans, du côté que le lanceur choisit (Mur de pierre, de glace, de force). */
   repousseALaPose?: boolean;
+  /** V4-181 (esquisse A) : un mur à forme libre, posé par coudes (Mur de vent). */
+  formeLibre?: boolean;
+  /** V4-181 : son tracé à coudes, en points relatifs à son jeton. */
+  trace?: { x: number; y: number }[];
   /** V4-181 (esquisse A) : un mur en couches (Mur prismatique) : sa CA, et chaque couche dans l'ordre, tombée ou non. */
   couches?: CouchesDuPlan;
 }
@@ -258,6 +262,8 @@ export function zonesDuPlan(
               bloquePassage: e.zone.wall.blocks_movement === true,
               bloqueVue: e.zone.wall.blocks_sight === true,
               posable: peutPoser ? peutPoser(e) : false,
+              ...(e.zone.wall.free_shape && e.zone.area.shape === "line" ? { formeLibre: true } : {}),
+              ...(e.zone.wall.trace ? { trace: e.zone.wall.trace.map((p) => ({ x: p.x, y: p.y })) } : {}),
               ...(() => {
                 const pans = e.zone.wall.panels;
                 const objet = lignes.find((l) => l.id === ancreId);

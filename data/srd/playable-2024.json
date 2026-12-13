@@ -15143,7 +15143,8 @@
               }
             ],
             "wall": {
-              "blocks_projectiles": true
+              "blocks_projectiles": true,
+              "free_shape": true
             }
           }
         }
@@ -15151,11 +15152,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Vous pouvez lui donner la forme de votre choix tant que le mur reste au contact du sol tout du long",
-          "missing": "Le moteur pose un mur droit ; une autre forme se joue à la main.",
-          "brick": "other"
-        },
         {
           "text": "Le vent fort repousse le brouillard, la fumée et autres gaz et vapeurs",
           "missing": "Les nuées et brouillards posés ne sont pas dissipés par le mur.",
@@ -15867,7 +15863,7 @@
           "brick": "other"
         },
         {
-          "text": "A Passwall spell, or another spell of equal or greater level that can open a portal on a solid surface, destroys this layer",
+          "text": "le sort passe-muraille, ou un autre sort de niveau supérieur ou égal capable d’ouvrir un portail sur une surface solide, détruit cette couche",
           "missing": "Seul Passe-muraille défait la couche verte ; un autre sort qui ouvre un passage se juge à la main (le MJ défait la couche).",
           "brick": "other"
         }

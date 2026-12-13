@@ -2750,6 +2750,8 @@
     "pousseeValider": "Valider le mur",
     "murAnnuler": "Annuler la pose du mur",
     "murErreur": "Le mur n'a pas pu être posé.",
+    "murCoudes": "{nom} : {n, plural, =0 {} one {# coude posé, } other {# coudes posés, }}{reste} m restants. Touche le plan pour un autre coude.",
+    "murTerminer": "Terminer le mur",
     "murEtape": { "debut": "Touche le plan au début de {nom}.", "fin": "Touche le plan à la fin de {nom} (sa longueur s'arrête au maximum du sort).", "centre": "Touche le plan au centre de {nom}.", "bord": "Touche le plan sur le bord de {nom} (son rayon s'arrête au maximum du sort)." },
     "cache": "caché",
     "invisible": "invisible",

@@ -52,6 +52,8 @@ export interface MurFige extends ZoneWall {
   angle: number;
   /** La longueur (ligne) ou le rayon (anneau) posé sur le plan, au plus celui de la fiche ; absent, celui de la fiche. */
   size?: number;
+  /** V4-181 : le tracé d'un mur à coudes (Mur de vent), en points relatifs à son centre. */
+  trace?: Point[];
 }
 
 export interface ZoneFigee {
@@ -86,6 +88,9 @@ export interface PeriodiqueFige {
 }
 
 /** La zone figée telle qu'elle se range dans `payload` (relue par `effectFromRow`). */
+/** V4-181 : le nombre de coudes d'un mur à forme libre (Mur de vent), au plus. */
+export const MAX_COUDES = 10;
+
 export const zZoneFigee = z.object({
   area: zEffectArea,
   anchor: z.enum(["bearer", "spell_object"]),
@@ -128,7 +133,14 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
-  wall: zZoneWall.extend({ angle: z.number().min(-360).max(360), size: z.number().positive().max(300).optional() }).optional(),
+  wall: zZoneWall
+    .extend({
+      angle: z.number().min(-360).max(360),
+      size: z.number().positive().max(300).optional(),
+      /** V4-181 : le tracé d'un mur à coudes, en points relatifs à son centre (l'objet du sort), dans l'ordre. */
+      trace: z.array(z.object({ x: z.number(), y: z.number() })).min(2).max(MAX_COUDES + 1).optional(),
+    })
+    .optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -347,6 +359,29 @@ export function boutsDuMur(z: ZonePosee): [Point, Point] | null {
   ];
 }
 
+/**
+ * V4-181 — les tronçons d'un mur en ligne : ceux de son tracé à coudes (Mur de vent), ou ses deux bouts ;
+ * `null` pour un anneau.
+ */
+export function tronconsDuMur(z: ZonePosee): [Point, Point][] | null {
+  if (!estUnMur(z) || enAnneau(z)) return null;
+  const trace = z.zone.wall.trace;
+  if (!trace) return [boutsDuMur(z)!];
+  const pts = trace.map((p) => ({ x: z.centre.x + p.x, y: z.centre.y + p.y }));
+  return pts.slice(1).map((q, i) => [pts[i]!, q]);
+}
+
+/** V4-181 — la distance d'un point au tracé d'un mur en ligne (le tronçon le plus proche). */
+function distanceAuTrace(z: ZonePosee, p: Point): number {
+  return Math.min(...tronconsDuMur(z)!.map(([a, b]) => distanceAuSegment(p, a, b)));
+}
+
+/** V4-181 — le tronçon le plus proche d'un point (pour son côté). */
+function tronconProche(z: ZonePosee, p: Point): [Point, Point] {
+  const t = tronconsDuMur(z)!;
+  return t.reduce((m, s) => (distanceAuSegment(p, ...s) < distanceAuSegment(p, ...m) ? s : m), t[0]!);
+}
+
 function distanceAuSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -383,7 +418,7 @@ function croiseLeCercle(p: Point, q: Point, c: Point, r: number): boolean {
 export function dansLeMur(z: ZonePosee, p: Point): boolean {
   if (!estUnMur(z)) return false;
   const bande = demiBande(z) - EPS_MUR;
-  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuSegment(p, ...boutsDuMur(z)!) < bande;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuTrace(z, p) < bande;
   return dedans && !dansUneBreche(z, p);
 }
 
@@ -513,7 +548,7 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
     const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z);
     return cote0 === "inside" ? d < 0 && -d <= portee : cote0 === "outside" ? d > 0 && d <= portee : false;
   }
-  const [a, b] = boutsDuMur(z)!;
+  const [a, b] = tronconProche(z, p);
   if (distanceAuSegment(p, a, b) > portee) return false;
   const c = cote(p, a, b);
   return cote0 === "right" ? c > 0 : cote0 === "left" ? c < 0 : false;
@@ -535,7 +570,7 @@ const CASE_PRES = 1.5;
  */
 export function presDuMur(z: ZonePosee, p: Point, reach: number): boolean {
   if (!estUnMur(z) || dansLeMur(z, p)) return false;
-  const d = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) : distanceAuSegment(p, ...boutsDuMur(z)!);
+  const d = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) : distanceAuTrace(z, p);
   return d - demiBande(z) <= reach + EPS_MUR;
 }
 
@@ -543,14 +578,14 @@ export function presDuMur(z: ZonePosee, p: Point, reach: number): boolean {
 export function dansUneBrecheDuMur(z: ZonePosee, p: Point): boolean {
   if (!estUnMur(z) || !z.breches || z.breches.length === 0) return false;
   const bande = demiBande(z) - EPS_MUR;
-  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuSegment(p, ...boutsDuMur(z)!) < bande;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuTrace(z, p) < bande;
   return dedans && dansUneBreche(z, p);
 }
 
 /** Le trajet ou la ligne [de, vers] traverse-t-il le tracé du mur ? */
 export function traverseLeMur(z: ZonePosee, de: Point, vers: Point): boolean {
   if (!estUnMur(z)) return false;
-  const croise = (p: Point, q: Point) => (enAnneau(z) ? croiseLeCercle(p, q, z.centre, tailleDuMur(z)) : seCoupent(p, q, ...boutsDuMur(z)!));
+  const croise = (p: Point, q: Point) => (enAnneau(z) ? croiseLeCercle(p, q, z.centre, tailleDuMur(z)) : tronconsDuMur(z)!.some(([a, b]) => seCoupent(p, q, a, b)));
   if (!croise(de, vers)) return false;
   if (!z.breches || z.breches.length === 0) return true;
   // V4-179 : par une brèche, on passe. Le trajet est découpé : chaque tronçon qui croise le tracé le croise-t-il sur un pan debout ?
@@ -1033,11 +1068,59 @@ export function murPoseParDeuxPoints(mur: MurFige, area: ZoneFigee["area"], a: P
   const angle = d === 0 ? mur.angle : normaliserAngle((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
   const coteOk = cote && (area.shape === "line" ? cote === "left" || cote === "right" : cote === "inside" || cote === "outside") ? cote : mur.active_side;
   const wall: MurFige = { ...mur, angle, size: taille, ...(coteOk ? { active_side: coteOk } : {}) };
+  // Deux touches font un mur droit : un tracé à coudes d'avant ne tient plus.
+  delete wall.trace;
   if (area.shape !== "line") return { centre: a, wall };
   // La ligne part de `a` vers `b`, coupée à la longueur de la fiche : son centre est au milieu de ce qui reste.
   const ux = d === 0 ? 1 : (b.x - a.x) / d;
   const uy = d === 0 ? 0 : (b.y - a.y) / d;
   return { centre: { x: Math.round((a.x + (ux * taille) / 2) * 100) / 100, y: Math.round((a.y + (uy * taille) / 2) * 100) / 100 }, wall };
+}
+
+/**
+ * V4-181 (esquisse A de l'auteur) — un mur à forme libre posé par coudes (Mur de vent) : le tracé suit les
+ * touches dans l'ordre, coupé à la longueur de la fiche. L'objet du sort va au milieu du tracé (à mi-longueur),
+ * le tracé est gardé relatif à lui. Moins de deux points distincts : `null`.
+ */
+export function murPoseParCoudes(mur: MurFige, area: ZoneFigee["area"], points: readonly Point[]): { centre: Point; wall: MurFige } | null {
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const pts: Point[] = [];
+  let reste = area.size;
+  for (const p of points.slice(0, MAX_COUDES + 1)) {
+    const prec = pts.at(-1);
+    if (!prec) {
+      pts.push(p);
+      continue;
+    }
+    const d = Math.hypot(p.x - prec.x, p.y - prec.y);
+    if (d < 0.05 || reste <= 0.05) continue;
+    const t = Math.min(1, reste / d);
+    pts.push({ x: arrondi(prec.x + (p.x - prec.x) * t), y: arrondi(prec.y + (p.y - prec.y) * t) });
+    reste -= d * t;
+  }
+  if (pts.length < 2) return null;
+  const longueur = arrondi(area.size - reste);
+  // Le milieu du tracé, à mi-longueur.
+  let avant = longueur / 2;
+  let centre = pts[0]!;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (avant <= d) {
+      centre = { x: arrondi(a.x + ((b.x - a.x) * avant) / d), y: arrondi(a.y + ((b.y - a.y) * avant) / d) };
+      break;
+    }
+    avant -= d;
+  }
+  const premier = pts[1]!;
+  const angle = normaliserAngle((Math.atan2(premier.y - pts[0]!.y, premier.x - pts[0]!.x) * 180) / Math.PI);
+  return { centre, wall: { ...mur, angle, size: Math.max(0.5, longueur), trace: pts.map((p) => ({ x: arrondi(p.x - centre.x), y: arrondi(p.y - centre.y) })) } };
+}
+
+/** La longueur d'un tracé à coudes (mètres). */
+export function longueurDuTrace(points: readonly Point[]): number {
+  return points.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - points[i]!.x, q.y - points[i]!.y), 0);
 }
 
 /** Le côté opposé (retourner la flèche du côté brûlant). */
@@ -1177,7 +1260,7 @@ export function retournesParLeLanceur(z: ZonePosee, lanceur: Point, creatures: r
   if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
   const sonCote = (p: Point): number => {
     if (enAnneau(z)) return Math.hypot(p.x - z.centre.x, p.y - z.centre.y) < tailleDuMur(z) ? 1 : -1;
-    const [a, b] = boutsDuMur(z)!;
+    const [a, b] = tronconProche(z, p);
     return cote(p, a, b) >= 0 ? 1 : -1;
   };
   const duLanceur = sonCote(lanceur);
@@ -1207,7 +1290,7 @@ export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string;
       out.push({ id: c.id, point: { x: arrondi(z.centre.x + ux * r), y: arrondi(z.centre.y + uy * r) } });
       continue;
     }
-    const [a, b] = boutsDuMur(z)!;
+    const [a, b] = tronconProche(z, p);
     const l = Math.hypot(b.x - a.x, b.y - a.y);
     // La normale « à droite » du tracé (vue du plan, y vers le bas), et le pied de la perpendiculaire.
     const nx = -(b.y - a.y) / l;

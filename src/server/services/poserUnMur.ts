@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { effectToRow } from "@/src/core/rules/durableEffects";
-import { coteOppose, dansLeMur, murPoseParDeuxPoints, retournesParLeLanceur, zonesPosees } from "@/src/core/rules/zones";
+import { coteOppose, dansLeMur, murPoseParCoudes, murPoseParDeuxPoints, retournesParLeLanceur, zonesPosees } from "@/src/core/rules/zones";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
 import type { ZoneWall } from "@/src/core/schemas/rule-blocks/effectVocabulary";
@@ -19,7 +19,7 @@ import { estObjetDeSort } from "@/src/core/rules/targeting";
 
 type TypedClient = SupabaseClient<Database>;
 
-export type PoserUnMurRefus = "not_found" | "not_running" | "not_a_wall" | "not_yours" | "no_side";
+export type PoserUnMurRefus = "not_found" | "not_running" | "not_a_wall" | "not_yours" | "no_side" | "not_free";
 
 /**
  * V4-143 (esquisse A) — poser un mur sur le plan par deux touches (une ligne
@@ -47,7 +47,9 @@ export async function poserUnMur(
          */
         retournes?: readonly string[] | "lanceur";
       }
-    | { retourner: true };
+    | { retourner: true }
+    /** V4-181 (esquisse A) : un mur à forme libre (Mur de vent), posé par coudes dans l'ordre des touches. */
+    | { points: readonly Point[] };
   },
 ): Promise<{ ok: true; /** V4-179 : ce que l'apparition du mur a fait. */ phrases: string[] } | { ok: false; reason: PoserUnMurRefus }> {
   const combat = await getCombatById(supabase, p.combatId);
@@ -74,6 +76,11 @@ export async function poserUnMur(
   if ("retourner" in p.geste) {
     if (!wall.active_side) return { ok: false, reason: "no_side" };
     wall = { ...wall, active_side: coteOppose(wall.active_side) };
+  } else if ("points" in p.geste) {
+    const pose = wall.free_shape && zone.area.shape === "line" ? murPoseParCoudes(wall, zone.area, p.geste.points) : null;
+    if (!pose) return { ok: false, reason: "not_free" };
+    wall = pose.wall;
+    centre = pose.centre;
   } else {
     const pose = murPoseParDeuxPoints(wall, zone.area, p.geste.a, p.geste.b, p.geste.cote);
     wall = pose.wall;

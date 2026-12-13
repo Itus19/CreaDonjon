@@ -26,6 +26,8 @@ import {
   zoomerAutour,
   zonesPeintes,
   panDeMurSous,
+  ajouterUnCoude,
+  longueurRestante,
   traitsDesPans,
   type PanDeMurTouche,
   type Cadre,
@@ -148,7 +150,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const vise = useSyncExternalStore(abonnerAuPanVise, panVise, () => null);
   const [survol, setSurvol] = useState<string | null>(null);
   /** V4-143 : le mur en cours de pose (sa première touche, une fois posée). */
-  const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point } | null>(null);
+  // V4-181 (esquisse A) : un mur à forme libre (Mur de vent) prend des coudes, jusqu'à sa longueur.
+  const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point; coudes?: Point[]; tailleMax?: number } | null>(null);
   /** V4-181 (esquisse A) : le mur tracé mais pas encore validé, quand il repousse des créatures ; `retournes` : celles poussées de l'autre côté. */
   const [poussee, setPoussee] = useState<{ zoneId: string; label: string; a: Point; b: Point; mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number }; retournes: string[] } | null>(null);
   /** Un outil de pose occupe le plan : les jetons ne se glissent pas. */
@@ -301,6 +304,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   function toucherFond(p: Point) {
     if (murEnPose && onMur) {
       const point = arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current));
+      if (murEnPose.coudes && murEnPose.tailleMax !== undefined) {
+        setMurEnPose({ ...murEnPose, coudes: ajouterUnCoude(murEnPose.coudes, point, murEnPose.tailleMax) });
+        return;
+      }
       if (!murEnPose.a) {
         setMurEnPose({ ...murEnPose, a: point });
         return;
@@ -507,7 +514,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               .filter((z) => z.mur?.posable)
               .map((z) => (
                 <span key={z.id} className="contents">
-                  <button type="button" className={BOUTON_PETIT} onClick={() => setMurEnPose({ id: z.id, label: z.label, forme: z.mur!.forme })}>
+                  <button
+                    type="button"
+                    className={BOUTON_PETIT}
+                    onClick={() => setMurEnPose({ id: z.id, label: z.label, forme: z.mur!.forme, ...(z.mur!.formeLibre ? { coudes: [], tailleMax: z.mur!.tailleMax } : {}) })}
+                  >
                     {t("murPoser", { nom: z.label })}
                   </button>
                   {z.mur!.cote && (
@@ -587,6 +598,16 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             ) : null;
           })()}
           {murEnPose?.a && <circle cx={ecran(murEnPose.a).x} cy={ecran(murEnPose.a).y} r={5} className="fill-accent" data-testid="plan-mur-a" />}
+          {murEnPose?.coudes && murEnPose.coudes.length > 0 && (
+            <g data-testid="plan-mur-coudes">
+              {murEnPose.coudes.length > 1 && (
+                <polyline points={murEnPose.coudes.map((c) => `${ecran(c).x},${ecran(c).y}`).join(" ")} className="fill-none stroke-accent" strokeWidth={3} strokeLinejoin="round" />
+              )}
+              {murEnPose.coudes.map((c, i) => (
+                <circle key={i} cx={ecran(c).x} cy={ecran(c).y} r={4} className="fill-accent" />
+              ))}
+            </g>
+          )}
           {poussee && (() => {
             // V4-181 (esquisse A) : le mur tracé, pas encore posé, et une flèche par créature prise dedans vers le côté où elle sera poussée.
             const d = Math.hypot(poussee.b.x - poussee.a.x, poussee.b.y - poussee.a.y);
@@ -798,7 +819,25 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             </button>
           </div>
         )}
-        {murEnPose && (
+        {murEnPose?.coudes && murEnPose.tailleMax !== undefined && murEnPose.coudes.length > 0 && (
+          <p className="flex flex-wrap items-center gap-2 text-ink-soft" data-testid="plan-mur-coudes-consigne">
+            {t("murCoudes", { nom: murEnPose.label, n: Math.max(0, murEnPose.coudes.length - 2), reste: longueurRestante(murEnPose.coudes, murEnPose.tailleMax) })}
+            {murEnPose.coudes.length >= 2 && (
+              <button
+                type="button"
+                className={BOUTON_PETIT}
+                onClick={() => {
+                  const corps = { zoneId: murEnPose.id, points: murEnPose.coudes! };
+                  setMurEnPose(null);
+                  void envoyer(corps);
+                }}
+              >
+                {t("murTerminer")}
+              </button>
+            )}
+          </p>
+        )}
+        {murEnPose && !(murEnPose.coudes && murEnPose.coudes.length > 0) && (
           <p className="text-ink-soft" data-testid="plan-mur-consigne">
             {t(murEnPose.forme === "anneau" ? (murEnPose.a ? "murEtape.bord" : "murEtape.centre") : murEnPose.a ? "murEtape.fin" : "murEtape.debut", { nom: murEnPose.label })}
           </p>

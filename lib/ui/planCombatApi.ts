@@ -103,7 +103,12 @@ export async function seLiberer(campaignId: string, combatId: string, corps: { p
  * Le geste de mur du plan : le poser par deux touches (V4-181 : `retournes`, les créatures prises dedans que le
  * lanceur pousse de l'autre côté), retourner son côté actif, ou (le MJ) faire s'effondrer un pan.
  */
-export type CorpsDeMur = { zoneId: string; a: Point; b: Point; retournes?: string[] } | { zoneId: string; retourner: true } | { objetId: string; faireTomber: number };
+export type CorpsDeMur =
+  | { zoneId: string; a: Point; b: Point; retournes?: string[] }
+  | { zoneId: string; retourner: true }
+  | { objetId: string; faireTomber: number }
+  /** V4-181 (esquisse A) : un mur à forme libre posé par coudes (Mur de vent). */
+  | { zoneId: string; points: Point[] };
 
 /** V4-143 (esquisse A) — poser un mur par deux touches, ou retourner son côté actif. Lève une erreur dont le message s'affiche. */
 export async function envoyerMur(campaignId: string, combatId: string, corps: CorpsDeMur): Promise<void> {

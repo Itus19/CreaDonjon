@@ -14,7 +14,7 @@ const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { poserUnMur } = await import("./poserUnMur");
 const { faireTomberUnPan } = await import("./pansDeMur");
-const { murEntreLesLignes } = await import("./zonesLecture");
+const { murEntreLesLignes, murQuiDevieEntreLesLignes } = await import("./zonesLecture");
 const { lanceurSousSilence } = await import("./silenceAuLancer");
 const { castSpell } = await import("./characterActions");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
@@ -235,6 +235,23 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(couches?.ca).toBe(10);
     expect(couches?.liste.filter((c) => c.tombee).map((c) => c.id)).toEqual(["rouge", "orange"]);
     await admin.from("combat_participants").delete().eq("id", objet.id);
+  }, 90000);
+
+  it("V4-181 (esquisse A) — Mur de vent : posé à coudes, coupé à 15 m ; un mur droit refuse les coudes", async () => {
+    const zoneId = await lancer("wind-wall", 3, { x: 200, y: 200 });
+    const pose = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { points: [{ x: 200, y: 200 }, { x: 206, y: 200 }, { x: 206, y: 206 }, { x: 196, y: 206 }] } });
+    expect(pose.ok).toBe(true);
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    const mur = plan.ok ? plan.zones.find((z) => z.id === zoneId)?.mur : undefined;
+    expect(mur).toMatchObject({ formeLibre: true, taille: 15 });
+    expect(mur?.trace).toHaveLength(4);
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const objet = lignes.find((l) => l.rule_key === "wind-wall")!;
+    expect({ x: Number(objet.pos_x), y: Number(objet.pos_y) }).toEqual({ x: 206, y: 201.5 });
+    const base = { campaignId, combatId, lignes, pcEntityIds: new Set([mira]), callerIsGm: true };
+    expect(await murQuiDevieEntreLesLignes(client(gm), { ...base, de: { x: 210, y: 203 }, vers: { x: 202, y: 203 } })).not.toBeNull();
+    const feu = await lancer("wall-of-fire", 4, { x: 260, y: 260 });
+    expect(await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId: feu, geste: { points: [{ x: 250, y: 260 }, { x: 255, y: 260 }] } })).toEqual({ ok: false, reason: "not_free" });
   }, 90000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {

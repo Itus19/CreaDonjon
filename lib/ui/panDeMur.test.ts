@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panDeMurSous, traitsDesPans, voisinsDebout, type ZoneDurable } from "@/lib/ui/planCombat";
+import { ajouterUnCoude, bandeDesCoudes, longueurRestante, murPeint, panDeMurSous, traitsDesPans, voisinsDebout, type ZoneDurable } from "@/lib/ui/planCombat";
 import { apercuDeLaPoussee } from "@/src/core/rules/zones";
 import { cibleEtPan, corpsJetCible, idDuPan } from "@/lib/ui/initiative";
 import { cibleDuPanVise, viserUnPan } from "@/lib/ui/panDeMurVise";
@@ -92,5 +92,26 @@ describe("V4-181 (esquisse A) — la couche du dessus d'un Mur prismatique se vi
   it("toutes tombées, le mur ne se touche plus", () => {
     const fini = { ...prisme, mur: { ...prisme.mur!, couches: { ca: 10, liste: prisme.mur!.couches!.liste.map((c) => ({ ...c, tombee: true })) } } };
     expect(panDeMurSous([fini], jetons, { x: 20, y: 10 })).toBeNull();
+  });
+});
+
+describe("V4-181 (esquisse A) — le Mur de vent posé à coudes sur le plan", () => {
+  it("chaque touche ajoute un coude ; le dernier tronçon s'arrête à ce qui reste", () => {
+    let c = ajouterUnCoude([], { x: 0, y: 0 }, 15);
+    c = ajouterUnCoude(c, { x: 6, y: 0 }, 15);
+    c = ajouterUnCoude(c, { x: 6, y: 6 }, 15);
+    expect(longueurRestante(c, 15)).toBe(3);
+    c = ajouterUnCoude(c, { x: -4, y: 6 }, 15);
+    expect(c.at(-1)).toEqual({ x: 3, y: 6 });
+    expect(longueurRestante(c, 15)).toBe(0);
+    expect(ajouterUnCoude(c, { x: 0, y: 10 }, 15)).toEqual(c);
+  });
+
+  it("le mur posé se peint en bande le long de ses coudes", () => {
+    const vent: ZoneDurable = { ...glace, label: "Mur de vent", mur: { ...glace.mur!, pans: undefined, epaisseur: 0.3, trace: [{ x: -3, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 6 }] } };
+    const peint = murPeint(vent.mur!, { x: 10, y: 10 });
+    expect(peint.contour).toMatchObject({ type: "polygone" });
+    expect((peint.contour as { points: unknown[] }).points).toHaveLength(6);
+    expect(bandeDesCoudes([{ x: 0, y: 0 }, { x: 4, y: 0 }], 0.4)).toEqual([{ x: 0, y: 0.2 }, { x: 4, y: 0.2 }, { x: 4, y: -0.2 }, { x: 0, y: -0.2 }]);
   });
 });

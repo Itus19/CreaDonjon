@@ -317,6 +317,8 @@ export const zZoneWall = z.object({
     .optional(),
   /** V4-181 : un projectile ordinaire (flèche, carreau) tiré à travers le mur rate d'office (Mur de vent). */
   blocks_projectiles: z.boolean().optional(),
+  /** V4-181 (esquisse A de l'auteur) : une forme libre, posée par coudes jusqu'à la longueur de la zone (Mur de vent). */
+  free_shape: z.boolean().optional(),
   /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
   movement_cost: z.number().int().min(2).max(10).optional(),
   /** V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique). */
