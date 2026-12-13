@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { effectToRow } from "@/src/core/rules/durableEffects";
-import { coteOppose, murPoseParDeuxPoints } from "@/src/core/rules/zones";
+import { coteOppose, murPoseParDeuxPoints, zonesPosees } from "@/src/core/rules/zones";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { apparitionDuMur } from "@/src/server/services/zonesALaTable";
 import type { ZoneWall } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -11,7 +13,7 @@ import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
-import { ancreDeLaZone } from "@/src/server/services/zonesLecture";
+import { ancreDeLaZone, lireLesZones } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -33,7 +35,7 @@ export type PoserUnMurRefus = "not_found" | "not_running" | "not_a_wall" | "not_
 export async function poserUnMur(
   supabase: TypedClient,
   p: { campaignId: string; combatId: string; userId: string; zoneId: string; geste: { a: Point; b: Point; cote?: NonNullable<ZoneWall["active_side"]> } | { retourner: true } },
-): Promise<{ ok: true } | { ok: false; reason: PoserUnMurRefus }> {
+): Promise<{ ok: true; /** V4-179 : ce que l'apparition du mur a fait. */ phrases: string[] } | { ok: false; reason: PoserUnMurRefus }> {
   const combat = await getCombatById(supabase, p.combatId);
   if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
   if (combat.status !== "running") return { ok: false, reason: "not_running" };
@@ -71,10 +73,26 @@ export async function poserUnMur(
     if (gm) await updateCombatParticipant(supabase, objet.id, { position: centre });
     else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "position", id: objet.id, position: centre }] });
   }
+  // V4-179 : la première pose est l'apparition du mur (sa taille posée n'existait pas) : qui est dedans en est repoussé
+  // (Mur de force, de pierre), ou sauvegarde (Mur de feu). Une panne n'annule pas la pose ; le MJ résout à la main.
+  let apparition: string[] = [];
+  if (centre && zone.wall.size === undefined) {
+    try {
+      const campagne = await getCampaign(supabase, p.campaignId);
+      const scene = campagne ? await lireLesZones(supabase, { campaignId: p.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: gm }) : null;
+      const posee = zonesPosees([{ ...effet, zone: { ...zone, wall } }], () => centre)[0];
+      if (campagne && scene && posee) {
+        const mine = gm ? null : await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId });
+        apparition = await apparitionDuMur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, combat, lignes, pcEntityIds: pcIds, zone: posee, campDe: scene.campDe, callerId: p.userId, callerIsGm: gm, ...(mine ? { ownEntityId: mine } : {}) });
+      }
+    } catch (err) {
+      console.error("V4-179 : l'apparition du mur n'a pas été jouée", effet.instanceId, err);
+    }
+  }
   const cible = objet ?? lignes.find((l) => l.entity_id === effet.bearer);
   if (cible) {
     const ce = "retourner" in p.geste ? `${effet.label} : le côté actif est retourné` : `${effet.label} posé sur le plan (${Math.round((wall.size ?? zone.area.size) * 10) / 10} m${zone.area.shape === "line" ? "" : " de rayon"})`;
-    await journalCombatEvent(supabase, combat, { target: "participant", targetId: cible.id, before: null, after: null, note: ce, actorUserId: p.userId, actor: gm ? "gm" : "player" });
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: cible.id, before: null, after: null, note: [ce, ...apparition].join(" ; "), actorUserId: p.userId, actor: gm ? "gm" : "player" });
   }
-  return { ok: true };
+  return { ok: true, phrases: apparition };
 }

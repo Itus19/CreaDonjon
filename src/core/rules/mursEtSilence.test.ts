@@ -13,6 +13,7 @@ import {
   arretAvantLeMur,
   boutsDuMur,
   coteOppose,
+  coupsALApparition,
   coupsALEntree,
   coupsDuMoment,
   defensesAvecLesZones,
@@ -25,6 +26,7 @@ import {
   modificateursDesZones,
   murQuiBloqueLePas,
   normaliserAngle,
+  poussesHorsDuMur,
   presDuCoteActif,
   resoudreCoup,
   varianteNommee,
@@ -282,5 +284,42 @@ describe("V4-179 — un pas arrêté par un mur", () => {
     expect(arret!.point.y).toBeLessThan(10);
     expect(murQuiBloqueLePas([force], { x: 5, y: 6 }, arret!.point)).toBeNull();
     expect(arretAvantLeMur([force], { x: 5, y: 6 }, { x: 8, y: 6 })).toBeNull();
+  });
+});
+
+describe("V4-179 — ce que fait un mur quand il apparaît", () => {
+  it("Mur de feu : sauvegarde de Dextérité de qui est dans le mur, pas à côté", () => {
+    const feu = poser(lancer("wall-of-fire", 4), { x: 10, y: 10 });
+    const dus = coupsALApparition({ zone: feu, creatures: [{ ...ogre, pos: { x: 5, y: 10 } }, { id: "loup", team: "adversaires", pos: { x: 5, y: 12 } }], campDe: camp });
+    expect(dus).toHaveLength(1);
+    expect(dus[0]!.coup.save).toMatchObject({ ability: "dex", dc: 16, half_on_success: true });
+    expect(resoudreCoup(dus[0]!.coup, 20, auMax).degats).toEqual({ amount: 20, damage_type: "fire" });
+    // La fin du tour ne rejoue pas l'apparition.
+    expect(coupsDuMoment({ zones: [feu], creature: { ...ogre, pos: { x: 5, y: 10 } }, moment: "turn_end", campDe: camp, dejaFrappe: jamais }).every((c) => !c.coup.when.includes("appear"))).toBe(true);
+  });
+
+  it("Mur de force : qui est dans son épaisseur en sort, du côté où il se tient", () => {
+    const force = poser(lancer("wall-of-force", 5), { x: 10, y: 10 });
+    const pousses = poussesHorsDuMur(force, [
+      { id: "a", pos: { x: 5, y: 10.4 } },
+      { id: "b", pos: { x: 6, y: 9.8 } },
+      { id: "c", pos: { x: 6, y: 14 } },
+    ]);
+    expect(pousses.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(pousses[0]!.point.y).toBeGreaterThan(10.75);
+    expect(pousses[1]!.point.y).toBeLessThan(9.25);
+    for (const x of pousses) expect(dansLeMur(force, x.point)).toBe(false);
+    // Un mur de feu ne repousse personne.
+    expect(poussesHorsDuMur(poser(lancer("wall-of-fire", 4), { x: 10, y: 10 }), [{ id: "a", pos: { x: 5, y: 10 } }])).toEqual([]);
+  });
+
+  it("Mur de force en globe : dedans reste dedans, dehors reste dehors", () => {
+    const globe = poser(lancer("wall-of-force", 5, "globe"), { x: 0, y: 0 });
+    const [dedans, dehors] = poussesHorsDuMur(globe, [
+      { id: "in", pos: { x: 2.6, y: 0 } },
+      { id: "out", pos: { x: 3.4, y: 0 } },
+    ]);
+    expect(dedans!.point.x).toBeLessThan(2.25);
+    expect(dehors!.point.x).toBeGreaterThan(3.75);
   });
 });

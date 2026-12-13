@@ -13,12 +13,14 @@ import { campDeLaLigne, lireLesZones, posOf, type ScèneDesZones } from "@/src/s
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
 import {
+  coupsALApparition,
   coupsALEntree,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
   lancerPeriodique,
   periodiquesDuMoment,
+  poussesHorsDuMur,
   resoudreCoup,
   type CoupDue,
   type ZonePosee,
@@ -342,4 +344,44 @@ export async function zonesAuMomentEnSolo(
     for (const du of dus) coups.push({ ligne, du });
   }
   return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true });
+}
+
+/**
+ * V4-179 — un mur apparaît (sa première pose) : qui est dans son épaisseur en
+ * est repoussé (`pushes_out`, Mur de force, Mur de pierre), puis les coups
+ * `appear` frappent (Mur de feu : sauvegarde de Dextérité). Le MJ écrit
+ * directement ; une joueuse, par écritures signées. Rend les phrases du journal.
+ *
+ * Coût (QUOTAS) : au geste de pose seulement ; une écriture par créature
+ * repoussée, puis ceux des coups.
+ */
+export async function apparitionDuMur(
+  supabase: TypedClient,
+  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; zone: ZonePosee; campDe: (id: string) => string | null; callerId: string; callerIsGm: boolean; ownEntityId?: string },
+): Promise<string[]> {
+  const creatures = p.lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
+  const phrases: string[] = [];
+  const pousses = poussesHorsDuMur(p.zone, creatures.map((l) => ({ id: l.id, pos: posOf(l) })));
+  let lignes = p.lignes;
+  if (pousses.length > 0) {
+    if (p.callerIsGm) for (const x of pousses) await updateCombatParticipant(supabase, x.id, { position: x.point });
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: pousses.map((x) => ({ kind: "position" as const, id: x.id, position: x.point })) });
+    lignes = p.lignes.map((l) => {
+      const x = pousses.find((q) => q.id === l.id);
+      return x ? { ...l, pos_x: x.point.x, pos_y: x.point.y } : l;
+    });
+    phrases.push(`${p.zone.label} repousse ${pousses.map((x) => p.lignes.find((l) => l.id === x.id)?.label ?? x.id).join(", ")} hors du mur`);
+  }
+  const dus = coupsALApparition({
+    zone: p.zone,
+    creatures: lignes.filter((l) => !estObjetDeSort(l) && (l.hp_current ?? 1) > 0).map((l) => ({ id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos: posOf(l) })),
+    campDe: p.campDe,
+  });
+  const coups: Coup[] = dus.flatMap((du) => {
+    const ligne = lignes.find((l) => porteurDeLaLigne(l, p.pcEntityIds) === du.cle.slice(`zone:${p.zone.instanceId}:`.length));
+    return ligne ? [{ ligne, du }] : [];
+  });
+  const stamp = turnStamp(p.combat.round, p.combat.turn_index);
+  phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  return phrases;
 }

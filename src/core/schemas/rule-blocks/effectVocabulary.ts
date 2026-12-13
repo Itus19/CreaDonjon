@@ -204,8 +204,11 @@ export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
 
 // --- les zones qui durent et l'effet de chaque tour (V4-108 : D5, D6, D11) ---
 
-/** Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans. */
-export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end"] as const;
+/**
+ * Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans ;
+ * V4-179 : `appear`, quand un mur apparaît (sa première pose sur le plan) sur la créature (Mur de feu).
+ */
+export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end", "appear"] as const;
 
 /**
  * D5 — ce que la zone fait à une créature : une sauvegarde (DD figé à la pose,
@@ -257,6 +260,8 @@ export const zZoneWall = z.object({
   blocks_sight: z.boolean().optional(),
   active_side: z.enum(["left", "right", "inside", "outside"]).optional(),
   side_reach: z.number().positive().max(30).optional(),
+  /** V4-179 : à son apparition, la créature dont il traverse l'espace est repoussée hors du mur, du côté où elle se tient (Mur de force, Mur de pierre). */
+  pushes_out: z.boolean().optional(),
 });
 export type ZoneWall = z.infer<typeof zZoneWall>;
 

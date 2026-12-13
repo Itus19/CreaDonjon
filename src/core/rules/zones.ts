@@ -786,3 +786,56 @@ export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Po
   const point = { x: arrondi(dernier.x), y: arrondi(dernier.y) };
   return { point, metres: arrondi(Math.hypot(point.x - de.x, point.y - de.y)) };
 }
+
+/**
+ * V4-179 — un mur apparaît (sa première pose sur le plan) : les coups
+ * `appear` de chaque créature dans leur région (Mur de feu : sauvegarde de
+ * Dextérité de qui se trouve dans le mur). Pas de « une fois par tour » :
+ * l'apparition n'a lieu qu'une fois.
+ */
+export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (CreatureEnZone & { pos: Point | null })[]; campDe: (id: string) => string | null }): CoupDue[] {
+  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("appear"));
+  if (coups.length === 0) return [];
+  const out: CoupDue[] = [];
+  for (const c of p.creatures) {
+    if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
+    const pos = c.pos;
+    for (const coup of coups.filter((h) => dansLaRegionDuCoup(p.zone, h, pos))) out.push({ zone: p.zone, coup, cle: cleDeZone(p.zone.instanceId, c.id) });
+  }
+  return out;
+}
+
+/**
+ * V4-179 — un mur qui repousse (`pushes_out` : Mur de force, Mur de pierre)
+ * apparaît sur des créatures : chacune sort de son épaisseur, du côté où
+ * se trouve son centre (le moteur choisit pour le lanceur : le plus court),
+ * juste hors du mur. Rend leurs nouvelles places.
+ */
+export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string; pos: Point | null }[]): { id: string; point: Point }[] {
+  if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
+  const dehors = demiBande(z) + 0.05;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const out: { id: string; point: Point }[] = [];
+  for (const c of creatures) {
+    if (!c.pos || !dansLeMur(z, c.pos)) continue;
+    const p = c.pos;
+    if (enAnneau(z)) {
+      const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y);
+      const ux = d === 0 ? 1 : (p.x - z.centre.x) / d;
+      const uy = d === 0 ? 0 : (p.y - z.centre.y) / d;
+      const r = d < tailleDuMur(z) ? tailleDuMur(z) - dehors : tailleDuMur(z) + dehors;
+      out.push({ id: c.id, point: { x: arrondi(z.centre.x + ux * r), y: arrondi(z.centre.y + uy * r) } });
+      continue;
+    }
+    const [a, b] = boutsDuMur(z)!;
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    // La normale « à droite » du tracé (vue du plan, y vers le bas), et le pied de la perpendiculaire.
+    const nx = -(b.y - a.y) / l;
+    const ny = (b.x - a.x) / l;
+    const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l);
+    const pied = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    const signe = cote(p, a, b) >= 0 ? 1 : -1;
+    out.push({ id: c.id, point: { x: arrondi(pied.x + nx * dehors * signe), y: arrondi(pied.y + ny * dehors * signe) } });
+  }
+  return out;
+}

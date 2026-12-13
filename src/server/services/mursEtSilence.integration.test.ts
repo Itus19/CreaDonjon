@@ -147,6 +147,18 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 5, y: 17 }, vers: { x: 8, y: 17 } })).toBeNull();
   }, 60000);
 
+  it("V4-179 — Mur de force : à sa première pose, le mercenaire pris dans son épaisseur en est repoussé", async () => {
+    const zoneId = await lancer("wall-of-force", 5, { x: 40, y: 40 });
+    const pose = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: 0, y: 3.2 }, b: { x: 10, y: 3.2 } } });
+    expect(pose.ok && pose.phrases.join(" ")).toContain("repousse Mercenaire hors du mur");
+    const mercenaire = (await listCombatParticipants(client(gm), combatId)).find((l) => l.id === ligne.Mercenaire);
+    // Il se tenait au-dessus du tracé (y = 3) : il en sort de ce côté.
+    expect(Number(mercenaire?.pos_y)).toBeLessThan(2.45);
+    // Reposé ensuite, le mur n'apparaît plus : personne n'est repoussé.
+    const encore = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: 0, y: 30 }, b: { x: 10, y: 30 } } });
+    expect(encore.ok && encore.phrases).toEqual([]);
+  }, 60000);
+
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
     await lancer("silence", 2, { x: 40, y: 42 });
     expect(await lanceurSousSilence(client(a), { campaignId, entityId: mira, callerIsGm: false })).toBe(true);

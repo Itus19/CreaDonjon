@@ -92,7 +92,8 @@ export async function poserLaZoneEnSolo(
     if (!pose.ok) return { facts: [`${p.spellLabel} ne se pose pas sur le plan (${pose.reason}).`] };
     const contre = face.map((v) => v.ligne.label);
     const actif = effet.zone.wall.active_side ? (effet.zone.area.shape === "line" ? `, ${cotes(effet.zone.hits?.some((h) => h.where === "active_side") ?? false)} tourné vers ${listeFr(contre)}` : ` autour de ${listeFr(contre)}`) : "";
-    return { facts: [effet.zone.area.shape === "line" ? `${p.spellLabel} se dresse entre ${pj.label} et ${listeFr(contre)}${actif}.` : `${p.spellLabel} se dresse${actif || ` autour de ${listeFr(contre)}`}.`] };
+    const dresse = effet.zone.area.shape === "line" ? `${p.spellLabel} se dresse entre ${pj.label} et ${listeFr(contre)}${actif}.` : `${p.spellLabel} se dresse${actif || ` autour de ${listeFr(contre)}`}.`;
+    return { facts: [dresse, ...pose.phrases.map((x) => `${x}.`)] };
   }
   // Une zone posée sur un point (Silence, Ténèbres, Toile) : sur les cibles nommées, sinon sur le lanceur.
   const centre = visees.length > 0 ? centreDe(visees.map((v) => v.pos)) : ici;
