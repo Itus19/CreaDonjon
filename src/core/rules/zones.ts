@@ -212,6 +212,8 @@ export interface ZonePosee {
   centre: Point;
   zone: ZoneFigee;
   ruleKey?: string;
+  /** V4-179 : les pans brisés d'un mur (leur rang le long du tracé) : le pas et la vue y passent. */
+  breches?: number[];
 }
 
 /**
@@ -219,14 +221,20 @@ export interface ZonePosee {
  * du porteur (`bearer`) ou celle de l'objet du sort (`spell_object`) ; `null`
  * quand ce jeton n'est pas posé, et la zone n'est alors nulle part.
  */
-export function zonesPosees(effects: readonly EffetAZone[], centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null): ZonePosee[] {
+export function zonesPosees(
+  effects: readonly EffetAZone[],
+  centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null,
+  /** V4-179 : les pans brisés d'un mur, lus sur son objet de sort (`brechesDuMur`). */
+  brechesDe?: (e: EffetAZone & { zone: ZoneFigee }) => number[],
+): ZonePosee[] {
   const out: ZonePosee[] = [];
   for (const e of effects) {
     if (!e.zone) continue;
     const avecZone = { ...e, zone: e.zone };
     const centre = centreDe(avecZone);
     if (!centre) continue;
-    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}) });
+    const breches = e.zone.wall?.panels && brechesDe ? brechesDe(avecZone) : [];
+    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}), ...(breches.length > 0 ? { breches } : {}) });
   }
   return out;
 }
@@ -302,13 +310,114 @@ function croiseLeCercle(p: Point, q: Point, c: Point, r: number): boolean {
   return dp > 0 && dq > 0 && distanceAuSegment(c, p, q) < r;
 }
 
-/** Le point est-il dans l'épaisseur du mur (sa case traversée par le tracé) ? */
+/** Le point est-il dans l'épaisseur du mur (sa case traversée par le tracé) ? V4-179 : pas dans une brèche. */
 export function dansLeMur(z: ZonePosee, p: Point): boolean {
   if (!estUnMur(z)) return false;
   const bande = demiBande(z) - EPS_MUR;
-  if (enAnneau(z)) return Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuSegment(p, ...boutsDuMur(z)!) < bande;
+  return dedans && !dansUneBreche(z, p);
+}
+
+// --- V4-179 (esquisse A) : les pans d'un mur qu'on brise ---
+
+/** Le nombre de pans d'un mur qu'on brise, le long de son tracé posé (0 : un mur sans pans). */
+export function nombreDePans(z: { zone: ZoneFigee }): number {
+  const pans = z.zone.wall?.panels;
+  if (!pans) return 0;
+  const long = z.zone.area.shape === "line" ? tailleDuMur(z) : 2 * Math.PI * tailleDuMur(z);
+  return Math.max(1, Math.ceil(long / pans.length - 1e-6));
+}
+
+/** Le rang du pan le plus proche d'un point (sa projection sur le tracé) ; `null` sans pans. */
+export function panDuPoint(z: ZonePosee, p: Point): number | null {
+  const n = nombreDePans(z);
+  if (n === 0) return null;
+  const long = z.zone.wall!.panels!.length;
+  let abscisse: number;
+  if (enAnneau(z)) {
+    const angle = Math.atan2(p.y - z.centre.y, p.x - z.centre.x);
+    abscisse = (angle < 0 ? angle + 2 * Math.PI : angle) * tailleDuMur(z);
+  } else {
+    const [a, b] = boutsDuMur(z)!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+    abscisse = t * Math.sqrt(l2);
+  }
+  return Math.min(n - 1, Math.max(0, Math.floor(abscisse / long)));
+}
+
+/** Le milieu d'un pan sur le tracé (pour le dessiner et viser). */
+export function milieuDuPan(z: ZonePosee, rang: number): Point {
+  const long = z.zone.wall?.panels?.length ?? tailleDuMur(z);
+  if (enAnneau(z)) {
+    const r = tailleDuMur(z);
+    const milieu = (rang * long + Math.min((rang + 1) * long, 2 * Math.PI * r)) / 2;
+    const angle = r === 0 ? 0 : milieu / r;
+    return { x: z.centre.x + r * Math.cos(angle), y: z.centre.y + r * Math.sin(angle) };
+  }
   const [a, b] = boutsDuMur(z)!;
-  return distanceAuSegment(p, a, b) < bande;
+  const total = tailleDuMur(z);
+  const t = total === 0 ? 0 : (rang * long + Math.min((rang + 1) * long, total)) / 2 / total;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+const dansUneBreche = (z: ZonePosee, p: Point): boolean => {
+  if (!z.breches || z.breches.length === 0) return false;
+  const rang = panDuPoint(z, p);
+  return rang !== null && z.breches.includes(rang);
+};
+
+/** La marque d'un pan abîmé, sur la ligne de l'objet du sort du mur : `pan:<rang>:<dégâts subis>`. */
+export const MARQUE_DE_PAN = "pan:";
+
+/** Les dégâts subis par chaque pan, lus sur les marques de l'objet du sort. */
+export function degatsDesPans(conditions: readonly string[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const c of conditions) {
+    if (!c.startsWith(MARQUE_DE_PAN)) continue;
+    const [rang, degats] = c.slice(MARQUE_DE_PAN.length).split(":").map(Number);
+    if (Number.isInteger(rang) && Number.isFinite(degats)) out.set(rang!, degats!);
+  }
+  return out;
+}
+
+/** Les pans brisés (dégâts subis au moins égaux à leurs PV). */
+export function brechesDuMur(zone: ZoneFigee, conditions: readonly string[]): number[] {
+  const hp = zone.wall?.panels?.hp;
+  if (!hp) return [];
+  return [...degatsDesPans(conditions)].filter(([, d]) => d >= hp).map(([r]) => r).sort((a, b) => a - b);
+}
+
+/** Les dégâts qu'un pan subit vraiment : immunité 0, résistance la moitié (arrondie en dessous), vulnérabilité le double. */
+export function degatsSurLePan(pans: NonNullable<ZoneWall["panels"]>, type: string | undefined, montant: number): number {
+  if (!type) return montant;
+  if (pans.immune?.includes(type)) return 0;
+  let m = montant;
+  if (pans.resist?.includes(type)) m = Math.floor(m / 2);
+  if (pans.vulnerable?.includes(type)) m *= 2;
+  return m;
+}
+
+/**
+ * Frapper un pan : ses dégâts s'ajoutent à sa marque. Rend les marques
+ * nouvelles de l'objet du sort, les PV qui restent au pan et s'il cède.
+ * `ouvrir` : le pan cède d'un coup (Désintégration).
+ */
+export function frapperUnPan(
+  zone: ZoneFigee,
+  conditions: readonly string[],
+  rang: number,
+  coup: { degats: { type?: string; montant: number }[] } | { ouvrir: true },
+): { conditions: string[]; subis: number; restants: number; cede: boolean } {
+  const pans = zone.wall?.panels;
+  if (!pans) throw new Error("un mur sans pans ne se brise pas");
+  const avant = degatsDesPans(conditions).get(rang) ?? 0;
+  const subis = "ouvrir" in coup ? Math.max(0, pans.hp - avant) : coup.degats.reduce((s, d) => s + degatsSurLePan(pans, d.type, d.montant), 0);
+  const apres = Math.min(pans.hp, avant + subis);
+  const autres = conditions.filter((c) => !c.startsWith(`${MARQUE_DE_PAN}${rang}:`));
+  return { conditions: apres > 0 ? [...autres, `${MARQUE_DE_PAN}${rang}:${apres}`] : autres, subis: apres - avant, restants: pans.hp - apres, cede: apres >= pans.hp };
 }
 
 /**
@@ -337,9 +446,18 @@ export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): bool
 /** Le trajet ou la ligne [de, vers] traverse-t-il le tracé du mur ? */
 export function traverseLeMur(z: ZonePosee, de: Point, vers: Point): boolean {
   if (!estUnMur(z)) return false;
-  if (enAnneau(z)) return croiseLeCercle(de, vers, z.centre, tailleDuMur(z));
-  const [a, b] = boutsDuMur(z)!;
-  return seCoupent(de, vers, a, b);
+  const croise = (p: Point, q: Point) => (enAnneau(z) ? croiseLeCercle(p, q, z.centre, tailleDuMur(z)) : seCoupent(p, q, ...boutsDuMur(z)!));
+  if (!croise(de, vers)) return false;
+  if (!z.breches || z.breches.length === 0) return true;
+  // V4-179 : par une brèche, on passe. Le trajet est découpé : chaque tronçon qui croise le tracé le croise-t-il sur un pan debout ?
+  const pts = echantillons(de, vers, 0.1);
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1]!;
+    const q = pts[i]!;
+    if (!croise(p, q)) continue;
+    if (!dansUneBreche(z, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })) return true;
+  }
+  return false;
 }
 
 /**

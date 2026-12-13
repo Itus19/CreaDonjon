@@ -17,6 +17,7 @@ const { murEntreLesLignes } = await import("./zonesLecture");
 const { lanceurSousSilence } = await import("./silenceAuLancer");
 const { castSpell } = await import("./characterActions");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
+const { resolveTargetedRoll } = await import("./targetedRoll");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -158,6 +159,32 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const encore = await poserUnMur(client(gm), { campaignId, combatId, userId: gm.id, zoneId, geste: { a: { x: 0, y: 30 }, b: { x: 10, y: 30 } } });
     expect(encore.ok && encore.phrases).toEqual([]);
   }, 60000);
+
+  it("V4-179 — Mur de glace : un pan visé prend le feu double, ignore le froid, et cède en ouvrant une brèche", async () => {
+    await lancer("wall-of-ice", 6, { x: 60, y: 80 });
+    const objet = (await listCombatParticipants(client(gm), combatId)).find((l) => l.rule_key === "wall-of-ice")!;
+    const frapper = (total: number, type: string, pan = 4) =>
+      resolveTargetedRoll(client(gm), {
+        campaignId, combatId, callerId: gm.id, locale: "fr", callerIsGm: true,
+        input: { kind: "damage", actor: { kind: "character", entityId: mira }, action: { kind: "weapon", itemId: "aucune" }, targetId: objet.id, pan, advantage: "normal", critical: false, secret: false },
+        preset: { damage: { total, type } },
+      });
+    const feu = await frapper(12, "fire");
+    expect(feu.ok && feu.facts.join(" ")).toContain("24 dégâts, il lui reste 6 PV sur 30");
+    const froid = await frapper(20, "cold");
+    expect(froid.ok && froid.facts.join(" ")).toContain("0 dégâts, il lui reste 6 PV");
+    const cede = await frapper(3, "fire");
+    expect(cede.ok && cede.facts.join(" ")).toContain("cède");
+    // Le pan 5 (x de 57 à 60) est une brèche : on y voit et on y passe ; à côté, le mur tient.
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const base = { campaignId, combatId, lignes, pcEntityIds: new Set([mira]), callerIsGm: true };
+    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 58.5, y: 77 }, vers: { x: 58.5, y: 83 } })).toBeNull();
+    expect(await murEntreLesLignes(client(gm), { ...base, de: { x: 50, y: 77 }, vers: { x: 50, y: 83 } })).toEqual({ label: "Mur de glace", bonus: null });
+    // Un pan déjà brisé ne se vise plus ; un objet de sort sans pan non plus.
+    expect(await frapper(5, "fire")).toEqual({ ok: false, reason: "untargetable" });
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(plan.ok && plan.zones.find((z) => z.label === "Mur de glace")?.mur?.pans).toMatchObject({ nombre: 10, ca: 12, pv: 30, breches: [4] });
+  }, 90000);
 
   it("Silence : un sort à composante verbale ne part pas depuis la sphère", async () => {
     await lancer("silence", 2, { x: 40, y: 42 });

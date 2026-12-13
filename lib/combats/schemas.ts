@@ -253,6 +253,8 @@ export const targetedRollSchema = z.object({
    * sinon le MJ l'impose (l'ignorer : `none` ; en ajouter un à la main), et le journal le note.
    */
   cover: z.enum(["auto", "none", "half", "three_quarters"]).optional(),
+  /** V4-179 (esquisse A) : la cible est un mur (son objet de sort), et ce pan-ci est visé. */
+  pan: z.number().int().min(0).max(200).optional(),
 }).superRefine(desDeLaTableSelonLeJet);
 export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 
@@ -283,6 +285,8 @@ export const playerTargetedRollSchema = z
     damageToken: z.string().min(1).max(2000).optional(),
     /** V4-159 : le dé de la table, pour son PJ ou sa créature pilotée seulement (vérifié par le service). */
     tableDice: zDesDeLaTable.optional(),
+    /** V4-179 : un pan de mur visé (la cible est l'objet de sort du mur). */
+    pan: z.number().int().min(0).max(200).optional(),
   })
   .strict()
   .superRefine(desDeLaTableSelonLeJet)

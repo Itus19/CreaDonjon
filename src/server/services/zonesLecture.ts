@@ -4,10 +4,12 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { brechesDuMur, coutDuPas, degatsDesPans, nombreDePans, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, abriDesMurs, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+
+const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -33,14 +35,27 @@ export interface ScèneDesZones {
 /** Les zones posées, d'après les effets du combat déjà lus et les lignes (positions). */
 export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): ScèneDesZones {
   const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
-  const zones = zonesPosees(effets, (e) => {
-    const porteur = ligneDe(e.bearer);
-    if (e.zone.anchor === "bearer") return porteur ? posOf(porteur) : null;
-    // L'objet du sort : la ligne invoquée par le lanceur sous la clé du sort (la Toile, les Ténèbres).
-    const lanceur = ligneDe(e.source) ?? porteur;
-    const objet = lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
-    return objet ? posOf(objet) : null;
-  });
+  // L'objet du sort : la ligne invoquée par le lanceur sous la clé du sort (la Toile, les Ténèbres).
+  const objetDe = (e: { source: string; bearer: string; ruleKey?: string }) => {
+    const lanceur = ligneDe(e.source) ?? ligneDe(e.bearer);
+    return lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
+  };
+  const zones = zonesPosees(
+    effets,
+    (e) => {
+      if (e.zone.anchor === "bearer") {
+        const porteur = ligneDe(e.bearer);
+        return porteur ? posOf(porteur) : null;
+      }
+      const objet = objetDe(e);
+      return objet ? posOf(objet) : null;
+    },
+    // V4-179 : les pans brisés d'un mur sont marqués sur son objet de sort.
+    (e) => {
+      const objet = objetDe(e);
+      return objet ? brechesDuMur(e.zone, etatsDeLaLigne(objet)) : [];
+    },
+  );
   return { effets: [...effets], zones, campDe: (cle) => {
       const l = ligneDe(cle);
       return l ? campDeLaLigne(l, pcEntityIds) : null;
@@ -148,6 +163,19 @@ export interface MurDuPlan {
   bloqueVue: boolean;
   /** Celle ou celui qui regarde peut le poser ou retourner son côté (le MJ ; la joueuse dont le personnage l'a lancé). */
   posable: boolean;
+  /** V4-179 (esquisse A) : un mur qu'on brise, pan par pan ; `degats` : [rang, dégâts subis] des pans abîmés. */
+  pans?: PansDuPlan;
+  /** V4-179 : un sort le fait tomber d'un coup (Désintégration contre un Mur de force) : son jeton se vise, rang 0. */
+  tombeSous?: string[];
+}
+
+export interface PansDuPlan {
+  nombre: number;
+  longueur: number;
+  ca: number;
+  pv: number;
+  degats: [number, number][];
+  breches: number[];
 }
 
 /** La durée d'une zone telle que l'écran du MJ l'affiche ; tout `null`/`false` : durée non chiffrée. */
@@ -216,6 +244,17 @@ export function zonesDuPlan(
               bloquePassage: e.zone.wall.blocks_movement === true,
               bloqueVue: e.zone.wall.blocks_sight === true,
               posable: peutPoser ? peutPoser(e) : false,
+              ...(() => {
+                const pans = e.zone.wall.panels;
+                const objet = lignes.find((l) => l.id === ancreId);
+                const etats = objet ? etatsDeLaLigne(objet) : [];
+                return {
+                  ...(pans
+                    ? { pans: { nombre: nombreDePans({ zone: e.zone }), longueur: pans.length, ca: pans.ac, pv: pans.hp, degats: [...degatsDesPans(etats)], breches: brechesDuMur(e.zone, etats) } }
+                    : {}),
+                  ...(e.zone.wall.destroyed_by ? { tombeSous: [...e.zone.wall.destroyed_by] } : {}),
+                };
+              })(),
             },
           }
         : {}),

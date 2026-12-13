@@ -264,6 +264,25 @@ export const zZoneWall = z.object({
   pushes_out: z.boolean().optional(),
   /** V4-179 : l'abri qu'il donne à qui est derrière, sans bloquer le passage (Barrière de lames : Abri supérieur). */
   cover: z.enum(["half", "three_quarters"]).optional(),
+  /**
+   * V4-179 (esquisse A) — un mur qu'on brise : des pans de `length` mètres le
+   * long du tracé, chacun avec sa CA et ses PV (Mur de pierre, Mur de glace).
+   * Un pan à 0 PV est une brèche : le pas et la vue y passent. `broken_by` :
+   * les sorts qui ouvrent un pan d'un coup (Désintégration).
+   */
+  panels: z
+    .object({
+      length: z.number().positive().max(30),
+      ac: z.number().int().min(0).max(40),
+      hp: z.number().int().positive().max(10000),
+      immune: z.array(z.string().min(1).max(30)).max(15).optional(),
+      resist: z.array(z.string().min(1).max(30)).max(15).optional(),
+      vulnerable: z.array(z.string().min(1).max(30)).max(15).optional(),
+      broken_by: z.array(z.string().min(1).max(120)).max(10).optional(),
+    })
+    .optional(),
+  /** V4-179 : les sorts qui font tomber le mur entier (Désintégration contre un Mur de force). */
+  destroyed_by: z.array(z.string().min(1).max(120)).max(10).optional(),
 });
 export type ZoneWall = z.infer<typeof zZoneWall>;
 

@@ -45,6 +45,7 @@ import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuComb
 import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -996,9 +997,19 @@ export async function resolveTargetedRoll(
   // V3.1-107 (ADR 0069) : un joueur ne lit pas les participants ; le moteur les lit par une demande signée.
   const joueur = params.callerIsGm === false;
   const participantsSignes = joueur ? await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id }) : null;
-  const target = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
-  if (!target || target.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
-  if (estObjetDeSort(target)) return { ok: false, reason: "untargetable" };
+  const cibleLue = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
+  if (!cibleLue || cibleLue.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
+  // V4-179 (esquisse A) : un objet de sort ne se vise que s'il est un mur qu'on brise, pan par pan (ou qu'un sort fait tomber).
+  let panVise: PanVise | null = null;
+  if (estObjetDeSort(cibleLue)) {
+    if (input.pan === undefined || (input.extraTargetIds ?? []).length > 0 || !["attack", "damage", "spell_attack", "spell_save"].includes(input.kind)) return { ok: false, reason: "untargetable" };
+    const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    panVise = await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds: pcs, callerIsGm: !joueur, objet: cibleLue, rang: input.pan });
+    if (!panVise) return { ok: false, reason: "untargetable" };
+    // Un sort à sauvegarde n'agit que s'il ouvre le pan ou fait tomber le mur (Désintégration) ; un mur sans pans ne se frappe pas.
+    if (input.kind === "spell_save" ? input.action.kind !== "spell" || effetDuSortSurLeMur(panVise, input.action.spellKey) === null : panVise.ac === null) return { ok: false, reason: "untargetable" };
+  }
+  const target: CombatParticipantRow = panVise ? { ...cibleLue, label: panVise.label, ac: panVise.ac, hp_current: panVise.restants, hp_max: panVise.hp } : cibleLue;
   // V3.1-183 (ADR 0078) : un joueur agit avec son PJ, ou avec une créature qu'il pilote (invoquée par son PJ).
   if (joueur && input.actor.kind !== "character") {
     const acteurId = input.actor.participantId;
@@ -1048,6 +1059,8 @@ export async function resolveTargetedRoll(
    * Coût (QUOTAS) : la colonne des obstacles, seulement quand l'attaquant et la cible sont posés ; aucune fiche lue sans PJ marqué.
    */
   const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
+    // V4-179 : un pan de mur n'a que sa CA.
+    if (panVise) return target.ac;
     const choix = !joueur ? (input.cover ?? "auto") : "auto";
     if (choix !== "auto") {
       const bonus = choix === "none" ? 0 : choix === "half" ? ABRI_PARTIEL : ABRI_IMPORTANT;
@@ -1796,7 +1809,7 @@ export async function resolveTargetedRoll(
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
     sortLance = mechanics;
-    if (mechanics?.target) {
+    if (mechanics?.target && !panVise) {
       const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       const check = isValidTarget({ target: mechanics.target }, profile);
@@ -2022,6 +2035,19 @@ export async function resolveTargetedRoll(
         effects.push({ action: "deal_damage", who: targetKey, amount: moitie });
       }
       if (target.ac !== null) events = eventsForAttack({ attacker: ctx.entityId, target: targetKey, result: rolled.attack, ac: target.ac, damage: amount ?? undefined });
+    } else if (input.kind === "spell_save" && panVise) {
+      // V4-179 : un sort qui ouvre un pan d'un coup ou fait tomber le mur (Désintégration) : ni sauvegarde ni dégâts, le mur cède.
+      const cast = await castSpell(supabase, { ...castBase, critical: false });
+      if ("error" in cast) return { ok: false, reason: cast.error };
+      await surcharge(cast);
+      metamagieJouee(cast);
+      amount = 0;
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      fait(
+        effetDuSortSurLeMur(panVise, action.spellKey) === "tombe"
+          ? await faireTomberLeMur(supabase, { campaignId: params.campaignId, combatId: combat.id, pan: panVise, lignes, pcEntityIds, callerIsGm: !joueur })
+          : await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { ouvrir: true }, callerIsGm: !joueur }),
+      );
     } else if (input.kind === "spell_save" && (input.extraTargetIds ?? []).some((id) => id !== target.id)) {
       // V4-144 (esquisse A) : plusieurs cibles cochées — les dégâts une fois, chaque sauvegarde lancée par le serveur (exécuteur unique).
       const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
@@ -2379,6 +2405,12 @@ export async function resolveTargetedRoll(
     effects.push(...(await fireActorTriggers(supabase, { ctx, actorEntityId: actorTriggerKey, campaignId: params.campaignId, events, scene: null })));
   }
 
+  // V4-179 : les dégâts sur un pan de mur s'écrivent sur son objet de sort (immunités et vulnérabilités du mur) ; rien d'autre ne le touche.
+  if (panVise) {
+    const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === targetKey ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
+    if (coups.length > 0) fait(await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { degats: coups }, callerIsGm: !joueur }));
+    effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== targetKey));
+  }
   // V4-133 : la Faveur d'attaque irrésistible : les dégâts contondants, perforants et tranchants du personnage ignorent la Résistance.
   if (ctx && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, targetKey));
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.

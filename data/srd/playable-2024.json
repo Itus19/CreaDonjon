@@ -13861,7 +13861,7 @@
     }
   },
   "wall-of-force": {
-    "_regle": "Mur de force (sort, niveau 5, concentration 10 minutes) : un mur invisible de dix pans de 3 m (une surface droite de 30 m) ou un globe de 3 m de rayon, posé sur l'objet du sort ; rien ne le franchit physiquement (V4-143 : mur qui bloque le passage, abri total derrière ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient).",
+    "_regle": "Mur de force (sort, niveau 5, concentration 10 minutes) : un mur invisible de dix pans de 3 m (une surface droite de 30 m) ou un globe de 3 m de rayon, posé sur l'objet du sort ; rien ne le franchit physiquement (V4-143 : mur qui bloque le passage, abri total derrière ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient) ; la Désintégration le fait tomber d'un coup (V4-179).",
     "activation": {
       "activations": [
         {
@@ -13968,7 +13968,10 @@
             "self": true,
             "wall": {
               "blocks_movement": true,
-              "pushes_out": true
+              "pushes_out": true,
+              "destroyed_by": [
+                "disintegrate"
+              ]
             }
           }
         },
@@ -13999,7 +14002,10 @@
             "self": true,
             "wall": {
               "blocks_movement": true,
-              "pushes_out": true
+              "pushes_out": true,
+              "destroyed_by": [
+                "disintegrate"
+              ]
             }
           }
         }
@@ -14007,11 +14013,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Le sort désintégration détruit en revanche le mur instantanément.",
-          "missing": "Désintégration contre le mur se joue à la main (finir l'effet).",
-          "brick": "other"
-        },
         {
           "text": "composée de dix pans de 3 m sur 3",
           "missing": "Les pans sont toujours alignés en une seule ligne droite.",
@@ -14021,7 +14022,7 @@
     }
   },
   "wall-of-stone": {
-    "_regle": "Mur de pierre (sort, niveau 5, concentration 10 minutes) : un mur de pierre de dix pans de 3 m (une ligne de 30 m), 15 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage et la vue (V4-143 : mur ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient).",
+    "_regle": "Mur de pierre (sort, niveau 5, concentration 10 minutes) : un mur de pierre de dix pans de 3 m (une ligne de 30 m), 15 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage et la vue (V4-143 : mur ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient ; chaque pan de 3 m a CA 15 et 180 PV (15 cm d'épaisseur), une brèche s'ouvre à 0 PV ; la Désintégration ouvre un pan).",
     "activation": {
       "activations": [
         {
@@ -14088,7 +14089,19 @@
             "wall": {
               "blocks_movement": true,
               "blocks_sight": true,
-              "pushes_out": true
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 15,
+                "hp": 180,
+                "immune": [
+                  "poison",
+                  "psychic"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
             }
           }
         }
@@ -14097,11 +14110,6 @@
     "coverage": {
       "gaps": [
         {
-          "text": "Chaque pan présente une CA de 15 et dispose de 30 points de vie par tranche de 2,5 cm d’épaisseur",
-          "missing": "Ouvrir une brèche dans le mur se joue à la main.",
-          "brick": "other"
-        },
-        {
           "text": "Le mur peut prendre toute forme de votre choix",
           "missing": "Le mur est toujours une ligne droite ; pont, rampe et créneaux se jouent à la main.",
           "brick": "other"
@@ -14109,6 +14117,11 @@
         {
           "text": "Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent",
           "missing": "Le mur permanent se garde à la main sur le plan (obstacles peints).",
+          "brick": "other"
+        },
+        {
+          "text": "ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ",
+          "missing": "L’effondrement des pans voisins se décide à la main.",
           "brick": "other"
         }
       ]
@@ -14701,7 +14714,7 @@
     }
   },
   "wall-of-ice": {
-    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e (V4-179).",
+    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e ; chaque section de 3 m a CA 12 et 30 PV, immunisée au froid, au poison et au psychique, vulnérable au feu ; une brèche s'ouvre à 0 PV (V4-179).",
     "activation": {
       "activations": [
         {
@@ -14853,7 +14866,23 @@
             ],
             "wall": {
               "blocks_movement": true,
-              "pushes_out": true
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 12,
+                "hp": 30,
+                "immune": [
+                  "cold",
+                  "poison",
+                  "psychic"
+                ],
+                "vulnerable": [
+                  "fire"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
             }
           }
         },
@@ -14928,7 +14957,23 @@
             ],
             "wall": {
               "blocks_movement": true,
-              "pushes_out": true
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 12,
+                "hp": 30,
+                "immune": [
+                  "cold",
+                  "poison",
+                  "psychic"
+                ],
+                "vulnerable": [
+                  "fire"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
             }
           }
         }
@@ -14939,11 +14984,6 @@
         {
           "text": "la créature est repoussée du côté du mur que vous choisissez",
           "missing": "Le moteur repousse chaque créature du côté où elle se tient ; un autre côté se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Le mur est un objet que l’on peut endommager, ce qui permet d’y ouvrir une brèche",
-          "missing": "Ouvrir une brèche dans le mur se joue à la main.",
           "brick": "other"
         },
         {

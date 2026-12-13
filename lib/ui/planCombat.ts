@@ -410,6 +410,10 @@ export interface MurDurable {
   bloquePassage: boolean;
   bloqueVue: boolean;
   posable: boolean;
+  /** V4-179 (esquisse A) : un mur qu'on brise, pan par pan (miroir de `PansDuPlan`). */
+  pans?: { nombre: number; longueur: number; ca: number; pv: number; degats: [number, number][]; breches: number[] };
+  /** V4-179 : les sorts qui le font tomber d'un coup. */
+  tombeSous?: string[];
 }
 
 /** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
