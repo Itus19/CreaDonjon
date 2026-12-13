@@ -2859,6 +2859,8 @@
   "voletCombat": {
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Break concentration on {sort}",
+    "deMortALaTable": "Table die (d20)",
+    "valider": "Confirm",
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
     "finirConfirmeTitre": "End the turn?",

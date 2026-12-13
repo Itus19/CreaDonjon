@@ -2864,6 +2864,8 @@
   "voletCombat": {
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Rompre la concentration sur {sort}",
+    "deMortALaTable": "Dé de la table (d20)",
+    "valider": "Valider",
     "aria": "Volet de combat de {nom}",
     "finir": "Finir le tour",
     "finirConfirmeTitre": "Finir le tour ?",

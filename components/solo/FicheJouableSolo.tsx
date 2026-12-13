@@ -179,7 +179,7 @@ export default function FicheJouableSolo({
    * ciblé de la fiche de la table (cible, abri lu sur le plan, dé de la table), comme `PlayableCharacterSheet`.
    * Absent (le solo) : les gestes restent ceux du tour solo.
    */
-  jetsALaTable?: { estMj: boolean };
+  jetsALaTable?: { estMj: boolean; /** V4-166 : après un jet contre la mort, l'écran de bataille relit son journal. */ apres?: () => void };
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -566,7 +566,7 @@ export default function FicheJouableSolo({
     saveBlock(characterBlock.id, data);
   }
 
-  // V4-166 : à la table, un PJ à 0 PV lance ses jets contre la mort depuis le volet ; le serveur tire le d20.
+  // V4-166 : à la table, un PJ à 0 PV lance ses jets contre la mort depuis le volet ; le serveur tire le d20, ou reçoit celui jeté à la table.
   const etatDuMourant = runtimeState ? etatMourant({ current: runtimeState.hp.current }, runtimeState.death_saves) : "vivant";
   const blocMourant =
     jetsALaTable && runtimeState && etatDuMourant !== "vivant" ? (
@@ -580,6 +580,15 @@ export default function FicheJouableSolo({
             const r = await postAction<{ natural: number }>("death-save", { campaignId, natural: null });
             if (r) setDernierD20(r.natural);
             await reloadRemote();
+            jetsALaTable.apres?.();
+          })()
+        }
+        onDeDeLaTable={(natural) =>
+          void (async () => {
+            const r = await postAction<{ natural: number }>("death-save", { campaignId, natural });
+            if (r) setDernierD20(r.natural);
+            await reloadRemote();
+            jetsALaTable.apres?.();
           })()
         }
       />
