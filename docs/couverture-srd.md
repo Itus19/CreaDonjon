@@ -10,8 +10,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 270 | 23 | 98 | 391 | 69 % |
-| Sorts | 110 | 3 | 226 | 339 | 32 % |
+| Aptitudes et dons | 275 | 18 | 98 | 391 | 70 % |
+| Sorts | 109 | 7 | 223 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 588 | 295 | 607 | 1490 | 39 % |
+| **Ensemble** | 592 | 294 | 604 | 1490 | 40 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 25 |
+| `other` (Autre) | 29 |
 
 ## Règles concernées, par brique
 
@@ -508,31 +508,35 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 25
+### `other` (Autre) — 29
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
-- Lame dévorante (`eldritch-invocation-devouring-blade`) : octroie deux attaques supplémentaires au lieu d’une
-- Frappe occulte (`eldritch-invocation-eldritch-smite`) : vous pouvez dépenser un emplacement de sort de Magie de pacte pour infliger 1d8 dégâts de force supplémentaires
 - Perception transférée (`eldritch-invocation-gaze-of-two-minds`) : vous pouvez toucher une créature consentante afin de percevoir à travers ses sens
 - Présent des sauveurs (`eldritch-invocation-gift-of-the-protectors`) : elle tombe en fait magiquement à 1 point de vie
 - Engagement du maître des chaînes (`eldritch-invocation-investment-of-the-chain-master`) : Par une action Bonus, vous pouvez ordonner au familier d’entreprendre l’action Attaque.
-- Buveuse de vie (`eldritch-invocation-lifedrinker`) : vous pouvez lui infliger 1d6 points de dégâts supplémentaires nécrotiques, psychiques ou radiants (au choix)
-- Lame assoiffée (`eldritch-invocation-thirsting-blade`) : Vous recevez l’aptitude Attaque supplémentaire avec votre arme de pacte uniquement.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
-- Pacte de la lame (`pact-of-the-blade`) : vous pouvez utiliser votre modificateur de Charisme pour les jets d’attaque et de dégâts
 - Pacte de la chaîne (`pact-of-the-chain`) : vous pouvez renoncer à l’une de vos attaques pour permettre à votre familier d’effectuer l’une de ses attaques en jouant sa Réaction
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- Silence (`silence`) : ont l’Immunité contre les dégâts de tonnerre
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Utilisation d’objets magiques (`thief-use-magic-device`) : Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
+- Mur de feu (`wall-of-fire`) : Quand le mur apparaît, chaque créature prise dans sa zone effectue un jet de sauvegarde de Dextérité
+- Mur de force (`wall-of-force`) : Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.
+- Mur de force (`wall-of-force`) : Le sort désintégration détruit en revanche le mur instantanément.
+- Mur de force (`wall-of-force`) : composée de dix pans de 3 m sur 3
+- Mur de pierre (`wall-of-stone`) : Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.
+- Mur de pierre (`wall-of-stone`) : Chaque pan présente une CA de 15 et dispose de 30 points de vie par tranche de 2,5 cm d’épaisseur
+- Mur de pierre (`wall-of-stone`) : Le mur peut prendre toute forme de votre choix
+- Mur de pierre (`wall-of-stone`) : Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent
 - Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
 - Toile d’araignée (`web`) : La toile est inflammable
 
@@ -653,7 +657,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Communication à distance (`sending`), non évaluée
 - niveau 1 : Bouclier de la foi (`shield-of-faith`), non évaluée
 - niveau 0 : Crosse des druides (`shillelagh`), non évaluée
-- niveau 2 : Silence (`silence`), non évaluée
+- niveau 2 : Silence (`silence`), partielle
 - niveau 1 : Image silencieuse (`silent-image`), non évaluée
 - niveau 3 : Tempête de neige (`sleet-storm`), non évaluée
 - niveau 3 : Lenteur (`slow`), non évaluée
@@ -771,7 +775,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 39 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 38 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -795,7 +799,7 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 39 jouable(s) sur 111
 | 1 | 7 | 17 | 41 % |
 | 2 | 6 | 17 | 35 % |
 | 3 | 5 | 12 | 42 % |
-| 4 | 5 | 17 | 29 % |
+| 4 | 4 | 17 | 24 % |
 | 5 | 3 | 14 | 21 % |
 | 6 | 3 | 9 | 33 % |
 | 7 | 2 | 5 | 40 % |
@@ -933,7 +937,7 @@ aptitudes : 22 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 52 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 51 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -957,7 +961,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 1 | 10 | 20 | 50 % |
 | 2 | 4 | 24 | 17 % |
 | 3 | 6 | 20 | 30 % |
-| 4 | 5 | 12 | 42 % |
+| 4 | 4 | 12 | 33 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
 | 7 | 4 | 8 | 50 % |
@@ -997,7 +1001,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 23 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 65 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 64 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1019,7 +1023,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 65 jouable(s) sur 214
 | 1 | 11 | 30 | 37 % |
 | 2 | 6 | 34 | 18 % |
 | 3 | 7 | 28 | 25 % |
-| 4 | 10 | 25 | 40 % |
+| 4 | 9 | 25 | 36 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |
 | 7 | 4 | 15 | 27 % |
