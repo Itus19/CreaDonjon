@@ -1,4 +1,4 @@
-# ☐ V4-171 — Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-171 — Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,7 +25,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-107 (filtre de cible par type), V4-133 (Faveur épique), V4-167 (le patron des classes complètes).
 
-**Ce qui a été fait** (12 décembre 2026, ADR 0169)
+**Ce qui a été fait** (12-13 décembre 2026, ADR 0169, PR 356 fusionnée le 13 ; couverture après réimport : clerc 16 aptitudes jouables sur 16)
 - **Noyau** : `src/core/rules/clerc.ts` (soins renforcés, Survivance, Intervention divine, phrases du solo, fin du Renvoi) ; l'effet `heal` gagne `pool` et `up_to_half`, le filtre de cible `bloodied` ; `maxDiceCounts` (`src/core/formula/maxDice.ts`) met les dés de soin au maximum ; les cibles de modificateurs `heal.slot_bonus`, `heal.self_on_others`, `heal.max_dice` se lisent dans `DerivedSheet.healing` ; le déclencheur `spell_cast` peut se limiter aux sorts mineurs (`cantrip`). 22 tests dans `clerc.test.ts`.
 - **Fiches** (`data/srd/*-2024.json`) : Étincelle divine (soin, nécrotique, radiant), Renvoi des morts-vivants (émanation de 9 m, Morts-vivants seulement, JS de Sagesse, état « Renvoyé » = Effrayé + Neutralisé 1 minute, fin aux dégâts subis), Calcination (variante ajoutée par patch), Ordre divin, Impacts bénis et leur amélioration, Intervention divine (ressource), Disciple de la Vie, Guérisseur béni, Guérison suprême, Survivance.
 - **Serveur** : `castSpell` lance par Intervention divine (sans emplacement ni composante matérielle ; Souhait au niveau 20, 2d4 repos longs), ajoute Disciple de la Vie et Guérison suprême à tout sort de soin, Guérisseur béni au lanceur (solo et table) ; `renvoiAuTour.ts` met fin au Renvoi quand le clerc est Neutralisé ou tombe (bascule de tour à la table, après le tour des PNJ en solo) ; une zone sans plan prend les cibles nommées, avec un avertissement.
