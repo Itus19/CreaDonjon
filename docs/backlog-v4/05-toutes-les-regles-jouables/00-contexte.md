@@ -71,7 +71,7 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-109](109-reagir-a-un-evenement.md) | ☐ | Opus | sans | Réagir à un événement, tomber à 0 PV, recharger à l'Initiative |
 | [V4-110](110-les-capacites-de-monde.md) | ☐ | Opus | sans | Les capacités de monde |
 | [V4-111](111-les-charges-d-objet.md) | ☐ | Opus | sans | Les charges d'objet |
-| [V4-112](112-reveler-relever-dissiper.md) | ☐ | Opus | sans | Révéler, relever un mort, dissiper |
+| [V4-112](112-reveler-relever-dissiper.md) | ☑ | Opus | sans | Révéler, relever un mort, dissiper |
 | [V4-113](113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter |
 | [V4-114](114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table |
 | [V4-115](115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération |
