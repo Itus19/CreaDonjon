@@ -8,6 +8,7 @@ import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView"
 import { actionsDeMonstre, type ActionAffichee } from "@/lib/ui/initiative";
 import { lireMaCreature } from "@/lib/ui/initiativeApi";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { actionDeMonstre, CHOIX_FAMILIER_PAR_DEFAUT, choixValide, familierPeutAttaquer, paiementsProposes, typesProposes, type ChoixFamilier, type FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
 
 const BOUTON =
   "min-h-11 rounded-full border border-edge px-4 py-1 text-sm text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50";
@@ -37,6 +38,9 @@ export default function CreaturePilotee({
   const { openDiceTool } = useDiceRoll();
   const [actions, setActions] = useState<ActionAffichee[] | "chargement" | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  /** V4-138 : le familier d'un occultiste (lu avec la créature) et le choix de paiement et de type, valable pour toute attaque. */
+  const [familier, setFamilier] = useState<FamilierDuPacte | undefined>(undefined);
+  const [choix, setChoix] = useState<ChoixFamilier>(CHOIX_FAMILIER_PAR_DEFAUT);
 
   async function ouvrir() {
     if (actions !== null && actions !== "chargement") {
@@ -46,7 +50,9 @@ export default function CreaturePilotee({
     setActions("chargement");
     setErreur(null);
     try {
-      setActions(actionsDeMonstre(await lireMaCreature(campaignId, combatId, creature.id, t("erreurCreature"))));
+      const lue = await lireMaCreature(campaignId, combatId, creature.id, t("erreurCreature"));
+      setFamilier(lue.familier);
+      setActions(actionsDeMonstre(lue));
     } catch (e) {
       console.error("Lecture de la créature pilotée en échec", e);
       setErreur(e instanceof Error ? e.message : t("erreurCreature"));
@@ -60,7 +66,7 @@ export default function CreaturePilotee({
         titre: `${a.nom} · ${ti("touche")}`,
         titreDegats: `${a.nom} · ${ti("degats")}`,
         kind: "attack",
-        action: { kind: "monster_action", name: a.nom },
+        action: actionDeMonstre(a.nom, familier, choix),
         acteur: { kind: "participant", participantId: creature.id },
         nomActeur: creature.label,
         formule: a.degats,
@@ -78,6 +84,11 @@ export default function CreaturePilotee({
   }
 
   const attaques = Array.isArray(actions) ? actions.filter((a) => a.touche !== null) : [];
+  const peutAttaquer = familierPeutAttaquer(familier);
+  const maitre = familier?.maitre ?? "";
+  const courant = familier?.pacte ? choixValide(familier, choix) : CHOIX_FAMILIER_PAR_DEFAUT;
+  const pastille = (actif: boolean) =>
+    `min-h-11 rounded-full border px-3 py-1 text-xs transition-colors ${actif ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink-muted hover:border-edge-strong"}`;
 
   return (
     <div className="flex flex-col gap-2">
@@ -96,13 +107,38 @@ export default function CreaturePilotee({
           <p className="text-xs text-ink-muted">{t("creatureSansAttaque")}</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
+            {!peutAttaquer && (
+              <li className="text-xs text-ink-muted" data-testid="familier-sans-pacte">
+                {t("familierSansPacte", { maitre })}
+              </li>
+            )}
             {attaques.map((a) => (
               <li key={a.nom} className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className="truncate text-sm font-semibold text-ink">{a.nom}</b>
                   {a.degats && <small className="truncate text-xs text-ink-muted">{a.degats}</small>}
                 </span>
-                <button type="button" onClick={() => attaquer(a)} className={BOUTON}>
+                {familier?.pacte && (
+                  <div className="flex w-full flex-col gap-1" data-testid="familier-paiement">
+                    <div className="flex flex-wrap gap-1" role="group" aria-label={t("familierPaiement")}>
+                      {paiementsProposes(familier).map((m) => (
+                        <button key={m} type="button" aria-pressed={courant.paiement === m} onClick={() => setChoix({ ...courant, paiement: m })} className={pastille(courant.paiement === m)}>
+                          {t(m === "attaque" ? "familierCederAttaque" : "familierActionBonus", { maitre })}
+                        </button>
+                      ))}
+                    </div>
+                    {familier.engagement && (
+                      <div className="flex flex-wrap gap-1" role="group" aria-label={t("familierTypeDegats")}>
+                        {typesProposes(familier).map((ty) => (
+                          <button key={ty ?? "origine"} type="button" aria-pressed={courant.type === ty} onClick={() => setChoix({ ...courant, type: ty })} className={pastille(courant.type === ty)}>
+                            {ty === null ? t("familierDegatsOrigine") : t(ty === "radiant" ? "familierRadiants" : "familierNecrotiques")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <button type="button" onClick={() => attaquer(a)} disabled={!peutAttaquer} className={BOUTON}>
                   {ti("toucheBonus", { bonus: (a.touche ?? 0) >= 0 ? `+${a.touche ?? 0}` : String(a.touche) })} ▸
                 </button>
               </li>

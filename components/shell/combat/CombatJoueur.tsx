@@ -26,6 +26,7 @@ export default function CombatJoueur({
   entityName,
   reperes = null,
   savoirDuChasseur = false,
+  perceptionTransferee = false,
   children,
 }: {
   worldSlug: string;
@@ -37,6 +38,8 @@ export default function CombatJoueur({
   reperes?: Promise<ReperesFiche | null> | null;
   /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur. */
   savoirDuChasseur?: boolean;
+  /** V4-138 (esquisse 3A) : la fiche porte la Perception transférée ; le bandeau dit par les sens de qui la joueuse perçoit. */
+  perceptionTransferee?: boolean;
   children: React.ReactNode;
 }) {
   const partage = useCombatJoueuse();
@@ -74,6 +77,7 @@ export default function CombatJoueur({
           reperes={lesReperes}
           onRelire={reliree}
           savoirDuChasseur={savoirDuChasseur}
+          perceptionTransferee={perceptionTransferee}
         />
       ) : (
         <Largeur>{children}</Largeur>

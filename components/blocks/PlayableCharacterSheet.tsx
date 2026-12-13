@@ -1,5 +1,7 @@
 "use client";
 
+import { aLaManifestation } from "@/lib/ui/pacteDeLaChaine";
+import { PERCEPTION_TRANSFEREE } from "@/src/core/rules/pacteDeLaChaine";
 import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -296,6 +298,7 @@ export default function PlayableCharacterSheet({
     ensorceleur: pastillesDeLEnsorceleur,
     rodeur: pastillesDuRodeur,
     moine: pastillesDuMoine,
+    perception: aLaManifestation(character.choices, PERCEPTION_TRANSFEREE),
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,

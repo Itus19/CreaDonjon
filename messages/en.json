@@ -184,7 +184,8 @@
     "revelee": "{nom} is found and is no longer Hidden.",
     "briseurTitre": "Horde Breaker · once per turn",
     "proieTitre": "Superior Hunter's Prey",
-    "ouvertureImpossible": "The dice tool could not open."
+    "ouvertureImpossible": "The dice tool could not open.",
+    "depuis": "From:"
   },
   "monde": {
     "nouvellesAventures": "New adventures",
@@ -2892,6 +2893,15 @@
     "faireAgir": "Act with {nom}",
     "creatureSansAttaque": "This creature has no attack to roll; the GM plays its other actions.",
     "erreurCreature": "Could not read this creature.",
+    "familierSansPacte": "A familiar does not attack (only the Pact of the Chain of {maitre} allows it).",
+    "familierPaiement": "How to pay for the attack",
+    "familierCederAttaque": "Give up an attack of {maitre}",
+    "familierActionBonus": "Bonus Action of {maitre}",
+    "familierTypeDegats": "Damage type",
+    "familierDegatsOrigine": "Original damage",
+    "familierRadiants": "radiant",
+    "familierNecrotiques": "necrotic",
+    "perceptionTransferee": "You perceive through the senses of {label} until the end of your next turn.",
     "forme": "Form: {nom}",
     "seCacher": "Hide",
     "discretionCache": "Stealth {total}: hidden",
@@ -3131,6 +3141,7 @@
     },
     "activation": {
       "pacte": {"titre": "Pact weapon", "action": "Bonus Action", "invoquer": "Conjure", "lier": "Bond a weapon from the pack", "choisirArme": "Choose a weapon", "choisirArmeSac": "Choose a weapon from the pack", "aucuneArme": "No melee weapon in hand.", "typeDegats": "Damage type", "typeArme": "Weapon's type", "necrotic": "Necrotic", "psychic": "Psychic", "radiant": "Radiant", "liee": "Bonded: {arme}", "rompre": "Break", "note": "The bond breaks by itself: another pact weapon, the weapon leaves your hand, or Break.", "etiquette": "Pact", "mode": "How to take the weapon", "armeLiee": "a weapon", "armes": {"battleaxe": "Battleaxe", "club": "Club", "dagger": "Dagger", "flail": "Flail", "glaive": "Glaive", "greataxe": "Greataxe", "greatclub": "Greatclub", "greatsword": "Greatsword", "halberd": "Halberd", "handaxe": "Handaxe", "javelin": "Javelin", "lance": "Lance", "light-hammer": "Light Hammer", "longsword": "Longsword", "mace": "Mace", "maul": "Maul", "morningstar": "Morningstar", "pike": "Pike", "quarterstaff": "Quarterstaff", "rapier": "Rapier", "scimitar": "Scimitar", "shortsword": "Shortsword", "sickle": "Sickle", "spear": "Spear", "trident": "Trident", "war-pick": "War Pick", "warhammer": "War Hammer", "whip": "Whip"}},
+      "pageDesNoms": {"titre": "Page of names · {n} of {places}", "titreSimple": "Page of names", "lecture": "Reading the page…", "vide": "No name written.", "effacer": "Erase", "choisir": "Choose a name to write", "inscrire": "Write", "disponible": "Available · once per long rest", "utilise": "Used until the next long rest", "erreur": "The page of names could not be read or changed."},
       "quantite": "Amount",
       "retraits": "Also remove",
       "coutDuGeste": "{montants} in total",

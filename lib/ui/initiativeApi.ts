@@ -2,6 +2,7 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { PlayerTargetedRollInput, TargetedRollInput } from "@/lib/combats/schemas";
 import type { ReponseJetCible } from "@/lib/ui/initiative";
+import type { FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
 
 /**
  * Appels de l'outil Initiative (V3.1-38), sortis des composants : ils partent
@@ -244,6 +245,9 @@ export function declencherPret(campaignId: string, combatId: string, corps: { pa
 }
 
 /** V3.1-184 : une joueuse lit la créature qu'elle pilote (bloc de stats et actions), au geste « Faire agir ». */
-export function lireMaCreature(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<ParticipantCharacteristics> {
-  return appeler<ParticipantCharacteristics>(`${base(campaignId)}/${combatId}/participants/${participantId}/creature`, {}, parDefaut);
+/** V4-138 : la réponse porte `familier` quand la créature est le familier d'un occultiste (Pacte de la chaîne). */
+export type MaCreature = ParticipantCharacteristics & { familier?: FamilierDuPacte };
+
+export function lireMaCreature(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<MaCreature> {
+  return appeler<MaCreature>(`${base(campaignId)}/${combatId}/participants/${participantId}/creature`, {}, parDefaut);
 }

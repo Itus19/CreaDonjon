@@ -379,6 +379,8 @@ export interface DemandeJetCible {
   cibleId: string;
   /** V4-144 : les autres cibles cochées d'un sort de zone à sauvegarde. */
   autresCibleIds?: readonly string[];
+  /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée (sa ligne). */
+  depuis?: string;
 }
 
 /**
@@ -393,6 +395,7 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     action: demande.action,
     targetId: demande.cibleId,
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
+    ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",
     critical: options.critique ?? false,
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
@@ -457,6 +460,7 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     action,
     targetId: demande.cibleId,
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
+    ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",
     ...(options.jeton ? { damageToken: options.jeton } : {}),
   };
