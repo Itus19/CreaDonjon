@@ -640,9 +640,37 @@ export function estUnProjectile(p: { proprietes?: readonly string[]; texte?: str
   return p.texte !== undefined && /\b(arc|arbal[eè]te|fl[eè]ches?|carreaux?|(?:long|short|cross)?bows?|arrows?)\b/i.test(p.texte);
 }
 
-/** V4-181 : un mur qui dévie les projectiles ordinaires (Mur de vent) sur la ligne du tireur à la cible. */
-export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee | null {
-  return zones.find((z) => estUnMur(z) && z.zone.wall.blocks_projectiles === true && arreteEncore(z, "projectiles") && traverseLeMur(z, de, vers)) ?? null;
+/**
+ * V4-181 : le mur qui arrête un tir sur la ligne du tireur à la cible. Sans couches (Mur de vent) : un
+ * projectile ordinaire (flèche, carreau non magiques). En couches (Mur prismatique) : une attaque à distance
+ * non magique tant que la rouge tient, une magique tant que l'orange tient.
+ */
+export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point, tir: { projectile: boolean; magique: boolean } = { projectile: true, magique: false }): ZonePosee | null {
+  const arrete = (z: ZonePosee & { zone: ZoneFigee & { wall: MurFige } }): boolean => {
+    if (z.zone.wall.layers) return tir.magique ? arreteEncore(z, "magic_ranged") : arreteEncore(z, "projectiles");
+    return z.zone.wall.blocks_projectiles === true && tir.projectile && !tir.magique;
+  };
+  return zones.find((z) => estUnMur(z) && arrete(z) && traverseLeMur(z, de, vers)) ?? null;
+}
+
+/**
+ * V4-181 — la lumière que les zones donnent en un point (Mur prismatique : 30 m de lumière vive depuis son
+ * tracé, puis 30 m de faible) : la plus vive, ou `null` si aucune n'y éclaire.
+ */
+export function lumiereDesZones(zones: readonly ZonePosee[], p: Point): "bright" | "dim" | null {
+  let out: "bright" | "dim" | null = null;
+  for (const z of zones) {
+    const l = z.zone.scene?.light;
+    if (!l) continue;
+    const d = estUnMur(z)
+      ? enAnneau(z)
+        ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z))
+        : distanceAuTrace(z, p)
+      : Math.hypot(p.x - z.centre.x, p.y - z.centre.y);
+    if (d <= l.bright + EPS_MUR) return "bright";
+    if (d <= l.bright + l.dim + EPS_MUR) out = "dim";
+  }
+  return out;
 }
 
 /** V4-181 : un mur que les sorts et les attaques magiques à distance ne traversent pas (Mur prismatique), sur la ligne du lanceur à la cible. */

@@ -114,7 +114,9 @@ import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
 import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
-import { abriDeLaCible } from "@/src/server/services/scenePlan";
+import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
+import { estUnProjectile } from "@/src/core/rules/zones";
+import { armeMagique } from "@/src/core/rules/sheet";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { isDying } from "@/src/core/rules/deathSaves";
@@ -1565,6 +1567,12 @@ export async function proposeIntentRequest(
       console.error("Abri de la cible non mesuré", e);
     }
     if (abri && abri.bonus === null) return { error: "total_cover" };
+    // V4-181 : un Mur de vent (flèche ordinaire) ou un Mur prismatique (sa couche rouge ou orange) arrête le tir : on ne vise pas au travers.
+    const tenue = choice.kind === "weapon_attack" ? armeDuPersonnage(ctx, choice.actionId) : null;
+    if (tenue && !("error" in tenue) && tenue.weapon.isRanged) {
+      const tir = { projectile: estUnProjectile({ proprietes: tenue.weapon.properties }), magique: armeMagique(ctx.sheet, choice.actionId) };
+      if (await murQuiArreteLeTirSolo(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, targetId: target.id, tir })) return { error: "total_cover" };
+    }
     if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}, +${abri.bonus} à la CA)`;
   }
   const bonusAbri = abri?.bonus ?? 0;

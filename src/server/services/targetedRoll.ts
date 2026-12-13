@@ -14,7 +14,7 @@ import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, mod
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
-import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
+import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -1512,13 +1512,16 @@ export async function resolveTargetedRoll(
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
     if (params.preset?.attack?.forcedHit) toucheForcee = true;
-    // V4-181 : une flèche, un carreau (arme à munitions, ou attaque de monstre à l'arc ou à l'arbalète) tirés à travers un Mur de vent ratent d'office.
+    // V4-181 : une flèche, un carreau (arme à munitions, ou attaque de monstre à l'arc ou à l'arbalète) tirés à travers un Mur de vent ratent d'office ;
+    // à travers un Mur prismatique, toute attaque à distance (non magique : la couche rouge ; magique, Arme +1 : l'orange).
     const projectile = estUnProjectile({ proprietes: armeDuJet?.properties, texte: monsterAction ? `${monsterAction.name} ${monsterAction.description ?? ""}` : undefined });
-    if (!attaqueRatee && projectile && attaquant && attaquant.pos_x !== null && target.pos_x !== null) {
-      const devie = await murQuiDevieEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: tousParticipants, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquant.pos_x), y: Number(attaquant.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
+    const aDistance = armeDuJet ? armeDuJet.properties.includes("ranged") : projectile || (monsterAction !== null && /ranged attack|attaque à distance/i.test(monsterAction.description ?? ""));
+    const magique = action.kind === "weapon" && ctx !== null && armeMagique(ctx.sheet, action.itemId);
+    if (!attaqueRatee && aDistance && attaquant && attaquant.pos_x !== null && target.pos_x !== null) {
+      const devie = await murQuiDevieEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: tousParticipants, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquant.pos_x), y: Number(attaquant.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, tir: { projectile, magique } });
       if (devie) {
         attaqueRatee = true;
-        fait(`${devie} dévie le projectile vers le haut : l'attaque rate.`);
+        fait(`${devie} arrête le tir : l'attaque rate.`);
       }
     }
     // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.

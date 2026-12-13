@@ -277,6 +277,11 @@ export const zZoneScene = z.object({
   darkness: z.enum(["normal", "magical"]).optional(),
   difficult_terrain: z.boolean().optional(),
   silence: z.boolean().optional(),
+  /**
+   * V4-181 : la zone éclaire : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà,
+   * comptés depuis son tracé pour un mur (Mur prismatique : 30 et 30), depuis son centre sinon.
+   */
+  light: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
 });
 
 /**

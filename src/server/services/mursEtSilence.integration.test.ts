@@ -19,6 +19,7 @@ const { lanceurSousSilence } = await import("./silenceAuLancer");
 const { castSpell } = await import("./characterActions");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
 const { resolveTargetedRoll } = await import("./targetedRoll");
+const { lumiereEnPlace } = await import("./combatPerception");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -234,6 +235,14 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const couches = plan.ok ? plan.zones.find((z) => z.label === "Mur prismatique")?.mur?.couches : undefined;
     expect(couches?.ca).toBe(10);
     expect(couches?.liste.filter((c) => c.tombee).map((c) => c.id)).toEqual(["rouge", "orange"]);
+    // V4-181 : dans un combat sombre, le mur éclaire : lumière vive à 30 m de son tracé, faible 30 m plus loin.
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const gob = lignes.find((l) => l.id === ligne.Gobelin)!;
+    const sombre = { id: combatId, lighting: "dark" };
+    const en = (x: number, y: number) => lumiereEnPlace(client(gm), { combat: sombre, rows: lignes, who: { ...gob, pos_x: x, pos_y: y }, campaignId, locale: "fr" });
+    expect(await en(150, 170)).toBe("bright");
+    expect(await en(150, 200)).toBe("dim");
+    expect(await en(150, 260)).toBe("dark");
     await admin.from("combat_participants").delete().eq("id", objet.id);
   }, 90000);
 

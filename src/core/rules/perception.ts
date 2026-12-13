@@ -1,6 +1,6 @@
 import { distance, type Point } from "./geometry";
 import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
-import { sceneSurLaVue, type ZonePosee } from "./zones";
+import { lumiereDesZones, sceneSurLaVue, type ZonePosee } from "./zones";
 
 /**
  * V3.1-180 (ADR 0078) — qui voit qui, en fonctions PURES. Les entrées : la
@@ -66,9 +66,12 @@ const RANG: Record<Lighting, number> = { dark: 0, dim: 1, bright: 2 };
 const EPS = 1e-9;
 
 /** La lumière en un point : la plus vive de l'ambiante et des sources (une source n'assombrit jamais). */
-export function lightAt(p: Point | null, world: Pick<PerceptionWorld, "ambient" | "sources">): Lighting {
+export function lightAt(p: Point | null, world: Pick<PerceptionWorld, "ambient" | "sources"> & Partial<Pick<PerceptionWorld, "zones">>): Lighting {
   let best: Lighting = world.ambient;
   if (!p) return best;
+  // V4-181 : une zone qui éclaire (Mur prismatique) est une source de plus.
+  const deZone = world.zones && world.zones.length > 0 ? lumiereDesZones(world.zones, p) : null;
+  if (deZone && RANG[deZone] > RANG[best]) best = deZone;
   for (const s of world.sources) {
     const d = distance(s.pos, p);
     const here: Lighting = d <= s.bright + EPS ? "bright" : d <= s.bright + s.dim + EPS ? "dim" : "dark";

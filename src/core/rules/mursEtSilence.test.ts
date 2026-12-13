@@ -6,8 +6,9 @@ import { zActivationBlockData, type ActivationBlockData } from "../schemas/rule-
 import { zZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { planActivation } from "./activation";
 import { apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, type ActiveDurableEffect } from "./durableEffects";
-import { canSee, type Perceiver, type PerceptionWorld } from "./perception";
+import { canSee, lightAt, type Perceiver, type PerceptionWorld } from "./perception";
 import { refusComposantes } from "./composantes";
+import { armeMagique } from "./sheet";
 import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
@@ -17,6 +18,7 @@ import {
   coupsActifs,
   frapperUneCouche,
   longueurDuTrace,
+  lumiereDesZones,
   murPoseParCoudes,
   brechesDuMur,
   degatsDesPans,
@@ -598,5 +600,46 @@ describe("V4-181 (esquisse A) — le Mur de vent posé à coudes, jusqu'à 15 m"
     expect(murQuiDevie([coude], { x: 3, y: 3 }, { x: 3, y: 5 })).toBeNull();
     // Deux touches refont un mur droit : le tracé à coudes ne tient plus.
     expect(murPoseParDeuxPoints(pose.wall, z.zone.area, { x: 0, y: 0 }, { x: 5, y: 0 }).wall.trace).toBeUndefined();
+  });
+});
+
+describe("V4-181 — les derniers écarts du Mur prismatique : sa lumière, les tirs magiques", () => {
+  const prismeAvec = (conds: string[]) => {
+    const effets = lancer("prismatic-wall", 9).map((e, i) => effectFromRow({ id: `row-${i}`, ...effectToRow(e, e.instanceId) }, MAGE)!);
+    return zonesPosees(effets, () => ({ x: 10, y: 10 }), undefined, (e) => couchesTombees(e.zone.wall!, conds))[0]!;
+  };
+
+  it("lumière vive à 30 m de son tracé, faible 30 m de plus, rien au-delà ; dans le noir, l'ogre près du mur se voit", () => {
+    const z = prismeAvec([]);
+    expect(lumiereDesZones([z], { x: 10, y: 35 })).toBe("bright");
+    expect(lumiereDesZones([z], { x: 10, y: 60 })).toBe("dim");
+    expect(lumiereDesZones([z], { x: 10, y: 80 })).toBeNull();
+    expect(lightAt({ x: 10, y: 60 }, { ambient: "dark", sources: [], zones: [z] })).toBe("dim");
+    const monde: PerceptionWorld = { ambient: "dark", sources: [], planned: true, zones: [z] };
+    const humain: Perceiver = { id: "h", pos: { x: 10, y: 25 }, conditions: [], senses: {} };
+    expect(canSee(humain, { id: "ogre", pos: { x: 12, y: 30 }, conditions: [], senses: {} }, monde)).toBe("clear");
+  });
+
+  it("un tir non magique s'arrête sur la rouge, un tir magique sur l'orange ; le Mur de vent laisse passer la flèche magique", () => {
+    const z = prismeAvec([]);
+    const de = { x: 10, y: 5 };
+    const vers = { x: 10, y: 15 };
+    expect(murQuiDevie([z], de, vers, { projectile: false, magique: false })).toBe(z);
+    expect(murQuiDevie([z], de, vers, { projectile: true, magique: true })).toBe(z);
+    const sansRouge = prismeAvec(["couche:rouge:x"]);
+    expect(murQuiDevie([sansRouge], de, vers, { projectile: true, magique: false })).toBeNull();
+    expect(murQuiDevie([sansRouge], de, vers, { projectile: true, magique: true })).toBe(sansRouge);
+    const sansOrange = prismeAvec(["couche:rouge:x", "couche:orange:x"]);
+    expect(murQuiDevie([sansOrange], de, vers, { projectile: true, magique: true })).toBeNull();
+    const vent = poser(lancer("wind-wall", 3), { x: 10, y: 10 });
+    expect(murQuiDevie([vent], de, vers, { projectile: true, magique: true })).toBeNull();
+    expect(murQuiDevie([vent], de, vers, { projectile: false, magique: false })).toBeNull();
+  });
+
+  it("une arme est magique quand un modificateur « avec cette arme » vient d'elle (Arme +1, Arme sacrée)", () => {
+    const mod = (source: string) => ({ target: "attack.weapon", op: "add" as const, value: 1, source, label: "Arme +1", when: { this_item: true } });
+    const fiche = { rollModifiers: [mod("item:arc")] } as unknown as Parameters<typeof armeMagique>[0];
+    expect(armeMagique(fiche, "arc")).toBe(true);
+    expect(armeMagique(fiche, "arbalete")).toBe(false);
   });
 });

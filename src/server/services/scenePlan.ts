@@ -727,3 +727,31 @@ export async function murQuiArreteLeSortSolo(
   });
   return mur && mur.bonus === null ? mur.label : null;
 }
+
+/**
+ * V4-181 — en solo, un mur qui arrête le tir du personnage vers la cible (Mur de vent : une flèche ordinaire ;
+ * Mur prismatique : un tir non magique tant que la rouge tient, magique tant que l'orange tient) : son nom, ou
+ * `null`. Coût : les lignes du combat en cours ; les effets seulement si un objet de sort est posé.
+ */
+export async function murQuiArreteLeTirSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string; tir: { projectile: boolean; magique: boolean } },
+): Promise<string | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+  const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
+  const cible = params.targetId.startsWith("participant:") ? rows.find((r) => r.id === params.targetId.slice("participant:".length)) : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+  if (!tireur || !cible || tireur.pos_x === null || tireur.pos_y === null || cible.pos_x === null || cible.pos_y === null) return null;
+  const { murQuiDevieEntreLesLignes } = await import("@/src/server/services/zonesLecture");
+  return murQuiDevieEntreLesLignes(supabase, {
+    campaignId: params.campaignId,
+    combatId: scene.activeCombatId,
+    lignes: rows,
+    pcEntityIds: new Set([params.actorEntityId]),
+    callerIsGm: true,
+    de: { x: Number(tireur.pos_x), y: Number(tireur.pos_y) },
+    vers: { x: Number(cible.pos_x), y: Number(cible.pos_y) },
+    tir: params.tir,
+  });
+}

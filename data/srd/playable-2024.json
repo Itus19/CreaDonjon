@@ -15484,6 +15484,12 @@
                 }
               }
             ],
+            "scene": {
+              "light": {
+                "bright": 30,
+                "dim": 30
+              }
+            },
             "wall": {
               "blocks_sight": true,
               "blocks_projectiles": true,
@@ -15782,6 +15788,12 @@
                 }
               }
             ],
+            "scene": {
+              "light": {
+                "bright": 30,
+                "dim": 30
+              }
+            },
             "wall": {
               "blocks_sight": true,
               "blocks_projectiles": true,
@@ -15847,25 +15859,6 @@
               "layers_ac": 10
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Le mur produit une Lumière vive sur une distance de 30 m et une Lumière faible sur 30 m de plus",
-          "missing": "La lumière du mur n'éclaire pas la scène du moteur.",
-          "brick": "other"
-        },
-        {
-          "text": "les attaques à distance magiques ne peuvent traverser cette couche",
-          "missing": "Les sorts sont arrêtés (attaque de sort ou sauvegarde visée à travers le mur) ; une arme magique tirée à distance se juge à la main, la couche orange ne le sait pas.",
-          "brick": "other"
-        },
-        {
-          "text": "le sort passe-muraille, ou un autre sort de niveau supérieur ou égal capable d’ouvrir un portail sur une surface solide, détruit cette couche",
-          "missing": "Seul Passe-muraille défait la couche verte ; un autre sort qui ouvre un passage se juge à la main (le MJ défait la couche).",
-          "brick": "other"
         }
       ]
     }

@@ -1255,9 +1255,10 @@ export async function jouerTourDesPnj(
       // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
       const attaque = await attaqueContre(pnj, cible, attaqueLue);
       // V4-181 : un Mur de vent sur la ligne de tir dévie la flèche ou le carreau, qui rate.
-      const devie = attaque.ranged && estUnProjectile({ texte: attaque.name }) && at[pnj.id] && at[cible.id] ? murQuiDevie(zonesDuCombat, at[pnj.id]!, at[cible.id]!) : null;
+      // V4-181 : à travers un Mur prismatique, toute attaque à distance non magique (la couche rouge).
+      const devie = attaque.ranged && at[pnj.id] && at[cible.id] ? murQuiDevie(zonesDuCombat, at[pnj.id]!, at[cible.id]!, { projectile: estUnProjectile({ texte: attaque.name }), magique: false }) : null;
       if (devie) {
-        faits.push(`${avant ? `${pnj.label}${avant.replace(/ et$/, "")}, puis` : pnj.label} tire (${attaque.name}) : ${devie.label} dévie le projectile vers le haut, l'attaque rate.`);
+        faits.push(`${avant ? `${pnj.label}${avant.replace(/ et$/, "")}, puis` : pnj.label} tire (${attaque.name}) : ${devie.label} arrête le tir, l'attaque rate.`);
         avant = "";
         continue;
       }

@@ -814,6 +814,15 @@ export type RollQuery = (
   item?: string;
 };
 
+/**
+ * V4-181 — l'arme de cet objet du sac est-elle magique ? Un modificateur « avec cette arme » vient de l'objet
+ * lui-même (Arme +1) ou d'un effet lié à lui (Arme magique, Arme sacrée). La couche orange du Mur prismatique
+ * arrête son tir ; la rouge et le Mur de vent, non.
+ */
+export function armeMagique(sheet: Pick<DerivedSheet, "rollModifiers">, itemId: string): boolean {
+  return sheet.rollModifiers.some((m) => m.when?.this_item === true && m.source === `item:${itemId}`);
+}
+
 export interface RollBonusResult {
   value: number;
   dice: BonusDie[];

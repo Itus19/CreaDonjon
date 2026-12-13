@@ -87,7 +87,7 @@ export async function zonesDeLaVue(
 ): Promise<ZonePosee[]> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const { zones } = await lireLesZones(supabase, p);
-  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness || z.zone.wall?.blocks_sight);
+  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness || z.zone.scene?.light || z.zone.wall?.blocks_sight);
 }
 
 /** Les libérations offertes à une ligne (Toile : entravée dedans), d'après les zones déjà lues. */
@@ -356,11 +356,11 @@ export async function murEntreLesLignes(
 /** V4-181 — le mur qui dévie un projectile tiré de `de` vers `vers` (Mur de vent) : son nom, ou `null`. Même coût que `murEntreLesLignes`. */
 export async function murQuiDevieEntreLesLignes(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; tir?: { projectile: boolean; magique: boolean } },
 ): Promise<string | null> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
-  return murQuiDevie(zones, p.de, p.vers)?.label ?? null;
+  return murQuiDevie(zones, p.de, p.vers, p.tir)?.label ?? null;
 }
 
 /**

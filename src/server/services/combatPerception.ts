@@ -151,12 +151,23 @@ export async function recomputeMasking(
  */
 export async function lumiereEnPlace(
   supabase: TypedClient,
-  params: { combat: Pick<CombatRow, "lighting">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; campaignId: string; locale: Locale; loaded?: readonly CharacterActionContext[] },
+  params: {
+    combat: Pick<CombatRow, "lighting" | "id">;
+    rows: readonly CombatParticipantRow[];
+    who: CombatParticipantRow;
+    campaignId: string;
+    locale: Locale;
+    loaded?: readonly CharacterActionContext[];
+    /** V4-181 : pour lire les zones qui éclairent (une joueuse passe par la lecture signée). Absent : le MJ. */
+    callerIsGm?: boolean;
+  },
 ): Promise<Lighting> {
   const ambient = lightingOf(params.combat);
   const pos = posOf(params.who);
   if (ambient === "bright" || !pos) return ambient;
   const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  // V4-181 : une zone qui éclaire (Mur prismatique), lue seulement quand un objet de sort est posé.
+  const zones = await zonesDeLaVue(supabase, { campaignId: params.campaignId, combatId: params.combat.id, lignes: params.rows, pcEntityIds: pcIds, callerIsGm: params.callerIsGm ?? true });
   const pjs = params.rows.filter((r) => r.entity_id !== null && pcIds.has(r.entity_id) && posOf(r) !== null);
   const fiches = await Promise.all(pjs.map((r) => params.loaded?.find((c) => c.entityId === r.entity_id) ?? resolveCharacterActionContext(supabase, r.entity_id!, params.campaignId, params.locale)));
   const sources = pjs.flatMap((r, i) => {
@@ -164,7 +175,7 @@ export async function lumiereEnPlace(
     const lumiere = fiche ? perceiverFromSheet(r, fiche).light : null;
     return lumiere ? [lumiere] : [];
   });
-  return lightAt(pos, { ambient, sources });
+  return lightAt(pos, { ambient, sources, zones });
 }
 
 /**
@@ -199,7 +210,7 @@ export async function lumiereDuLanceurEnPlace(
  */
 export async function voitLePoint(
   supabase: TypedClient,
-  params: { combat: Pick<CombatRow, "lighting">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; point: Point; fiche: CharacterActionContext; campaignId: string; locale: Locale },
+  params: { combat: Pick<CombatRow, "lighting" | "id">; rows: readonly CombatParticipantRow[]; who: CombatParticipantRow; point: Point; fiche: CharacterActionContext; campaignId: string; locale: Locale },
 ): Promise<boolean> {
   const moi = perceiverFromSheet(params.who, params.fiche);
   if (lightingOf(params.combat) === "bright" && !moi.who.conditions.includes("blinded")) return true;
