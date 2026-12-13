@@ -47,6 +47,12 @@ describe("capsuleDuTour", () => {
     const budget = { at: "2:1", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 3, extraMovement: 4.5 };
     expect(capsuleDuTour({ budget, combat, rang: 2, vitesseMetres: 6 })).toMatchObject({ metresRestants: 7.5, metresTotal: 10.5 });
   });
+  it("V4-90 : la case Interaction se barre une fois l'interaction gratuite prise ce tour", () => {
+    expect(capsuleDuTour({ budget: null, combat, rang: 2, vitesseMetres: 9 }).interaction).toBe(true);
+    const budget = { at: "2:1", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0, moved: 0, interaction: true };
+    expect(capsuleDuTour({ budget, combat, rang: 2, vitesseMetres: 9 }).interaction).toBe(false);
+    expect(capsuleDuTour({ budget: { ...budget, at: "1:1" }, combat, rang: 2, vitesseMetres: 9 }).interaction).toBe(true);
+  });
   it("une vitesse nulle donne une barre vide, sans division par zéro", () => {
     expect(capsuleDuTour({ budget: null, combat, rang: 1, vitesseMetres: 0 }).fraction).toBe(0);
   });
@@ -86,7 +92,7 @@ describe("actionsDeBaseDuVolet", () => {
   });
   it("branche celles que le code sait jouer, en combat seulement", () => {
     const enCombat = Object.fromEntries(actionsDeBaseDuVolet({ enCombat: true }).map((a) => [a.cle, a.branche]));
-    expect(enCombat).toMatchObject({ dodge: "commune", dash: "commune", disengage: "commune", help: "aide", hide: "cacher", ready: "pret", attack: "aucune", grapple: "aucune", utilize: "aucune" });
+    expect(enCombat).toMatchObject({ dodge: "commune", dash: "commune", disengage: "commune", help: "aide", hide: "cacher", ready: "pret", attack: "aucune", grapple: "aucune", study: "etudier", influence: "influencer", utilize: "utiliser" });
     expect(actionsDeBaseDuVolet({ enCombat: false }).every((a) => a.branche === "aucune")).toBe(true);
   });
 });

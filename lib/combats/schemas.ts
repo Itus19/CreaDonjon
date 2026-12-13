@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
 import { zDesDeLaTable } from "@/src/core/dice/deLaTable";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "@/src/core/schemas/techniquesDuMoine";
@@ -141,6 +142,33 @@ export const commonActionSchema = z
   .strict()
   .refine((v) => v.action !== "help" || v.allyParticipantId !== undefined, { message: "Aider qui ? Choisis un allié." })
   .refine((v) => v.allyParticipantId !== v.participantId, { message: "On n'aide pas soi-même." });
+
+/**
+ * V4-90 — les actions qui restent à la table (esquisse A) : l'interaction
+ * gratuite, Influencer (une compétence d'Influence, le MJ peut accorder ou
+ * refuser sans test), Étudier une créature, Utiliser un outil. Listes fermées.
+ */
+export const remainingActionSchema = z.object({
+  participantId: z.string().uuid(),
+  action: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("interaction") }).strict(),
+    z
+      .object({
+        kind: z.literal("influence"),
+        cibleId: z.string().uuid(),
+        skill: z.enum(["persuasion", "deception", "intimidation", "performance", "animal_handling"]),
+        disposition: z.enum(["disposee", "reticente"]).optional(),
+      })
+      .strict(),
+    z.object({ kind: z.literal("study"), cibleId: z.string().uuid() }).strict(),
+    z.object({ kind: z.literal("utilize"), outil: z.string().min(1).max(80), usage: z.string().min(1).max(80) }).strict(),
+  ]),
+}).strict();
+
+export type RemainingActionInput = z.infer<typeof remainingActionSchema>;
+
+/** V4-185 : le MJ pose l'ordre des effets simultanés d'un monstre (sa ligne de combat). */
+export const effectOrderParticipantSchema = z.object({ participantId: z.string().uuid(), preference: z.enum(PREFERENCES_D_ORDRE) }).strict();
 
 /**
  * V4-67 — Se tenir prêt à la table : préparer (déclencheur et action en listes

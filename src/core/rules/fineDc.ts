@@ -149,6 +149,8 @@ export interface DcDetail {
 
 export interface FineDcResult {
   dc: number;
+  /** V4-90 : l'outil du sac dont le test se sert (outils de voleur pour une serrure) : la règle des outils s'applique au jet. */
+  outil?: string;
   advantage: "advantage" | "disadvantage" | null;
   detail: DcDetail;
 }
@@ -196,7 +198,8 @@ function conditionsFor(task: CheckTask, scene: FineDcScene): DcCondition[] {
   if (scene.haste && CAREFUL.has(task)) out.push({ label: "hâte", delta: 2 });
 
   if (task === "lock") {
-    out.push(scene.tools.includes("thieves-tools") ? { label: "outils de voleur", delta: -2 } : { label: "sans outils de voleur", delta: 5 });
+    // V4-90 : avec les outils de voleur, la règle 2024 des outils joue sur le jet (maîtrise, avantage), pas sur le DD.
+    if (!scene.tools.includes("thieves-tools")) out.push({ label: "sans outils de voleur", delta: 5 });
   } else if (task === "climb" && CLIMB_TOOLS.some((t) => scene.tools.includes(t))) {
     out.push({ label: scene.tools.includes("climbers-kit") ? "matériel d'escalade" : "corde", delta: -2 });
   } else if (task === "force" && scene.tools.includes("crowbar")) {
@@ -218,6 +221,7 @@ export function fineDc(params: { base: { label: string; dc: number }; task: Chec
     dc: total,
     advantage: adv === dis ? null : adv ? "advantage" : "disadvantage",
     detail: { base: params.base, conditions, total },
+    ...(params.task === "lock" && params.scene.tools.includes("thieves-tools") ? { outil: "thieves-tools" } : {}),
   };
 }
 

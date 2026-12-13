@@ -1,4 +1,6 @@
 import "server-only";
+import { ordreDesEffetsSimultanes, preferenceDeLaLigne } from "@/src/core/rules/effetsSimultanes";
+import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -281,11 +283,18 @@ export async function zonesALaBascule(
     const ligne = lignes.find((l) => l.id === m.ligne!.id) ?? m.ligne;
     const cle = porteurDeLaLigne(ligne, p.pcEntityIds);
     // D11 : l'effet de chaque tour du porteur.
-    const periodiques = periodiquesDuMoment(scene.effets, cle, m.moment);
+    // V4-90 : plusieurs effets au même moment : l'ordre des effets simultanés (soins d'abord, puis le plus ancien, par défaut).
+    // V4-183 (choix A) : pour un personnage, la préférence posée d'avance (lue seulement quand deux effets tombent ensemble).
+    const duMoment = periodiquesDuMoment(scene.effets, cle, m.moment);
+    // V4-185 : pour un monstre, celle que le MJ a posée sur sa ligne.
+    const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
+    const preference = duMoment.length < 2 ? undefined : estPj && ligne.entity_id ? (await getEntityRuntimeState(supabase, ligne.entity_id, p.campaignId)).ordre_des_effets : preferenceDeLaLigne(zTurnUsage.safeParse(ligne.turn_usage).data?.once);
+    const periodiques = ordreDesEffetsSimultanes(duMoment, { cle: (x) => x.instanceId, soigne: (x) => x.effet.kind === "heal", ...(preference ? { preference } : {}) });
     if (periodiques.length > 0) {
       const who = `participant:${ligne.id}`;
       const effets: ResolvedEffect[] = [];
       const dites: string[] = [];
+      if (periodiques.length > 1) dites.push(`${ligne.label}, ${periodiques.length} effets au même moment (${preference === "degats" ? "dégâts d'abord" : preference === "arrivee" ? "dans l'ordre d'arrivée" : "soins d'abord"}${preference ? ", son choix" : ""})`);
       for (const per of periodiques) {
         // V4-115 (F5) : un effet de chaque tour qui ne joue pas après certains dégâts subis depuis son dernier tour.
         const empeche = m.moment === "turn_start" ? periodiqueEmpeche(per.effet, typesSubis(Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [])) : null;

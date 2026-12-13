@@ -286,6 +286,8 @@ export async function revealCluesFromCheck(
     if (view.ac !== undefined) parts.push(`CA ${view.ac}`);
     if (view.hp !== undefined) parts.push(`${view.hp} PV`);
     for (const action of view.actions) parts.push(`sait se battre : ${action.name}`);
+    // V4-90 (Étude) : ce que le savoir apprend de ce genre de créature.
+    for (const trait of view.traits) parts.push(`trait : ${trait.name}`);
   }
   if (gearData) {
     const view = playerViewOfInventory(gearData, fresh);

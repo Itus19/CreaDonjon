@@ -2,10 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { resolveCheckRoll } from "@/src/core/rules/action";
+import { seCacherPour } from "@/src/server/services/turnBudgetWrite";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { checkCombatAccess, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
@@ -14,18 +15,25 @@ import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/ser
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
-import { recomputeMasking } from "@/src/server/services/combatPerception";
+import { recomputeMasking, vuesPourSeCacher } from "@/src/server/services/combatPerception";
+import { conditionPourSeCacher, DD_SE_CACHER, raisonSansAbri } from "@/src/core/rules/cache";
+import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
 
-/** Se cacher (règles 2024) : un test de Dextérité (Discrétion) contre DD 15 ; réussi, la créature est Cachée, avec ce total. */
-export const DD_SE_CACHER = 15;
+/** Se cacher (règles 2024) : un test de Dextérité (Discrétion) contre DD 15 (V4-90 : lu dans les données) ; réussi, la créature est Cachée, avec ce total. */
+export { DD_SE_CACHER };
 
 export type HideResult =
-  | { ok: true; participantId: string; total: number; hidden: boolean }
-  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" };
+  | { ok: true; participantId: string; total: number; hidden: boolean; /** V4-183 : payé en action bonus (Ruse). */ enBonus: boolean; /** Hors budget : l'action était déjà prise (signalé, pas bloqué). */ over: boolean }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" }
+  /** V4-90 : posée sur le plan, à découvert (ni abri important ni visibilité nulle) : refusé sans dé. */
+  | { ok: false; reason: "no_cover"; message: string }
+  /** V4-183 : un état interdit l'action (son nom dans le message) : rien n'est lancé ni payé. */
+  | { ok: false; reason: "interdit"; message: string };
 
 /**
  * V3.1-181 (ADR 0078) — Se cacher. Le serveur lance le test (règle 8) : la
@@ -61,6 +69,30 @@ export async function hideParticipant(
   if (!row || row.combat_id !== combat.id) return { ok: false, reason: "not_found" };
 
   const ctx = entityId ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
+
+  // V4-90 : sur le plan, il faut un abri important ou total, ou une visibilité nulle, face à chaque ennemi qui regarde.
+  const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const obstacles = await lireObstacles(supabase, combat.id);
+  const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const vues = await vuesPourSeCacher(supabase, {
+    combat,
+    rows: lignes,
+    who: row,
+    campaignId: params.campaignId,
+    worldId: campaign.worldId,
+    locale: params.locale,
+    pcEntityIds,
+    callerIsGm,
+    fiche: ctx,
+    abri: (ennemi) => abriDuPlan(obstacles, lignes, ennemi, row)?.niveau ?? "none",
+  });
+  const condition = conditionPourSeCacher(vues);
+  if (!condition.ok) return { ok: false, reason: "no_cover", message: raisonSansAbri(ctx?.entityName ?? row.label, condition.vuPar) };
+
+  // V4-183 : se cacher est l'action du tour (l'action bonus par la Ruse), payée avant le dé.
+  const paye = await seCacherPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, enBonusPermis: ctx?.sheet.bonusActionOptions ?? [], attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId });
+  if (paye?.interdit) return { ok: false, reason: "interdit", message: `${ctx?.entityName ?? row.label} ne peut pas se cacher (${paye.interdit}).` };
+
   let modificateur = 0;
   let avantage: "normal" | "advantage" | "disadvantage" = "normal";
   let des: NonNullable<typeof ctx>["sheet"]["skills"]["stealth"]["dice"] = [];
@@ -123,5 +155,5 @@ export async function hideParticipant(
     }
     await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm, locale: params.locale });
   }
-  return { ok: true, participantId: row.id, total: jet.total, hidden: cache };
+  return { ok: true, participantId: row.id, total: jet.total, hidden: cache, enBonus: paye?.enBonus === true, over: paye?.over === true };
 }

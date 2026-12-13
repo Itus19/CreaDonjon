@@ -29,6 +29,8 @@ export interface CapsuleTour {
   bonus: boolean;
   /** Attaques restantes de l'action Attaque ouverte ; 0 si aucune n'est ouverte. */
   attaques: number;
+  /** V4-90 — l'interaction gratuite avec un objet est encore libre ce tour (la seconde prend l'action). */
+  interaction: boolean;
   metresRestants: number;
   /** La vitesse plus les mètres accordés en plus ce tour. */
   metresTotal: number;
@@ -54,6 +56,7 @@ export function capsuleDuTour(p: {
     action: reste.action,
     bonus: reste.bonus,
     attaques: reste.attaques,
+    interaction: budget.interaction !== true,
     metresRestants: reste.metres,
     metresTotal: total,
     fraction: total > 0 ? Math.min(100, (reste.metres / total) * 100) : 0,
@@ -97,8 +100,12 @@ export function visibiliteDuGeste(permis: boolean): "visible" | "hidden" {
 export type CleActionDeBase =
   | "attack" | "dodge" | "dash" | "disengage" | "help" | "hide" | "ready" | "grapple" | "shove" | "search" | "study" | "influence" | "utilize";
 
-/** Ce que le code sait jouer : une action commune, Aider (qui nomme un allié), Se cacher, Se tenir prêt ; sinon, la phrase seule. */
-export type BrancheAction = "commune" | "aide" | "cacher" | "pret" | "aucune";
+/**
+ * Ce que le code sait jouer : une action commune, Aider (qui nomme un allié),
+ * Se cacher, Se tenir prêt, et (V4-90) Étudier, Influencer, Utiliser, qui
+ * ouvrent un choix (cible, compétence, outil) ; sinon, la phrase seule.
+ */
+export type BrancheAction = "commune" | "aide" | "cacher" | "pret" | "etudier" | "influencer" | "utiliser" | "aucune";
 
 const BRANCHES: Record<CleActionDeBase, BrancheAction> = {
   attack: "aucune",
@@ -111,9 +118,9 @@ const BRANCHES: Record<CleActionDeBase, BrancheAction> = {
   grapple: "aucune",
   shove: "aucune",
   search: "aucune",
-  study: "aucune",
-  influence: "aucune",
-  utilize: "aucune",
+  study: "etudier",
+  influence: "influencer",
+  utilize: "utiliser",
 };
 
 /** Les treize actions de base dans l'ordre de l'auteur ; hors combat, aucune n'a de bouton (elles ont besoin d'un tour). */
