@@ -111,7 +111,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) | ☑ | Opus | sans | Les charges d'objet | — |
 | [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) | ☑ | Opus | sans | Révéler, relever un mort, dissiper | — |
 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter | — |
-| [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table | — |
+| [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☑ | Opus | sans | Imposer une conduite, tirer sur une table | — |
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☑ | Opus | sans | Créatures légendaires et régénération | — |
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
@@ -166,7 +166,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-174](backlog-v4/05-toutes-les-regles-jouables/174-montrer-le-plan-aux-joueuses-a-distance.md) | ☑ | Sonnet | sans | Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse | V4-165 |
 | [V4-175](backlog-v4/05-toutes-les-regles-jouables/175-la-mort-datee-et-les-sorts-de-fin-a-la-table.md) | ☐ | Opus | sans | La mort datée, le malus du retour, et révéler, relever, dissiper à la table | V4-112 |
 | [V4-176](backlog-v4/05-toutes-les-regles-jouables/176-les-actions-de-monstres-a-declencheur-suite.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts | V4-142 |
+| [V4-178](backlog-v4/05-toutes-les-regles-jouables/178-la-conduite-imposee-au-personnage-et-a-la-table.md) | ☑ | Opus | sans | La conduite imposée au personnage, à la table et par les PNJ lanceurs | V4-114 |
 | [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☑ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
+| [V4-180](backlog-v4/05-toutes-les-regles-jouables/180-la-conduite-imposee-suite.md) | ☑ | Opus | sans | La conduite imposée, suite : le personnage dominé, l'avantage de Domination, l'errance du personnage, « Lâche » | V4-178 |
 | [V4-181](backlog-v4/05-toutes-les-regles-jouables/181-les-derniers-murs.md) | ☑ | Opus | sans | Les derniers murs : Mur de vent, Mur prismatique et ce que V4-179 laisse à la main | V4-179 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
@@ -267,6 +269,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le plan de la pièce : V3.2-140 (onglet Plan en partie : on ne voit que ce que la lumière et la vue permettent ; toucher le plan déplace le personnage ; fluidité sur un vrai téléphone et arrêt de la pluie avec « réduire les animations »).
 - Le magicien complet : V4-129 (un Évocateur de niveau 20 en combat solo : Boule de feu surchargée deux fois, contrecoup la seconde, « en épargnant » un allié ; un Trait de feu raté qui inflige la moitié ; un sort de prédilection sans emplacement puis « avec un emplacement » ; un sort maîtrisé à volonté ; après un repos court, un échange dans l'onglet Magie ; à la table, les pastilles Surcharge et épargne, et le bouton « Sans emplacement »). Avant : `npx tsx scripts/ingest-srd.ts --only=Features,Subclasses,Classes`, puis le relevé régénéré.
 - Révéler, relever, dissiper : V4-112 (en solo, lancer Détection du mal et du bien dans une pièce où se tient un mort-vivant, puis dans la pièce voisine : perçu, puis rien ; en combat, tuer un monstre puis lancer Retour à la vie sur lui dans le round : il revient avec 1 PV ; lancer Dissipation de la magie sur un allié Immobilisé : l'état tombe, le journal le dit).
+- Imposer une conduite, tirer sur une table : V4-114 (en combat solo, lancer Injonction sur un garde en disant « Fuis ! » : il s'enfuit à son tour ; Confusion sur deux gardes : chaque tour, le fil dit le d10 et ce qu'il fait ; Suggestion « arrête de te battre » : il n'attaque plus personne de ton camp).
 
 ---
 

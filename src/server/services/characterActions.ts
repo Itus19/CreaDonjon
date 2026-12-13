@@ -874,6 +874,8 @@ export async function castSpell(
     free?: boolean;
     /** V3.2-213 : le type de dégâts choisi au lancer (Orbe chromatique), quand la fiche en laisse le choix. */
     damageType?: string;
+    /** V4-114 : la variante choisie au lancer quand ce n'est pas une énergie (l'ordre d'Injonction). */
+    variant?: string;
     /**
      * V4-129 : le lancer gratuit d'une aptitude (`grantedSpells[].freeCast`). `auto` (défaut) : pris quand
      * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage) ;
@@ -1014,7 +1016,7 @@ export async function castSpell(
     const summary = spellSummary(effectsData);
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
-    const transmute = metamagie?.damageType ?? params.damageType;
+    const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
     const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
@@ -1285,14 +1287,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none" } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
@@ -1303,6 +1305,8 @@ export async function readSpellMechanics(
     // V4-151 : le genre (un mot de pouvoir) et le soin de tous les points de vie.
     genre: summary.genre,
     ...(summary.healFull ? { healFull: true } : {}),
+    // V4-114 (C18) : les ordres que le sort peut imposer, un par variante (Injonction).
+    ...(summary.orders.length > 0 ? { orders: summary.orders } : {}),
     // V4-129 : le niveau et l'école (Sort mineur appuyé, Façonneur de sorts).
     ...spellLevelAndSchool(resolved.blocksByType.get("spell_casting")),
   };

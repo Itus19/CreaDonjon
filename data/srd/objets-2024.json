@@ -1705,5 +1705,487 @@
         }
       ]
     }
+  },
+  "bag-of-tricks": {
+    "resources": [
+      {
+        "key": "uses",
+        "label": {
+          "fr": "Boules de poils",
+          "en": "Fuzzy objects"
+        },
+        "max": {
+          "op": "num",
+          "value": 3
+        },
+        "recharge": "dawn"
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "pull",
+          "label": {
+            "fr": "Tirer une boule de poils"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "uses",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "roll_table",
+              "label": "Sac à malices gris",
+              "die": 8,
+              "entries": [
+                {
+                  "from": 1,
+                  "to": 1,
+                  "label": "Belette",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "weasel"
+                    }
+                  ]
+                },
+                {
+                  "from": 2,
+                  "to": 2,
+                  "label": "Rat géant",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "giant-rat"
+                    }
+                  ]
+                },
+                {
+                  "from": 3,
+                  "to": 3,
+                  "label": "Blaireau",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "badger"
+                    }
+                  ]
+                },
+                {
+                  "from": 4,
+                  "to": 4,
+                  "label": "Sanglier",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "boar"
+                    }
+                  ]
+                },
+                {
+                  "from": 5,
+                  "to": 5,
+                  "label": "Panthère",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "panther"
+                    }
+                  ]
+                },
+                {
+                  "from": 6,
+                  "to": 6,
+                  "label": "Blaireau géant",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "giant-badger"
+                    }
+                  ]
+                },
+                {
+                  "from": 7,
+                  "to": 7,
+                  "label": "Loup sanguinaire",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "dire-wolf"
+                    }
+                  ]
+                },
+                {
+                  "from": 8,
+                  "to": 8,
+                  "label": "Élan géant",
+                  "effects": [
+                    {
+                      "action": "summon",
+                      "who": "self",
+                      "creature": "giant-elk"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "variants": [
+            {
+              "id": "gray",
+              "label": {
+                "fr": "Sac gris"
+              },
+              "effects": [
+                {
+                  "action": "roll_table",
+                  "label": "Sac à malices gris",
+                  "die": 8,
+                  "entries": [
+                    {
+                      "from": 1,
+                      "to": 1,
+                      "label": "Belette",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "weasel"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 2,
+                      "to": 2,
+                      "label": "Rat géant",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-rat"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 3,
+                      "to": 3,
+                      "label": "Blaireau",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "badger"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 4,
+                      "to": 4,
+                      "label": "Sanglier",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "boar"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 5,
+                      "to": 5,
+                      "label": "Panthère",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "panther"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 6,
+                      "to": 6,
+                      "label": "Blaireau géant",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-badger"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 7,
+                      "to": 7,
+                      "label": "Loup sanguinaire",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "dire-wolf"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 8,
+                      "to": 8,
+                      "label": "Élan géant",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-elk"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "rust",
+              "label": {
+                "fr": "Sac rouille"
+              },
+              "effects": [
+                {
+                  "action": "roll_table",
+                  "label": "Sac à malices rouille",
+                  "die": 8,
+                  "entries": [
+                    {
+                      "from": 1,
+                      "to": 1,
+                      "label": "Rat",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "rat"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 2,
+                      "to": 2,
+                      "label": "Chouette",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "owl"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 3,
+                      "to": 3,
+                      "label": "Mastiff",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "mastiff"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 4,
+                      "to": 4,
+                      "label": "Chèvre",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "goat"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 5,
+                      "to": 5,
+                      "label": "Chèvre géante",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-goat"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 6,
+                      "to": 6,
+                      "label": "Sanglier géant",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-boar"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 7,
+                      "to": 7,
+                      "label": "Lion",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "lion"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 8,
+                      "to": 8,
+                      "label": "Ours brun",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "brown-bear"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "tan",
+              "label": {
+                "fr": "Sac fauve"
+              },
+              "effects": [
+                {
+                  "action": "roll_table",
+                  "label": "Sac à malices fauve",
+                  "die": 8,
+                  "entries": [
+                    {
+                      "from": 1,
+                      "to": 1,
+                      "label": "Chacal",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "jackal"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 2,
+                      "to": 2,
+                      "label": "Singe",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "ape"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 3,
+                      "to": 3,
+                      "label": "Babouin",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "baboon"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 4,
+                      "to": 4,
+                      "label": "Bec de hache",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "axe-beak"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 5,
+                      "to": 5,
+                      "label": "Ours noir",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "black-bear"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 6,
+                      "to": 6,
+                      "label": "Belette géante",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-weasel"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 7,
+                      "to": 7,
+                      "label": "Hyène géante",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "giant-hyena"
+                        }
+                      ]
+                    },
+                    {
+                      "from": 8,
+                      "to": 8,
+                      "label": "Tigre",
+                      "effects": [
+                        {
+                          "action": "summon",
+                          "who": "self",
+                          "creature": "tiger"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    }
   }
 }

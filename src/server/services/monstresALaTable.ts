@@ -622,7 +622,10 @@ async function jouer(
     for (const [id, figes] of Object.entries(lance.figes ?? {})) {
       const c = cibles.find((x) => x.id === id);
       if (!c) continue;
-      const mode = modeDemande(c, caracDuSort);
+      // V4-180 (Domination) : le PJ que le PNJ combat sauvegarde avec l'Avantage ; un désavantage l'annule.
+      const modeLu = modeDemande(c, caracDuSort);
+      const modeCombine = resume.save?.advantageIfFighting ? combinerTous(modeLu ?? "normal", "advantage") : (modeLu ?? "normal");
+      const mode = modeCombine === "normal" ? null : modeCombine;
       const tenue =
         etatsDuSort.length > 0 && (mecanique.concentration || resume.repeatSave)
           ? effectToRow(effetDEtatsDuSort({ sortKey: sort.key, nom: nomDuSort, porteur: `participant:${id}`, lanceurId: acteur.id, etats: etatsDuSort, concentration: mecanique.concentration === true, repete: repeteDemande, round: p.combat.round }), sort.key)

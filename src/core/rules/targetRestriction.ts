@@ -57,6 +57,36 @@ export function creatureTypeOf(raw: string): string | null {
 
 const norm = (value: string) => value.trim().toLowerCase();
 
+/** Les quatorze types du SRD, leur nom français (sans accent ni tiret) vers la clé anglaise. */
+const TYPES_FR: Record<string, string> = {
+  aberration: "aberration",
+  bete: "beast",
+  celeste: "celestial",
+  artificiel: "construct",
+  creature_artificielle: "construct",
+  dragon: "dragon",
+  elementaire: "elemental",
+  fee: "fey",
+  fielon: "fiend",
+  geant: "giant",
+  humanoide: "humanoid",
+  monstruosite: "monstrosity",
+  vase: "ooze",
+  plante: "plant",
+  mort_vivant: "undead",
+};
+
+/**
+ * V4-180 — le type d'un bloc de stats, saisi en français ou en anglais
+ * (« Humanoïde (gobelinoïde) », « Mort-vivant », « Beast »), en clé du SRD
+ * (`humanoid`, `undead`, `beast`) ; vide : `null`.
+ */
+export function typeDeCreatureSrd(raw: string): string | null {
+  const t = raw.trim().toLowerCase().split("(")[0]!.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_");
+  if (t === "") return null;
+  return TYPES_FR[t] ?? t.split("_")[0]!;
+}
+
 const estTaille = (t: string): t is Taille => (TAILLES as readonly string[]).includes(t);
 
 /**

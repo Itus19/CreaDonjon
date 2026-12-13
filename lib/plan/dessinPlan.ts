@@ -1,4 +1,4 @@
-import type { PlanView, PlanViewExit, PlanViewFurniture, PlanViewPerson } from "@/src/core/rules/planView";
+import type { PlanView, PlanViewExit, PlanViewFurniture, PlanViewGround, PlanViewPerson } from "@/src/core/rules/planView";
 import type { EffetsMeteo } from "@/lib/carte/calques";
 
 /**
@@ -38,6 +38,7 @@ export const COULEURS_PLAN = {
   pluie: "rgba(170,190,215,.55)",
   neige: "rgba(240,244,250,.9)",
   brume: "rgba(190,195,200,.18)",
+  auSol: "#e3b35c",
 } as const;
 
 export type VueDuPlanRecue = PlanView & { cle: string };
@@ -379,6 +380,31 @@ function dessinerPersonne(ctx: CanvasRenderingContext2D, p: Pick<PlanViewPerson,
   ctx.fillText(p.kind === "pc" ? "@" : initiales(p.name), p.x, p.y + 0.01);
 }
 
+/**
+ * V4-180 (esquisse B, choix de l'auteur) — un objet au sol : un cercle pointillé à sa place, et son étiquette
+ * « Épée longue · au sol » au-dessus, toujours lisible, sans survol.
+ */
+function dessinerAuSol(ctx: CanvasRenderingContext2D, o: PlanViewGround) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(o.x, o.y, 0.26, 0, Math.PI * 2);
+  ctx.setLineDash([0.08, 0.06]);
+  ctx.lineWidth = 0.05;
+  ctx.strokeStyle = COULEURS_PLAN.auSol;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const texte = `${o.label} · au sol`;
+  ctx.font = `500 0.22px ui-sans-serif, system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.lineWidth = 0.08;
+  ctx.strokeStyle = COULEURS_PLAN.jetonEncre;
+  ctx.strokeText(texte, o.x, o.y - 0.32);
+  ctx.fillStyle = COULEURS_PLAN.auSol;
+  ctx.fillText(texte, o.x, o.y - 0.32);
+  ctx.restore();
+}
+
 function dessinerMeteo(ctx: CanvasRenderingContext2D, vue: PlanView, meteo: EffetsMeteo, temps: number) {
   const surface = vue.width * vue.depth;
   if (meteo.pluie > 0) {
@@ -456,6 +482,9 @@ export function dessinerPlan(ctx: CanvasRenderingContext2D, s: ScenePlan) {
     ctx.fillRect(cx - 3, cy - 3, 6, 6);
   }
   ctx.restore();
+
+  // 3 bis. V4-180 : les objets au sol vus maintenant, sous les jetons.
+  for (const o of vue.ground ?? []) dessinerAuSol(ctx, o);
 
   // 4. Les gens, seulement ceux que le personnage voit maintenant.
   for (const p of vue.people) {

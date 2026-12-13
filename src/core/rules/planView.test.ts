@@ -95,3 +95,18 @@ describe("la vue du plan envoyée au client (V3.2-140)", () => {
     expect(vue.people.map((p) => p.id)).toEqual(["pj"]);
   });
 });
+
+describe("les objets au sol sur le plan (V4-180)", () => {
+  it("n'envoie que ceux des cases vues, avec leur nom", () => {
+    const vue = planViewOf(entree({ ground: [
+      { id: "epee", label: "Épée longue", at: { x: 1, y: 3 } },
+      { id: "dague", label: "Dague cachée", at: { x: 8, y: 3 } },
+    ] }));
+    expect(vue.ground).toEqual([{ id: "epee", label: "Épée longue", x: 1, y: 3 }]);
+    expect(JSON.stringify(vue)).not.toContain("Dague cachée");
+  });
+
+  it("sans objet au sol, la liste est vide", () => {
+    expect(planViewOf(entree()).ground).toEqual([]);
+  });
+});

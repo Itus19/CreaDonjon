@@ -40,6 +40,15 @@ export interface PlanViewInput {
   exposure: RoomExposure;
   /** Les sorties qui donnent dehors, par leur `to`. Par défaut : « dehors ». */
   outside?: readonly string[];
+  /** V4-180 : ce qui est tombé au sol (Injonction « Lâche »), là où c'est tombé. */
+  ground?: readonly { id: string; label: string; at: Point }[];
+}
+
+export interface PlanViewGround {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
 }
 
 export interface PlanViewFurniture {
@@ -84,6 +93,8 @@ export interface PlanView {
   exits: PlanViewExit[];
   furniture: PlanViewFurniture[];
   people: PlanViewPerson[];
+  /** V4-180 : les objets au sol des cases vues. */
+  ground?: PlanViewGround[];
   exposure: RoomExposure;
 }
 
@@ -155,6 +166,13 @@ export function planViewOf(input: PlanViewInput): PlanView {
     })
     .map((p) => ({ id: p.id, name: p.name, kind: p.kind, x: p.at.x, y: p.at.y }));
 
+  const ground: PlanViewGround[] = (input.ground ?? [])
+    .filter((o) => {
+      const c = cellOf(plan, o.at);
+      return c !== null && seen(c);
+    })
+    .map((o) => ({ id: o.id, label: o.label, x: o.at.x, y: o.at.y }));
+
   return {
     width: plan.width,
     depth: plan.depth,
@@ -166,6 +184,7 @@ export function planViewOf(input: PlanViewInput): PlanView {
     exits,
     furniture,
     people,
+    ground,
     exposure: input.exposure,
   };
 }

@@ -35,6 +35,8 @@ export interface LigneCompacte {
   anneau: FractionsAnneau | null;
   actif: boolean;
   horsCombat: boolean;
+  /** V4-114 (esquisse table A) : la conduite imposée suivie (« Confusion · d10 = 4 : ne bouge pas, ne fait rien »). */
+  conduite?: string | null;
   /** V4-173 (esquisse 4A) : le Savoir du chasseur sur la proie marquée (rendu à la seule rôdeuse). */
   savoir?: string;
   /** V4-126 : la ligne « 2e tour » d'un Voleur (même `id` que sa ligne ; à rendre en pointillés avec l'étiquette). */
@@ -60,7 +62,7 @@ export function avecSecondsToursCompacts(
   });
 }
 
-export function lignesCompactes(participants: readonly CombatParticipantRow[], actifId: string | null): LigneCompacte[] {
+export function lignesCompactes(participants: readonly CombatParticipantRow[], actifId: string | null, conduites: readonly { participantId: string; texte: string }[] = []): LigneCompacte[] {
   return participants.map((p, i) => {
     const etats = etatsDe(p);
     return {
@@ -74,6 +76,7 @@ export function lignesCompactes(participants: readonly CombatParticipantRow[], a
       anneau: fractionsAnneau(p),
       actif: p.id === actifId,
       horsCombat: p.hp_max !== null && p.hp_max > 0 && (p.hp_current ?? 0) <= 0,
+      conduite: conduites.filter((c) => c.participantId === p.id).map((c) => c.texte).join(" ; ") || null,
     };
   });
 }

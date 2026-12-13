@@ -42,15 +42,24 @@ export async function deplacerJeton(
  * du plan et après un geste ou une bascule de tour, jamais en boucle
  * (docs/QUOTAS.md). Une panne laisse le plan sans zones, et se voit en console.
  */
-export async function lireZonesDurables(campaignId: string, combatId: string): Promise<ZoneDurable[]> {
+/** V4-114 (esquisse table A) — la conduite imposée d'une ligne, en une pastille (le MJ seul la reçoit). */
+export interface ConduiteDeLigne {
+  participantId: string;
+  texte: string;
+}
+
+export async function lireZonesDurables(campaignId: string, combatId: string): Promise<{ zones: ZoneDurable[]; conduites: ConduiteDeLigne[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
     console.error("Zones du plan illisibles", res.status);
-    return [];
+    return { zones: [], conduites: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const zones = corps && typeof corps === "object" ? (corps as { zones?: unknown }).zones : null;
-  return Array.isArray(zones) ? (zones as ZoneDurable[]) : [];
+  const lu = corps && typeof corps === "object" ? (corps as { zones?: unknown; conduites?: unknown }) : {};
+  const conduites = Array.isArray(lu.conduites)
+    ? lu.conduites.filter((c): c is ConduiteDeLigne => !!c && typeof c === "object" && typeof (c as ConduiteDeLigne).participantId === "string" && typeof (c as ConduiteDeLigne).texte === "string")
+    : [];
+  return { zones: Array.isArray(lu.zones) ? (lu.zones as ZoneDurable[]) : [], conduites };
 }
 
 /** V4-108 — une libération offerte (Toile) : qui, de quelle zone, quel test. */

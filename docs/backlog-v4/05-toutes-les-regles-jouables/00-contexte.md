@@ -73,7 +73,7 @@ Décisions de l'auteur du 9 décembre : ce chantier avance en parallèle du réc
 | [V4-111](111-les-charges-d-objet.md) | ☐ | Opus | sans | Les charges d'objet |
 | [V4-112](112-reveler-relever-dissiper.md) | ☑ | Opus | sans | Révéler, relever un mort, dissiper |
 | [V4-113](113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter |
-| [V4-114](114-imposer-une-conduite.md) | ☐ | Opus | sans | Imposer une conduite, tirer sur une table |
+| [V4-114](114-imposer-une-conduite.md) | ☑ | Opus | sans | Imposer une conduite, tirer sur une table |
 | [V4-115](115-legendaires-et-regeneration.md) | ☐ | Opus | sans | Créatures légendaires et régénération |
 | [V4-116](116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain |
 | [V4-117](117-les-convocations-en-formules.md) | ☐ | Opus | sans | Les créatures convoquées dont le profil suit le niveau |

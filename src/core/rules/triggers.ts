@@ -10,6 +10,7 @@ import { brancheAvecDerobade } from "./roublard";
 import { REVEAL_KINDS, type RevealKind } from "./reveler";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
+import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
 
 /**
  * V3-A1 — Les declencheurs, en donnees (specs/moteur-de-jeu.md §4).
@@ -141,6 +142,14 @@ export type ConditionNode =
 export const TRANSFER_WHEN = ["any", "down"] as const;
 export type TransferWhen = (typeof TRANSFER_WHEN)[number];
 
+/** V4-114 (G4) : une entrée de table tirée, ses faces (bornes comprises) et ses effets. */
+export interface RollTableEntry {
+  from: number;
+  to: number;
+  label: string;
+  effects: EffectNode[];
+}
+
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
 export const ATTACK_REACHES = ["melee", "ranged"] as const;
 /** V4-55, V4-112 (C16) — ce qu'un effet `reveal` peut révéler : `reveler.ts`. */
@@ -168,7 +177,16 @@ export type CreatureChoices = z.infer<typeof zCreatureChoices>;
 
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
 export type EffectNode =
-  | { action: "saving_throw"; who: string; ability: string; dc: FormulaNode; on_fail?: EffectNode[]; on_pass?: EffectNode[] }
+  | {
+      action: "saving_throw";
+      who: string;
+      ability: string;
+      dc: FormulaNode;
+      on_fail?: EffectNode[];
+      on_pass?: EffectNode[];
+      /** V4-180 (Domination) : la cible a l'Avantage si le lanceur ou ses alliés la combattent (lu par le lanceur, en combat). */
+      advantage_if_fighting?: true;
+    }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
    * Le bonus se lit dans les nombres de l'attaquant ; la CA, dans ceux de la
@@ -277,6 +295,13 @@ export type EffectNode =
   | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
   /**
+   * V4-114 (brique G4) — la table tirée : le serveur lance `die`, et les
+   * effets de l'entrée désignée s'enchaînent dans la foulée (Sac à malices :
+   * la créature qui sort du sac). Remplace « le MJ décide » quand le SRD
+   * donne une table (`tableTiree.ts`).
+   */
+  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[] }
+  /**
    * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
    * `range_m` mètres : la magie (Détection de la magie), des créatures par type
    * (Détection du mal et du bien), les poisons et maladies. Le service fait la
@@ -362,6 +387,8 @@ export type ResolvedEffect =
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number };
       /** V4-151 : une mort (Mot de pouvoir mortel), pas des dégâts — le montant vide les PV et passe le maximum. */
       lethal?: true;
+      /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
+      by?: string;
     }
   /** V4-151 : le seuil lu ; `hp` et `under` valent `null` quand les PV de la cible sont inconnus (aucune branche suivie). */
   | { action: "hp_threshold"; who: string; max: number; hp: number | null; under: boolean | null }
@@ -384,6 +411,8 @@ export type ResolvedEffect =
   | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
+  /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
+  | { action: "roll_table"; label: string; die: number; roll: number; entry: string | null }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
   | {
@@ -472,6 +501,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       dc: zFormulaNode,
       on_fail: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
+      advantage_if_fighting: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -579,6 +609,20 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       .refine((e) => e.spells !== undefined || e.tags !== undefined || e.conditions !== undefined, { message: "Mettre fin à un effet : par niveau de sort, par étiquette ou par état." }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
+    z
+      .object({
+        action: z.literal("roll_table"),
+        label: z.string().min(1).max(80),
+        die: z.number().int().min(2).max(DE_DE_TABLE_MAX),
+        entries: z
+          .array(z.object({ from: z.number().int().min(1), to: z.number().int().min(1), label: z.string().min(1).max(80), effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger) }))
+          .min(2)
+          .max(20),
+      })
+      .superRefine((e, ctx) => {
+        const erreur = erreurDePlages(e.die, e.entries);
+        if (erreur) ctx.addIssue({ code: "custom", message: erreur });
+      }),
   ]),
 );
 
@@ -778,6 +822,7 @@ export function effectBranches(e: EffectNode): readonly (readonly EffectNode[])[
   if (e.action === "saving_throw") return [e.on_fail ?? [], e.on_pass ?? []];
   if (e.action === "attack") return [e.on_hit ?? [], e.on_miss ?? []];
   if (e.action === "hp_threshold") return [e.on_under ?? [], e.on_over ?? []];
+  if (e.action === "roll_table") return e.entries.map((x) => x.effects);
   return [];
 }
 
@@ -982,6 +1027,11 @@ function resolveEffect(
         },
         branch: [],
       };
+    }
+    case "roll_table": {
+      // V4-114 (G4) : le dé est lancé ICI, par le moteur (règle 8) ; l'entrée désignée se joue dans la foulée.
+      const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
+      return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
     }
     case "end_effect": {
       // V4-112 (C20) : le niveau d'emplacement et le bonus d'incantation, lus dans les nombres de qui agit.

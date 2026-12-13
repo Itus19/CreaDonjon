@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8 ; puis V4-112, C16, C17 et C20 : 71, 2 et 6).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8 ; puis V4-112, C16, C17 et C20 : 71, 2 et 6 ; puis V4-114, C18 et G4 : 73, 1 et 5).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -75,7 +75,7 @@
 | C15 | Profil de créature en formules | PV, CA, maîtrise, bonus d'attaque, DD et nombre d'attaques selon le niveau de l'emplacement ou les nombres du lanceur (`stat_block.profile_formulas`, `creatureProfile`, V4-117) ; calculé au lancer, posé sur la ligne de combat ; ses variantes au choix (`profile_formulas.variants`, V4-121) ; une créature au choix parmi des formes ou un type et un FP maximal, une seule à la fois (`summon.creature_choices`, `replaces`, V4-122) | existe | — | 4 | Convocation de dragon, Appel de destrier, Appel de familier, Convocation d'élémentaire (Manuel) | — |
 | C16 | Révéler | détecter dans un rayon la magie (et l'école d'un sort), des créatures par type, les poisons et maladies, à travers ce qui ne bloque pas (30 cm de pierre, de terre ou de bois, 2,5 cm de métal, une feuille de plomb, un mur de pièce) ; une créature inconnue n'est pas nommée ; effet `reveal` (`what`, `creature_types`, `range_m`), `reveler.ts` (V4-112) ; lire les pensées reste au récit | existe | — | 3 | Détection de la magie, Détection du mal et du bien, Doppelganger | — |
 | C17 | Relever un mort | délai maximal, PV rendus (un nombre ou tous), malus aux Tests d20 qui baisse par repos long, ni vieillesse ni Mort-vivant selon le sort, anatomie restituée, corps neuf ; effet `raise_dead`, `relever.ts` (V4-112) ; la date de la mort et le malus posé : V4-175 | existe | — | 1 | Retour à la vie, Rappel à la vie, Résurrection | — |
-| C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel | manque | — | 5 | Suggestion, Injonction, Confusion | V4-114 |
+| C18 | Imposer une conduite | le prochain tour de la cible pris dans une liste fermée (approcher, fuir, lâcher, s'arrêter), « ne vous attaque pas », duel ; brique `conduct` d'un effet qui dure (`conduite.ts`), un ordre fixé (la variante du sort, ou « Sers » pour Domination) ou une table tirée à la bascule de tour (`tirerALaBascule`) | existe | — | 5 | Suggestion, Injonction, Confusion, Domination | — |
 | C19 | Effet seulement décrit | `narrate_hint` et une ligne `coverage` : l'échappatoire, comptée comme lacune | existe | — | 0 | — | — |
 | C20 | Mettre fin à un effet qui dure | par niveau de sort (au-delà, un test d'incantation contre 10 + le niveau), par étiquette fermée (`curse`), par état (Charmé, Pétrifié) ; tous, ou un seul au choix ; effet `end_effect`, `dissiper.ts`, l'expiration `ended` (V4-112) | existe | — | 4 | Dissipation de la magie, Délivrance des malédictions, Restauration suprême | — |
 
@@ -138,7 +138,7 @@
 | G1 | Effet sur un objet du monde | ouvrir, réparer, verrouiller, briser, contenir | manque | — | 2 | Sac sans fond, Carafe intarissable | V4-116 |
 | G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD | manque | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | V4-116 |
 | G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan | manque | — | 1 | Téléportation | V4-116 |
-| G4 | Table tirée | « le MJ décide » devenu une table ou un choix contraint en données ; `variants` existe, la table tirée non | partielle | — | 8 | Confusion, Sac à malices | V4-114 |
+| G4 | Table tirée | « le MJ décide » devenu une table ou un choix contraint en données ; effet `roll_table` (un dé, des plages, des effets par entrée) et table de conduite (`tableTiree.ts`) | existe | — | 8 | Confusion, Sac à malices | — |
 
 ## 2. Les comptes par brique
 
@@ -181,7 +181,7 @@
 | C15 | Profil de créature en formules | existe | 1 | 3 | 4 | — |
 | C16 | Révéler | existe | 2 | 1 | 3 | — |
 | C17 | Relever un mort | existe | 1 | 0 | 1 | — |
-| C18 | Imposer une conduite | manque | 4 | 1 | 5 | — |
+| C18 | Imposer une conduite | existe | 4 | 1 | 5 | — |
 | C19 | Effet seulement décrit | existe | 0 | 0 | 0 | — |
 | C20 | Mettre fin à un effet qui dure | existe | 2 | 2 | 4 | — |
 | D1 | Effet qui dure | existe | 38 | 9 | 47 | — |
@@ -218,7 +218,7 @@
 | G1 | Effet sur un objet du monde | manque | 2 | 0 | 2 | — |
 | G2 | Illusion à percer | manque | 3 | 0 | 3 | — |
 | G3 | Voyage lointain | manque | 1 | 0 | 1 | — |
-| G4 | Table tirée | partielle | 2 | 6 | 8 | — |
+| G4 | Table tirée | existe | 2 | 6 | 8 | — |
 
 ## 3. La couverture de l'échantillon
 
@@ -305,7 +305,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 8 | [V4-111](backlog-v4/05-toutes-les-regles-jouables/111-les-charges-d-objet.md) Les charges d'objet | A5 | ≈ 60 | ≈ 45 | 47 objets magiques regagnent des charges |
 | 9 | ☑ [V4-112](backlog-v4/05-toutes-les-regles-jouables/112-reveler-relever-dissiper.md) Révéler, relever un mort, dissiper | C16, C17, C20 | ≈ 55 | ≈ 45 | 21 sorts de détection, 19 qui mettent fin à un sort |
 | 10 | ☑ [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
-| 11 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
+| 11 | ☑ [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
 | 12 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) Créatures légendaires et régénération | F3, F5 | ≈ 65 | 0 seul | 32 monstres ont la Résistance légendaire ; Régénération, Robustesse de mort-vivant |
 | 13 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) Le monde répond aux sorts : objets, illusions, voyage lointain | G1, G2, G3 | ≈ 70 | ≈ 35 | 21 sorts d'illusion, 19 de voyage entre plans ou lieux |
 | 14 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) Les créatures convoquées dont le profil suit le niveau | C15 | ≈ 10 au SRD | ≈ 10 | Convocation de dragon, Appel de destrier ; **17 fiches personnelles** (9 sorts de convocation, 8 esprits) ; **fait** (le profil ; les fiches personnelles restent à saisir) |
@@ -378,17 +378,17 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Brique
 | 18 | Contresort | Sort 3 | A8 A3 C1 | **A8** | brique manquante |
 | 19 | Dissipation de la magie | Sort 3 | A1 A3 B1 C20 | — | exprimable (V4-112) |
 | 20 | Rappel à la vie | Sort 3 | A1 A3 A4 B1 C17 | — | exprimable (V4-112) |
-| 21 | Suggestion | Sort 2 | A1 A3 B1 C1 C18 D1 | **C18** | brique manquante |
+| 21 | Suggestion | Sort 2 | A1 A3 B1 C1 C18 D1 | — | exprimable (V4-114) |
 | 22 | Mur de feu | Sort 4 | A1 A3 B2 D5 D6 D1 C1 C3 | *B2* **D5** *D6* | brique manquante |
 | 23 | Métamorphose | Sort 4 | A1 A3 B1 B3 C1 C13 C5 D1 | *B3* | à compléter |
 | 24 | Convocation de dragon | Sort 5 | A1 A3 C14 C15 D1 | — | exprimable (V4-117) |
-| 25 | Injonction | Sort 1 | A1 A3 B1 C1 C18 | **C18** | brique manquante |
+| 25 | Injonction | Sort 1 | A1 A3 B1 C1 C18 | — | exprimable (V4-114) |
 | 26 | Restauration suprême | Sort 5 | A1 A3 A4 B1 C6 C20 | — | exprimable (V4-112) |
 | 27 | Image silencieuse | Sort 1 | A1 A3 G2 D1 D7 | **G2** *D7* | brique manquante |
 | 28 | Porte dimensionnelle | Sort 4 | A1 A3 C12 | **C12** | brique manquante |
 | 29 | Charme-personne | Sort 1 | A1 A3 B1 B3 C1 E7 C6 D1 D10 | *B3* **E7** **D10** | brique manquante |
 | 30 | Téléportation | Sort 7 | A1 A3 G3 | **G3** | brique manquante |
-| 31 | Confusion | Sort 4 | A1 A3 B2 C1 D1 D2 G4 C18 | *B2* *G4* **C18** | brique manquante |
+| 31 | Confusion | Sort 4 | A1 A3 B2 C1 D1 D2 G4 C18 | *B2* | à compléter |
 
 ### Aptitudes et dons (31 règles)
 
@@ -402,7 +402,7 @@ Les codes en **gras** manquent, les codes en *italique* sont partiels. « Brique
 | 6 | Esquive instinctive | Roublard 5 | A7 | — | exprimable |
 | 7 | Imposition des mains | Paladin 1 | A1 A2 C4 C6 | — | exprimable |
 | 8 | Inspiration bardique | Barde 1 | A1 A2 B1 D3 A7 | — | exprimable |
-| 9 | Renvoi des morts-vivants | Prêtre 2 | A1 A2 B2 B3 C1 C6 D1 C18 | *B2* *B3* **C18** | brique manquante |
+| 9 | Renvoi des morts-vivants | Prêtre 2 | A1 A2 B2 B3 C1 C6 D1 C18 | *B2* *B3* | à compléter |
 | 10 | Forme sauvage | Druide 2 | A1 A2 C13 C5 E10 D1 | — | exprimable |
 | 11 | Déplacement sans armure | Moine 2 | E1 E4 | — | exprimable |
 | 12 | Déluge de coups | Moine 2 | A1 A2 E5 | *E5* | à compléter |
@@ -531,7 +531,7 @@ Briques étroites (§7) :
 | 23 | Tarot fantasmagorique | Objet merveilleux | A1 G2 | **G2** | brique manquante |
 | 24 | Armure en adamantium | Armure | D9 | *D9* | à compléter |
 | 25 | Baguette de boules de feu | Baguette | A5 C9 | — | exprimable (V4-111) |
-| 26 | Sac à malices | Objet merveilleux | G4 C14 A5 | *G4* | à compléter |
+| 26 | Sac à malices | Objet merveilleux | G4 C14 A5 | — | exprimable (V4-114) |
 
 ### Créatures (25 règles)
 
