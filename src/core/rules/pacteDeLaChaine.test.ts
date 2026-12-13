@@ -7,7 +7,6 @@ import type { Rng } from "@/src/core/dice/rng";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import {
   vitesseInvestie,
-  ddInvestiDuTexte,
   lancerDepuisDemande,
   ACTIVATION_ATTAQUE_DU_FAMILIER,
   ENGAGEMENT_DU_MAITRE,
@@ -158,19 +157,6 @@ describe("V4-138 — lancer depuis l'espace de la créature liée", () => {
     expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "vesper", distanceM: 19.5 })).toEqual({ ok: false, raison: "trop_loin" });
     expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "autre", distanceM: 3 })).toEqual({ ok: false, raison: "sans_lien" });
     expect(lancerDepuis({ effets, porteur: "participant:grisaille", lanceur: "vesper", distanceM: null })).toEqual({ ok: true });
-  });
-});
-
-describe("V4-138 — le DD investi lu dans le texte d'une attaque de la table", () => {
-  it("dit le DD du lanceur à la place de celui de la fiche", () => {
-    expect(ddInvestiDuTexte("Attaque d'arme au corps à corps : +4. Touché : 1 perforant, et la cible doit réussir un jet de sauvegarde de Constitution DD 12 ou être empoisonnée.", 15, "Ysolde")).toBe(
-      "Engagement du maître des chaînes : la sauvegarde de cette attaque se fait contre le DD 15 d'Ysolde, pas le DD 12 de la fiche.",
-    );
-    expect(ddInvestiDuTexte("Hit: 1 piercing. The target must succeed on a DC 10 Constitution saving throw.", 14, "Ysolde")).toContain("DD 14");
-  });
-  it("ne dit rien sans sauvegarde, ni sans DD de lanceur", () => {
-    expect(ddInvestiDuTexte("Touché : 1d4 tranchant.", 15, "Ysolde")).toBeNull();
-    expect(ddInvestiDuTexte("sauvegarde de Constitution DD 12", null, "Ysolde")).toBeNull();
   });
 });
 

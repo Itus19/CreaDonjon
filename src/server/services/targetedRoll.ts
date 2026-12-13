@@ -11,7 +11,9 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { ddInvestiDuTexte, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
+import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
+import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
+import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -1708,9 +1710,32 @@ export async function resolveTargetedRoll(
           ? await engagementDuFamilier(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier?.type ?? null, locale: params.locale })
           : null;
       const investi = engagement?.type ?? null;
-      // Le MJ joue la sauvegarde d'après le texte de l'action : le journal lui donne le DD du maître.
-      const ddInvesti = engagement ? ddInvestiDuTexte(monsterAction.description ?? "", engagement.dd, engagement.maitre) : null;
-      if (ddInvesti) fait(ddInvesti);
+      // V4-138 : la sauvegarde que la touche impose (« Constitution Saving Throw: DC 12… Failure: Poisoned ») est demandée
+      // à la cible comme celle d'un sort, ses dégâts lancés par le serveur ; un familier investi impose le DD de son maître.
+      const attaqueLue = npcAttackFromAction(actionDeFiche(monsterAction));
+      const sauvegarde = sauvegardeALaTouche((attaqueLue && engagement?.dd != null ? attaqueInvestie(attaqueLue, { type: null, dd: engagement.dd }) : attaqueLue)?.onHit);
+      if (sauvegarde) {
+        const issueLancee = (i: IssueALaTouche) => {
+          let degats = 0;
+          for (const d of i.degats) {
+            const r = resolveDamageRoll({ formula: formatFormulaNode(d.formule), critical: false }, rngDegats);
+            degats += r.total;
+            shown.push(r);
+          }
+          const type = i.degats.find((d) => d.type)?.type;
+          return { damage: degats, ...(type ? { damage_type: type } : {}), conditions: i.etats };
+        };
+        const etatsImposes = [...new Set([...sauvegarde.echec.etats, ...sauvegarde.reussite.etats])];
+        const libelle = `${monsterAction.name} · JS ${ABILITY_LABELS[sauvegarde.ability]} DD ${sauvegarde.dc}`;
+        demandesDeZone.push({
+          cible: target,
+          label: libelle,
+          ability: sauvegarde.ability,
+          dc: sauvegarde.dc,
+          effect: zSaveRequestEffect.parse({ on_fail: issueLancee(sauvegarde.echec), on_success: issueLancee(sauvegarde.reussite), ...(etatsImposes.length > 0 ? { source: { conditions: etatsImposes } } : {}) }),
+        });
+        fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[sauvegarde.ability]} DD ${sauvegarde.dc} demandée (${monsterAction.name})${engagement?.dd != null ? `, au DD de ${engagement.maitre} (Engagement du maître des chaînes)` : ""}.`);
+      }
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;
         const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);

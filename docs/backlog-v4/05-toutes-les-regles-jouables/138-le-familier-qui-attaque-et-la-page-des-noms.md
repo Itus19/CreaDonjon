@@ -25,10 +25,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Table : pastilles de paiement et de type sur la carte de la créature pilotée, Résistance par la Réaction du lanceur (sujet `damage_against_familiar`), carte « Page des noms » sur la fiche, pastille « Depuis » au jet de sort et bandeau du lien sur l'écran de combat.
 - Chute à 0 : le Présent des sauveurs garde la créature inscrite à 1 point de vie, une fois par repos long, payé par l'occultiste.
 
-**Complété** (« Compléter d'abord », 13 décembre 2026). En solo, un sort « depuis » la créature liée mesure son abri depuis elle (18 m au plus), et le familier touché ouvre la fenêtre des dégâts de son maître (la Résistance par sa Réaction). À la table, la touche d'un familier investi rappelle au journal le DD des sorts du maître pour la sauvegarde que dit le texte de l'attaque.
+**Complété** (« Compléter d'abord », 13 décembre 2026). En solo, un sort « depuis » la créature liée mesure son abri depuis elle (18 m au plus), et le familier touché ouvre la fenêtre des dégâts de son maître (la Résistance par sa Réaction). 
 
 **Complété encore** (2e « Compléter d'abord »). Le bloc de stats du familier investi, lu au combat (carte pilotée, caractéristiques du MJ), porte le vol de 12 m, ou la nage si la forme vole déjà aussi vite. En solo et en combat, écrire son propre nom coûte l'action de l'occultiste, effacer un nom son action Magie ; un autre écrit le sien une fois le calme revenu.
 
 **Complété une 3e fois.** À la table, l'attaque d'un familier sans paiement est refusée pour tout le monde, MJ compris.
 
-**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas ; la sauvegarde d'une attaque de créature à la table reste jouée par le MJ (le journal lui donne le DD).
+**Complété une 4e fois.** À la table, la sauvegarde qu'une attaque de créature impose à la touche (briques `play` ou texte du SRD) est demandée à la cible comme celle d'un sort, dégâts lancés par le serveur ; un familier investi impose le DD des sorts de son maître (`src/core/rules/sauvegardeALaTouche.ts`).
+
+**Limites.** Le familier ne se déplace pas sur le plan en solo (il aide son maître), donc sa vitesse n'y joue pas.
