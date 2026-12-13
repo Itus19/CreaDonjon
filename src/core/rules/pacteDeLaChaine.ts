@@ -9,6 +9,8 @@ import type { NpcAttack } from "@/src/core/rules/npcRolls";
 
 /** Les clés des règles (aptitudes et manifestations occultes, `invocations-2024.json`). */
 export const PACTE_DE_LA_CHAINE = "pact-of-the-chain";
+/** L'activation qui dit le pacte sur la fiche (`playable-2024.json`) : cachée des cartes, le moteur la joue. */
+export const ACTIVATION_ATTAQUE_DU_FAMILIER = "pact-familiar-attack";
 export const ENGAGEMENT_DU_MAITRE = "eldritch-invocation-investment-of-the-chain-master";
 export const PRESENT_DES_SAUVEURS = "eldritch-invocation-gift-of-the-protectors";
 export const PERCEPTION_TRANSFEREE = "eldritch-invocation-gaze-of-two-minds";
@@ -118,4 +120,14 @@ export function pageDesNoms(choices: Readonly<Record<string, unknown>>): string[
 export function perceptionDemandee(texte: string): boolean {
   const t = sansAccents(texte);
   return /\b(par (les|ses) (yeux|sens|oreilles)|a travers (les|ses) (yeux|sens)|perception transferee)\b/.test(t);
+}
+
+/** La phrase d'un refus de paiement, pour le journal ou le récit. */
+export function refusDuFamilier(raison: string, nom: string, familier: string): string {
+  if (raison === "sans_engagement") return `${nom} ne peut ordonner l'attaque de son familier par une action Bonus qu'avec l'Engagement du maître des chaînes.`;
+  if (raison === "sans_bonus") return `${nom} n'a plus d'action Bonus ce tour pour faire attaquer son familier.`;
+  if (raison === "sans_attaque") return `${nom} n'a plus d'attaque à céder à son familier ce tour.`;
+  if (raison === "sans_reaction") return `${familier} a déjà utilisé sa Réaction ce round : il ne peut pas attaquer.`;
+  if (raison === "sans_pacte") return `${familier} est un familier : il ne peut pas attaquer (seul le Pacte de la chaîne de ${nom} le permet).`;
+  return `${familier} ne peut pas attaquer.`;
 }

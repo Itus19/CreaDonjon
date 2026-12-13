@@ -13,6 +13,7 @@ import {
   ENGAGEMENT_DU_MAITRE,
   PACTE_DE_LA_CHAINE,
   paiementDuFamilier,
+  refusDuFamilier,
 } from "@/src/core/rules/pacteDeLaChaine";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -45,12 +46,6 @@ function attaqueDuFamilier(attaques: readonly NpcAttack[]): NpcAttack | null {
   return utiles.find((a) => a.melee) ?? utiles[0] ?? null;
 }
 
-const RAISONS: Record<string, (nom: string, familier: string) => string> = {
-  sans_engagement: (nom) => `${nom} ne peut ordonner l'attaque de son familier par une action Bonus qu'avec l'Engagement du maître des chaînes.`,
-  sans_bonus: (nom) => `${nom} n'a plus d'action Bonus ce tour pour faire attaquer son familier.`,
-  sans_attaque: (nom) => `${nom} n'a plus d'attaque à céder à son familier ce tour.`,
-  sans_reaction: (_nom, familier) => `${familier} a déjà utilisé sa Réaction ce round : il ne peut pas attaquer.`,
-};
 
 /**
  * V4-138 — le Pacte de la chaîne en solo : « mon familier attaque le garde ».
@@ -89,7 +84,7 @@ export async function familierDuPacteSolo(
     bonusLibre: lu.budget.bonus > 0,
     reactionDuFamilier: reactionLibreCeRound(usageDe(ligneFamilier), combat.round),
   });
-  if (!paiement.ok) return sansGeste((RAISONS[paiement.raison] ?? (() => `${ligneFamilier.label} ne peut pas attaquer.`))(nom, ligneFamilier.label));
+  if (!paiement.ok) return sansGeste(refusDuFamilier(paiement.raison, nom, ligneFamilier.label));
 
   const adversaires = lu.lignes.filter((l) => l.is_ally !== lu.ligne.is_ally && (l.hp_current ?? 0) > 0);
   const cible = cibleDeLaPhrase(p.text, adversaires, lu.budget.derniereCible);
@@ -158,3 +153,4 @@ export async function attaqueDuFamilierEnCombat(supabase: TypedClient, params: {
   const ligne = lu?.lignes.find((l) => l.entity_id === familier.entityId);
   return ligne ? attaqueDuFamilierDemandee(params.text, [ligne.label, ...ligne.label.split(/\s+/)]) !== null : false;
 }
+

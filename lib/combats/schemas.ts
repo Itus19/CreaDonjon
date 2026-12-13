@@ -179,6 +179,11 @@ const MAGICIEN_AU_LANCER = {
  * (première attaque du tour, de Force), renoncer à l'avantage pour un Coup brutal, puis aux dégâts qui
  * suivent la touche, l'effet du Coup brutal (deux au niveau 17). Le service vérifie tout.
  */
+/** V4-138 (esquisse 1A) : l'attaque du familier payée par une attaque cédée ou l'action Bonus de l'occultiste ; ses dégâts radiants ou nécrotiques. */
+const FAMILIER_AU_JET = z
+  .object({ paiement: z.enum(["attaque", "bonus"]).optional(), type: z.enum(["radiant", "necrotic"]).optional() })
+  .strict();
+
 const BARBARE_AU_JET = {
   reckless: z.boolean().optional(),
   brutal: z.boolean().optional(),
@@ -229,7 +234,8 @@ export const targetedRollSchema = z.object({
     z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }),
     // V4-59 (ADR 0157) : `itemSpell`, lancé depuis un objet du sac (`objet:<ligne>:<activation>`) ; `slotLevel` dit alors le niveau choisi.
     z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }),
-    z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }),
+    // V4-138 : l'attaque du familier (Pacte de la chaîne) : qui la paie, et le type investi (Engagement du maître des chaînes).
+    z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200), familier: FAMILIER_AU_JET.optional() }),
   ]),
   targetId: z.string().uuid(),
   /**
@@ -274,7 +280,7 @@ export const playerTargetedRollSchema = z
     action: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("weapon"), itemId: z.string().min(1).max(200), extra: z.literal("light").optional(), ...BARBARE_AU_JET }).strict(),
       z.object({ kind: z.literal("spell"), spellKey: z.string().min(1).max(200), slotLevel: z.number().int().min(0).max(9), ...MAGICIEN_AU_LANCER, itemSpell: ITEM_SPELL_ID.optional() }).strict(),
-      z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200) }).strict(),
+      z.object({ kind: z.literal("monster_action"), name: z.string().min(1).max(200), familier: FAMILIER_AU_JET.optional() }).strict(),
     ]),
     targetId: z.string().uuid(),
     /** V4-144 : les autres cibles cochées d'un sort à sauvegarde. */

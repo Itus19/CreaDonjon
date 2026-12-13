@@ -1,6 +1,15 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { applyRollOperations, eligibleReactions, EMPTY_TURN_USAGE, type PendingRoll } from "@/src/core/rules/rollWindow";
+import type { Rng } from "@/src/core/dice/rng";
 import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import {
+  ACTIVATION_ATTAQUE_DU_FAMILIER,
+  ENGAGEMENT_DU_MAITRE,
+  PACTE_DE_LA_CHAINE,
+  PERCEPTION_TRANSFEREE,
   attaqueDuFamilierDemandee,
   attaqueInvestie,
   CHOIX_PAGE_DES_NOMS,
@@ -82,5 +91,46 @@ describe("V4-138 — la page des noms", () => {
   it("lit la page dans les choix de la fiche", () => {
     expect(pageDesNoms({ [CHOIX_PAGE_DES_NOMS]: ["a", 3, "b"] })).toEqual(["a", "b"]);
     expect(pageDesNoms({})).toEqual([]);
+  });
+});
+
+describe("V4-138 — les fiches des manifestations se lisent et se jouent", () => {
+  const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, Record<string, unknown>>;
+  const bloc = (cle: string) => zActivationBlockData.parse((PLAYABLE[cle] as { activation: unknown }).activation);
+  const des = (): Rng => ({ nextInt: () => 0 });
+  const degats = (p: Partial<PendingRoll> = {}): PendingRoll => ({
+    kind: "damage",
+    roller: "participant:orc",
+    target: "participant:grisaille",
+    natural: null,
+    total: 9,
+    critRange: 20,
+    ac: null,
+    dc: null,
+    acBonus: 0,
+    damage: { base: 9, multiplier: 1 },
+    ...p,
+  });
+  const resistance = bloc(ENGAGEMENT_DU_MAITRE).activations[0]!;
+  const candidat = { actorId: "vesper", ruleKey: ENGAGEMENT_DU_MAITRE, activation: resistance, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 };
+  const offertes = (roll: PendingRoll) =>
+    eligibleReactions({ roll, candidates: [candidat], ctx: { actors: { vesper: { conditions: [], features: [], numbers: {} } } }, teams: { vesper: "a", "participant:orc": "b" }, stamp: "1:0", rng: des() }).choices.length;
+
+  it("la Résistance du familier s'offre à son maître seulement, et réduit de moitié", () => {
+    expect(offertes(degats({ targetFamiliarOf: "vesper" }))).toBe(1);
+    expect(offertes(degats())).toBe(0);
+    expect(offertes(degats({ targetFamiliarOf: "autre" }))).toBe(0);
+    const r = applyRollOperations(degats({ targetFamiliarOf: "vesper" }), [{ actorId: "vesper", operations: resistance.roll_operations ?? [], numbers: {} }], des());
+    expect(r.roll.total).toBe(4);
+  });
+
+  it("la Perception transférée pose son effet sur la créature touchée, jusqu'à la fin du prochain tour de l'occultiste", () => {
+    const b = bloc(PERCEPTION_TRANSFEREE);
+    expect(b.activations[0]!.cost.action).toBe("bonus");
+    expect(b.durable_effects[0]!.duration).toEqual({ unit: "until_turn_end", whose: "source", which: "next" });
+  });
+
+  it("l'attaque du familier est dite sur la fiche du pacte", () => {
+    expect(bloc(PACTE_DE_LA_CHAINE).activations[0]!.id).toBe(ACTIVATION_ATTAQUE_DU_FAMILIER);
   });
 });

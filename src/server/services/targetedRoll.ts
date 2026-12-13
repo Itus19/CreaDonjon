@@ -22,6 +22,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { estUnFamilier, payerAttaqueDuFamilierALaTable, typeInvestiPermis, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
@@ -678,6 +679,8 @@ export type TargetedRollErrorReason =
   | "untargetable"
   /** V4-161 : un mur sur la ligne, la cible a un abri total. */
   | "total_cover"
+  /** V4-138 : un familier sans le Pacte de la chaîne de son maître, ou plus rien pour payer son attaque. */
+  | "familiar_cannot_attack"
   /** V3.1-107 : un sort à sauvegarde crée une demande, réservée au MJ (ADR 0044). */
   | "save_gm_only"
   /** V4-59 (ADR 0157) : les refus d'un sort lancé depuis un objet. */
@@ -1180,6 +1183,24 @@ export async function resolveTargetedRoll(
     const abriLuAuJet = await caAvecAbri(tousParticipants);
     if (abriLuAuJet === "total") return { ok: false, reason: "total_cover" };
     const caCible = abriLuAuJet;
+    // V4-138 (esquisse 1A) : un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui paie l'attaque
+    // (une attaque cédée et la Réaction du familier, ou son action Bonus avec l'Engagement). Payé avant le jet, une fois.
+    let familierPaye: PaiementALaTable | null = null;
+    if (!params.preset && actorParticipant && estUnFamilier(actorParticipant) && action.kind === "monster_action") {
+      familierPaye = await payerAttaqueDuFamilierALaTable(supabase, {
+        campaignId: params.campaignId,
+        familier: actorParticipant,
+        participants: tousParticipants,
+        demande: action.familier,
+        round: combat.round,
+        callerIsGm: !joueur,
+        callerId: params.callerId,
+        locale: params.locale,
+      });
+      if (!familierPaye.ok && joueur) return { ok: false, reason: "familiar_cannot_attack" };
+      if (familierPaye.ok) fait(familierPaye.fait);
+      else hintsBefore.push(`${familierPaye.fait} Le MJ tranche.`);
+    }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -1346,7 +1367,7 @@ export async function resolveTargetedRoll(
       // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
       const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
       if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
-      const budget = frappeDuMoine?.cout.kind === "none" ? null : await spendTurnBudgetFor(supabase, {
+      const budget = frappeDuMoine?.cout.kind === "none" || familierPaye?.ok ? null : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
         kind: frappeDuMoine ? "bonus" : "attack",
@@ -1625,13 +1646,18 @@ export async function resolveTargetedRoll(
       for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
+      // V4-138 : l'Engagement du maître des chaînes rend radiants ou nécrotiques les dégâts physiques du familier (vérifié sur la fiche du maître).
+      const investi =
+        action.familier?.type && actorParticipant && estUnFamilier(actorParticipant)
+          ? await typeInvestiPermis(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier.type, locale: params.locale })
+          : null;
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;
         const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);
         await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts — ${monsterAction.name}`, byHand: rngDegats.servis().length > avant });
         total += roll.total;
         shown.push(roll);
-        damageType ??= part.type;
+        damageType ??= investi && ["bludgeoning", "piercing", "slashing"].includes((part.type ?? "").toLowerCase()) ? investi : part.type;
       }
       // V4-107 (B5) : un PNJ qui porte la Marque du chasseur frappe sa proie : le d6 en plus, de son type (force), à part.
       if (actorParticipant) {
@@ -1653,6 +1679,9 @@ export async function resolveTargetedRoll(
     }
     // V3.1-160 (ADR 0075) : les dégâts sont lancés, rien n'est écrit — quelqu'un peut-il réagir ?
     if (!params.preset) {
+      // V4-138 : la clé de réacteur du maître d'un familier visé (son entité pour un PJ, sa ligne sinon).
+      const maitreDuFamilier = estUnFamilier(target) ? (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.id === target.summoned_by) : undefined;
+      const cleDuMaitre = maitreDuFamilier ? (maitreDuFamilier.entity_id && pcEntityIds.has(maitreDuFamilier.entity_id) ? maitreDuFamilier.entity_id : `participant:${maitreDuFamilier.id}`) : null;
       let roll: PendingRoll = {
         kind: "damage",
         roller: ctx ? ctx.entityId : `participant:${actorParticipant?.id ?? ""}`,
@@ -1669,6 +1698,8 @@ export async function resolveTargetedRoll(
         ...(damageType ? { damageType } : {}),
         ...(avantageSournois !== undefined ? { edge: avantageSournois } : {}),
         ...(critique ? { critical: true } : {}),
+        // V4-138 (Engagement du maître des chaînes) : la cible est un familier ; son maître peut lui donner la Résistance.
+        ...(cleDuMaitre ? { targetFamiliarOf: cleDuMaitre } : {}),
         // V4-173 (Pourfendeur de colosses) : la cible est-elle déjà blessée ?
         ...(target.hp_current !== null && target.hp_max !== null ? { targetWounded: target.hp_current < target.hp_max } : {}),
         // V4-173 (Défense du chasseur supérieure) : la résistance se choisit d'après le type des dégâts.
