@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { AdvantageState } from "@/src/core/rules/action";
-import { cleDeMunition, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
+import { cleDeMunition, desavantageSousLEau, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
 import { cleDEtat } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
@@ -38,7 +38,7 @@ const neutralise = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l
 export type TirALaPose =
   | { refus: "beyond_range"; fait: string }
   | { refus: "no_ammunition"; fait: string }
-  | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null };
+  | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null; /** Faux : une attaque au corps à corps (sous l'eau). */ estUnTir: boolean };
 
 /** La ligne du sac qui fournit la munition de cette arme, la plus remplie ; `null` : aucune. */
 function ligneDeMunition(ctx: Pick<CharacterActionContext, "inventoryData">, cle: string): { id: string; qty: number } | null {
@@ -65,7 +65,13 @@ export async function tirALaPose(
   if ("error" in tenue) return null;
   const arme = tenue.weapon;
   const lance = !arme.isRanged && arme.properties.includes("thrown") && tirLanceDemande(p.text);
-  if (!arme.isRanged && !lance) return null;
+  if (!arme.isRanged && !lance) {
+    // Au corps à corps, seul le combat sous l'eau change l'attaque (la scène le sait : le souffle du personnage).
+    const scene = await getSceneState(supabase, p.campaignId);
+    if (!scene?.sousLEau?.[p.entityId]) return null;
+    const gene = desavantageSousLEau({ vitesseDeNage: p.ctx.sheet.speeds.swim?.value ?? 0, typeDeDegats: arme.damageType });
+    return gene ? { avantage: "disadvantage", notes: ["désavantage : sous l'eau, sans vitesse de nage ni arme perforante"], rateDOffice: false, munition: null, estUnTir: false } : null;
+  }
 
   // Les munitions d'abord : sans elles, pas de tir (la fiche de l'arme dit laquelle, sinon le SRD).
   const cleArme = cleDeLObjet(p.ctx, p.itemId);
@@ -83,16 +89,16 @@ export async function tirALaPose(
   const scene = await getSceneState(supabase, p.campaignId);
   const { distanceM, ennemiAuContact } = await distancesDuTir(supabase, { scene, campaignId: p.campaignId, entityId: p.entityId, targetId: p.targetId });
   if (!arme.range) {
-    return { avantage: ennemiAuContact ? "disadvantage" : "normal", notes: ennemiAuContact ? ["désavantage : un ennemi au contact"] : [], rateDOffice: false, munition };
+    return { avantage: ennemiAuContact ? "disadvantage" : "normal", notes: ennemiAuContact ? ["désavantage : un ennemi au contact"] : [], rateDOffice: false, munition, estUnTir: true };
   }
   const portee = porteeEnMetres(arme.range);
-  const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact });
+  const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact, sousLEau: scene?.sousLEau?.[p.entityId] !== undefined });
   if (verdict.refus) {
     return { refus: "beyond_range", fait: `La cible est à ${Math.round(distanceM ?? 0)} m, au-delà de la portée de ${tenue.label} (${portee.longue ?? portee.normale} m).` };
   }
   const notes = verdict.desavantages.length > 0 ? [`désavantage : ${verdict.desavantages.join(", ")}`] : [];
   if (lance) notes.unshift("lancée");
-  return { avantage: verdict.desavantages.length > 0 ? "disadvantage" : "normal", notes, rateDOffice: verdict.rateDOffice, munition };
+  return { avantage: verdict.desavantages.length > 0 ? "disadvantage" : "normal", notes, rateDOffice: verdict.rateDOffice, munition, estUnTir: true };
 }
 
 /** La distance du personnage à sa cible, et s'il a un ennemi debout à son contact. */

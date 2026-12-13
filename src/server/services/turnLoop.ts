@@ -1,4 +1,5 @@
 import "server-only";
+import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
@@ -204,7 +205,9 @@ function attaquesDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, 
   if (kind !== "weapon_attack") return ctx.sheet.attacksPerAction;
   const id = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
   const tenue = typeof id === "string" ? armeDuPersonnage(ctx, id) : null;
-  return attaquesParActionAvec(ctx.sheet, tenue && !("error" in tenue) ? tenue.weapon.properties : undefined);
+  const proprietes = tenue && !("error" in tenue) ? tenue.weapon.properties : undefined;
+  // V4-93 : une arme à Chargement ne tire qu'une fois par action (sauf avec Expert en arbalète).
+  return attaquesSelonChargement(attaquesParActionAvec(ctx.sheet, proprietes), proprietes, ctx.sheet.features.some((f) => f.key === IGNORE_CHARGEMENT));
 }
 
 /** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */

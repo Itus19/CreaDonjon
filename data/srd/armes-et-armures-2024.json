@@ -1,12 +1,10 @@
 {
-  "_source": "SRD 5.2.1 (CC-BY-4.0) : Équipement, « Armures » (Force, Discrétion, Formation aux armures, temps pour enfiler et retirer), « Propriétés » des armes (Munitions, Lourde, Chargement, Portée, Allonge, Lancer) ; glossaire : « Armes improvisées », « Briser des objets », « Seuil de dégâts » ; Comment jouer : « Assommer une créature », « Combat sous l'eau », « Combat monté ». Distances en pieds comme la fiche (1,5 m pour 5 pieds). V4-93.",
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : Équipement, « Armures » (Force, Discrétion, Formation aux armures ; le temps pour enfiler et retirer vit dans actions-2024.json, V4-185), « Propriétés » des armes (Munitions, Lourde, Chargement, Portée, Allonge, Lancer) ; glossaire : « Armes improvisées », « Briser des objets », « Seuil de dégâts » ; Comment jouer : « Assommer une créature », « Combat sous l'eau », « Combat monté ». Distances en pieds comme la fiche (1,5 m pour 5 pieds). V4-93.",
   "metresParPied": 0.3,
   "armure": {
     "sansFormation": { "desavantage": ["str", "dex"], "sortsInterdits": true, "bouclierSansCa": true },
     "forceMinimale": { "reductionVitesse": 10 },
-    "discretion": { "competence": "stealth" },
-    "enfiler": { "light": 1, "medium": 5, "heavy": 10, "shield": 0 },
-    "retirer": { "light": 1, "medium": 1, "heavy": 5, "shield": 0 }
+    "discretion": { "competence": "stealth" }
   },
   "lourde": { "forceMin": 13, "dexMin": 13 },
   "allonge": { "contactPieds": 5, "enPlusPieds": 5 },

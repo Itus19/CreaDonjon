@@ -13,6 +13,7 @@ import {
   profilDObjet,
   proprietesDeJetLourdes,
   tirLanceDemande,
+  attaquesSelonChargement,
   rendreLesMunitions,
   retirerUneMunition,
 } from "./armesEtArmures";
@@ -239,5 +240,13 @@ describe("V4-93 — assommer, appliqué par le cœur commun du tour", () => {
   it("un coup qui ne met pas à 0 : rien de plus ; sans assommer, 0 PV", () => {
     expect(applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 3, knock_out: true }]).state.actors.g).toMatchObject({ hp: { current: 2 }, conditions: [] });
     expect(applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 8 }]).state.actors.g!.hp.current).toBe(0);
+  });
+});
+
+describe("V4-93 — chargement", () => {
+  it("une arbalète légère ne tire qu'une fois par action, même avec Attaque supplémentaire ; le don l'ignore", () => {
+    expect(attaquesSelonChargement(2, ["ammunition", "loading", "two-handed"], false)).toBe(1);
+    expect(attaquesSelonChargement(2, ["ammunition", "loading"], true)).toBe(2);
+    expect(attaquesSelonChargement(2, ["ammunition"], false)).toBe(2);
   });
 });

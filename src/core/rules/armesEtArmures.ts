@@ -67,11 +67,6 @@ export function effetsDeLArmure(p: {
   return { modificateurs, sansFormation, bouclierSansFormation };
 }
 
-/** Le temps pour enfiler et retirer une armure de cette catégorie, en minutes (0 : l'action Utilisation, le bouclier). */
-export function tempsDArmure(categorie: CategorieDArmure | "shield"): { enfiler: number; retirer: number } {
-  return { enfiler: ARMURE.enfiler[categorie], retirer: ARMURE.retirer[categorie] };
-}
-
 // --- La portée ------------------------------------------------------------
 
 export interface PorteeM {
@@ -263,4 +258,15 @@ export function rendreLesMunitions(inv: InventoryBlockData, tirees: Readonly<Rec
     items = memeCle ? items.map((i) => (i.id === memeCle.id ? { ...i, qty: i.qty + n } : i)) : [...items, { id: nouvelId(), qty: n, ref: { kind: "rule", key: t.cle } }];
   }
   return { inventaire: { ...inv, items }, rendues };
+}
+
+/** Le don qui fait ignorer la propriété Chargement (Expert en arbalète, Manuel des joueurs 2024). */
+export const IGNORE_CHARGEMENT = "crossbow-expert";
+
+/**
+ * Chargement : une seule munition par action, quel que soit le nombre
+ * d'attaques (Attaque supplémentaire) ; un don peut l'ignorer.
+ */
+export function attaquesSelonChargement(attaques: number, proprietes: readonly string[] | undefined, ignore: boolean): number {
+  return proprietes?.includes("loading") && !ignore ? Math.min(1, attaques) : attaques;
 }

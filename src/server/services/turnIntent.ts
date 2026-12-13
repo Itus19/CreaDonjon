@@ -1140,7 +1140,7 @@ export async function executeIntent(
     const tire = tir?.munition && params.campaignId ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tir.munition }) : null;
     if (tire?.fait) facts.push(tire.fait);
     // V4-93 : « je l'assomme », au corps à corps.
-    const assomme = !tir && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
+    const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
     if (hit === true) {
@@ -1633,7 +1633,7 @@ export async function proposeIntentRequest(
   if (tir && "refus" in tir) return { error: tir.refus };
   if (tir && tir.notes.length > 0) basis.what = `${basis.what} (${tir.notes.join(" ; ")})`;
   // V4-93 : « je l'assomme », au corps à corps seulement : le coup qui mettrait à 0 PV laissera la cible Inconsciente à 1 PV.
-  const assomme = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" && !tir && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
+  const assomme = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" && !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
   if (assomme) basis.what = `${basis.what} (pour assommer)`;
 
   // Reste de V3.2-66 : la demande qu'on remplace avait ouvert un combat sans qu'aucun dé ne roule (l'initiative
