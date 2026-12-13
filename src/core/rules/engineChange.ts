@@ -63,6 +63,9 @@ const zTurnUsageChange = z
             gestures: z.number().int().min(0).optional(),
             lightAttack: z.boolean().optional(),
             disengaged: z.boolean().optional(),
+            // V4-173 (migration `20261213120000`) : le Briseur de hordes du rôdeur.
+            hordeBreaker: z.boolean().optional(),
+            derniereCible: z.string().max(80).optional(),
           })
           .strict()
           .optional(),
