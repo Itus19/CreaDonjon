@@ -180,6 +180,16 @@ describe("meilleureVisee (V4-177)", () => {
     expect(meilleureVisee({ aire: cone, lanceur, autres: [loup3, { ...amie, pos: { x: 0, y: 2 } }], cibleDuTour: "loup3" })).toBeNull();
   });
 
+  it("un point entre deux ennemis les prend tous les deux, quand viser l'un ou l'autre n'en prend qu'un", () => {
+    // Une sphère de 1,5 m de rayon posée à un point : les deux ennemis sont à 2,6 m l'un de l'autre.
+    const sphere = { shape: "sphere" as const, size: 1.5, origin: "point" as const };
+    const a = { id: "a", pos: { x: 10, y: 0 }, ennemi: true };
+    const b = { id: "b", pos: { x: 12.6, y: 0 }, ennemi: true };
+    const v = meilleureVisee({ aire: sphere, lanceur, autres: [a, b], cibleDuTour: "a" });
+    expect(v?.point).toEqual({ x: 11.3, y: 0 });
+    expect(v?.ids.sort()).toEqual(["a", "b"]);
+  });
+
   it("un ennemi hors de portée du cône ne se vise pas", () => {
     expect(meilleureVisee({ aire: cone, lanceur, autres: [{ ...loup1, pos: { x: 12, y: 0 } }], cibleDuTour: null })).toBeNull();
   });

@@ -348,12 +348,13 @@ export function reserveDeSoin(alliesDebout: number): number {
 }
 
 /**
- * V4-177 — où poser une zone sans filtre de créature (un souffle) sur le plan :
- * vers chaque ennemi tour à tour (le point visé, ou la direction d'un cône,
- * d'une ligne), on garde la visée qui prend le plus d'ennemis sans aucun
- * allié ; à égalité, celle de la cible du tour. Une visée qui ne prend pas
- * l'ennemi visé lui-même (trop loin) ne compte pas. `null` : aucune ne va.
- * Module pur : les positions viennent du plan.
+ * V4-177 — où poser une zone sans filtre de créature (un souffle) sur le plan.
+ * Le moteur essaie de viser chaque ennemi, puis le milieu de chaque paire
+ * d'ennemis (un angle qui les prendrait tous les deux), et garde la visée qui
+ * prend le plus d'ennemis sans aucun allié ni le lanceur ; à égalité, la
+ * première essayée (la cible du tour d'abord). `null` : aucune ne va.
+ * Module pur : les positions viennent du plan ; la portée d'une zone posée à
+ * un point est vérifiée au jeu (`activateFeature`).
  */
 export function meilleureVisee(p: {
   aire: EffectArea;
@@ -365,20 +366,24 @@ export function meilleureVisee(p: {
 }): { viseeId: string; point: Point; ids: string[] } | null {
   const directionnelle = p.aire.shape === "cone" || p.aire.shape === "line";
   const depuisLui = directionnelle || p.aire.origin === "self";
-  const candidats = [...p.autres.filter((o) => o.ennemi)].sort((a, b) => (a.id === p.cibleDuTour ? -1 : b.id === p.cibleDuTour ? 1 : 0));
-  let meilleure: { viseeId: string; point: Point; ids: string[]; ennemis: number } | null = null;
-  for (const c of candidats) {
+  const ennemis = [...p.autres.filter((o) => o.ennemi)].sort((a, b) => (a.id === p.cibleDuTour ? -1 : b.id === p.cibleDuTour ? 1 : 0));
+  const visees: Point[] = [
+    ...ennemis.map((e) => e.pos),
+    ...ennemis.flatMap((e, i) => ennemis.slice(i + 1).map((f) => ({ x: (e.pos.x + f.pos.x) / 2, y: (e.pos.y + f.pos.y) / 2 }))),
+  ];
+  let meilleure: { viseeId: string; point: Point; ids: string[] } | null = null;
+  for (const point of visees) {
     const lu = areaTargets({
       area: { ...p.aire, origin: depuisLui ? "self" : "point" },
       caster: p.lanceur,
-      point: c.pos,
-      aim: c.pos,
+      point,
+      aim: point,
       others: [...p.autres.map((o) => ({ id: o.id, pos: o.pos })), ...(depuisLui ? [] : [p.lanceur])],
     });
-    if (!lu.ok || !lu.ids.includes(c.id)) continue;
-    const pris = p.autres.filter((o) => lu.ids.includes(o.id));
-    if (lu.ids.includes(p.lanceur.id) || pris.some((o) => !o.ennemi)) continue;
-    if (!meilleure || pris.length > meilleure.ennemis) meilleure = { viseeId: c.id, point: c.pos, ids: pris.map((o) => o.id), ennemis: pris.length };
+    if (!lu.ok || lu.ids.includes(p.lanceur.id)) continue;
+    const pris = ennemis.filter((o) => lu.ids.includes(o.id));
+    if (pris.length === 0 || p.autres.some((o) => !o.ennemi && lu.ids.includes(o.id))) continue;
+    if (!meilleure || pris.length > meilleure.ids.length) meilleure = { viseeId: pris[0]!.id, point, ids: pris.map((o) => o.id) };
   }
-  return meilleure ? { viseeId: meilleure.viseeId, point: meilleure.point, ids: meilleure.ids } : null;
+  return meilleure;
 }
