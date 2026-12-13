@@ -1,0 +1,250 @@
+import donnees from "../../../data/srd/armes-et-armures-2024.json";
+import { SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
+import type { ArmorTraining } from "../schemas/rule-blocks/featBlocks";
+import type { Modifier } from "./sheet";
+
+/**
+ * V4-93 — l'emploi des armes et des armures (SRD 5.2.1), en fonctions PURES.
+ * Les chiffres sont lus dans `data/srd/armes-et-armures-2024.json`, jamais
+ * écrits ici. Tout est dérivé à chaque calcul (règle 16) : la fiche reçoit des
+ * modificateurs, le tour solo reçoit un verdict de portée ; rien n'est stocké,
+ * sauf les munitions tirées d'un combat, qui sont un fait de jeu (une marque
+ * sur la ligne du combat) et non une valeur dérivée.
+ */
+
+const M_PAR_PIED = donnees.metresParPied;
+const ARMURE = donnees.armure;
+
+export type CategorieDArmure = "light" | "medium" | "heavy";
+
+export interface ArmurePortee {
+  categorie: CategorieDArmure;
+  forceMinimale?: number;
+  desavantageDiscretion?: boolean;
+}
+
+/**
+ * Ce que l'armure portée fait à la fiche : Force minimale non atteinte
+ * (vitesse réduite), désavantage en Discrétion, et sans formation, le
+ * désavantage à tout d20 de Force et de Dextérité (tests, sauvegardes,
+ * attaques) et l'interdiction de lancer des sorts. Un bouclier sans formation
+ * ne donne pas sa CA : la fiche le retire elle-même (`bouclierSansFormation`).
+ *
+ * `formationsConnues` : faux pour une fiche sans classe (un PNJ allégé) ; un
+ * monstre est formé à ce que dit son profil, on ne lui retire donc rien.
+ */
+export function effetsDeLArmure(p: {
+  armure: ArmurePortee | null;
+  bouclier: boolean;
+  formations: ReadonlySet<ArmorTraining>;
+  formationsConnues: boolean;
+  force: number;
+  label: string;
+  source: string;
+}): { modificateurs: Modifier[]; sansFormation: boolean; bouclierSansFormation: boolean } {
+  const modificateurs: Modifier[] = [];
+  const mod = (target: string, op: Modifier["op"], label: string, value?: number): Modifier => ({ target, op, layer: 6, source: p.source, label, ...(value !== undefined ? { value } : {}) });
+  const sansFormation = p.armure !== null && p.formationsConnues && !p.formations.has(p.armure.categorie);
+  const bouclierSansFormation = p.bouclier && p.formationsConnues && ARMURE.sansFormation.bouclierSansCa && !p.formations.has("shield");
+  if (p.armure) {
+    if (p.armure.forceMinimale !== undefined && p.force < p.armure.forceMinimale) {
+      modificateurs.push(mod("speed", "add", `${p.label} (Force ${p.armure.forceMinimale} requise)`, -ARMURE.forceMinimale.reductionVitesse));
+    }
+    if (p.armure.desavantageDiscretion) modificateurs.push(mod(`skill.${ARMURE.discretion.competence}`, "disadvantage", p.label));
+  }
+  if (sansFormation) {
+    const label = `${p.label} (sans formation)`;
+    const caracs = ARMURE.sansFormation.desavantage as Ability[];
+    for (const a of caracs) {
+      modificateurs.push(mod(`save.${a}`, "disadvantage", label), mod(`check.${a}`, "disadvantage", label), mod(`attack.weapon.${a}`, "disadvantage", label));
+    }
+    for (const s of SKILLS) {
+      const deja = modificateurs.some((m) => m.target === `skill.${s}`);
+      if (caracs.includes(SKILL_ABILITIES[s]) && !deja) modificateurs.push(mod(`skill.${s}`, "disadvantage", label));
+    }
+  }
+  return { modificateurs, sansFormation, bouclierSansFormation };
+}
+
+/** Le temps pour enfiler et retirer une armure de cette catégorie, en minutes (0 : l'action Utilisation, le bouclier). */
+export function tempsDArmure(categorie: CategorieDArmure | "shield"): { enfiler: number; retirer: number } {
+  return { enfiler: ARMURE.enfiler[categorie], retirer: ARMURE.retirer[categorie] };
+}
+
+// --- La portée ------------------------------------------------------------
+
+export interface PorteeM {
+  normale: number;
+  longue: number | null;
+}
+
+/** La portée de la fiche (en pieds) en mètres, 1,5 m pour 5 pieds. */
+export function porteeEnMetres(r: { normalFt: number; longFt: number | null }): PorteeM {
+  const m = (ft: number) => Math.round(ft * M_PAR_PIED * 10) / 10;
+  return { normale: m(r.normalFt), longue: r.longFt === null ? null : m(r.longFt) };
+}
+
+/**
+ * Le verdict de portée d'un tir (arme à distance ou arme lancée) : refusé
+ * au-delà de la longue portée, désavantage au-delà de la normale, désavantage
+ * quand un ennemi est au contact du tireur. Sous l'eau, au-delà de la portée
+ * normale le tir rate d'office, et en deçà il a le désavantage. Distance
+ * inconnue (ni plan ni zone) : seul le contact compte, le MJ tranche le reste.
+ */
+export function porteeDuTir(p: { distanceM: number | null; portee: PorteeM; ennemiAuContact: boolean; sousLEau?: boolean }): {
+  refus: "hors_de_portee" | null;
+  rateDOffice: boolean;
+  desavantages: string[];
+} {
+  const eps = 1e-6;
+  const d = p.distanceM;
+  const longue = p.portee.longue ?? p.portee.normale;
+  if (d !== null && d > longue + eps) return { refus: "hors_de_portee", rateDOffice: false, desavantages: [] };
+  if (p.sousLEau && d !== null && d > p.portee.normale + eps) return { refus: null, rateDOffice: true, desavantages: [] };
+  const desavantages: string[] = [];
+  if (d !== null && d > p.portee.normale + eps) desavantages.push("longue portée");
+  if (p.ennemiAuContact) desavantages.push("un ennemi au contact");
+  if (p.sousLEau) desavantages.push("sous l'eau");
+  return { refus: null, rateDOffice: false, desavantages };
+}
+
+/** « Je lance ma dague », « je jette mon javelot » : une arme de corps à corps qu'on lance (propriété Lancer). Lexique fermé. */
+export function tirLanceDemande(texte: string): boolean {
+  return /\b(lance|lancer|jette|jeter|projette|balance)\b/i.test(texte);
+}
+
+// --- Les munitions --------------------------------------------------------
+
+/** Après le combat, la moitié des munitions tirées se retrouve (arrondi en dessous). */
+export function munitionsRecuperees(tirees: number): number {
+  return Math.floor(Math.max(0, tirees) * donnees.munitions.fractionRecuperee);
+}
+
+/**
+ * La munition qu'une arme de propriété Munitions tire : celle que dit sa
+ * fiche (une arme maison), sinon celle du SRD pour cette arme, sinon aucune
+ * (on ne devine pas : l'arme tire sans compter).
+ */
+export function cleDeMunition(cleArme: string, proprietes: readonly string[], deLaFiche: string | undefined): string | null {
+  if (!proprietes.includes("ammunition")) return null;
+  if (deLaFiche) return deLaFiche;
+  return (donnees.munitions.parArme as Record<string, string>)[cleArme] ?? null;
+}
+
+/** La marque des munitions tirées pendant le combat, sur la ligne du tireur : `munitions:<ligne du sac>:<nombre>`. */
+export const MARQUE_MUNITIONS = "munitions:";
+
+/** Les munitions tirées d'après les marques d'une ligne : par ligne du sac. */
+export function munitionsTirees(conditions: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of conditions) {
+    if (!c.startsWith(MARQUE_MUNITIONS)) continue;
+    const reste = c.slice(MARQUE_MUNITIONS.length);
+    const i = reste.lastIndexOf(":");
+    const n = Number(reste.slice(i + 1));
+    if (i > 0 && Number.isInteger(n) && n > 0) out.set(reste.slice(0, i), (out.get(reste.slice(0, i)) ?? 0) + n);
+  }
+  return out;
+}
+
+/** Les marques après un tir de plus avec la munition de cette ligne du sac. */
+export function marquerUnTir(conditions: readonly string[], ligneDuSac: string): string[] {
+  const avant = munitionsTirees(conditions).get(ligneDuSac) ?? 0;
+  return [...conditions.filter((c) => !c.startsWith(`${MARQUE_MUNITIONS}${ligneDuSac}:`)), `${MARQUE_MUNITIONS}${ligneDuSac}:${avant + 1}`];
+}
+
+// --- Propriétés ------------------------------------------------------------
+
+/**
+ * Arme lourde : désavantage au corps à corps sous 13 en Force, à distance sous
+ * 13 en Dextérité. La fiche pose le désavantage sur ces propriétés de jet,
+ * que `weaponRollProperties` ajoute à l'arme (`when.wielding`).
+ */
+export function proprietesDeJetLourdes(w: { properties: readonly string[]; isRanged: boolean }): string[] {
+  if (!w.properties.includes("heavy")) return [];
+  return [w.isRanged ? "heavy-ranged" : "heavy-melee"];
+}
+
+/** Les seuils de l'arme lourde (13 en Force, 13 en Dextérité). */
+export const SEUILS_ARME_LOURDE = { force: donnees.lourde.forceMin, dexterite: donnees.lourde.dexMin } as const;
+
+/** Allonge : 1,5 m, et 1,5 m de plus avec une arme qui a la propriété Allonge. */
+export function allongeEnMetres(proprietes: readonly string[]): number {
+  const pieds = donnees.allonge.contactPieds + (proprietes.includes("reach") ? donnees.allonge.enPlusPieds : 0);
+  return pieds * M_PAR_PIED;
+}
+
+/** L'arme improvisée : 1d4, sans maîtrise, lancée à 6 m (18 m en longue portée). */
+export const ARME_IMPROVISEE = {
+  des: donnees.improvisee.des,
+  maitrise: donnees.improvisee.maitrise,
+  portee: porteeEnMetres({ normalFt: donnees.improvisee.portee.normale, longFt: donnees.improvisee.portee.longue }),
+} as const;
+
+// --- Assommer ----------------------------------------------------------------
+
+/** « Je l'assomme », « sans le tuer » : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
+export function assommeDemande(texte: string): boolean {
+  return /\bassomm|\bsans (le |la |les )?tuer\b|\bk\.?o\.?\b/i.test(texte);
+}
+
+/** Les PV et l'état laissés à la cible assommée. */
+export const ASSOMMER = { pv: donnees.assommer.pv, etat: donnees.assommer.etat } as const;
+
+// --- Sous l'eau ------------------------------------------------------------
+
+/** Au corps à corps sous l'eau, sans vitesse de nage, désavantage, sauf avec des dégâts perforants. */
+export function desavantageSousLEau(p: { vitesseDeNage: number; typeDeDegats: string | null }): boolean {
+  if (p.vitesseDeNage > 0) return false;
+  return !(p.typeDeDegats !== null && donnees.sousLEau.corpsACorpsSansDesavantage.includes(p.typeDeDegats));
+}
+
+/** Sous l'eau, tout a la résistance à ce type de dégâts. */
+export const RESISTANCE_SOUS_L_EAU = donnees.sousLEau.resistance;
+
+// --- Briser un objet ---------------------------------------------------------
+
+export type TailleDObjet = "tiny" | "small" | "medium" | "large";
+
+/**
+ * Le profil d'un objet qu'on brise : la même forme que les pans de mur
+ * (V4-179 : CA, PV, immunités, vulnérabilités), plus un seuil de dégâts.
+ * CA selon la matière, PV selon la taille et la solidité (valeur fixe du
+ * SRD) ; immunisé au poison et au psychique. Matière inconnue : `null`.
+ */
+export interface ProfilDObjet {
+  ac: number;
+  hp: number;
+  immune: string[];
+  vulnerable: string[];
+  seuil: number | null;
+}
+
+export function profilDObjet(p: { matiere: string; taille: TailleDObjet; solidite: "fragile" | "resilient"; seuil?: number }): ProfilDObjet | null {
+  const ac = (donnees.objets.ca as Record<string, number>)[p.matiere];
+  if (ac === undefined) return null;
+  return {
+    ac,
+    hp: donnees.objets.pv[p.taille][p.solidite],
+    immune: [...donnees.objets.immunites],
+    vulnerable: [...((donnees.objets.vulnerabilites as Record<string, string[]>)[p.matiere] ?? [])],
+    seuil: p.seuil ?? null,
+  };
+}
+
+/** Les dégâts qu'un objet subit vraiment d'un coup : sous son seuil, rien ; immunité, rien ; vulnérabilité, le double. */
+export function degatsSurLObjet(o: ProfilDObjet, type: string | undefined, montant: number): number {
+  if (o.seuil !== null && montant < o.seuil) return 0;
+  if (type && o.immune.includes(type)) return 0;
+  return type && o.vulnerable.includes(type) ? montant * 2 : montant;
+}
+
+/** Frapper l'objet : ses dégâts déjà subis montent ; il cède à 0 PV. */
+export function frapperUnObjet(o: ProfilDObjet, dejaSubis: number, coup: readonly { type?: string; montant: number }[]): { subis: number; degats: number; restants: number; cede: boolean } {
+  // Le seuil se compare au coup entier (« une seule attaque ou un seul effet »), pas à chacun de ses types.
+  const brut = coup.reduce((s, d) => s + d.montant, 0);
+  const sansSeuil = { ...o, seuil: null };
+  const total = o.seuil !== null && brut < o.seuil ? 0 : coup.reduce((s, d) => s + degatsSurLObjet(sansSeuil, d.type, d.montant), 0);
+  const degats = Math.min(o.hp, dejaSubis + total);
+  return { subis: degats - dejaSubis, degats, restants: o.hp - degats, cede: degats >= o.hp };
+}

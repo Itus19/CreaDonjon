@@ -345,6 +345,9 @@ export async function resolveCharacterActionContext(
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
+      // V4-93 : Force minimale et Discrétion, lues par la fiche (rien n'est stocké).
+      ...(armor?.strengthMinimum !== undefined ? { strengthMinimum: armor.strengthMinimum } : {}),
+      ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
     };

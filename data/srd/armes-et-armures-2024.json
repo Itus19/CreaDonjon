@@ -1,0 +1,34 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : Équipement, « Armures » (Force, Discrétion, Formation aux armures, temps pour enfiler et retirer), « Propriétés » des armes (Munitions, Lourde, Chargement, Portée, Allonge, Lancer) ; glossaire : « Armes improvisées », « Briser des objets », « Seuil de dégâts » ; Comment jouer : « Assommer une créature », « Combat sous l'eau », « Combat monté ». Distances en pieds comme la fiche (1,5 m pour 5 pieds). V4-93.",
+  "metresParPied": 0.3,
+  "armure": {
+    "sansFormation": { "desavantage": ["str", "dex"], "sortsInterdits": true, "bouclierSansCa": true },
+    "forceMinimale": { "reductionVitesse": 10 },
+    "discretion": { "competence": "stealth" },
+    "enfiler": { "light": 1, "medium": 5, "heavy": 10, "shield": 0 },
+    "retirer": { "light": 1, "medium": 1, "heavy": 5, "shield": 0 }
+  },
+  "lourde": { "forceMin": 13, "dexMin": 13 },
+  "allonge": { "contactPieds": 5, "enPlusPieds": 5 },
+  "munitions": { "fractionRecuperee": 0.5, "parArme": {
+    "shortbow": "arrows", "longbow": "arrows",
+    "light-crossbow": "bolts", "hand-crossbow": "bolts", "heavy-crossbow": "bolts",
+    "sling": "bullets-sling", "blowgun": "needles",
+    "musket": "bullets-firearm", "pistol": "bullets-firearm"
+  } },
+  "improvisee": { "des": "1d4", "maitrise": false, "portee": { "normale": 20, "longue": 60 } },
+  "assommer": { "pv": 1, "etat": "unconscious" },
+  "sousLEau": { "corpsACorpsSansDesavantage": ["piercing"], "resistance": "fire" },
+  "monte": { "coutMonterPart": 0.5, "porteeMonterPieds": 5, "ddChute": 10, "actionsMontureControlee": ["dash", "disengage", "dodge"] },
+  "objets": {
+    "ca": { "cloth": 11, "paper": 11, "rope": 11, "crystal": 13, "glass": 13, "ice": 13, "wood": 15, "stone": 17, "iron": 19, "steel": 19, "mithral": 21, "adamantine": 23 },
+    "pv": {
+      "tiny": { "fragile": 2, "resilient": 5 },
+      "small": { "fragile": 3, "resilient": 10 },
+      "medium": { "fragile": 4, "resilient": 18 },
+      "large": { "fragile": 5, "resilient": 27 }
+    },
+    "immunites": ["poison", "psychic"],
+    "vulnerabilites": { "cloth": ["fire"], "paper": ["fire"] }
+  }
+}
