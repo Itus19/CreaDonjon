@@ -146,6 +146,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             quests={quests}
             present={scene?.present ?? []}
             sketches={scene?.sketches ?? []}
+            auSol={scene?.auSol ?? []}
+            entityId={entityId}
             ciel={scene ? { locationId: scene.locationId, nearestCityName: scene.nearestCity?.name ?? null, hour: scene.time.hour, minute: scene.time.minute, weather: scene.weather } : undefined}
             reglages={{
               valeurs: { recit: reglagesPartie.recit, solo_show_outcome: reglagesPartie.solo_show_outcome, solo_permadeath: reglagesPartie.solo_permadeath, solo_hunger_thirst: reglagesPartie.solo_hunger_thirst, solo_lifestyle: reglagesPartie.solo_lifestyle,
@@ -165,6 +167,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             wiki={wiki}
             present={scene?.present ?? []}
             sketches={scene?.sketches ?? []}
+            auSol={scene?.auSol ?? []}
+            entityId={entityId}
           />
         }
         bandeMonde={

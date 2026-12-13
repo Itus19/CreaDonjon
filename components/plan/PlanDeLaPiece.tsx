@@ -240,7 +240,8 @@ export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer,
   };
 
   const autres = vue.people.filter((p) => p.kind !== "pc");
-  const description = autres.length === 0 ? t("descriptionSeul") : t("description", { noms: autres.map((p) => p.name).join(", ") });
+  const sol = vue.ground ?? [];
+  const description = `${autres.length === 0 ? t("descriptionSeul") : t("description", { noms: autres.map((p) => p.name).join(", ") })}${sol.length > 0 ? ` ${t("descriptionAuSol", { objets: sol.map((o) => o.label).join(", ") })}` : ""}`;
 
   return (
     <div ref={boite} className={`relative h-full min-h-64 w-full overflow-hidden rounded-lg ${className}`}>

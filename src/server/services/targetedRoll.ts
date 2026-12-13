@@ -488,12 +488,19 @@ export async function applyResolvedEffects(
   }
 
   // V3.1-130 (ADR 0060 §3) : des dégâts subis font tomber les effets qui finissent ainsi (l'Effrayé d'Abjuration).
-  const blesses = [...new Set(params.effects.filter((e) => e.action === "deal_damage" && e.amount > 0).map((e) => (e as { who: string }).who))];
+  // V4-114 : chaque coup dit son auteur et son camp (ses alliés au combat), pour les fins « du camp de la source » (Suggestion).
+  const coups = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0);
+  const blesses = [...new Map(coups.map((e) => { const by = e.by ?? params.actor?.entityId; return [`${e.who}|${by ?? ""}`, { who: e.who, by }] as const; })).values()];
+  const campDe = (auteur: string): string[] => {
+    const ligne = participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+    if (!ligne) return [auteur];
+    return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+  };
   if (blesses.length > 0) {
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: blesses.map((who) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who })),
+        events: blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })),
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,
@@ -502,6 +509,22 @@ export async function applyResolvedEffects(
       });
     } catch (err) {
       console.error("Expiration des effets aux dégâts impossible", err);
+    }
+    // V4-114 (Domination) : une créature blessée refait la sauvegarde d'un effet qui le demande à chaque dégât. Lu seulement
+    // pour une ligne qui porte un état (ces effets en tiennent un : Charmé), au MJ ou en solo (écriture directe).
+    if (params.combatId && !params.signedWrites) {
+      const touchees = participants.filter((p) => Array.isArray(p.conditions) && p.conditions.length > 0 && blesses.some((b) => b.who === `participant:${p.id}` || (p.entity_id !== null && b.who === p.entity_id)));
+      if (touchees.length > 0) {
+        // Import différé : `repeatSaves` passe par la fiche du personnage, qui revient ici.
+        const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
+        for (const ligne of touchees) {
+          try {
+            await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: ligne, actorUserId: params.callerId, quand: "damage_taken" });
+          } catch (err) {
+            console.error("JS répété aux dégâts impossible", ligne.id, err);
+          }
+        }
+      }
     }
   }
 
@@ -2142,6 +2165,13 @@ export async function resolveTargetedRoll(
         else if (issueImposee !== "fail" && parSesEtats === "disadvantage") issueImposee = "disadvantage";
         // V4-134 — Sort intensifié : la cible a le désavantage à sa sauvegarde.
         if (issueImposee !== "fail" && cast.metamagie?.ids.includes("heightened")) issueImposee = "disadvantage";
+        // V4-180 (Domination) : en combat, la cible que le camp du personnage combat sauvegarde avec l'Avantage ;
+        // un désavantage l'annule, un échec d'office reste. Aux vrais dés, l'étiquette le dit à la table.
+        const combattue = mechanics?.save?.advantageIfFighting === true && !targetIsPc && !target.is_ally;
+        if (combattue && issueImposee === "disadvantage") issueImposee = null;
+        else if (combattue && issueImposee === null) {
+          pendingSave = { ...pendingSave, label: `${pendingSave.label} · avantage`, effect: { ...pendingSave.effect, roll_mode: "advantage" } };
+        }
         if (issueImposee === "disadvantage") {
           pendingSave = { ...pendingSave, label: `${pendingSave.label} · désavantage`, effect: { ...pendingSave.effect, roll_mode: "disadvantage" } };
         }

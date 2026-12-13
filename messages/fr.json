@@ -842,6 +842,9 @@
         "finDEffets": "Met fin {portee} : {liste}",
         "finUn": "à un effet au choix",
         "finTous": "à tous les effets",
+        "tableTiree": "Table tirée au d{de} : {nom}",
+        "conduite": "Conduite imposée : {ordre}",
+        "conduiteTable": "Conduite tirée au d{de} à chaque tour",
         "teleporte": "Se téléporte à {m} m au plus, vers un espace libre vu",
         "transfere": "Déplace « {effet} » sur la cible",
         "transfereSiTombe": "Déplace « {effet} » sur la cible si son porteur est tombé",
@@ -1601,6 +1604,11 @@
     "echec": "erreur — {message}"
   },
   "solo": {
+    "bandeauConduite": {
+      "aria": "Ordre imposé",
+      "note": "Ce que tu écris colore le récit, pas le geste.",
+      "obeir": "Obéir"
+    },
     "bandeauTour": {
       "aria": "Ce qui reste de ton tour",
       "titre": "Ton tour :",
@@ -1933,6 +1941,7 @@
       "legende": "Ce que ton personnage voit d'ici ; le reste de la pièce, déjà vu, reste voilé. Touche le plan pour t'y déplacer.",
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
+      "descriptionAuSol": "Au sol : {objets}.",
       "aideClavier": "Les flèches du clavier te déplacent d'une case.",
       "rapprocher": "Rapprocher",
       "eloigner": "Éloigner",

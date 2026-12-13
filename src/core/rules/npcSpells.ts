@@ -1,5 +1,5 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
-import { exclureChoisies } from "./targetRestriction";
+import { exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
 import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
@@ -7,6 +7,7 @@ import { areaTargets, type Point } from "./geometry";
 import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
 import type { ActiveDurableEffect } from "./durableEffects";
+import type { ConductOrder } from "./conduite";
 
 /**
  * V3.2-161 — Les sorts d'un PNJ à fiche allégée (bloc `statblock`), lus dans
@@ -212,6 +213,8 @@ export interface SortJouable {
   touches?: number;
   /** V3.2-164 — combien de ses alliés il toucherait (une zone, après Sculpter les sorts) ; 0 par défaut. */
   allies?: number;
+  /** V4-114 (C18) — il impose une conduite (Injonction, Suggestion, Confusion) ; absent : non. */
+  conduite?: true;
 }
 
 /**
@@ -235,6 +238,8 @@ export function sortDuTour(p: {
   but?: ButDeCombat;
   /** V4-154 : les états que porte déjà la cible visée ; un sort qui en impose un autre passe d'abord. */
   etatsDeLaCible?: readonly string[];
+  /** V4-114 : la cible suit déjà un ordre imposé ; absent : on ne sait pas, et un sort de conduite n'est pas joué. */
+  cibleSousConduite?: boolean;
 }): string | null {
   if (p.but === "survivre") return null;
   const disponible = (s: SortJouable) => (s.usages === null ? p.moyenneArme === null : s.utilises < s.usages);
@@ -242,12 +247,37 @@ export function sortDuTour(p: {
   const etatNeuf = (s: SortJouable) => s.impose && (s.etats?.length ?? 0) > 0 && p.etatsDeLaCible !== undefined && !s.etats!.every((e) => p.etatsDeLaCible!.includes(e));
   const prioritaire = p.sorts.filter((s) => disponible(s) && etatNeuf(s) && Math.max(1, s.touches ?? 1) > (s.allies ?? 0)).sort((a, b) => valeur(b) - valeur(a))[0];
   if (prioritaire) return prioritaire.key;
+  // V4-114 (C18) : une conduite imposée passe aussi d'abord, tant que la cible ne suit aucun ordre (et seulement si on le sait).
+  const ordre = p.cibleSousConduite === false ? p.sorts.find((s) => s.conduite && disponible(s) && Math.max(1, s.touches ?? 1) > (s.allies ?? 0)) : undefined;
+  if (ordre) return ordre.key;
   const jouables = p.sorts
     .filter((s) => valeur(s) > 0 && (!s.impose || (s.etats?.length ?? 0) > 0) && disponible(s))
     .sort((a, b) => valeur(b) - valeur(a));
   const choisi = jouables[0];
   if (!choisi) return null;
   return p.moyenneArme === null || valeur(choisi) > p.moyenneArme ? choisi.key : null;
+}
+
+/**
+ * V4-114 (C18) — L'ordre qu'un PNJ donne avec un sort de conduite (les variantes d'Injonction, de Suggestion),
+ * selon son but de combat, comme sa tactique : vaincre fait tomber (« À terre » donne l'avantage au contact),
+ * défendre éloigne la menace, piller fait lâcher, arrêter fait cesser le combat, survivre fait fuir. Un ordre
+ * qui ne sert pas son but (« Approche » vers lui) n'est jamais donné. `null` : aucun ordre à choisir (Confusion).
+ */
+const ORDRES_PAR_BUT: Record<ButDeCombat, readonly ConductOrder[]> = {
+  vaincre: ["grovel", "halt", "drop", "no_attack", "flee"],
+  defendre: ["flee", "no_attack", "grovel", "halt", "drop"],
+  piller: ["drop", "grovel", "halt", "no_attack", "flee"],
+  arreter: ["no_attack", "grovel", "halt", "drop", "flee"],
+  survivre: ["flee", "no_attack", "halt", "grovel", "drop"],
+};
+
+export function ordreDuPnj<T extends { variant: string | null; order: ConductOrder }>(but: ButDeCombat | undefined, offerts: readonly T[]): T | null {
+  for (const voulu of ORDRES_PAR_BUT[but ?? "vaincre"]) {
+    const trouve = offerts.find((o) => o.order === voulu);
+    if (trouve) return trouve;
+  }
+  return null;
 }
 
 /**
@@ -392,4 +422,18 @@ export function effetDEtatsDuSort(p: {
     startedRound: p.round,
     ...(p.repete ? { repeatSave: p.repete } : {}),
   };
+}
+
+/**
+ * V4-180 — un PNJ lance-t-il ce sort sur cette cible ? Le filtre de type du
+ * sort (Domination de bête, Immobilisation de personne) doit la laisser
+ * passer. À la table, un type inconnu ne refuse rien (le MJ tranche) ; ici, le
+ * moteur décide pour le PNJ : sans type connu, il ne parie pas son sort.
+ */
+export function sortPermisSurLaCible(filtre: TargetRestriction | null | undefined, typeDeLaCible: string | null): boolean {
+  if (!filtre) return true;
+  const filtreDeType = (filtre.creature_types?.length ?? 0) > 0 || (filtre.exclude_creature_types?.length ?? 0) > 0;
+  if (!filtreDeType) return true;
+  if (typeDeLaCible === null) return false;
+  return filtreDeCible({ ...(filtre.creature_types ? { creature_types: filtre.creature_types } : {}), ...(filtre.exclude_creature_types ? { exclude_creature_types: filtre.exclude_creature_types } : {}) }, { creatureType: typeDeLaCible, conditionImmunities: [] }).ok;
 }

@@ -33,6 +33,8 @@ export async function rollRepeatSavesAtTurnEnd(
     actorUserId: string;
     /** V4-115 : l'écriture journalisée de la bascule de tour (`patchCombatParticipant`, que ce service ne peut importer) ; absente, le dépôt seul. */
     ecrireUsages?: EcrireLesUsages;
+    /** V4-114 : `damage_taken`, les JS refaits parce que le porteur vient de subir des dégâts (Domination) ; absent : fin de tour. */
+    quand?: "turn_end" | "damage_taken";
   }
 ): Promise<{ label: string; roll: number; total: number; dc: number; passed: boolean }[]> {
   const campaign = await getCampaign(supabase, params.campaignId);
@@ -50,7 +52,7 @@ export async function rollRepeatSavesAtTurnEnd(
     const e = effectFromRow(row, bearer);
     return e ? [e] : [];
   });
-  const dus = effectsDueForRepeatSave(effets, bearer);
+  const dus = effectsDueForRepeatSave(effets, bearer, params.quand ?? "turn_end");
   if (dus.length === 0) return [];
 
   const jets: { label: string; roll: number; total: number; dc: number; passed: boolean; legendaire?: true }[] = [];

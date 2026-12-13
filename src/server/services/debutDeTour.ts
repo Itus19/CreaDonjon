@@ -1,4 +1,5 @@
 import "server-only";
+import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -160,5 +161,14 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
     }
   }
   if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });
+  // V4-114 (esquisse table A) : la conduite imposée de l'entrant ; le serveur tire le dé d'une table (Confusion), le range
+  // sur l'effet (la ligne le montre) et l'écrit au Journal. Une lecture de ses effets ; une panne n'emporte pas la bascule.
+  if (entrant && avant && avant.status === "running") {
+    try {
+      await tirerLaConduiteALaBascule(supabase, { campaignId: combat.campaign_id, stamp: `${combat.round}:${combat.turn_index}`, lignes: participants, entrant, isPc: pj !== undefined, callerId: params.actorUserId, journal: true });
+    } catch (err) {
+      console.error("Conduite imposée à la bascule impossible", entrant.id, err);
+    }
+  }
   return combat;
 }

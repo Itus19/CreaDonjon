@@ -67,6 +67,8 @@ export function lignesCompactesJoueuse(participants: readonly PlayerCombatPartic
       anneau: connus ? fractionsAnneauPv(connus) : null,
       actif: p.isCurrent,
       horsCombat: p.wound === "down" || (connus !== null && connus.max > 0 && connus.current <= 0),
+      // La conduite imposée reste au MJ (esquisse table A) : la joueuse la lit dans le Fil.
+      conduite: null,
     };
   });
 }

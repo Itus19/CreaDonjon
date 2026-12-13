@@ -8,6 +8,7 @@ import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
+import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
@@ -152,6 +153,10 @@ export default function SoloScreen({
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   /** V4-64 (ADR 0151) : en combat, le compte du tour du personnage, relu avec le fil ; `null` hors combat. */
   const [tourDuPj, setTourDuPj] = useState<TurnBudget | null>(null);
+  /** V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, relu avec le fil. */
+  /** V4-114 : la phrase qu'« Obéir » pose dans le champ (l'attaque de Confusion), lue par la barre comme une frappe. */
+  const [texteAProposer, setTexteAProposer] = useState<{ id: number; texte: string } | null>(null);
+  const [conduiteDuPj, setConduiteDuPj] = useState<ConduiteDuPjVue | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
     for (let i = (filItems?.length ?? 0) - 1; i >= 0; i--) {
@@ -193,8 +198,9 @@ export default function SoloScreen({
     // V4-64 : `pj` — en combat, le fil rend aussi le compte du tour du personnage (le bandeau du tour).
     const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres === null ? "" : `&apres=${apres}`}`);
     if (!res.ok) return null;
-    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null };
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; conduiteDuPj?: ConduiteDuPjVue | null };
     setTourDuPj(body.tourDuPj ?? null);
+    setConduiteDuPj(body.conduiteDuPj ?? null);
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
     setFilItems(items);
@@ -513,6 +519,14 @@ export default function SoloScreen({
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
       <div className="sticky bottom-0 shrink-0 pb-1 pt-1">
+        {/* V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, et « Obéir ». */}
+        <BandeauDeConduite
+          conduite={pending !== null || mort ? null : conduiteDuPj}
+          occupe={tourEnCours || pending !== null}
+          onObeir={({ phrase, jouer }) =>
+            jouer ? setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: phrase })) : setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: phrase }))
+          }
+        />
         {/* V4-64 (ADR 0151) : en combat, ce qui reste du tour et « Finir le tour ». */}
         <BandeauDuTour
           tour={pending !== null || mort ? null : tourDuPj}
@@ -528,6 +542,7 @@ export default function SoloScreen({
         />
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}
+          texteAProposer={texteAProposer}
           worldSlug={worldSlug}
           campaignId={campaignId}
           entityId={entityId}

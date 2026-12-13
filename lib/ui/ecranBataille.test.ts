@@ -31,6 +31,10 @@ describe("lignesCompactes", () => {
   it("une créature à 0 PV est marquée hors de combat", () => {
     expect(lignesCompactes([ligne({ hp_current: 0 })], null)[0]!.horsCombat).toBe(true);
   });
+  it("V4-114 : la pastille de conduite suit sa ligne, et seulement elle", () => {
+    const l = lignesCompactes([ligne({ id: "a" }), ligne({ id: "b" })], null, [{ participantId: "b", texte: "Confusion · d10 = 4 : ne bouge pas, ne fait rien" }]);
+    expect(l.map((x) => x.conduite)).toEqual([null, "Confusion · d10 = 4 : ne bouge pas, ne fait rien"]);
+  });
 });
 
 describe("entreesDuJournal", () => {
