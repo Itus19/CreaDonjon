@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-12.
+Généré le 2026-12-13.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 221 | 25 | 145 | 391 | 57 % |
-| Sorts | 99 | 4 | 236 | 339 | 29 % |
+| Aptitudes et dons | 242 | 25 | 124 | 391 | 62 % |
+| Sorts | 109 | 4 | 226 | 339 | 32 % |
 | Objets magiques | 27 | 0 | 276 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 6 | 5 | 1 | 12 | 50 % |
+| Sous-classes | 7 | 5 | 0 | 12 | 58 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 96 | 238 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 524 | 301 | 665 | 1490 | 35 % |
+| **Ensemble** | 556 | 301 | 633 | 1490 | 37 % |
 
 ## Lacunes par brique
 
@@ -554,7 +554,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 29
+### Aptitudes non jouables, niveaux 1 à 5 — 21
 
 - niveau 2 : Conduit divin (`cleric-channel-divinity`), partielle
 - niveau 1 : Ordre divin (`cleric-divine-order`), non évaluée
@@ -571,14 +571,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Sort accéléré (`metamagic-quickened-spell`), non évaluée
 - niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
 - niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
-- niveau 3 : Déviation d’assaut (`monk-deflect-attacks`), non évaluée
-- niveau 1 : Arts martiaux (`monk-martial-arts`), non évaluée
-- niveau 2 : Credo du Moine (`monk-monks-focus`), non évaluée
-- niveau 4 : Chute ralentie (`monk-slow-fall`), non évaluée
-- niveau 5 : Frappe étourdissante (`monk-stunning-strike`), non évaluée
-- niveau 2 : Déplacement sans armure (`monk-unarmored-movement`), non évaluée
-- niveau 2 : Métabolisme surnaturel (`monk-uncanny-metabolism`), non évaluée
-- niveau 3 : Technique de la Paume (`open-hand-technique`), non évaluée
 - niveau 3 : Conduit divin (`paladin-channel-divinity`), partielle
 - niveau 2 : Fin explorateur (`ranger-deft-explorer`), non évaluée
 - niveau 1 : Ennemi juré (`ranger-favored-enemy`), non évaluée
@@ -586,7 +578,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Incantation (`ranger-spellcasting`), non évaluée
 - niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
-### Sorts non jouables, niveaux 0 à 3 — 130
+### Sorts non jouables, niveaux 0 à 3 — 124
 
 - niveau 2 : Aide (`aid`), non évaluée
 - niveau 1 : Alarme (`alarm`), non évaluée
@@ -617,11 +609,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 2 : Vision dans le noir (`darkvision`), non évaluée
 - niveau 3 : Lumière du jour (`daylight`), non évaluée
-- niveau 1 : Détection du mal et du bien (`detect-evil-and-good`), non évaluée
-- niveau 1 : Détection du poison et des maladies (`detect-poison-and-disease`), non évaluée
 - niveau 2 : Détection des pensées (`detect-thoughts`), non évaluée
 - niveau 1 : Déguisement (`disguise-self`), non évaluée
-- niveau 3 : Dissipation de la magie (`dispel-magic`), non évaluée
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), non évaluée
 - niveau 2 : Souffle du dragon (`dragon-s-breath`), non évaluée
 - niveau 0 : Druidisme (`druidcraft`), non évaluée
@@ -656,7 +645,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Invisibilité (`invisibility`), non évaluée
 - niveau 1 : Saut (`jump`), non évaluée
 - niveau 2 : Déblocage (`knock`), non évaluée
-- niveau 2 : Restauration partielle (`lesser-restoration`), non évaluée
 - niveau 2 : Lévitation (`levitate`), non évaluée
 - niveau 0 : Lumière (`light`), non évaluée
 - niveau 2 : Localisation d’animaux ou de plantes (`locate-animals-or-plants`), non évaluée
@@ -685,9 +673,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Purification de la nourriture et de l’eau (`purify-food-and-drink`), non évaluée
 - niveau 2 : Rayon affaiblissant (`ray-of-enfeeblement`), non évaluée
 - niveau 1 : Rayon empoisonné (`ray-of-sickness`), non évaluée
-- niveau 3 : Délivrance des malédictions (`remove-curse`), non évaluée
 - niveau 0 : Résistance (`resistance`), non évaluée
-- niveau 3 : Retour à la vie (`revivify`), non évaluée
 - niveau 2 : Corde enchantée (`rope-trick`), non évaluée
 - niveau 1 : Sanctuaire (`sanctuary`), non évaluée
 - niveau 1 : Châtiment de fournaise (`searing-smite`), non évaluée
@@ -749,7 +735,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 26 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 31 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -770,18 +756,18 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 26 jouable(s) sur 116
 |---:|---:|---:|---:|
 | 0 | 2 | 10 | 20 % |
 | 1 | 8 | 20 | 40 % |
-| 2 | 3 | 20 | 15 % |
-| 3 | 0 | 15 | 0 % |
+| 2 | 4 | 20 | 20 % |
+| 3 | 1 | 15 | 7 % |
 | 4 | 2 | 9 | 22 % |
-| 5 | 4 | 16 | 25 % |
+| 5 | 6 | 16 | 38 % |
 | 6 | 0 | 7 | 0 % |
-| 7 | 2 | 10 | 20 % |
+| 7 | 3 | 10 | 30 % |
 | 8 | 3 | 5 | 60 % |
 | 9 | 2 | 4 | 50 % |
 
 ### Clerc
 
-aptitudes : 4 jouable(s) sur 16 ; sorts : 24 jouable(s) sur 107
+aptitudes : 4 jouable(s) sur 16 ; sorts : 34 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -801,19 +787,19 @@ aptitudes : 4 jouable(s) sur 16 ; sorts : 24 jouable(s) sur 107
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 2 | 7 | 29 % |
-| 1 | 5 | 15 | 33 % |
-| 2 | 3 | 17 | 18 % |
-| 3 | 2 | 19 | 11 % |
+| 1 | 7 | 15 | 47 % |
+| 2 | 4 | 17 | 24 % |
+| 3 | 5 | 19 | 26 % |
 | 4 | 2 | 9 | 22 % |
-| 5 | 3 | 13 | 23 % |
+| 5 | 5 | 13 | 38 % |
 | 6 | 3 | 10 | 30 % |
-| 7 | 2 | 8 | 25 % |
+| 7 | 3 | 8 | 38 % |
 | 8 | 0 | 4 | 0 % |
-| 9 | 2 | 5 | 40 % |
+| 9 | 3 | 5 | 60 % |
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 39 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -834,15 +820,15 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 34 jouable(s) sur 111
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 4 | 9 | 44 % |
-| 1 | 6 | 17 | 35 % |
-| 2 | 5 | 17 | 29 % |
-| 3 | 4 | 12 | 33 % |
+| 1 | 7 | 17 | 41 % |
+| 2 | 6 | 17 | 35 % |
+| 3 | 5 | 12 | 42 % |
 | 4 | 5 | 17 | 29 % |
-| 5 | 2 | 14 | 14 % |
+| 5 | 3 | 14 | 21 % |
 | 6 | 3 | 9 | 33 % |
 | 7 | 2 | 5 | 40 % |
 | 8 | 2 | 7 | 29 % |
-| 9 | 1 | 4 | 25 % |
+| 9 | 2 | 4 | 50 % |
 
 ### Guerrier
 
@@ -867,31 +853,31 @@ aptitudes : 21 jouable(s) sur 21
 
 ### Moine
 
-aptitudes : 5 jouable(s) sur 26
+aptitudes : 26 jouable(s) sur 26
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 1 | 0 | 1 | Arts martiaux |
-| 2 | 0 | 0 | 3 | Credo du Moine, Déplacement sans armure, Métabolisme surnaturel |
-| 3 | 1 | 0 | 2 | Déviation d’assaut, Technique de la Paume (Credo de la Paume) |
-| 4 | 1 | 0 | 1 | Chute ralentie |
-| 5 | 1 | 0 | 1 | Frappe étourdissante |
-| 6 | 0 | 0 | 2 | Frappes renforcées, Plénitude physique (Credo de la Paume) |
-| 7 | 0 | 0 | 1 | Esquive |
-| 9 | 0 | 0 | 1 | Mouvement acrobatique |
-| 10 | 0 | 0 | 2 | Credo accru, Autosubsistance |
-| 11 | 0 | 0 | 1 | Foulée preste (Credo de la Paume) |
-| 13 | 0 | 0 | 1 | Parade énergétique |
-| 14 | 0 | 0 | 1 | Survivant discipliné |
-| 15 | 0 | 0 | 1 | Credo parachevé |
-| 17 | 0 | 0 | 1 | Paume vibratoire (Credo de la Paume) |
-| 18 | 0 | 0 | 1 | Défense supérieure |
+| 1 | 2 | 0 | 0 | – |
+| 2 | 3 | 0 | 0 | – |
+| 3 | 3 | 0 | 0 | – |
+| 4 | 2 | 0 | 0 | – |
+| 5 | 2 | 0 | 0 | – |
+| 6 | 2 | 0 | 0 | – |
+| 7 | 1 | 0 | 0 | – |
+| 9 | 1 | 0 | 0 | – |
+| 10 | 2 | 0 | 0 | – |
+| 11 | 1 | 0 | 0 | – |
+| 13 | 1 | 0 | 0 | – |
+| 14 | 1 | 0 | 0 | – |
+| 15 | 1 | 0 | 0 | – |
+| 17 | 1 | 0 | 0 | – |
+| 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 0 | 1 | Esprit et corps |
+| 20 | 1 | 0 | 0 | – |
 
 ### Paladin
 
-aptitudes : 19 jouable(s) sur 22 ; sorts : 6 jouable(s) sur 34
+aptitudes : 19 jouable(s) sur 22 ; sorts : 13 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -913,15 +899,15 @@ aptitudes : 19 jouable(s) sur 22 ; sorts : 6 jouable(s) sur 34
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 4 | 13 | 31 % |
-| 2 | 2 | 8 | 25 % |
-| 3 | 0 | 6 | 0 % |
+| 1 | 6 | 13 | 46 % |
+| 2 | 3 | 8 | 38 % |
+| 3 | 3 | 6 | 50 % |
 | 4 | 0 | 4 | 0 % |
-| 5 | 0 | 3 | 0 % |
+| 5 | 1 | 3 | 33 % |
 
 ### Rôdeur
 
-aptitudes : 7 jouable(s) sur 22 ; sorts : 6 jouable(s) sur 38
+aptitudes : 7 jouable(s) sur 22 ; sorts : 8 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -945,8 +931,8 @@ aptitudes : 7 jouable(s) sur 22 ; sorts : 6 jouable(s) sur 38
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 3 | 12 | 25 % |
-| 2 | 0 | 11 | 0 % |
+| 1 | 4 | 12 | 33 % |
+| 2 | 1 | 11 | 9 % |
 | 3 | 3 | 9 | 33 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 0 | 2 | 0 % |
@@ -975,7 +961,7 @@ aptitudes : 21 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 51 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 52 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -998,7 +984,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 0 | 8 | 16 | 50 % |
 | 1 | 10 | 20 | 50 % |
 | 2 | 4 | 24 | 17 % |
-| 3 | 5 | 20 | 25 % |
+| 3 | 6 | 20 | 30 % |
 | 4 | 5 | 12 | 42 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
@@ -1008,7 +994,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 12 jouable(s) sur 14 ; sorts : 21 jouable(s) sur 67
+aptitudes : 12 jouable(s) sur 14 ; sorts : 23 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1029,7 +1015,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 21 jouable(s) sur 67
 | 0 | 3 | 7 | 43 % |
 | 1 | 2 | 8 | 25 % |
 | 2 | 3 | 11 | 27 % |
-| 3 | 2 | 11 | 18 % |
+| 3 | 4 | 11 | 36 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
@@ -1039,7 +1025,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 21 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 63 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 65 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -1060,7 +1046,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 63 jouable(s) sur 214
 | 0 | 8 | 15 | 53 % |
 | 1 | 11 | 30 | 37 % |
 | 2 | 6 | 34 | 18 % |
-| 3 | 5 | 28 | 18 % |
+| 3 | 7 | 28 | 25 % |
 | 4 | 10 | 25 | 40 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 6 | 19 | 32 % |
