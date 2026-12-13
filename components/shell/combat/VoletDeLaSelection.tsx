@@ -10,6 +10,7 @@ import { concentrationDe, etatsDe } from "@/lib/ui/initiative";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
+import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 
 /**
  * V4-158 — le volet de la créature sélectionnée, monté dans la colonne de
@@ -20,7 +21,8 @@ import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCom
  * Dessous, le panneau « Gestes du MJ » garde tout ce que l'ancienne ligne
  * dépliée offrait et que le volet n'a pas (corrections, état avec source,
  * renommer, relancer l'initiative, retirer, fiche complète) : `gestes` est
- * la ligne d'origine, dépliée.
+ * la ligne d'origine, dépliée. V4-94 y ajoute « Exposer à… » (poison,
+ * contagion, peur, grand stress, remède), le même que la page Afflictions.
  */
 export default function VoletDeLaSelection({
   worldSlug,
@@ -60,6 +62,7 @@ export default function VoletDeLaSelection({
 }) {
   const t = useTranslations("bataille.volet");
   const [gestesOuverts, setGestesOuverts] = useState(false);
+  const [faitsDAffliction, setFaitsDAffliction] = useState<string[]>([]);
   const enCours = combat.status === "running";
   const estPj = p.source_kind === "entity" && p.entity_id !== null;
 
@@ -127,6 +130,25 @@ export default function VoletDeLaSelection({
         <p className="py-1 text-xs text-ink-muted">{t("gestesAide")}</p>
         <div className={`max-h-[45vh] overflow-y-auto ${occupe ? "opacity-70" : ""}`}>
           <ul>{gestes}</ul>
+          {/* V4-94 (option C) : le même « Exposer à… » que la page Afflictions, pour cette créature seule. */}
+          <div className="mt-2">
+            <ExposerAUneAffliction
+              key={p.id}
+              campaignId={campaignId}
+              cibles={[estPj && p.entity_id ? p.entity_id : `participant:${p.id}`]}
+              onJoue={(faits) => {
+                setFaitsDAffliction(faits);
+                apresGeste();
+              }}
+            />
+            {faitsDAffliction.length > 0 && (
+              <ul className="mt-1 list-disc pl-4 text-xs text-ink">
+                {faitsDAffliction.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </details>
     </div>

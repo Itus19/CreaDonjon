@@ -243,7 +243,8 @@ export interface Consequence {
 export function consequenceVide(): Consequence {
   return { degats: [], epuisement: [], poser: [], remplacer: [], retirer: [], faits: [] };
 }
-function fusionner(a: Consequence, b: Consequence): Consequence {
+/** Deux conséquences en une : la plus récente gagne sur un même effet. */
+export function fusionner(a: Consequence, b: Consequence): Consequence {
   return {
     degats: [...a.degats, ...b.degats],
     epuisement: [...a.epuisement, ...b.epuisement],

@@ -1323,7 +1323,8 @@
     "spikeSolo": "Spike solo (V2-S1)",
     "blocNotes": "Bloc-notes",
     "calendrierReel": "Calendrier réel",
-    "livreDeSessions": "Livre de sessions"
+    "livreDeSessions": "Livre de sessions",
+    "afflictions": "Afflictions"
   },
   "settings": {
     "theme": {
@@ -5118,5 +5119,67 @@
       "concentration": "Concentration",
       "rituel": "Rituel"
     }
+  },
+  "afflictions": {
+    "titre": "Afflictions",
+    "description": "Poisons, contagions, peur et grand stress : choisissez qui, le moteur lance les sauvegardes et tient le compte des jours.",
+    "aucuneCampagne": "Ce monde n'a pas encore de campagne.",
+    "exposer": "Exposer à…",
+    "onglets": {
+      "poison": "Poison",
+      "contagion": "Contagion",
+      "peur": "Peur",
+      "stress": "Grand stress",
+      "soigner": "Soigner"
+    },
+    "dd": "DD",
+    "ddDeLaRegle": "DD de la règle : {dd}",
+    "aSonInsu": "À son insu",
+    "aSonInsuAide": "Sa fiche dira « Un mal inconnu » ; vous voyez le vrai nom.",
+    "dosePartielle": "Dose partielle (Avantage au jet)",
+    "parPropagation": "Par propagation (jet de propagation de la règle)",
+    "source": "Ce qui effraie",
+    "sourceStress": "Ce qui ébranle",
+    "exemple": "Exemple",
+    "enPlus": {
+      "fuir": "Doit fuir",
+      "attaques_avantage": "Attaques contre elle avec Avantage",
+      "une_chose_par_tour": "Une seule chose par tour"
+    },
+    "des": "Dégâts psychiques (d6)",
+    "caracteristique": "Sauvegarde",
+    "moitie": "Moitié des dégâts si réussi",
+    "caracs": {
+      "str": "Force",
+      "dex": "Dextérité",
+      "con": "Constitution",
+      "int": "Intelligence",
+      "wis": "Sagesse",
+      "cha": "Charisme"
+    },
+    "remedes": {
+      "fin_empoisonne": "L'état Empoisonné prend fin",
+      "lesser-restoration": "Restauration partielle",
+      "greater-restoration": "Restauration supérieure",
+      "heal": "Guérison",
+      "onguent": "Onguent (kit d'herboriste)"
+    },
+    "appliquerRemede": "Appliquer",
+    "secouer": "Secouer pour réveiller",
+    "jouer": "Lancer les sauvegardes",
+    "enCours": "Le moteur joue…",
+    "erreur": "Le geste n'a pas pu être joué.",
+    "toutLaTable": "Toute la table",
+    "personne": "Personne n'est choisi.",
+    "aucunPorteur": "Aucun personnage ni créature de combat dans cette campagne.",
+    "aucune": "Aucune affliction.",
+    "unJourPasse": "Un jour passe",
+    "unJourPasseAide": "Avance l'horloge de la scène d'un jour : jets de 24 heures, aube, minuit, incubations.",
+    "reussites": "{n}/{total} réussites",
+    "dormante": "en incubation",
+    "epuisement": "Épuisement {n}",
+    "enCombat": "en combat",
+    "chargement": "Chargement…",
+    "journal": "Ce qui vient d'arriver"
   }
 }
