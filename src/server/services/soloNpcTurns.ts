@@ -90,6 +90,7 @@ import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
@@ -288,6 +289,18 @@ export async function jouerTourDesPnj(
     medecine.set(b.entity_id, competence ?? abilityModifier(parsed.data.abilities.wis));
   }
 
+  // V4-177 : un compagnon bâti comme un personnage (fiche de classe, sans fiche allégée) joue avec le profil tiré de sa fiche.
+  const sansFiche = entites.filter((id) => !statblocks.has(id) && id !== params.pcEntityId);
+  for (const [id, profil] of await profilsDesCompagnonsAFiche(supabase, { entityIds: sansFiche, campaignId: params.campaignId, locale: params.locale ?? "fr" })) {
+    statblocks.set(id, profil.statblock);
+    fiches.set(id, profil.attaques);
+    actionsDesFiches.set(id, []);
+    if (profil.multiattaque) multiattaques.set(id, profil.multiattaque);
+    if (profil.incantation) incantations.set(id, profil.incantation);
+    vitesses.set(id, profil.vitesse);
+    medecine.set(id, profil.medecine);
+  }
+
   // V4-142 : au début du passage, juste après le tour du personnage, une créature touchée qui se fractionne (pouding noir) :
   // la nouvelle ligne joue juste après celle d'origine, ce round déjà. Pas à la reprise (le passage a déjà commencé).
   const faitsDeDivision: string[] = [];
@@ -450,16 +463,22 @@ export async function jouerTourDesPnj(
    * V4-140 — le sort de soin qu'il lance en action bonus : un allié debout (ou lui-même) en péril, le plus
    * blessé ; un sort au contact (Soins) seulement à son contact sur le plan. `null` : rien à soigner.
    */
-  const soinBonus = (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[]) => {
+  const soinBonus = (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[], cout: "bonus" | "action" = "bonus") => {
     const incantation = pnj.entity_id ? incantations.get(pnj.entity_id) : undefined;
     const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
-    if (!incantation || !fiche || bonusJoues.has(pnj.id)) return null;
+    if (!incantation || !fiche || (cout === "bonus" && bonusJoues.has(pnj.id))) return null;
     const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
-    const sort = incantation.sorts.find((x) => x.cout === "bonus" && mecaniques.get(x.key)?.genre === "heal" && (x.usages === null || (utilises[cleDUsage(x)] ?? 0) < x.usages));
+    // V4-177 : en action, un sort de soin ordinaire (Soins) ; tous les PV d'un coup restent au Mot de pouvoir guérisseur.
+    const sort = incantation.sorts.find((x) => {
+      const m = mecaniques.get(x.key);
+      const bonCout = cout === "bonus" ? x.cout === "bonus" : !x.cout && m !== undefined && !spellSummary(m.effets).healFull;
+      return bonCout && m?.genre === "heal" && (x.usages === null || (utilises[cleDUsage(x)] ?? 0) < x.usages);
+    });
     if (!sort) return null;
     const auContact = sort.key === "cure-wounds";
+    // V4-177 : en action, un allié tombé à 0 PV (encore au combat, pas mort) se relève aussi d'un soin.
     const blesses = [pnj, ...allies]
-      .filter((l) => (pv.get(l.id) ?? 0) > 0 && l.hp_max !== null && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
+      .filter((l) => ((pv.get(l.id) ?? 0) > 0 || (cout === "action" && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l))) && l.hp_max !== null && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
       .filter((l) => !auContact || l.id === pnj.id || (contactEntre(pnj, l) ?? true))
       .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1));
     const cible = blesses[0];
@@ -1878,7 +1897,7 @@ export async function jouerTourDesPnj(
     }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
     const attaques = fiches.get(pnj.entity_id);
-    if (!attaques) continue; // une fiche de personnage (un compagnon bâti à la main) : pas encore joué par le moteur
+    if (!attaques) continue; // ni fiche allégée ni fiche de personnage lisible : rien à jouer (V4-177)
     // V4-104 (A6) : au début de son tour, le d6 de chaque capacité « Recharge » dépensée, lancé par le serveur.
     const usagesBornes = ressources.get(pnj.entity_id);
     if (usagesBornes) {
@@ -2191,6 +2210,19 @@ export async function jouerTourDesPnj(
           continue;
         }
       }
+    }
+
+    // V4-177 : un sort de soin en action (Soins) sur l'allié le plus mal en point, lui compris, tombé à 0 PV compris.
+    const soinEnAction = esprit?.but !== "survivre" ? soinBonus(pnj, allies, "action") : null;
+    if (soinEnAction) {
+      const utilisesSoin = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      if (soinEnAction.sort.usages !== null) usagesApres.set(pnj.id, { ...utilisesSoin, [cleDUsage(soinEnAction.sort)]: (utilisesSoin[cleDUsage(soinEnAction.sort)] ?? 0) + 1 });
+      const avant = pv.get(soinEnAction.cible.id) ?? 0;
+      pv.set(soinEnAction.cible.id, Math.min(soinEnAction.cible.hp_max ?? avant + soinEnAction.montant, avant + soinEnAction.montant));
+      effets.push({ action: "heal", who: `participant:${soinEnAction.cible.id}`, amount: soinEnAction.montant });
+      const qui = soinEnAction.cible.id === pnj.id ? "lui-même" : soinEnAction.cible.label;
+      faits.push(`${pnj.label} lance ${soinEnAction.nom} sur ${qui} : ${soinEnAction.montant} points de vie rendus.`);
+      continue;
     }
 
     // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
