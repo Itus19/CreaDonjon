@@ -175,7 +175,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-169](backlog-v4/05-toutes-les-regles-jouables/169-combler-les-limites-des-jets-a-la-table.md) | ☑ | Opus | sans | Combler les limites laissées par les jets à la table (V4-152, V4-159, V4-160, V4-162) | V4-152, V4-162 |
 | [V4-172](backlog-v4/05-toutes-les-regles-jouables/172-le-moine-complet.md) | ☑ | Opus | sans | Le moine complet, niveaux 1 à 20, Credo de la Paume compris | V4-66, V4-68, V4-109 |
 | [V4-171](backlog-v4/05-toutes-les-regles-jouables/171-le-clerc-complet.md) | ☑ | Opus | sans | Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris | V4-107, V4-133 |
-| [V4-177](backlog-v4/05-toutes-les-regles-jouables/177-un-compagnon-a-fiche-de-personnage-joue-en-solo.md) | ☐ | Opus | sans | Un compagnon bâti comme un personnage joue son tour en solo | V4-171 |
+| [V4-177](backlog-v4/05-toutes-les-regles-jouables/177-un-compagnon-a-fiche-de-personnage-joue-en-solo.md) | ☑ | Opus | sans | Un compagnon bâti comme un personnage joue son tour en solo | V4-171 |
 | [V4-173](backlog-v4/05-toutes-les-regles-jouables/173-le-rodeur-complet.md) | ☑ | Opus | sans | Le rôdeur complet, niveaux 1 à 20, Chasseur compris (absorbe V4-141) | V4-107, V4-109, V4-133 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
