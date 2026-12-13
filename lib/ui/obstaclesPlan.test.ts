@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { abriAffiche, abriLuSurLePlan, cleDAbri, compteParSorte, coverDuChoix, lireObstacles, memesObstacles, peindreCase } from "./obstaclesPlan";
+import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
+import { abriAffiche, abriLuSurLePlan, abriLuSurLePlanJoueur, cleDAbri, compteParSorte, coverDuChoix, lireObstacles, memesObstacles, peindreCase } from "./obstaclesPlan";
 
 const ligne = (id: string, x: number | null, y: number | null, extra: Partial<CombatParticipantRow> = {}) =>
   ({ id, pos_x: x, pos_y: y, hp_current: 10, conditions: [], ...extra }) as unknown as CombatParticipantRow;
@@ -77,5 +78,21 @@ describe("le choix du MJ", () => {
   });
   it("les clés de libellé", () => {
     expect(["none", "half", "three_quarters", "total"].map((n) => cleDAbri(n as never))).toEqual(["aucun", "partiel", "important", "total"]);
+  });
+});
+
+describe("abriLuSurLePlanJoueur (aperçu de la joueuse)", () => {
+  const vue = (id: string, x: number, extra: Partial<PlayerCombatParticipant> = {}) => ({ id, label: id, entityId: null, conditions: [], wound: null, position: { x, y: 0.75 }, ...extra }) as unknown as PlayerCombatParticipant;
+  it("lit la caisse entre elle et le worg ; un jeton non posé ne mesure rien", () => {
+    const lignes = [vue("moi", 0.75), vue("worg", 6.75)];
+    expect(abriLuSurLePlanJoueur([{ c: 2, r: 0, k: "half" }], lignes, "moi", "worg")).toBe("half");
+    expect(abriLuSurLePlanJoueur([{ c: 2, r: 0, k: "wall" }], lignes, "moi", "worg")).toBe("total");
+    expect(abriLuSurLePlanJoueur([], [vue("moi", 0.75), vue("worg", 6.75, { position: null })], "moi", "worg")).toBeNull();
+  });
+  it("une créature debout sur la ligne abrite ; à terre ou abattue, non", () => {
+    const debout = [vue("moi", 0.75), vue("gob", 3.75), vue("worg", 6.75)];
+    expect(abriLuSurLePlanJoueur([], debout, "moi", "worg")).toBe("half");
+    expect(abriLuSurLePlanJoueur([], [vue("moi", 0.75), vue("gob", 3.75, { conditions: ["prone"] }), vue("worg", 6.75)], "moi", "worg")).toBe("none");
+    expect(abriLuSurLePlanJoueur([], [vue("moi", 0.75), vue("gob", 3.75, { wound: "down" }), vue("worg", 6.75)], "moi", "worg")).toBe("none");
   });
 });

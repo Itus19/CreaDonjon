@@ -5,7 +5,7 @@ import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/comba
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
-import { abriLuSurLePlan } from "@/lib/ui/obstaclesPlan";
+import { abriLuSurLePlan, abriLuSurLePlanJoueur } from "@/lib/ui/obstaclesPlan";
 import {
   ciblesCocheesDOffice,
   ciblesCocheesDOfficeJoueur,
@@ -293,6 +293,20 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             return acteurId ? abriLuSurLePlan(p.obstacles ?? [], p.participants, acteurId, cibleId) : null;
           },
         }
+      : {}),
+    // V4-161 (limite comblée) : la joueuse voit l'abri en aperçu, depuis sa vue du combat ; le serveur relit le plan au jet.
+    ...(p.joueur && p.obstacles !== undefined && p.acteur.kind === "character" && (p.kind === "attack" || p.kind === "spell_attack")
+      ? (() => {
+          const vue = p.joueur;
+          const entite = p.acteur.entityId;
+          return {
+            abriFige: true,
+            abri: (cibleId: string): CoverLevel | null => {
+              const moi = vue.find((x) => x.entityId === entite);
+              return moi ? abriLuSurLePlanJoueur(p.obstacles ?? [], vue, moi.id, cibleId) : null;
+            },
+          };
+        })()
       : {}),
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;

@@ -508,7 +508,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {t("toutRanger")}
           </button>
         )}
-        {onObstacles && !zone && !peinture && (
+        {onObstacles && !zone && !peinture && !murEnPose && (
           <button type="button" className={BOUTON_PETIT} onClick={onObstacles}>
             {t("obstacles.ouvrir")}
           </button>

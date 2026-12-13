@@ -1,6 +1,7 @@
 import { abriParLesObstacles, caseDe, zObstacles, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
 import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 
 /**
  * V4-161 (ADR 0167) — la logique pure des obstacles et abris sur l'écran : la
@@ -70,6 +71,20 @@ export function abriLuSurLePlan(obstacles: readonly Obstacle[], participants: re
       return p ? [p] : [];
     });
   return abriParLesObstacles(obstacles, de, vers, autres);
+}
+
+/**
+ * V4-161 (limite comblée) : le même abri, lu depuis la vue de la joueuse (positions, blessure, états ; jamais de PV
+ * d'adversaire). Un aperçu : le serveur relit le plan, et ajoute l'abri d'une aura, au moment du jet.
+ */
+export function abriLuSurLePlanJoueur(obstacles: readonly Obstacle[], vue: readonly PlayerCombatParticipant[], attaquantId: string, cibleId: string): CoverLevel | null {
+  const attaquant = vue.find((p) => p.id === attaquantId);
+  const cible = vue.find((p) => p.id === cibleId);
+  if (!attaquant?.position || !cible?.position) return null;
+  const autres = vue
+    .filter((l) => l.id !== attaquant.id && l.id !== cible.id && l.spellObject !== true && l.wound !== "down" && !l.conditions.includes("prone"))
+    .flatMap((l) => (l.position ? [l.position] : []));
+  return abriParLesObstacles(obstacles, attaquant.position, cible.position, autres);
 }
 
 /** Ce que le MJ a choisi dans la fenêtre : ce que le plan donne, ou son ignorer, ou un abri ajouté. */

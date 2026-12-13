@@ -217,7 +217,9 @@ export default function OutilDes({
   const [reglageAbri, setReglageAbri] = useState<{ pour: PreReglage | null; cible: string | null; choix: ChoixDAbri }>({ pour: null, cible: null, choix: "auto" });
   const choixAbri: ChoixDAbri = reglageAbri.pour === actif && reglageAbri.cible === cibleEff ? reglageAbri.choix : "auto";
   const abriLu = actif?.abri && cibleEff ? actif.abri(cibleEff) : null;
-  const abriMontre = abriLu === null ? null : abriAffiche(abriLu, choixAbri);
+  // Pour la joueuse (aperçu figé), « aucun abri » ne s'affiche pas : il n'y a rien à corriger.
+  const abriMontre = abriLu === null || (actif?.abriFige === true && abriLu === "none") ? null : abriAffiche(abriLu, choixAbri);
+  const abriReglable = actif?.abriFige !== true;
   /** V4-144 (esquisse A) : les cibles cochées marquées « Épargné », quand une pastille d'épargne est cochée. */
   const [epargnees, setEpargnees] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const epargnePossible = multiple !== undefined && (actif?.epargnePar ?? []).some((id) => cochees.includes(id));
@@ -749,12 +751,12 @@ export default function OutilDes({
               {t(`abri.${cleDAbri(abriMontre)}`)}
             </span>
             {abriMontre !== "none" && <span className="text-xs text-ink-muted">{choixAbri === "auto" ? t("abri.luSurLePlan") : t("abri.aLaMain")}</span>}
-            {abriLu !== "total" && abriLu !== "none" && choixAbri === "auto" && (
+            {abriReglable && abriLu !== "total" && abriLu !== "none" && choixAbri === "auto" && (
               <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "ignorer" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
                 {t("abri.ignorer")}
               </button>
             )}
-            {abriLu !== "total" && abriMontre === "none" && (
+            {abriReglable && abriLu !== "total" && abriMontre === "none" && (
               <>
                 <button type="button" onClick={() => setReglageAbri({ pour: actif ?? null, cible: cibleEff, choix: "half" })} className="min-h-9 rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:bg-panel-raised">
                   {t("abri.ajouterPartiel")}

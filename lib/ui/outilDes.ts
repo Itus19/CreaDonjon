@@ -263,6 +263,8 @@ export interface PreReglage {
    * l'attaque ciblée du MJ ; l'outil l'affiche et laisse l'ignorer ou en ajouter un (`cover` de `lancer`).
    */
   abri?: (cibleId: string) => CoverLevel | null;
+  /** V4-161 (limite comblée) : la joueuse voit l'abri en aperçu, sans l'ignorer ni en ajouter (le MJ seul tranche). */
+  abriFige?: boolean;
   /**
    * V4-173 (esquisse 1A) : un test de Perception ou de Survie pendant un combat : « Qui cherchez-vous ? »
    * liste les créatures ; la choisie part dans `cible` de la route de la fiche, qui calcule l'Avantage.

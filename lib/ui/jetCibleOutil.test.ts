@@ -375,3 +375,22 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
     expect(cibles?.find((c) => c.id === "gob2")).not.toHaveProperty("savoir");
   });
 });
+
+describe("preReglageCible — l'abri en aperçu chez la joueuse (V4-161)", () => {
+  const vue = [
+    { id: "moi", label: "Ilyane", side: "ally", entityId: "e", conditions: [], wound: null, hp: null, position: { x: 0.75, y: 0.75 } },
+    { id: "worg", label: "Worg", side: "enemy", entityId: null, conditions: [], wound: null, hp: null, position: { x: 6.75, y: 0.75 } },
+  ] as unknown as PlayerCombatParticipant[];
+  const joueuse = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur: { kind: "character", entityId: "e" }, nomActeur: "Ilyane", action: { kind: "weapon", itemId: "arc" }, participants: [], joueur: vue, ...extra });
+
+  it("lu sur sa vue, figé (ni ignorer, ni ajouter)", () => {
+    const r = preReglageCible(joueuse({ obstacles: [{ c: 2, r: 0, k: "half" }] }));
+    expect(r.abriFige).toBe(true);
+    expect(r.abri?.("worg")).toBe("half");
+  });
+
+  it("sans obstacles lus, ou pour des dégâts : rien", () => {
+    expect(preReglageCible(joueuse()).abri).toBeUndefined();
+    expect(preReglageCible(joueuse({ obstacles: [], kind: "damage", touche: false })).abri).toBeUndefined();
+  });
+});

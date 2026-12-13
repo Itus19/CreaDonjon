@@ -88,6 +88,7 @@ export function useJetsDeLaFiche(params: {
       nomActeur: nom,
       participants: [],
       joueur: combat.participants,
+      obstacles: combat.obstacles,
       savoir: savoirLu.current,
       campaignId: campagne,
       combatId: combat.combatId,
