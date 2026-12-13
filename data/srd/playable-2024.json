@@ -16252,7 +16252,7 @@
     }
   },
   "gaseous-form": {
-    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181).",
+    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact, une de plus par niveau d'emplacement au-delà du 3e, devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle, n'attaque ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181).",
     "activation": {
       "activations": [
         {
@@ -16273,6 +16273,19 @@
             "range": {
               "value": 1.5,
               "unit": "m"
+            },
+            "count": {
+              "op": "sub",
+              "args": [
+                {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                {
+                  "op": "num",
+                  "value": 2
+                }
+              ]
             }
           },
           "effects": [
@@ -16359,7 +16372,8 @@
           "token": null,
           "restrictions": [
             "no_speech",
-            "no_spellcasting"
+            "no_spellcasting",
+            "no_attack"
           ],
           "passage": "La cible bénéficie de la Résistance aux dégâts contondants, perforants et tranchants, et de l’Immunité contre l’état À terre ; elle a aussi l’Avantage aux jets de sauvegarde de Force, Dextérité et Constitution."
         }
@@ -16375,16 +16389,6 @@
         {
           "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
           "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
-          "brick": "other"
-        },
-        {
-          "text": "La cible ne peut ni attaquer ni lancer de sorts.",
-          "missing": "Le sort est interdit (restriction) ; l'attaque n'a pas de restriction dans la liste fermée, la table la refuse à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Vous pouvez cibler une créature supplémentaire par niveau d’emplacement au-delà du 3e",
-          "missing": "Le nombre de cibles qui croît avec l'emplacement n'est pas lu ; un lancer par créature.",
           "brick": "other"
         }
       ]

@@ -711,7 +711,7 @@ describe("V4-181 — le Mur de vent arrête les petits volants et la forme gazeu
     const [e] = lancer("gaseous-form", 3);
     expect(e!.conditions).toEqual([MARQUE_FORME_GAZEUSE]);
     expect(e!.modifiers).toEqual(expect.arrayContaining([{ target: "resist.slashing", op: "set", value: 1 }, { target: "immune_condition.prone", op: "set", value: 1 }, { target: "speed.fly", op: "set", value: 10 }]));
-    expect(e!.restrictions).toEqual(["no_speech", "no_spellcasting"]);
+    expect(e!.restrictions).toEqual(["no_speech", "no_spellcasting", "no_attack"]);
     expect(e!.endsOn).toEqual(expect.arrayContaining([{ event: "drops_to_zero", subject: "bearer" }]));
   });
 });

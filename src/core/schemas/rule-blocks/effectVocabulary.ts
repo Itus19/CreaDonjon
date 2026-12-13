@@ -165,6 +165,8 @@ export const ACTION_RESTRICTIONS = [
   "no_spellcasting",
   "no_concentration",
   "one_thing_per_turn",
+  /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
+  "no_attack",
 ] as const;
 export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
 

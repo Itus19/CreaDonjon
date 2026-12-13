@@ -17,7 +17,7 @@ import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
-import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
+import { castingCost, checkSpellCast, ciblesAuNiveau, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
@@ -1074,7 +1074,7 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     const resume = premierEffet?.summary ?? null;
     const def = resume?.buff ?? null;
-    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume?.maxTargets ?? 1) : [];
+    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
     facts.push(`${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
     if (def && params.campaignId) {
       const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
