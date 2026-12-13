@@ -5,14 +5,16 @@ import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
+import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
+import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
 import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
-import { estRetraite } from "@/src/core/rules/opportunite";
+import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
 import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
@@ -23,7 +25,7 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { chuteDemandee, consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
@@ -35,6 +37,8 @@ import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvent
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
 import {
@@ -52,7 +56,7 @@ import {
   type ResolveIntentErrorReason,
 } from "@/src/server/services/turnIntent";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
-import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
@@ -414,7 +418,7 @@ export async function playResumedSoloTurn(
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
-  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext; frappes?: PendingRequest },
+  outcome: { record: ResolvedTurnRecord; chained: PendingRequest | null; ctx?: CharacterActionContext; frappes?: PendingRequest; moine?: PendingRequest },
   reactors: readonly string[]
 ): Promise<TurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
@@ -435,7 +439,10 @@ async function finishEncashedTurn(
   const { tourDuPj, ...lu } = turn;
   // V4-125 : les Frappes malicieuses, une fois les dégâts écrits (Assommer prend fin aux dégâts : ceux du coup n'y comptent pas).
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
-  const joue = faitsDesFrappes.length > 0 ? { ...lu, changes: [...lu.changes, ...faitsDesFrappes] } : lu;
+  // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
+  const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
+  const ajouts = [...faitsDesFrappes, ...faitsDuMoine];
+  const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
@@ -541,10 +548,16 @@ async function applyResolvedTurn(
       ? null
       : await druideSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const druideEnCombat = druide?.geste ? { geste: druide.geste, fait: druide.fait, aide: null } : null;
+  // V4-172 : Patience défensive, Porté par le vent, Plénitude physique, la fin de la Paume vibratoire ; hors combat, le fait seul.
+  const moineLibre =
+    ordre || lutte || rage || source || druide || params.choiceKind !== "free"
+      ? null
+      : await moineSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const moineEnCombat = moineLibre?.geste ? { geste: moineLibre.geste, fait: moineLibre.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -561,12 +574,15 @@ async function applyResolvedTurn(
     !commune && sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await preparerSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx, locale: params.locale })
       : null;
+  // V4-172 : la frappe à mains nues du moine en action Bonus, ou du Déluge de coups (ouvert ici par la fiche, puis compté).
+  const frappeDuMoine = sceneBefore?.activeCombatId && params.choiceKind === "weapon_attack" ? (record.detail.intent as { monk_strike?: FrappeDuMoine } | undefined)?.monk_strike : undefined;
+  const payeDuMoine = frappeDuMoine && !commune && !prete ? await payerLaFrappeDuMoine(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, frappe: frappeDuMoine }) : null;
   const geste = commune
     ? commune.geste
     : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
-      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction, effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: ctx.sheet.attacksPerAction, effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
@@ -650,9 +666,15 @@ async function applyResolvedTurn(
 
   // V4-110 (E12) : une chute chiffrée ou une plongée écrite dans la phrase ; les dés au serveur, la chute lente et
   // la respiration aquatique lues dans les capacités de monde. Pas pour une résolution chaînée (déjà jouée).
+  // V4-172 (Chute ralentie) : en combat, la Réaction du moine doit être libre ; prise, elle se date sur sa ligne.
+  const tourPourLaChute =
+    params.choiceKind !== null && combatDuTour !== null && (ctx.sheet.worldCapabilities?.["fall.reduce"] ?? 0) > 0 && chuteDemandee(params.text) !== null
+      ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId })
+      : null;
   const milieu =
     params.choiceKind !== null
       ? consequencesDuMilieu({
+          ...(tourPourLaChute ? { reactionLibre: reactionLibreCeRound(tourPourLaChute.usage, Number(tourPourLaChute.stamp.split(":")[0])) } : {}),
           texte: params.text,
           nom: ctx.entityName,
           capacites: ctx.sheet.worldCapabilities,
@@ -661,6 +683,9 @@ async function applyResolvedTurn(
           lancerD6: (n) => rollDice(n, 6, serverRng).total,
         })
       : null;
+  if (milieu?.reactionPrise && tourPourLaChute) {
+    await updateCombatParticipant(supabase, tourPourLaChute.ligne.id, { turnUsage: { ...tourPourLaChute.usage, reaction_at: tourPourLaChute.stamp } as unknown as Json });
+  }
   if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
   if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
 
@@ -749,6 +774,8 @@ async function applyResolvedTurn(
   let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
+  if (moineLibre && !moineLibre.geste) faitsDuPlan.push(moineLibre.fait);
+  if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
@@ -877,6 +904,7 @@ async function applyResolvedTurn(
           campaignId: params.campaignId,
           callerId: params.callerId,
           jetCon,
+          capacites: ctx.sheet.worldCapabilities,
         });
         repas = avant.repas;
         survie = avant;
@@ -943,7 +971,7 @@ async function applyResolvedTurn(
       }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
-        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon);
+        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities);
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
@@ -1066,7 +1094,7 @@ async function applyResolvedTurn(
     }
     // V3.2-213 — Détection de la magie, tenue par concentration : posée au lancer, redite à chaque tour tant qu'elle dure.
     try {
-      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId });
+      const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId, locale: params.locale });
       scene = tenue.scene;
       if (tenue.fait) faitsDuPlan = [...faitsDuPlan, tenue.fait];
     } catch (e) {
@@ -1364,22 +1392,30 @@ async function preparationDuTour(
  */
 async function detectionDuTour(
   supabase: TypedClient,
-  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string }
+  p: { scene: SceneState; record: { detail: Record<string, unknown> }; ctx: CharacterActionContext; campaignId: string; entityId: string; locale: Locale }
 ): Promise<{ scene: SceneState; fait: string | null }> {
-  const lancee = p.record.detail.detect as { rounds?: number | null } | undefined;
-  const sort = p.record.detail.spell as { key?: string } | undefined;
+  const lancee = p.record.detail.detect as { rounds?: number | null; reveal?: RevealSpec } | undefined;
+  const sort = p.record.detail.spell as { key?: string; label?: string } | undefined;
   const autres = { ...(p.scene.detection ?? {}) };
   delete autres[p.entityId];
   if (lancee && sort?.key) {
     const until = detectionUntil(p.scene.time, lancee.rounds ?? 100);
-    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until } } }, fait: null };
+    // V4-112 (C16) : une détection qui n'est pas celle de la magie garde ce qu'elle révèle et son nom.
+    const revele = lancee.reveal && lancee.reveal.what !== "magic" ? { reveal: lancee.reveal, ...(sort.label ? { label: sort.label } : {}) } : {};
+    return { scene: { ...p.scene, detection: { ...autres, [p.entityId]: { spellKey: sort.key, until, ...revele } } }, fait: null };
   }
   const tenue = p.scene.detection?.[p.entityId];
   if (!tenue) return { scene: p.scene, fait: null };
   const sans = { ...p.scene, detection: Object.keys(autres).length > 0 ? autres : undefined };
-  if (!detectionHolds(tenue.until, p.scene.time)) return { scene: sans, fait: `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  if (!detectionHolds(tenue.until, p.scene.time)) {
+    return { scene: sans, fait: tenue.reveal ? `${tenue.label ?? "La détection"} prend fin.` : `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
+  }
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
   if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
+  if (tenue.reveal) {
+    const fait = await revelationSolo(supabase, { campaignId: p.campaignId, worldId: p.ctx.worldId, locale: p.locale, casterEntityId: p.entityId, casterName: p.ctx.entityName, spellLabel: tenue.label ?? "Détection", reveal: tenue.reveal, scene: p.scene });
+    return { scene: p.scene, fait };
+  }
   const auras = await aurasMagiquesAPortee(supabase, { campaignId: p.campaignId, rulesetId: p.ctx.rulesetId, casterEntityId: p.entityId, casterName: p.ctx.entityName, scene: p.scene });
   return { scene: p.scene, fait: magicAurasFact(p.ctx.entityName, auras) };
 }

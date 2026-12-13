@@ -84,6 +84,8 @@ export interface PendingRoll {
   critical?: boolean;
   /** V4-146 : le type de la créature visée (« undead »), quand une réaction en dépend ; absent ou `null` : inconnu. */
   targetCreatureType?: string | null;
+  /** V4-172 (Déviation d'assaut) : le type des dégâts du jet (`slashing`) ; absent : inconnu, et une réaction qui filtre le type reste proposée. */
+  damageType?: string | null;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -345,6 +347,8 @@ export function eligibleReactions(p: {
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
+    // V4-172 : Déviation d'assaut, seulement contre des dégâts contondants, perforants ou tranchants, quand le jet le sait.
+    if (t.damage_types && p.roll.damageType && !t.damage_types.includes(p.roll.damageType.toLowerCase())) continue;
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;
@@ -521,6 +525,22 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           const hausse = (natural ?? 0) - (roll.natural ?? 0);
           roll = { ...roll, natural, total: ca === null ? roll.total + hausse : Math.max(roll.total + hausse, ca), forcedHit: true, forcedMiss: false };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "reduce_damage": {
+          // V4-172 : retirer d'abord de la somme du jet, puis des ajouts typés ; jamais sous 0.
+          if (!roll.damage) break;
+          const valeur = Math.max(0, evaluate(op.formula, a.numbers, rng, "roll").value);
+          let reste = valeur;
+          const base = Math.max(0, roll.damage.base - reste);
+          reste -= roll.damage.base - base;
+          const ajouts = (roll.damage.ajouts ?? []).map((x) => {
+            const garde = Math.max(0, x.amount - reste);
+            reste -= x.amount - garde;
+            return { ...x, amount: garde };
+          });
+          roll = withDamageTotal({ ...roll, damage: { ...roll.damage, base, ...(roll.damage.ajouts ? { ajouts } : {}) } });
+          steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
         }
         case "attacker_save": {

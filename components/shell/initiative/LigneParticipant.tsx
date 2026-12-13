@@ -65,6 +65,7 @@ export default function LigneParticipant({
   onRelancer,
   apresJet,
   sansActions = false,
+  tourEnCours,
 }: {
   participant: CombatParticipantRow;
   worldSlug: string;
@@ -97,6 +98,8 @@ export default function LigneParticipant({
   apresJet: () => void;
   /** V4-158 : les actions sont ailleurs (le volet de la créature) ; la ligne dépliée ne les répète pas. */
   sansActions?: boolean;
+  /** V4-172 : la date du tour en cours (`round:turn_index`), pour ce qui se compte dans le tour (le Déluge du moine). */
+  tourEnCours?: string;
 }) {
   const t = useTranslations("initiative");
   // V4-66 (esquisse C) : Esquiver, Se désengager, Foncer, puis Aider chaque allié du même camp.
@@ -469,7 +472,7 @@ export default function LigneParticipant({
               <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("actions")}</span>
               <ActionsParticipant
                 details={details}
-                contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif }}
+                contexte={{ acteur: p, participants, worldSlug, campaignId, combatId, enCours, apresJet, sonTour: actif, ...(tourEnCours ? { tour: tourEnCours } : {}) }}
               />
             </div>
           )}

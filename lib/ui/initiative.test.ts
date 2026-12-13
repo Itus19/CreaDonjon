@@ -4,6 +4,7 @@ import {
   aurasADire,
   actionsDeMonstre,
   choixDuBarbare,
+  choixDuMoine,
   choixDuMagicien,
   sortsSansEmplacement,
   lancablesDeMonstre,
@@ -560,5 +561,20 @@ describe("choixDuBarbare (V4-130)", () => {
   });
   it("sans niveau de barbare : rien", () => {
     expect(choixDuBarbare({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 20 }] }).temerite).toBe(false);
+  });
+});
+
+describe("choixDuMoine (V4-172, esquisse 1A)", () => {
+  const moine = (level: number, paume = false) => ({ classes: [{ class: { kind: "rule", key: "monk" }, level, subclass: paume ? { kind: "rule", key: "warrior-of-the-open-hand" } : null }] });
+
+  it("ouvre mains nues, Déluge, Frappe étourdissante, Paume et Paume vibratoire à leurs niveaux", () => {
+    expect(choixDuMoine(moine(1))).toEqual({ mainsNues: true, deluge: false, etourdir: false, paume: false, vibratoire: false });
+    expect(choixDuMoine(moine(5, true))).toEqual({ mainsNues: true, deluge: true, etourdir: true, paume: true, vibratoire: false });
+    expect(choixDuMoine(moine(17, true)).vibratoire).toBe(true);
+    expect(choixDuMoine(moine(17)).vibratoire).toBe(false);
+  });
+
+  it("rien sans niveau de moine", () => {
+    expect(choixDuMoine({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 5 }] }).mainsNues).toBe(false);
   });
 });

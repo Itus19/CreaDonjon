@@ -1,4 +1,5 @@
 import "server-only";
+import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -210,6 +211,12 @@ export async function jouerTourDesPnj(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
     for (const j of jets) finDuTourDuPj.push(j.passed ? `${ligneDuPj.label} se libère de ${j.label} (sauvegarde réussie).` : `${ligneDuPj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
     if (jets.some((j) => j.passed)) lignes = await listCombatParticipants(supabase, combat.id);
+    // V4-172 (Autosubsistance) : les déclencheurs de la fin de son tour (un état retiré).
+    const retires = await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", moment: "turn_end" });
+    if (retires.length > 0) {
+      finDuTourDuPj.push(...retires);
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
   }
 
   // V3.2-221 : à la reprise, on saute ceux qui ont déjà joué, jusqu'au PNJ dont le coup attendait la réaction.
@@ -569,7 +576,7 @@ export async function jouerTourDesPnj(
   const ddDeLutteDe = async (ligne: CombatParticipantRow): Promise<number> => {
     if (ligne.id === pj.id && pj.entity_id) {
       ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-      return ficheDuPj ? ddDeLutte({ forMod: ficheDuPj.sheet.abilities.str.mod, maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
+      return ficheDuPj ? ddDeLutte({ forMod: modDeLutte(ficheDuPj.sheet), maitrise: ficheDuPj.sheet.proficiencyBonus }) : 10;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     // V4-142 : le DD d'évasion que sa fiche écrit (« escape DC 19 »), sinon celui de la lutte.
@@ -1084,7 +1091,7 @@ export async function jouerTourDesPnj(
       if (!sansFenetre && cible.id === pj.id && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -1768,7 +1775,7 @@ export async function jouerTourDesPnj(
       if (touche && !enAttente.surLesDegats && !enAttente.parBouclier && degatsRepris > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${pj.label} : ${degatsRepris} dégâts`, degats: degatsRepris, typeDeDegats: clesDesTypesDeDegats(enAttente.types)[0] ?? null })
           : null;
         if (fenetre?.kind === "window") {
           pause = { ...enAttente, phrase: `${enAttente.phrase} — touché${enAttente.critique ? " — critique" : ""}`, surLesDegats: true };
@@ -1817,7 +1824,8 @@ export async function jouerTourDesPnj(
       }
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
-    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER) retirerMarque(pnj, key);
+    // V4-172 : son Hésitation (Technique de la Paume) aussi.
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION) retirerMarque(pnj, key);
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {

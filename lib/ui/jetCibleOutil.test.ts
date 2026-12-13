@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { preReglageCible, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
+import { PREFIXE_TECHNIQUE, preReglageCible, techniquesPourLaFrappe, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 
 const textes: TextesJetCible = {
   libelle: (cle, cible) => `${cle} — ${cible}`,
@@ -267,5 +267,22 @@ describe("preReglageCible — prononcer un mot de pouvoir (V4-151, esquisse A)",
     await preReglageCible(prononcer({ ciblesMax: 2 })).lancer?.("g1", { avantage: "normal", autresCibles: ["g2"] });
     const corps = JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body);
     expect(corps).toMatchObject({ kind: "spell_effect", targetId: "g1", extraTargetIds: ["g2"] });
+  });
+});
+
+describe("techniquesPourLaFrappe (V4-172, esquisse 2A)", () => {
+  const p = (x: string) => ({ id: `${PREFIXE_TECHNIQUE}${x}`, libelle: x });
+  const toutes = ["stunning", "addle", "push", "topple", "quivering"].map(p);
+  const ids = (l: { id: string }[]) => l.map((x) => x.id.slice(PREFIXE_TECHNIQUE.length));
+
+  it("la Paume ne suit qu'une frappe du Déluge, la Paume vibratoire qu'une frappe à mains nues", () => {
+    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "unarmed", monkStrike: "flurry" }))).toEqual(["stunning", "addle", "push", "topple", "quivering"]);
+    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "unarmed" }))).toEqual(["stunning", "quivering"]);
+    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "baton" }))).toEqual(["stunning"]);
+  });
+
+  it("rien pour un sort ou sans pastilles", () => {
+    expect(techniquesPourLaFrappe(toutes, { kind: "spell", spellKey: "x", slotLevel: 0 } as never)).toEqual([]);
+    expect(techniquesPourLaFrappe(undefined, { kind: "weapon", itemId: "unarmed" })).toEqual([]);
   });
 });
