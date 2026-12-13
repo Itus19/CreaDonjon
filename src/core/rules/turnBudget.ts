@@ -32,6 +32,8 @@ export const zTurnBudget = z.object({
   hordeBreaker: z.boolean().optional(),
   /** V4-173 : la cible de la dernière attaque d'arme du tour (la « cible initiale » du Briseur de hordes). */
   derniereCible: z.string().optional(),
+  /** V4-90 : l'interaction gratuite avec un objet du tour est prise (dégainer, ouvrir une porte) ; la suivante paie l'action. */
+  interaction: z.boolean().optional(),
 });
 export type TurnBudget = z.infer<typeof zTurnBudget>;
 
@@ -149,18 +151,12 @@ export const ONCE_MAGIE = "action:magie";
  * V4-90 — l'interaction gratuite avec un objet (SRD 5.2.1, « Interagir avec
  * des objets ») : une par tour sans rien payer (dégainer, ouvrir une porte),
  * la suivante prend l'action (l'action Utilisation). Le nombre d'interactions
- * gratuites vient des données. Elle se date dans `turn_usage.once` sous
- * `ONCE_INTERACTION` (la valeur : la date du tour), comme les autres usages
- * « une fois par tour » : aucune colonne, aucune migration. Jamais bloquant :
- * sans action, `over` le dit.
+ * gratuites vient des données (une, dans le SRD : `interaction` le compte
+ * sur le budget, qui repart neuf à chaque tour). Jamais bloquant : sans
+ * action, `over` le dit.
  */
-export const ONCE_INTERACTION = "interaction:objet";
-
-export function interagirAvecUnObjet(
-  budget: TurnBudget,
-  p: { dejaPrises: number; gratuitesParTour: number },
-): { budget: TurnBudget; over: boolean; payee: "gratuite" | "action" } {
-  if (p.dejaPrises < p.gratuitesParTour) return { budget, over: false, payee: "gratuite" };
+export function interagirAvecUnObjet(budget: TurnBudget, p: { gratuitesParTour: number }): { budget: TurnBudget; over: boolean; payee: "gratuite" | "action" } {
+  if (p.gratuitesParTour > 0 && !budget.interaction) return { budget: { ...budget, interaction: true }, over: false, payee: "gratuite" };
   const r = payAction(budget);
   return { ...r, payee: "action" };
 }

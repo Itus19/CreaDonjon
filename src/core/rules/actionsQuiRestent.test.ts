@@ -119,14 +119,15 @@ describe("V4-90 — les outils", () => {
 describe("V4-90 — l'interaction gratuite", () => {
   const debut = { ...EMPTY_TURN_BUDGET, at: "1:0" };
   it("dégainer puis attaquer ne coûte qu'une action ; une seconde interaction coûte l'action", () => {
-    const degaine = interagirAvecUnObjet(debut, { dejaPrises: 0, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour });
-    expect(degaine).toMatchObject({ payee: "gratuite", over: false });
+    const gratuites = { gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour };
+    const degaine = interagirAvecUnObjet(debut, gratuites);
+    expect(degaine).toMatchObject({ payee: "gratuite", over: false, budget: { action: 1, interaction: true } });
     const attaque = spendTurnBudget(degaine.budget, "attack", 1);
     expect(attaque).toMatchObject({ over: false, budget: { action: 0 } });
-    const porte = interagirAvecUnObjet(debut, { dejaPrises: 1, gratuitesParTour: 1 });
+    const porte = interagirAvecUnObjet(degaine.budget, gratuites);
     expect(porte).toMatchObject({ payee: "action", over: false, budget: { action: 0 } });
     // Après l'attaque, la seconde interaction est hors budget : signalée, jamais bloquée.
-    expect(interagirAvecUnObjet(attaque.budget, { dejaPrises: 1, gratuitesParTour: 1 })).toMatchObject({ payee: "action", over: true });
+    expect(interagirAvecUnObjet(attaque.budget, gratuites)).toMatchObject({ payee: "action", over: true });
   });
 });
 
