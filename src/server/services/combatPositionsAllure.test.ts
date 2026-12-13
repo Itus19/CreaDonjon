@@ -32,9 +32,17 @@ vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   spendSpellObjectMovement: async () => null,
 }));
 let obstacles: { c: number; r: number; k: string }[] = [];
-vi.mock("@/src/server/services/obstaclesDuCombat", () => ({ lireObstacles: async () => obstacles, terrainDifficilePeint: () => undefined }));
+vi.mock("@/src/server/services/obstaclesDuCombat", async () => {
+  const { surTerrainDifficile } = await import("@/src/core/rules/obstaclesDuCombat");
+  return {
+    lireObstacles: async () => obstacles,
+    terrainDifficilePeint: (os: Parameters<typeof surTerrainDifficile>[0]) => (os.some((o) => o.k === "difficult") ? (p: { x: number; y: number }) => surTerrainDifficile(os, p) : undefined),
+  };
+});
+const demandes = vi.fn();
+vi.mock("@/src/server/repos/saveRequests", () => ({ insertSaveRequest: async (_s: unknown, p: unknown) => demandes(p) }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => null }));
-vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [], getClaimedCharacterEntityId: async () => null, getCampaignById: async () => null }));
+vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "e1", user_id: "joueuse", is_pc: true }], getClaimedCharacterEntityId: async () => null, getCampaignById: async () => null }));
 vi.mock("@/src/server/services/opportunitesTable", () => ({ proposerOpportunitesALaTable: async () => [] }));
 vi.mock("@/src/server/services/peurEtApproche", () => ({ approcheDeSaPeur: async () => [] }));
 vi.mock("@/src/server/services/combatPerception", () => ({ recomputeMasking: async () => undefined }));
@@ -57,6 +65,7 @@ beforeEach(() => {
   journal.mockReset();
   budget = null;
   obstacles = [];
+  demandes.mockReset();
 });
 
 describe("V4-182 — l'allure à la table", () => {
@@ -113,5 +122,19 @@ describe("V4-182 — l'eau, la paroi et le vide peints, à la table", () => {
     expect(await bouger({})).toEqual({ ok: false, reason: "void" });
     expect(ecrit).not.toHaveBeenCalled();
     expect((await bouger({ allure: "vol" })).ok).toBe(true);
+  });
+});
+
+describe("V4-182 — le test d'Acrobaties à l'atterrissage, par la fenêtre des sauvegardes", () => {
+  it("retomber sur une case difficile : une demande « Acrobaties DD 10 » à la joueuse du PJ, À terre si raté", async () => {
+    fiche = ficheDe({});
+    budget = { at: "2:0", moved: 3, action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 };
+    obstacles = [{ c: 2, r: 0, k: "difficult" }];
+    const r = await bouger({ saut: { genre: "longueur", elan: false } });
+    expect(r.ok).toBe(true);
+    expect(demandes).toHaveBeenCalledWith(
+      expect.objectContaining({ targetUserId: "joueuse", dc: 10, effect: expect.objectContaining({ skill: "acrobatics", on_fail: { damage: 0, conditions: ["prone"] } }) }),
+    );
+    expect(String(journal.mock.calls[0]?.[2]?.note)).toContain("Acrobaties DD 10 demandé");
   });
 });

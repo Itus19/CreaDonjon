@@ -2683,6 +2683,7 @@
     "typeAjout": "Type de participant à ajouter"
   },
   "fenetreDemande": {
+    "titreTest": "Test demandé · pour {nom}",
     "titreReaction": "Réaction possible · pour {nom}",
     "titreSauvegarde": "Sauvegarde demandée · pour {nom}",
     "titrePret": "Action préparée · {nom}",
@@ -3122,6 +3123,9 @@
     }
   },
   "sauvegardes": {
+    "titreTest": "Test demandé",
+    "testReussi": "Test réussi",
+    "testRate": "Test raté",
     "pastilleReactions": "{n, plural, one {# réaction à répondre} other {# réactions à répondre}}",
     "enAttenteReactions": "En attente des réactions…",
     "titreBandeau": "Sauvegarde demandée",

@@ -2682,6 +2682,7 @@
     "typeAjout": "Type of participant to add"
   },
   "fenetreDemande": {
+    "titreTest": "Check requested · for {nom}",
     "titreReaction": "Reaction available · for {nom}",
     "titreSauvegarde": "Saving throw requested · for {nom}",
     "titrePret": "Readied action · {nom}",
@@ -3117,6 +3118,9 @@
     }
   },
   "sauvegardes": {
+    "titreTest": "Check requested",
+    "testReussi": "Check succeeded",
+    "testRate": "Check failed",
     "pastilleReactions": "{n, plural, one {# reaction to answer} other {# reactions to answer}}",
     "enAttenteReactions": "Waiting for reactions…",
     "titreBandeau": "Saving throw requested",

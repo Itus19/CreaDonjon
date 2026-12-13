@@ -1,10 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { insertSaveRequest } from "@/src/server/repos/saveRequests";
+import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
 import { auDessusDuVide, metresSurLesCases, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
@@ -234,9 +237,9 @@ export async function moveParticipant(
     const espaces = zones && ligneBougee ? espacesTraverses(zones.lignes, ligneBougee, zones.pcIds) : undefined;
     const terrain = terrainPeint && espaces ? (pt: Point) => terrainPeint(pt) || espaces(pt) : (terrainPeint ?? espaces);
     // V4-182 : retomber d'un saut sur une case peinte difficile ou dans une zone de terrain difficile.
-    if (sautCompte && ligneBougee) {
+    if (sautCompte) {
       const arrivee = params.position;
-      atterrissageDifficile = (peint?.(arrivee) ?? false) || (zones ? (facteurDesZonesPour(zones, ligneBougee)?.(arrivee) ?? 1) > 1 : false);
+      atterrissageDifficile = (peint?.(arrivee) ?? false) || (zones && ligneBougee ? (facteurDesZonesPour(zones, ligneBougee)?.(arrivee) ?? 1) > 1 : false);
     }
     const etatsBouge = (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
     // V4-91 : à terre, il rampe : chaque mètre en coûte un de plus (le terrain difficile s'y ajoute).
@@ -354,8 +357,36 @@ export async function moveParticipant(
   }
 
   const sautReussi = sautCompte;
+  // V4-182 (esquisse A) : un PJ qui retombe sur un sol difficile reçoit la fenêtre « Acrobaties DD 10 » (celle des
+  // sauvegardes, effet `skill`) ; raté, À terre. Le MJ écrit la demande, une joueuse par un changement signé.
+  // Un échec ici n'annule pas le saut : le journal garde la consigne, le MJ tranche à la main.
+  let testDemande = false;
+  if (sautReussi && atterrissageDifficile && entityId && params.position) {
+    try {
+      const persos = await listCampaignCharacters(supabase, params.campaignId);
+      const joueuse = persos.find((c) => c.is_pc && c.entity_id === entityId)?.user_id ?? null;
+      if (joueuse) {
+        const demande = {
+          label: `${label} retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}`,
+          ability: "dex" as const,
+          dc: DD_ATTERRISSAGE_DIFFICILE,
+          effect: { on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: [] }, skill: "acrobatics" } satisfies SaveRequestEffect,
+        };
+        if (callerIsGm)
+          await insertSaveRequest(supabase, { campaignId: params.campaignId, combatId: combat.id, originRollId: null, targetKind: "participant", targetId: params.participantId, targetEntityId: entityId, targetUserId: joueuse, ...demande, effect: demande.effect as unknown as Json });
+        else
+          await applySignedEngineChange(supabase, {
+            campaignId: params.campaignId,
+            changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: combat.id, target_id: params.participantId, ...demande, effect: demande.effect as unknown as Record<string, unknown>, origin_roll_id: null } }],
+          });
+        testDemande = true;
+      }
+    } catch (e) {
+      console.error("Test d'Acrobaties à l'atterrissage non demandé", params.participantId, e);
+    }
+  }
   const maniere = sautReussi
-    ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}, à terre si raté` : ""}`
+    ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}${testDemande ? " demandé" : ""}, à terre si raté` : ""}`
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";

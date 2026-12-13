@@ -53,6 +53,7 @@ import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
+import { estUnTest } from "@/lib/ui/sauvegardes";
 
 /**
  * L'outil Initiative du MJ (V3.1-38, specs/outils-mj.md §5) : une ligne par
@@ -847,7 +848,7 @@ export default function InitiativeTracker({
           return (
             <FenetreDeDemande
               variante="modale"
-              titre={tFenetre(demande.genre === "sauvegarde" ? "titreSauvegarde" : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
+              titre={tFenetre(demande.genre === "sauvegarde" ? (sauvegarde && estUnTest(sauvegarde) ? "titreTest" : "titreSauvegarde") : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
               note={demande.genre === "pret" ? tFenetre("notePret") : tFenetre("note", { nom: demande.qui })}
               refus={refus ?? (disparue ? tFenetre(cleDuRefus("mj"), { nom: demande.qui }) : null)}
               termine={termine}
