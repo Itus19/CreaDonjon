@@ -35,4 +35,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Complété une 5e fois.** En solo, sur le plan, le familier rejoint à son tour l'ennemi le plus proche de son maître, à la meilleure de ses vitesses (le vol ou la nage de 12 m de l'Engagement compris), et n'aide qu'au contact ; sinon il approche. Au passage, une vitesse écrite « 1,5 m, vol 18 m » se lit avec sa virgule décimale.
 
-**Limites.** Le plan ne sépare pas encore l'air et l'eau du sol : voler ou nager se joue comme une marche plus rapide.
+**Limites.** Le plan ne sépare pas encore l'air et l'eau du sol : voler ou nager se joue comme une marche plus rapide ; c'est le travail de V4-182 (l'état en vol, la chute, l'eau sur le plan).

@@ -30,9 +30,13 @@ export const turnSchema = z.object({
   direction: z.enum(["next", "previous"]),
 });
 
-export const rollInitiativeSchema = z.object({
-  participantId: z.string().trim().min(1).nullable().default(null),
-});
+export const rollInitiativeSchema = z
+  .object({
+    participantId: z.string().trim().min(1).nullable().default(null),
+    /** V4-166 : le d20 jeté à la table pour ce participant (le MJ le tape à la place de la joueuse) ; l'app ajoute le modificateur. */
+    natural: z.number().int().min(1).max(20).nullable().default(null),
+  })
+  .refine((v) => v.natural === null || v.participantId !== null, { message: "Le dé de la table vaut pour un seul participant.", path: ["natural"] });
 
 /** Ajout d'un participant en cours de combat — trois provenances (specs/outils-mj.md §5.1), une seule renseignee a la fois. */
 export const addParticipantSchema = z.discriminatedUnion("sourceKind", [

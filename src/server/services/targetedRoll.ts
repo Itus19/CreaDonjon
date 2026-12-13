@@ -1539,7 +1539,8 @@ export async function resolveTargetedRoll(
     if (attaqueRatee) fait(`${actorName} rate sa sauvegarde : l'attaque rate.`);
     fait(
       `${actorName} attaque ${target.label} (${label}) : ${totalLu(attack)}` +
-        (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
+        // V4-166 : la CA qui a tranché (abri, Bouclier… compris), pas celle de la fiche : sinon « 17 contre CA 16 — raté » se lit comme une erreur.
+        (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${caEffective ?? target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
         (attack.isCritical ? " (critique)" : attack.isCriticalFail ? " (échec critique)" : "") +
         ".",
       attackFactForPlayer({ actor: actorName, target: target.label, label, total: attack.total, verdict: target.ac === null ? null : verdict, critical: attack.isCritical, criticalFail: attack.isCriticalFail })
@@ -2063,7 +2064,7 @@ export async function resolveTargetedRoll(
       metamagieJouee(cast);
       fait(
         `${actorName} lance ${spellNameAtt} sur ${target.label} : ${totalLu(rolled.attack)}` +
-          (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
+          (target.ac === null ? " — CA inconnue, la table tranche" : ` contre CA ${caDuSort ?? target.ac} — ${verdict === "hit" ? "touché" : "raté"}`) +
           ".",
         attackFactForPlayer({ actor: actorName, target: target.label, label: spellNameAtt, total: rolled.attack.total, verdict: target.ac === null ? null : verdict, critical: rolled.attack.isCritical, criticalFail: rolled.attack.isCriticalFail })
       );

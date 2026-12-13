@@ -1,4 +1,4 @@
-# ☐ V4-160 — Corriger à la main en combat : PV, épuisement, inspiration, CA, tour · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
+# ☑ V4-160 — Corriger à la main en combat : PV, épuisement, inspiration, CA, tour · `M` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet) (lignes directrices : Fable)
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Baisser les PV d'un PJ par la flèche se voit sur sa fiche et au journal, sans jet de concentration.
-- [ ] Rendre l'action d'une créature lui permet de rejouer un bouton d'action ce tour.
-- [ ] Une CA corrigée de +2 change le verdict d'une attaque et disparaît à la fin du combat.
-- [ ] Une joueuse ne peut corriger que ce que Règles actives lui ouvre (test RLS ou de service).
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Baisser les PV d'un PJ par la flèche se voit sur sa fiche et au journal, sans jet de concentration.
+- [x] Rendre l'action d'une créature lui permet de rejouer un bouton d'action ce tour.
+- [x] Une CA corrigée de +2 change le verdict d'une attaque et disparaît à la fin du combat.
+- [x] Une joueuse ne peut corriger que ce que Règles actives lui ouvre (test RLS ou de service).
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-157.
 
@@ -32,3 +32,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Épuisement, inspiration : l'état de jeu d'un PJ seulement (une créature n'en a pas).
 - Une joueuse ne peut pas écrire une ligne de combat (RLS) ; elle corrige sa fiche par les routes de la fiche, que « Règles actives » ouvre ou ferme (`sheetActionAccess`, déjà en place).
 - Tests : `correctionsALaMain.test.ts` (noyau) ; `targetedRoll.integration.test.ts` (CA +2 qui change le verdict puis annulée, PV d'un PJ concentré baissés sans jet, action rendue, refus pour une joueuse).
+
+*Second temps, l'écran (13 décembre 2026).* Pour le MJ, en combat : les flèches ▲▼ du volet (PV, épuisement et inspiration d'un PJ, PV d'un monstre) passent par la route de correction, en valeur absolue bornée ; le journal dit « À la main » et aucune règle ne joue. Le bouton « ··· » déplie la section de la maquette : CA du combat, PV temporaires, rang d'initiative (valeurs de la ligne de combat), et « Rendre l'action / l'action bonus / la réaction / le mouvement ». Côté joueuse, rien ne change : les routes de la fiche, ouvertes par « Règles actives ». `corrigerALaMain` (`lib/ui/initiativeApi.ts`), logique pure dans `lib/ui/voletDeCombat.ts` (tests), `relire` ajouté au contexte de `FicheJouableSolo`. Contrôle à l'écran : V4-166.
