@@ -43,6 +43,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
@@ -670,6 +671,8 @@ export type TargetedRollErrorReason =
   /** V4-167 (ADR 0164) : sous Forme sauvage, aucun sort (sauf Sorts de bête). */
   | "wild_shape_no_spell"
   | "wild_shape_costly_material"
+  /** V4-143 : lancé depuis une zone de Silence, un sort à composante verbale ne part pas. */
+  | "mouth_not_free"
   /** V4-171 : l'Intervention divine refusée. */
   | RefusIntervention
   | "not_a_weapon"
@@ -1062,6 +1065,14 @@ export async function resolveTargetedRoll(
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
+    // V4-143 : un Mur de force ou de pierre entre les deux.
+    if (poses && attaquantRow) {
+      const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
+      if (mur) {
+        fait(`${mur} entre ${attaquantRow.label} et ${target.label} : abri total.`);
+        return "total";
+      }
+    }
     const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus) ?? 0;
     if (bonus > 0) {
       const source = aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";

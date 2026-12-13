@@ -111,6 +111,8 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
   let voile = false;
   if (world.zones && world.zones.length > 0 && observer.pos && target.pos) {
     const sc = sceneSurLaVue(world.zones, observer.pos, target.pos);
+    // V4-143 : un mur opaque entre les deux (Mur de feu, Mur de pierre) : rien ne se voit au travers.
+    if (sc.mur) return "unseen";
     // Ténèbres magiques : ni la vision dans le noir ni la lumière n'y font rien ; la vision véritable, la perception aveugle
     // et la Vision du diable (V4-110, « magiques ou non »), si.
     if (sc.darkness === "magical") return aPortee("truesight") || sansYeux || voitDansLeNoir ? "clear" : "unseen";
