@@ -181,8 +181,10 @@ export async function gesteImposeDuPj(
     plan: SpacePlan | null;
     /** V4-180 : les zones des présents vues du personnage (sans plan), pour les attaques d'opportunité de la fuite. */
     zones?: ReadonlyMap<string, TriggerZone>;
+    /** V4-180 : ce qu'il tient en main (`objetsTenus`), que « Lâche » lui fait lâcher. */
+    tenus?: readonly { id: string; nom: string }[];
   },
-): Promise<{ facts: string[]; effects: ResolvedEffect[]; zonesForcees?: Record<string, "engaged" | "near" | "far"> } | null> {
+): Promise<{ facts: string[]; effects: ResolvedEffect[]; zonesForcees?: Record<string, "engaged" | "near" | "far">; /** V4-180 : les objets lâchés, que l'appelant déséquipe après la résolution (l'annulation du tour les relève avant). */ lache?: string[] } | null> {
   const c = p.conduite.conduite;
   const g = c.geste;
   if (!prendLeTour(p.conduite)) return null;
@@ -213,7 +215,11 @@ export async function gesteImposeDuPj(
     return true;
   };
   const posSource = source ? pos(source) : null;
-  if (g.kind === "grovel") {
+  if (g.kind === "drop") {
+    const tenus = p.tenus ?? [];
+    facts.push(tenus.length > 0 ? `${p.nom} lâche ${tenus.map((t) => t.nom).join(", ")}, qui ${tenus.length > 1 ? "tombent" : "tombe"} à ses pieds.` : `${p.nom} n'a rien en main à lâcher.`);
+    if (tenus.length > 0) return { facts, effects, lache: tenus.map((t) => t.id) };
+  } else if (g.kind === "grovel") {
     effects.push({ action: "apply_condition", who: p.ligne.entity_id ?? `participant:${p.ligne.id}`, key: "prone" });
   } else if (g.kind === "wander" && ici) {
     await deplacer(pointDErrance(ici, g.direction, p.vitesseMetres));

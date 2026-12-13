@@ -147,3 +147,22 @@ describe("V4-180 — l'errance du personnage sur le plan", () => {
     expect(g?.facts).toContain("Le gobelin frappe Ysolde qui s'en va : 5 dégâts.");
   });
 });
+
+describe("V4-180 — « Lâche » au personnage", () => {
+  it("ce qu'il tient tombe à ses pieds ; l'appelant le déséquipe", async () => {
+    const def: DurableEffect = { ...CONFUSION, id: "command-drop", concentration: false, conduct: { order: "drop" } };
+    rows = [sur(def, "Injonction")];
+    const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ysolde, lignes, stamp: "2:0" }))!;
+    const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ysolde, lignes, vitesseMetres: 9, plan: null, tenus: [{ id: "i1", nom: "Épée longue" }, { id: "i2", nom: "Torche" }] });
+    expect(g?.facts[1]).toBe("Ysolde lâche Épée longue, Torche, qui tombent à ses pieds.");
+    expect(g?.lache).toEqual(["i1", "i2"]);
+  });
+  it("les mains vides : rien à lâcher", async () => {
+    const def: DurableEffect = { ...CONFUSION, id: "command-drop", concentration: false, conduct: { order: "drop" } };
+    rows = [sur(def, "Injonction")];
+    const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ysolde, lignes, stamp: "2:0" }))!;
+    const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ysolde, lignes, vitesseMetres: 9, plan: null });
+    expect(g?.facts[1]).toBe("Ysolde n'a rien en main à lâcher.");
+    expect(g?.lache).toBeUndefined();
+  });
+});

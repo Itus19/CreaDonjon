@@ -38,7 +38,9 @@ import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { setItemEquipped } from "@/src/server/services/inventoryActions";
+import { objetsTenus } from "@/src/core/rules/composantes";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
@@ -310,6 +312,11 @@ export async function playTurn(
   if ("error" in record) return record;
   // Un ordre d'un seul tour (Injonction) est suivi : il prend fin.
   if (imposee && params.sousConduite?.conduite.unTour) await deleteFeatureEffect(supabase, params.sousConduite.conduite.effetId);
+  // V4-180 : ce qu'il a lâché quitte ses mains (après la résolution, dont l'annulation relève le sac d'avant).
+  for (const itemId of imposee?.lache ?? []) {
+    const r = await setItemEquipped(supabase, { entityId: params.entityId, itemId, equipped: false, actorUserId: params.callerId });
+    if ("error" in r) console.error("Objet lâché non déséquipé", itemId, r.error);
+  }
 
   const turn = await applyResolvedTurn(
     supabase,
@@ -355,6 +362,8 @@ async function gesteDuTourImpose(
     vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value),
     plan,
     ...(scene ? { zones: new Map(scene.present.map((x) => [x.entityId, x.zone] as const)) } : {}),
+    // V4-180 : « Lâche » : ses armes et ce qu'il porte à la main.
+    tenus: objetsTenus(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey).filter((k) => ctx.weaponByKey[k]))).map((i) => ({ id: i.id, nom: itemLabel(i, ctx.ruleNameByKey) })),
   });
 }
 

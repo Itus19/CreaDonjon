@@ -246,7 +246,7 @@ export function conduiteTenue(e: { conduct?: ConductBrick; tirage?: TirageDeCond
 
 const CONSIGNE_DU_PJ: Record<Exclude<GesteImpose["kind"], "wander" | "attack_random" | "serve" | "no_attack">, string> = {
   approach: "Ce tour, tu vas droit vers {source}, puis ton tour s'arrête.",
-  drop: "Ce tour, tu lâches ce que tu tiens, puis ton tour s'arrête.",
+  drop: "Ce tour, tu lâches ce que tu tiens (pour le reprendre ensuite, coche « Équiper » dans ton sac), puis ton tour s'arrête.",
   flee: "Ce tour, tu t'éloignes {de source} de toute ta vitesse, puis ton tour s'arrête.",
   grovel: "Ce tour, tu te jettes à terre, puis ton tour s'arrête.",
   halt: "Ce tour, tu ne bouges pas et tu ne fais rien.",
