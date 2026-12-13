@@ -23,14 +23,14 @@ import {
   setOwnParticipantVitals,
   type SaveRequestRow,
 } from "@/src/server/repos/saveRequests";
-import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
-import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool, zReactionDAllie } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -386,6 +386,13 @@ export async function answerSaveRequest(
     if (passed || !effect.data.hold || request.target_kind !== "participant") return;
     await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
   };
+  // V4-182 (esquisse A) : un saut raté par-dessus un obstacle bas : le jeton revient devant l'obstacle (son propre pas, défait).
+  const revenir = async (callerIsGm: boolean) => {
+    const retour = effect.data.retour;
+    if (passed || !retour || !request.combat_id || request.target_kind !== "participant") return;
+    if (callerIsGm) await updateCombatParticipant(supabase, request.target_id, { position: retour });
+    else await applySignedEngineChange(supabase, { campaignId: request.campaign_id, changes: [{ kind: "position", id: request.target_id, position: retour }] });
+  };
   // V4-168 : la sauvegarde de concentration d'un PJ touché à la table ; ratée, sa concentration tombe.
   const concentrationDemandee = effect.data.concentration;
   const apresConcentration = async (): Promise<string[]> =>
@@ -456,6 +463,7 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
+    await revenir(false);
     hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
     // V4-168 : ses dégâts touchent sa concentration ; la sauvegarde de Constitution lui est demandée par un changement signé.
     const perte = outcome.applied.changes.find((c) => c.kind === "hp" && c.who === request.target_entity_id);
@@ -504,6 +512,7 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
+  await revenir(true);
   hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }

@@ -6,7 +6,7 @@ import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
-import { auDessusDuVide, metresSurLesCases, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { auDessusDuVide, metresSurLesCases, obstaclesSousLeSaut, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
@@ -30,7 +30,7 @@ import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { DD_ATTERRISSAGE_DIFFICILE, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
+import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
 import { facteurDesZonesPour } from "@/src/server/services/deplacementSolo";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
@@ -47,7 +47,7 @@ export type MoveResult =
     }
   | {
       ok: false;
-      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void";
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked";
       /** V4-182 : la portée du saut refusé, en mètres. */
       portee?: number;
     };
@@ -143,12 +143,20 @@ export async function moveParticipant(
    */
   /** V4-182 : les cases peintes, lues une fois (avant d'écrire pour le vide, puis pour le coût du pas). */
   let obstaclesLus: Obstacle[] | undefined;
+  /** V4-182 : la place devant le premier obstacle bas sauté (Athlétisme DD 10 raté : le jeton y revient). */
+  let retourDevantLObstacle = null as Point | null;
   const obstaclesDuPlan = async () => (obstaclesLus ??= await lireObstacles(supabase, combat.id));
   const verifierLaManiere = async (avant: Point | null, entite: string | null, budgetBrut: unknown): Promise<MoveResult | null> => {
     // V4-182 (esquisse A) : le vide peint ne se traverse ni ne se gagne à pied ; un saut ne peut pas y retomber.
     if (avant && params.position && combat.status === "running" && autrement !== "vol") {
       const obstacles = await obstaclesDuPlan();
       if (params.saut ? auDessusDuVide(obstacles, params.position) : traverseLeVide(obstacles, avant, params.position)) return { ok: false, reason: "void" };
+      // V4-182 (esquisse A) : un obstacle haut peint ne se saute pas ; un bas demandera Athlétisme DD 10 (après le saut).
+      if (params.saut) {
+        const sous = obstaclesSousLeSaut(obstacles, avant, params.position);
+        if (sous.haut) return { ok: false, reason: "jump_blocked" };
+        retourDevantLObstacle = sous.retour;
+      }
     }
     if ((autrement !== "vol" && !params.saut) || !avant || !params.position || !entite || combat.status !== "running") return null;
     ficheLue = await resolveCharacterActionContext(supabase, entite, params.campaignId, params.locale);
@@ -255,10 +263,10 @@ export async function moveParticipant(
     const allure: Allure = { mode: autrement ?? "marche", aTerre: etatsBouge.includes("prone"), traine: false, vitesses: ctx ? vitessesSpecialesEnMetres(ctx.sheet) : {} };
     // V4-182 (esquisse A) : l'eau peinte se nage, la paroi peinte se grimpe, sans choisir l'allure (un mètre de plus
     // par mètre sans la vitesse qui va avec) ; l'allure déjà choisie (Nager, Grimper) les paie déjà ; en vol, rien.
-    const surLesCases = (k: "water" | "sheer", mode: "nage" | "escalade", v: number | undefined) =>
+    const surLesCases = (k: "water" | "sheer" | "high", mode: "nage" | "escalade", v: number | undefined) =>
       autrement === "vol" || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
     const surcout =
-      surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb);
+      surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb) + surLesCases("high", "escalade", allure.vitesses.climb);
     // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.
     const metres = sautCompte
       ? sautCompte.cout
@@ -367,33 +375,45 @@ export async function moveParticipant(
   // V4-182 (esquisse A) : un PJ qui retombe sur un sol difficile reçoit la fenêtre « Acrobaties DD 10 » (celle des
   // sauvegardes, effet `skill`) ; raté, À terre. Le MJ écrit la demande, une joueuse par un changement signé.
   // Un échec ici n'annule pas le saut : le journal garde la consigne, le MJ tranche à la main.
+  // V4-182 (esquisse A) : par-dessus un obstacle bas peint, Athlétisme DD 10 ; raté, le jeton revient devant (`retour`).
+  const tests: { label: string; ability: "dex" | "str"; dc: number; effect: SaveRequestEffect }[] = [];
+  if (sautReussi && retourDevantLObstacle)
+    tests.push({
+      label: `${label} saute par-dessus un obstacle bas : Athlétisme DD ${DD_OBSTACLE_BAS}`,
+      ability: "str",
+      dc: DD_OBSTACLE_BAS,
+      effect: { on_fail: { damage: 0, conditions: [] }, on_success: { damage: 0, conditions: [] }, skill: "athletics", retour: retourDevantLObstacle },
+    });
+  if (sautReussi && atterrissageDifficile)
+    tests.push({
+      label: `${label} retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}`,
+      ability: "dex",
+      dc: DD_ATTERRISSAGE_DIFFICILE,
+      effect: { on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: [] }, skill: "acrobatics" },
+    });
   let testDemande = false;
-  if (sautReussi && atterrissageDifficile && entityId && params.position) {
+  if (tests.length > 0 && entityId && params.position) {
     try {
       const persos = await listCampaignCharacters(supabase, params.campaignId);
       const joueuse = persos.find((c) => c.is_pc && c.entity_id === entityId)?.user_id ?? null;
       if (joueuse) {
-        const demande = {
-          label: `${label} retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}`,
-          ability: "dex" as const,
-          dc: DD_ATTERRISSAGE_DIFFICILE,
-          effect: { on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: [] }, skill: "acrobatics" } satisfies SaveRequestEffect,
-        };
-        if (callerIsGm)
-          await insertSaveRequest(supabase, { campaignId: params.campaignId, combatId: combat.id, originRollId: null, targetKind: "participant", targetId: params.participantId, targetEntityId: entityId, targetUserId: joueuse, ...demande, effect: demande.effect as unknown as Json });
-        else
-          await applySignedEngineChange(supabase, {
-            campaignId: params.campaignId,
-            changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: combat.id, target_id: params.participantId, ...demande, effect: demande.effect as unknown as Record<string, unknown>, origin_roll_id: null } }],
-          });
+        for (const demande of tests) {
+          if (callerIsGm)
+            await insertSaveRequest(supabase, { campaignId: params.campaignId, combatId: combat.id, originRollId: null, targetKind: "participant", targetId: params.participantId, targetEntityId: entityId, targetUserId: joueuse, ...demande, effect: demande.effect as unknown as Json });
+          else
+            await applySignedEngineChange(supabase, {
+              campaignId: params.campaignId,
+              changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: combat.id, target_id: params.participantId, ...demande, effect: demande.effect as unknown as Record<string, unknown>, origin_roll_id: null } }],
+            });
+        }
         testDemande = true;
       }
     } catch (e) {
-      console.error("Test d'Acrobaties à l'atterrissage non demandé", params.participantId, e);
+      console.error("Test de saut non demandé", params.participantId, e);
     }
   }
   const maniere = sautReussi
-    ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}${testDemande ? " demandé" : ""}, à terre si raté` : ""}`
+    ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${retourDevantLObstacle ? `. Par-dessus un obstacle bas : Athlétisme DD ${DD_OBSTACLE_BAS}${testDemande ? " demandé" : ""}, revient devant si raté` : ""}${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}${testDemande ? " demandé" : ""}, à terre si raté` : ""}`
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";

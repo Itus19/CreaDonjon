@@ -2848,6 +2848,8 @@
         "eau": "Eau · on y nage",
         "paroi": "Paroi · on y grimpe",
         "vide": "Vide · voler ou sauter",
+        "bas": "Obstacle bas · saut : Athlétisme DD 10",
+        "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
       "termine": "Terminé",
@@ -2861,7 +2863,9 @@
         "difficult": "{n, plural, one {# case de terrain difficile} other {# cases de terrain difficile}}",
         "water": "{n, plural, one {# case d'eau} other {# cases d'eau}}",
         "sheer": "{n, plural, one {# case de paroi} other {# cases de paroi}}",
-        "void": "{n, plural, one {# case de vide} other {# cases de vide}}"
+        "void": "{n, plural, one {# case de vide} other {# cases de vide}}",
+        "low": "{n, plural, one {# obstacle bas} other {# obstacles bas}}",
+        "high": "{n, plural, one {# obstacle haut} other {# obstacles hauts}}"
       }
     }
   },

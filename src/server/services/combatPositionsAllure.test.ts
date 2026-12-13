@@ -148,4 +148,17 @@ describe("V4-182 — le test d'Acrobaties à l'atterrissage, par la fenêtre des
     );
     expect(String(journal.mock.calls[0]?.[2]?.note)).toContain("Acrobaties DD 10 demandé");
   });
+
+  it("par-dessus un obstacle bas peint : « Athlétisme DD 10 », raté le jeton revient devant ; un obstacle haut refuse le saut", async () => {
+    fiche = ficheDe({});
+    budget = { at: "2:0", moved: 3, action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 };
+    obstacles = [{ c: 1, r: 0, k: "low" }];
+    expect((await bouger({ saut: { genre: "longueur", elan: false } })).ok).toBe(true);
+    expect(demandes).toHaveBeenCalledWith(expect.objectContaining({ dc: 10, ability: "str", effect: expect.objectContaining({ skill: "athletics", retour: { x: 0.75, y: 0 } }) }));
+    expect(String(journal.mock.calls[0]?.[2]?.note)).toContain("Athlétisme DD 10 demandé");
+    ecrit.mockReset();
+    obstacles = [{ c: 1, r: 0, k: "high" }];
+    expect(await bouger({ saut: { genre: "longueur", elan: false } })).toEqual({ ok: false, reason: "jump_blocked" });
+    expect(ecrit).not.toHaveBeenCalled();
+  });
 });

@@ -15,8 +15,12 @@ import type { CoverLevel } from "../worldgen/spacePlan";
  */
 
 export const CASE_DU_PLAN_M = 1.5;
-/** V4-182 (esquisse A) : l'eau (on y nage), la paroi (on y grimpe), le vide (on ne le traverse qu'en volant ou d'un saut). */
-export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void"] as const;
+/**
+ * V4-182 (esquisse A) : l'eau (on y nage), la paroi (on y grimpe), le vide (on ne le traverse qu'en volant ou d'un saut) ;
+ * l'obstacle bas (franchi d'un saut avec Athlétisme DD 10, à pied un terrain difficile) et l'obstacle haut (pas de saut
+ * par-dessus, à pied il se grimpe). Ni l'un ni l'autre ne donne d'abri : le MJ peint l'abri à part.
+ */
+export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void", "low", "high"] as const;
 export type ObstacleKind = (typeof OBSTACLE_KINDS)[number];
 /** Le plan va de −1 000 à +1 000 m (`zMetres`) : les cases restent dans ces bornes. */
 const BORNE_CASES = Math.ceil(1000 / CASE_DU_PLAN_M);
@@ -32,7 +36,7 @@ export const zObstacles = z
   .max(MAX_OBSTACLES)
   .refine((os) => new Set(os.map((o) => `${o.c}:${o.r}`)).size === os.length, { message: "Une case ne porte qu'un obstacle." });
 
-const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none", water: "none", sheer: "none", void: "none" };
+const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none", water: "none", sheer: "none", void: "none", low: "none", high: "none" };
 /** Une ligne qui longe le bord d'une case sans y entrer ne la traverse pas : on la rétrécit d'un rien. */
 const RETRAIT = 0.05;
 
@@ -51,7 +55,7 @@ export function abriParLesObstacles(obstacles: readonly Obstacle[], de: Point, v
 /** Le point est-il sur une case de terrain difficile peinte ? (Lu par le coût du pas, `coutDuPas`.) */
 export function surTerrainDifficile(obstacles: readonly Obstacle[], p: Point): boolean {
   const { c, r } = caseDe(p);
-  return obstacles.some((o) => o.k === "difficult" && o.c === c && o.r === r);
+  return obstacles.some((o) => (o.k === "difficult" || o.k === "low") && o.c === c && o.r === r);
 }
 
 const surLaCase = (obstacles: readonly Obstacle[], p: Point, k: ObstacleKind) => {
@@ -80,4 +84,31 @@ export function traverseLeVide(obstacles: readonly Obstacle[], avant: Point, apr
 /** V4-182 — le point est-il au-dessus du vide ? (Un saut ne peut pas y retomber.) */
 export function auDessusDuVide(obstacles: readonly Obstacle[], p: Point): boolean {
   return surLaCase(obstacles, p, "void");
+}
+
+/**
+ * V4-182 (esquisse A) — les obstacles peints sous un saut, entre la case de départ et celle d'arrivée (exclues) :
+ * un obstacle haut refuse le saut (`haut`) ; un obstacle bas demande Athlétisme DD 10, et `retour` est la place
+ * devant le premier (à mi-case de son bord, jamais derrière le départ) où le jeton revient s'il le heurte.
+ */
+export function obstaclesSousLeSaut(obstacles: readonly Obstacle[], avant: Point, apres: Point): { haut: boolean; retour: Point | null } {
+  const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
+  if (d === 0 || !obstacles.some((o) => o.k === "low" || o.k === "high")) return { haut: false, retour: null };
+  const depart = caseDe(avant);
+  const arrivee = caseDe(apres);
+  const n = Math.max(1, Math.ceil(d / 0.1));
+  let haut = false;
+  let retour: Point | null = null;
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const p = { x: avant.x + (apres.x - avant.x) * t, y: avant.y + (apres.y - avant.y) * t };
+    const k = caseDe(p);
+    if ((k.c === depart.c && k.r === depart.r) || (k.c === arrivee.c && k.r === arrivee.r)) continue;
+    if (surLaCase(obstacles, p, "high")) haut = true;
+    if (retour === null && surLaCase(obstacles, p, "low")) {
+      const recul = Math.max(0, t * d - CASE_DU_PLAN_M / 2) / d;
+      retour = { x: Math.round((avant.x + (apres.x - avant.x) * recul) * 100) / 100, y: Math.round((avant.y + (apres.y - avant.y) * recul) * 100) / 100 };
+    }
+  }
+  return { haut, retour };
 }

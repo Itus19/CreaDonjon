@@ -32,6 +32,11 @@ export const zSaveRequestEffect = z.object({
    */
   skill: z.enum(SKILLS as unknown as [Skill, ...Skill[]]).optional(),
   /**
+   * V4-182 (esquisse A) : un saut par-dessus un obstacle bas peint (Athlétisme DD 10) ; raté, le jeton de la cible
+   * revient à cette place, devant l'obstacle (en mètres du plan). Son propre pas, défait : ni annonce ni attaque.
+   */
+  retour: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
+  /**
    * V4-106 (E6) : d'où vient la sauvegarde — un sort, un autre effet magique,
    * les états que son échec impose. Lue à la réponse avec la fiche de la cible
    * (Résistance naine, Résistance à la magie) ; absente : aucune règle « contre » ne joue.

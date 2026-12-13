@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abriParLesObstacles, auDessusDuVide, caseDe, metresSurLesCases, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
+import { abriParLesObstacles, auDessusDuVide, caseDe, metresSurLesCases, obstaclesSousLeSaut, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
 import { coutDuPas } from "./zones";
 
 /**
@@ -82,5 +82,26 @@ describe("V4-182 — l'eau, la paroi et le vide peints", () => {
   });
   it("les nouvelles sortes passent la validation", () => {
     expect(zObstacles.safeParse([{ c: 0, r: 0, k: "sheer" }]).success).toBe(true);
+  });
+});
+
+describe("V4-182 (esquisse A) — obstacles bas et hauts sous un saut", () => {
+  const bas = [{ c: 2, r: 0, k: "low" as const }];
+  const haut = [{ c: 2, r: 0, k: "high" as const }];
+  it("un saut par-dessus un obstacle bas demande Athlétisme, et dit où revenir (devant l'obstacle)", () => {
+    const r = obstaclesSousLeSaut(bas, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 });
+    expect(r.haut).toBe(false);
+    expect(r.retour).not.toBeNull();
+    expect(r.retour!.x).toBeLessThan(3);
+    expect(r.retour!.x).toBeGreaterThanOrEqual(0.75);
+  });
+  it("un obstacle haut sur la trajectoire refuse le saut ; rien sur la trajectoire, rien à faire", () => {
+    expect(obstaclesSousLeSaut(haut, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 }).haut).toBe(true);
+    expect(obstaclesSousLeSaut(bas, { x: 0.75, y: 3.75 }, { x: 5.25, y: 3.75 })).toEqual({ haut: false, retour: null });
+  });
+  it("à pied, l'obstacle bas est un terrain difficile ; le haut se grimpe ; aucun ne donne d'abri", () => {
+    expect(surTerrainDifficile(bas, { x: 3.5, y: 0.5 })).toBe(true);
+    expect(abriParLesObstacles([...bas, ...haut], { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe("none");
+    expect(zObstacles.safeParse([{ c: 0, r: 0, k: "low" }, { c: 1, r: 0, k: "high" }]).success).toBe(true);
   });
 });

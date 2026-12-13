@@ -18,6 +18,7 @@ const MESSAGES = {
   no_fly: { status: 409, error: "Ce personnage n'a pas de vitesse de vol." },
   jump_too_far: { status: 409, error: "Trop loin pour un saut." },
   void: { status: 409, error: "Le vide ne se traverse pas à pied : choisis « Voler » ou saute par-dessus." },
+  jump_blocked: { status: 409, error: "Trop haut pour un saut : un obstacle haut barre la trajectoire (il se grimpe à pied)." },
 } as const;
 
 const metresFr = (n: number) => `${new Intl.NumberFormat("fr", { maximumFractionDigits: 1 }).format(n)} m`;

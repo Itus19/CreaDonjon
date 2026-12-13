@@ -144,8 +144,11 @@ const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string;
   water: { motif: "obstacle-eau", fond: "", trait: "stroke-hp-temp" },
   sheer: { motif: "obstacle-paroi", fond: "", trait: "stroke-ink-soft" },
   void: { motif: null, fond: "fill-bg", trait: "stroke-edge-strong", pointille: "2 2" },
+  // V4-182 (esquisse A) : l'obstacle bas en briques basses (ocre), le haut en gris plein strié.
+  low: { motif: "obstacle-bas", fond: "", trait: "stroke-accent", pointille: "6 2" },
+  high: { motif: "obstacle-haut", fond: "", trait: "stroke-ink" },
 };
-const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", erase: "gomme" };
+const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", low: "bas", high: "haut", erase: "gomme" };
 
 const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
   ally: { rond: "fill-accent stroke-accent", texte: "fill-accent-ink" },
@@ -615,6 +618,13 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             </pattern>
             <pattern id="obstacle-paroi" width={6} height={6} patternUnits="userSpaceOnUse">
               <line x1={1.5} y1={0} x2={1.5} y2={6} className="stroke-ink-soft" strokeWidth={1.5} strokeOpacity={0.7} />
+            </pattern>
+            <pattern id="obstacle-bas" width={12} height={6} patternUnits="userSpaceOnUse">
+              <path d="M0 5.5 H12 M6 2.5 V5.5" fill="none" className="stroke-accent" strokeWidth={1.2} strokeOpacity={0.75} />
+            </pattern>
+            <pattern id="obstacle-haut" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width={6} height={6} className="fill-ink-muted" fillOpacity={0.45} />
+              <line x1={0} y1={0} x2={0} y2={6} className="stroke-ink" strokeWidth={2} strokeOpacity={0.6} />
             </pattern>
           </defs>
           {obstacles.map((o) => {

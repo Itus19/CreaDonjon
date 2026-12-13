@@ -36,7 +36,7 @@ describe("lireObstacles, memesObstacles, compteParSorte", () => {
     expect(memesObstacles(a, [a[0]])).toBe(false);
   });
   it("compte chaque sorte", () => {
-    expect(compteParSorte([{ c: 0, r: 0, k: "wall" }, { c: 1, r: 0, k: "wall" }, { c: 2, r: 0, k: "difficult" }])).toEqual({ wall: 2, three_quarters: 0, half: 0, difficult: 1, water: 0, sheer: 0, void: 0 });
+    expect(compteParSorte([{ c: 0, r: 0, k: "wall" }, { c: 1, r: 0, k: "wall" }, { c: 2, r: 0, k: "difficult" }])).toEqual({ wall: 2, three_quarters: 0, half: 0, difficult: 1, water: 0, sheer: 0, void: 0, low: 0, high: 0 });
   });
 });
 

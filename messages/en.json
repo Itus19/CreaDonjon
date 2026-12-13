@@ -2843,6 +2843,8 @@
         "eau": "Water · swim",
         "paroi": "Sheer wall · climb",
         "vide": "Void · fly or jump",
+        "bas": "Low obstacle · jump: Athletics DC 10",
+        "haut": "High obstacle · can't be jumped",
         "gomme": "Eraser"
       },
       "termine": "Done",
@@ -2856,7 +2858,9 @@
         "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}",
         "water": "{n, plural, one {# water square} other {# water squares}}",
         "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
-        "void": "{n, plural, one {# void square} other {# void squares}}"
+        "void": "{n, plural, one {# void square} other {# void squares}}",
+        "low": "{n, plural, one {# low obstacle} other {# low obstacles}}",
+        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}"
       }
     }
   },
