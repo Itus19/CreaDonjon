@@ -354,6 +354,7 @@ async function gesteDuTourImpose(
     lignes: sous.lu.lignes,
     vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value),
     plan,
+    ...(scene ? { zones: new Map(scene.present.map((x) => [x.entityId, x.zone] as const)) } : {}),
   });
 }
 

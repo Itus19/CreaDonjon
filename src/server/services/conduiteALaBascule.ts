@@ -4,10 +4,12 @@ import type { Database, Json } from "@/src/types/database";
 import { bandeauDeConduite, conduiteTenue, faitDeConduite, pointDErrance, tirerALaBascule, type ConduiteDuTour } from "@/src/core/rules/conduite";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { CONTACT_METRES, distance } from "@/src/core/rules/geometry";
-import { stepToward } from "@/src/core/rules/npcPlanMoves";
+import { walkPath } from "@/src/core/rules/planPaths";
+import type { TriggerZone } from "@/src/core/rules/triggers";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
-import { moveParticipant } from "@/src/server/services/combatPositions";
+import { opportunitesContreLePj } from "@/src/server/services/opportunite";
+import { pasDuPjEnCombat } from "@/src/server/services/scenePlan";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -177,6 +179,8 @@ export async function gesteImposeDuPj(
     vitesseMetres: number;
     /** Le plan de la pièce, quand les jetons y sont posés ; `null` : le combat se joue par zones. */
     plan: SpacePlan | null;
+    /** V4-180 : les zones des présents vues du personnage (sans plan), pour les attaques d'opportunité de la fuite. */
+    zones?: ReadonlyMap<string, TriggerZone>;
   },
 ): Promise<{ facts: string[]; effects: ResolvedEffect[]; zonesForcees?: Record<string, "engaged" | "near" | "far"> } | null> {
   const c = p.conduite.conduite;
@@ -187,20 +191,25 @@ export async function gesteImposeDuPj(
   const facts = [fait];
   const effects: ResolvedEffect[] = [];
   const ici = pos(p.ligne);
+  const opportunite = { campaignId: p.campaignId, callerId: p.callerId, combatId: p.combatId, locale: p.locale };
+  /**
+   * V4-180 : le pas imposé est le sien (pas un déplacement forcé) : il dépense son mouvement (`pasDuPjEnCombat`, à terre il
+   * rampe) et, s'il quitte l'allonge d'un ennemi, celui-ci lui porte une attaque d'opportunité (`opportunitesContreLePj`).
+   */
   const deplacer = async (vers: { x: number; y: number } | null) => {
-    if (!vers || !ici || !p.plan) return false;
+    if (!vers || !ici || !p.plan || !p.ligne.entity_id) return false;
     const at: Record<string, { x: number; y: number }> = {};
     for (const l of p.lignes) {
       const la = pos(l);
       if (la) at[l.id] = la;
     }
-    const pas = stepToward(p.plan, at, p.ligne.id, vers, p.vitesseMetres);
+    const pas = await pasDuPjEnCombat(supabase, { combatId: p.combatId, rows: p.lignes, plan: p.plan, dest: vers, vitesse: p.vitesseMetres, pcId: p.ligne.entity_id, campaignId: p.campaignId });
     if (!pas || pas.metres <= 0) {
-      facts.push(`${p.nom} ne trouve aucun passage de ce côté.`);
+      facts.push(pas?.immobile ? `${p.nom} ne peut pas bouger (${pas.immobile.toLowerCase()}).` : `${p.nom} ne trouve aucun passage de ce côté.`);
       return true;
     }
-    await moveParticipant(supabase, { campaignId: p.campaignId, combatId: p.combatId, userId: p.callerId, participantId: p.ligne.id, position: pas.point, locale: p.locale });
     facts.push(`${p.nom} parcourt ${String(pas.metres).replace(".", ",")} m.`);
+    facts.push(...(await opportunitesContreLePj(supabase, { ...opportunite, pcEntityId: p.ligne.entity_id, depart: { kind: "plan", avant: ici, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(p.plan, ici, pas.point) } })));
     return true;
   };
   const posSource = source ? pos(source) : null;
@@ -211,7 +220,18 @@ export async function gesteImposeDuPj(
   } else if ((g.kind === "flee" || g.kind === "approach") && source && source.entity_id) {
     const surLePlan = ici && posSource ? await deplacer(g.kind === "approach" ? posSource : pointLoinDe(ici, posSource, p.vitesseMetres)) : false;
     // Sans plan : la source s'éloigne d'une zone (fuite) ou vient au contact (approche), vue du personnage.
-    if (!surLePlan) return { facts, effects, zonesForcees: { [source.entity_id]: g.kind === "approach" ? "engaged" : "far" } };
+    if (!surLePlan && g.kind === "approach") return { facts, effects, zonesForcees: { [source.entity_id]: "engaged" } };
+    if (!surLePlan) {
+      // V4-180 : en fuyant, il quitte aussi le contact des autres ; chacun qui le peut lui porte une attaque d'opportunité.
+      const zonesForcees: Record<string, "engaged" | "near" | "far"> = { [source.entity_id]: "far" };
+      for (const [id, z] of p.zones ?? []) if (z === "engaged" && id !== source.entity_id) zonesForcees[id] = "near";
+      if (p.zones && p.ligne.entity_id) {
+        const apres = new Map(p.zones);
+        for (const [id, z] of Object.entries(zonesForcees)) apres.set(id, z);
+        facts.push(...(await opportunitesContreLePj(supabase, { ...opportunite, pcEntityId: p.ligne.entity_id, depart: { kind: "zones", avant: p.zones, apres } })));
+      }
+      return { facts, effects, zonesForcees };
+    }
   }
   return { facts, effects };
 }

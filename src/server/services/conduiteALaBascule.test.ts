@@ -22,7 +22,17 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
 }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async (_s: unknown, p: unknown) => journal.push(p), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
-vi.mock("@/src/server/services/combatPositions", () => ({ moveParticipant: async () => ({ ok: true }) }));
+/** V4-180 : les attaques d'opportunité demandées, et ce qu'elles rendent. */
+const opportunites: { depart: unknown; pcEntityId: string }[] = [];
+vi.mock("@/src/server/services/opportunite", () => ({
+  opportunitesContreLePj: async (_s: unknown, p: { depart: unknown; pcEntityId: string }) => {
+    opportunites.push(p);
+    return ["Le gobelin frappe Ysolde qui s'en va : 5 dégâts."];
+  },
+}));
+let pas: { point: { x: number; y: number }; metres: number; reached: boolean; reste: number } | null = null;
+vi.mock("@/src/server/services/scenePlan", () => ({ pasDuPjEnCombat: async () => pas }));
+vi.mock("@/src/core/rules/planPaths", () => ({ walkPath: (_p: unknown, a: unknown, b: unknown) => [a, b] }));
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({ lireTourDuPj: async () => null }));
 let des: number[] = [];
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max - 1, (des.shift() ?? 1) - 1) } }));
@@ -57,6 +67,8 @@ beforeEach(() => {
   rows = [];
   ecrits.length = 0;
   journal.length = 0;
+  opportunites.length = 0;
+  pas = null;
   des = [];
 });
 
@@ -100,6 +112,17 @@ describe("le bandeau et le tour du personnage — solo A", () => {
     const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ysolde, lignes, stamp: "2:0" }))!;
     const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ysolde, lignes, vitesseMetres: 9, plan: null });
     expect(g?.zonesForcees).toEqual({ mage: "far" });
+    expect(opportunites).toHaveLength(0);
+  });
+  it("V4-180 : « Fuis » sans plan quitte aussi le contact des autres, qui frappent en opportunité", async () => {
+    const def: DurableEffect = { ...CONFUSION, id: "command-flee", concentration: false, conduct: { order: "flee" } };
+    rows = [sur(def, "Injonction")];
+    const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ysolde, lignes, stamp: "2:0" }))!;
+    const zones = new Map([["mage", "engaged" as const], ["gobelin", "engaged" as const], ["brug", "near" as const]]);
+    const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ysolde, lignes, vitesseMetres: 9, plan: null, zones });
+    expect(g?.zonesForcees).toEqual({ mage: "far", gobelin: "near" });
+    expect(opportunites[0]).toMatchObject({ pcEntityId: "pj", depart: { kind: "zones", avant: zones, apres: new Map([["mage", "far"], ["gobelin", "near"], ["brug", "near"]]) } });
+    expect(g?.facts).toContain("Le gobelin frappe Ysolde qui s'en va : 5 dégâts.");
   });
   it("Suggestion « Cesse le combat » : le tour reste libre, l'attaque du camp du mage est refusée", async () => {
     const def: DurableEffect = { ...CONFUSION, id: "suggestion-no_attack", conduct: { order: "no_attack" } };
@@ -108,5 +131,19 @@ describe("le bandeau et le tour du personnage — solo A", () => {
     expect(phraseObeir(c)).toBeNull();
     expect(attaqueInterditeParLaConduite(c, mage)).toBe("Suggestion : tu n'attaques ni le mage ni ses alliés.");
     expect(attaqueInterditeParLaConduite(c, brug)).toBeNull();
+  });
+});
+
+describe("V4-180 — l'errance du personnage sur le plan", () => {
+  it("son pas dépense son mouvement, et quitter l'allonge d'un ennemi lui vaut une attaque d'opportunité", async () => {
+    const posee = (l: Ligne, x: number, y: number) => ({ ...l, pos_x: x, pos_y: y }) as Ligne;
+    const ici = [posee(ysolde, 5, 5), posee(brug, 7, 5), posee(mage, 5, 6.5)];
+    rows = [sur(CONFUSION, "Confusion", { tirage: { stamp: "2:0", roll: 1, die: 10, order: "wander", geste: { kind: "wander", direction: "north" } } })];
+    const c = (await lireConduiteDuPj(supabase, { campaignId: "c", ligne: ici[0]!, lignes: ici, stamp: "2:0" }))!;
+    pas = { point: { x: 5, y: -4 }, metres: 9, reached: true, reste: 0 };
+    const g = await gesteImposeDuPj(supabase, { campaignId: "c", combatId: "k", callerId: "u", locale: "fr", nom: "Ysolde", conduite: c, ligne: ici[0]!, lignes: ici, vitesseMetres: 9, plan: {} as never });
+    expect(g?.facts).toContain("Ysolde parcourt 9 m.");
+    expect(opportunites[0]).toMatchObject({ pcEntityId: "pj", depart: { kind: "plan", avant: { x: 5, y: 5 }, apres: { x: 5, y: -4 } } });
+    expect(g?.facts).toContain("Le gobelin frappe Ysolde qui s'en va : 5 dégâts.");
   });
 });
