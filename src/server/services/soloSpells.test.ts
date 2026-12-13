@@ -107,6 +107,8 @@ vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => a
 let poussees: { cibleId: string; metres: number; sens: string }[] = [];
 let teleports: { porteeM: number; decrit: boolean; compagnonsMax: number }[] = [];
 let poussePush: { metres: number; direction: "away" | "toward" } | undefined;
+/** V4-180 : la sauvegarde du sort a l'Avantage si le camp du lanceur combat la cible (Domination). */
+let avantageSiCombattue = false;
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null }));
 vi.mock("@/src/server/services/deplacementForceSolo", () => ({
   pousserUnPresent: async (_s: unknown, p: { cibleId: string; cibleNom: string; metres: number; sens: string }) => {
@@ -194,7 +196,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     };
   },
   itemLabel: (item: { label?: string; ref?: { key: string } }) => item.label ?? item.ref?.key ?? "?",
-  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half" }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true, ...(poussePush ? { push: poussePush } : {}) }),
+  readSpellMechanics: async () => ({ save: { ability: "dex", effectOnSuccess: "half", ...(avantageSiCombattue ? { advantageIfFighting: true } : {}) }, hasFormula: true, target: { immune_conditions_block: ["prone"] }, repeatSave: true, ...(poussePush ? { push: poussePush } : {}) }),
 }));
 
 const { castSoloSpell } = await import("./soloSpells");
@@ -245,6 +247,7 @@ beforeEach(() => {
   poussees = [];
   teleports = [];
   poussePush = undefined;
+  avantageSiCombattue = false;
   attaque = { total: 17, isCritical: false, isCriticalFail: false };
   degats = { total: 7 };
   concentration = undefined;
@@ -399,6 +402,21 @@ describe("en combat (V3.2-97)", () => {
     expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "g1" }, payload: { concentration: true, source: "pj", conditions: ["prone"] } });
     // V3.2-118 : la durée du sort (1 minute) et la sauvegarde refaite à chaque fin de tour, au DD du lanceur.
     expect(effetsPoses[0]).toMatchObject({ duration: { remainingRounds: 10 }, payload: { repeatSave: { ability: "dex", dc: 13 } } });
+  });
+
+  it("V4-180 : une sauvegarde « avec l'Avantage si on la combat » : deux d20, le meilleur gardé", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 3 };
+    avantageSiCombattue = true;
+    naturels.push(3, 18);
+    await lancer("hold-person", gobelin);
+    expect(effetsPoses).toEqual([]);
+  });
+
+  it("V4-180 : sans la mention, le premier d20 seul", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 3 };
+    naturels.push(3, 18);
+    await lancer("hold-person", gobelin);
+    expect(effetsPoses).toHaveLength(1);
   });
 
   it("une cible qui réussit sa sauvegarde ne porte rien", async () => {

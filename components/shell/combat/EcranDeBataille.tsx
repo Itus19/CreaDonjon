@@ -13,7 +13,7 @@ import OrdreDuTourCompact from "./OrdreDuTourCompact";
 import PlanCombat from "./PlanCombat";
 import ZoneAOnglets, { type OngletBataille } from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
-import { useZonesDurables } from "./useZonesDurables";
+import { useZonesEtConduites } from "./useZonesDurables";
 import { gesteDeMur } from "@/lib/ui/planCombatApi";
 
 /**
@@ -97,11 +97,11 @@ export default function EcranDeBataille({
   const distance = rendreLeFil !== undefined;
   const [onglet, setOnglet] = useState<OngletBataille>(distance ? "fil" : "journal");
 
-  const zones = useZonesDurables(campaignId, combat.id, cle);
+  const { zones, conduites } = useZonesEtConduites(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
-  const lignes = avecSecondsToursCompacts(lignesCompactes(participants, actifId), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" });
+  const lignes = avecSecondsToursCompacts(lignesCompactes(participants, actifId, conduites), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" });
   const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
 
   return (

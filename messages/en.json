@@ -842,6 +842,9 @@
         "finDEffets": "Ends {portee}: {liste}",
         "finUn": "one effect of your choice",
         "finTous": "every effect",
+        "tableTiree": "Table rolled on a d{de}: {nom}",
+        "conduite": "Imposed conduct: {ordre}",
+        "conduiteTable": "Conduct rolled on a d{de} each turn",
         "teleporte": "Teleports up to {m} m, to an unoccupied space it can see",
         "transfere": "Moves “{effet}” to the target",
         "transfereSiTombe": "Moves “{effet}” to the target if its bearer has dropped",
@@ -1601,6 +1604,11 @@
     "echec": "error — {message}"
   },
   "solo": {
+    "bandeauConduite": {
+      "aria": "Imposed order",
+      "note": "What you write colours the story, not the gesture.",
+      "obeir": "Obey"
+    },
     "bandeauTour": {
       "aria": "What is left of your turn",
       "titre": "Your turn:",
@@ -1933,6 +1941,7 @@
       "legende": "What your character sees from here; the rest of the room, already seen, stays veiled. Tap the plan to move there.",
       "description": "In sight: {noms}.",
       "descriptionSeul": "Nobody else in sight.",
+      "descriptionAuSol": "On the ground: {objets}.",
       "aideClavier": "Arrow keys move you one square.",
       "rapprocher": "Zoom in",
       "eloigner": "Zoom out",

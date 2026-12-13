@@ -46,6 +46,14 @@ export function tenuEnMain(objet: { equipped?: boolean; slot?: string }): boolea
   return objet.equipped === true && objet.slot !== undefined && /hand/.test(objet.slot);
 }
 
+/**
+ * V4-180 — ce que la créature tient en main (l'ordre « Lâche » d'Injonction) : une arme équipée (`armes`, les clés
+ * d'armes de règle) ou un objet porté à la main. Le bouclier, sanglé au bras, et l'armure restent.
+ */
+export function objetsTenus<T extends { qty: number; equipped?: boolean; slot?: string; ref?: { kind: string; key?: string } }>(items: readonly T[], armes: ReadonlySet<string>): T[] {
+  return items.filter((i) => i.qty > 0 && i.equipped === true && (tenuEnMain(i) || (i.ref?.kind === "rule" && i.ref.key !== undefined && armes.has(i.ref.key))));
+}
+
 /** Les états qui ferment la bouche : bâillonné, sous Silence (clés d'état ou d'effet, en français ou en anglais). */
 const BOUCHE_FERMEE = /\b(gagged|silenced|silence|baillonne|baillonnee|muet|muette)\b/;
 

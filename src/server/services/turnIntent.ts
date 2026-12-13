@@ -977,6 +977,11 @@ export async function executeIntent(
     choice: IntentChoice;
     /** V3.2-274 : la fiche déjà calculée par `playTurn`, qui la repasse ensuite à l'application du tour. */
     ctx?: CharacterActionContext;
+    /**
+     * V4-114 (esquisse solo A) : le geste qu'un ordre impose à ce tour (« À terre », Confusion), déjà joué par
+     * `gesteImposeDuPj` ; une action libre le porte, ses phrases avant celle de la joueuse (qui colore le récit).
+     */
+    imposee?: { facts: string[]; effects: ResolvedEffect[]; zonesForcees?: Record<string, "engaged" | "near" | "far"> };
   }
 ): Promise<ResolvedTurnRecord | { error: IntentErrorReason }> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour le sort.
@@ -1011,7 +1016,7 @@ export async function executeIntent(
   // Le ticket l'exige explicitement — « un choix explicite, jamais un
   // contournement silencieux ». L'evenement le dit donc en toutes lettres.
   if (choice.kind === "free") {
-    const facts = [`${data.actor.name} : ${params.text}`];
+    const facts = [...(params.imposee?.facts ?? []), `${data.actor.name} : ${params.text}`];
     // V3.2-24 : une action jouée sans dé dit pourquoi au narrateur — il raconte l'issue, il ne la juge pas.
     const sansJet = choice.sansJet;
     if (sansJet?.raison === "evidente") facts.push(`Réussite sans jet : action évidente pour ${data.actor.name}.`);
@@ -1029,7 +1034,7 @@ export async function executeIntent(
     kind: "player_action",
     payload,
   });
-    return { kind: "player_action", facts, eventId, detail: payload, effects: [] };
+    return { kind: "player_action", facts, eventId, detail: payload, effects: [...(params.imposee?.effects ?? [])], ...(params.imposee?.zonesForcees ? { zonesForcees: params.imposee.zonesForcees } : {}) };
   }
 
   if (choice.kind === "trade") {

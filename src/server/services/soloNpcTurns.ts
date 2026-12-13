@@ -9,7 +9,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -35,7 +35,8 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -72,7 +73,9 @@ import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/roll
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
-import { moveToward, seekCover, speedInMetres } from "@/src/core/rules/npcPlanMoves";
+import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
+import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
+import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -105,6 +108,7 @@ import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
+import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
@@ -494,6 +498,8 @@ export async function jouerTourDesPnj(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+  /** V4-180 : ce que les PNJ ont lâché (Injonction « Lâche ») et reprennent ; la scène l'écrit à la fin. */
+  let solDesPnj = { ...scene };
 
   // V3.2-127 (ADR 0132) : le plan de la pièce, quand les participants y sont posés. Les PNJ s'y déplacent,
   // et le mobilier abrite leurs cibles. Sans plan, le combat se joue par zones, comme avant.
@@ -544,18 +550,47 @@ export async function jouerTourDesPnj(
   );
   // V4-130 (D8, D9) : les briques des effets que porte le personnage (Témérité : les attaques contre lui ont l'avantage). Une lecture.
   const pjEntite = pj.entity_id;
-  const briquesDuPj = pjEntite
+  const effetsDuPj = pjEntite
     ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [pjEntite], participantIds: [] }))
         .filter((r) => r.entity_id === pjEntite)
         .flatMap((r) => {
           const e = effectFromRow(r, pjEntite);
-          return e ? [briquesDeLEffet(e)] : [];
+          return e ? [e] : [];
         })
     : [];
+  const briquesDuPj = effetsDuPj.map(briquesDeLEffet);
+  /** V4-114 : le personnage suit déjà un ordre imposé ; un PNJ ne lui en redonne pas un. */
+  let pjSousConduite = effetsDuPj.some((e) => e.conduct);
+  // V4-114 (C18) : les conduites imposées (Injonction, Suggestion, Confusion) portées par les PNJ, lues une fois par tour des PNJ.
+  const conduites = new Map(
+    (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: lignes.filter((l) => l.id !== pj.id).map((l) => l.id) }))
+      .filter((r) => r.combat_participant_id !== null && (r.payload as { conduct?: unknown } | null)?.conduct !== undefined)
+      .flatMap((r) => {
+        const e = effectFromRow(r, `participant:${r.combat_participant_id}`);
+        return e?.conduct ? [[r.combat_participant_id as string, e] as const] : [];
+      })
+  );
+  /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
+  const conduitesSuivies: string[] = [];
+  /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
+  const sourceDeLaConduite = (e: ActiveDurableEffect) => lignes.find((l) => l.entity_id === e.source || `participant:${l.id}` === e.source) ?? null;
+  /**
+   * V4-114 (Domination) — le camp où se bat une ligne : sous l'ordre « Sers », celui de sa source ; sinon le sien.
+   * Ses anciens alliés la voient comme une ennemie, et elle eux.
+   */
+  const campDe = (l: CombatParticipantRow): boolean => {
+    // V4-180 : le personnage dominé (Domination lancée par un PNJ) se bat lui aussi pour le camp de sa source.
+    const e = l.id === pj.id ? effetsDuPj.find((x) => x.conduct?.order === "serve") : conduites.get(l.id);
+    if (e?.conduct?.order !== "serve") return l.is_ally;
+    const maitre = sourceDeLaConduite(e);
+    return maitre && maitre.id !== l.id ? maitre.is_ally : l.is_ally;
+  };
   const profilDe = (row: CombatParticipantRow) =>
     profilDEtats({
       conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
       ...(row.id === pj.id && briquesDuPj.length > 0 ? { effets: briquesDuPj } : {}),
+      // V4-114 : les restrictions d'une conduite imposée (Confusion : ni action Bonus ni Réaction).
+      ...(conduites.has(row.id) ? { effets: [briquesDeLEffet(conduites.get(row.id)!)] } : {}),
       definitions,
     });
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
@@ -971,6 +1006,7 @@ export async function jouerTourDesPnj(
    * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
    */
   const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
+    auteurDuCoup = pnj;
     let avant = avantDepart;
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
@@ -1236,6 +1272,8 @@ export async function jouerTourDesPnj(
     const fiche = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr", { receivedAuras: deZones })) ?? ficheDuPj) : ficheDuPj;
     return (defensesDuPjLues = fiche.sheet.damageDefenses ?? null);
   };
+  /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
+  let auteurDuCoup: CombatParticipantRow | null = null;
   const coupPorte = async (
     id: string,
     brut: number,
@@ -1259,7 +1297,7 @@ export async function jouerTourDesPnj(
     }
     const avant = pv.get(id) ?? 0;
     const apres = Math.max(0, avant - degats);
-    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats };
+    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}) };
     if (id === pj.id && avant > 0 && apres === 0 && pj.entity_id) {
       if (chuteDuPj === undefined) {
         chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
@@ -1409,6 +1447,35 @@ export async function jouerTourDesPnj(
       duration: row.duration as unknown as Json,
       payload: row.payload as unknown as Json,
     });
+  };
+  /**
+   * V4-114 (C18) — la conduite imposée par le sort d'un PNJ (l'ordre d'Injonction, la table de Confusion), rangée sur
+   * la ligne de qui a raté (le personnage : son entité), comme `soloSpells` pour le personnage qui lance. Son état
+   * (Charmé de Suggestion) suit le chemin des sorts qui imposent ; l'effet ne porte que la conduite. Une cible qui
+   * joue plus loin dans ce tour des PNJ la suit déjà.
+   */
+  const poserLesConduites = async (poses: readonly ActiveDurableEffect[], lanceur: CombatParticipantRow, sortKey: string, nom: string, quoi: string) => {
+    for (const c of poses) {
+      const ligne = lignes.find((l) => l.id === c.bearer);
+      if (!ligne || !c.conduct || (pv.get(ligne.id) ?? 0) <= 0) continue;
+      const parEntite = ligne.id === pj.id && pj.entity_id !== null;
+      const porteur = parEntite ? pj.entity_id! : `participant:${ligne.id}`;
+      // L'ordre d'un seul tour (Injonction) finit avec le prochain tour du porteur, sous la clé que lisent ses fins de tour.
+      const effet: ActiveDurableEffect = { ...c, bearer: porteur, source: `participant:${lanceur.id}`, label: nom, conditions: [], untilTurnEnd: c.untilTurnEnd ? { ...c.untilTurnEnd, actor: porteur } : null };
+      const row = effectToRow(effet, sortKey);
+      const ecrit = await insertFeatureEffect(supabase, {
+        campaignId: params.campaignId,
+        bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: ligne.id },
+        label: row.label,
+        sourceKey: row.source_key,
+        modifiers: row.modifiers as unknown as Json,
+        duration: row.duration as unknown as Json,
+        payload: row.payload as unknown as Json,
+      });
+      if (ligne.id === pj.id) pjSousConduite = true;
+      else conduites.set(ligne.id, { ...effet, instanceId: ecrit.id });
+      faits.push(c.conduct.table ? `${ligne.label} est sous ${quoi} : son comportement se tire au d${c.conduct.table.die} au début de chacun de ses tours.` : c.untilTurnEnd ? `${ligne.label} suivra l'ordre à son prochain tour.` : `${ligne.label} suit l'ordre tant que dure le sort.`);
+    }
   };
   /** Les dégâts et les états d'un coup qui porte, sur la ligne de la cible. */
   const toucher = async (cible: CombatParticipantRow, degats: number, etats: readonly string[], types: readonly string[] = [], parts?: readonly PartDeDegats[]) => {
@@ -1743,6 +1810,8 @@ export async function jouerTourDesPnj(
       if (finissant) eteindreDefensesMulti(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
+    // V4-114 : après les actions légendaires d'une autre créature, c'est lui qui porte les coups.
+    auteurDuCoup = pnj;
     // V4-173 : la reprise d'une pause venue d'une action légendaire : ses dégâts sur le personnage, après sa réaction,
     // puis le tour de ce PNJ se joue (en fin de round, rien de plus : son tour était déjà joué).
     if (aSauter && enAttente?.legendaire) {
@@ -1789,6 +1858,12 @@ export async function jouerTourDesPnj(
             await toucher(ligne, 0, tenu.etats);
             if (tenu.concentration || tenu.repete) await tenirLEtatDuSort(ligne, { sortKey: sortEnAttente.cle, nom: sortEnAttente.nom, etats: tenu.etats, concentration: tenu.concentration, repete: tenu.repete, lanceurId: pnj.id });
           }
+          // V4-114 : la conduite qu'il impose (relue comme une ligne d'effet).
+          const conduitesEnAttente = (sortEnAttente.conduites ?? []).flatMap((c) => {
+            const e = effectFromRow({ id: "en-attente", ...c }, c.bearer);
+            return e ? [e] : [];
+          });
+          await poserLesConduites(conduitesEnAttente, pnj, sortEnAttente.cle, sortEnAttente.nom, sortEnAttente.nom);
           continue;
         }
         if ((pv.get(pnj.id) ?? 0) <= 0 || !auCombat(pnj)) continue;
@@ -1885,6 +1960,9 @@ export async function jouerTourDesPnj(
         );
         await toucher(pj, 0, reussi ? [] : sp.etats);
         if (!reussi && (sp.concentration || sp.repete)) await tenirLEtatDuSort(pj, { ...sp, repete: sp.repete ?? null });
+        // V4-114 : la conduite qu'il impose (Suggestion), s'il rate encore.
+        const conduiteEnAttente = !reussi && sp.conduite ? effectFromRow({ id: "en-attente", ...sp.conduite }, sp.conduite.bearer) : null;
+        if (conduiteEnAttente) await poserLesConduites([conduiteEnAttente], pnj, sp.sortKey, sp.nom, sp.nom);
         // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
         if (await degatsSansAttaqueSurLePj(pnj, subis, clesDesTypesDeDegats(enAttente.types)[0] ?? null, `${sp.nom} de ${pnj.label} atteint ${pj.label}`)) break;
         continue;
@@ -2060,20 +2138,129 @@ export async function jouerTourDesPnj(
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    const vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
-    const allies = lignes.filter((p) => p.is_ally === pnj.is_ally && p.id !== pnj.id);
-    const adversaires = lignes.filter((p) => p.is_ally !== pnj.is_ally);
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
+    // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
+    const campDuPnj = campDe(pnj);
+    const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
+    const adversaires = lignes.filter((p) => p.id !== pnj.id && campDe(p) !== campDuPnj);
+
+    // V4-114 (C18) : une conduite imposée passe avant son but de combat et son moral (ADR 0122) : Injonction,
+    // Suggestion, Confusion (tirée au d10 par le serveur au début de son tour). Le moteur tranche le geste (règle 8).
+    let motifDeFuite: string | null = null;
+    /** V4-114 : sous l'emprise d'une Domination, il ne teste pas son moral. */
+    let sousEmprise = false;
+    /** « Cesse le combat » : le camp qu'il n'attaque plus (celui de la source). */
+    let campEpargne: boolean | null = null;
+    const imposee = conduites.get(pnj.id);
+    if (imposee?.conduct) {
+      if (imposee.untilTurnEnd) conduitesSuivies.push(imposee.instanceId);
+      const source = sourceDeLaConduite(imposee);
+      const aPortee = lignes.filter((l) => l.id !== pnj.id && auCombat(l) && contactEntre(pnj, l) === true).map((l) => l.id);
+      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee });
+      const g = conduite.geste;
+      const visee = g.kind === "attack_random" && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
+      const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
+      if (g.kind === "serve") {
+        // Domination : son tour suit sa tactique, pour le camp de sa source (plus haut), sans test de moral.
+        faits.push(fait);
+        sousEmprise = true;
+      } else if (g.kind === "flee") {
+        motifDeFuite = `obéit à l'ordre « Fuis » ${source ? deNom(source.label) : "de sa source"}`;
+      } else if (g.kind === "no_attack") {
+        faits.push(fait);
+        campEpargne = source ? campDe(source) : null;
+      } else if (g.kind === "free") {
+        faits.push(fait);
+      } else if (g.kind === "grovel") {
+        faits.push(fait);
+        if (!clesDEtats(pnj).includes("prone")) {
+          effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "prone" });
+          etatsPoses.set(pnj.id, [...(etatsPoses.get(pnj.id) ?? []), "prone"]);
+        }
+        continue;
+      } else if (g.kind === "approach") {
+        faits.push(fait);
+        if (source && source.id !== pnj.id) {
+          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse) : null;
+          if (m && m.metres > 0) deplacer(pnj, m.point);
+          else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
+          if (source.id === pj.id && (await surveiller("approche", pnj))) break;
+        }
+        continue;
+      } else if (g.kind === "attack_random") {
+        faits.push(fait);
+        const auContact = (fiches.get(pnj.entity_id) ?? []).find((a) => a.melee);
+        if (visee && auContact) {
+          if (await frapper(pnj, visee, [auContact], "", 0)) break;
+        }
+        continue;
+      } else if (g.kind === "wander") {
+        // Confusion 1 : tout son mouvement dans la direction tirée, sur le plan (murs et places prises tranchés par le pas).
+        // Sans plan, rien ne dit où le mène l'est ou l'ouest : il reste dans sa zone, le récit dit qu'il erre.
+        const depart = at[pnj.id];
+        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse) : null;
+        if (!pas || pas.metres <= 0) {
+          faits.push(surLePlan ? `${fait.replace(/\.$/, "")}, mais aucun passage ne s'ouvre de ce côté.` : fait);
+          continue;
+        }
+        const posPj = at[pj.id];
+        const quitteLAllonge = posPj !== undefined && campDuPnj !== campDe(pj) && distance(depart!, posPj) <= CONTACT_METRES + 0.01 && distance(pas.point, posPj) > CONTACT_METRES + 0.01;
+        faits.push(`${fait.replace(/\.$/, "")} (${String(pas.metres).replace(".", ",")} m).`);
+        // V4-65 : il quitte l'allonge du personnage sans se désengager : le personnage peut le frapper au passage.
+        if (quitteLAllonge && pjPeutFrapper && pj.entity_id) {
+          faits.push(`${pnj.label} quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
+          pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true, vers: pas.point, suite: [] };
+          break;
+        }
+        deplacer(pnj, pas.point);
+        continue;
+      } else {
+        // Halte, Lâche, et Confusion 2 à 6 : il ne fait rien de son tour.
+        faits.push(fait);
+        // V4-180 : ce qu'il lâche tombe à ses pieds (sur le plan, à sa place) ; il le reprendra.
+        if (g.kind === "drop" && pnj.entity_id && !armesDuPnjAuSol(solDesPnj, pnj.entity_id)) {
+          const ici = surLePlan ? at[pnj.id] : undefined;
+          solDesPnj = poserAuSol(solDesPnj, pnj.entity_id, [{ itemId: ARMES_DU_PNJ, label: "ses armes", ...(ici ? { point: ici } : {}) }]);
+          faits.push(`Les armes ${deNom(pnj.label)} tombent à ses pieds.`);
+        }
+        continue;
+      }
+    }
+
+    // V4-180 : ses armes au sol. À ses pieds, il les reprend d'une interaction gratuite (SRD 5.2.1) ; poussé au loin,
+    // il y retourne d'abord (son mouvement s'y dépense) et, s'il ne les atteint pas, son tour s'y passe.
+    const tombees = pnj.entity_id ? armesDuPnjAuSol(solDesPnj, pnj.entity_id) : null;
+    if (tombees && pnj.entity_id) {
+      const reprise = repriseDesArmes(tombees.point, surLePlan ? at[pnj.id] : undefined);
+      if (reprise === "a_portee") {
+        solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
+        faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
+      } else {
+        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse);
+        if (pas && pas.metres > 0) deplacer(pnj, pas.point);
+        if (pas?.reached) {
+          vitesse = Math.max(0, vitesse - pas.metres);
+          solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
+          faits.push(`${pnj.label} retourne ramasser ${tombees.label} (${String(pas.metres).replace(".", ",")} m, interaction gratuite).`);
+        } else {
+          faits.push(`${pnj.label} court vers ${tombees.label}, restées au sol, sans les atteindre ce tour.`);
+          continue;
+        }
+      }
+    }
 
     // V4-140 : un lycanthrope prend sa forme hybride à son premier tour de combat (action bonus, profil inchangé).
     const forme = changementDeFormeBonus(actionsDesFiches.get(pnj.entity_id) ?? []);
     const utilisesForme = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
-    if (forme && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
+    // V4-114 : Confusion lui ôte l'action Bonus.
+    const sansBonus = (imposee?.restrictions ?? []).includes("no_bonus_action");
+    if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });
       faits.push(`${pnj.label} prend sa forme hybride (${abilityName(forme.nom)}, action bonus) ; son profil ne change pas.`);
     }
     // V4-140 : un sort de soin en action bonus (Bénédiction de la licorne, Aide divine) sur l'allié le plus blessé, en péril.
-    const soin = soinBonus(pnj, allies);
+    const soin = sansBonus ? null : soinBonus(pnj, allies);
     if (soin) {
       depenserActionBonus(pnj, null);
       const utilisesSoin = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -2086,9 +2273,9 @@ export async function jouerTourDesPnj(
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
     }
 
-    // Le test de moral, au début de son tour (ADR 0122, point 3).
+    // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);
-    if (esprit) {
+    if (esprit && !motifDeFuite && !sousEmprise) {
       const pvMax = pnj.hp_max ?? 0;
       const declencheurs = declencheursDeMoral({
         pv: pv.get(pnj.id) ?? 0,
@@ -2103,45 +2290,47 @@ export async function jouerTourDesPnj(
         esprits.set(pnj.entity_id, apres);
         espritsChanges = true;
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
-        if (apres.etat === "fuite" && clesDEtats(pnj).includes("grappled")) {
-          // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
-          faits.push(`${pnj.label} perd courage (${lu}) et veut s'enfuir, mais il est empoigné.`);
-          const fiche = statblocks.get(pnj.entity_id);
-          // V4-150 : pas de fenêtre ici (la fuite suivrait la reprise) : le test de dégagement se joue d'un trait.
-          if (!fiche || (await seDegager(pnj, fiche, false)) !== true) continue;
-        }
-        if (apres.etat === "fuite") {
-          // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
-          if (prepPj?.declencheur === "sortie") {
-            faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons.`);
-            if (await surveiller("sortie", pnj)) break;
-            faits.pop();
-          }
-          // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
-          const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
-          // V4-139 : une action bonus qui le désengage (Ruse, Fuite agile) : il part sans attaque d'opportunité.
-          const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj)) : null;
-          if (desengage) {
-            depenserActionBonus(pnj, desengage.usage);
-            faits.push(`${pnj.label} perd courage (${lu}), se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.`);
-            present = present.filter((p) => p.entityId !== pnj.entity_id);
-            continue;
-          }
-          if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
-            faits.push(`${pnj.label} perd courage (${lu}) et tourne les talons : il quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
-            pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
-            break;
-          }
-          faits.push(`${pnj.label} perd courage (${lu}) et s'enfuit.`);
-          present = present.filter((p) => p.entityId !== pnj.entity_id);
-          continue;
-        }
+        if (apres.etat === "fuite") motifDeFuite = `perd courage (${lu})`;
         if (apres.etat === "rendu") {
           faits.push(`${pnj.label} perd courage (${lu}) et se rend.`);
           continue;
         }
-        faits.push(`${pnj.label} tient bon (${lu}).`);
+        if (!motifDeFuite) faits.push(`${pnj.label} tient bon (${lu}).`);
       }
+    }
+    // La fuite : son moral a lâché (ADR 0122), ou l'ordre « Fuis » (V4-114).
+    if (motifDeFuite) {
+      if (clesDEtats(pnj).includes("grappled")) {
+        // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
+        faits.push(`${pnj.label} ${motifDeFuite} et veut s'enfuir, mais il est empoigné.`);
+        const fiche = statblocks.get(pnj.entity_id);
+        // V4-150 : pas de fenêtre ici (la fuite suivrait la reprise) : le test de dégagement se joue d'un trait.
+        if (!fiche || (await seDegager(pnj, fiche, false)) !== true) continue;
+      }
+      // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
+      if (prepPj?.declencheur === "sortie") {
+        faits.push(`${pnj.label} ${motifDeFuite} et tourne les talons.`);
+        if (await surveiller("sortie", pnj)) break;
+        faits.pop();
+      }
+      // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
+      const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
+      // V4-139 : une action bonus qui le désengage (Ruse, Fuite agile) : il part sans attaque d'opportunité.
+      const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj)) : null;
+      if (desengage) {
+        depenserActionBonus(pnj, desengage.usage);
+        faits.push(`${pnj.label} ${motifDeFuite}, se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.`);
+        present = present.filter((p) => p.entityId !== pnj.entity_id);
+        continue;
+      }
+      if (pjPeutFrapper && auContactDuPj && pj.entity_id) {
+        faits.push(`${pnj.label} ${motifDeFuite} et tourne les talons : il quitte l'allonge de ${pj.label}, qui peut le frapper au passage.`);
+        pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
+        break;
+      }
+      faits.push(`${pnj.label} ${motifDeFuite} et s'enfuit.`);
+      present = present.filter((p) => p.entityId !== pnj.entity_id);
+      continue;
     }
 
     // Son protégé meurt à terre : il vient le stabiliser plutôt que frapper.
@@ -2170,12 +2359,14 @@ export async function jouerTourDesPnj(
     }
 
     // Celui qui menace ce qu'il défend : l'agresseur pour la défense, la cible pour l'attaque.
-    const menace = pnj.is_ally === campAgresseur ? minds?.cibleId : minds?.agresseurId;
+    const menace = campDuPnj === campAgresseur ? minds?.cibleId : minds?.agresseurId;
     // V4-105 (D10) : un Charmé ne vise pas celle qui le charme ; un Effrayé ne s'approche pas de sa source ; Vitesse 0, il ne bouge pas.
     const profilPnj = profilDe(pnj);
     const ennemisTous = adversaires
       .filter(auCombat)
       .filter((p) => peutNuireA(profilPnj, idsDe(p)))
+      // V4-114 : « Cesse le combat » (Suggestion) : ni la source ni son camp.
+      .filter((p) => campEpargne === null || campDe(p) !== campEpargne)
       // V4-142 : l'engloutie est à l'abri total du dehors et ne vise que celle qui l'a engloutie ; celle-ci la ronge sans la frapper.
       .filter((p) => engloutiPar(etatsActuels(p)) === null && !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
@@ -2337,7 +2528,7 @@ export async function jouerTourDesPnj(
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
-          ennemi: p.is_ally !== pnj.is_ally,
+          ennemi: campDe(p) !== campDuPnj,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
       // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
@@ -2350,7 +2541,16 @@ export async function jouerTourDesPnj(
       };
       // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
       // V4-139 : son action lance les sorts de son incantation ; ceux de ses actions bonus et réactions ont leur propre coût.
-      const permise = { ...incantation, sorts: incantation.sorts.filter((s) => { const m = mecaniques.get(s.key); return !s.cout && (!m || composantesDuPnj(pnj, m, incantation).ok); }) };
+      // V4-180 : un sort au filtre de type (Domination de bête) ne vise qu'une cible de type connu qui y entre ; le personnage est humanoïde.
+      const blocDeLaVisee = visee.entity_id ? statblocks.get(visee.entity_id) : undefined;
+      const typeDeLaVisee = visee.id === pj.id ? "humanoid" : blocDeLaVisee ? typeDeCreatureSrd(blocDeLaVisee.creature_type) : null;
+      const permise = {
+        ...incantation,
+        sorts: incantation.sorts.filter((s) => {
+          const m = mecaniques.get(s.key);
+          return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
+        }),
+      };
       const cle = sortDuTour({
         sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
           const { cibles } = ciblesPour(m, niveau);
@@ -2360,6 +2560,8 @@ export async function jouerTourDesPnj(
         ...(esprit ? { but: esprit.but } : {}),
         // V4-154 : un sort qui impose un état que sa cible ne porte pas passe d'abord.
         etatsDeLaCible: etatsActuels(visee),
+        // V4-114 : un sort de conduite aussi, tant qu'elle ne suit aucun ordre.
+        cibleSousConduite: visee.id === pj.id ? pjSousConduite : conduites.has(visee.id),
       });
       const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
       const mecanique = cle ? mecaniques.get(cle) : undefined;
@@ -2417,6 +2619,8 @@ export async function jouerTourDesPnj(
           // V3.2-147 : le nom seulement s'il est reconnu ; sinon « un sort ».
           nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
           modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
+          // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
+          variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
         });
         // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
         const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast") : null;
@@ -2452,6 +2656,8 @@ export async function jouerTourDesPnj(
                   const repete = repeteDuMot(lance) ?? (r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
                   return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
                 })(),
+                // V4-114 : la conduite qu'il impose, rangée s'il part.
+                ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
               },
             },
           };
@@ -2541,7 +2747,15 @@ export async function jouerTourDesPnj(
                 ca: 0,
                 phrase: `${pj.label} rate sa sauvegarde de ${carac} (${jetDuPj.total} contre DD ${incantation.dd})`,
                 types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
-                sortDuPnj: { ...tenuDuSort, degatsSiReussi },
+                sortDuPnj: {
+                  ...tenuDuSort,
+                  degatsSiReussi,
+                  // V4-114 : la conduite qu'il impose au personnage (Suggestion), rangée s'il rate encore.
+                  ...(() => {
+                    const c = lance.conduites?.find((x) => x.bearer === pj.id);
+                    return c ? { conduite: { bearer: c.bearer, ...effectToRow(c, sort.key) } } : {};
+                  })(),
+                },
               };
               faits.push(`${pj.label} peut réagir à sa sauvegarde ratée.`);
               pauseSurLeSort = true;
@@ -2557,6 +2771,9 @@ export async function jouerTourDesPnj(
           await toucher(ligne, 0, etatsDuSort);
           if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
         }
+        // V4-114 (C18) : l'ordre ou la table de conduite, sur la ligne de qui a raté (sans fenêtre : sa réaction est jouée plus haut).
+        // Le personnage qui réagit à sa sauvegarde ratée : la sienne attend sa réponse.
+        await poserLesConduites((lance.conduites ?? []).filter((c) => !(pauseSurLeSort && c.bearer === pj.id)), pnj, sort.key, mecanique.nom, connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort");
         // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état) jusqu'au début du prochain tour du lanceur, sur la ligne qui le subit.
         for (const a of lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? []) {
           const ligne = lignes.find((l) => l.id === a.bearer);
@@ -2623,7 +2840,7 @@ export async function jouerTourDesPnj(
         .map((p) => ({
           id: p.id,
           pos: plan ? (at[p.id] ?? null) : null,
-          ennemi: p.is_ally !== pnj.is_ally,
+          ennemi: campDe(p) !== campDuPnj,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
       const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj.entity_id, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
@@ -2736,9 +2953,9 @@ export async function jouerTourDesPnj(
     if (action.kind === "dodge") {
       // V4-66 (CAP §2 ter) : un allié du personnage sans attaque utile l'aide ; sinon il esquive vraiment (la marque, jusqu'à son prochain tour).
       const pjAuContact = lignes.some(
-        (e) => e.is_ally !== pj.is_ally && (pv.get(e.id) ?? 0) > 0 && (plan && at[e.id] && at[pj.id] ? distance(at[e.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : e.entity_id !== null && zones.get(e.entity_id) === "engaged")
+        (e) => campDe(e) !== campDe(pj) && (pv.get(e.id) ?? 0) > 0 && (plan && at[e.id] && at[pj.id] ? distance(at[e.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : e.entity_id !== null && zones.get(e.entity_id) === "engaged")
       );
-      const aider = aideDuPnjAllie({ action: "dodge", allieDuPj: pnj.is_ally === pj.is_ally, survivre: esprit?.but === "survivre", pjDebout: (pv.get(pj.id) ?? 0) > 0, pjAuContact });
+      const aider = aideDuPnjAllie({ action: "dodge", allieDuPj: campDuPnj === campDe(pj), survivre: esprit?.but === "survivre", pjDebout: (pv.get(pj.id) ?? 0) > 0, pjAuContact });
       if (aider && pj.entity_id) {
         faits.push(faitDAide(pnj.label, pj.label));
         if (!aideRecue.includes(pj.entity_id)) {
@@ -2756,7 +2973,7 @@ export async function jouerTourDesPnj(
     const avancerait = action.kind === "approach" || (action.kind === "attack" && (action.approche || (surLePlan && action.attack.melee && !action.attack.ranged && !auContactDuPjPour(pnj))));
     if (
       avancerait &&
-      pnj.is_ally !== pj.is_ally &&
+      campDuPnj !== campDe(pj) &&
       pnjSeTientPret({ but: esprit?.but ?? null, pvPleins: (pv.get(pnj.id) ?? 0) >= (pnj.hp_max ?? 0), auContactDUnEnnemi: auContactDuPjPour(pnj), contactSeulement: attaques.length > 0 && attaques.every((a) => a.melee && !a.ranged), peutAgir: true })
     ) {
       preparees = poserPreparation(preparees, { combatId: combat.id, participantId: pnj.id, declencheur: "approche", action: "attaque", round: combat.round });
@@ -2912,9 +3129,10 @@ export async function jouerTourDesPnj(
     convoques = convoques.filter((y) => y.participantId !== l.id);
   }
   // ADR 0122, point 5 : plus aucun ennemi du personnage ne veut ou ne peut se battre.
-  const gagne = lignes.some((p) => p.is_ally !== pj.is_ally) && lignes.filter((p) => p.is_ally !== pj.is_ally).every((p) => !auCombat(p));
+  // V4-114 : un ennemi dominé par le personnage se bat de son côté.
+  const gagne = lignes.some((p) => campDe(p) !== campDe(pj)) && lignes.filter((p) => campDe(p) !== campDe(pj)).every((p) => !auCombat(p));
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
-  const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => p.is_ally === pj.is_ally && p.id !== pj.id).every((p) => !auCombat(p));
+  const perdu = !gagne && (pv.get(pj.id) ?? 0) <= 0 && lignes.filter((p) => campDe(p) === campDe(pj) && p.id !== pj.id).every((p) => !auCombat(p));
   const fini = pause === null && (gagne || perdu);
   if (fini && gagne) faits.push("Le combat est terminé.");
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
@@ -2965,6 +3183,8 @@ export async function jouerTourDesPnj(
     if (source) await poserEtatAvecSource(supabase, { campaignId: params.campaignId, ligneId: x.cibleId, etat: "grappled", source: { id: source.id, label: source.label }, round: combat.round });
   }
   for (const id of prisesFinies) if (id !== "") await deleteFeatureEffect(supabase, id);
+  // V4-114 : un ordre d'un seul tour (Injonction) suivi est fini.
+  for (const id of conduitesSuivies) await deleteFeatureEffect(supabase, id);
 
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
   if (coupsSurPj.length > 0 && pj.entity_id) {
@@ -2984,6 +3204,12 @@ export async function jouerTourDesPnj(
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+    // V4-114 (esquisse solo A) : sous Confusion, le serveur tire son d10 au début de son tour ; le bandeau le relit.
+    // La marque de son prochain tour : le round avance en fin de tour des PNJ (sauf quand ils jouaient avant lui).
+    if (pjSousConduite) {
+      const stamp = ownTurnStamp({ round: avantLePjSeulement ? combat.round : combat.round + 1, turnIndex: combat.turn_index }, rangPj);
+      faits.push(...(await tirerLaConduiteALaBascule(supabase, { campaignId: params.campaignId, stamp, lignes, entrant: pj, isPc: true, callerId: params.callerId, journal: false })));
+    }
   }
 
   const inventairesAvant: { entity_id: string; inventory: unknown }[] = [];
@@ -3041,7 +3267,11 @@ export async function jouerTourDesPnj(
   if (!avantLePjSeulement && pause === null && reflexes?.etape !== "entre") await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
   const convoquesChanges = JSON.stringify(convoques) !== JSON.stringify(convoquesAvant ?? []) || (fini && convoques.length > 0);
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges) {
+  // V4-180 : combat fini, les PNJ ont repris ce qu'ils avaient lâché (la scène ne le garde que pour le combat).
+  const entitesPnj = new Set(lignes.filter((l) => l.id !== pj.id).map((l) => l.entity_id));
+  const solApres = fini ? (solDesPnj.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)) : (solDesPnj.auSol ?? []);
+  const solChange = JSON.stringify(solApres) !== JSON.stringify(scene.auSol ?? []);
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -3054,6 +3284,11 @@ export async function jouerTourDesPnj(
         npcEnPause: pause ?? undefined,
         actionsPreparees: preparees.length > 0 ? preparees : undefined,
         convoques: convoques.length > 0 && !fini ? convoques : undefined,
+        // Seules les entrées des PNJ changent ici ; celles du personnage, relues, restent.
+        auSol: (() => {
+          const garde = [...(apres.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)), ...solApres.filter((o) => entitesPnj.has(o.entityId))];
+          return garde.length > 0 ? garde : undefined;
+        })(),
       };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;

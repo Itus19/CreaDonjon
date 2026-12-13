@@ -36,6 +36,8 @@ const effets: ResolvedEffect[][] = [];
 let contreurs: { regle: string; label: string; activation: { event_operations: { op: string }[] } }[] = [];
 let annule = false;
 let impose = false;
+/** V4-180 : la sauvegarde du sort a l'Avantage si on combat la cible (Domination). */
+let combattue = false;
 
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => combat,
@@ -117,7 +119,7 @@ vi.mock("@/src/server/services/npcSpellCasting", () => ({
         "fireball",
         {
           key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose, concentration: impose, scaling: undefined, zone: null, composantes: ["V", "S", "M"],
-          effets: impose ? { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, on_fail: [{ action: "apply_condition", who: "target", key: "restrained" }] }], durable_effects: [{ id: "tenu", label: "Tenu", conditions: ["restrained"], modifiers: [], duration: { kind: "concentration" }, repeat_save: { ability: "dex", when: "turn_end" } }] } : undefined,
+          effets: impose ? { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, ...(combattue ? { advantage_if_fighting: true } : {}), on_fail: [{ action: "apply_condition", who: "target", key: "restrained" }] }], durable_effects: [{ id: "tenu", label: "Tenu", conditions: ["restrained"], modifiers: [], duration: { kind: "concentration" }, repeat_save: { ability: "dex", when: "turn_end" } }] } : undefined,
         },
       ],
     ]),
@@ -144,6 +146,7 @@ beforeEach(() => {
   appliquesSignes = 0;
   des = [];
   impose = false;
+  combattue = false;
   effetsDurables.length = 0;
   patchs.length = 0;
   effets.length = 0;
@@ -334,5 +337,16 @@ describe("V4-154 — la sauvegarde qu'un monstre impose à un PJ joué par une p
     // Ni dégâts ni état posés sur le PJ avant sa réponse.
     expect(effets.flat().filter((e) => "who" in e && e.who === "participant:pj")).toEqual([]);
     expect(effetsDurables).toEqual([]);
+  });
+
+  it("V4-180 : un sort « avec l'Avantage si on la combat » (Domination) : la demande le dit, deux vrais d20", async () => {
+    joueuse = "u-kaelis";
+    impose = true;
+    combattue = true;
+    lignes[1] = ligne({ id: "pj", entity_id: "kaelis", is_ally: true });
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    expect(r.ok).toBe(true);
+    expect(demandes[0]!.effect.roll_mode).toBe("advantage");
+    expect(demandes[0]!.label).toContain("· avantage");
   });
 });

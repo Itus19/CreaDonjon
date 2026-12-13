@@ -179,6 +179,7 @@ export default function IntentBar({
   montrerIssue,
   suivreEnvoi,
   texteAEnvoyer,
+  texteAProposer,
 }: {
   worldSlug: string;
   campaignId: string | null;
@@ -214,6 +215,8 @@ export default function IntentBar({
    * champ de saisie. Même chemin que l'envoi tapé, donc même gestion de réponse.
    */
   texteAEnvoyer?: { id: number; texte: string } | null;
+  /** V4-114 : une phrase posée dans le champ, une fois par `id` (« Obéir » sous Confusion : l'attaque de la créature tirée). */
+  texteAProposer?: { id: number; texte: string } | null;
 }) {
   const [text, setText] = useState("");
   // V3.2-18 : l'heure rendue par chaque tour, pour le bandeau (rendu une fois par la page serveur).
@@ -610,6 +613,13 @@ export default function IntentBar({
     // `play` change à chaque rendu ; seul un nouvel envoi demandé doit le relancer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texteAEnvoyer]);
+
+  // V4-114 : la phrase proposée remplace le champ, comme une frappe (la lecture du moteur repart de zéro).
+  const [dernierePropose, setDernierePropose] = useState<number | null>(null);
+  if (texteAProposer && texteAProposer.id !== dernierePropose) {
+    setDernierePropose(texteAProposer.id);
+    changeText(texteAProposer.texte);
+  }
 
   // V3.2-3 : un seul endroit porte « ça travaille », pour les trois chemins.
   useEffect(() => {

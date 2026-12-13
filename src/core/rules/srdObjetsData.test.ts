@@ -28,7 +28,8 @@ describe("data/srd/objets-2024.json", () => {
   it.each(entrees.filter(([, e]) => e.activation))("%s : chaque sort lancé existe, et ses charges viennent de l'objet", (cle, e) => {
     const block = zActivationBlockData.parse(e.activation);
     const lancers = lancersDeLObjet(block, { itemKey: cle });
-    expect(lancers.length).toBe(block.activations.length);
+    // V4-114 : une activation qui ne lance pas de sort (Sac à malices : une table tirée) n'a pas de lancer.
+    expect(lancers.length).toBe(block.activations.filter((a) => a.effects.some((x) => x.action === "cast_spell")).length);
     const ressources = new Set(((e.resources ?? []) as { key: string }[]).map((r) => r.key));
     for (const l of lancers) {
       if (l.spell !== SORT_INSCRIT) expect(sorts.has(l.spell)).toBe(true);

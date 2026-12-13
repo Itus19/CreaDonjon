@@ -11,6 +11,7 @@ import type { CheckDetection } from "@/src/core/ai/checkClassify";
 import { classifySoloAction } from "@/src/server/ai/soloClassify";
 import type { AiProvider } from "@/src/server/ai/provider";
 import { playTurn, type ServerTurnOutcome } from "@/src/server/services/turnLoop";
+import { attaqueInterditeParLaConduite, conduiteDuTourDuPj, prendLeTour } from "@/src/server/services/conduiteALaBascule";
 import { estFinDeTour } from "@/src/core/rules/tourSolo";
 import { actionCommuneEnCombat } from "@/src/server/services/actionsCommunesSolo";
 import { seTenirPretEnCombat } from "@/src/server/services/seTenirPretSolo";
@@ -350,6 +351,22 @@ export async function POST(request: NextRequest) {
     choice,
   };
 
+  // V4-114 (esquisse solo A) — sous un ordre (Injonction, Suggestion, Confusion, Domination), en combat : un ordre qui
+  // prend le tour se joue en action libre (le moteur joue le geste, la phrase colore le récit) ; un ordre qui le laisse
+  // libre refuse l'attaque qu'il interdit, avant tout dé. Coût : la lecture du tour (le combat, ses lignes) et des
+  // effets du personnage, à chaque tour en campagne (une seule lecture hors combat).
+  const sousConduite = campaignId && !aTerre ? await conduiteDuTourDuPj(supabase, { campaignId, entityId: parsed.data.entityId }) : null;
+  if (sousConduite) {
+    const choix = common.choice;
+    if (prendLeTour(sousConduite.conduite)) common.choice = { kind: "free" };
+    else if ((choix.kind === "weapon_attack" || choix.kind === "cast_spell") && choix.targetId) {
+      const id = choix.targetId;
+      const cible = sousConduite.lu.lignes.find((l) => `participant:${l.id}` === id || (l.entity_id !== null && `entity:${l.entity_id}` === id)) ?? null;
+      const refus = attaqueInterditeParLaConduite(sousConduite.conduite, cible);
+      if (refus) return NextResponse.json({ error: refus }, { status: 409 });
+    }
+  }
+
   // V3-B5 — un choix MECANIQUE en campagne ne se joue plus ici : il se
   // POSE. Rien n'est lance, rien n'est journalise au-dela de la demande
   // elle-meme ; c'est `POST .../encaisser` qui recevra le nombre annonce.
@@ -357,8 +374,8 @@ export async function POST(request: NextRequest) {
   // quand aucun jet n'est en jeu.
   // V3.2-10 : un échange non plus — il se règle tout de suite, sans dé.
   // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
-  if (choice.kind !== "free" && choice.kind !== "trade" && choice.kind !== "cast_spell" && campaignId) {
-    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice });
+  if (common.choice.kind !== "free" && common.choice.kind !== "trade" && common.choice.kind !== "cast_spell" && campaignId) {
+    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice: common.choice });
     marque("pose de la demande");
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
@@ -380,7 +397,7 @@ export async function POST(request: NextRequest) {
   // boucle complete (V3-B2) demande une campagne, et le dit en ne
   // s'executant que la.
   const result = parsed.data.campaignId
-    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId })
+    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId, ...(sousConduite ? { sousConduite } : {}) })
     : await (async () => {
         const record = await executeIntent(supabase, { ...common, campaignId: null });
         if ("error" in record) return record;
