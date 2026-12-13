@@ -1,5 +1,6 @@
 import "server-only";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
+import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
@@ -573,7 +574,7 @@ async function lancerLesDegatsAPart(
  * martiaux, la frappe à mains nues se joue aussi comme une arme : 1 + Force,
  * sans dé (`frappeSansArtsMartiaux`).
  */
-export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet">, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet"> & Partial<Pick<CharacterActionContext, "activeEffects">>, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
   if (ctx.formeSauvage) {
     const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
@@ -585,7 +586,9 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   const ref = itemRef(item);
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
   if (!weapon) return { error: "not_a_weapon" };
-  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(weapon, de) : weapon };
+  // V4-137 : l'arme de pacte porte `pact` (le Charisme, Frappe occulte) et le type de dégâts choisi.
+  const liee = avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id));
+  return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(liee, de) : liee };
 }
 
 /** V4-172 — le dé d'Arts martiaux qui vaut maintenant : posé sur la fiche, et seulement des armes de Moine équipées. */
@@ -631,7 +634,7 @@ export async function rollWeaponAttack(
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
 
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
@@ -698,7 +701,7 @@ export async function rollWeaponDamage(
   const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const modCarac = ctx.sheet.abilities[ability].mod;
   const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
@@ -795,6 +798,8 @@ export async function rollSpellAttack(
     depuisObjet?: { attackBonus?: number };
     /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
     rng?: Rng;
+    /** V4-173 : les faits du jet ciblé (les marques posées sur la cible : Chasseur précis), pour ses modificateurs en situation. */
+    faits?: FaitsDuJet;
   }
 ): Promise<{ attack: AttackRollResult; recorded: boolean } | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -805,7 +810,7 @@ export async function rollSpellAttack(
   const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
   if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
-  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell" });
+  const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "spell", ...(params.faits ? { faits: params.faits } : {}) });
   const attack = resolveAttackRoll(
     {
       abilityMod: bonusDeBase,
@@ -1464,6 +1469,8 @@ export async function takeShortRest(
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé (un seul).
     choices_to_refresh: [
@@ -1582,6 +1589,8 @@ export async function takeLongRest(
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng),
     pact_slots_used: 0,
+    // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
+    ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
     // V3.1-119 : les choix que ce repos rouvre ; la fiche propose de les refaire, l'ancienne réponse reste.
     // V3.2-219 : un magicien peut changer ses sorts préparés au réveil.
     choices_to_refresh: [

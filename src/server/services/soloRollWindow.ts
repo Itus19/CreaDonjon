@@ -164,6 +164,8 @@ export async function soloRollWindow(
     total: number;
     /** D'où vient le naturel ; la reprise rejouera ce même chemin. */
     origin: "volet" | "a_la_main" | "fiche";
+    /** V4-173 : les dégâts d'un autre type déjà lancés (la force de la Marque), gardés à part dans le jet. */
+    ajouts?: readonly { damageType: string; total: number }[];
   },
 ): Promise<SoloRollWindowResult> {
   const sansReaction = { kind: "continue" as const, natural: params.natural, total: params.total, names: null };
@@ -200,7 +202,15 @@ export async function soloRollWindow(
     ac: kind === "attack" ? params.pending.dc : null,
     dc: kind === "attack" ? null : params.pending.dc,
     acBonus: 0,
-    damage: kind === "damage" ? { base: params.total, multiplier: 1, ...weaponDiceOf(params.ctx, params.pending, params.natural) } : null,
+    damage:
+      kind === "damage"
+        ? {
+            base: params.total,
+            multiplier: 1,
+            ...weaponDiceOf(params.ctx, params.pending, params.natural),
+            ...((params.ajouts ?? []).length > 0 ? { ajouts: (params.ajouts ?? []).map((x) => ({ damageType: x.damageType, amount: x.total })) } : {}),
+          }
+        : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
     // V4-167 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
     ...proprietesDeLArme(params.ctx, params.pending),
@@ -208,9 +218,12 @@ export async function soloRollWindow(
     ...(kind === "damage" && params.pending.critical ? { critical: true } : {}),
   };
   // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
-  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && reactionSelonLeType(pool.candidates)) {
+  // V4-173 : sa blessure, seulement si une réaction en dépend (Pourfendeur de colosses).
+  const selonLaBlessure = pool.candidates.some((c) => c.activation.trigger?.on === "roll" && c.activation.trigger.target_wounded === true);
+  if (kind === "damage" && combat && roll.target?.startsWith("participant:") && (reactionSelonLeType(pool.candidates) || selonLaBlessure)) {
     const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
-    if (cible) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
+    if (cible && selonLaBlessure && cible.hp_current !== null && cible.hp_max !== null) roll = { ...roll, targetWounded: cible.hp_current < cible.hp_max };
+    if (cible && reactionSelonLeType(pool.candidates)) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
   }
 
   const result = await interveneOnRoll(supabase, {
@@ -321,6 +334,10 @@ export async function fenetreSurDegatsDePnj(
     pnjParticipantId: string;
     label: string;
     degats: number;
+    /** V4-173 : le type principal des dégâts (Défense du chasseur supérieure choisit sa résistance d'après lui). */
+    type?: string;
+    /** V4-173 : des dégâts sans attaque (sort à sauvegarde, souffle) ; Esquive instinctive ne s'y offre pas. */
+    horsAttaque?: boolean;
     /** V4-172 (Déviation des attaques) : le type des dégâts du coup, pour les réactions filtrées par type ; absent : non filtré. */
     typeDeDegats?: string | null;
   },
@@ -344,7 +361,8 @@ export async function fenetreSurDegatsDePnj(
     dc: null,
     acBonus: 0,
     damage: { base: params.degats, multiplier: 1 },
-    ...(params.typeDeDegats ? { damageType: params.typeDeDegats } : {}),
+    ...(params.type ?? params.typeDeDegats ? { damageType: (params.type ?? params.typeDeDegats)! } : {}),
+    ...(params.horsAttaque ? { fromAttack: false as const } : {}),
   };
   const result = await interveneOnRoll(supabase, {
     callerIsGm,

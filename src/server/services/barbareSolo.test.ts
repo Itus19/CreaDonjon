@@ -54,7 +54,7 @@ const ctx = (aptitudes: string[], effets: { ruleKey: string; effectId: string }[
   ({
     entityId: "pj",
     worldId: "w",
-    sheet: { features: aptitudes.map((key) => ({ key })), abilities: { str: { mod: 4 }, dex: { mod: 1 } }, proficiencyBonus: 4 },
+    sheet: { features: aptitudes.map((key) => ({ key })), abilities: { str: { mod: 4 }, dex: { mod: 1 }, cha: { mod: 0 } }, proficiencyBonus: 4 },
     activeEffects: effets,
     inventoryData: { items: [{ id: "hache", ref: { kind: "rule", key: "greataxe" } }] },
     weaponByKey: { greataxe: { ...arme, damageType: "slashing" } },
@@ -93,7 +93,7 @@ describe("V4-130 — Témérité à la pose", () => {
   });
 
   it("une arme de finesse maniée en Dextérité : écartée", async () => {
-    const c = { ...ctx(BARBARE_9), sheet: { features: BARBARE_9.map((key) => ({ key })), abilities: { str: { mod: 0 }, dex: { mod: 4 } }, proficiencyBonus: 4 } } as unknown as CharacterActionContext;
+    const c = { ...ctx(BARBARE_9), sheet: { features: BARBARE_9.map((key) => ({ key })), abilities: { str: { mod: 0 }, dex: { mod: 4 }, cha: { mod: 0 } }, proficiencyBonus: 4 } } as unknown as CharacterActionContext;
     (c.weaponByKey as Record<string, unknown>).greataxe = { properties: ["finesse"], isRanged: false };
     const r = await poser(c, "je frappe sans retenue");
     expect(activations).toHaveLength(0);

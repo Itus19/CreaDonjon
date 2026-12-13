@@ -179,6 +179,11 @@
     "titreDegats": "{nom} · Damage",
     "titreLancer": "{nom} · Cast",
     "sortLance": "Spell cast, no damage to show.",
+    "chercherTitre": "Who are you looking for?",
+    "chercherPersonne": "Nobody in particular",
+    "revelee": "{nom} is found and is no longer Hidden.",
+    "briseurTitre": "Horde Breaker · once per turn",
+    "proieTitre": "Superior Hunter's Prey",
     "ouvertureImpossible": "The dice tool could not open."
   },
   "monde": {
@@ -403,7 +408,7 @@
         "deQui": "Rolled by",
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
-        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
+        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
         "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
@@ -576,7 +581,8 @@
       "tourSuivant": "The next turn",
       "sujet": {
         "bearer": "The bearer",
-        "source": "The source"
+        "source": "The source",
+        "current": "Whoever’s turn it is"
       },
       "concentration": "Tied to the source's concentration",
       "priseFinSi": "Ends if",
@@ -3124,6 +3130,7 @@
       "inconnue": "Coin unknown to this world: counted as 0, never spent."
     },
     "activation": {
+      "pacte": {"titre": "Pact weapon", "action": "Bonus Action", "invoquer": "Conjure", "lier": "Bond a weapon from the pack", "choisirArme": "Choose a weapon", "choisirArmeSac": "Choose a weapon from the pack", "aucuneArme": "No melee weapon in hand.", "typeDegats": "Damage type", "typeArme": "Weapon's type", "necrotic": "Necrotic", "psychic": "Psychic", "radiant": "Radiant", "liee": "Bonded: {arme}", "rompre": "Break", "note": "The bond breaks by itself: another pact weapon, the weapon leaves your hand, or Break.", "etiquette": "Pact", "mode": "How to take the weapon", "armeLiee": "a weapon", "armes": {"battleaxe": "Battleaxe", "club": "Club", "dagger": "Dagger", "flail": "Flail", "glaive": "Glaive", "greataxe": "Greataxe", "greatclub": "Greatclub", "greatsword": "Greatsword", "halberd": "Halberd", "handaxe": "Handaxe", "javelin": "Javelin", "lance": "Lance", "light-hammer": "Light Hammer", "longsword": "Longsword", "mace": "Mace", "maul": "Maul", "morningstar": "Morningstar", "pike": "Pike", "quarterstaff": "Quarterstaff", "rapier": "Rapier", "scimitar": "Scimitar", "shortsword": "Shortsword", "sickle": "Sickle", "spear": "Spear", "trident": "Trident", "war-pick": "War Pick", "warhammer": "War Hammer", "whip": "Whip"}},
       "quantite": "Amount",
       "retraits": "Also remove",
       "coutDuGeste": "{montants} in total",

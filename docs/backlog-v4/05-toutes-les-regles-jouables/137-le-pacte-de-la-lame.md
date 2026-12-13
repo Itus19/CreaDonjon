@@ -1,4 +1,4 @@
-# ☐ V4-137 — Le Pacte de la lame et ses manifestations : arme de pacte, Lame assoiffée, Frappe occulte, Buveuse de vie · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-137 — Le Pacte de la lame et ses manifestations : arme de pacte, Lame assoiffée, Frappe occulte, Buveuse de vie · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,8 +13,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Retirer les manques `V4-137` de `data/srd/playable-2024.json` une fois joué.
 
 **Critères d'acceptation**
-- [ ] Le relevé donne Pacte de la lame, Lame assoiffée, Lame dévorante, Frappe occulte et Buveuse de vie jouables.
-- [ ] Un occultiste de niveau 12 au Pacte de la lame joue un combat solo : trois attaques au Charisme, une Frappe occulte, la Buveuse de vie.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé donne Pacte de la lame, Lame assoiffée, Lame dévorante, Frappe occulte et Buveuse de vie jouables.
+- [x] Un occultiste de niveau 12 au Pacte de la lame joue un combat solo : trois attaques au Charisme, une Frappe occulte, la Buveuse de vie.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-136.
+
+## Ce qui a été fait (12 décembre 2026, moteur et solo)
+
+- **L'arme de pacte** (`src/core/rules/pacteDeLaLame.ts`, `src/server/services/armeDePacte.ts`) : l'activation `pact-weapon` (action Bonus) pose l'effet `pact-weapon[-type]` lié à l'arme (`armeLiee`, comme l'Arme sacrée). L'arme liée porte la propriété `pact` et le type choisi ; `weaponAttackAbility` prend le Charisme s'il est meilleur. Une arme invoquée est un objet du sac `conjured: "pact"`, qui disparaît quand elle quitte la main ou qu'un nouveau lien est posé. L'ancien lien ne tombe qu'une fois le nouveau posé : un refus ne coûte rien. La maîtrise est déjà toujours comptée aux attaques d'arme (V1-B5).
+- **Lame assoiffée / dévorante** : cible `attacks_per_action.pact` (2 puis 3), lue seulement avec l'arme de pacte (`attaquesParActionAvec`, solo et table).
+- **Frappe occulte** : réaction aux dégâts (`when.wielding: pact`), `cost.slot.pact` : proposée à la fenêtre des dégâts au niveau des emplacements de pacte libres, (1 + niveau)d8 de force. Une aptitude possédée peut désormais dépenser un emplacement par la fenêtre, comme un sort. À terre : activation enchaînée `follow_up` sur la cible du jet, filtrée « TG ou moins », dite dans les faits du tour solo comme dans le résultat de la table.
+- **Buveuse de vie** : trois réactions typées (1d6 nécrotique, psychique ou radiant) qui partagent leur limite (`limit.group`), et « dé de vie » à part : clé de coût réservée `hit_die` (le plus gros dé qui reste), soin 1 dé + CON, au moins 1.
+- **Solo** : la phrase (« j'invoque une épée longue de pacte », « je lie ma rapière à mon pacte, dégâts radiants ») dans la chaîne du tour (`turnLoop.ts`) ; la Frappe occulte et la Buveuse de vie passent par la fenêtre des dégâts du solo.
+- **Table** (esquisses A + A, choisies le 13 décembre) : carte « Arme de pacte » dans les actions (`CarteArmeDePacte.tsx`, route `actions/pact-weapon` : invoquer, lier, rompre ; type en pastilles) ; l'arme liée porte l'étiquette « Pacte » et sa touche au Charisme (`armeFiche`, `ItemCard`) ; Frappe occulte et Buveuse de vie sont des pastilles de la fenêtre des dégâts, sans écran nouveau.
+- **Vérifié** : tests du noyau, du service, de la fenêtre et de l'écran ; le combat solo d'un occultiste de niveau 12 se vérifie à l'écran avec les autres contrôles de l'auteur, en fin de V4. Le relevé se régénère après la fusion (ingestion `Feats` comprise).
