@@ -245,6 +245,23 @@ describe("le Chasseur", () => {
     expect(varianteSelonLesDegats(a, "inconnu")).toBeNull();
   });
 
+  it("Défense de chasseur supérieure : offerte contre tous les dégâts subis, dans leur type ; Esquive instinctive, contre une attaque seulement", () => {
+    const defense = bloc("hunter-superior-hunters-defense").activations[0]!;
+    const esquive = bloc("rogue-uncanny-dodge").activations[0]!;
+    const candidats = [
+      { actorId: "ilyane", ruleKey: "hunter-superior-hunters-defense", activation: defense, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 },
+      { actorId: "ilyane", ruleKey: "rogue-uncanny-dodge", activation: esquive, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 },
+    ];
+    const ctxIlyane = { actors: { ilyane: { conditions: [], features: [], numbers: {} } } };
+    const offertes = (roll: PendingRoll) => eligibleReactions({ roll, candidates: candidats, ctx: ctxIlyane, teams: { ilyane: "a", ogre: "b" }, stamp: "1:0", rng: des() }).choices.map((c) => c.ruleKey);
+    // Le souffle d'un dragon : des dégâts sans attaque.
+    expect(offertes(degats({ roller: "ogre", target: "ilyane", damageType: "fire", fromAttack: false }))).toEqual(["hunter-superior-hunters-defense"]);
+    // Le coup de massue d'un ogre : les deux.
+    expect(offertes(degats({ roller: "ogre", target: "ilyane", damageType: "bludgeoning" }))).toEqual(expect.arrayContaining(["hunter-superior-hunters-defense", "rogue-uncanny-dodge"]));
+    // Un type qu'aucune variante ne couvre : pas de Défense.
+    expect(offertes(degats({ roller: "ogre", target: "ilyane", damageType: "inconnu", fromAttack: false }))).toEqual([]);
+  });
+
   it("Savoir du chasseur : ce que la rôdeuse sait de sa proie", () => {
     expect(savoirDuChasseur({ resist: ["cold"], vulnerable: ["fire"], immune: [] }, (t) => ({ cold: "froid", fire: "feu" })[t] ?? t)).toBe("résiste : froid · vulnérable : feu");
     expect(savoirDuChasseur({ resist: [], vulnerable: [], immune: [] })).toBe("aucune immunité, résistance ni vulnérabilité");

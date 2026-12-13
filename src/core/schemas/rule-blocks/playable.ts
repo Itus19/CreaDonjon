@@ -111,8 +111,11 @@ export type CastOption = z.infer<typeof zCastOption>;
 
 /** `d20` : une attaque, une sauvegarde ou un test. */
 export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as const;
-/** Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise. */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "ally", "enemy", "any"] as const;
+/**
+ * Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise.
+ * `damage_against_self` (V4-173) : tous les dégâts qu'il subit, d'une attaque ou non (sort à sauvegarde, souffle).
+ */
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "ally", "enemy", "any"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).

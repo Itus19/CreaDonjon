@@ -336,6 +336,8 @@ export async function fenetreSurDegatsDePnj(
     degats: number;
     /** V4-173 : le type principal des dégâts (Défense du chasseur supérieure choisit sa résistance d'après lui). */
     type?: string;
+    /** V4-173 : des dégâts sans attaque (sort à sauvegarde, souffle) ; Esquive instinctive ne s'y offre pas. */
+    horsAttaque?: boolean;
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
   const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
@@ -358,6 +360,7 @@ export async function fenetreSurDegatsDePnj(
     acBonus: 0,
     damage: { base: params.degats, multiplier: 1 },
     ...(params.type ? { damageType: params.type } : {}),
+    ...(params.horsAttaque ? { fromAttack: false as const } : {}),
   };
   const result = await interveneOnRoll(supabase, {
     callerIsGm,

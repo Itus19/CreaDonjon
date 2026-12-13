@@ -88,6 +88,11 @@ export interface PendingRoll {
   targetWounded?: boolean;
   /** V4-173 (Défense du chasseur supérieure) : le type principal des dégâts, quand le jet le sait ; il choisit la variante d'une réaction selon le type. */
   damageType?: string;
+  /**
+   * V4-173 : des dégâts qui ne viennent pas d'une attaque (sort à sauvegarde, souffle) ; `false` seulement.
+   * Une réaction « contre une attaque » (Esquive instinctive) ne s'y offre pas ; une réaction aux dégâts subis, si.
+   */
+  fromAttack?: false;
 }
 
 export type RollOutcome = "hit" | "miss" | "success" | "failure";
@@ -224,7 +229,9 @@ function subjectMatches(trigger: RollTrigger, roll: PendingRoll, actorId: string
     case "self":
       return roll.roller === actorId;
     case "attack_against_self":
-      return (roll.kind === "attack" || roll.kind === "damage") && roll.target === actorId;
+      return (roll.kind === "attack" || (roll.kind === "damage" && roll.fromAttack !== false)) && roll.target === actorId;
+    case "damage_against_self":
+      return roll.kind === "damage" && roll.target === actorId;
     case "ally":
       return roll.roller !== actorId && mine !== undefined && mine === theirs;
     case "enemy":

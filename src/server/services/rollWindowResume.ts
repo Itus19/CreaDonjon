@@ -72,7 +72,12 @@ const zResumeTargeted = z.object({
   /** V4-107 : les dégâts en plus d'un autre type, lancés avant la fenêtre. */
   extras: z.array(z.object({ damageType: z.string().min(1).max(30), total: z.number().int().min(0) })).max(8).optional(),
 });
-const zResumeSave = z.object({ requestId: z.string().uuid(), input: answerSaveRequestSchema });
+const zResumeSave = z.object({
+  requestId: z.string().uuid(),
+  input: answerSaveRequestSchema,
+  /** V4-173 : la fenêtre portait sur les dégâts de la sauvegarde déjà tranchée (Défense du chasseur supérieure). */
+  apresSauvegarde: z.object({ natural: z.number().int().nullable(), total: z.number().int() }).optional(),
+});
 const zResumeSoloPnj = z.object({ pcEntityId: z.string().uuid(), campaignId: z.string().uuid(), pnjParticipantId: z.string().uuid() });
 const zResumeOpportunite = zResumeSoloPnj.extend({
   opportunite: z.object({ degats: z.number().int().min(0), types: z.string().max(120), critique: z.boolean(), phrase: z.string().max(400), restants: z.array(z.string().uuid()).max(20) }),
@@ -278,7 +283,9 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   if (state.origin === "save_request") {
     const r = zResumeSave.parse(state.resume);
-    return { origin: "save_request", result: await answerSaveRequest(supabase, { campaignId: params.campaignId, requestId: r.requestId, callerId: params.callerId, locale: params.locale, input: r.input, preset }) };
+    // V4-173 : sur les dégâts, la sauvegarde reste celle d'avant ; seuls les dégâts changent (le multiplicateur du jet).
+    const reprise = r.apresSauvegarde ? { ...r.apresSauvegarde, degatsMultiplies: roll.damage?.multiplier ?? 1 } : preset;
+    return { origin: "save_request", result: await answerSaveRequest(supabase, { campaignId: params.campaignId, requestId: r.requestId, callerId: params.callerId, locale: params.locale, input: r.input, preset: reprise }) };
   }
   if (state.origin === "solo_npc_turn") {
     const r = zResumeSoloPnj.parse(state.resume);

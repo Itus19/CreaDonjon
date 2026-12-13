@@ -9291,7 +9291,7 @@
     }
   },
   "hunter-superior-hunters-defense": {
-    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit des dégâts, la Résistance à leur type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; la variante du type subi se joue d'office (`damage_type`, `varianteSelonLesDegats`).",
+    "_regle": "Défense de chasseur supérieure (Chasseur 15, V4-173) : Réaction quand on subit des dégâts, d'une attaque ou non (`damage_against_self`), la Résistance à leur type (ce coup est réduit de moitié) et aux autres dégâts du même type jusqu'à la fin du tour en cours ; la variante du type subi se joue d'office (`damage_type`, `varianteSelonLesDegats`).",
     "activation": {
       "activations": [
         {
@@ -9508,7 +9508,7 @@
           "trigger": {
             "on": "roll",
             "roll": "damage",
-            "subject": "attack_against_self",
+            "subject": "damage_against_self",
             "when": "rolled"
           },
           "passages": {

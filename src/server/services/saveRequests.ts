@@ -119,8 +119,12 @@ export async function answerSaveRequest(
     callerId: string;
     locale: Locale;
     input: AnswerSaveRequestInput;
-    /** V3.1-163 : la reprise d'une fenêtre rejoue la réponse avec le jet modifié par les réactions, sans relancer. */
-    preset?: { natural: number | null; total: number };
+    /**
+     * V3.1-163 : la reprise d'une fenêtre rejoue la réponse avec le jet modifié par les réactions, sans relancer.
+     * V4-173 : `degatsMultiplies`, la reprise de la fenêtre sur les dégâts (Défense du chasseur supérieure : ×0,5) ;
+     * présent, aucune fenêtre ne se rouvre.
+     */
+    preset?: { natural: number | null; total: number; degatsMultiplies?: number };
   }
 ): Promise<AnswerSaveRequestResult> {
   const request = await getSaveRequestById(supabase, params.requestId);
@@ -257,6 +261,43 @@ export async function answerSaveRequest(
     }
   }
 
+  // V4-173 : la sauvegarde tranchée, ses dégâts sur le PJ peuvent appeler une réaction aux dégâts subis (Défense du
+  // chasseur supérieure, d'office dans le type des dégâts). Rien n'est encore écrit : la demande reste en attente.
+  // Coût : aucune lecture sans réaction aux dégâts sur sa fiche ; sinon le réservoir du PJ et une écriture si elle s'ouvre.
+  if (params.preset?.degatsMultiplies === undefined && answeringAsTarget && ctx && request.target_entity_id && ctx.sheet.features.some((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll" && a.trigger.roll === "damage"))) {
+    const degats = effectsForSaveOutcome(effect.data, total >= request.dc, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: [] }).find(
+      (e): e is Extract<ReturnType<typeof effectsForSaveOutcome>[number], { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0,
+    );
+    if (degats) {
+      const { pool, combat } = await selfReactorPool(supabase, { campaignId: request.campaign_id, entityId: request.target_entity_id, userId: params.callerId, callerIsGm: false, loaded: ctx, locale: params.locale });
+      const r = await interveneOnRoll(supabase, {
+        callerIsGm: false,
+        campaignId: request.campaign_id,
+        combat,
+        roll: {
+          kind: "damage",
+          roller: `save_request:${request.id}`,
+          target: request.target_entity_id,
+          natural: null,
+          total: degats.amount,
+          critRange: 20,
+          ac: null,
+          dc: null,
+          acBonus: 0,
+          damage: { base: degats.amount, multiplier: 1 },
+          ...(degats.damage_type ? { damageType: degats.damage_type } : {}),
+          fromAttack: false,
+        },
+        pool,
+        label: `${request.label} : ${degats.amount} dégâts`,
+        resume: { requestId: request.id, input: params.input, apresSauvegarde: { natural, total } },
+        origin: "save_request",
+        locale: params.locale,
+      });
+      if (r.kind === "window") return { ok: true, passed: total >= request.dc, natural, total, changes: [], hints: ["En attente des réactions aux dégâts."], ignored: [], rollWindowId: r.windowId };
+    }
+  }
+
   // La réponse, d'abord : la fonction refuse un autre compte, une demande
   // déjà répondue ou annulée — rien d'autre n'est écrit avant.
   const answered = await answerSaveRequestRow(supabase, { requestId: request.id, natural, total });
@@ -346,7 +387,11 @@ export async function answerSaveRequest(
       actor: { entityId: request.target_entity_id, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
       scene: null,
       spend: null,
-      effects: effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+      // V4-173 : les dégâts réduits par une réaction aux dégâts subis (Défense du chasseur supérieure).
+      effects: multiplierLesDegats(
+        effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+        params.preset?.degatsMultiplies ?? 1,
+      ),
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
       // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
       defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }) },
@@ -419,4 +464,10 @@ async function defensesDuPjALaLumiere(supabase: TypedClient, ctx: CharacterActio
   const ligne = rows.find((r) => r.entity_id === ctx.entityId);
   const lumiere = ligne ? await lumiereEnPlace(supabase, { combat, rows, who: ligne, campaignId: p.campaignId, locale: p.locale, loaded: [ctx] }) : lightingOf(combat);
   return defensesEnSituation(sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] });
+}
+
+/** V4-173 : les dégâts d'une sauvegarde, multipliés par la réaction jouée sur eux (arrondi inférieur, comme une Résistance). */
+function multiplierLesDegats(effets: ReturnType<typeof effectsForSaveOutcome>, facteur: number): ReturnType<typeof effectsForSaveOutcome> {
+  if (facteur === 1) return effets;
+  return effets.map((e) => (e.action === "deal_damage" ? { ...e, amount: Math.max(0, Math.floor(e.amount * facteur)) } : e));
 }

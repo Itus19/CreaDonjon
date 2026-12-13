@@ -1301,6 +1301,35 @@ export async function jouerTourDesPnj(
     for (const key of etats) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key });
     if (etats.length > 0) etatsPoses.set(cible.id, [...(etatsPoses.get(cible.id) ?? []), ...etats]);
   };
+  /**
+   * V4-173 — des dégâts sans attaque sur le personnage (sort à sauvegarde, souffle) : une réaction aux dégâts subis
+   * (Défense du chasseur supérieure) peut les changer ; le tour attend, comme après un coup (`surLesDegats`), et la
+   * reprise les applique puis passe au PNJ suivant. À appeler en dernier : ce qui suit dans la même action est déjà joué.
+   * Vrai si le tour s'arrête. Coût : la garde de `fenetreSurDegatsDePnj` (aucune lecture sans réaction aux dégâts).
+   */
+  const degatsSansAttaqueSurLePj = async (pnj: CombatParticipantRow, montant: number, typeCle: string | null, phrase: string, horsAttaque = true): Promise<boolean> => {
+    let degats = montant;
+    let note = "";
+    if (degats > 0 && (pv.get(pj.id) ?? 0) > 0 && pj.entity_id) {
+      ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const types = typeCle ? (DAMAGE_TYPE_LABELS_FR[typeCle.toLowerCase()] ?? typeCle) : "";
+      const fenetre = ficheDuPj
+        ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${phrase} : ${degats} dégâts`, degats, ...(typeCle ? { type: typeCle.toLowerCase() } : {}), horsAttaque })
+        : null;
+      if (fenetre?.kind === "window") {
+        pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats, critique: false, ca: 0, phrase, types, surLesDegats: true };
+        faits.push(`${phrase} : ${degats} dégâts${types ? ` ${types}` : ""}… ${pj.label} peut réagir.`);
+        return true;
+      }
+      if (fenetre?.kind === "continue" && fenetre.names) {
+        note = ` ${pj.label} réagit (${fenetre.names}) : ${fenetre.degats} dégâts au lieu de ${degats}.`;
+        degats = fenetre.degats;
+      }
+    }
+    if (note) faits.push(note.trim());
+    await toucher(pj, degats, [], typeCle ? [typeCle.toLowerCase()] : []);
+    return false;
+  };
 
   // V4-109 (esquisse A) : une réaction offerte restée sans réponse (une autre phrase) : laisser faire. Le sort qui
   // attendait part (ses dégâts, son usage, sa concentration) ; un coup non rendu ne laisse rien à jouer.
@@ -1592,7 +1621,9 @@ export async function jouerTourDesPnj(
         );
         const quoi = `${refaite.degats > 0 ? ` : ${refaite.degats} dégâts${enAttente.types ? ` ${enAttente.types}` : ""}` : ""}${refaite.etats.length > 0 ? `${refaite.degats > 0 ? " et" : " :"} ${refaite.etats.map(etatFr).join(", ")}` : ""}`;
         faits.push(reussi ? `${pj.label} réussit finalement sa sauvegarde de ${ABILITY_LABELS[sv.ability]} contre ${sv.nom}${quoi}.` : `${enAttente.phrase}, même après sa réaction${quoi}.`);
-        await toucher(pj, refaite.degats, refaite.etats, clesDesTypesDeDegats(enAttente.types));
+        // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
+        await toucher(pj, 0, refaite.etats);
+        if (await degatsSansAttaqueSurLePj(pnj, refaite.degats, clesDesTypesDeDegats(enAttente.types)[0] ?? null, `${sv.nom} de ${pnj.label} atteint ${pj.label}`)) break;
         continue;
       }
       // V4-154 : la sauvegarde que le sort imposait au personnage est tranchée par sa réaction.
@@ -1605,8 +1636,10 @@ export async function jouerTourDesPnj(
             ? `${pj.label} réussit finalement sa sauvegarde contre ${sp.nom}${subis > 0 ? ` : ${subis} dégâts${enAttente.types ? ` ${enAttente.types}` : ""}` : ""}.`
             : `${enAttente.phrase}, même après sa réaction${subis > 0 ? ` : ${subis} dégâts${enAttente.types ? ` ${enAttente.types}` : ""} et` : " :"} ${sp.etats.map(etatFr).join(", ")}.`
         );
-        await toucher(pj, subis, reussi ? [] : sp.etats, clesDesTypesDeDegats(enAttente.types));
+        await toucher(pj, 0, reussi ? [] : sp.etats);
         if (!reussi && (sp.concentration || sp.repete)) await tenirLEtatDuSort(pj, { ...sp, repete: sp.repete ?? null });
+        // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
+        if (await degatsSansAttaqueSurLePj(pnj, subis, clesDesTypesDeDegats(enAttente.types)[0] ?? null, `${sp.nom} de ${pnj.label} atteint ${pj.label}`)) break;
         continue;
       }
       // V4-154 : la sauvegarde que la touche imposait est tranchée par la réaction ; réussie, ses dégâts et états d'une réussite.
@@ -2279,7 +2312,13 @@ export async function jouerTourDesPnj(
         if (mecanique.concentration) concentrationsApres.set(pnj.id, { label: mecanique.nom });
         // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
         if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
+        // V4-173 : les dégâts du personnage en dernier, après ceux des autres : une réaction aux dégâts subis peut les changer.
+        let degatsDuPj: number | undefined;
         for (const [id, montant] of lance.degats) {
+          if (id === pj.id) {
+            degatsDuPj = montant;
+            continue;
+          }
           const coup = await coupPorte(id, montant, mecanique.typeDegats ? [mecanique.typeDegats.toLowerCase()] : []);
           effets.push(coup);
           if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
@@ -2295,6 +2334,7 @@ export async function jouerTourDesPnj(
           }
         }
         if (pauseSurLeSort) break;
+        if (degatsDuPj !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPj, mecanique.typeDegats ?? null, `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort"} de ${pnj.label} atteint ${pj.label}`, mecanique.genre !== "attack"))) break;
         // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
         if (await surveiller("sort", pnj)) break;
         continue;
@@ -2349,6 +2389,8 @@ export async function jouerTourDesPnj(
         const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
         faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
         let enPause = false;
+        // V4-173 : les dégâts du personnage en dernier, après la zone entière (une réaction aux dégâts subis peut les changer).
+        let degatsDuPjCap: number | undefined;
         for (const issue of r.issues) {
           const p = prises.find((x) => x.id === issue.id)!;
           // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
@@ -2396,7 +2438,8 @@ export async function jouerTourDesPnj(
             if (fenetre.names && fenetre.reussi) {
               const refaite = issueDeSauvegardeRefaite(cap, r.degatsLances, true, derobade);
               faits.push(`${p.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}${refaite.degats > 0 ? ` : ${refaite.degats} dégâts ${type}` : ""}.`);
-              await toucher(p, refaite.degats, refaite.etats, cap.failDamage ? [cap.failDamage.type] : []);
+              await toucher(p, 0, refaite.etats);
+              degatsDuPjCap = refaite.degats;
               continue;
             }
           }
@@ -2404,10 +2447,16 @@ export async function jouerTourDesPnj(
             `${p.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
               `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
           );
+          if (p.id === pj.id) {
+            await toucher(p, 0, issue.etats);
+            degatsDuPjCap = issue.degats;
+            continue;
+          }
           await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
         }
         usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
         if (enPause) break;
+        if (degatsDuPjCap !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPjCap, cap.failDamage?.type ?? null, `${abilityName(cap.name)} de ${pnj.label} atteint ${pj.label}`))) break;
         continue;
       }
     }
