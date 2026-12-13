@@ -134,14 +134,14 @@ describe("V4-91 — sauter sur le plan", () => {
   });
 
   it("trop loin sans élan : il ne part pas ; en prenant son élan, il saute (3 m d'élan payés en plus)", async () => {
-    participants[0] = { ...participants[0]!, pos_x: 0.25 };
+    participants[0] = { ...participants[0]!, pos_x: 5.75 };
     const court = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     expect(ecrits).toEqual([]);
     expect(court.faits[0]).toContain("trop court");
     const long = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     const pos = ecrits[0]!.position as { x: number; y: number };
-    expect(pos.x).toBeGreaterThan(4);
-    expect(moved()).toBeCloseTo(3 + Math.hypot(pos.x - 0.25, pos.y - 3.25), 1);
+    expect(pos.x).toBeLessThan(3);
+    expect(moved()).toBeCloseTo(3 + Math.hypot(pos.x - 5.75, pos.y - 3.25), 1);
     expect(long.faits[0]).toContain("avec élan");
   });
 
@@ -165,12 +165,12 @@ describe("V4-91 — sauter sur le plan", () => {
 describe("V4-182 — un obstacle de hauteur connue sur un saut en longueur", () => {
   const avec = (landmark: string): PlanDuLieu => ({ ...lu, plan: { ...plan, furniture: [{ ...plan.furniture[0]!, id: "x", landmark }, plan.furniture[1]!] } });
   beforeEach(() => {
-    participants[0] = { ...participants[0]!, pos_x: 0.25 };
+    participants[0] = { ...participants[0]!, pos_x: 5.75 };
   });
   it("un banc (0,5 m) : Athlétisme DD 10 ; réussi, il le franchit", async () => {
     const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus le banc", lu: avec("un banc"), vitesse: 9, opportunite, autrement });
     expect(jets).toEqual([{ skill: "athletics", dc: 10 }]);
-    expect((ecrits[0]!.position as { x: number }).x).toBeGreaterThan(4);
+    expect((ecrits[0]!.position as { x: number }).x).toBeLessThan(3);
     expect(r.faits.join(" ")).toContain("franchit un banc");
   });
   it("raté, il heurte le banc et reste devant ; l'élan couru est dépensé", async () => {
@@ -179,6 +179,12 @@ describe("V4-182 — un obstacle de hauteur connue sur un saut en longueur", () 
     expect(ecrits[0]!.position).toBeUndefined();
     expect(moved()).toBe(3);
     expect(r.faits[0]).toContain("heurte un banc");
+  });
+  it("dos au mur, il n'a pas la place de prendre son élan", async () => {
+    participants[0] = { ...participants[0]!, pos_x: 0.25 };
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
+    expect(ecrits).toEqual([]);
+    expect(r.faits[0]).toContain("pas la place de prendre son élan");
   });
   it("une armoire (2 m) : trop haute pour un saut en longueur, il ne s'élance pas", async () => {
     const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus l'armoire", lu: avec("une armoire"), vitesse: 9, opportunite, autrement });

@@ -344,3 +344,26 @@ export function atterrissageDuSaut(p: {
   if (mieux) return { point: mieux.point, metres: arrondiDm(mieux.metres) };
   return plusCourt === Number.POSITIVE_INFINITY ? null : { trop: arrondiDm(plusCourt) };
 }
+
+/**
+ * V4-182 — la place de prendre son élan : les 3 m courus juste avant le saut,
+ * en ligne droite derrière le point de départ (à l'opposé du saut), dans le
+ * plan et sans meuble qui barre (un tas ou un meuble brisé se court, au prix
+ * du terrain difficile que l'appelant ne compte pas ici : l'élan payé reste
+ * 3 m). `false` quand un mur ou un meuble est trop près derrière.
+ */
+export function placePourLElan(p: { plan: SpacePlan; depart: Point; vers: Point }): boolean {
+  const d = distance(p.depart, p.vers);
+  if (d < 1e-9) return false;
+  const recul = D.saut.elanMinMetres;
+  const ux = (p.depart.x - p.vers.x) / d;
+  const uy = (p.depart.y - p.vers.y) / d;
+  const pas = 0.1;
+  for (let t = pas; t <= recul + 1e-9; t += pas) {
+    const x = p.depart.x + ux * t;
+    const y = p.depart.y + uy * t;
+    if (x < 0 || y < 0 || x > p.plan.width || y > p.plan.depth) return false;
+    if (p.plan.furniture.some((f) => !f.difficult && !f.broken && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.d)) return false;
+  }
+  return true;
+}

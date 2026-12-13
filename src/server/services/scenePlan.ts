@@ -20,7 +20,7 @@ import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
 import { hauteurDuMeuble } from "@/src/core/worldgen/hauteurDesMeubles";
-import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, elanDuSaut, obstacleDuSaut, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
+import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, elanDuSaut, obstacleDuSaut, placePourLElan, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
 import { solDifficileDuLieu, terrainDuPjEnCombat } from "@/src/server/services/deplacementSolo";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { rollSkillCheck } from "@/src/server/services/checkRolls";
@@ -579,6 +579,9 @@ async function sauterEnCombat(
   const commentElan = elan.elan ? "avec élan" : "sans élan";
   const chute = atterrissageDuSaut({ plan: p.plan, at, actorId: pj.id, portee, ...(p.vers ? { vers: p.vers } : {}), ...(p.parDessus ? { parDessus: p.parDessus } : {}) });
   if (!chute) return { scene, faits: [`Le personnage ne trouve pas où retomber de l'autre côté ${deLandmark(p.quoi)}.`] };
+  // V4-182 : l'élan payé se court sur 3 m derrière lui ; dos à un mur ou à un meuble, il ne le prend pas.
+  if (!("trop" in chute) && elan.coutElan > 0 && !placePourLElan({ plan: p.plan, depart: at[pj.id]!, vers: chute.point }))
+    return { scene, faits: [`Le personnage n'a pas la place de prendre son élan (3 m derrière lui) : il ne s'élance pas.`] };
   if ("trop" in chute) return { scene, faits: [`Le saut est trop court : il faudrait ${m(chute.trop)} m, le personnage saute ${m(portee)} m ${commentElan}. Il ne s'élance pas.`] };
   const cout = Math.round((elan.coutElan + chute.metres) * 100) / 100;
   if (cout > reste + 1e-9) return { scene, faits: [`Il ne reste au personnage que ${m(reste)} m de mouvement : pas assez pour ce saut (${m(cout)} m${elan.coutElan > 0 ? ", élan compris" : ""}).`] };

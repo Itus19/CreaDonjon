@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allureDuTexte,
+  placePourLElan,
   obstacleDuSaut,
   chuteDuVol,
   etatDeVolApres,
@@ -249,5 +250,15 @@ describe("V4-182 — un obstacle bas sur un saut en longueur (SRD : Saut en long
     expect(obstacleDuSaut({ hauteur: 0.8, longueur: 4.5 })).toBe("test");
     expect(obstacleDuSaut({ hauteur: 2, longueur: 4.5 })).toBe("trop_haut");
     expect(obstacleDuSaut({ hauteur: null, longueur: 4.5 })).toBe("libre");
+  });
+});
+
+describe("V4-182 — la place de prendre son élan (3 m derrière, à l'opposé du saut)", () => {
+  const glyph = { char: "#", ink: "#000000", ground: "#000000" };
+  const salle = { width: 10, depth: 4, exits: [], furniture: [{ id: "a", landmark: "une armoire", x: 1, y: 0, w: 1, d: 4, blocksSight: false, cover: "half" as const, glyph }], unplaced: [] };
+  it("dos au mur : pas d'élan ; avec 3 m libres derrière : élan", () => {
+    expect(placePourLElan({ plan: salle, depart: { x: 1.5 + 1, y: 2 }, vers: { x: 6, y: 2 } })).toBe(false);
+    expect(placePourLElan({ plan: salle, depart: { x: 6, y: 2 }, vers: { x: 9, y: 2 } })).toBe(true);
+    expect(placePourLElan({ plan: { ...salle, furniture: [] }, depart: { x: 1, y: 2 }, vers: { x: 5, y: 2 } })).toBe(false);
   });
 });
