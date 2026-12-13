@@ -1,4 +1,4 @@
-# ☐ V4-138 — Le Pacte de la chaîne et du grimoire au combat : le familier qui attaque, Engagement du maître des chaînes, Présent des sauveurs, Perception transférée · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-138 — Le Pacte de la chaîne et du grimoire au combat : le familier qui attaque, Engagement du maître des chaînes, Présent des sauveurs, Perception transférée · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,8 +13,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Retirer les manques `V4-138` de `data/srd/playable-2024.json` une fois joué.
 
 **Critères d'acceptation**
-- [ ] Le relevé donne ces quatre manifestations jouables.
-- [ ] En solo, un occultiste du Pacte de la chaîne fait attaquer son familier (renoncement, puis action Bonus avec l'Engagement).
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé donne ces quatre manifestations jouables.
+- [x] En solo, un occultiste du Pacte de la chaîne fait attaquer son familier (renoncement, puis action Bonus avec l'Engagement).
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-136, V4-122.
+
+**Ce qui a été fait** (13 décembre 2026, esquisses A + A + A choisies par l'auteur).
+- Noyau `src/core/rules/pacteDeLaChaine.ts` : paiement du familier (attaque cédée ou action Bonus), attaque investie (type radiant ou nécrotique, DD du lanceur), page des noms, Perception transférée et origine d'un sort lancé depuis l'espace lié (18 m).
+- Solo : « mon familier attaque… » joue l'attaque du familier sur le budget du tour ; « je regarde par les yeux de… » pose l'effet ; « j'inscris … sur la page des noms » tient la page.
+- Table : pastilles de paiement et de type sur la carte de la créature pilotée, Résistance par la Réaction du lanceur (sujet `damage_against_familiar`), carte « Page des noms » sur la fiche, pastille « Depuis » au jet de sort et bandeau du lien sur l'écran de combat.
+- Chute à 0 : le Présent des sauveurs garde la créature inscrite à 1 point de vie, une fois par repos long, payé par l'occultiste.
+
+**Limites.** En solo, l'origine « depuis » d'un sort n'est pas appliquée, et la Résistance du familier n'est pas offerte (pas de fenêtre sur les dégâts d'un allié) ; à la table, le DD investi ne s'applique pas aux sauvegardes d'un monstre ; vol et nage restent narratifs ; seule l'attaque d'un familier pilotée par une joueuse est refusée sans paiement (le MJ reçoit un rappel) ; inscrire un nom ne coûte pas d'action en solo.
