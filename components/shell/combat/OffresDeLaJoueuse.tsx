@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleDuRefus } from "@/lib/ui/demandesDeReponse";
 import CreaturePilotee from "./CreaturePilotee";
 import FenetreDeDemande from "./FenetreDeDemande";
+import { useSauvegardes } from "../SauvegardesProvider";
+import { signalerFeuille } from "@/lib/ui/feuillesOuvertes";
 import OffreOpportunite from "./OffreOpportunite";
 import OffreReaction from "./OffreReaction";
 import SeLibererDeZone from "./SeLibererDeZone";
@@ -32,7 +34,9 @@ export function OffresDeLaJoueuse({ campaignId, combat, participants, moiId }: {
   // Les offres refermées par « Plus tard » (leurs clés) ; une offre nouvelle a une autre clé et rouvre la feuille.
   const [fermees, setFermees] = useState<ReadonlySet<string>>(new Set());
   const [refus, setRefus] = useState<string | null>(null);
-  if (combat.status !== "running") return null;
+  // V4-162 (limite comblée) : une fenêtre de jet passe devant ; la feuille des offres attend, montée mais cachée.
+  const { fenetres } = useSauvegardes();
+  const enCours = combat.status === "running";
   const dejaRepondu = () => setRefus(tFenetre(cleDuRefus("joueuse")));
   const opportunites = participants
     .filter((p) => p.id === moiId || p.mine)
@@ -46,9 +50,9 @@ export function OffresDeLaJoueuse({ campaignId, combat, participants, moiId }: {
     .flatMap(({ p, r, source }) =>
       source === undefined || fermees.has(`rea:${p.id}:${r.regle}:${r.sourceId}`) ? [] : [<OffreReaction key={`rea:${p.id}:${r.regle}:${r.sourceId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} sourceId={r.sourceId} regle={r.regle} reacteur={p.label} source={source} vue="joueuse" deDeLaTable onDejaRepondu={dejaRepondu} />]
     );
-  if (opportunites.length + reactions.length === 0) return null;
+  const visible = enCours && opportunites.length + reactions.length > 0;
   const cles = [...opportunites, ...reactions].map((o) => String(o.key));
-  return (
+  return <FeuilleDesOffres visible={visible} masquee={fenetres.length > 0}>{visible && (
     <FenetreDeDemande
       variante="feuille"
       titre={tFenetre("titreReactionJoueuse")}
@@ -63,7 +67,17 @@ export function OffresDeLaJoueuse({ campaignId, combat, participants, moiId }: {
         {reactions}
       </section>
     </FenetreDeDemande>
-  );
+  )}</FeuilleDesOffres>;
+}
+
+/** Signale la feuille des offres ouverte (la sauvegarde attend derrière) ; cachée, elle reste montée. */
+function FeuilleDesOffres({ visible, masquee, children }: { visible: boolean; masquee: boolean; children: React.ReactNode }) {
+  useEffect(() => {
+    signalerFeuille("offre", visible);
+    return () => signalerFeuille("offre", false);
+  }, [visible]);
+  if (!visible) return null;
+  return <div hidden={masquee}>{children}</div>;
 }
 
 /**
