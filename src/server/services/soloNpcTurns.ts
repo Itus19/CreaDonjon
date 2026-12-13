@@ -2741,317 +2741,327 @@ export async function jouerTourDesPnj(
 
     // V3.2-161 : un sort de sa fiche, s'il frappe plus fort que sa meilleure arme à portée (`sortDuTour`).
     // V3.2-162 : un sort de zone touche tous ceux qui s'y trouvent (`areaTargetsInScene`), et vaut ses dégâts fois les ennemis pris.
-    const incantation = incantations.get(pnj.entity_id);
-    if (incantation && ennemis.length > 0) {
-      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
-      const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
-      // Les autres debout, avec leur place sur le plan et leur zone vis-à-vis du personnage.
-      const autres = lignes
-        .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
-        // V4-142 : une créature engloutie est à l'abri total de ce qui vient du dehors.
-        .filter((p) => !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
-        .map((p) => ({
-          id: p.id,
-          pos: plan ? (at[p.id] ?? null) : null,
-          ennemi: campDe(p) !== campDuPnj,
-          zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
-        }));
-      // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
-      const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
-      const sculpte = sculpteLesSorts(statblocks.get(pnj.entity_id)?.traits);
-      const ciblesPour = (m: MecaniqueSort, niveau: number) => {
-        const prises = areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
-        const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
-        return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
-      };
-      // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
-      // V4-139 : son action lance les sorts de son incantation ; ceux de ses actions bonus et réactions ont leur propre coût.
-      // V4-180 : un sort au filtre de type (Domination de bête) ne vise qu'une cible de type connu qui y entre ; le personnage est humanoïde.
-      const blocDeLaVisee = visee.entity_id ? statblocks.get(visee.entity_id) : undefined;
-      const typeDeLaVisee = visee.id === pj.id ? "humanoid" : blocDeLaVisee ? typeDeCreatureSrd(blocDeLaVisee.creature_type) : null;
-      const permise = {
-        ...incantation,
-        sorts: incantation.sorts.filter((s) => {
-          const m = mecaniques.get(s.key);
-          return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
-        }),
-      };
-      const cle = sortDuTour({
-        sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
-          const { cibles } = ciblesPour(m, niveau);
-          return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
-        }),
-        moyenneArme: action.kind === "attack" ? moyenneDegats(action.attack) : null,
-        ...(esprit ? { but: esprit.but } : {}),
-        // V4-154 : un sort qui impose un état que sa cible ne porte pas passe d'abord.
-        etatsDeLaCible: etatsActuels(visee),
-        // V4-114 : un sort de conduite aussi, tant qu'elle ne suit aucun ordre.
-        cibleSousConduite: visee.id === pj.id ? pjSousConduite : conduites.has(visee.id),
-      });
-      const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
-      const mecanique = cle ? mecaniques.get(cle) : undefined;
-      if (sort && mecanique) {
-        // V3.2-222 : la composante que le sort consume quitte son sac (écrit en fin de tour ; « Annuler ce tour » le rend).
-        const controle = composantesDuPnj(pnj, mecanique, incantation);
-        const sac = sacs.get(pnj.entity_id);
-        if (controle.ok && controle.consume && sac) {
-          const objet = sac.data.items.find((i) => i.id === controle.consume)!;
-          const reste = objet.qty - 1;
-          sac.data = { ...sac.data, items: reste > 0 ? sac.data.items.map((i) => (i.id === objet.id ? { ...i, qty: reste } : i)) : sac.data.items.filter((i) => i.id !== objet.id) };
-        }
-        const cibles: CibleDeSort[] = [];
-        const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
-        for (const id of prises.cibles) {
-          const ligne = lignes.find((p) => p.id === id)!;
-          let bonusSauvegarde: BonusDeSauvegarde = () => 0;
-          if (ligne.id === pj.id && pj.entity_id) {
-            ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-            // V4-169 : ses propres auras (Aura de protection) comptent aussi contre un sort.
-            if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr", lignes });
-            const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
-            bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
-          } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
-            bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
-          }
-          const profilCibleDuSort = profilDe(ligne);
-          // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
-          const sourceDuSort: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
-          cibles.push({
-            id: ligne.id,
-            label: ligne.label,
-            ac: ligne.ac,
-            bonusSauvegarde,
-            // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
-            selonEtats: (c) => {
-              const enSituationSave = issueAvecSituation(sauvegardeSelonEtats(profilCibleDuSort, c), situationDeSauvegarde(ligne, c, sourceDuSort));
-              const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
-              return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
-            },
-            // V4-125 : Esquive totale du personnage.
-            ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
-            // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
-            ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
-          });
-        }
-        const fiche = statblocks.get(pnj.entity_id)!;
-        const connu = connuDuPj.get(pnj.entity_id) ?? new Set<string>();
-        const lance = resoudreSortDePnj({
-          lanceur: pnj.label,
-          cibles,
-          incantation,
-          mecanique,
-          niveauLance: sort.niveauLance,
-          // V3.2-147 : le nom seulement s'il est reconnu ; sinon « un sort ».
-          nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
-          modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
-          // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
-          variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
+    /**
+     * V4-177 — son sort du tour, en fonction : joué pour son action, puis pour celle que Fougue lui rend. `moyenneArme` : ce que
+     * vaut son arme à portée (`null` : aucune) ; `viseeId` : la cible, si ce n'est pas celle de la tactique. Rend `"pause"` quand
+     * le tour attend une réaction du personnage, `"joue"` quand le sort est parti, `null` quand aucun ne vaut mieux.
+     */
+    const sortDeLAction = async (moyenneArme: number | null, viseeId?: string): Promise<"pause" | "joue" | null> => {
+      const entityId = pnj.entity_id;
+      if (!entityId) return null;
+      const incantation = incantations.get(entityId);
+      if (incantation && ennemis.length > 0) {
+        const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+        const visee = lignes.find((p) => p.id === (viseeId ?? (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id)))!;
+        // Les autres debout, avec leur place sur le plan et leur zone vis-à-vis du personnage.
+        const autres = lignes
+          .filter((p) => p.id !== pnj.id && (pv.get(p.id) ?? 0) > 0)
+          // V4-142 : une créature engloutie est à l'abri total de ce qui vient du dehors.
+          .filter((p) => !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
+          .map((p) => ({
+            id: p.id,
+            pos: plan ? (at[p.id] ?? null) : null,
+            ennemi: campDe(p) !== campDuPnj,
+            zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
+          }));
+        // V3.2-164 : ses alliés pris dans la zone comptent contre le sort ; un évocateur (Sculpter les sorts) en épargne 1 + le niveau.
+        const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
+        const sculpte = sculpteLesSorts(statblocks.get(entityId)?.traits);
+        const ciblesPour = (m: MecaniqueSort, niveau: number) => {
+          const prises = areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+          const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
+          return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
+        };
+        // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
+        // V4-139 : son action lance les sorts de son incantation ; ceux de ses actions bonus et réactions ont leur propre coût.
+        // V4-180 : un sort au filtre de type (Domination de bête) ne vise qu'une cible de type connu qui y entre ; le personnage est humanoïde.
+        const blocDeLaVisee = visee.entity_id ? statblocks.get(visee.entity_id) : undefined;
+        const typeDeLaVisee = visee.id === pj.id ? "humanoid" : blocDeLaVisee ? typeDeCreatureSrd(blocDeLaVisee.creature_type) : null;
+        const permise = {
+          ...incantation,
+          sorts: incantation.sorts.filter((s) => {
+            const m = mecaniques.get(s.key);
+            return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
+          }),
+        };
+        const cle = sortDuTour({
+          sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
+            const { cibles } = ciblesPour(m, niveau);
+            return { ennemis: cibles.filter((id) => !sesAllies.has(id)).length, allies: cibles.filter((id) => sesAllies.has(id)).length };
+          }),
+          moyenneArme,
+          ...(esprit ? { but: esprit.but } : {}),
+          // V4-154 : un sort qui impose un état que sa cible ne porte pas passe d'abord.
+          etatsDeLaCible: etatsActuels(visee),
+          // V4-114 : un sort de conduite aussi, tant qu'elle ne suit aucun ordre.
+          cibleSousConduite: visee.id === pj.id ? pjSousConduite : conduites.has(visee.id),
         });
-        // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
-        const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast") : null;
-        if (contre) {
-          const nomVu = connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort";
-          pause = {
-            combatId: combat.id,
-            pnjParticipantId: pnj.id,
-            ...(avantLePjSeulement ? { avantLePj: true } : {}),
-            naturel: 0,
-            total: 0,
-            degats: 0,
-            critique: false,
-            ca: 0,
-            phrase: "",
-            types: "",
-            reactionPj: {
-              kind: "contresort",
-              regle: contre.regle,
-              label: contre.label,
-              sort: {
-                nom: nomVu,
-                cle: sort.key,
-                degats: Object.fromEntries(lance.degats),
-                faits: lance.faits,
-                usage: sort.usages !== null,
-                ...(mecanique.concentration ? { concentration: mecanique.nom } : {}),
-                // V4-154 : s'il n'est pas contré, l'état qu'il impose à ceux qui ont raté.
-                ...(() => {
-                  const r = spellSummary(mecanique.effets);
-                  const etats = mecanique.impose ? r.conditions : [];
-                  if (etats.length === 0 || lance.ratees.length === 0) return {};
-                  const repete = repeteDuMot(lance) ?? (r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
-                  return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
-                })(),
-                // V4-114 : la conduite qu'il impose, rangée s'il part.
-                ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
+        const sort = cle ? incantation.sorts.find((x) => x.key === cle) : undefined;
+        const mecanique = cle ? mecaniques.get(cle) : undefined;
+        if (sort && mecanique) {
+          // V3.2-222 : la composante que le sort consume quitte son sac (écrit en fin de tour ; « Annuler ce tour » le rend).
+          const controle = composantesDuPnj(pnj, mecanique, incantation);
+          const sac = sacs.get(entityId);
+          if (controle.ok && controle.consume && sac) {
+            const objet = sac.data.items.find((i) => i.id === controle.consume)!;
+            const reste = objet.qty - 1;
+            sac.data = { ...sac.data, items: reste > 0 ? sac.data.items.map((i) => (i.id === objet.id ? { ...i, qty: reste } : i)) : sac.data.items.filter((i) => i.id !== objet.id) };
+          }
+          const cibles: CibleDeSort[] = [];
+          const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+          for (const id of prises.cibles) {
+            const ligne = lignes.find((p) => p.id === id)!;
+            let bonusSauvegarde: BonusDeSauvegarde = () => 0;
+            if (ligne.id === pj.id && pj.entity_id) {
+              ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+              // V4-169 : ses propres auras (Aura de protection) comptent aussi contre un sort.
+              if (ficheDuPj) ficheDesSauvegardes ??= await ficheAvecSesPropresAuras(supabase, { ctx: ficheDuPj, ligne: pj, campaignId: params.campaignId, locale: params.locale ?? "fr", lignes });
+              const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
+              bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
+            } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
+              bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+            }
+            const profilCibleDuSort = profilDe(ligne);
+            // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
+            const sourceDuSort: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions };
+            cibles.push({
+              id: ligne.id,
+              label: ligne.label,
+              ac: ligne.ac,
+              bonusSauvegarde,
+              // V4-130 : pour le personnage, l'avantage de sa fiche s'y ajoute (Rage en Force, Sens du danger).
+              selonEtats: (c) => {
+                const enSituationSave = issueAvecSituation(sauvegardeSelonEtats(profilCibleDuSort, c), situationDeSauvegarde(ligne, c, sourceDuSort));
+                const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
+                return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
               },
-            },
-          };
-          faits.push(`${pnj.label} commence à lancer ${nomVu}… ${pj.label} peut le contrer (${contre.label}${contre.emplacement ? `, emplacement de niveau ${contre.emplacement.level}` : ""}).`);
-          break;
-        }
-        // V3.2-221 — Projectile magique sur le personnage : Bouclier peut le parer (immunité tant qu'il dure).
-        const surPj = lance.degats.get(pj.id);
-        if (sort.key === PROJECTILE_MAGIQUE && surPj !== undefined && pj.entity_id) {
-          if (bonusCaPj > 0) {
-            lance.degats.delete(pj.id);
-            faits.push(`${pnj.label} lance ${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort"} sur ${pj.label} : Bouclier arrête les projectiles, aucun dégât.`);
-          } else {
-            const fenetre = await fenetreSurAttaqueDePnj(supabase, {
-              campaignId: params.campaignId,
-              callerId: params.callerId,
-              locale: params.locale ?? "fr",
-              pcEntityId: pj.entity_id,
-              pnjParticipantId: pnj.id,
-              label: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
-              // Un sort qui touche d'office : un « jet » à hauteur de la CA, que Bouclier annule (immunité).
-              natural: null,
-              total: pj.ac ?? 10,
-              ac: pj.ac ?? 10,
-              critRange: 20,
+              // V4-125 : Esquive totale du personnage.
+              ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
+              // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
+              ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
-            if (fenetre.kind === "window") {
-              pause = {
-                combatId: combat.id,
-                pnjParticipantId: pnj.id,
-                ...(avantLePjSeulement ? { avantLePj: true } : {}),
-                naturel: 0,
-                total: pj.ac ?? 10,
-                degats: surPj,
-                critique: false,
-                ca: pj.ac ?? 10,
-                phrase: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
-                types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
-                parBouclier: true,
-              };
-              if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
-              faits.push(`${pnj.label} lance ${mecanique.nom} sur ${pj.label}… ${pj.label} peut réagir.`);
-              break;
-            }
           }
-        }
-        if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
-        // V4-154 : l'état que le sort impose à ceux qui ont raté (tenu par sa concentration, ou refait à la fin de leurs tours).
-        // Le personnage qui a raté peut d'abord réagir à sa sauvegarde (Contre-charme, Indomptable) ; le tour attend.
-        const resumeDuSort = spellSummary(mecanique.effets);
-        const etatsDuSort = mecanique.impose ? resumeDuSort.conditions : [];
-        // V4-151 : la sauvegarde répétée d'un mot de pouvoir (Étourdissant) vient de l'effet qu'il a posé.
-        const repete = repeteDuMot(lance) ?? (resumeDuSort.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
-        const tenuDuSort = { sortKey: sort.key, nom: mecanique.nom, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, lanceurId: pnj.id };
-        let pauseSurLeSort = false;
-        for (const id of etatsDuSort.length > 0 ? lance.ratees : []) {
-          const ligne = lignes.find((l) => l.id === id);
-          if (!ligne || (pv.get(id) ?? 0) <= 0) continue;
-          const jetDuPj = id === pj.id && mecanique.sauvegarde && incantation.dd !== null ? lance.jets?.[id] : undefined;
-          if (jetDuPj && !jetDuPj.automatic && ficheDuPj) {
-            const carac = ABILITY_LABELS[mecanique.sauvegarde!.caracteristique];
-            const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
-              campaignId: params.campaignId,
-              callerId: params.callerId,
-              locale: params.locale ?? "fr",
-              pc: ficheDuPj,
-              pnjParticipantId: pnj.id,
-              label: `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Un sort"} de ${pnj.label} : sauvegarde de ${carac} de ${pj.label}, ${jetDuPj.total} contre DD ${incantation.dd}`,
-              natural: jetDuPj.roll,
-              total: jetDuPj.total,
-              dc: incantation.dd!,
-              conditions: etatsDuSort,
-            });
-            const degatsSiRate = lance.degats.get(pj.id) ?? 0;
-            const derobe = ficheDuPj.sheet.evasion === true;
-            const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", dex: mecanique.sauvegarde!.caracteristique === "dex", evasion: derobe, conditions: etatsActuels(pj) });
-            if (fenetre.kind === "window") {
-              lance.degats.delete(pj.id);
-              pause = {
-                combatId: combat.id,
-                pnjParticipantId: pnj.id,
-                ...(avantLePjSeulement ? { avantLePj: true } : {}),
-                naturel: jetDuPj.roll,
-                total: jetDuPj.total,
-                degats: degatsSiRate,
-                critique: false,
-                ca: 0,
-                phrase: `${pj.label} rate sa sauvegarde de ${carac} (${jetDuPj.total} contre DD ${incantation.dd})`,
-                types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
-                sortDuPnj: {
-                  ...tenuDuSort,
-                  degatsSiReussi,
-                  // V4-114 : la conduite qu'il impose au personnage (Suggestion), rangée s'il rate encore.
-                  ...(() => {
-                    const c = lance.conduites?.find((x) => x.bearer === pj.id);
-                    return c ? { conduite: { bearer: c.bearer, ...effectToRow(c, sort.key) } } : {};
-                  })(),
-                },
-              };
-              faits.push(`${pj.label} peut réagir à sa sauvegarde ratée.`);
-              pauseSurLeSort = true;
-              continue;
-            }
-            if (fenetre.names && fenetre.reussi) {
-              faits.push(`${pj.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}.`);
-              if (degatsSiReussi > 0) lance.degats.set(pj.id, degatsSiReussi);
-              else lance.degats.delete(pj.id);
-              continue;
-            }
-          }
-          await toucher(ligne, 0, etatsDuSort);
-          if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
-        }
-        // V4-114 (C18) : l'ordre ou la table de conduite, sur la ligne de qui a raté (sans fenêtre : sa réaction est jouée plus haut).
-        // Le personnage qui réagit à sa sauvegarde ratée : la sienne attend sa réponse.
-        await poserLesConduites((lance.conduites ?? []).filter((c) => !(pauseSurLeSort && c.bearer === pj.id)), pnj, sort.key, mecanique.nom, connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort");
-        // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état) jusqu'au début du prochain tour du lanceur, sur la ligne qui le subit.
-        for (const a of lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? []) {
-          const ligne = lignes.find((l) => l.id === a.bearer);
-          if (!ligne || (pv.get(ligne.id) ?? 0) <= 0) continue;
-          const parEntite = ligne.id === pj.id && pj.entity_id !== null;
-          const row = effectToRow({ ...a, bearer: parEntite ? pj.entity_id! : `participant:${ligne.id}`, source: `participant:${pnj.id}`, label: mecanique.nom }, sort.key);
-          await insertFeatureEffect(supabase, {
-            campaignId: params.campaignId,
-            bearer: parEntite ? { pnj.entity_id: pj.entity_id! } : { participantId: ligne.id },
-            label: row.label,
-            sourceKey: row.source_key,
-            modifiers: row.modifiers as unknown as Json,
-            duration: row.duration as unknown as Json,
-            payload: row.payload as unknown as Json,
+          const fiche = statblocks.get(entityId)!;
+          const connu = connuDuPj.get(entityId) ?? new Set<string>();
+          const lance = resoudreSortDePnj({
+            lanceur: pnj.label,
+            cibles,
+            incantation,
+            mecanique,
+            niveauLance: sort.niveauLance,
+            // V3.2-147 : le nom seulement s'il est reconnu ; sinon « un sort ».
+            nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
+            modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
+            // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
+            variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
           });
-        }
-        if (prises.epargnes.length > 0) {
-          const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
-          faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
-        }
-        if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
-        // V4-65 : un sort de concentration la pose sur sa ligne (et remplace la précédente) ; un coup pourra la rompre.
-        if (mecanique.concentration) concentrationsApres.set(pnj.id, { label: mecanique.nom });
-        // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
-        if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(pnj.entity_id, new Set([...(sortsVus.get(pnj.entity_id) ?? []), sort.key]));
-        // V4-173 : les dégâts du personnage en dernier, après ceux des autres : une réaction aux dégâts subis peut les changer.
-        let degatsDuPj: number | undefined;
-        for (const [id, montant] of lance.degats) {
-          if (id === pj.id) {
-            degatsDuPj = montant;
-            continue;
+          // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
+          const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast") : null;
+          if (contre) {
+            const nomVu = connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort";
+            pause = {
+              combatId: combat.id,
+              pnjParticipantId: pnj.id,
+              ...(avantLePjSeulement ? { avantLePj: true } : {}),
+              naturel: 0,
+              total: 0,
+              degats: 0,
+              critique: false,
+              ca: 0,
+              phrase: "",
+              types: "",
+              reactionPj: {
+                kind: "contresort",
+                regle: contre.regle,
+                label: contre.label,
+                sort: {
+                  nom: nomVu,
+                  cle: sort.key,
+                  degats: Object.fromEntries(lance.degats),
+                  faits: lance.faits,
+                  usage: sort.usages !== null,
+                  ...(mecanique.concentration ? { concentration: mecanique.nom } : {}),
+                  // V4-154 : s'il n'est pas contré, l'état qu'il impose à ceux qui ont raté.
+                  ...(() => {
+                    const r = spellSummary(mecanique.effets);
+                    const etats = mecanique.impose ? r.conditions : [];
+                    if (etats.length === 0 || lance.ratees.length === 0) return {};
+                    const repete = repeteDuMot(lance) ?? (r.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
+                    return { etats: { ratees: [...lance.ratees], etats: [...etats], concentration: mecanique.concentration === true, repete } };
+                  })(),
+                  // V4-114 : la conduite qu'il impose, rangée s'il part.
+                  ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
+                },
+              },
+            };
+            faits.push(`${pnj.label} commence à lancer ${nomVu}… ${pj.label} peut le contrer (${contre.label}${contre.emplacement ? `, emplacement de niveau ${contre.emplacement.level}` : ""}).`);
+            return "pause";
           }
-          const coup = await coupPorte(id, montant, mecanique.typeDegats ? [mecanique.typeDegats.toLowerCase()] : []);
-          effets.push(coup);
-          if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
-          const touchee = lignes.find((x) => x.id === id);
-          if (touchee && montant > 0 && mecanique.typeDegats) marquerSubis(touchee, [mecanique.typeDegats]);
-        }
-        // V4-147 (brique C11) : le sort repousse ou attire ceux qu'il emporte (Vague tonnante : 3 m sur un échec), encore debout.
-        const pousse = spellSummary(mecanique.effets).push;
-        if (pousse) {
-          for (const id of lance.ratees) {
-            const cible = lignes.find((l) => l.id === id);
-            if (cible && (pv.get(id) ?? 0) > 0 && !(pauseSurLeSort && id === pj.id)) faits.push(await pousseeDuPnj(pnj, cible, pousse.metres, { quoi: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort", sens: sensDe(pousse.direction), sansLimiteDeTaille: true }));
+          // V3.2-221 — Projectile magique sur le personnage : Bouclier peut le parer (immunité tant qu'il dure).
+          const surPj = lance.degats.get(pj.id);
+          if (sort.key === PROJECTILE_MAGIQUE && surPj !== undefined && pj.entity_id) {
+            if (bonusCaPj > 0) {
+              lance.degats.delete(pj.id);
+              faits.push(`${pnj.label} lance ${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort"} sur ${pj.label} : Bouclier arrête les projectiles, aucun dégât.`);
+            } else {
+              const fenetre = await fenetreSurAttaqueDePnj(supabase, {
+                campaignId: params.campaignId,
+                callerId: params.callerId,
+                locale: params.locale ?? "fr",
+                pcEntityId: pj.entity_id,
+                pnjParticipantId: pnj.id,
+                label: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+                // Un sort qui touche d'office : un « jet » à hauteur de la CA, que Bouclier annule (immunité).
+                natural: null,
+                total: pj.ac ?? 10,
+                ac: pj.ac ?? 10,
+                critRange: 20,
+              });
+              if (fenetre.kind === "window") {
+                pause = {
+                  combatId: combat.id,
+                  pnjParticipantId: pnj.id,
+                  ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                  naturel: 0,
+                  total: pj.ac ?? 10,
+                  degats: surPj,
+                  critique: false,
+                  ca: pj.ac ?? 10,
+                  phrase: `${pnj.label} lance ${mecanique.nom} sur ${pj.label}`,
+                  types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
+                  parBouclier: true,
+                };
+                if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
+                faits.push(`${pnj.label} lance ${mecanique.nom} sur ${pj.label}… ${pj.label} peut réagir.`);
+                return "pause";
+              }
+            }
           }
+          if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
+          // V4-154 : l'état que le sort impose à ceux qui ont raté (tenu par sa concentration, ou refait à la fin de leurs tours).
+          // Le personnage qui a raté peut d'abord réagir à sa sauvegarde (Contre-charme, Indomptable) ; le tour attend.
+          const resumeDuSort = spellSummary(mecanique.effets);
+          const etatsDuSort = mecanique.impose ? resumeDuSort.conditions : [];
+          // V4-151 : la sauvegarde répétée d'un mot de pouvoir (Étourdissant) vient de l'effet qu'il a posé.
+          const repete = repeteDuMot(lance) ?? (resumeDuSort.repeatSave && mecanique.sauvegarde && incantation.dd !== null ? { ability: mecanique.sauvegarde.caracteristique, dc: incantation.dd } : null);
+          const tenuDuSort = { sortKey: sort.key, nom: mecanique.nom, etats: etatsDuSort, concentration: mecanique.concentration === true, repete, lanceurId: pnj.id };
+          let pauseSurLeSort = false;
+          for (const id of etatsDuSort.length > 0 ? lance.ratees : []) {
+            const ligne = lignes.find((l) => l.id === id);
+            if (!ligne || (pv.get(id) ?? 0) <= 0) continue;
+            const jetDuPj = id === pj.id && mecanique.sauvegarde && incantation.dd !== null ? lance.jets?.[id] : undefined;
+            if (jetDuPj && !jetDuPj.automatic && ficheDuPj) {
+              const carac = ABILITY_LABELS[mecanique.sauvegarde!.caracteristique];
+              const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+                campaignId: params.campaignId,
+                callerId: params.callerId,
+                locale: params.locale ?? "fr",
+                pc: ficheDuPj,
+                pnjParticipantId: pnj.id,
+                label: `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Un sort"} de ${pnj.label} : sauvegarde de ${carac} de ${pj.label}, ${jetDuPj.total} contre DD ${incantation.dd}`,
+                natural: jetDuPj.roll,
+                total: jetDuPj.total,
+                dc: incantation.dd!,
+                conditions: etatsDuSort,
+              });
+              const degatsSiRate = lance.degats.get(pj.id) ?? 0;
+              const derobe = ficheDuPj.sheet.evasion === true;
+              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", dex: mecanique.sauvegarde!.caracteristique === "dex", evasion: derobe, conditions: etatsActuels(pj) });
+              if (fenetre.kind === "window") {
+                lance.degats.delete(pj.id);
+                pause = {
+                  combatId: combat.id,
+                  pnjParticipantId: pnj.id,
+                  ...(avantLePjSeulement ? { avantLePj: true } : {}),
+                  naturel: jetDuPj.roll,
+                  total: jetDuPj.total,
+                  degats: degatsSiRate,
+                  critique: false,
+                  ca: 0,
+                  phrase: `${pj.label} rate sa sauvegarde de ${carac} (${jetDuPj.total} contre DD ${incantation.dd})`,
+                  types: mecanique.typeDegats ? (DAMAGE_TYPE_LABELS_FR[mecanique.typeDegats.toLowerCase()] ?? mecanique.typeDegats) : "",
+                  sortDuPnj: {
+                    ...tenuDuSort,
+                    degatsSiReussi,
+                    // V4-114 : la conduite qu'il impose au personnage (Suggestion), rangée s'il rate encore.
+                    ...(() => {
+                      const c = lance.conduites?.find((x) => x.bearer === pj.id);
+                      return c ? { conduite: { bearer: c.bearer, ...effectToRow(c, sort.key) } } : {};
+                    })(),
+                  },
+                };
+                faits.push(`${pj.label} peut réagir à sa sauvegarde ratée.`);
+                pauseSurLeSort = true;
+                continue;
+              }
+              if (fenetre.names && fenetre.reussi) {
+                faits.push(`${pj.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}.`);
+                if (degatsSiReussi > 0) lance.degats.set(pj.id, degatsSiReussi);
+                else lance.degats.delete(pj.id);
+                continue;
+              }
+            }
+            await toucher(ligne, 0, etatsDuSort);
+            if (tenuDuSort.concentration || repete) await tenirLEtatDuSort(ligne, tenuDuSort);
+          }
+          // V4-114 (C18) : l'ordre ou la table de conduite, sur la ligne de qui a raté (sans fenêtre : sa réaction est jouée plus haut).
+          // Le personnage qui réagit à sa sauvegarde ratée : la sienne attend sa réponse.
+          await poserLesConduites((lance.conduites ?? []).filter((c) => !(pauseSurLeSort && c.bearer === pj.id)), pnj, sort.key, mecanique.nom, connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort");
+          // V4-151 : Vitesse 0 d'un mot de pouvoir (sans état) jusqu'au début du prochain tour du lanceur, sur la ligne qui le subit.
+          for (const a of lance.motDePouvoir?.tenus.filter((t) => t.conditions.length === 0 && t.modifiers.length > 0) ?? []) {
+            const ligne = lignes.find((l) => l.id === a.bearer);
+            if (!ligne || (pv.get(ligne.id) ?? 0) <= 0) continue;
+            const parEntite = ligne.id === pj.id && pj.entity_id !== null;
+            const row = effectToRow({ ...a, bearer: parEntite ? pj.entity_id! : `participant:${ligne.id}`, source: `participant:${pnj.id}`, label: mecanique.nom }, sort.key);
+            await insertFeatureEffect(supabase, {
+              campaignId: params.campaignId,
+              bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: ligne.id },
+              label: row.label,
+              sourceKey: row.source_key,
+              modifiers: row.modifiers as unknown as Json,
+              duration: row.duration as unknown as Json,
+              payload: row.payload as unknown as Json,
+            });
+          }
+          if (prises.epargnes.length > 0) {
+            const noms = prises.epargnes.map((id) => lignes.find((p) => p.id === id)!.label);
+            faits.push(`${pnj.label} façonne le sort pour épargner ${noms.join(", ")} (Sculpter les sorts).`);
+          }
+          if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
+          // V4-65 : un sort de concentration la pose sur sa ligne (et remplace la précédente) ; un coup pourra la rompre.
+          if (mecanique.concentration) concentrationsApres.set(pnj.id, { label: mecanique.nom });
+          // Sous les yeux du personnage, s'il est conscient : il sait désormais que ce PNJ lance des sorts.
+          if ((pv.get(pj.id) ?? 0) > 0) sortsVus.set(entityId, new Set([...(sortsVus.get(entityId) ?? []), sort.key]));
+          // V4-173 : les dégâts du personnage en dernier, après ceux des autres : une réaction aux dégâts subis peut les changer.
+          let degatsDuPj: number | undefined;
+          for (const [id, montant] of lance.degats) {
+            if (id === pj.id) {
+              degatsDuPj = montant;
+              continue;
+            }
+            const coup = await coupPorte(id, montant, mecanique.typeDegats ? [mecanique.typeDegats.toLowerCase()] : []);
+            effets.push(coup);
+            if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
+            const touchee = lignes.find((x) => x.id === id);
+            if (touchee && montant > 0 && mecanique.typeDegats) marquerSubis(touchee, [mecanique.typeDegats]);
+          }
+          // V4-147 (brique C11) : le sort repousse ou attire ceux qu'il emporte (Vague tonnante : 3 m sur un échec), encore debout.
+          const pousse = spellSummary(mecanique.effets).push;
+          if (pousse) {
+            for (const id of lance.ratees) {
+              const cible = lignes.find((l) => l.id === id);
+              if (cible && (pv.get(id) ?? 0) > 0 && !(pauseSurLeSort && id === pj.id)) faits.push(await pousseeDuPnj(pnj, cible, pousse.metres, { quoi: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort", sens: sensDe(pousse.direction), sansLimiteDeTaille: true }));
+            }
+          }
+          if (pauseSurLeSort) return "pause";
+          if (degatsDuPj !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPj, mecanique.typeDegats ?? null, `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort"} de ${pnj.label} atteint ${pj.label}`, mecanique.genre !== "attack"))) return "pause";
+          // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
+          if (await surveiller("sort", pnj)) return "pause";
+          return "joue";
         }
-        if (pauseSurLeSort) break;
-        if (degatsDuPj !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPj, mecanique.typeDegats ?? null, `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort"} de ${pnj.label} atteint ${pj.label}`, mecanique.genre !== "attack"))) break;
-        // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
-        if (await surveiller("sort", pnj)) break;
-        continue;
       }
-    }
+      return null;
+    };
     /**
      * V4-177 — Fougue : son action faite (un sort ou ses attaques), il en reprend une. Un sort s'il vaut mieux que son
      * arme (`sortDeLAction`), sinon ses attaques, sur la même cible si elle tient, sinon sur un ennemi à portée.
