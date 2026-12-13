@@ -62,3 +62,11 @@ describe("V4-184 — l'état jusqu'au prochain tour de la créature, sur demande
     expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { tours: true, repetee: true })).toBeNull();
   });
 });
+
+describe("V4-184 — « until the end of its next turn » (Nuage fétide du dretch)", () => {
+  it("lu avec l'option, comme un état jusqu'au prochain tour", () => {
+    const nuage = "Constitution Saving Throw: DC 11, each creature in a 10-foot Emanation originating from the dretch. Failure: The target has the Poisoned condition until the end of its next turn. While Poisoned, the creature can take either an action or a Bonus Action on its turn, not both, and it can't take Reactions.";
+    expect(npcSaveActionFromText({ name: "Fetid Cloud (1/Day)", text: nuage }, { repetee: true, tours: true })).toMatchObject({ failCondition: "poisoned", jusquAuProchainTour: true, zone: { shape: "emanation", size: 3 } });
+    expect(npcSaveActionFromText({ name: "Fetid Cloud (1/Day)", text: nuage })).toBeNull();
+  });
+});

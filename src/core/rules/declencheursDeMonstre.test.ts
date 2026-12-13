@@ -19,6 +19,10 @@ import {
   moulinetDeclenche,
   detournementDe,
   nuageDEncreDe,
+  criDeGuerreDe,
+  marqueDeCriDeGuerre,
+  avantageDuCri,
+  cibleDuCri,
   regardDeDebutDeTourDe,
   ramenerDe,
   capaciteJusquAuProchainTourJouee,
@@ -287,5 +291,25 @@ describe("V4-184 — Regard troublant et Ramener", () => {
     });
     expect(ramenerDe([{ name: "Reel", text: "The roper pulls each creature Grappled by it up to 30 feet straight toward it." }])).toMatchObject({ metres: 9, etat: "grappled", toutes: true, portee: null, cout: "multiattaque" });
     expect(actionADeclencheur({ name: "Reel", text: "The roper pulls each creature Grappled by it up to 30 feet straight toward it." })).toBe(true);
+  });
+});
+
+describe("V4-184 — Cri de guerre du géant du givre", () => {
+  const cri = { name: "War Cry (Recharge 5-6)", text: "The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on attack rolls until the start of the giant's next turn." };
+  it("lit ses PV temporaires et sa recharge", () => {
+    expect(criDeGuerreDe([cri])).toEqual({ nom: cri.name, usage: "war-cry", pvTemporaires: { count: 2, faces: 10, bonus: 5 } });
+    expect(actionADeclencheur(cri)).toBe(true);
+  });
+  it("la marque, et à qui crier", () => {
+    expect(avantageDuCri([marqueDeCriDeGuerre("g")])).toBe(true);
+    expect(avantageDuCri(["prone"])).toBe(false);
+    const lui = { id: "g", pv: 100, pvTemporaires: 0, auContact: true };
+    expect(cibleDuCri(lui, [])?.id).toBe("g");
+    const allies = [
+      { id: "a", pv: 10, pvTemporaires: 0, auContact: true },
+      { id: "b", pv: 30, pvTemporaires: 0, auContact: false },
+      { id: "c", pv: 20, pvTemporaires: 0, auContact: true },
+    ];
+    expect(cibleDuCri({ ...lui, pvTemporaires: 5 }, allies)?.id).toBe("c");
   });
 });

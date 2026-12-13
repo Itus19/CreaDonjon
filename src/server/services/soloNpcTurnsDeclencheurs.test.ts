@@ -176,6 +176,15 @@ FICHES.ettercap = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.geant = {
+  __v: 1, size: "Huge", creature_type: "Giant", ac: { value: 15 }, hp: { value: 149 }, speed: "12 m",
+  abilities: { str: 23, dex: 9, con: 21, int: 9, wis: 10, cha: 12 }, traits: [],
+  actions: [
+    { name: "Frost Axe", text: "Melee Attack Roll: +9, reach 10 ft. Hit: 19 (2d12 + 6) Slashing damage." },
+    { name: "War Cry (Recharge 5-6)", text: "The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on attack rolls until the start of the giant's next turn.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -482,5 +491,16 @@ describe("V4-184 — Ramener de l'ettercap (action bonus)", () => {
     lignes = [pj(), { id: "p-ettercap", entity_id: "ettercap", label: "l'ettercap", is_ally: false, initiative: 10, display_order: 1, hp_current: 44, hp_max: 44, ac: 13, conditions: [], pos_x: null, pos_y: null }];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("Reel");
+  });
+});
+
+describe("V4-184 — le Cri de guerre du géant du givre (action bonus)", () => {
+  it("des PV temporaires et l'avantage à ses attaques ; l'avantage de son cri d'avant tombe d'abord", async () => {
+    lignes = [pj(), { id: "p-geant", entity_id: "geant", label: "le géant", is_ally: false, initiative: 10, display_order: 1, hp_current: 149, hp_max: 149, ac: 15, conditions: ["cri_de_guerre:p-geant"], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le géant pousse son War Cry (action bonus) : il gagne 25 points de vie temporaires");
+    expect(effetsAppliques).toContainEqual({ action: "temp_hp", who: "participant:p-geant", amount: 25 });
+    expect(faits).toContain("le géant attaque Ysolde avec Frost Axe (cri de guerre : avantage)");
+    expect(ecrits).toContainEqual({ id: "p-geant", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ "war-cry": 1 }) }) });
   });
 });

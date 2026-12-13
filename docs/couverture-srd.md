@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 105 | 229 | 0 | 334 | 31 % |
+| Monstres | 107 | 227 | 0 | 334 | 32 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 609 | 282 | 599 | 1490 | 41 % |
+| **Ensemble** | 611 | 280 | 599 | 1490 | 41 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 77 |
+| `monster_action` (Action de monstre) | 75 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 77
+### `monster_action` (Action de monstre) — 75
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
@@ -90,9 +90,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
-- Dretch (`dretch`) : Fetid Cloud (1/Day)
 - Dryade (`dryad`) : Tree Stride
-- Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
 - Hippocampe géant (`giant-sea-horse`) : Bubble Dash
 - Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)

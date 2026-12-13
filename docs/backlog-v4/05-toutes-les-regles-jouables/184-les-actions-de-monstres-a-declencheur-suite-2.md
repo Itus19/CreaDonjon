@@ -38,3 +38,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Ramener** (`ramenerDe`) : l'ettercap, en action bonus au début de son tour, tire vers lui un ennemi entravé à 9 m (le moteur ne garde pas la source d'une entrave : il prend un ennemi entravé à portée, le personnage d'abord) ; l'enlaceur, dans sa multiattaque, tire tout ce qu'il empoigne (avant ses attaques s'il empoigne déjà, sinon après). Le déplacement forcé est celui de V4-147 (`pousseeDuPnj`, sens « attirer »).
 - Le relevé ne compte plus ces trois actions « décrites » ; les monstres restent à 105 sur 334 (leurs traits manquent encore).
 - **Limites** : la réaction du diable est datée du round en cours (elle paraît libre au tour suivant du personnage) ; l'entrave de l'ettercap n'a pas de source.
+
+**Ce qui a été fait, suite (13 décembre 2026, 6e tour de la PR 381).**
+- **Cri de guerre** du géant du givre (`criDeGuerreDe`, `cibleDuCri`) : en action bonus au début de son tour, sa recharge prête, des PV temporaires (dés du serveur) et l'avantage aux attaques (marque `cri_de_guerre:<géant>`, lue par `frapper`) sur lui, ou, s'il en a déjà, sur l'allié au contact qui n'en a pas ; la marque tombe au début de son tour suivant.
+- **Nuage fétide** du dretch : « until the end of its next turn » se lit comme un état jusqu'au prochain tour (même tenue que le Regard effroyable). Sa clause « une action ou une action bonus, pas les deux, ni réaction » n'est pas jouée.
+- Monstres jouables : 107 sur 334.

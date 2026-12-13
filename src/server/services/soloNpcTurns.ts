@@ -67,6 +67,11 @@ import {
   moulinetDeclenche,
   type ProfilDeMoulinet,
   nuageDEncreDe,
+  criDeGuerreDe,
+  marqueDeCriDeGuerre,
+  avantageDuCri,
+  cibleDuCri,
+  type ProfilDeCriDeGuerre,
   regardDeDebutDeTourDe,
   ramenerDe,
   type ProfilDeRegard,
@@ -311,6 +316,8 @@ export async function jouerTourDesPnj(
   const regards = new Map<string, ProfilDeRegard>();
   /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
   const ramenes = new Map<string, { profil: ProfilDeRamener; parLaMultiattaque: boolean }>();
+  /** V4-184 : le Cri de guerre (géant du givre), par fiche. */
+  const cris = new Map<string, ProfilDeCriDeGuerre>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -361,6 +368,8 @@ export async function jouerTourDesPnj(
     if (enBonus.length > 0) capacitesBonus.set(b.entity_id, enBonus);
     const regard = regardDeDebutDeTourDe(parsed.data.reactions);
     if (regard) regards.set(b.entity_id, regard);
+    const cri = criDeGuerreDe(parsed.data.actions);
+    if (cri) cris.set(b.entity_id, cri);
     const ramene = ramenerDe(parsed.data.actions);
     if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
     const usages = creatureResourcesFrom(parsed.data.actions);
@@ -1324,7 +1333,9 @@ export async function jouerTourDesPnj(
       // V4-140 : caché (sa Ruse au tour d'avant), il attaque avec l'avantage, et l'attaque le révèle.
       const cacheAvant = etatsActuels(pnj).filter((c) => perceptionConditions([c])[0] === "hidden");
       for (const key of cacheAvant) retirerMarque(pnj, key);
-      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || cacheAvant.length > 0 ? "advantage" : "normal" });
+      // V4-184 : le Cri de guerre d'un géant du givre lui donne l'avantage.
+      const crie = avantageDuCri(clesDEtats(pnj));
+      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
       // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
@@ -1338,6 +1349,7 @@ export async function jouerTourDesPnj(
           : null;
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(crie ? ["cri de guerre : avantage"] : []),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
@@ -1967,6 +1979,36 @@ export async function jouerTourDesPnj(
       await toucher(pj, 0, etats);
       await tenirSiRepetee(cap, pj, etats, l);
     }
+  };
+  /**
+   * V4-184 — le Cri de guerre (géant du givre), en action bonus au début de son tour : l'avantage de son cri d'avant
+   * tombe (« until the start of the giant's next turn »), puis, sa recharge prête et un ennemi debout, des PV
+   * temporaires et l'avantage aux attaques, sur lui ou sur l'allié au contact qui n'en a pas (`cibleDuCri`).
+   */
+  const criDeGuerre = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[], sansBonus: boolean) => {
+    const marque = marqueDeCriDeGuerre(pnj.id);
+    // Son cri d'avant tombe, sauf sur qui le reçoit de nouveau (la marque y reste).
+    const tomber = (garder: string | null) => {
+      for (const l of lignes) if (l.id !== garder && clesDEtats(l).includes(marque)) retirerMarque(l, marque);
+    };
+    const c = pnj.entity_id ? cris.get(pnj.entity_id) : undefined;
+    const camp = campDe(pnj);
+    if (!c || sansBonus || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || (c.usage && !usageDisponible(pnj)(c.usage)) || !lignes.some((l) => campDe(l) !== camp && auCombat(l))) {
+      tomber(null);
+      return;
+    }
+    const auContact = (l: CombatParticipantRow) => lignes.some((e) => campDe(e) !== camp && auCombat(e) && contactEntre(l, e) === true);
+    const versCri = (l: CombatParticipantRow) => ({ id: l.id, pv: pv.get(l.id) ?? 0, pvTemporaires: l.temp_hp ?? 0, auContact: auContact(l), ligne: l });
+    const cible = cibleDuCri(versCri(pnj), allies.filter((l) => l.id !== pnj.id && l.id !== pj.id && auCombat(l) && !estObjetDeSort(l)).map(versCri));
+    tomber(cible?.id ?? null);
+    if (!cible) return;
+    const { count, faces, bonus } = c.pvTemporaires;
+    let pvTemp = bonus;
+    for (let i = 0; i < count; i++) pvTemp += serverRng.nextInt(faces) + 1;
+    effets.push({ action: "temp_hp", who: `participant:${cible.id}`, amount: pvTemp });
+    if (!clesDEtats(cible.ligne).includes(marque)) await toucher(cible.ligne, 0, [marque]);
+    depenserActionBonus(pnj, c.usage);
+    faits.push(`${pnj.label} pousse son ${abilityName(c.nom)} (action bonus) : ${cible.id === pnj.id ? "il" : cible.ligne.label} gagne ${pvTemp} points de vie temporaires et l'avantage à ses attaques jusqu'au prochain tour ${deNom(pnj.label)}.`);
   };
   /** V4-184 — sa capacité à sauvegarde en action bonus (Gémissement du manteleur). Rend `true` si le tour s'arrête. */
   const capaciteBonus = async (pnj: CombatParticipantRow): Promise<boolean> => {
@@ -3043,6 +3085,8 @@ export async function jouerTourDesPnj(
     } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus) await renfortBonus(pnj, allies);
     // V4-184 : Gémissement (action bonus) : effrayés jusqu'à la fin de son prochain tour, ceux qui ne s'en sont pas encore immunisés.
     if (!sansBonus && (await capaciteBonus(pnj))) break;
+    // V4-184 : le Cri de guerre (géant du givre) ; l'avantage de son cri d'avant tombe ici, au début de son tour.
+    await criDeGuerre(pnj, allies, sansBonus);
     // V4-184 : Ramener (ettercap, action bonus) : la proie entravée par sa toile, tirée vers lui.
     if (!sansBonus && !bonusJoues.has(pnj.id) && ramenes.get(pnj.entity_id)?.parLaMultiattaque === false) await ramener(pnj);
 

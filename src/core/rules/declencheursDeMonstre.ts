@@ -507,6 +507,49 @@ function pieds(n: number): number {
 }
 
 // ---------------------------------------------------------------------------
+// V4-184 : Cri de guerre (géant du givre)
+// ---------------------------------------------------------------------------
+
+/** Le Cri de guerre : des PV temporaires et l'avantage aux attaques jusqu'au début de son prochain tour, sur lui ou un allié. */
+export interface ProfilDeCriDeGuerre {
+  nom: string;
+  /** La clé de son usage (recharge) ; `null` : sans borne. */
+  usage: string | null;
+  pvTemporaires: { count: number; faces: number; bonus: number };
+}
+
+const CRI_EN = /The \w+ or one creature of its choice that can see or hear it gains \d+ \((\d+)d(\d+)(?:\s*\+\s*(\d+))?\) Temporary Hit Points and has Advantage on attack rolls until the start of the \w+'s next turn/i;
+
+export function criDeGuerreDe(actions: readonly ActionDeFiche[]): ProfilDeCriDeGuerre | null {
+  for (const a of actions) {
+    const m = CRI_EN.exec(a.text);
+    if (m) return { nom: a.name, usage: abilityName(a.name) !== a.name.trim() ? abilityKey(a.name) : null, pvTemporaires: { count: Number(m[1]), faces: Number(m[2]), bonus: m[3] ? Number(m[3]) : 0 } };
+  }
+  return null;
+}
+
+const PREFIXE_CRI = "cri_de_guerre:";
+
+/** La marque de l'avantage qu'un Cri de guerre donne, au nom de qui a crié : elle tombe au début de son prochain tour. */
+export function marqueDeCriDeGuerre(crieurId: string): string {
+  return `${PREFIXE_CRI}${crieurId}`;
+}
+
+/** Un Cri de guerre lui donne-t-il l'avantage à ses attaques ? */
+export function avantageDuCri(conditions: readonly string[]): boolean {
+  return conditions.some((c) => c.startsWith(PREFIXE_CRI));
+}
+
+/**
+ * À qui crier : lui-même s'il n'a pas de PV temporaires, sinon l'allié debout au contact d'un ennemi (`auContact`)
+ * qui n'en a pas, le plus de PV d'abord. `null` : personne.
+ */
+export function cibleDuCri<T extends { id: string; pv: number; pvTemporaires: number; auContact: boolean }>(lui: T, allies: readonly T[]): T | null {
+  if (lui.pvTemporaires <= 0) return lui;
+  return [...allies].filter((a) => a.pv > 0 && a.pvTemporaires <= 0 && a.auContact).sort((a, b) => b.pv - a.pv)[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -520,6 +563,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     nuageDEncreDe([a]) !== null ||
     regardDeDebutDeTourDe([a]) !== null ||
     ramenerDe([a]) !== null ||
+    criDeGuerreDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

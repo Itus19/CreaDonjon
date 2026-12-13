@@ -141,7 +141,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const jusquAuProchainTour =
     !repetee &&
     options.tours === true &&
-    /the target has the \w+ condition until the (?:end|start) of the [\w' -]+?'s next turn\.?/i.test(echec) &&
+    /the target has the \w+ condition until the (?:end|start) of (?:the [\w' -]+?'s|its) next turn\.?/i.test(echec) &&
     !/repeats the save|first failure|failure by \d|until the end of its turn|for 1 minute|moves the target/i.test(action.text);
   // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
   if (!repetee && !jusquAuProchainTour && /repeats the save|until the end of|first failure/i.test(action.text)) return null;
