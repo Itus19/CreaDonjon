@@ -131,3 +131,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-11 | V4-147 (fenêtre « la cible bouge ») | dev-sonnet | 97 240 | corrigé | Écran et branchements bons ; « Choisir sur le plan » manquait après un sort de la fiche (Opus a ajouté la lecture des jetons au toucher). |
 | 2026-12-13 | V4-159 (écran) | dev-sonnet | 74 687 | accepté tel quel | dé de la table dans OutilDes |
 | 2026-12-13 | V4-160 (écran) | dev-sonnet | 70 470 | corrigé | Opus a passé l'initiative et la CA de la ligne de combat au volet (champs vides sinon) |
+| 2026-12-13 | V4-162 (écran) | dev-sonnet | 96 958 | accepté tel quel | bandeau doré, pastille, FenetreDeDemande, feuille joueuse |

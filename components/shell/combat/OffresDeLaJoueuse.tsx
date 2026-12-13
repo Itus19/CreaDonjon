@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
+import { cleDuRefus } from "@/lib/ui/demandesDeReponse";
 import CreaturePilotee from "./CreaturePilotee";
+import FenetreDeDemande from "./FenetreDeDemande";
 import OffreOpportunite from "./OffreOpportunite";
 import OffreReaction from "./OffreReaction";
 import SeLibererDeZone from "./SeLibererDeZone";
@@ -18,30 +21,48 @@ const BOUTON_GESTE = "min-h-11 rounded-full border border-edge px-4 py-1 text-sm
  * ou sur la fiche : une offre ne doit pas se rater. Rien n'est chargé ici : les
  * offres sont dans la vue filtrée déjà lue.
  *
- * Branchement de V4-162 (fenêtres de réaction des deux côtés) : c'est ICI que la
- * fenêtre d'une réaction à jouer viendra se loger, à côté de ces deux offres.
+ * V4-162 : les offres s'affichent dans la même feuille que `BandeauSauvegarde` (feuille du bas sur
+ * téléphone, fenêtre centrée dès la largeur tablette), avec « Dé de la table » ; « Plus tard » la
+ * referme sans répondre, la réponse (ou celle du MJ, qui retire l'offre) la fait disparaître. Si le
+ * MJ a répondu le premier, la feuille le dit, puis se ferme. Rien d'affiché en permanence.
  */
 export function OffresDeLaJoueuse({ campaignId, combat, participants, moiId }: { campaignId: string; combat: InfosCombatJoueur; participants: readonly PlayerCombatParticipant[]; moiId: string | null }) {
   const t = useTranslations("combatJoueur.ecran");
+  const tFenetre = useTranslations("fenetreDemande");
+  // Les offres refermées par « Plus tard » (leurs clés) ; une offre nouvelle a une autre clé et rouvre la feuille.
+  const [fermees, setFermees] = useState<ReadonlySet<string>>(new Set());
+  const [refus, setRefus] = useState<string | null>(null);
   if (combat.status !== "running") return null;
+  const dejaRepondu = () => setRefus(tFenetre(cleDuRefus("joueuse")));
   const opportunites = participants
     .filter((p) => p.id === moiId || p.mine)
     .flatMap((p) => p.opportunites.map((moverId) => ({ p, moverId, partant: participants.find((q) => q.id === moverId)?.label })))
     .flatMap(({ p, moverId, partant }) =>
-      partant === undefined ? [] : [<OffreOpportunite key={`${p.id}:${moverId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} moverId={moverId} attaquant={p.label} partant={partant} vue="joueuse" />]
+      partant === undefined || fermees.has(`opp:${p.id}:${moverId}`) ? [] : [<OffreOpportunite key={`opp:${p.id}:${moverId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} moverId={moverId} attaquant={p.label} partant={partant} vue="joueuse" deDeLaTable onDejaRepondu={dejaRepondu} />]
     );
   const reactions = participants
     .filter((p) => p.id === moiId)
     .flatMap((p) => (p.reactions ?? []).map((r) => ({ p, r, source: participants.find((q) => q.id === r.sourceId)?.label })))
     .flatMap(({ p, r, source }) =>
-      source === undefined ? [] : [<OffreReaction key={`${p.id}:${r.regle}:${r.sourceId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} sourceId={r.sourceId} regle={r.regle} reacteur={p.label} source={source} vue="joueuse" />]
+      source === undefined || fermees.has(`rea:${p.id}:${r.regle}:${r.sourceId}`) ? [] : [<OffreReaction key={`rea:${p.id}:${r.regle}:${r.sourceId}`} campaignId={campaignId} combatId={combat.id} reactorId={p.id} sourceId={r.sourceId} regle={r.regle} reacteur={p.label} source={source} vue="joueuse" deDeLaTable onDejaRepondu={dejaRepondu} />]
     );
   if (opportunites.length + reactions.length === 0) return null;
+  const cles = [...opportunites, ...reactions].map((o) => String(o.key));
   return (
-    <section aria-label={t("reactionsAria")} className="flex shrink-0 flex-col gap-2">
-      {opportunites}
-      {reactions}
-    </section>
+    <FenetreDeDemande
+      variante="feuille"
+      titre={tFenetre("titreReactionJoueuse")}
+      refus={refus}
+      onPlusTard={() => {
+        setFermees((avant) => new Set([...avant, ...cles]));
+        setRefus(null);
+      }}
+    >
+      <section aria-label={t("reactionsAria")} className="flex flex-col gap-2">
+        {opportunites}
+        {reactions}
+      </section>
+    </FenetreDeDemande>
   );
 }
 

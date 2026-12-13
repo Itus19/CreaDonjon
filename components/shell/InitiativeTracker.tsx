@@ -41,6 +41,8 @@ import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
 import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
+import FenetreDeDemande from "./combat/FenetreDeDemande";
+import { cleDuRefus, demandesDuBandeau, idDOffre, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
@@ -84,6 +86,7 @@ export default function InitiativeTracker({
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
+  const tFenetre = useTranslations("fenetreDemande");
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
@@ -123,6 +126,8 @@ export default function InitiativeTracker({
   const [vitessesPj, setVitessesPj] = useState<Record<string, number>>({});
   /** V4-158 : compte les relectures du combat, signal du journal (aucun sondage de plus). */
   const [relectures, setRelectures] = useState(0);
+  /** V4-162 : la fenêtre « Répondre à sa place » (la demande au moment de l'ouverture), son refus « déjà répondu » éventuel, la réponse partie. */
+  const [fenetreDemande, setFenetreDemande] = useState<{ demande: DemandeDuBandeau; refus: string | null; termine: boolean } | null>(null);
   const ecranLarge = useMatchMedia(`(min-width: ${LARGEUR_GRAND_ECRAN_PX}px)`);
   const [largeurRacine, mesurerRacine] = useLargeurElement();
   const grandEcran = estGrandEcran(ecranLarge, largeurRacine);
@@ -176,7 +181,12 @@ export default function InitiativeTracker({
         onJoue={relireApresOffre}
       />
     ) : null;
-  const offreUI = (o: (typeof offres)[number]) =>
+  /** V4-162 : l'autre côté a répondu le premier : la fenêtre le dit, puis l'écran se relit (l'offre disparaît). */
+  const refuserLaFenetre = () => {
+    setFenetreDemande((f) => (f ? { ...f, refus: tFenetre(cleDuRefus("mj"), { nom: f.demande.qui }) } : f));
+    relireApresOffre();
+  };
+  const offreUI = (o: (typeof offres)[number], dansFenetre = false) =>
     combat ? (
       <OffreOpportunite
         key={`${o.reactorId}:${o.moverId}`}
@@ -187,11 +197,12 @@ export default function InitiativeTracker({
         attaquant={o.attaquant}
         partant={o.partant}
         vue="mj"
-        onRepondu={relireApresOffre}
+        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
+        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
       />
     ) : null;
 
-  const reactionUI = (r: (typeof reactions)[number]) =>
+  const reactionUI = (r: (typeof reactions)[number], dansFenetre = false) =>
     combat ? (
       <OffreReaction
         key={`${r.reactorId}:${r.regle}:${r.sourceId}`}
@@ -203,7 +214,8 @@ export default function InitiativeTracker({
         reacteur={r.reacteur}
         source={r.source}
         vue="mj"
-        onRepondu={relireApresOffre}
+        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
+        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
       />
     ) : null;
 
@@ -665,6 +677,7 @@ export default function InitiativeTracker({
 
   // ---- grand écran : l'écran de bataille (V4-158) ----
   if (grandEcran) {
+    const demandes = demandesDuBandeau({ participants, offres, reactions, sauvegardes: sauvegardesDuCombat });
     const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length;
     return (
       <div ref={mesurerRacine} className="flex flex-col gap-3">
@@ -686,13 +699,18 @@ export default function InitiativeTracker({
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
           nombreEnAttente={nbReponses}
+          demandes={demandes}
+          onRepondre={(id) => {
+            const demande = demandes.find((d) => d.id === id);
+            if (demande) setFenetreDemande({ demande, refus: null, termine: false });
+          }}
           enAttente={
             <div className="flex flex-col gap-3">
               {offres.length + reactions.length > 0 && (
                 <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
                   <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
-                  {offres.map(offreUI)}
-                  {reactions.map(reactionUI)}
+                  {offres.map((o) => offreUI(o))}
+                  {reactions.map((x) => reactionUI(x))}
                 </section>
               )}
               {prets.length > 0 && (
@@ -741,6 +759,40 @@ export default function InitiativeTracker({
         />
         <ListeCombats combats={combatsList} actifId={combat.id} onChoisir={choisirCombat} onSupprimer={setASupprimer} />
         {dialogues}
+        {fenetreDemande && (() => {
+          const { demande, refus, termine } = fenetreDemande;
+          const offre = offres.find((o) => idDOffre(o) === demande.id);
+          const reaction = reactions.find((x) => idDeReaction(x) === demande.id);
+          const sauvegarde = sauvegardesDuCombat.find((d) => demande.id === `sav:${d.id}`);
+          // L'autre côté a répondu avant que la fenêtre ne s'ouvre ou pendant : la demande n'existe plus.
+          const disparue = !offre && !reaction && !sauvegarde && !termine;
+          return (
+            <FenetreDeDemande
+              variante="modale"
+              titre={tFenetre(demande.genre === "sauvegarde" ? "titreSauvegarde" : "titreReaction", { nom: demande.qui })}
+              note={tFenetre("note", { nom: demande.qui })}
+              refus={refus ?? (disparue ? tFenetre(cleDuRefus("mj"), { nom: demande.qui }) : null)}
+              termine={termine}
+              onPlusTard={() => setFenetreDemande(null)}
+            >
+              {offre && offreUI(offre, true)}
+              {reaction && reactionUI(reaction, true)}
+              {demande.genre === "sauvegarde" && (
+                <ListeSauvegardesMj
+                  campaignId={campaignId}
+                  demandes={sauvegarde ? [sauvegarde] : []}
+                  nomDeLaCible={() => demande.qui}
+                  deDeLaTable
+                  onDejaRepondue={refuserLaFenetre}
+                  onRepondue={() => {
+                    setFenetreDemande((f) => (f ? { ...f, termine: true } : f));
+                    apresSauvegarde();
+                  }}
+                />
+              )}
+            </FenetreDeDemande>
+          );
+        })()}
       </div>
     );
   }
@@ -778,8 +830,8 @@ export default function InitiativeTracker({
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
           <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable />
-          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map(offreUI)}</div>}
-          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map(reactionUI)}</div>}
+          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
+          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map(pretUI)}</div>}
         </section>
       )}
@@ -823,8 +875,8 @@ export default function InitiativeTracker({
                   }}
                   tourEnCours={`${combat.round}:${combat.turn_index}`}
                 />
-                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map(offreUI)}</li>}
-                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map(reactionUI)}</li>}
+                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map((o) => offreUI(o))}</li>}
+                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map((x) => reactionUI(x))}</li>}
                 {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map(pretUI)}</li>}
               </Fragment>
             ))}

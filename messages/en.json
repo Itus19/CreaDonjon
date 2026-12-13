@@ -2632,7 +2632,27 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "fenetreDemande": {
+    "titreReaction": "Reaction available · for {nom}",
+    "titreSauvegarde": "Saving throw requested · for {nom}",
+    "titreReactionJoueuse": "Reaction available",
+    "note": "The same window is open on {nom}'s phone. The first answer closes the other.",
+    "plusTard": "Later",
+    "fermer": "Close",
+    "dejaRepondu": {
+      "mj": "The GM has already answered.",
+      "joueuse": "{nom} has already answered."
+    }
+  },
   "bataille": {
+    "demandes": {
+      "aria": "Answers awaited",
+      "pastille": "to answer",
+      "repondre": "Answer for them",
+      "opportunite": "{nom}: opportunity attack on {objet}",
+      "reaction": "{nom}: reaction against {objet}",
+      "sauvegarde": "{nom}: {objet}"
+    },
     "aria": "Battle screen",
     "ordreDuTour": "Turn order",
     "creatureSelectionnee": "Selected creature",

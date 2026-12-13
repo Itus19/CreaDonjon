@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import PoigneeVerticale from "@/components/shared/PoigneeVerticale";
 import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import { entreesDuJournal, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
 import JournalDuCombat from "./JournalDuCombat";
@@ -54,6 +55,8 @@ export default function EcranDeBataille({
   corrections,
   rendreLeFil,
   enPause = false,
+  demandes = [],
+  onRepondre,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -82,6 +85,10 @@ export default function EcranDeBataille({
   rendreLeFil?: (p: { entrees: EntreeJournal[]; erreur: string | null; cartes: ReactNode }) => ReactNode;
   /** V4-165 : l'écran est masqué (la vue « Récit » a la place) : le fil du combat ne se relit pas. */
   enPause?: boolean;
+  /** V4-162 : ce qu'on demande à un PJ (réaction, sauvegarde) ; une ligne dans le bandeau doré, une pastille sur son rang. */
+  demandes?: readonly DemandeDuBandeau[];
+  /** V4-162 : « Répondre à sa place » ouvre la fenêtre de cette demande. */
+  onRepondre?: (id: string) => void;
 }) {
   const t = useTranslations("bataille");
   const centre = useRef<HTMLDivElement | null>(null);
@@ -102,11 +109,12 @@ export default function EcranDeBataille({
       {messages}
       <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
         <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("ordreDuTour")}>
-          <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} />
+          <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} aRepondre={participantsARepondre(demandes)} />
         </aside>
 
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
-          <section className="min-h-0 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
+          <section className="flex min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
+            <div className="min-h-0 flex-1">
             <PlanCombat
               remplir
               jetons={jetonsDepuisLignes(participants, actifId)}
@@ -118,6 +126,19 @@ export default function EcranDeBataille({
               selectionId={selectionId}
               onSelection={onSelection}
             />
+            </div>
+            {demandes.length > 0 && (
+              <ul className="flex shrink-0 flex-col gap-1 rounded-xl border border-accent bg-accent/10 px-3 py-1.5" aria-label={t("demandes.aria")} data-testid="bandeau-demandes">
+                {demandes.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="min-w-0 flex-1 text-sm text-ink">{t(`demandes.${d.genre}`, { nom: d.qui, objet: d.objet })}</span>
+                    <button type="button" onClick={() => onRepondre?.(d.id)} className="min-h-9 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover">
+                      {t("demandes.repondre")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <PoigneeVerticale conteneur={centre} fraction={fraction} min={BORNES.min} max={BORNES.max} onChange={definirFraction} etiquette={t("poignee")} />
           <div className="min-h-0" style={{ flex: `${1 - fraction} 1 0` }}>

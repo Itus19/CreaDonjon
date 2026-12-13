@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
+import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
+import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
 import { repondreReactionTable } from "@/lib/ui/reactionTableApi";
 
 /**
@@ -23,6 +26,8 @@ export default function OffreReaction({
   source,
   vue,
   onRepondu,
+  onDejaRepondu,
+  deDeLaTable = false,
 }: {
   campaignId: string;
   combatId: string;
@@ -33,6 +38,10 @@ export default function OffreReaction({
   source: string;
   vue: "mj" | "joueuse";
   onRepondu?: () => void;
+  /** V4-162 : la première réponse a gagné, l'autre côté a déjà répondu (409). La fenêtre qui porte l'offre affiche le refus et se ferme. */
+  onDejaRepondu?: () => void;
+  /** V4-162 : ajoute « Dé de la table » (un d20 saisi seul ; le serveur lance les dés de l'arme). */
+  deDeLaTable?: boolean;
 }) {
   const t = useTranslations("reactionTable");
   // V4-109 : Contresort d'un monstre sur le sort suspendu d'un personnage (MJ seul), ou Représailles.
@@ -40,13 +49,17 @@ export default function OffreReaction({
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  async function repondre(reagir: boolean) {
+  async function repondre(reagir: boolean, tableDice?: readonly DeSaisiUi[]) {
     setBusy(true);
     setErreur(null);
     try {
-      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir }, t("erreur"));
+      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir, ...(tableDice ? { tableDice } : {}) }, t("erreur"));
       onRepondu?.();
     } catch (e) {
+      if (e instanceof ErreurDeReponse && estUnRefusDejaRepondu(e.statut) && onDejaRepondu) {
+        onDejaRepondu();
+        return;
+      }
       console.error("Réponse à la réaction en échec", e);
       setErreur(e instanceof Error ? e.message : t("erreur"));
     } finally {
@@ -88,6 +101,7 @@ export default function OffreReaction({
           {t("laisser")}
         </button>
       </div>
+      {deDeLaTable && !contresort && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}
