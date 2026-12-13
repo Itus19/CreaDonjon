@@ -24,7 +24,7 @@ import { TAILLES, type Taille } from "./tailles";
 
 const zDonnees = z.object({
   surcoutParMetre: z.object({ escalade: z.number().min(0), nage: z.number().min(0), reptation: z.number().min(0), traine: z.number().min(0), terrainDifficile: z.number().min(0) }),
-  saut: z.object({ elanMinMetres: z.number().positive(), facteurSansElan: z.number().positive().max(1), ddAtterrissageDifficile: z.number().int().positive() }),
+  saut: z.object({ elanMinMetres: z.number().positive(), facteurSansElan: z.number().positive().max(1), ddAtterrissageDifficile: z.number().int().positive(), ddObstacleBas: z.number().int().positive(), fractionObstacleBas: z.number().positive().max(1) }),
   traverser: z.object({ ecartDeTailleLibre: z.number().int().positive(), taillesToujoursFranchissables: z.array(z.enum(TAILLES)) }),
 });
 
@@ -105,6 +105,21 @@ export function elanDuSaut(p: { dejaParcouru: number; demandeElan: boolean; rest
   if (p.dejaParcouru >= min - 1e-9) return { elan: true, coutElan: 0 };
   if (p.demandeElan && p.reste >= min + p.saut - 1e-9) return { elan: true, coutElan: min };
   return { elan: false, coutElan: 0 };
+}
+
+/** Le DD du test de Force (Athlétisme) pour franchir un obstacle bas d'un saut en longueur (option du MJ, SRD). */
+export const DD_OBSTACLE_BAS = D.saut.ddObstacleBas;
+
+/**
+ * V4-182 — un obstacle sur la trajectoire d'un saut en longueur (SRD, Saut en
+ * longueur : « un obstacle bas, pas plus haut que le quart de la longueur du
+ * saut, demande un test de Force (Athlétisme) DD 10 ; sinon, on le heurte »).
+ * Hauteur inconnue : `libre` (le moteur n'invente pas la hauteur). Plus haut
+ * que le quart : `trop_haut`, on ne le franchit pas d'un saut en longueur.
+ */
+export function obstacleDuSaut(p: { hauteur: number | null; longueur: number }): "libre" | "test" | "trop_haut" {
+  if (p.hauteur === null) return "libre";
+  return p.hauteur <= p.longueur * D.saut.fractionObstacleBas + 1e-9 ? "test" : "trop_haut";
 }
 
 /**

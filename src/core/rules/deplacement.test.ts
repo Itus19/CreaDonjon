@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allureDuTexte,
+  obstacleDuSaut,
   chuteDuVol,
   etatDeVolApres,
   sautALaTable,
@@ -240,5 +241,13 @@ describe("V4-182 — être en vol, et tomber (SRD : Vol ; Chute)", () => {
     expect(chuteDuVol({ enVol: null, etats: ["prone"], vitesseVol: 18 })).toBeNull();
     // Sa vitesse de vol tombée à rien (une Forme sauvage qui finit) : il tombe aussi.
     expect(chuteDuVol({ enVol: { metres: 3 }, etats: [], vitesseVol: 0 })).toBe(3);
+  });
+});
+
+describe("V4-182 — un obstacle bas sur un saut en longueur (SRD : Saut en longueur, option du MJ)", () => {
+  it("une table (0,8 m) sur un saut de 4,5 m : test d'Athlétisme ; une armoire (2 m) : trop haute ; hauteur inconnue : libre", () => {
+    expect(obstacleDuSaut({ hauteur: 0.8, longueur: 4.5 })).toBe("test");
+    expect(obstacleDuSaut({ hauteur: 2, longueur: 4.5 })).toBe("trop_haut");
+    expect(obstacleDuSaut({ hauteur: null, longueur: 4.5 })).toBe("libre");
   });
 });
