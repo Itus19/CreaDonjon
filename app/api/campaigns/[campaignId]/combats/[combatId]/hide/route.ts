@@ -43,7 +43,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     locale: (await getLocale()) as Locale,
   });
   // V4-90 : à découvert sur le plan, la raison en mots (qui le voit).
-  if (!result.ok && result.reason === "no_cover") return NextResponse.json({ error: result.message }, { status: 409 });
+  if (!result.ok && (result.reason === "no_cover" || result.reason === "interdit")) return NextResponse.json({ error: result.message }, { status: 409 });
   if (!result.ok) {
     const { status, error } = MESSAGES[result.reason];
     return NextResponse.json({ error }, { status });

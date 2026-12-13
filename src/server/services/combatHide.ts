@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { resolveCheckRoll } from "@/src/core/rules/action";
+import { seCacherPour } from "@/src/server/services/turnBudgetWrite";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
@@ -27,10 +28,12 @@ type TypedClient = SupabaseClient<Database>;
 export { DD_SE_CACHER };
 
 export type HideResult =
-  | { ok: true; participantId: string; total: number; hidden: boolean }
+  | { ok: true; participantId: string; total: number; hidden: boolean; /** V4-183 : payé en action bonus (Ruse). */ enBonus: boolean; /** Hors budget : l'action était déjà prise (signalé, pas bloqué). */ over: boolean }
   | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" }
   /** V4-90 : posée sur le plan, à découvert (ni abri important ni visibilité nulle) : refusé sans dé. */
-  | { ok: false; reason: "no_cover"; message: string };
+  | { ok: false; reason: "no_cover"; message: string }
+  /** V4-183 : un état interdit l'action (son nom dans le message) : rien n'est lancé ni payé. */
+  | { ok: false; reason: "interdit"; message: string };
 
 /**
  * V3.1-181 (ADR 0078) — Se cacher. Le serveur lance le test (règle 8) : la
@@ -85,6 +88,10 @@ export async function hideParticipant(
   });
   const condition = conditionPourSeCacher(vues);
   if (!condition.ok) return { ok: false, reason: "no_cover", message: raisonSansAbri(ctx?.entityName ?? row.label, condition.vuPar) };
+
+  // V4-183 : se cacher est l'action du tour (l'action bonus par la Ruse), payée avant le dé.
+  const paye = await seCacherPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, enBonusPermis: ctx?.sheet.bonusActionOptions ?? [], attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId });
+  if (paye?.interdit) return { ok: false, reason: "interdit", message: `${ctx?.entityName ?? row.label} ne peut pas se cacher (${paye.interdit}).` };
 
   let modificateur = 0;
   let avantage: "normal" | "advantage" | "disadvantage" = "normal";
@@ -148,5 +155,5 @@ export async function hideParticipant(
     }
     await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm, locale: params.locale });
   }
-  return { ok: true, participantId: row.id, total: jet.total, hidden: cache };
+  return { ok: true, participantId: row.id, total: jet.total, hidden: cache, enBonus: paye?.enBonus === true, over: paye?.over === true };
 }

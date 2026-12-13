@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { ABILITIES, HP_GAIN_CHOICES, SKILLS, type Ability, type Skill } from "@/src/core/rules/sheet";
@@ -156,6 +157,12 @@ export const hitDiceChangeSchema = z.object({
 });
 
 /** V2.1-26 : meme forme que l'epuisement, clampe a [0, 5] cote serveur (`changeInspiration`). */
+/** V4-183 (choix A) : l'ordre des effets simultanés posé d'avance pour le personnage. */
+export const effectOrderSchema = z.object({
+  campaignId: z.string().uuid(),
+  preference: z.enum(PREFERENCES_D_ORDRE),
+});
+
 export const inspirationChangeSchema = z.object({
   campaignId: campaignIdField,
   delta: z.number().int(),

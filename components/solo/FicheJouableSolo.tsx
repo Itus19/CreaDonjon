@@ -40,6 +40,8 @@ import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { MOTS_FAIM, MOTS_SOIF, type JaugeFaim, type JaugeSoif } from "@/src/core/rules/survival";
+import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
+import OrdreDesEffets from "@/components/shell/combat/OrdreDesEffets";
 
 /**
  * V3-D5 — La colonne droite de l'écran solo : la fiche jouable, au format
@@ -119,7 +121,9 @@ export interface ContexteEnTete {
   busy: boolean;
   /** Vitesse au sol de la fiche calculée, en mètres du plan (5 pieds = 1,5 m) ; pas de rechargement. */
   vitesseMetres: number;
-  ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions", corps: Record<string, unknown>) => Promise<boolean>;
+  ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions" | "effect-order", corps: Record<string, unknown>) => Promise<boolean>;
+  /** V4-183 : l'ordre des effets simultanés posé d'avance (absent : soins d'abord). */
+  ordreDesEffets: PreferenceDOrdre | undefined;
 }
 
 export default function FicheJouableSolo({
@@ -537,6 +541,7 @@ export default function FicheJouableSolo({
           controls: remote?.controls,
           busy,
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
+          ordreDesEffets: runtimeState?.ordre_des_effets,
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
         })
       ) : (
@@ -549,6 +554,10 @@ export default function FicheJouableSolo({
           proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
           inspiration={inspiration}
         />
+      )}
+      {/* V4-183 (esquisse A) : l'ordre des effets simultanés, posé d'avance ; en solo, sous l'en-tête. */}
+      {!enTete && (
+        <OrdreDesEffets valeur={runtimeState?.ordre_des_effets} occupe={busy} permis onChoisir={(preference) => void postAction("effect-order", { campaignId, preference })} />
       )}
 
       {survie && <JaugesSurvie faim={survie.faim} soif={survie.soif} />}

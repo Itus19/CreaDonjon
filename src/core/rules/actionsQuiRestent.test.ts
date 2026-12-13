@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONS_SRD, lireActionsSrd, outilSrd } from "./actionsSrd";
 import { conditionPourSeCacher, raisonSansAbri, DD_SE_CACHER } from "./cache";
-import { attitudeDnd, classerDemande, estUneInfluence, faitSansTest, lireDemande, testDInfluence, type Demande } from "./influence";
-import { competencePourLaCreature, etudeDeLaCreature } from "./etudier";
+import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, noterInfluenceRatee, nomsDesLangues, testDInfluence, type Demande } from "./influence";
+import { ceQuOnApprend, competencePourLaCreature, etudeDeLaCreature } from "./etudier";
 import { cleDOutil, testAvecOutil, usageDOutil, usagesParCompetence } from "./outils";
 import { EMPTY_TURN_BUDGET, interagirAvecUnObjet, spendTurnBudget } from "./turnBudget";
-import { ordreDesEffetsSimultanes } from "./effetsSimultanes";
-import { DEMANDES_FR } from "../../i18n/fr";
+import { ordreDesEffetsSimultanes, PREFERENCES_D_ORDRE, type PreferenceDOrdre } from "./effetsSimultanes";
+import { payerSeCacher } from "./actionsCommunes";
+import { DEMANDES_FR, LANGUAGE_LABELS_FR } from "../../i18n/fr";
+import { mergeRuntimeState } from "./runtimeState";
+import { defaultRuntimeState } from "../schemas/runtimeState";
 
 describe("V4-90 — les données du SRD", () => {
   it("se lisent et se valident ; un chiffre mal saisi casse le chargement", () => {
@@ -137,6 +140,13 @@ describe("V4-90 — les effets simultanés", () => {
   it("sans choix, l'ordre fixe : les soins d'abord, puis le plus ancien", () => {
     expect(ordreDesEffetsSimultanes(lot, { cle: (x) => x.cle, soigne: (x) => x.soin }).map((x) => x.cle)).toEqual(["regeneration", "poison", "brulure"]);
   });
+  it("V4-183 (choix A de l'auteur) : la préférence du personnage, soins d'abord, dégâts d'abord ou ordre d'arrivée", () => {
+    const ordre = (preference: PreferenceDOrdre) => ordreDesEffetsSimultanes(lot, { cle: (x) => x.cle, soigne: (x) => x.soin, preference }).map((x) => x.cle);
+    expect(ordre("soins")).toEqual(["regeneration", "poison", "brulure"]);
+    expect(ordre("degats")).toEqual(["poison", "brulure", "regeneration"]);
+    expect(ordre("arrivee")).toEqual(["poison", "regeneration", "brulure"]);
+    expect(PREFERENCES_D_ORDRE).toEqual(["soins", "degats", "arrivee"]);
+  });
   it("le choix de qui contrôle la créature l'emporte", () => {
     expect(ordreDesEffetsSimultanes(lot, { cle: (x) => x.cle, soigne: (x) => x.soin, choix: ["brulure"] }).map((x) => x.cle)).toEqual(["brulure", "regeneration", "poison"]);
   });
@@ -149,5 +159,89 @@ describe("V4-90 — ce qu'une étude réussie apprend d'une créature", () => {
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "religion" }, total: 15, dc: 15, npc, known: new Set() })).toEqual(["trait:0"]);
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "religion" }, total: 25, dc: 15, npc, known: new Set(["trait:0"]) })).toEqual(["action:0", "action:1", "ac", "hp"]);
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "history" }, total: 12, dc: 15, npc, known: new Set() })).toEqual([]);
+  });
+});
+
+describe("V4-183 — se cacher paie l'action", () => {
+  const debut = { ...EMPTY_TURN_BUDGET, at: "1:0" };
+  it("se cacher prend l'action du tour", () => {
+    const r = payerSeCacher(debut, { enBonusPermis: [], attacksPerAction: 1 });
+    expect(r).toMatchObject({ enBonus: false, over: false });
+    expect(r.budget.action).toBe(0);
+  });
+  it("avec la Ruse, l'action déjà prise : en action bonus", () => {
+    const apres = spendTurnBudget(debut, "action", 1).budget;
+    const r = payerSeCacher(apres, { enBonusPermis: ["hide"], attacksPerAction: 1 });
+    expect(r).toMatchObject({ enBonus: true, over: false });
+    expect(r.budget.bonus).toBe(0);
+  });
+  it("sans la Ruse, l'action déjà prise : hors budget, signalé", () => {
+    const apres = spendTurnBudget(debut, "action", 1).budget;
+    expect(payerSeCacher(apres, { enBonusPermis: [], attacksPerAction: 1 }).over).toBe(true);
+  });
+});
+
+describe("V4-183 — Influencer : la langue comprise", () => {
+  const noms = nomsDesLangues(LANGUAGE_LABELS_FR);
+  it("une créature qui parle le commun comprend un personnage (qui le parle toujours)", () => {
+    expect(comprendLaPersonne("Commun, gobelin", ["common"], noms)).toBe(true);
+  });
+  it("le Sous-commun n'est pas le Commun", () => {
+    expect(comprendLaPersonne("Sous-commun", ["common", "elvish"], noms)).toBe(false);
+    expect(comprendLaPersonne("Undercommon", ["common", "undercommon"], noms)).toBe(true);
+  });
+  it("aucune langue : ne comprend pas ; télépathie : comprend ; non dit : on ne sait pas", () => {
+    expect(comprendLaPersonne("—", ["common"], noms)).toBe(false);
+    expect(comprendLaPersonne("aucune", ["common"], noms)).toBe(false);
+    expect(comprendLaPersonne("Profond, télépathie 36 m", ["common"], noms)).toBe(true);
+    expect(comprendLaPersonne(undefined, ["common"], noms)).toBeNull();
+    expect(comprendLaPersonne("les langues de son créateur", ["common"], noms)).toBeNull();
+  });
+  it("comprend le draconique sans le parler : comprend qui parle draconique", () => {
+    expect(comprendLaPersonne("comprend le draconique mais ne le parle pas", ["common", "draconic"], noms)).toBe(true);
+  });
+  it("seules la Tromperie et la Persuasion demandent d'être compris", () => {
+    expect(influenceExigeDEtreCompris("persuasion")).toBe(true);
+    expect(influenceExigeDEtreCompris("deception")).toBe(true);
+    expect(influenceExigeDEtreCompris("intimidation")).toBe(false);
+  });
+});
+
+describe("V4-183 — Influencer : attendre 24 heures après un échec", () => {
+  const t0 = { day: 3, hour: 10, minute: 0 };
+  it("la même demande, de la même manière, attend 24 heures", () => {
+    const ratees = noterInfluenceRatee([], { cible: "npc", demande: "laisser_passer", skill: "persuasion" }, t0);
+    expect(ratees[0]?.jusqua).toEqual({ day: 4, hour: 10, minute: 0 });
+    expect(influenceEnAttente(ratees, { cible: "npc", demande: "laisser_passer", skill: "persuasion" }, { day: 4, hour: 9, minute: 59 })).not.toBeNull();
+    expect(influenceEnAttente(ratees, { cible: "npc", demande: "laisser_passer", skill: "persuasion" }, { day: 4, hour: 10, minute: 0 })).toBeNull();
+  });
+  it("une autre manière (compétence) ou une autre demande est permise", () => {
+    const ratees = noterInfluenceRatee([], { cible: "npc", demande: "laisser_passer", skill: "persuasion" }, t0);
+    expect(influenceEnAttente(ratees, { cible: "npc", demande: "laisser_passer", skill: "intimidation" }, t0)).toBeNull();
+    expect(influenceEnAttente(ratees, { cible: "npc", demande: "renseigner", skill: "persuasion" }, t0)).toBeNull();
+    expect(influenceEnAttente(ratees, { cible: "autre", demande: "laisser_passer", skill: "persuasion" }, t0)).toBeNull();
+  });
+  it("noter un nouvel échec remplace l'ancien et oublie les échus", () => {
+    let r = noterInfluenceRatee([], { cible: "a", demande: null, skill: "persuasion" }, t0);
+    r = noterInfluenceRatee(r, { cible: "b", demande: null, skill: "persuasion" }, { day: 5, hour: 0, minute: 0 });
+    expect(r.map((x) => x.cible)).toEqual(["b"]);
+  });
+});
+
+describe("V4-183 — étudier un monstre du ruleset : ce qu'on apprend, en mots", () => {
+  const monstre = { traits: ["Fuite agile"], actions: ["Cimeterre", "Arc court"], ac: 15, hp: 7 };
+  it("de justesse : les traits ; avec de la marge : les actions, puis CA et PV", () => {
+    expect(ceQuOnApprend(["trait:0"], monstre)).toBe("traits : Fuite agile");
+    expect(ceQuOnApprend(["trait:0", "action:0", "action:1", "ac", "hp"], monstre)).toBe("traits : Fuite agile ; actions : Cimeterre, Arc court ; CA 15 ; 7 PV");
+    expect(ceQuOnApprend([], monstre)).toBeNull();
+  });
+});
+
+describe("V4-183 — la préférence d'ordre se garde dans l'état de jeu", () => {
+  it("posée, elle reste au patch suivant qui n'y touche pas", () => {
+    const pose = mergeRuntimeState(defaultRuntimeState(), { ordre_des_effets: "degats" });
+    expect(pose.ordre_des_effets).toBe("degats");
+    expect(mergeRuntimeState(pose, { inspiration: 1 }).ordre_des_effets).toBe("degats");
+    expect(mergeRuntimeState(defaultRuntimeState(), { inspiration: 1 }).ordre_des_effets).toBeUndefined();
   });
 });

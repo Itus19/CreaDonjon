@@ -2832,6 +2832,12 @@
     "actionInterdite": "{nom}: not possible, {etat}.",
     "discretion": "Hide: Stealth check {total}.",
     "interaction": "Interaction",
+    "ordreDesEffets": {
+      "titre": "Simultaneous effects:",
+      "soins": "Healing first",
+      "degats": "Damage first",
+      "arrivee": "In order of arrival"
+    },
     "restantes": {
       "ouvrir": "{nom}…",
       "chargement": "Reading creatures and tools…",
@@ -2845,7 +2851,8 @@
       "usage": "{nom} (DC {dd})",
       "erreur": "The action could not be played.",
       "nomInteraction": "This action",
-      "horsBudget": "The turn's action was already taken."
+      "horsBudget": "The turn's action was already taken.",
+      "cacherEnBonus": "Paid as a bonus action (Cunning Action)."
     },
     "noteVolet": "Combat panel",
     "base": {

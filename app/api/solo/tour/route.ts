@@ -389,6 +389,8 @@ export async function POST(request: NextRequest) {
         : // V4-90 : aucun test n'est dû (Influence accordée ou refusée, se cacher à découvert) ; le fait du moteur le dit.
           outcome.kind === "sans_test"
           ? { kind: "free", sansJet: { raison: "sans_test", fait: outcome.fait } }
+          : outcome.kind === "refus"
+          ? { kind: "free", sansJet: { raison: "refus", fait: outcome.fait } }
           : { kind: "free", sansJet: { raison: "automatique", what: outcome.what, dc: outcome.dc } };
   }
 

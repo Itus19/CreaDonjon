@@ -190,7 +190,8 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
     case "ability_check":
       return { kind: "action" };
     case "free":
-      return typeof detail.resolution === "string" && detail.resolution.startsWith("sans_jet_") ? { kind: "action" } : { kind: "none" };
+      // V4-183 : un geste refusé avant d'avoir lieu (se cacher à découvert) ne coûte rien.
+      return typeof detail.resolution === "string" && detail.resolution.startsWith("sans_jet_") && detail.resolution !== "sans_jet_refus" ? { kind: "action" } : { kind: "none" };
     default:
       return { kind: "none" };
   }

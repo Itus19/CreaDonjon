@@ -77,6 +77,7 @@ import {
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
@@ -543,7 +544,9 @@ export type SansJet =
   /** V4-110 : le test rate d'office (Assourdi : un test qui demande l'ouïe). */
   | { raison: "echec_automatique"; what: string; pourquoi: string }
   /** V4-90 : aucun test n'est dû (Influence accordée ou refusée sans test, se cacher à découvert) ; le fait du moteur, en mots. */
-  | { raison: "sans_test"; fait: string };
+  | { raison: "sans_test"; fait: string }
+  /** V4-183 : le geste n'a pas lieu (se cacher à découvert) : dit, et rien n'est payé sur le tour. */
+  | { raison: "refus"; fait: string };
 
 /**
  * V3.2-24 : `tier`, le palier rendu par le classement du modèle — posé par la
@@ -1029,7 +1032,7 @@ export async function executeIntent(
     if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
     if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
     if (sansJet?.raison === "echec_automatique") facts.push(`${sansJet.what} : échec automatique, ${sansJet.pourquoi}.`);
-    if (sansJet?.raison === "sans_test") facts.push(sansJet.fait);
+    if (sansJet?.raison === "sans_test" || sansJet?.raison === "refus") facts.push(sansJet.fait);
     // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
     const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
     if (oracle) facts.push(oracleFact(oracle));
@@ -1253,6 +1256,8 @@ export type ProposeIntentOutcome =
   | { kind: "auto_fail"; what: string; pourquoi: string }
   /** V4-90 : aucun test n'est dû, le fait le dit (accord ou refus d'Influence, se cacher à découvert). */
   | { kind: "sans_test"; fait: string }
+  /** V4-183 : refusé avant tout geste (se cacher à découvert) : gratuit. */
+  | { kind: "refus"; fait: string }
   | { error: IntentErrorReason };
 
 interface PendingBasis {
@@ -1494,16 +1499,17 @@ export async function proposeIntentRequest(
   // V4-90 : sur le plan, sans abri important ni visibilité nulle face à un ennemi, se cacher est refusé, sans dé.
   if (cacheEnCombat) {
     const refus = await refusDeSeCacherSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, worldId: params.world.id, locale: params.locale, fiche: ctx });
-    if (refus) return { kind: "sans_test", fait: refus };
+    if (refus) return { kind: "refus", fait: refus };
   }
 
   // V4-90 (Influence, option A de l'auteur) : un test de Charisme ou de Dressage sur un présent : accord ou refus sans
   // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
   const influence =
     !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
-      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label })
+      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
       : null;
   if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
+  if (influence?.kind === "refus") return { kind: "refus", fait: influence.fait };
   if (influence?.kind === "test") {
     basis.what = `${basis.what}, ${influence.note}`;
     if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
@@ -1656,6 +1662,7 @@ export async function proposeIntentRequest(
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     ...(moine ? moine.pending : {}),
+    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande } } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -2226,6 +2233,16 @@ async function finishResolution(
     if (events) {
       const fired = await fireForRoll(supabase, { ctx, sheet: ctx.sheet, events }, verdict, total, pending.dc);
       firedTriggers = fired?.effects ?? [];
+    }
+  }
+
+  // V4-183 : une Influence ratée : la même demande, de la même manière, attendra 24 heures (heure de jeu de la scène).
+  if (pending.influence && verdict === "fail" && pending.kind === "skill_check") {
+    const scene = await getSceneState(supabase, params.campaignId);
+    if (scene) {
+      const demande = (DEMANDES as readonly string[]).includes(pending.influence.demande ?? "") ? (pending.influence.demande as Demande) : null;
+      const influencesRatees = noterInfluenceRatee(scene.influencesRatees ?? [], { cible: pending.influence.npc_id, demande, skill: pending.action_id as Skill }, scene.time);
+      await putSceneState(supabase, { campaignId: params.campaignId, state: { ...scene, influencesRatees }, updatedBy: params.callerId });
     }
   }
 

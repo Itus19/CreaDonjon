@@ -83,7 +83,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (388 Ko, 31 sections)
+## OutilsMJ.dc.html (389 Ko, 31 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|

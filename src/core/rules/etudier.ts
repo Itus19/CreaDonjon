@@ -28,3 +28,26 @@ export function etudeDeLaCreature(p: { demandee: Skill; typeDeCreature: string |
   if (!juste) return null;
   return { competence: juste, changee: juste !== p.demandee };
 }
+
+/**
+ * V4-183 — ce qu'une étude réussie apprend d'un monstre sans fiche du wiki
+ * (un monstre du ruleset, à la table), en mots : les facettes découvertes
+ * (`facetsRevealedByCheck` : `trait:i`, `action:i`, `ac`, `hp`) lues sur son
+ * bloc de stats. `null` : rien d'appris.
+ */
+export function ceQuOnApprend(facettes: readonly string[], monstre: { traits: readonly string[]; actions: readonly string[]; ac: number | null; hp: number | null }): string | null {
+  const indices = (prefixe: string, noms: readonly string[]) =>
+    facettes.filter((f) => f.startsWith(`${prefixe}:`)).flatMap((f) => {
+      const nom = noms[Number(f.slice(prefixe.length + 1))];
+      return nom ? [nom] : [];
+    });
+  const traits = indices("trait", monstre.traits);
+  const actions = indices("action", monstre.actions);
+  const morceaux = [
+    ...(traits.length > 0 ? [`traits : ${traits.join(", ")}`] : []),
+    ...(actions.length > 0 ? [`actions : ${actions.join(", ")}`] : []),
+    ...(facettes.includes("ac") && monstre.ac !== null ? [`CA ${monstre.ac}`] : []),
+    ...(facettes.includes("hp") && monstre.hp !== null ? [`${monstre.hp} PV`] : []),
+  ];
+  return morceaux.length > 0 ? morceaux.join(" ; ") : null;
+}

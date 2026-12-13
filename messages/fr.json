@@ -2837,6 +2837,12 @@
     "actionInterdite": "{nom} : impossible, {etat}.",
     "discretion": "Se cacher : test de Discrétion {total}.",
     "interaction": "Interaction",
+    "ordreDesEffets": {
+      "titre": "Effets au même moment :",
+      "soins": "Soins d'abord",
+      "degats": "Dégâts d'abord",
+      "arrivee": "Dans l'ordre d'arrivée"
+    },
     "restantes": {
       "ouvrir": "{nom}…",
       "chargement": "Lecture des créatures et des outils…",
@@ -2850,7 +2856,8 @@
       "usage": "{nom} (DD {dd})",
       "erreur": "Le geste n'a pas pu être joué.",
       "nomInteraction": "Ce geste",
-      "horsBudget": "L'action du tour était déjà prise."
+      "horsBudget": "L'action du tour était déjà prise.",
+      "cacherEnBonus": "Payé en action bonus (Ruse)."
     },
     "noteVolet": "Volet de combat",
     "base": {

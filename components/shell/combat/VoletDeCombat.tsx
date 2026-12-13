@@ -13,6 +13,7 @@ import { actionsDeBaseDuVolet, capsuleDuTour, droitsDuVolet, resteAFaire, type D
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
+import OrdreDesEffets from "./OrdreDesEffets";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
 /**
@@ -118,15 +119,19 @@ function HautDuVolet({
   bandeau,
   etats,
   tour,
+  ordre,
 }: {
   bandeau: Parameters<typeof BandeauDeCombat>[0];
   etats: Parameters<typeof CapsuleDesEtats>[0];
   tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean | undefined } | null;
+  /** V4-183 (esquisse A) : l'ordre des effets simultanés d'un personnage, sous la capsule du tour. */
+  ordre?: ReactNode;
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-1.5">
       <BandeauDeCombat {...bandeau} {...(tour ? { reste: resteAFaire(tour.capsule) } : {})} />
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
+      {tour && ordre}
       <CapsuleDesEtats {...etats} />
     </div>
   );
@@ -170,6 +175,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, onCorrections }: { 
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
       }}
       tour={capsule(tour, contexte.vitesseMetres)}
+      ordre={<OrdreDesEffets valeur={contexte.ordreDesEffets} occupe={contexte.busy} permis={estMj || contexte.controls !== undefined} onChoisir={(preference) => void contexte.ecrire("effect-order", { preference })} />}
     />
   );
 }
@@ -329,7 +335,8 @@ function ActionsDeBase(props: VoletDeCombatProps) {
     setRetour(null);
     try {
       const r = await seCacher(campaignId, tour.combatId, tour.participantId, t("erreurCacher"));
-      setRetour({ texte: t("discretion", { total: r.total }), erreur: false });
+      const cout = r.enBonus ? ` ${t("restantes.cacherEnBonus")}` : r.over ? ` ${t("restantes.horsBudget")}` : "";
+      setRetour({ texte: `${t("discretion", { total: r.total })}${cout}`, erreur: false });
       apresGeste?.();
     } catch (e) {
       console.error("Se cacher en échec", e);

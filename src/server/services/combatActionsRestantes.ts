@@ -5,16 +5,16 @@ import { resolveCheckRoll } from "@/src/core/rules/action";
 import { SKILL_ABILITIES, usesProficiency, type Skill } from "@/src/core/rules/sheet";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { ACTIONS_SRD, outilSrd } from "@/src/core/rules/actionsSrd";
-import { attitudeDnd, estUneInfluence, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
-import { competencePourLaCreature } from "@/src/core/rules/etudier";
+import { attitudeDnd, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
+import { ceQuOnApprend, competencePourLaCreature } from "@/src/core/rules/etudier";
 import { testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
 import { facetsRevealedByCheck } from "@/src/core/rules/facetReveal";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
-import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getActiveCombatForCampaign, getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getClaimedCharacterEntityId, isCampaignGm, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -27,10 +27,12 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { interagirPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { serverRng } from "@/src/server/services/rng";
-import { SKILL_LABELS_FR } from "@/src/i18n/fr";
+import { LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
+
+const NOMS_DES_LANGUES = nomsDesLangues(LANGUAGE_LABELS_FR);
 
 /** Ce qu'on joue : l'interaction gratuite, Influencer, Étudier, ou Utiliser un outil. */
 export type ActionRestante =
@@ -91,17 +93,17 @@ async function profilDeLaLigne(
   row: CombatParticipantRow,
   worldId: string,
   locale: Locale,
-): Promise<{ int: number | null; type: string | null; skills: { name: string; bonus: number }[]; abilities: Record<string, number> | null }> {
+): Promise<{ int: number | null; type: string | null; skills: { name: string; bonus: number }[]; abilities: Record<string, number> | null; langues: string | null }> {
   if (row.rule_key) {
     const entry = await getRuleEntryForWorld(supabase, worldId, row.rule_key, locale);
     const stat = zStatBlockBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "stat_block")?.data);
-    if (stat.success) return { int: stat.data.abilities.int, type: typeDeCreatureSrd(stat.data.creature_type), skills: stat.data.skills ?? [], abilities: stat.data.abilities };
+    if (stat.success) return { int: stat.data.abilities.int, type: typeDeCreatureSrd(stat.data.creature_type), skills: stat.data.skills ?? [], abilities: stat.data.abilities, langues: stat.data.languages ?? null };
   } else if (row.entity_id) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [row.entity_id], "statblock");
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
-    if (lu?.success) return { int: lu.data.abilities.int, type: typeDeCreatureSrd(lu.data.creature_type), skills: Object.entries(lu.data.skills ?? {}).map(([name, bonus]) => ({ name, bonus })), abilities: lu.data.abilities };
+    if (lu?.success) return { int: lu.data.abilities.int, type: typeDeCreatureSrd(lu.data.creature_type), skills: Object.entries(lu.data.skills ?? {}).map(([name, bonus]) => ({ name, bonus })), abilities: lu.data.abilities, langues: lu.data.languages ?? null };
   }
-  return { int: null, type: null, skills: [], abilities: null };
+  return { int: null, type: null, skills: [], abilities: null, langues: null };
 }
 
 const NOMS_DE_COMPETENCE: Partial<Record<Skill, RegExp>> = {
@@ -270,6 +272,13 @@ export async function jouerActionRestante(
       await journal(texte);
       return { ok: true, texte, over: r?.over === true, interdit: null, jet: null };
     }
+    // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu (l'action est déjà payée : elle a parlé).
+    if (influenceExigeDEtreCompris(action.skill) && comprendLaPersonne(profil.langues, ctx?.languages ?? ["common"], NOMS_DES_LANGUES) === false) {
+      const texte = `${cible.label} ne comprend pas ce que ${qui} lui dit : ${SKILL_LABELS_FR[action.skill]} impossible sans une langue commune.`;
+      await journal(texte);
+      return { ok: true, texte, over: r?.over === true, interdit: null, jet: null };
+    }
+    // En combat, le camp fait l'attitude (comme en solo, `attitudeDnd`) : un ennemi est Hostile, un allié Amical.
     const attitude = attitudeDnd({ amitie: null, camp: cible.is_ally === row.is_ally ? "allie" : "ennemi" });
     const test = testDInfluence({ intelligence: profil.int, attitude });
     const m = modificateurDuTest(ctx, profilDuLanceur, action.skill);
@@ -303,8 +312,47 @@ export async function jouerActionRestante(
       if (revealed.length > 0) appris = ` Sa fiche découverte s'enrichit (${revealed.length} ${revealed.length > 1 ? "éléments" : "élément"}).`;
     }
   }
+  // V4-183 : un monstre du ruleset (sans fiche du wiki) : ce qu'on apprend, dit en mots dans le journal.
+  if (jet.reussi && cible.rule_key) {
+    const entry = await getRuleEntryForWorld(supabase, campaign.worldId, cible.rule_key, params.locale);
+    const stat = zStatBlockBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "stat_block")?.data);
+    const traits = zTraitsBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "traits")?.data);
+    const actions = zActionsBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "actions")?.data);
+    const monstre = {
+      traits: traits.success ? traits.data.traits.map((x) => x.name) : [],
+      actions: actions.success ? actions.data.actions.map((x) => x.name) : [],
+      ac: stat.success ? stat.data.armor_class : null,
+      hp: stat.success ? stat.data.hit_points : null,
+    };
+    const facets = facetsRevealedByCheck({ check: { kind: "skill", key: skill }, total: jet.total, dc: jet.dd, npc: { sheet: { actions: monstre.actions.length, traits: monstre.traits.length }, gear: null }, known: new Set() });
+    const dit = ceQuOnApprend(facets, monstre);
+    if (dit) appris = ` On en sait désormais : ${dit}.`;
+  }
   const texte = `${qui} étudie ${cible.label} (${SKILL_LABELS_FR[skill]}) : ${jet.total} contre DD ${jet.dd}, ${jet.reussi ? "réussite" : "échec"}.${appris}${jet.reussi && !appris ? " Le MJ dit ce qu'on sait de ce genre de créature." : ""}`;
   await journal(texte);
   return { ok: true, texte, over: r?.over === true, interdit: null, jet };
 }
 
+
+/**
+ * V4-183 — équiper ou ranger un objet depuis la fiche pendant son tour, en
+ * combat, est l'interaction avec un objet : la gratuite du tour, puis
+ * l'action. Hors combat, hors de son tour, rien n'est compté. Jamais
+ * bloquant : l'objet est déjà équipé, un échec ici se journalise.
+ * Coût : les campagnes du personnage, le combat actif de chacune ; en combat,
+ * l'écriture du compte de tour et une ligne de journal.
+ */
+export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string }): Promise<void> {
+  const campagnes = await listCampaignIdsForCharacter(supabase, params.entityId);
+  for (const campaignId of campagnes) {
+    const combat = await getActiveCombatForCampaign(supabase, campaignId);
+    if (!combat || combat.status !== "running") continue;
+    const callerIsGm = await isCampaignGm(supabase, { campaignId, userId: params.userId });
+    const r = await interagirPour(supabase, { campaignId, actor: { entityId: params.entityId }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, seulementSonTour: true });
+    if (!r) continue;
+    const ligne = (callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId, combatId: combat.id })).find((l) => l.entity_id === params.entityId);
+    if (!ligne) continue;
+    const note = r.payee === "action" ? `${ligne.label} change d'équipement (${params.nomDeLObjet}) : seconde interaction, elle prend l'action${r.over ? " (déjà dépensée)" : ""}.` : `${ligne.label} change d'équipement (${params.nomDeLObjet}) : interaction gratuite du tour.`;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  }
+}

@@ -8,7 +8,14 @@
  * créature : d'abord ce qui soigne, puis le reste, chacun dans l'ordre où il
  * a été posé (le plus ancien d'abord). Les effets de chaque tour du porteur
  * passent avant les zones où il commence ou finit son tour (`zonesALaTable.ts`).
+ *
+ * V4-183 (choix A de l'auteur) : la personne pose d'avance, pour son
+ * personnage, une préférence lue à chaque fois, sans arrêter le combat :
+ * soins d'abord (l'ordre fixe), dégâts d'abord, ou dans l'ordre d'arrivée.
  */
+
+export const PREFERENCES_D_ORDRE = ["soins", "degats", "arrivee"] as const;
+export type PreferenceDOrdre = (typeof PREFERENCES_D_ORDRE)[number];
 
 export function ordreDesEffetsSimultanes<T>(
   effets: readonly T[],
@@ -18,9 +25,13 @@ export function ordreDesEffetsSimultanes<T>(
     soigne: (e: T) => boolean;
     /** L'ordre choisi par qui contrôle la créature : ces clés d'abord, dans cet ordre ; le reste suit l'ordre fixe. */
     choix?: readonly string[];
+    /** V4-183 : la préférence du personnage ; absente, soins d'abord. */
+    preference?: PreferenceDOrdre;
   },
 ): T[] {
   const choisis = (p.choix ?? []).flatMap((c) => effets.filter((e) => p.cle(e) === c));
   const reste = effets.filter((e) => !choisis.includes(e));
+  if (p.preference === "arrivee") return [...choisis, ...reste];
+  if (p.preference === "degats") return [...choisis, ...reste.filter((e) => !p.soigne(e)), ...reste.filter((e) => p.soigne(e))];
   return [...choisis, ...reste.filter((e) => p.soigne(e)), ...reste.filter((e) => !p.soigne(e))];
 }

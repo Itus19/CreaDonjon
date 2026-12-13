@@ -201,6 +201,10 @@ export interface ReponseSeCacher {
   /** Le total du test de Discrétion, lancé par le serveur. */
   total: number;
   hidden: boolean;
+  /** V4-183 : payé en action bonus (Ruse). */
+  enBonus?: boolean;
+  /** V4-183 : hors budget, l'action était déjà prise (signalé, pas bloqué). */
+  over?: boolean;
 }
 
 /** « Se cacher » : le serveur lance le test de Discrétion (règle 8). Le MJ pour tous, une joueuse pour son PJ. */

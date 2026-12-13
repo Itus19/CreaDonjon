@@ -1,4 +1,5 @@
 import "server-only";
+import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
@@ -223,6 +224,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
+  languages?: string[];
 }
 
 /**
@@ -458,6 +461,7 @@ export async function resolveCharacterActionContext(
     remainingChoices: assembled.remainingChoices,
     activeEffects,
     formeSauvage,
+    languages: [...new Set([...assembled.languages.map((l) => l.key), ...grantedChoices.languages.map((l) => l.key)])],
   };
 }
 
@@ -2196,6 +2200,23 @@ export async function changeInspiration(
     campaignId: params.campaignId,
     patch: { inspiration: Math.max(0, Math.min(params.max ?? 5, state.inspiration + params.delta)) },
     note: `Inspiration ${params.delta >= 0 ? "+" : ""}${params.delta}`,
+    sessionId,
+    actor: "player",
+    actorUserId: params.actorUserId,
+  });
+}
+
+/** V4-183 (choix A) : l'ordre des effets simultanés posé d'avance (lu par les zones et effets de chaque tour). */
+export async function changerOrdreDesEffets(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; preference: PreferenceDOrdre; actorUserId: string }
+): Promise<void> {
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await applyRuntimeStateChange(supabase, {
+    entityId: params.entityId,
+    campaignId: params.campaignId,
+    patch: { ordre_des_effets: params.preference },
+    note: `Effets simultanés : ${params.preference === "soins" ? "soins d'abord" : params.preference === "degats" ? "dégâts d'abord" : "dans l'ordre d'arrivée"}`,
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,

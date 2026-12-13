@@ -104,3 +104,84 @@ export function lireDemande(texte: string, lexique: Readonly<Record<Demande, rea
 export function faitSansTest(p: { qui: string; cible: string; disposition: Exclude<Disposition, "hesitante">; raison: string }): string {
   return p.disposition === "disposee" ? `${p.cible} accède à la demande de ${p.qui} sans se faire prier : ${p.raison}.` : `${p.cible} refuse net la demande de ${p.qui} : ${p.raison}. Aucun test n'y changerait rien.`;
 }
+
+// ---- V4-183 : la langue comprise -----------------------------------------------------
+
+/** Tromper ou persuader demande une créature qui comprend (données du SRD) ; intimider, amuser ou amadouer une bête, non. */
+export function influenceExigeDEtreCompris(skill: Skill): boolean {
+  return ACTIONS_SRD.influencer.comprendreRequis.includes(skill);
+}
+
+const sansAccents = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+/**
+ * Les noms d'une langue, par clé : la clé du SRD (« deep-speech » lu « deep
+ * speech »), son libellé dans la langue de l'interface, et les autres noms
+ * français du SRD (« Commun des profondeurs »).
+ */
+export function nomsDesLangues(libelles: Readonly<Record<string, string>>): Record<string, string[]> {
+  const noms: Record<string, string[]> = {};
+  for (const [cle, libelle] of Object.entries(libelles)) noms[cle] = [cle.replace(/-/g, " "), libelle];
+  noms["undercommon"] = [...(noms["undercommon"] ?? ["undercommon"]), "commun des profondeurs"];
+  noms["deep-speech"] = [...(noms["deep-speech"] ?? ["deep speech"]), "langue des profondeurs"];
+  return noms;
+}
+
+/**
+ * La créature comprend-elle le personnage ? Lu dans la ligne « Langues » de
+ * son bloc de stats. `true` : une langue commune, ou la télépathie ; `false` :
+ * aucune langue (« — », « aucune »), ou aucune qu'il parle ; `null` : la ligne
+ * est absente ou ne nomme aucune langue connue (on ne bloque pas). Les noms
+ * les plus longs se lisent d'abord : « Sous-commun » n'est pas « Commun ».
+ */
+export function comprendLaPersonne(langues: string | null | undefined, clesDuPersonnage: readonly string[], noms: Readonly<Record<string, readonly string[]>>): boolean | null {
+  if (!langues || langues.trim() === "") return null;
+  let texte = ` ${sansAccents(langues).replace(/[,;()]/g, " ")} `;
+  if (/telepath/.test(texte)) return true;
+  if (/^\s*(—|–|-|aucune?|none)\s*$/.test(texte) || /aucune langue|ne comprend aucune|no language/.test(texte)) return false;
+  const paires = Object.entries(noms)
+    .flatMap(([cle, liste]) => liste.map((n) => ({ cle, nom: sansAccents(n) })))
+    .sort((a, b) => b.nom.length - a.nom.length);
+  const trouvees = new Set<string>();
+  for (const { cle, nom } of paires) {
+    const motif = new RegExp(`(^|[^a-z])${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-z]|$)`, "g");
+    if (motif.test(texte)) {
+      trouvees.add(cle);
+      texte = texte.replace(motif, "$1 ");
+    }
+  }
+  if (trouvees.size === 0) return null;
+  return clesDuPersonnage.some((c) => trouvees.has(c));
+}
+
+// ---- V4-183 : attendre après un échec ----------------------------------------------
+
+export interface InfluenceRatee {
+  /** L'entité de la créature. */
+  cible: string;
+  demande: Demande | null;
+  skill: Skill;
+  /** L'heure de jeu où l'on peut réessayer de la même manière. */
+  jusqua: { day: number; hour: number; minute: number };
+}
+
+type Heure = { day: number; hour: number; minute: number };
+const enMinutes = (t: Heure) => t.day * 1440 + t.hour * 60 + t.minute;
+const deMinutes = (m: number): Heure => ({ day: Math.floor(m / 1440), hour: Math.floor((m % 1440) / 60), minute: m % 60 });
+const memeManiere = (a: Pick<InfluenceRatee, "cible" | "demande" | "skill">, b: Pick<InfluenceRatee, "cible" | "demande" | "skill">) => a.cible === b.cible && a.demande === b.demande && a.skill === b.skill;
+
+/** L'échec noté : la même demande, de la même manière (compétence), attend le délai des données ; les échus tombent ; 20 au plus. */
+export function noterInfluenceRatee(ratees: readonly InfluenceRatee[], essai: Pick<InfluenceRatee, "cible" | "demande" | "skill">, maintenant: Heure): InfluenceRatee[] {
+  const jusqua = deMinutes(enMinutes(maintenant) + ACTIONS_SRD.influencer.attenteApresEchecHeures * 60);
+  const gardees = ratees.filter((r) => enMinutes(r.jusqua) > enMinutes(maintenant) && !memeManiere(r, essai));
+  return [...gardees, { ...essai, jusqua }].slice(-20);
+}
+
+/** Un essai trop tôt : l'échec qui le bloque ; `null` : permis. */
+export function influenceEnAttente(ratees: readonly InfluenceRatee[] | undefined, essai: Pick<InfluenceRatee, "cible" | "demande" | "skill">, maintenant: Heure): InfluenceRatee | null {
+  return (ratees ?? []).find((r) => memeManiere(r, essai) && enMinutes(r.jusqua) > enMinutes(maintenant)) ?? null;
+}

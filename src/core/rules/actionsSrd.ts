@@ -24,6 +24,8 @@ const zActions = z.object({
     competences: z.array(zSkill).min(1),
     dressageSur: z.array(z.string().min(1)).min(1),
     attenteApresEchecHeures: z.number().int().positive(),
+    /** V4-183 : tromper ou persuader demande une créature qui comprend (table « Influence Checks »). */
+    comprendreRequis: z.array(zSkill),
   }),
   etudier: z.object({ domaines: z.array(z.object({ competence: zSkill, types: z.array(z.string().min(1)) })).min(1) }),
   interaction: z.object({ gratuitesParTour: z.number().int().min(0) }),

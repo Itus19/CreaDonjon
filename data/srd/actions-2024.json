@@ -21,7 +21,11 @@
    "beast",
    "monstrosity"
   ],
-  "attenteApresEchecHeures": 24
+  "attenteApresEchecHeures": 24,
+  "comprendreRequis": [
+   "deception",
+   "persuasion"
+  ]
  },
  "etudier": {
   "domaines": [
