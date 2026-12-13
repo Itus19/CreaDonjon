@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   VUE_DEPART,
@@ -25,6 +25,9 @@ import {
   voileLumiere,
   zoomerAutour,
   zonesPeintes,
+  panDeMurSous,
+  traitsDesPans,
+  type PanDeMurTouche,
   type Cadre,
   type EtapeZone,
   type JetonPlan,
@@ -38,6 +41,7 @@ import {
   type ZonePeinte,
   type ContourZone,
 } from "@/lib/ui/planCombat";
+import { abonnerAuPanVise, panVise, viserUnPan } from "@/lib/ui/panDeMurVise";
 
 /**
  * V3.1-170 (ADR 0077) — le plan du combat : une surface sans grille où les
@@ -98,6 +102,8 @@ export interface PlanCombatProps {
    * retourner son côté actif. Sans cette fonction, les murs se peignent sans boutons. Lève une erreur dont le message s'affiche.
    */
   onMur?: (corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) => Promise<void>;
+  /** V4-179 (esquisse A) : le combat du plan ; avec lui, toucher un pan de mur ouvre sa carte (CA, PV) et « Attaquer ce pan ». */
+  combatId?: string;
 }
 
 interface Glisse {
@@ -119,7 +125,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, onMur }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, onMur, combatId }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -133,6 +139,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [glisse, setGlisse] = useState<Glisse | null>(null);
   const [choisi, setChoisi] = useState<string | null>(null);
   const [cibleToucher, setCibleToucher] = useState<string | null>(null);
+  /** V4-179 : le pan de mur touché (sa carte), et celui que l'outil de dés propose en tête des cibles. */
+  const [panTouche, setPanTouche] = useState<PanDeMurTouche | null>(null);
+  const vise = useSyncExternalStore(abonnerAuPanVise, panVise, () => null);
   const [survol, setSurvol] = useState<string | null>(null);
   /** V4-143 : le mur en cours de pose (sa première touche, une fois posée). */
   const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point } | null>(null);
@@ -291,6 +300,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       zone.onPoser(zone.etape, arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current)));
       return;
     }
+    // V4-179 (esquisse A) : un pan de mur sous le doigt ouvre sa carte.
+    const sous = combatId ? panDeMurSous(zonesDurables, affiches, ecranVersMetres(p, vueRef.current, cadreRef.current)) : null;
+    setPanTouche(sous);
+    if (sous) return;
     setChoisi(null);
     setCibleToucher(null);
   }
@@ -511,6 +524,29 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             </>
           )}
           {dessous.map(peindre)}
+          {/* V4-179 : les jointures des pans d'un mur qu'on brise, et ses brèches (le fond du plan, bordé de pointillés). */}
+          {zonesDurables.map((z) => {
+            const centre = z.mur?.pans ? affiches.find((j) => j.id === z.ancreId)?.pos : undefined;
+            if (!z.mur || !centre) return null;
+            const traits = traitsDesPans(z.mur, centre);
+            const large = Math.max(6, (Math.max(z.mur.epaisseur, 0.3) + 0.2) * k);
+            return (
+              <g key={`pans-${z.id}`} pointerEvents="none" data-testid="plan-pans">
+                {traits.jointures.map(([a, b], i) => (
+                  <line key={i} x1={ecran(a).x} y1={ecran(a).y} x2={ecran(b).x} y2={ecran(b).y} className="stroke-ink-soft" strokeWidth={1.5} />
+                ))}
+                {traits.breches.map((pts, i) => {
+                  const points = pts.map((q) => `${ecran(q).x},${ecran(q).y}`).join(" ");
+                  return (
+                    <g key={`b-${i}`} data-testid="plan-breche">
+                      <polyline points={points} className="fill-none stroke-panel-sunken" strokeWidth={large} />
+                      <polyline points={points} className="fill-none stroke-ink-muted" strokeWidth={1.5} strokeDasharray="4 4" />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
           {contour?.type === "cercle" && (
             <circle cx={ecran(contour.centre).x} cy={ecran(contour.centre).y} r={contour.rayon * k} className="fill-accent/15 stroke-accent" strokeWidth={2} />
           )}
@@ -632,6 +668,24 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           <p className={mouvement.depasse ? "text-accent" : "text-ink-soft"} data-testid="plan-mouvement">
             {t("mouvementTour", { nom: mouvement.nom, deplace: mouvement.deplace, vitesse: mouvement.vitesse })}
             {mouvement.depasse && ` ${t("mouvementDepasse")}`}
+          </p>
+        )}
+        {panTouche && combatId && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="plan-pan">
+            <span className="text-ink">
+              {panTouche.ca === null ? t("panTombe", { nom: panTouche.label }) : t("panCarte", { nom: panTouche.label, ca: panTouche.ca, restants: panTouche.restants, pv: panTouche.pv })}
+            </span>
+            <button type="button" className={BOUTON_PETIT} onClick={() => viserUnPan({ ...panTouche, combatId })}>
+              {t(panTouche.ca === null ? "viserLeMur" : "attaquerCePan")}
+            </button>
+          </div>
+        )}
+        {vise && vise.combatId === combatId && (
+          <p className="flex flex-wrap items-center gap-2 text-accent" data-testid="plan-pan-vise">
+            {t("panVise", { nom: vise.label })}
+            <button type="button" className={BOUTON_PETIT} onClick={() => viserUnPan(null)}>
+              {t("panOublier")}
+            </button>
           </p>
         )}
         {murEnPose && (

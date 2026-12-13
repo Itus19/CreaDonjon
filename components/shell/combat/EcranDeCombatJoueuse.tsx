@@ -177,6 +177,7 @@ export default function EcranDeCombatJoueuse({
       opaquesParDessus
       zonesDurables={zones}
       onMur={gesteDeMur(campaignId, combat.id)}
+      combatId={combat.id}
       selectionId={selectionId}
       onSelection={setSelectionId}
     />

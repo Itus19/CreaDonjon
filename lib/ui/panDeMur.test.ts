@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { panDeMurSous, traitsDesPans, type ZoneDurable } from "@/lib/ui/planCombat";
+import { cibleEtPan, corpsJetCible, idDuPan } from "@/lib/ui/initiative";
+import { cibleDuPanVise, viserUnPan } from "@/lib/ui/panDeMurVise";
+
+/** V4-179 (esquisse A) — le pan de mur qu'on touche sur le plan, son dessin, et la cible qu'il devient. */
+const glace: ZoneDurable = {
+  id: "z1",
+  label: "Mur de glace",
+  forme: "cercle",
+  taille: 30,
+  ancreId: "objet",
+  opaque: false,
+  mur: {
+    forme: "ligne", angle: 0, taille: 30, tailleMax: 30, epaisseur: 0.3, cote: null, portee: null, bloquePassage: true, bloqueVue: false, posable: false,
+    pans: { nombre: 10, longueur: 3, ca: 12, pv: 30, degats: [[2, 24], [4, 30]], breches: [4] },
+  },
+};
+const jetons = [{ id: "objet", pos: { x: 15, y: 10 } }];
+
+describe("V4-179 — un pan de mur sur le plan", () => {
+  it("le doigt sur le tracé touche le pan le plus proche ; une brèche ou le vide, rien", () => {
+    expect(panDeMurSous([glace], jetons, { x: 7.5, y: 10.3 })).toMatchObject({ objetId: "objet", rang: 2, label: "Mur de glace, pan 3", ca: 12, restants: 6, pv: 30 });
+    expect(panDeMurSous([glace], jetons, { x: 13, y: 10 })).toBeNull();
+    expect(panDeMurSous([glace], jetons, { x: 7.5, y: 12 })).toBeNull();
+  });
+
+  it("un Mur de force se vise entier pour le faire tomber", () => {
+    const force: ZoneDurable = { ...glace, label: "Mur de force", mur: { ...glace.mur!, pans: undefined, tombeSous: ["disintegrate"] } };
+    expect(panDeMurSous([force], jetons, { x: 20, y: 10 })).toMatchObject({ rang: 0, ca: null, tombeSous: ["disintegrate"] });
+  });
+
+  it("neuf jointures, et la brèche suit le pan 5 (x de 12 à 15)", () => {
+    const t = traitsDesPans(glace.mur!, { x: 15, y: 10 });
+    expect(t.jointures).toHaveLength(9);
+    expect(t.breches).toHaveLength(1);
+    expect(t.breches[0]![0]).toEqual({ x: 12, y: 10 });
+    expect(t.breches[0]!.at(-1)).toEqual({ x: 15, y: 10 });
+  });
+
+  it("visé, le pan devient la première cible de l'outil de dés, et le corps du jet porte son rang", () => {
+    const pan = panDeMurSous([glace], jetons, { x: 7.5, y: 10 })!;
+    viserUnPan({ ...pan, combatId: "c1" });
+    expect(cibleDuPanVise("c2", () => "")).toEqual([]);
+    const [cible] = cibleDuPanVise("c1", (p) => `CA ${p.ca}`);
+    expect(cible).toEqual({ id: idDuPan("objet", 2), label: "Mur de glace, pan 3", info: "CA 12", pv: { current: 6, max: 30 } });
+    expect(cibleEtPan(cible!.id)).toEqual({ targetId: "objet", pan: 2 });
+    const corps = corpsJetCible({ kind: "attack", acteur: { kind: "character", entityId: "e" }, action: { kind: "weapon", itemId: "w" }, cibleId: cible!.id });
+    expect(corps).toMatchObject({ targetId: "objet", pan: 2 });
+    viserUnPan(null);
+  });
+});

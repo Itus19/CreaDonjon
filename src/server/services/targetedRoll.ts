@@ -711,6 +711,8 @@ export interface ChainedDamage {
   natural20?: boolean;
   /** V3.1-107 : au nom d'un joueur, le jeton signé à présenter avec la demande de dégâts. */
   token?: string;
+  /** V4-179 : le pan de mur visé, rendu avec la demande de dégâts. */
+  pan?: number;
 }
 
 export type TargetedRollResult =
@@ -1619,6 +1621,7 @@ export async function resolveTargetedRoll(
         critical: attack.isCritical,
         ...(edge !== undefined ? { edge } : {}),
         ...(vingtNaturel(attack) ? { natural20: true } : {}),
+        ...(panVise ? { pan: panVise.rang } : {}),
         ...(joueur
           ? {
               token: signDamageToken(
