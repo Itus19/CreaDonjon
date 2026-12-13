@@ -18,7 +18,7 @@ vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: a
 
 type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; stealth_total?: number | null };
 let lignes: Ligne[] = [];
-let zone: "engaged" | "near" = "engaged";
+let zone: "engaged" | "near" | "far" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 let actions: { name: string; text: string; play?: unknown }[] = [];
@@ -153,15 +153,23 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
     ...vrai,
     chargerSortsDesPnj: async () =>
       new Map([
+        [
+          "fireball",
+          {
+            key: "fireball", nom: "Boule de feu", niveau: 3, genre: "save", sauvegarde: { caracteristique: "dex", surReussite: "half" }, typeDegats: "fire", impose: false, scaling: undefined, zone: null, composantes: ["V", "S"],
+            effets: { __v: 2, targets: { kind: "creature" }, effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 }, on_fail: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 8, faces: 6 }, damage_type: "fire" }], on_success: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", half: true }] }], durable_effects: [], variants: null },
+          },
+        ],
         ["cure-wounds", { key: "cure-wounds", nom: "Soins", niveau: 1, genre: "heal", ...sans, effets: effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "add", args: [{ op: "dice", count: 2, faces: 8 }, { op: "ref", name: SPELL_MOD }] } }] }) }],
       ]),
   };
 });
 /** Le profil du compagnon : ce que `profilDuCompagnon` tire d'une fiche de clerc ou de guerrier. */
 let profil: ProfilDeCompagnon | null = null;
+let restantes: Record<string, number> = {};
 vi.mock("@/src/server/services/compagnonsAFiche", () => ({
   profilsDesCompagnonsAFiche: async (_s: unknown, p: { entityIds: string[] }) =>
-    new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", { profil, usesFiche: {}, pacteFiche: 0, sheet: { situationalModifiers: [] }, armes: [] }]] : []),
+    new Map(profil && p.entityIds.includes("compagnon") ? [["compagnon", { profil, usesFiche: {}, pacteFiche: 0, sheet: { situationalModifiers: [] }, armes: [], restantes }]] : []),
 }));
 
 import type { ProfilDeCompagnon } from "@/src/core/rules/compagnonAFiche";
@@ -199,12 +207,14 @@ const guerrier = (): ProfilDeCompagnon => ({
   incantation: null,
   vitesse: 9,
   medecine: 0,
-  soins: [{ ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "Second souffle", cout: "bonus", surSoi: true }],
+  soins: [{ ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "Second souffle", cout: "bonus", surSoi: true, ressources: ["second-wind"] }],
   offensives: [],
   relances: [],
 });
-const renvoi = { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", variantId: null, label: "Renvoi des morts-vivants", zone: true, typesDeCreature: ["undead"], portee: null, typeDeDegats: null };
-const etincelle = (type: string) => ({ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: type, label: `Étincelle divine (${type})`, zone: false, typesDeCreature: null, portee: 9, typeDeDegats: type });
+const renvoi = { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", variantId: null, label: "Renvoi des morts-vivants", zone: true, aire: { shape: "emanation" as const, size: 9, origin: "self" as const }, typesDeCreature: ["undead"], portee: null, typeDeDegats: null, ressources: ["channel-divinity"] };
+const etincelle = (type: string) => ({ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: type, label: `Étincelle divine (${type})`, zone: false, aire: null, typesDeCreature: null, portee: 9, typeDeDegats: type, ressources: ["channel-divinity"] });
+const etincelleQuiSoigne = { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: "heal", label: "Étincelle divine (soin)", cout: "action" as const, surSoi: false, ressources: ["channel-divinity"] };
+const souffle = { ruleKey: "dragonborn-breath", activationId: "breath", variantId: null, label: "Souffle", zone: true, aire: { shape: "cone" as const, size: 4.5, origin: "self" as const }, typesDeCreature: null, portee: null, typeDeDegats: "fire", ressources: ["breath-weapon"] };
 
 beforeEach(() => {
   zone = "engaged";
@@ -217,6 +227,7 @@ beforeEach(() => {
   effetsEnBase = [];
   effetsAppliques = [];
   profil = null;
+  restantes = { "channel-divinity": 2 };
   etatsEcrits.length = 0;
   activations.length = 0;
 });
@@ -303,6 +314,60 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
     const faits = (await jouer()).join(" ");
     expect(activations).toEqual([expect.objectContaining({ activationId: "divine-spark", variantId: "radiant", targetParticipantIds: ["p-garde"] })]);
     expect(faits).toContain("le gobelin subit 12 dégâts.");
+  });
+
+  it("garde sa dernière Étincelle pour soigner : il frappe au lieu de blesser", async () => {
+    profil = { ...clerc(), soins: [etincelleQuiSoigne], offensives: [etincelle("radiant")] };
+    restantes = { "channel-divinity": 1 };
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([]);
+    expect(faits).toContain("Masse d'armes");
+  });
+
+  it("deux Conduits divins : l'Étincelle blesse, et la dernière reste pour soigner", async () => {
+    profil = { ...clerc(), soins: [etincelleQuiSoigne], offensives: [etincelle("radiant")] };
+    lignes = [pj(20), compagnon(), gobelin()];
+    await jouer();
+    expect(activations).toEqual([expect.objectContaining({ activationId: "divine-spark", variantId: "radiant" })]);
+  });
+
+  it("un souffle sans filtre se pose vers l'ennemi au contact, sans prendre d'allié", async () => {
+    profil = { ...clerc(), offensives: [souffle] };
+    lignes = [pj(20), compagnon(), gobelin()];
+    const faits = (await jouer()).join(" ");
+    expect(activations).toEqual([expect.objectContaining({ ruleKey: "dragonborn-breath", targetParticipantIds: ["p-garde"] })]);
+    expect(faits).toContain("Frère Aldric : Souffle, sur le gobelin.");
+  });
+
+  it("un souffle qui part de lui n'atteint pas un ennemi loin : il ne le lance pas", async () => {
+    profil = { ...clerc(), offensives: [souffle], attaques: [{ ...masse, ranged: true }] };
+    zone = "far";
+    lignes = [pj(20), compagnon(), gobelin()];
+    await jouer();
+    expect(activations.filter((a) => a.ruleKey === "dragonborn-breath")).toEqual([]);
+  });
+
+  it("Fougue après un sort : l'action rendue relance un sort s'il en reste, sinon il frappe", async () => {
+    const lanceur = (usages: number): ProfilDeCompagnon => ({
+      ...guerrier(),
+      relances: [{ ruleKey: "fighter-action-surge", activationId: "action-surge", label: "Fougue" }],
+      incantation: { caracteristique: "int", dd: 13, bonusAttaque: 5, sansMateriel: true, sorts: [{ key: "fireball", nom: "Boule de feu", usages, niveauLance: 3, cleUsage: "emplacement:3" }] },
+    });
+    profil = lanceur(2);
+    lignes = [pj(20), compagnon(), { ...gobelin(), hp_current: 300, hp_max: 300 }];
+    let faits = (await jouer()).join(" ");
+    expect(faits).toContain("Frère Aldric : Fougue, une action de plus.");
+    // Le sort n'est pas encore reconnu par le personnage : « un sort ».
+    expect(faits.match(/lance un sort sur le gobelin/g)?.length).toBe(2);
+    expect(faits).not.toContain("avec Épée longue");
+
+    activations.length = 0;
+    profil = lanceur(1);
+    lignes = [pj(20), compagnon(), { ...gobelin(), hp_current: 300, hp_max: 300 }];
+    faits = (await jouer()).join(" ");
+    expect(faits.match(/lance un sort sur le gobelin/g)?.length).toBe(1);
+    expect(faits.match(/avec Épée longue/g)?.length).toBe(2);
   });
 
   it("les dés de bonus de sa fiche se lancent avec son attaque (Bénédiction)", async () => {

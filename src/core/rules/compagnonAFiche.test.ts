@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveDeclaredModifiers, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { activationsDeRelance, activationsDeSoin, activationsOffensives, attaqueDeLArme, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
+import { activationsDeRelance, activationsDeSoin, activationsOffensives, attaqueDeLArme, garderPourSoigner, cleDEmplacement, emplacementsDuPassage, profilDuCompagnon } from "./compagnonAFiche";
 import { resoudreAttaquePnj } from "./npcRolls";
 import playable from "../../../data/srd/playable-2024.json";
 import type { WeaponData } from "./srdMapping";
@@ -90,8 +90,8 @@ describe("profilDuCompagnon (V4-177)", () => {
       { key: "x", activation: { activations: [act("riposte", "reaction", "self")], durable_effects: [] } },
     ] as unknown as Parameters<typeof activationsDeSoin>[0];
     expect(activationsDeSoin(features)).toEqual([
-      { ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "second-wind", cout: "bonus", surSoi: true },
-      { ruleKey: "life-preserve-life", activationId: "preserve-life", variantId: null, label: "preserve-life", cout: "action", surSoi: false },
+      { ruleKey: "fighter-second-wind", activationId: "second-wind", variantId: null, label: "second-wind", cout: "bonus", surSoi: true, ressources: [] },
+      { ruleKey: "life-preserve-life", activationId: "preserve-life", variantId: null, label: "preserve-life", cout: "action", surSoi: false, ressources: [] },
     ]);
   });
 
@@ -101,12 +101,17 @@ describe("profilDuCompagnon (V4-177)", () => {
 
   it("Conduit divin : l'Étincelle divine soigne (variante « Soin ») ou blesse (nécrotique, radiant) ; le Renvoi vise les morts-vivants autour de lui", () => {
     const cd = duSrd("cleric-channel-divinity");
-    expect(activationsDeSoin(cd)).toEqual([{ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: "heal", label: "Étincelle divine (soin)", cout: "action", surSoi: false }]);
+    expect(activationsDeSoin(cd)).toEqual([{ ruleKey: "cleric-channel-divinity", activationId: "divine-spark", variantId: "heal", label: "Étincelle divine (soin)", cout: "action", surSoi: false, ressources: ["channel-divinity"] }]);
     expect(activationsOffensives(cd)).toEqual([
-      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, typesDeCreature: null, portee: 9, variantId: "necrotic", label: "Étincelle divine (nécrotique)", typeDeDegats: "necrotic" },
-      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, typesDeCreature: null, portee: 9, variantId: "radiant", label: "Étincelle divine (radiant)", typeDeDegats: "radiant" },
-      { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", zone: true, typesDeCreature: ["undead"], portee: null, variantId: null, label: "Renvoi des morts-vivants", typeDeDegats: null },
+      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, aire: null, typesDeCreature: null, portee: 9, variantId: "necrotic", label: "Étincelle divine (nécrotique)", typeDeDegats: "necrotic", ressources: ["channel-divinity"] },
+      { ruleKey: "cleric-channel-divinity", activationId: "divine-spark", zone: false, aire: null, typesDeCreature: null, portee: 9, variantId: "radiant", label: "Étincelle divine (radiant)", typeDeDegats: "radiant", ressources: ["channel-divinity"] },
+      { ruleKey: "cleric-channel-divinity", activationId: "turn-undead", zone: true, aire: { shape: "emanation", size: 9, origin: "self" }, typesDeCreature: ["undead"], portee: null, variantId: null, label: "Renvoi des morts-vivants", typeDeDegats: null, ressources: ["channel-divinity"] },
     ]);
+    // La dernière utilisation du Conduit divin reste pour soigner ; une ressource qu'aucun soin ne dépense part toujours.
+    const [necrotique] = activationsOffensives(cd);
+    expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 1 })).toBe(true);
+    expect(garderPourSoigner(necrotique!, activationsDeSoin(cd), { "channel-divinity": 2 })).toBe(false);
+    expect(garderPourSoigner(necrotique!, [], { "channel-divinity": 1 })).toBe(false);
     expect(activationsDeRelance(cd)).toEqual([]);
   });
 

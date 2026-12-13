@@ -37,13 +37,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - un sort de soin en action (Soins) va à l'allié le plus mal en point, même tombé à 0 PV, et cela vaut aussi pour les PNJ à bloc de stats ;
   - les activations de soin de la fiche se jouent par `activateFeature`, sur soi en péril ou sur les alliés en péril : les usages se dépensent sur la fiche, sans budget du tour ;
   - une aptitude offensive se joue par `activateFeature`, après les soins et avant les sorts : le Renvoi seulement si un mort-vivant ennemi est debout, l'Étincelle sur la cible du tour, avec la variante de dégâts qu'elle ne réduit pas (une immunité l'écarte, une résistance la fait passer après) ;
-  - Fougue : son attaque faite, il reprend une action et attaque encore, la même cible si elle tient, sinon un ennemi à portée ;
+  - une zone sans filtre de créature (un souffle) se pose vers la cible du tour comme le souffle d'un PNJ (`areaTargetsInScene`), et ne part que si elle prend un ennemi et aucun allié ;
+  - une ressource qu'un soin de la fiche dépense aussi (le Conduit divin de l'Étincelle) n'est pas prise pour blesser quand il n'en reste qu'une utilisation (`garderPourSoigner`) ;
+  - Fougue : son action faite, sort ou attaque, il en reprend une. Elle lance un sort s'il vaut mieux que son arme (le sort du tour est désormais une fonction, `sortDeLAction`, jouée pour l'une et l'autre action), sinon il attaque la même cible si elle tient, sinon un ennemi à portée ;
   - contre une cible qu'il a marquée, son attaque est refaite avec les faits du jet (une lecture des effets du combat, seulement si sa fiche a une règle qui lit les marques) ;
   - à la fin du passage, les emplacements dépensés sont recopiés dans l'état de jeu de la fiche.
 
   Tests : `soloNpcTurnsCompagnon.test.ts`.
 
 **Limites**
-- Une aptitude offensive de zone sans filtre de créature (le souffle d'un drakéide) n'est pas jouée : elle prendrait les alliés, et le moteur ne choisit pas encore où la poser.
-- L'Étincelle divine qui blesse part dès qu'elle est disponible et qu'aucun allié n'est en péril : le moteur ne garde pas d'usage en réserve pour soigner plus tard.
-- L'action de Fougue sert toujours à attaquer, jamais à lancer un sort.
+- Une zone sans filtre se pose seulement vers la cible du tour : le moteur ne cherche pas un autre angle qui prendrait plus d'ennemis.
+- La réserve de soin est d'une utilisation, quel que soit le nombre d'alliés.

@@ -22,7 +22,8 @@ type TypedClient = SupabaseClient<Database>;
  * Coût : une lecture des blocs `character` des entités sans fiche allégée ;
  * puis, par compagnon trouvé, le contexte de sa fiche (comme un jet du
  * personnage) et son grimoire (deux lectures, seulement s'il lance des sorts)
- * avec son état de jeu (une lecture), pour les emplacements déjà dépensés ;
+ * avec son état de jeu (une lecture, s'il lance des sorts ou a des ressources),
+ * pour les emplacements et les usages déjà dépensés ;
  * et une lecture des effets que portent leurs lignes de combat (Bénédiction
  * posée sur le compagnon en combat), ajoutés à sa fiche comme ceux qu'il
  * porte hors combat. Rien sans compagnon de ce genre.
@@ -35,6 +36,8 @@ export interface CompagnonLu {
   /** Sa fiche dérivée et ses armes en main, pour refaire une attaque contre une cible marquée (Marque du chasseur). */
   sheet: DerivedSheet;
   armes: ArmeTenue[];
+  /** Ce qui reste de chaque ressource de sa fiche (Conduit divin), à la lecture : le passage le décompte ensuite. */
+  restantes: Record<string, number>;
 }
 
 export async function profilsDesCompagnonsAFiche(
@@ -77,7 +80,9 @@ export async function profilsDesCompagnonsAFiche(
       if (!("error" in poings)) armes.push({ id: UNARMED_ACTION_ID, label: poings.label, weapon: poings.weapon });
     }
     const sc = ctx.sheet.spellcasting;
-    const etat = sc ? await getEntityRuntimeState(supabase, id, p.campaignId) : null;
+    // Son état de jeu : les emplacements dépensés et les usages de ses ressources (une lecture, s'il en a).
+    const etat = sc || ctx.sheet.resources.length > 0 ? await getEntityRuntimeState(supabase, id, p.campaignId) : null;
+    const restantes = Object.fromEntries(ctx.sheet.resources.map((r) => [r.key, Math.max(0, r.max - (etat?.resources?.[r.key] ?? 0))]));
     const usesFiche = etat?.spell_slots_used ?? {};
     const pacteFiche = etat?.pact_slots_used ?? 0;
     const livre = sc ? await loadSpellBook(supabase, { ctx, locale: p.locale, state: null }) : [];
@@ -86,7 +91,7 @@ export async function profilsDesCompagnonsAFiche(
       .map((s) => ({ key: s.key, label: s.label, level: s.level, cost: s.cost === "long" ? "other" : s.cost }));
     const niveau = ctx.characterData.classes.reduce((n, c) => n + c.level, 0);
     const capacite = sc ? emplacementsDuPassage({ slots: sc.slots, pacte: sc.pactSlots ?? null, usesFiche, pacteFiche, usesLigne: p.usagesDesLignes.get(id) ?? {} }) : undefined;
-    out.set(id, { profil: profilDuCompagnon({ sheet: ctx.sheet, niveau, armes, sorts, ...(capacite ? { capacite } : {}) }), usesFiche, pacteFiche, sheet: ctx.sheet, armes });
+    out.set(id, { profil: profilDuCompagnon({ sheet: ctx.sheet, niveau, armes, sorts, ...(capacite ? { capacite } : {}) }), usesFiche, pacteFiche, sheet: ctx.sheet, armes, restantes });
   }
   return out;
 }

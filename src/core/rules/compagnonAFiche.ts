@@ -5,6 +5,7 @@ import type { NpcAttack } from "@/src/core/rules/npcRolls";
 import { rollBonus, type DerivedSheet, type ResolvedFeature } from "@/src/core/rules/sheet";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { effectBranches, type EffectNode } from "@/src/core/rules/triggers";
+import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { weaponRollProperties, type WeaponData } from "@/src/core/rules/srdMapping";
 import type { Multiattack } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -205,6 +206,8 @@ export interface ActivationDeSoin {
   label: string;
   cout: "bonus" | "action";
   surSoi: boolean;
+  /** Les ressources qu'elle dépense (`channel-divinity`). */
+  ressources: string[];
 }
 
 type ActivationLue = NonNullable<ResolvedFeature["activation"]>["activations"][number];
@@ -214,6 +217,11 @@ const libelle = (l: { fr?: string; en?: string }, repli: string) => l.fr ?? l.en
 function coutDuTour(a: Pick<ActivationLue, "cost">, v?: { cost?: ActivationLue["cost"] }): "bonus" | "action" | null {
   const c = (v?.cost ?? a.cost).action;
   return c === "bonus" ? "bonus" : c === "action" || c === "magic" ? "action" : null;
+}
+
+/** Les clés des ressources que dépense une activation (ou sa variante, si elle a son propre coût). */
+function ressourcesDe(a: Pick<ActivationLue, "cost">, v?: { cost?: ActivationLue["cost"] }): string[] {
+  return (v?.cost ?? a.cost).resources.map((r) => r.key);
 }
 
 /** Tous les effets d'une liste, branches de sauvegarde comprises. */
@@ -235,7 +243,7 @@ export function activationsDeSoin(features: readonly Pick<ResolvedFeature, "key"
       const propre = a.effects.some((e) => e.action === "heal") ? [{ v: null, cout: coutDuTour(a) }] : [];
       const variantes = (a.variants ?? []).filter((v) => v.effects.some((e) => e.action === "heal")).map((v) => ({ v, cout: coutDuTour(a, v) }));
       return [...propre, ...variantes].flatMap(({ v, cout }): ActivationDeSoin[] =>
-        cout ? [{ ruleKey: f.key, activationId: a.id, variantId: v?.id ?? null, label: libelle(a.label, a.id) + (v ? ` (${libelle(v.label, v.id).toLowerCase()})` : ""), cout, surSoi }] : [],
+        cout ? [{ ruleKey: f.key, activationId: a.id, variantId: v?.id ?? null, label: libelle(a.label, a.id) + (v ? ` (${libelle(v.label, v.id).toLowerCase()})` : ""), cout, surSoi, ressources: ressourcesDe(a, v ?? undefined) }] : [],
       );
     }),
   );
@@ -253,12 +261,16 @@ export interface ActivationOffensive {
   label: string;
   /** Une zone autour de lui (Renvoi) : les cibles sont toutes celles qu'elle prend ; sinon une créature. */
   zone: boolean;
+  /** La zone (forme, taille en mètres, origine), pour la poser sur le plan ; `null` : une créature. */
+  aire: EffectArea | null;
   /** Le filtre des cibles par type de créature (`undead`), s'il y en a un. */
   typesDeCreature: string[] | null;
   /** La portée en mètres d'une activation qui vise une créature ; `null` : sans portée lue. */
   portee: number | null;
   /** Le type des dégâts qu'elle inflige, s'il y en a. */
   typeDeDegats: string | null;
+  /** Les ressources qu'elle dépense (`channel-divinity`). */
+  ressources: string[];
 }
 
 const HOSTILES = new Set(["attack", "saving_throw", "deal_damage", "apply_condition", "apply_effect"]);
@@ -283,13 +295,14 @@ export function activationsOffensives(features: readonly Pick<ResolvedFeature, "
         ruleKey: f.key,
         activationId: a.id,
         zone,
+        aire: zone ? (a.targets.area ?? null) : null,
         typesDeCreature: a.targets.filter?.creature_types ?? null,
         portee: !zone && a.targets.range?.unit === "m" ? a.targets.range.value : null,
       };
-      const propre = coutDuTour(a) === "action" && estHostile(a.effects) ? [{ ...base, variantId: null, label: libelle(a.label, a.id), typeDeDegats: typeDes(a.effects) }] : [];
+      const propre = coutDuTour(a) === "action" && estHostile(a.effects) ? [{ ...base, variantId: null, label: libelle(a.label, a.id), typeDeDegats: typeDes(a.effects), ressources: ressourcesDe(a) }] : [];
       const variantes = (a.variants ?? [])
         .filter((v) => coutDuTour(a, v) === "action" && estHostile(v.effects))
-        .map((v) => ({ ...base, variantId: v.id, label: `${libelle(a.label, a.id)} (${libelle(v.label, v.id).toLowerCase()})`, typeDeDegats: typeDes(v.effects) }));
+        .map((v) => ({ ...base, variantId: v.id, label: `${libelle(a.label, a.id)} (${libelle(v.label, v.id).toLowerCase()})`, typeDeDegats: typeDes(v.effects), ressources: ressourcesDe(a, v) }));
       return [...propre, ...variantes];
     }),
   );
@@ -309,4 +322,15 @@ export function activationsDeRelance(features: readonly Pick<ResolvedFeature, "k
       !a.trigger && a.effects.some((e) => e.action === "grant_budget" && e.kind === "action") ? [{ ruleKey: f.key, activationId: a.id, label: libelle(a.label, a.id) }] : [],
     ),
   );
+}
+
+/**
+ * V4-177 — garder une ressource pour soigner : une activation offensive qui
+ * dépense une ressource dont un soin de la fiche a aussi besoin (l'Étincelle
+ * divine qui blesse et celle qui soigne, sur le même Conduit divin) ne se
+ * joue pas quand il n'en reste qu'une utilisation. `restantes` : ce qui reste
+ * de chaque ressource ; une ressource inconnue compte pour rien.
+ */
+export function garderPourSoigner(o: Pick<ActivationOffensive, "ressources">, soins: readonly Pick<ActivationDeSoin, "ressources">[], restantes: Readonly<Record<string, number>>): boolean {
+  return o.ressources.some((k) => soins.some((s) => s.ressources.includes(k)) && (restantes[k] ?? 0) <= 1);
 }
