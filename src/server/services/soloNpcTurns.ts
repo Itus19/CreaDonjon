@@ -575,7 +575,8 @@ export async function jouerTourDesPnj(
    * Ses anciens alliés la voient comme une ennemie, et elle eux.
    */
   const campDe = (l: CombatParticipantRow): boolean => {
-    const e = conduites.get(l.id);
+    // V4-180 : le personnage dominé (Domination lancée par un PNJ) se bat lui aussi pour le camp de sa source.
+    const e = l.id === pj.id ? effetsDuPj.find((x) => x.conduct?.order === "serve") : conduites.get(l.id);
     if (e?.conduct?.order !== "serve") return l.is_ally;
     const maitre = sourceDeLaConduite(e);
     return maitre && maitre.id !== l.id ? maitre.is_ally : l.is_ally;

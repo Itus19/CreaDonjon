@@ -178,3 +178,23 @@ describe("V4-114 — un PNJ lance Injonction", () => {
     expect(effetsPoses).toHaveLength(0);
   });
 });
+
+describe("V4-180 — le personnage dominé par un PNJ", () => {
+  it("le PNJ ne frappe plus le personnage qui se bat pour son camp", async () => {
+    effetsEnBase = [
+      {
+        id: "x2",
+        label: "Domination",
+        entity_id: "pj",
+        combat_participant_id: null,
+        source_key: "dominate-person",
+        modifiers: [],
+        duration: { remainingRounds: 10, untilTurnEnd: null, untilRest: false },
+        payload: { effectId: "dominate-person", activationId: "dominate-person", source: "participant:p-garde", conditions: ["charmed"], endsOn: [], concentration: true, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1, conduct: { order: "serve" } },
+      },
+    ];
+    const faits = (await jouer()).join(" ");
+    expect(faits).not.toContain("Dague");
+    expect(effetsPoses).toHaveLength(0);
+  });
+});
