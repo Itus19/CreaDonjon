@@ -31,6 +31,9 @@ let effetsEnBase: Record<string, unknown>[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
+/** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
+let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
+let sceneEcrite: { auSol?: unknown[] } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -39,8 +42,11 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone })),
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+    ...(auSol ? { auSol } : {}),
   }),
-  putSceneState: async () => undefined,
+  putSceneState: async (_s: unknown, p: { state: { auSol?: unknown[] } }) => {
+    sceneEcrite = p.state;
+  },
 }));
 vi.mock("@/src/server/services/soloRollWindow", () => ({
   fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
@@ -141,6 +147,8 @@ beforeEach(() => {
   effetsPoses.length = 0;
   effetsRetires.length = 0;
   effetsAppliques = [];
+  auSol = undefined;
+  sceneEcrite = null;
 });
 
 describe("V4-114 — Injonction au tour du garde", () => {
@@ -162,6 +170,28 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(faits).toContain("le garde obéit à l'ordre « À terre » d'Ysolde et se jette à terre ; son tour s'arrête là.");
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "prone" });
     expect(faits).not.toContain("Épée longue");
+  });
+
+  it("« Lâche » : ses armes tombent à ses pieds et la scène le retient ; son tour s'arrête là (V4-180)", async () => {
+    lignes = [pj(), garde()];
+    effetsEnBase = [poseSurLeGarde("command", "command-drop", "Injonction")];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("Les armes du garde tombent à ses pieds.");
+    expect(faits).not.toContain("Épée longue");
+    expect(sceneEcrite?.auSol).toEqual([{ entityId: "garde", itemId: "armes-du-pnj", label: "ses armes", locationId: "cour", room: null }]);
+  });
+
+  it("au tour suivant, il ramasse ses armes d'une interaction gratuite, puis frappe (V4-180)", async () => {
+    lignes = [pj(), garde()];
+    auSol = [
+      { entityId: "garde", itemId: "armes-du-pnj", label: "ses armes", locationId: "cour", room: null },
+      { entityId: "pj", itemId: "i1", label: "Dague", locationId: "cour", room: null },
+    ];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde ramasse ses armes (interaction gratuite).");
+    expect(faits).toContain("Épée longue");
+    // Ce que le personnage a lâché reste au sol.
+    expect(sceneEcrite?.auSol).toEqual([{ entityId: "pj", itemId: "i1", label: "Dague", locationId: "cour", room: null }]);
   });
 
   it("sans ordre, il frappe comme avant", async () => {

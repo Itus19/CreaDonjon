@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auSolIci, poserAuSol, retirerDuSol } from "./auSol";
+import { armesDuPnjAuSol, auSolIci, ARMES_DU_PNJ, poserAuSol, repriseDesArmes, retirerDuSol } from "./auSol";
 import type { SceneState } from "./scene";
 
 /** V4-180 (esquisse C) — ce qu'un personnage a lâché reste au sol, là où il l'a lâché, jusqu'à ce qu'il le ramasse. */
@@ -24,5 +24,22 @@ describe("au sol", () => {
   it("ramassé, il quitte le sol", () => {
     const s = retirerDuSol(poserAuSol(scene(), "pj", [{ itemId: "i1", label: "Épée longue" }, { itemId: "i2", label: "Torche" }]), "pj", "i1");
     expect(auSolIci(s, "pj")).toEqual([{ itemId: "i2", label: "Torche" }]);
+  });
+});
+
+describe("les armes lâchées d'un PNJ (V4-180, deuxième temps)", () => {
+  it("se posent avec la place où il se tenait, puis se retrouvent par son entité", () => {
+    const s = poserAuSol(scene(), "loup", [{ itemId: ARMES_DU_PNJ, label: "ses armes", point: { x: 3, y: 4 } }]);
+    expect(armesDuPnjAuSol(s, "loup")).toEqual({ entityId: "loup", itemId: ARMES_DU_PNJ, label: "ses armes", locationId: "auberge", room: "Salle commune", point: { x: 3, y: 4 } });
+    expect(armesDuPnjAuSol(s, "ours")).toBeNull();
+  });
+
+  it("à ses pieds, il les reprend d'une interaction gratuite ; poussé au loin, il doit y retourner", () => {
+    expect(repriseDesArmes(undefined, undefined)).toBe("a_portee");
+    expect(repriseDesArmes({ x: 3, y: 4 }, { x: 3, y: 4 })).toBe("a_portee");
+    expect(repriseDesArmes({ x: 3, y: 4 }, { x: 4.5, y: 4 })).toBe("a_portee");
+    expect(repriseDesArmes({ x: 3, y: 4 }, { x: 9, y: 4 })).toBe("loin");
+    // Sans place retenue (hors plan), elles sont à ses pieds.
+    expect(repriseDesArmes(undefined, { x: 9, y: 4 })).toBe("a_portee");
   });
 });

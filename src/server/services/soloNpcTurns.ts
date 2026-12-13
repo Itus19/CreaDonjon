@@ -108,6 +108,7 @@ import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
+import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
@@ -497,6 +498,8 @@ export async function jouerTourDesPnj(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+  /** V4-180 : ce que les PNJ ont lâché (Injonction « Lâche ») et reprennent ; la scène l'écrit à la fin. */
+  let solDesPnj = { ...scene };
 
   // V3.2-127 (ADR 0132) : le plan de la pièce, quand les participants y sont posés. Les PNJ s'y déplacent,
   // et le mobilier abrite leurs cibles. Sans plan, le combat se joue par zones, comme avant.
@@ -2120,7 +2123,7 @@ export async function jouerTourDesPnj(
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    const vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
@@ -2199,7 +2202,35 @@ export async function jouerTourDesPnj(
       } else {
         // Halte, Lâche, et Confusion 2 à 6 : il ne fait rien de son tour.
         faits.push(fait);
+        // V4-180 : ce qu'il lâche tombe à ses pieds (sur le plan, à sa place) ; il le reprendra.
+        if (g.kind === "drop" && pnj.entity_id && !armesDuPnjAuSol(solDesPnj, pnj.entity_id)) {
+          const ici = surLePlan ? at[pnj.id] : undefined;
+          solDesPnj = poserAuSol(solDesPnj, pnj.entity_id, [{ itemId: ARMES_DU_PNJ, label: "ses armes", ...(ici ? { point: ici } : {}) }]);
+          faits.push(`Les armes ${deNom(pnj.label)} tombent à ses pieds.`);
+        }
         continue;
+      }
+    }
+
+    // V4-180 : ses armes au sol. À ses pieds, il les reprend d'une interaction gratuite (SRD 5.2.1) ; poussé au loin,
+    // il y retourne d'abord (son mouvement s'y dépense) et, s'il ne les atteint pas, son tour s'y passe.
+    const tombees = pnj.entity_id ? armesDuPnjAuSol(solDesPnj, pnj.entity_id) : null;
+    if (tombees && pnj.entity_id) {
+      const reprise = repriseDesArmes(tombees.point, surLePlan ? at[pnj.id] : undefined);
+      if (reprise === "a_portee") {
+        solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
+        faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
+      } else {
+        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse);
+        if (pas && pas.metres > 0) deplacer(pnj, pas.point);
+        if (pas?.reached) {
+          vitesse = Math.max(0, vitesse - pas.metres);
+          solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
+          faits.push(`${pnj.label} retourne ramasser ${tombees.label} (${String(pas.metres).replace(".", ",")} m, interaction gratuite).`);
+        } else {
+          faits.push(`${pnj.label} court vers ${tombees.label}, restées au sol, sans les atteindre ce tour.`);
+          continue;
+        }
       }
     }
 
@@ -3221,7 +3252,11 @@ export async function jouerTourDesPnj(
   if (!avantLePjSeulement && pause === null && reflexes?.etape !== "entre") await updateCombat(supabase, combat.id, { round: combat.round + 1 });
   const pauseChangee = pause !== null || scene.npcEnPause !== undefined;
   const convoquesChanges = JSON.stringify(convoques) !== JSON.stringify(convoquesAvant ?? []) || (fini && convoques.length > 0);
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges) {
+  // V4-180 : combat fini, les PNJ ont repris ce qu'ils avaient lâché (la scène ne le garde que pour le combat).
+  const entitesPnj = new Set(lignes.filter((l) => l.id !== pj.id).map((l) => l.entity_id));
+  const solApres = fini ? (solDesPnj.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)) : (solDesPnj.auSol ?? []);
+  const solChange = JSON.stringify(solApres) !== JSON.stringify(scene.auSol ?? []);
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -3234,6 +3269,11 @@ export async function jouerTourDesPnj(
         npcEnPause: pause ?? undefined,
         actionsPreparees: preparees.length > 0 ? preparees : undefined,
         convoques: convoques.length > 0 && !fini ? convoques : undefined,
+        // Seules les entrées des PNJ changent ici ; celles du personnage, relues, restent.
+        auSol: (() => {
+          const garde = [...(apres.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)), ...solApres.filter((o) => entitesPnj.has(o.entityId))];
+          return garde.length > 0 ? garde : undefined;
+        })(),
       };
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;

@@ -1,3 +1,4 @@
+import { CONTACT_METRES, distance, type Point } from "./geometry";
 import { pieceCourante, type SceneState } from "./scene";
 
 /**
@@ -11,15 +12,17 @@ export interface ObjetAuSol {
   label: string;
   locationId: string;
   room: string | null;
+  /** Sur le plan, la place où il est tombé (aux pieds de qui l'a lâché). */
+  point?: Point;
 }
 
 /** Au plus autant d'objets au sol que la scène en garde (une borne, comme ses autres listes). */
 export const AU_SOL_MAX = 40;
 
-export function poserAuSol(scene: SceneState, entityId: string, objets: readonly { itemId: string; label: string }[]): SceneState {
+export function poserAuSol(scene: SceneState, entityId: string, objets: readonly { itemId: string; label: string; point?: Point }[]): SceneState {
   const room = pieceCourante(scene);
   const autres = (scene.auSol ?? []).filter((o) => !(o.entityId === entityId && objets.some((x) => x.itemId === o.itemId)));
-  const poses = objets.map((o) => ({ entityId, itemId: o.itemId, label: o.label, locationId: scene.locationId, room }));
+  const poses: ObjetAuSol[] = objets.map((o) => ({ entityId, itemId: o.itemId, label: o.label, locationId: scene.locationId, room, ...(o.point ? { point: o.point } : {}) }));
   return { ...scene, auSol: [...autres, ...poses].slice(-AU_SOL_MAX) };
 }
 
@@ -34,4 +37,24 @@ export function retirerDuSol(scene: SceneState, entityId: string, itemId: string
   const sans: SceneState = { ...scene };
   delete sans.auSol;
   return reste.length > 0 ? { ...sans, auSol: reste } : sans;
+}
+
+/**
+ * Un PNJ n'a pas d'inventaire d'objets : ce qu'il lâche (Injonction « Lâche ») se note « ses armes », une entrée
+ * par PNJ, avec la place où il se tenait.
+ */
+export const ARMES_DU_PNJ = "armes-du-pnj";
+
+export function armesDuPnjAuSol(scene: SceneState, entityId: string): ObjetAuSol | null {
+  return (scene.auSol ?? []).find((o) => o.entityId === entityId && o.itemId === ARMES_DU_PNJ) ?? null;
+}
+
+/**
+ * Ramasser un objet est l'interaction gratuite du tour (SRD 5.2.1, « Interagir avec les objets ») : à ses pieds,
+ * il le reprend sans rien dépenser. Poussé ou déplacé loin de là, il doit d'abord y retourner. Sans place retenue
+ * (pas de plan), l'objet est à ses pieds.
+ */
+export function repriseDesArmes(lacher: Point | undefined, position: Point | undefined): "a_portee" | "loin" {
+  if (!lacher || !position) return "a_portee";
+  return distance(lacher, position) <= CONTACT_METRES + 0.01 ? "a_portee" : "loin";
 }
