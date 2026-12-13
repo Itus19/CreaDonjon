@@ -33,6 +33,8 @@ const D = zDonnees.parse(donnees);
 
 /** Le DD du test de Dextérité (Acrobaties) d'un saut qui finit en terrain difficile ; à défaut, À terre. */
 export const DD_ATTERRISSAGE_DIFFICILE = D.saut.ddAtterrissageDifficile;
+/** Les mètres courus qui donnent l'élan d'un saut (SRD : 3 m). */
+export const METRES_D_ELAN = D.saut.elanMinMetres;
 
 /** Le facteur d'un terrain difficile (un mètre en coûte deux). */
 export const FACTEUR_TERRAIN_DIFFICILE = 1 + D.surcoutParMetre.terrainDifficile;

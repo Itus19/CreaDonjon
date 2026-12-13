@@ -195,6 +195,7 @@ export default function EcranDeCombatJoueuse({
       onMur={gesteDeMur(campaignId, combat.id)}
       selectionId={selectionId}
       onSelection={setSelectionId}
+      cleDuTour={cleDuTour(combat)}
     />
   );
 

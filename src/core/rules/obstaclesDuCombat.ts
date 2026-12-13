@@ -112,3 +112,31 @@ export function obstaclesSousLeSaut(obstacles: readonly Obstacle[], avant: Point
   }
   return { haut, retour };
 }
+
+/** Les cases où l'on ne court pas pour prendre son élan (l'eau, la paroi, les obstacles, le vide, le mur). */
+const SANS_COURSE: readonly ObstacleKind[] = ["wall", "water", "sheer", "void", "low", "high"];
+/** Plus près que ça du centre d'une autre créature, son espace barre la course (une demi-case). */
+const RAYON_DES_AUTRES = CASE_DU_PLAN_M / 2 - 0.05;
+
+/**
+ * V4-182 (esquisse A, élan) — la course de 3 m que prend un saut avec élan, à l'opposé du saut, depuis la place
+ * de départ : où elle mène (`a`), et si elle est libre (ni case sans course, ni autre créature sur le chemin).
+ * Le jeton ne recule pas : la trace se dessine pendant le glissé, et le serveur refuse un élan payé sans place.
+ */
+export function traceDElan(p: { obstacles: readonly Obstacle[]; autres: readonly Point[]; depart: Point; vers: Point; metres?: number }): { de: Point; a: Point; libre: boolean } {
+  const metres = p.metres ?? 3;
+  const dx = p.depart.x - p.vers.x;
+  const dy = p.depart.y - p.vers.y;
+  const d = Math.hypot(dx, dy);
+  if (d === 0) return { de: p.depart, a: p.depart, libre: true };
+  const a = { x: p.depart.x + (dx / d) * metres, y: p.depart.y + (dy / d) * metres };
+  const n = Math.ceil(metres / 0.1);
+  let libre = true;
+  for (let i = 1; i <= n && libre; i++) {
+    const q = { x: p.depart.x + ((a.x - p.depart.x) * i) / n, y: p.depart.y + ((a.y - p.depart.y) * i) / n };
+    const { c, r } = caseDe(q);
+    if (p.obstacles.some((o) => o.c === c && o.r === r && SANS_COURSE.includes(o.k))) libre = false;
+    else if (p.autres.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < RAYON_DES_AUTRES)) libre = false;
+  }
+  return { de: p.depart, a, libre };
+}

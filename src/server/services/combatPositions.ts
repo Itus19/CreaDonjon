@@ -6,7 +6,7 @@ import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
-import { auDessusDuVide, metresSurLesCases, obstaclesSousLeSaut, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import { auDessusDuVide, metresSurLesCases, obstaclesSousLeSaut, traceDElan, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
@@ -30,7 +30,7 @@ import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
+import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
 import { facteurDesZonesPour } from "@/src/server/services/deplacementSolo";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
@@ -47,7 +47,7 @@ export type MoveResult =
     }
   | {
       ok: false;
-      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked";
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up";
       /** V4-182 : la portée du saut refusé, en mètres. */
       portee?: number;
     };
@@ -169,6 +169,12 @@ export async function moveParticipant(
     const vitesse = feetToPlanMetres(ficheLue.sheet.speed.value) + (lu.success && lu.data.at === `${combat.round}:${combat.turn_index}` ? (lu.data.extraMovement ?? 0) : 0);
     const r = sautALaTable({ saut: ficheLue.sheet.jump, genre: params.saut.genre, demandeElan: params.saut.elan, dejaParcouru, reste: Math.max(0, vitesse - dejaParcouru), horizontal: distance(avant, params.position) });
     if (!r.ok) return { ok: false, reason: "jump_too_far", portee: r.portee };
+    // V4-182 (esquisse A, élan) : un élan payé (moins de 3 m courus ce tour) se court sur 3 m libres derrière le jeton.
+    if (r.elan && dejaParcouru < METRES_D_ELAN - 1e-9) {
+      const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : ((await listPlayerCombatViewRows(supabase, combat.id)) ?? []);
+      const autres = lignes.filter((l) => l.id !== params.participantId && l.pos_x != null && l.pos_y != null).map((l) => ({ x: Number(l.pos_x), y: Number(l.pos_y) }));
+      if (!traceDElan({ obstacles: await obstaclesDuPlan(), autres, depart: avant, vers: params.position }).libre) return { ok: false, reason: "no_run_up" };
+    }
     sautCompte = r;
     return null;
   };

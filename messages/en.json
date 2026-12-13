@@ -2792,6 +2792,8 @@
     }
   },
   "planCombat": {
+    "elan": "3 m run-up",
+    "elanSansPlace": "no room for a run-up",
     "badgeHauteur": "↑{m}",
     "murPoser": "Place: {nom}",
     "murRetourner": "⇄ Burning side",

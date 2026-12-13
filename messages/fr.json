@@ -2810,6 +2810,8 @@
     "planVide": "Aucun jeton n'est posé. Pose-les depuis « À poser ».",
     "aide": "Chaque case fait 1,50 m. Touche un jeton pour le choisir, puis un autre pour lire la distance. Glisse un jeton pour le déplacer : il se pose au centre d'une case.",
     "casesEtMetres": "{cases, plural, one {# case} other {# cases}} · {n, number} m",
+    "elan": "élan 3 m",
+    "elanSansPlace": "pas la place pour l'élan",
     "badgeHauteur": "↑{m}",
     "distanceEntre": "{de} – {vers} : {cases, plural, one {# case} other {# cases}} · {n, number} m",
     "casesRestantes": "{n, plural, =0 {Plus de mouvement} one {# case restante} other {# cases restantes}}",

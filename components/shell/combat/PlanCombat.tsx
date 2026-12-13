@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   VUE_DEPART,
@@ -39,7 +39,8 @@ import {
   type ContourZone,
 } from "@/lib/ui/planCombat";
 import { compteParSorte, OUTILS_DE_PEINTURE, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
-import { caseDe, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
+import { caseDe, traceDElan, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
+import { abonnerAllure, allureDe, CHOIX_PAR_DEFAUT, ELAN_MIN_METRES } from "@/lib/ui/allureDuTour";
 
 /**
  * V3.1-170 (ADR 0077) — le plan du combat : une surface sans grille où les
@@ -120,6 +121,8 @@ export interface PlanCombatProps {
    * retourner son côté actif. Sans cette fonction, les murs se peignent sans boutons. Lève une erreur dont le message s'affiche.
    */
   onMur?: (corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) => Promise<void>;
+  /** V4-182 (esquisse A, élan) : le tour en cours (`cleDuTour`), pour lire le saut choisi sous la capsule et tracer l'élan. */
+  cleDuTour?: string;
 }
 
 interface Glisse {
@@ -158,7 +161,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture, onMur }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture, onMur, cleDuTour }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -170,6 +173,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [vue, setVue] = useState<VuePlan>(VUE_DEPART);
   const [surcharges, setSurcharges] = useState<Record<string, Surcharge>>({});
   const [glisse, setGlisse] = useState<Glisse | null>(null);
+  const idGlisse = glisse?.id ?? null;
+  const choixDuGlisse = useSyncExternalStore(
+    abonnerAllure,
+    () => (idGlisse && cleDuTour ? allureDe(idGlisse, cleDuTour) : CHOIX_PAR_DEFAUT),
+    () => CHOIX_PAR_DEFAUT,
+  );
   const [choisi, setChoisi] = useState<string | null>(null);
   const [cibleToucher, setCibleToucher] = useState<string | null>(null);
   const [survol, setSurvol] = useState<string | null>(null);
@@ -450,6 +459,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const restant =
     glisse && jetonGlisse?.actif && depart && mouvement?.id === glisse.id
       ? casesRestantes(mouvement.vitesse, mouvement.deplace, casesEntre(depart, glisse.pos).cases)
+      : null;
+  // V4-182 (esquisse A, élan) : un saut avec élan pas encore acquis (moins de 3 m courus) : la course de 3 m, derrière le jeton.
+  const elanPaye = choixDuGlisse.saut?.elan === true && !(mouvement?.id === glisse?.id && (mouvement?.deplace ?? 0) >= ELAN_MIN_METRES - 1e-9);
+  const elan =
+    glisse && depart && elanPaye && (glisse.pos.x !== depart.x || glisse.pos.y !== depart.y)
+      ? traceDElan({ obstacles, autres: affiches.flatMap((j) => (j.id !== glisse.id && j.pos ? [j.pos] : [])), depart, vers: glisse.pos })
       : null;
   const grille = metresVersEcran({ x: 0, y: 0 }, vue, cadre);
   const casePx = CASE_M * k;
@@ -751,6 +766,31 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               </g>
             );
           })}
+
+          {elan && (
+            <g className="pointer-events-none" data-testid="trace-elan">
+              <line
+                x1={ecran(elan.de).x}
+                y1={ecran(elan.de).y}
+                x2={ecran(elan.a).x}
+                y2={ecran(elan.a).y}
+                className={elan.libre ? "stroke-accent" : "stroke-danger"}
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+              />
+              <text
+                x={ecran(elan.a).x}
+                y={ecran(elan.a).y - 8}
+                textAnchor="middle"
+                className={`text-xs font-semibold ${elan.libre ? "fill-accent" : "fill-danger"}`}
+                paintOrder="stroke"
+                strokeWidth={4}
+                stroke="var(--color-panel-sunken, transparent)"
+              >
+                {t(elan.libre ? "elan" : "elanSansPlace")}
+              </text>
+            </g>
+          )}
 
           {dessus.map(peindre)}
 

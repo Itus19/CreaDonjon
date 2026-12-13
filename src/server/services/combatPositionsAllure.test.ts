@@ -161,4 +161,14 @@ describe("V4-182 — le test d'Acrobaties à l'atterrissage, par la fenêtre des
     expect(await bouger({ saut: { genre: "longueur", elan: false } })).toEqual({ ok: false, reason: "jump_blocked" });
     expect(ecrit).not.toHaveBeenCalled();
   });
+
+  it("un élan payé sans 3 m libres derrière (un mur) est refusé avant d'écrire", async () => {
+    fiche = ficheDe({});
+    budget = null;
+    obstacles = [{ c: -1, r: 0, k: "wall" }, { c: -1, r: -1, k: "wall" }];
+    expect(await bouger({ saut: { genre: "longueur", elan: true } })).toEqual({ ok: false, reason: "no_run_up" });
+    expect(ecrit).not.toHaveBeenCalled();
+    obstacles = [];
+    expect((await bouger({ saut: { genre: "longueur", elan: true } })).ok).toBe(true);
+  });
 });
