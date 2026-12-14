@@ -121,6 +121,8 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
         actions: (() => {
           const fiches = actions.filter(estObjet).map((a) => actionDeFiche({ name: chaine(a.name) ?? "", description: chaine(a.description) ?? "", ...(zCreatureActionPlay.safeParse(a.play).success ? { play: zCreatureActionPlay.parse(a.play) } : {}) }));
           const incantation = incantationDuPnj(fiches);
+          // V4-184 : Foulée brumeuse, Magie protectrice « using the same spellcasting ability as Spellcasting ».
+          const base = fiches.find((f) => estIncantation(f.name))?.play?.spellcasting;
           return actions.filter(estObjet).map((a, i) => ({
             name: chaine(a.name) ?? "",
             attack: a.attack_bonus !== undefined,
@@ -128,7 +130,7 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
             // V4-60 : jouée par ses briques (ou son texte), ou par l'incantation des créatures (V4-127).
             // V4-135 : une réaction qui ajoute à la CA contre l'attaque (Parade) est jouée par `paradeDuPnj`.
             played:
-              actionJouee(jeuDe(fiches[i]!, fiches)) ||
+              actionJouee(jeuDe(fiches[i]!, fiches, "action", base)) ||
               (incantation !== null && estIncantation(fiches[i]!.name)) ||
               (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
               // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.

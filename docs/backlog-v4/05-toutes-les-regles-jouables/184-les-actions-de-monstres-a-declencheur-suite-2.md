@@ -56,3 +56,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Les PNJ nageurs sous l'eau** se déplacent à leur Vitesse de nage quand elle passe leur Vitesse au sol (`vitesseDuMilieu` : approche, fuite, déplacements des actions légendaires, Renvoi).
 - Monstres jouables : 108 sur 334.
 - **Limites** : une arme de lancer (dague lancée) ne compte pas comme un tir (le moteur ne sait pas qu'elle a été lancée) ; seuls les dégâts de l'arme sont réduits, pas les dés ajoutés à part dans un autre type ; le renvoi vise toujours le tireur ; « sous l'eau » reste jugé comme pour le Nuage d'encre (le personnage sous l'eau met tout le monde sous l'eau).
+
+**Ce qui a été fait, suite (14 décembre 2026, 9e tour de la PR 381).**
+- **Arme de lancer** : un tir lu à la pose (`tirALaPose`, arme lancée comprise) marque la demande (`ranged_shot`, gardé par les dégâts chaînés) ; Dévier le projectile la lit, aussi sur le chemin du jet direct (dés du serveur d'un trait).
+- **Sorts lancés « using the same spellcasting ability as Spellcasting »** : l'import passe l'incantation de la fiche aux actions bonus et aux réactions (`actionEntries`), le relevé aussi (`jeuDe`). Foulée brumeuse du mage, de l'archimage et du géant des nuages (action bonus de déplacement, V4-139) et Magie protectrice du mage, de l'archimage et de la liche (Bouclier en réaction, `reactionDeCa`) se jouent en solo. Un sort lancé sous une condition (« While on the Ethereal Plane ») ne se lit pas. Monstres jouables : 110 sur 334.
+- **Après fusion** : `npx tsx scripts/ingest-srd.ts --only=Monsters` (les briques de l'import ; le solo les lit).
+- **Limites** : Magie protectrice ne joue que Bouclier (pas Contresort) ; l'Invisibilité de l'oni est comptée comme celle du diablotin.

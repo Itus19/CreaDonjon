@@ -1143,6 +1143,7 @@ export async function executeIntent(
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
+    const effetsDeDeviation: ResolvedEffect[] = [];
     if (hit === true) {
       const damageRoll = await rollWeaponDamage(supabase, {
         entityId: params.entityId,
@@ -1155,6 +1156,25 @@ export async function executeIntent(
       });
       if ("error" in damageRoll) return { error: damageRoll.error };
       damage = damageRoll.damage ?? null;
+      // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
+      const tenue = damage && target && params.campaignId && tir && !("refus" in tir) && tir.estUnTir ? armeDuPersonnage(ctx, choice.actionId) : null;
+      const deviation =
+        damage && target && params.campaignId && tenue && !("error" in tenue)
+          ? await devierLeProjectile(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              targetId: target.id,
+              degats: damage.total,
+              aDistance: true,
+              type: tenue.weapon.damageType,
+              tireur: { cle: params.entityId, nom: ctx.entityName, sauvegardeDex: ctx.sheet.savingThrows.dex.mod },
+            })
+          : null;
+      if (deviation && damage) {
+        facts.push(...deviation.faits);
+        damage = { ...damage, total: deviation.degats };
+        effetsDeDeviation.push(...deviation.effets);
+      }
       if (damage) {
         // Les PV de la cible ne bougent pas : appliquer un effet est V3-B2.
         // Le fait est etabli et journalise, ce qui est tout ce dont la
@@ -1181,7 +1201,7 @@ export async function executeIntent(
     payload,
     ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
-    return { kind: "roll", facts, eventId, detail: payload, effects: [] };
+    return { kind: "roll", facts, eventId, detail: payload, effects: effetsDeDeviation };
   }
 
   const rollParams = {
@@ -1691,6 +1711,7 @@ export async function proposeIntentRequest(
     ...(tir && !("refus" in tir) && tir.munition ? { ammunition: tir.munition } : {}),
     ...(tir && !("refus" in tir) && tir.rateDOffice ? { auto_miss: true } : {}),
     ...(assomme ? { knock_out: true } : {}),
+    ...(tir && !("refus" in tir) && tir.estUnTir ? { ranged_shot: true } : {}),
     ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
@@ -2177,6 +2198,7 @@ async function finishResolution(
           ...(pending.monk_techniques ? { monk_techniques: pending.monk_techniques } : {}),
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
           ...(pending.knock_out ? { knock_out: true } : {}),
+          ...(pending.ranged_shot ? { ranged_shot: true } : {}),
         };
       }
     }
@@ -2201,7 +2223,7 @@ async function finishResolution(
     // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
     const armeTenue = ctx && pending.target_id ? armeDuPersonnage(ctx, pending.action_id) : null;
     const deviation =
-      ctx && pending.target_id && armeTenue && !("error" in armeTenue) && armeTenue.weapon.isRanged
+      ctx && pending.target_id && armeTenue && !("error" in armeTenue) && (pending.ranged_shot === true || armeTenue.weapon.isRanged)
         ? await devierLeProjectile(supabase, {
             campaignId: params.campaignId,
             callerId: params.callerId,
