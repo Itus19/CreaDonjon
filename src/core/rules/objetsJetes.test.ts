@@ -9,7 +9,7 @@ import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
 import { EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
-import { figerZone, liberationsPossibles, type ZonePosee } from "./zones";
+import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 const bloc = (cle: string) => zActivationBlockData.parse(OBJETS[cle]?.activation);
@@ -203,6 +203,33 @@ describe("V4-132 — se libérer du piège à mâchoires : le dégât d'un test 
     const [lib] = liberationsPossibles([posee], { pos: { x: 0, y: 0 }, conditions: [MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE] });
     expect(lib?.failDamage).toEqual({ amount: { op: "num", value: 1 }, damage_type: "piercing" });
     expect(lib?.conditions).toEqual([MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE]);
+  });
+});
+
+describe("V4-132 — le piège à mâchoires ne se referme qu'une fois", () => {
+  const figee = () => figerZone(bloc("hunting-trap").durable_effects[0]!.zone!, {});
+  const posee = (zone: ReturnType<typeof figee>) => ({ instanceId: "z1", label: "Piège à mâchoires", ruleKey: "hunting-trap", source: "pj", bearer: "pj", zone, centre: { x: 0, y: 0 } }) as unknown as ZonePosee;
+  const entrer = (z: ZonePosee) =>
+    coupsALEntree({ zones: [z], creature: { id: "participant:loup", team: "pnj" }, avant: { x: 4, y: 0 }, apres: { x: 0, y: 0 }, campDe: () => "pnj", dejaFrappe: () => false });
+
+  it("le coup du piège le referme : raté, oui ; réussi, non", () => {
+    const coup = figee().hits![0]!;
+    expect(coup.springs).toBe(true);
+    expect(coupQuiReferme(coup, { reussie: false })).toBe(true);
+    expect(coupQuiReferme(coup, { reussie: true })).toBe(false);
+  });
+
+  it("armé, il prend qui entre ; refermé, plus personne, mais la créature prise peut encore s'en libérer", () => {
+    expect(entrer(posee(figee()))).toHaveLength(1);
+    const refermee = zZoneFigee.parse({ ...figee(), sprung: true });
+    expect(entrer(posee(refermee))).toHaveLength(0);
+    expect(liberationsPossibles([posee(refermee)], { pos: { x: 0, y: 0 }, conditions: [MARQUE_PRIS_AU_PIEGE] })).toHaveLength(1);
+  });
+
+  it("les chausse-trappes, elles, piquent à chaque entrée", () => {
+    const z = figerZone(bloc("caltrops").durable_effects[0]!.zone!, {});
+    expect(z.hits![0]!.springs).toBeUndefined();
+    expect(entrer(posee({ ...z, sprung: true }))).toHaveLength(1);
   });
 });
 

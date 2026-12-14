@@ -28,6 +28,7 @@ const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY && ANON_KEY);
 
 const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 
 describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)", () => {
   let admin: SupabaseClient<Database>;
@@ -164,5 +165,40 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     await expireFeatureEffects(client(gm), { campaignId, events: [{ kind: "concentration_broken", source: mira }], callerId: gm.id, callerIsGm: true, combatId });
     const { data: gob } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Gobelin).single();
     expect(gob?.conditions).toEqual([]);
+  }, 60000);
+  it("V4-132 : le piège à mâchoires prend le loup, puis, refermé, laisse passer l'ours", async () => {
+    const { data: rows, error: re } = await admin
+      .from("combat_participants")
+      .insert([
+        { combat_id: combatId, source_kind: "custom", label: "Piège", display_order: 10, is_ally: false, conditions: [], temp_hp: 0, pos_x: 40, pos_y: 0, rule_key: "hunting-trap", source_rule_key: "hunting-trap", summoned_by: ligne.Mira },
+        { combat_id: combatId, source_kind: "custom", label: "Loup", initiative: 3, display_order: 11, ac: 13, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: false, conditions: [], pos_x: 46, pos_y: 0 },
+        { combat_id: combatId, source_kind: "custom", label: "Ours", initiative: 2, display_order: 12, ac: 13, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: false, conditions: [], pos_x: 46, pos_y: 6 },
+      ])
+      .select("id, label");
+    if (re || !rows) throw new Error(re?.message ?? "participants");
+    for (const r of rows) ligne[r.label] = r.id;
+    const bloc = zActivationBlockData.parse(OBJETS["hunting-trap"]?.activation);
+    const r = planActivation({
+      block: bloc, activationId: "set", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { level: 5 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const effet = r.plan.applied.find((e) => e.zone)!;
+    // DD 30 : le loup rate toujours sa sauvegarde.
+    const piege = { ...effet, zone: { ...effet.zone!, hits: effet.zone!.hits!.map((h) => ({ ...h, save: { ...h.save!, dc: 30 } })) } };
+    const row = effectToRow(piege, "hunting-trap");
+    const { data: pose, error: pe } = await admin.from("entity_active_effects").insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json }).select("id").single();
+    if (pe || !pose) throw new Error(pe?.message ?? "effet");
+
+    await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Loup, position: { x: 40, y: 0 }, locale: "fr" });
+    const { data: loup } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Loup).single();
+    expect(loup?.conditions).toEqual(expect.arrayContaining(["immobilise", "pris-au-piege"]));
+    const { data: apres } = await admin.from("entity_active_effects").select("payload").eq("id", pose.id).single();
+    expect((apres?.payload as { zone?: { sprung?: boolean } } | null)?.zone?.sprung).toBe(true);
+
+    await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Ours, position: { x: 40, y: 0.5 }, locale: "fr" });
+    const { data: ours } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Ours).single();
+    expect(ours).toMatchObject({ conditions: [], hp_current: 50 });
   }, 60000);
 });

@@ -31,6 +31,8 @@ export interface CoupFige {
   escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number; /** V4-132 : les dégâts d'un test raté (Piège à mâchoires). */ fail_damage?: { amount: FormulaNode; damage_type: string } };
   /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif. */
   where?: "inside" | "active_side";
+  /** V4-132 : le coup referme la zone (Piège à mâchoires) : touché, il ne frappe plus. */
+  springs?: boolean;
 }
 
 /** V4-143 — un mur figé : ce qu'il bloque, son côté actif, et son orientation sur le plan (degrés, 0 : vers +x). */
@@ -53,6 +55,8 @@ export interface ZoneFigee {
   modifiers?: ModificateurDeZone[];
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
+  /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
+  sprung?: boolean;
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -95,6 +99,7 @@ export const zZoneFigee = z.object({
           })
           .optional(),
         where: z.enum(["inside", "active_side"]).optional(),
+        springs: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -104,6 +109,7 @@ export const zZoneFigee = z.object({
     .max(20)
     .optional(),
   wall: zZoneWall.extend({ angle: z.number().min(-360).max(360), size: z.number().positive().max(300).optional() }).optional(),
+  sprung: z.boolean().optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -167,6 +173,7 @@ export function figerZone(
                 }
               : {}),
             ...(h.where ? { where: h.where } : {}),
+            ...(h.springs ? { springs: true } : {}),
           })),
         }
       : {}),
@@ -399,6 +406,16 @@ export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: st
   return z.zone.affects === "allies" ? allie : !allie;
 }
 
+/** V4-132 — le coup peut-il encore frapper ? Non, s'il referme la zone (`springs`) et qu'elle est déjà refermée. */
+export function coupArme(z: Pick<ZonePosee, "zone">, coup: CoupFige): boolean {
+  return !(coup.springs && z.zone.sprung);
+}
+
+/** V4-132 — le coup a-t-il refermé la zone ? Un coup `springs` raté (ou sans sauvegarde) la referme. */
+export function coupQuiReferme(coup: CoupFige, issue: Pick<IssueDuCoup, "reussie">): boolean {
+  return coup.springs === true && !issue.reussie;
+}
+
 /** La clé « une fois par tour » d'une zone et d'une créature, pour le compte du tour en cours. */
 export function cleDeZone(instanceId: string, creatureId: string): string {
   return `zone:${instanceId}:${creatureId}`;
@@ -433,7 +450,7 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter") && coupArme(z, h));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -460,7 +477,7 @@ export function coupsDeLaZoneQuiArrive(p: {
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {
-  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter"));
+  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter") && coupArme(p.zone, h));
   if (coups.length === 0 || !p.centreAvant) return [];
   const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
   const out: CoupDue[] = [];
@@ -489,7 +506,7 @@ export function coupsDuMoment(p: {
   const pos = p.creature.pos;
   for (const z of p.zones) {
     // V4-143 : la région de chaque coup (dans le mur, ou près de son côté actif).
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && dansLaRegionDuCoup(z, h, pos));
+    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && coupArme(z, h) && dansLaRegionDuCoup(z, h, pos));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
     const cle = cleDeZone(z.instanceId, p.creature.id);

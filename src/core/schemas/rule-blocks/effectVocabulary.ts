@@ -245,6 +245,12 @@ export const zZoneHit = z
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
      */
     where: z.enum(["inside", "active_side"]).optional(),
+    /**
+     * V4-132 (Piège à mâchoires) : le coup referme la zone. Une sauvegarde
+     * ratée (ou un coup sans sauvegarde) la désarme : ce coup ne frappe plus
+     * personne ; la libération de la créature prise reste offerte.
+     */
+    springs: z.boolean().optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
 

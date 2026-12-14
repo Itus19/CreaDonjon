@@ -2730,7 +2730,7 @@
     }
   },
   "hunting-trap": {
-    "_regle": "V4-132 : action Utiliser : un piège de 1,5 m posé à côté de soi ; qui marche dessus fait un JS de Dextérité DD 13, ou 1d4 dégâts perforants, Vitesse 0 jusqu'au début de son prochain tour, puis retenu jusqu'à s'en libérer (action, Force (Athlétisme) DD 13 ; chaque test raté inflige 1 dégât perforant).",
+    "_regle": "V4-132 : action Utiliser : un piège de 1,5 m posé à côté de soi ; qui marche dessus fait un JS de Dextérité DD 13, ou 1d4 dégâts perforants, Vitesse 0 jusqu'au début de son prochain tour, puis retenu jusqu'à s'en libérer (action, Force (Athlétisme) DD 13 ; chaque test raté inflige 1 dégât perforant). Refermé sur une créature, il ne prend plus personne.",
     "activation": {
       "activations": [
         {
@@ -2828,7 +2828,8 @@
                     },
                     "damage_type": "piercing"
                   }
-                }
+                },
+                "springs": true
               }
             ]
           }
