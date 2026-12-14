@@ -1,4 +1,5 @@
 import "server-only";
+import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
@@ -204,7 +205,9 @@ function attaquesDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, 
   if (kind !== "weapon_attack") return ctx.sheet.attacksPerAction;
   const id = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
   const tenue = typeof id === "string" ? armeDuPersonnage(ctx, id) : null;
-  return attaquesParActionAvec(ctx.sheet, tenue && !("error" in tenue) ? tenue.weapon.properties : undefined);
+  const proprietes = tenue && !("error" in tenue) ? tenue.weapon.properties : undefined;
+  // V4-93 : une arme à Chargement ne tire qu'une fois par action (sauf avec Expert en arbalète).
+  return attaquesSelonChargement(attaquesParActionAvec(ctx.sheet, proprietes), proprietes, ctx.sheet.features.some((f) => f.key === IGNORE_CHARGEMENT));
 }
 
 /** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */
@@ -736,7 +739,7 @@ async function applyResolvedTurn(
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
   // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
-  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
+  const damage = record.detail.damage as { total: number; damage_type?: string; knock_out?: boolean } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -757,7 +760,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}), ...(damage.knock_out === true ? { knock_out: true } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));

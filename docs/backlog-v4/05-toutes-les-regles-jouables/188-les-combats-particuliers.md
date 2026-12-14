@@ -1,0 +1,21 @@
+# ☐ V4-188 — Les combats particuliers : le combat monté, le feu sous l'eau, l'abri sans plan · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Né de : [V4-93](93-l-emploi-des-armes-et-des-armures.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
+
+**Objectif.** Né de V4-93 (13 décembre 2026). V4-93 a joué l'armure, la portée, les munitions, assommer et le combat sous l'eau à l'attaque ; trois règles du SRD demandent chacune une donnée que le jeu n'a pas encore, et des écrans : elles viennent ici.
+
+**À faire.**
+- **Combat monté** (SRD 5.2.1, « Combat monté ») : monter et descendre (la moitié de la vitesse, monture à 1,5 m), monture contrôlée (l'initiative du cavalier, Foncer, Se désengager ou Esquiver seulement) ou libre (son propre tour), chute à DD 10 de Dextérité quand la monture est déplacée de force ou mise À terre. Les chiffres sont déjà dans `data/srd/armes-et-armures-2024.json` (`monte`). Il faut un lien cavalier et monture sur les lignes du combat, et une esquisse pour la table et le solo avant de coder.
+- **Le feu sous l'eau** : tout ce qui est sous l'eau a la résistance au feu (`RESISTANCE_SOUS_L_EAU`). Le solo sait seulement que le personnage est sous l'eau (`scene.sousLEau`) ; il faut savoir qui d'autre l'est.
+- **L'abri sans plan** : dans les zones abstraites, le lieu donne ou non un abri (un comptoir, des tonneaux). Une donnée du lieu ou de la pièce, lue à l'attaque comme `abriDeLaCible` le fait sur le plan.
+
+**Critères d'acceptation**
+- [ ] Un personnage monte un cheval en combat pour la moitié de sa vitesse ; le cheval contrôlé ne prend que Foncer, Se désengager ou Esquiver (test).
+- [ ] Une boule de feu sur une créature sous l'eau fait la moitié des dégâts (test).
+- [ ] Sans plan, une cible derrière le comptoir d'une auberge a un abri partiel (test).
+- [ ] Les lignes de `docs/couverture-regles-generales.md` sont à jour.
+- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-93.
+
+**Ce qui a été fait** (à remplir à la clôture).
