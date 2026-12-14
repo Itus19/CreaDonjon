@@ -1,4 +1,5 @@
 import "server-only";
+import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
@@ -31,9 +32,12 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { chuteDemandee, consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
+import { allureDuTexte, chuteDuVol, etatDeVolApres } from "@/src/core/rules/deplacement";
+import { cleDEtat } from "@/src/core/rules/etats";
+import { LANDING_WORDS_FR, MOVEMENT_MODE_VERBS_FR } from "@/src/i18n/fr";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
@@ -210,7 +214,9 @@ function attaquesDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, 
   if (kind !== "weapon_attack") return ctx.sheet.attacksPerAction;
   const id = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
   const tenue = typeof id === "string" ? armeDuPersonnage(ctx, id) : null;
-  return attaquesParActionAvec(ctx.sheet, tenue && !("error" in tenue) ? tenue.weapon.properties : undefined);
+  const proprietes = tenue && !("error" in tenue) ? tenue.weapon.properties : undefined;
+  // V4-93 : une arme à Chargement ne tire qu'une fois par action (sauf avec Expert en arbalète).
+  return attaquesSelonChargement(attaquesParActionAvec(ctx.sheet, proprietes), proprietes, ctx.sheet.features.some((f) => f.key === IGNORE_CHARGEMENT));
 }
 
 /** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */
@@ -748,7 +754,7 @@ async function applyResolvedTurn(
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
   // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
-  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
+  const damage = record.detail.damage as { total: number; damage_type?: string; knock_out?: boolean } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -769,7 +775,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}), ...(damage.knock_out === true ? { knock_out: true } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
@@ -817,6 +823,29 @@ async function applyResolvedTurn(
   }
   if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
   if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+
+  // V4-182 : en l'air (« je m'envole à 6 m »), jeté à terre ou neutralisé depuis son dernier tour : il tombe de sa
+  // hauteur au début de ce tour-ci (1d6 par 3 m, à terre à l'arrivée). Lu seulement quand il vole (une lecture de plus).
+  // Lue seulement quand il vole ou en parle (les fiches simplifiées des tests n'ont pas de `speeds`).
+  const vitesseVol = () => feetToPlanMetres(ctx.sheet.speeds.fly?.value ?? 0);
+  const enVolAvant = params.choiceKind !== null ? (sceneBefore?.enVol?.[params.entityId] ?? null) : null;
+  const hauteurDeChute = enVolAvant
+    ? chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol() })
+    : null;
+  const faitsDeChuteEnVol: string[] = [];
+  if (hauteurDeChute !== null) {
+    const chute = degatsDeChute({ metres: hauteurDeChute, capacites: ctx.sheet.worldCapabilities });
+    const lances = chute.des > 0 ? rollDice(chute.des, 6, serverRng).total : 0;
+    if (lances > 0) effects.push({ action: "deal_damage", who: params.entityId, amount: lances, damage_type: "bludgeoning" });
+    if (!chute.lente) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+    faitsDeChuteEnVol.push(
+      chute.lente
+        ? `${ctx.entityName} redescend lentement de ${hauteurDeChute} m (chute lente) : aucun dégât.`
+        : lances > 0
+          ? `${ctx.entityName} tombe de ${hauteurDeChute} m : ${chute.des}d6 = ${lances} dégâts contondants, à terre à l'arrivée.`
+          : `${ctx.entityName} ne tient plus en l'air et retombe au sol, à terre.`
+    );
+  }
 
   // 3 a 5. L'application, la persistance et son journal : le coeur commun
   // (V3.1-105, ADR 0042), partage avec la table. Le combat de la scene s'il
@@ -911,6 +940,7 @@ async function applyResolvedTurn(
   if (poison && !poison.geste) faitsDuPlan.push(poison.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
+  faitsDuPlan.push(...faitsDeChuteEnVol);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
@@ -1141,6 +1171,18 @@ async function applyResolvedTurn(
         else delete sous[params.entityId];
         const suite: typeof scene = { ...scene, sousLEau: sous };
         if (Object.keys(sous).length === 0) delete suite.sousLEau;
+        scene = suite;
+      }
+      // V4-182 : en l'air ou non après la phrase (« je m'envole à 6 m », « je me pose ») ; tombé, il est au sol.
+      const volAvant = scene.enVol?.[params.entityId] ?? null;
+      const parleDeVol = volAvant !== null || allureDuTexte(params.text, MOVEMENT_MODE_VERBS_FR) === "vol";
+      const volApres = hauteurDeChute !== null || !parleDeVol ? null : etatDeVolApres({ texte: params.text, avant: volAvant, vitesseVol: vitesseVol(), lexique: MOVEMENT_MODE_VERBS_FR, atterrir: LANDING_WORDS_FR });
+      if (volApres || scene.enVol?.[params.entityId]) {
+        const enVol = { ...(scene.enVol ?? {}) };
+        if (volApres) enVol[params.entityId] = volApres;
+        else delete enVol[params.entityId];
+        const suite: typeof scene = { ...scene, enVol };
+        if (Object.keys(enVol).length === 0) delete suite.enVol;
         scene = suite;
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);

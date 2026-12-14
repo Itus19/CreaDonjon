@@ -1,6 +1,7 @@
 import { areaTargets, distance, type AreaPlacement, type Point } from "@/src/core/rules/geometry";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { perceptionConditions } from "@/src/core/rules/perception";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 /**
@@ -171,6 +172,8 @@ export interface JetonPlan {
   actif: boolean;
   /** V3.1-184 : vu du MJ seulement, un jeton Caché ou Invisible est marqué (contour pointillé). */
   discret?: "cache" | "invisible" | null;
+  /** V4-182 (esquisse A) : en l'air, sa hauteur en mètres (badge « ↑6 ») ; absent ou `null` : au sol. */
+  hauteur?: number | null;
 }
 
 export type LigneMj = Pick<CombatParticipantRow, "id" | "label" | "is_ally" | "source_kind" | "pos_x" | "pos_y" | "hp_max" | "hp_current"> &
@@ -205,10 +208,11 @@ export function jetonsDepuisLignes(lignes: readonly LigneMj[], actifId: string |
     abattu: l.hp_max !== null && l.hp_current === 0,
     actif: l.id === actifId,
     discret: discretionDe(l.conditions),
+    hauteur: hauteurEnVol(l.conditions),
   }));
 }
 
-export type LigneJoueuse = Pick<PlayerCombatParticipant, "id" | "label" | "side" | "position" | "wound" | "isCurrent">;
+export type LigneJoueuse = Pick<PlayerCombatParticipant, "id" | "label" | "side" | "position" | "wound" | "isCurrent"> & Partial<Pick<PlayerCombatParticipant, "conditions">>;
 
 export function jetonsDepuisVue(participants: readonly LigneJoueuse[]): JetonPlan[] {
   // V3.1-184 : un adversaire sans position n'a rien à faire dans la réserve « À poser » de la joueuse (elle ne le pose
@@ -220,6 +224,7 @@ export function jetonsDepuisVue(participants: readonly LigneJoueuse[]): JetonPla
     camp: p.side,
     abattu: p.wound === "down",
     actif: p.isCurrent,
+    hauteur: hauteurEnVol(p.conditions),
   }));
 }
 

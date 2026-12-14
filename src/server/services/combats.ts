@@ -43,6 +43,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
+import { avecHauteur } from "@/src/core/rules/enVol";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
@@ -524,7 +525,8 @@ export async function endCombat(supabase: TypedClient, params: { combatId: strin
     for (const p of await listCombatParticipants(supabase, params.combatId)) {
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       // V4-68 : une empoignade ne survit pas au combat (sa source n'y est plus), et chacun se relève.
-      const restent = etats.filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)));
+      // V4-182 : et qui était en l'air se pose (la marque de hauteur ne sert qu'au plan du combat).
+      const restent = avecHauteur(etats, null).filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)));
       if (restent.length === etats.length) continue;
       await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive, de l'aide ou de la lutte : le combat est terminé" });
     }

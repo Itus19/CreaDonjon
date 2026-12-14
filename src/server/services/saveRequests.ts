@@ -14,6 +14,7 @@ import { daterVitaliteDuLanceur } from "@/src/server/services/vitalitePuissante"
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
+import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import { parseFormula } from "@/src/core/formula";
 import {
   answerSaveRequestRow,
@@ -22,14 +23,14 @@ import {
   setOwnParticipantVitals,
   type SaveRequestRow,
 } from "@/src/server/repos/saveRequests";
-import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
-import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool, zReactionDAllie } from "@/src/server/services/rollWindows";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -77,7 +78,7 @@ export type SaveRequestView = Pick<
   | "natural_roll"
   | "total"
   | "created_at"
->;
+> & { /** V4-182 : un test de compétence (l'effet figé le dit), pour le titre de la fenêtre. */ skill: string | null };
 
 export async function listMyPendingSaveRequests(supabase: TypedClient, campaignId: string): Promise<SaveRequestView[]> {
   const rows = await listPendingSaveRequests(supabase, campaignId);
@@ -95,6 +96,7 @@ export async function listMyPendingSaveRequests(supabase: TypedClient, campaignI
     natural_roll: row.natural_roll,
     total: row.total,
     created_at: row.created_at,
+    skill: zSaveRequestEffect.safeParse(row.effect).data?.skill ?? null,
   }));
 }
 
@@ -161,10 +163,12 @@ export async function answerSaveRequest(
   let legendaire: number | undefined;
   if (answeringAsTarget) {
     if (!ctx) return { ok: false, reason: "no_target" };
-    const save = ctx.sheet.savingThrows[request.ability as keyof typeof ctx.sheet.savingThrows];
+    // V4-182 : un test de compétence (Acrobaties à l'atterrissage) prend le bonus de la compétence.
+    const competence = effect.data.skill ? ctx.sheet.skills[effect.data.skill] : null;
+    const save = competence ?? ctx.sheet.savingThrows[request.ability as keyof typeof ctx.sheet.savingThrows];
     bonus = save?.mod ?? 0;
     dice = save?.dice ?? [];
-    if (source && request.ability in ctx.sheet.savingThrows) situation = sauvegardeEnSituation(ctx.sheet, request.ability as Ability, faitsDeSauvegarde(source));
+    if (!competence && source && request.ability in ctx.sheet.savingThrows) situation = sauvegardeEnSituation(ctx.sheet, request.ability as Ability, faitsDeSauvegarde(source));
   } else {
     const participant = request.target_kind === "participant" ? await getCombatParticipantById(supabase, request.target_id) : null;
     if (!participant) return { ok: false, reason: "no_target" };
@@ -173,6 +177,7 @@ export async function answerSaveRequest(
       target: participant,
       isPc: request.target_user_id !== null,
       ability: request.ability,
+      ...(effect.data.skill ? { skill: effect.data.skill } : {}),
       campaignId: request.campaign_id,
       worldId: campaign.worldId,
       locale: params.locale,
@@ -340,7 +345,7 @@ export async function answerSaveRequest(
     ast: ast as Json,
     context: { modifier: bonus } as unknown as Json,
     result: total,
-    detail: { who: request.label, what: `Sauvegarde ${request.ability.toUpperCase()}`, dc: request.dc, verdict: passed ? "success" : "fail", trace } as unknown as Json,
+    detail: { who: request.label, what: effect.data.skill ? `Test de ${SKILL_LABELS_FR[effect.data.skill]}` : `Sauvegarde ${request.ability.toUpperCase()}`, dc: request.dc, verdict: passed ? "success" : "fail", trace } as unknown as Json,
     rolledBy: answeringAsTarget ? "player" : "gm",
     visibilityLevel: "public",
     attribution: {
@@ -380,6 +385,13 @@ export async function answerSaveRequest(
   const tenir = async (callerIsGm: boolean) => {
     if (passed || !effect.data.hold || request.target_kind !== "participant") return;
     await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
+  };
+  // V4-182 (esquisse A) : un saut raté par-dessus un obstacle bas : le jeton revient devant l'obstacle (son propre pas, défait).
+  const revenir = async (callerIsGm: boolean) => {
+    const retour = effect.data.retour;
+    if (passed || !retour || !request.combat_id || request.target_kind !== "participant") return;
+    if (callerIsGm) await updateCombatParticipant(supabase, request.target_id, { position: retour });
+    else await applySignedEngineChange(supabase, { campaignId: request.campaign_id, changes: [{ kind: "position", id: request.target_id, position: retour }] });
   };
   // V4-168 : la sauvegarde de concentration d'un PJ touché à la table ; ratée, sa concentration tombe.
   const concentrationDemandee = effect.data.concentration;
@@ -451,6 +463,7 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
+    await revenir(false);
     hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
     // V4-168 : ses dégâts touchent sa concentration ; la sauvegarde de Constitution lui est demandée par un changement signé.
     const perte = outcome.applied.changes.find((c) => c.kind === "hp" && c.who === request.target_entity_id);
@@ -499,6 +512,7 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
+  await revenir(true);
   hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }

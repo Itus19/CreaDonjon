@@ -21,6 +21,7 @@ import { conditionVaut, figerAptitudes, type FaitsDuJet } from "./situation";
 import { applyPatches } from "./patches";
 import { cleDOutil } from "./outils";
 import { armorTrainingsOf, capabilitiesOf, unmetPrerequisites, type PrerequisiteFacts } from "./prerequisites";
+import { effetsDeLArmure, SEUILS_ARME_LOURDE, type CategorieDArmure } from "./armesEtArmures";
 import type { Prerequisite } from "../schemas/rule-blocks/featBlocks";
 import { computeEncumbrance, encumbranceModifiers, type EncumbranceResult } from "./encumbrance";
 import type { CharacterRules, MulticlassPrerequisites } from "../schemas/rule-blocks/characterRules";
@@ -347,6 +348,10 @@ export interface EquippedItem {
   spells?: FeatureSpell[];
   /** V3.1-155 : la catégorie d'armure de l'objet (`Shield` pour un bouclier) — la CA sans armure en dépend. */
   armorCategory?: "Light" | "Medium" | "Heavy" | "Shield";
+  /** V4-93 : la Force minimale de l'armure (vitesse réduite en dessous). */
+  strengthMinimum?: number;
+  /** V4-93 : l'armure donne le désavantage en Discrétion. */
+  stealthDisadvantage?: boolean;
 }
 
 export interface ActiveEffect {
@@ -434,6 +439,8 @@ export interface DerivedSheet {
   initiative: AbilityCheckResult;
   hitPoints: { max: number; hitDice: string; sources: Source[] };
   speed: { value: number; sources: Source[] };
+  /** V4-93 : une armure portée sans formation : pas de sorts (le désavantage est déjà dans les jets). Absent : rien. */
+  armureSansFormation?: { label: string };
   features: ResolvedFeature[];
   spellcasting?: {
     ability: Ability;
@@ -914,10 +921,32 @@ export function characterSheet(
   // V3.1-155 (ADR 0074) : chaque modificateur garde la provenance de sa règle
   // (`class:<clé>`) pour ses formules : `class.level` et `column.*` en dépendent.
   type Brut = { m: Modifier; origin?: string };
+  // V4-93 : les formations d'armure, lues avant tout calcul (un bouclier sans formation ne donne pas sa CA).
+  // Une fiche sans classe (PNJ allégé) n'a pas de formations connues : on ne lui retire rien.
+  const clesDeMaitrise = [
+    ...features.flatMap((f) => f.modifiers),
+    ...activeEffects.flatMap((e) => e.modifiers),
+    ...equipment.filter(objetActif).flatMap((e) => e.modifiers),
+  ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, build.choices) ?? m.target] : []));
+  // Connues seulement si le ruleset a lu des maîtrises de classe : une classe maison sans liste ne pénalise personne.
+  const formationsConnues = build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
+  const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? [])]);
+  const armureEquipee = equipment.find((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield");
+  const effetsArmure = effetsDeLArmure({
+    armure: armureEquipee ? { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) } : null,
+    bouclier: avecBouclier,
+    formations: formationsDArmure,
+    formationsConnues,
+    // La Force est relue plus bas, une fois les caractéristiques résolues ; ici seuls comptent la formation et le bouclier.
+    force: Number.POSITIVE_INFINITY,
+    label: armureEquipee?.label ?? "",
+    source: armureEquipee ? `item:${armureEquipee.key}` : "armor",
+  });
+  const sansCaDeBouclier = (e: EquippedItem, m: Modifier) => effetsArmure.bouclierSansFormation && e.armorCategory === "Shield" && m.target === "ac";
   const tousLesBruts: Brut[] = [
     ...features.flatMap((f) => f.modifiers.map((m): Brut => ({ m, origin: f.source }))),
     ...savingThrowProficiencyMods.map((m): Brut => ({ m })),
-    ...equipment.filter(objetActif).flatMap((e) => e.modifiers.map((m): Brut => ({ m }))),
+    ...equipment.filter(objetActif).flatMap((e) => e.modifiers.filter((m) => !sansCaDeBouclier(e, m)).map((m): Brut => ({ m }))),
     ...activeEffects.flatMap((e) => {
       const origin = e.ruleKey ? features.find((f) => f.key === e.ruleKey)?.source : undefined;
       return e.modifiers.map((m): Brut => (origin ? { m, origin } : { m }));
@@ -993,6 +1022,21 @@ export function characterSheet(
     ? computeEncumbrance(abilities.str.score, carriedWeight, ruleset.characterRules.encumbrance, forceDesPorteurs)
     : { carried: carriedWeight, capacity: 0, tier: "none", speedPenalty: 0, disadvantageAbilities: [] };
   allModifiers.push(...encumbranceModifiers(encumbrance, "encumbrance", "Encombrement"));
+  // V4-93 : l'armure portée (Force minimale, Discrétion, sans formation), après la Force résolue ; et l'arme lourde sous 13.
+  const effetsArmureForce = armureEquipee
+    ? effetsDeLArmure({
+        armure: { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) },
+        bouclier: false,
+        formations: formationsDArmure,
+        formationsConnues,
+        force: abilities.str.score,
+        label: armureEquipee.label,
+        source: `item:${armureEquipee.key}`,
+      })
+    : null;
+  if (effetsArmureForce) allModifiers.push(...effetsArmureForce.modificateurs);
+  if (abilities.str.score < SEUILS_ARME_LOURDE.force) allModifiers.push({ target: "attack.weapon", op: "disadvantage", when: { wielding: "heavy-melee" }, layer: 6, source: "weapon-property-heavy", label: `Arme lourde (Force ${SEUILS_ARME_LOURDE.force} requise)` });
+  if (abilities.dex.score < SEUILS_ARME_LOURDE.dexterite) allModifiers.push({ target: "attack.weapon", op: "disadvantage", when: { wielding: "heavy-ranged" }, layer: 6, source: "weapon-property-heavy", label: `Arme lourde (Dextérité ${SEUILS_ARME_LOURDE.dexterite} requise)` });
 
   // Classe d'armure : base 10 + Dex, ecrasee par un "set" d'armure lourde le cas echeant.
   // V3.1-155 (ADR 0074) : sans armure, une CA « sans armure » (Barbare, Moine)
@@ -1272,6 +1316,7 @@ export function characterSheet(
   const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, warnings });
 
   return {
+    ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
     evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,

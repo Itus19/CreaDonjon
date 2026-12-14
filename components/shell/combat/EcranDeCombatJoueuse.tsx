@@ -32,10 +32,13 @@ import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleBlessure } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton, gesteDeMur } from "@/lib/ui/planCombatApi";
+import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
 import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
+import FenetreDeChute from "./FenetreDeChute";
+import { chuteALaTable } from "@/src/core/rules/enVol";
 import PlanCombat from "./PlanCombat";
 import { usePlanReplie } from "@/components/shared/usePlanReplie";
 import ResumeDeMonPerso from "./ResumeDeMonPerso";
@@ -168,7 +171,10 @@ export default function EcranDeCombatJoueuse({
   /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
   const deplacer = moiId
     ? async (id: string, position: Point | null) => {
-        const r = await deplacerJeton(campaignId, combat.id, id, position, tj("planErreurDeplacement"));
+        // V4-182 : l'allure ou le saut choisis dans la capsule du tour partent avec le pas.
+        const cle = cleDuTour(combat);
+        const r = await deplacerJeton(campaignId, combat.id, id, position, tj("planErreurDeplacement"), maniereDuPas(id, cle));
+        apresLePas(id, cle);
         setPas((n) => n + 1);
         if (id === moiId && r.movement) setVitesseApprise(r.movement.speed);
         return r.movement;
@@ -189,6 +195,7 @@ export default function EcranDeCombatJoueuse({
       onMur={gesteDeMur(campaignId, combat.id)}
       selectionId={selectionId}
       onSelection={setSelectionId}
+      cleDuTour={cleDuTour(combat)}
     />
   );
 
@@ -245,7 +252,17 @@ export default function EcranDeCombatJoueuse({
       <span className="min-w-0 flex-1 truncate">{dernier.texte}</span>
     </button>
   ) : null;
-  const offres = <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />;
+  // V4-182 (esquisse A) : son PJ tombe du ciel : la même fenêtre que chez le MJ (dés de l'app ou vrais dés).
+  const chuteDuPj = participants.flatMap((p) => {
+    const c = p.id === moiId ? chuteALaTable(p.conditions) : null;
+    return c ? [{ id: p.id, label: p.label, ...c }] : [];
+  });
+  const offres = (
+    <>
+      <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />
+      {combat.status === "running" && chuteDuPj.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chuteDuPj} onResolue={onRelire} vue="joueuse" />}
+    </>
+  );
 
   const poignee = (
     <PoigneeVerticale conteneur={centre} fraction={fraction} min={bornes.min} max={bornes.max} onChange={definirFraction} etiquette={tb("poignee")} />

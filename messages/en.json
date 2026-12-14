@@ -2682,7 +2682,23 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
+  "fenetreChute": {
+    "titre": "{nom} falls",
+    "titreJoueuse": "You fall",
+    "titreFait": "Fall resolved",
+    "degats": "Fall of {m} m: {des}d6 bludgeoning, then Prone.",
+    "sansDegats": "Fall of {m} m: under 3 m, no damage.",
+    "lancer": "Roll {des}d6",
+    "tomber": "Falls",
+    "total": "Dice total",
+    "valider": "Confirm (real dice)",
+    "poser": "Lands unharmed",
+    "pose": "{nom} lands unharmed.",
+    "tombe": "{nom} falls: {total} bludgeoning damage.",
+    "erreur": "The fall could not be resolved."
+  },
   "fenetreDemande": {
+    "titreTest": "Check requested · for {nom}",
     "titreReaction": "Reaction available · for {nom}",
     "titreSauvegarde": "Saving throw requested · for {nom}",
     "titrePret": "Readied action · {nom}",
@@ -2777,6 +2793,9 @@
     }
   },
   "planCombat": {
+    "elan": "3 m run-up",
+    "elanSansPlace": "no room for a run-up",
+    "badgeHauteur": "↑{m}",
     "murPoser": "Place: {nom}",
     "murRetourner": "⇄ Burning side",
     "murRetournerAide": "Flip the active side of {nom}",
@@ -2825,6 +2844,11 @@
         "troisQuarts": "Three-quarters cover · +5",
         "moitie": "Half cover · +2",
         "difficile": "Difficult terrain",
+        "eau": "Water · swim",
+        "paroi": "Sheer wall · climb",
+        "vide": "Void · fly or jump",
+        "bas": "Low obstacle · jump: Athletics DC 10",
+        "haut": "High obstacle · can't be jumped",
         "gomme": "Eraser"
       },
       "termine": "Done",
@@ -2835,7 +2859,12 @@
         "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
         "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
         "half": "{n, plural, one {# half cover} other {# half covers}}",
-        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}"
+        "difficult": "{n, plural, one {# difficult terrain cell} other {# difficult terrain cells}}",
+        "water": "{n, plural, one {# water square} other {# water squares}}",
+        "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
+        "void": "{n, plural, one {# void square} other {# void squares}}",
+        "low": "{n, plural, one {# low obstacle} other {# low obstacles}}",
+        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}"
       }
     }
   },
@@ -2863,6 +2892,28 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "voletCombat": {
+    "allure": {
+      "aria": "How the token moves",
+      "marche": "Walk",
+      "escalade": "Climb",
+      "nage": "Swim",
+      "vol": "Fly",
+      "sauter": "Jump…",
+      "avecVitesse": "{m} m speed: each metre counts once",
+      "double": "No dedicated speed: each metre costs two",
+      "sansVol": "No fly speed",
+      "longueur": "Long",
+      "hauteur": "High",
+      "elan": "Running start (3 m)",
+      "porteeAvecElan": "{m} m with a running start",
+      "porteeSansElan": "{m} m standing",
+      "glisser": "Drag the token where it lands; beyond its reach the jump is refused. On difficult ground: Acrobatics DC 10.",
+      "enLAir": "Airborne: {m} m",
+      "auSol": "Just above the ground",
+      "monter": "Rise {m} m",
+      "descendre": "Descend {m} m",
+      "hauteurAide": "Rising or descending costs movement; \"Walk\" lands it."
+    },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Break concentration on {sort}",
     "deMortALaTable": "Table die (d20)",
@@ -3118,6 +3169,9 @@
     }
   },
   "sauvegardes": {
+    "titreTest": "Check requested",
+    "testReussi": "Check succeeded",
+    "testRate": "Check failed",
     "pastilleReactions": "{n, plural, one {# reaction to answer} other {# reactions to answer}}",
     "enAttenteReactions": "Waiting for reactions…",
     "titreBandeau": "Saving throw requested",
@@ -3137,6 +3191,7 @@
     "verdict": "{verdict}: {total} against DC {dd}",
     "seReferme": "closing in {secondes}s…",
     "listeTitre": "Requested saving throws",
+    "listeTitreTests": "Requested checks",
     "attend": "waiting for {nom}",
     "attendJoueuse": "waiting for the player",
     "aToi": "yours to answer",

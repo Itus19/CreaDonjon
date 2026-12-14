@@ -396,6 +396,8 @@ export interface SceneState {
   trainDeVie?: Record<string, TrainDeVieEtat>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
+  /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
+  munitionsTirees?: Record<string, Record<string, { cle: string; nombre: number; label?: string }>>;
   /** V4-97 — les sorts vendus aujourd'hui par chaque lanceur, hors combat (ses usages par jour). */
   sortsVendus?: Record<string, UsagesDuJour>;
   /**
@@ -426,6 +428,8 @@ export interface SceneState {
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /** V4-110 — sous l'eau, par personnage : le souffle dépensé (minutes) et l'Épuisement de la suffocation (`souffleSousLEau`). */
   sousLEau?: Record<string, { minutes: number; epuisement: number }>;
+  /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
+  enVol?: Record<string, { metres: number }>;
 }
 
 export interface SceneCombatMinds {
@@ -675,6 +679,8 @@ export const zSceneState = z.object({
   trainDeVie: z.record(z.string(), zTrainDeVieEtat).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
+  /** V4-93 : les munitions tirées pendant le combat en cours. */
+  munitionsTirees: z.record(z.string(), z.record(z.string(), z.object({ cle: z.string().min(1).max(120), nombre: z.number().int().positive().max(10000), label: z.string().max(200).optional() }))).optional(),
   sortsVendus: z.record(z.string(), zUsagesDuJour).optional(),
   deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
   positions: zScenePositions.optional(),
@@ -683,6 +689,7 @@ export const zSceneState = z.object({
   voyage: zVoyage.optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
+  enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
   releve: z.literal(true).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
