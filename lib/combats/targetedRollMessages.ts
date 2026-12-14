@@ -14,6 +14,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   metamagic_refused: { status: 409, error: "Cette Métamagie ne joue pas : option non choisie, sort qui ne s’y prête pas, une option de trop, ou plus assez de points de sorcellerie." },
   wild_shape_no_spell: { status: 409, error: "Sous Forme sauvage, pas de sort : il faut d'abord reprendre sa forme." },
   wild_shape_costly_material: { status: 409, error: "Même avec Sorts de bête, un sort à composante coûteuse ou consumée ne se lance pas sous forme de Bête." },
+  armor_untrained: { status: 409, error: "Une armure portée sans formation empêche de lancer des sorts : il faut d'abord la retirer." },
   mouth_not_free: { status: 409, error: "Dans une zone de Silence, un sort à composante verbale ne peut pas être lancé." },
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },

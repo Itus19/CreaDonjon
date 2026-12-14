@@ -1,4 +1,6 @@
 import { REVEAL_KINDS } from "./reveler";
+import { SKILLS, type Skill } from "./abilities";
+import { DEMANDES, type InfluenceRatee } from "./influence";
 import { z } from "zod";
 import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
@@ -213,6 +215,8 @@ export interface SceneState {
   familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
+  /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
+  influencesRatees?: InfluenceRatee[];
   /**
    * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
    * par ligne de combat : leur maître, les noms qui les désignent dans une
@@ -392,6 +396,8 @@ export interface SceneState {
   trainDeVie?: Record<string, TrainDeVieEtat>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
+  /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
+  munitionsTirees?: Record<string, Record<string, { cle: string; nombre: number; label?: string }>>;
   /** V4-97 — les sorts vendus aujourd'hui par chaque lanceur, hors combat (ses usages par jour). */
   sortsVendus?: Record<string, UsagesDuJour>;
   /**
@@ -519,6 +525,10 @@ export const zSceneState = z.object({
   lastLongRestEnd: z.record(z.string(), zGameTime).optional(),
   preparationOuverte: z.array(z.string().min(1)).max(20).optional(),
   aideRecue: z.array(z.string().min(1)).max(20).optional(),
+  influencesRatees: z
+    .array(z.object({ cible: z.string().min(1), demande: z.enum(DEMANDES).nullable(), skill: z.enum(SKILLS as unknown as [Skill, ...Skill[]]), jusqua: zGameTime }))
+    .max(20)
+    .optional(),
   convoques: z.array(zConvoqueEnScene).max(12).optional(),
   actionsPreparees: z
     .array(
@@ -667,6 +677,8 @@ export const zSceneState = z.object({
   trainDeVie: z.record(z.string(), zTrainDeVieEtat).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
+  /** V4-93 : les munitions tirées pendant le combat en cours. */
+  munitionsTirees: z.record(z.string(), z.record(z.string(), z.object({ cle: z.string().min(1).max(120), nombre: z.number().int().positive().max(10000), label: z.string().max(200).optional() }))).optional(),
   sortsVendus: z.record(z.string(), zUsagesDuJour).optional(),
   deferredDiscoveries: z.array(zDecouverteDifferee).max(DECOUVERTES_MAX).optional(),
   positions: zScenePositions.optional(),

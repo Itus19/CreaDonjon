@@ -30,6 +30,7 @@ import type { Locale } from "@/src/i18n/request";
 import {
   ABILITY_LABELS,
   SKILL_ABILITIES,
+  usesProficiency,
   lightExtraAddsAbility,
   rollBonus,
   type Ability,
@@ -78,6 +79,7 @@ import {
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
@@ -100,7 +102,10 @@ import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
 import { moineALaPose } from "@/src/server/services/moineSolo";
 import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
-import { seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
+import { refusDeSeCacherSolo, seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
+import { etudeALaPose, influenceALaPose } from "@/src/server/services/influenceSolo";
+import { testAvecOutil } from "@/src/core/rules/outils";
+import { outilSrd } from "@/src/core/rules/actionsSrd";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { estSourd, perceptionConditions, testDemandeLOuie } from "@/src/core/rules/perception";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
@@ -112,6 +117,8 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
+import { assommeDemande } from "@/src/core/rules/armesEtArmures";
 import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
@@ -560,7 +567,11 @@ export type SansJet =
   | { raison: "automatique"; what: string; dc: number }
   | { raison: "joueur" }
   /** V4-110 : le test rate d'office (Assourdi : un test qui demande l'ouïe). */
-  | { raison: "echec_automatique"; what: string; pourquoi: string };
+  | { raison: "echec_automatique"; what: string; pourquoi: string }
+  /** V4-90 : aucun test n'est dû (Influence accordée ou refusée sans test, se cacher à découvert) ; le fait du moteur, en mots. */
+  | { raison: "sans_test"; fait: string }
+  /** V4-183 : le geste n'a pas lieu (se cacher à découvert) : dit, et rien n'est payé sur le tour. */
+  | { raison: "refus"; fait: string };
 
 /**
  * V3.2-24 : `tier`, le palier rendu par le classement du modèle — posé par la
@@ -599,7 +610,14 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
 /** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. V4-105 (D10) : `charmed_by_target`, le personnage est charmé par sa cible. */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target";
+/** V4-93 : `beyond_range` (au-delà de la longue portée de l'arme), `no_ammunition` (plus de munition pour cette arme). */
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition";
+
+/** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
+function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
+  const tenue = armeDuPersonnage(ctx, itemId);
+  return !("error" in tenue) && !tenue.weapon.isRanged;
+}
 
 /** La CA augmentée de l'abri ; sans CA connue, rien à augmenter. */
 function avecAbri(ac: number | null, bonus: number): number | null {
@@ -1046,6 +1064,7 @@ export async function executeIntent(
     if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
     if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
     if (sansJet?.raison === "echec_automatique") facts.push(`${sansJet.what} : échec automatique, ${sansJet.pourquoi}.`);
+    if (sansJet?.raison === "sans_test" || sansJet?.raison === "refus") facts.push(sansJet.fait);
     // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
     const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
     if (oracle) facts.push(oracleFact(oracle));
@@ -1100,11 +1119,15 @@ export async function executeIntent(
     const etats = await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId });
     // Charmé par sa cible : il ne peut pas l'attaquer ; le moteur refuse, aucun dé ne roule (comme à la pose).
     if (etats?.interdite) return { error: "charmed_by_target" };
+    // V4-93 : un tir : sa portée et sa munition, vérifiées avant le dé (comme à la pose).
+    const tir = params.campaignId ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
+    if (tir && "refus" in tir) return { error: tir.refus };
+    const avantageDuTir = tir ? tir.avantage : "normal";
     const attackRoll = await rollWeaponAttack(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       itemId: choice.actionId,
-      advantage: etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage,
+      advantage: combineAdvantage(etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage, avantageDuTir),
       locale: params.locale,
     });
     if ("error" in attackRoll) return { error: attackRoll.error };
@@ -1121,7 +1144,8 @@ export async function executeIntent(
     // 20 naturel touche, un 1 naturel rate, quelle que soit la CA.
     // Le verdict sur le dé lancé : un 20 naturel touche même quand un état lui retire le critique.
     const verdictAttack = attackVerdict(rolledAttack, ac);
-    const hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
+    const hit = tir?.rateDOffice ? false : verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
@@ -1133,6 +1157,13 @@ export async function executeIntent(
         (ac === null ? "" : ` contre CA ${ac} — ${hit ? "touché" : "raté"}`) +
         `${crit}.`
     );
+
+    if (tir && tir.notes.length > 0) facts.push(`Tir : ${tir.notes.join(" ; ")}.`);
+    // V4-93 : le tir est parti, une munition quitte le sac (le sac et la scène d'avant vont au journal).
+    const tire = tir?.munition && params.campaignId ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tir.munition }) : null;
+    if (tire?.fait) facts.push(tire.fait);
+    // V4-93 : « je l'assomme », au corps à corps.
+    const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
     if (hit === true) {
@@ -1162,7 +1193,7 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}) } : null,
       weapon: attackRoll.weaponLabel,
     };
     const eventId = await journalTurn(supabase, {
@@ -1171,6 +1202,7 @@ export async function executeIntent(
     entityId: params.entityId,
     kind: "roll",
     payload,
+    ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [] };
   }
@@ -1267,6 +1299,10 @@ export type ProposeIntentOutcome =
   | { kind: "auto"; what: string; dc: number }
   /** V4-110 : raté d'office, sans dé (Assourdi qui écoute). */
   | { kind: "auto_fail"; what: string; pourquoi: string }
+  /** V4-90 : aucun test n'est dû, le fait le dit (accord ou refus d'Influence, se cacher à découvert). */
+  | { kind: "sans_test"; fait: string }
+  /** V4-183 : refusé avant tout geste (se cacher à découvert) : gratuit. */
+  | { kind: "refus"; fait: string }
   | { error: IntentErrorReason };
 
 interface PendingBasis {
@@ -1468,7 +1504,7 @@ export async function proposeIntentRequest(
   if (!ctx) return { error: "not_found" };
   const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
-  const choice = params.choice;
+  let choice = params.choice;
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
 
   // V4-146 (esquisse A) : la phrase prend l'Arme sacrée avec l'attaque ; posée, la fiche est relue pour que son bonus compte dès ce jet.
@@ -1481,8 +1517,13 @@ export async function proposeIntentRequest(
     if (relu) ctx = relu;
   }
 
+  // V4-90 (Étude) : étudier une créature se teste avec la compétence de savoir de son type ; le moteur la choisit.
+  const etude = choice.kind === "skill_check" && choice.dc === null && target ? await etudeALaPose(supabase, { targetId: target.id, skill: choice.actionId }) : null;
+  if (etude?.changee && choice.kind === "skill_check") choice = { ...choice, actionId: etude.competence };
+
   const basis = buildPendingBasis(ctx, choice);
   if ("error" in basis) return basis;
+  if (etude && choice.kind === "skill_check") basis.what = `${basis.what}, pour étudier ${target?.label ?? "la créature"}${etude.changee ? ` (le savoir sur ce genre de créature relève de ${SKILL_LABELS_FR[choice.actionId]})` : ""}`;
   if (armeSacree) basis.what = `${basis.what} (${armeSacree.note})`;
 
   // V3.2-24 (ADR 0113) : le palier du classement devient un DD, ici, par le
@@ -1500,6 +1541,26 @@ export async function proposeIntentRequest(
   // V4-125 : en combat, la Discrétion est l'action Se cacher : DD 15 (règles 2024), jamais de réussite automatique.
   const cacheEnCombat = choice.kind === "skill_check" && choice.actionId === "stealth" && choice.dc === null && (await getSceneState(supabase, params.campaignId))?.activeCombatId != null;
   if (cacheEnCombat) basis.what = `${basis.what}, pour se cacher (DD ${DD_SE_CACHER})`;
+  // V4-90 : sur le plan, sans abri important ni visibilité nulle face à un ennemi, se cacher est refusé, sans dé.
+  if (cacheEnCombat) {
+    const refus = await refusDeSeCacherSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, worldId: params.world.id, locale: params.locale, fiche: ctx });
+    if (refus) return { kind: "refus", fait: refus };
+  }
+
+  // V4-90 (Influence, option A de l'auteur) : un test de Charisme ou de Dressage sur un présent : accord ou refus sans
+  // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
+  const influence =
+    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
+      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
+      : null;
+  if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
+  if (influence?.kind === "refus") return { kind: "refus", fait: influence.fait };
+  if (influence?.kind === "test") {
+    basis.what = `${basis.what}, ${influence.note}`;
+    if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
+  }
+  // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
+  const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
 
   // V4-173 (ex-V4-141) : chercher ou pister une créature (la cible, ou « ma proie ») : les modificateurs en situation
   // de la fiche contre elle (l'Avantage de la Marque du chasseur), posés avec le jet.
@@ -1516,7 +1577,7 @@ export async function proposeIntentRequest(
   // V3.2-82 : mentir à un présent, se cacher de lui, lui faire les poches — son jet devient le DD, à la place
   // du palier. Un DD saisi à la main l'emporte. Réussite automatique seulement si le pire jet atteint son total.
   const oppose =
-    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
+    !cacheEnCombat && ddInfluence === null && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
       ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
@@ -1528,7 +1589,7 @@ export async function proposeIntentRequest(
   // V3.2-147 : un jet d'Arcanes sur un PNJ qu'on a vu lancer un sort cherche à le reconnaître ; le moteur fixe le DD
   // d'après le niveau du sort (15 + niveau). Un DD saisi à la main l'emporte.
   const aReconnaitre =
-    !oppose && choice.kind === "skill_check" && choice.actionId === "arcana" && choice.dc === null && target
+    !oppose && ddInfluence === null && choice.kind === "skill_check" && choice.actionId === "arcana" && choice.dc === null && target
       ? await sortVuDeLaCible(supabase, { campaignId: params.campaignId, targetId: target.id, callerId: params.callerId, locale: params.locale })
       : null;
   if (aReconnaitre) basis.what = `${basis.what}, pour reconnaître le sort de ${target?.label ?? "la cible"}`;
@@ -1536,7 +1597,7 @@ export async function proposeIntentRequest(
   // V3.2-277 (ADR 0147) : sans DD saisi, opposé ni sort à reconnaître, le moteur fixe un DD fin : la chose visée
   // (chose cachée d'une fouille, serrure, mur, porte), sinon le palier, puis les conditions de la scène.
   const fin =
-    !cacheEnCombat && !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
+    !cacheEnCombat && ddInfluence === null && !oppose && !aReconnaitre && (choice.kind === "skill_check" || choice.kind === "ability_check") && choice.dc === null
       ? await ddFinDuTest(supabase, {
           ctx,
           worldId: params.world.id,
@@ -1551,11 +1612,30 @@ export async function proposeIntentRequest(
     basis.dc_detail = fin.detail;
     if (fin.advantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, fin.advantage);
   }
+  // V4-90 : un test qui se sert d'un outil du sac (outils de voleur pour une serrure) suit la règle des outils :
+  // maîtrisé, la maîtrise s'ajoute (une fois) ; la compétence maîtrisée aussi, l'avantage.
+  if (fin?.outil && choice.kind === "skill_check") {
+    const competence = ctx.sheet.skills[choice.actionId];
+    const outil = testAvecOutil({
+      bonusDeBase: ctx.sheet.abilities[SKILL_ABILITIES[choice.actionId]].mod,
+      bonusDeMaitrise: ctx.sheet.proficiencyBonus,
+      outilMaitrise: ctx.sheet.toolProficiencies.includes(fin.outil),
+      competenceMaitrisee: usesProficiency(competence),
+    });
+    const nom = outilSrd(fin.outil)?.nom ?? fin.outil;
+    if (outil.bonus > basis.modifier) {
+      basis.chips = [...basis.chips, { label: `Maîtrise : ${nom}`, value: outil.bonus - basis.modifier }];
+      basis.modifier = outil.bonus;
+    }
+    if (outil.avantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, "advantage");
+    basis.what = `${basis.what}, avec ${nom.toLowerCase()}${ctx.sheet.toolProficiencies.includes(fin.outil) ? ` maîtrisés${outil.avantage ? " (avantage : compétence maîtrisée aussi)" : ""}` : ""}`;
+  }
 
-  const tierDc = cacheEnCombat ? DD_SE_CACHER : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
+  if (ddInfluence !== null && basis.advantage !== "disadvantage" && 1 + basis.modifier >= ddInfluence) return { kind: "auto", what: basis.what, dc: ddInfluence };
+  const tierDc = cacheEnCombat ? DD_SE_CACHER : ddInfluence !== null ? ddInfluence : oppose ? oppose.dc : aReconnaitre ? aReconnaitre.dd : fin ? fin.dc : tier ? dcForTier(tier) : null;
   // La réussite automatique (ADR 0113 §3) : le pire jet atteint le DD fixé ; jamais sous un désavantage de la scène.
   if (fin && basis.advantage !== "disadvantage" && 1 + basis.modifier >= fin.dc) return { kind: "auto", what: basis.what, dc: fin.dc };
-  if (!cacheEnCombat && !fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
+  if (!cacheEnCombat && ddInfluence === null && !fin && !oppose && !aReconnaitre && tier && tierDc !== null && autoSuccess({ tier, modifier: basis.modifier })) return { kind: "auto", what: basis.what, dc: tierDc };
 
   // V3.2-127 (ADR 0132) : le mobilier entre l'attaquant et la cible l'abrite ; un abri total interdit de la viser.
   let abri: Awaited<ReturnType<typeof abriDeLaCible>> = null;
@@ -1576,6 +1656,14 @@ export async function proposeIntentRequest(
     if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}, +${abri.bonus} à la CA)`;
   }
   const bonusAbri = abri?.bonus ?? 0;
+
+  // V4-93 : un tir (arme à distance, arme lancée) : sa portée et sa munition, vérifiées avant tout dé.
+  const tir = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
+  if (tir && "refus" in tir) return { error: tir.refus };
+  if (tir && tir.notes.length > 0) basis.what = `${basis.what} (${tir.notes.join(" ; ")})`;
+  // V4-93 : « je l'assomme », au corps à corps seulement : le coup qui mettrait à 0 PV laissera la cible Inconsciente à 1 PV.
+  const assomme = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" && !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
+  if (assomme) basis.what = `${basis.what} (pour assommer)`;
 
   // Reste de V3.2-66 : la demande qu'on remplace avait ouvert un combat sans qu'aucun dé ne roule (l'initiative
   // ou l'ancienne attaque d'ouverture) : ce combat n'a pas eu lieu. Retiré AVANT d'en ouvrir un autre, qu'il bloquerait.
@@ -1628,11 +1716,15 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal"),
+    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal", tir && !("refus" in tir) ? tir.avantage : "normal"),
+    ...(tir && !("refus" in tir) && tir.munition ? { ammunition: tir.munition } : {}),
+    ...(tir && !("refus" in tir) && tir.rateDOffice ? { auto_miss: true } : {}),
+    ...(assomme ? { knock_out: true } : {}),
     ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     ...(moine ? moine.pending : {}),
+    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande } } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -1988,6 +2080,8 @@ async function finishResolution(
           })
         : null;
     if (parade) hit = false;
+    // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
+    if (pending.auto_miss) hit = false;
     // V4-105 (D9) : le critique selon les états de la cible, lus à la pose ; le verdict reste celui du dé.
     const isCritical = critiqueSelonEtats(hit === true, critiqueDuDe, { critiqueAuContact: pending.etats_critique === "contact", critiqueJamais: pending.etats_critique === "jamais" });
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
@@ -2059,7 +2153,18 @@ async function finishResolution(
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"] });
       for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
     }
-    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
+    // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).
+    const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
+    if (tire?.fait) facts.push(tire.fait);
+    const eventId = await journalTurn(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      entityId: params.entityId,
+      kind: "roll",
+      payload,
+      ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
+      ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
+    });
 
     let chained: PendingRequest | null = null;
     if (hit === true && !mainsNuesSansDe) {
@@ -2085,6 +2190,7 @@ async function finishResolution(
           ...(pending.cunning_strikes ? { cunning_strikes: pending.cunning_strikes } : {}),
           ...(pending.monk_techniques ? { monk_techniques: pending.monk_techniques } : {}),
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
+          ...(pending.knock_out ? { knock_out: true } : {}),
         };
       }
     }
@@ -2150,7 +2256,8 @@ async function finishResolution(
       attack: null,
       ac: null,
       verdict: null,
-      damage: { expression, total, trace },
+      // V4-93 : le coup voulait assommer ; l'application du tour le lit (`knock_out`).
+      damage: { expression, total, trace, ...(pending.knock_out ? { knock_out: true } : {}) },
       weapon: pending.what,
       origin,
     };
@@ -2203,6 +2310,16 @@ async function finishResolution(
     if (events) {
       const fired = await fireForRoll(supabase, { ctx, sheet: ctx.sheet, events }, verdict, total, pending.dc);
       firedTriggers = fired?.effects ?? [];
+    }
+  }
+
+  // V4-183 : une Influence ratée : la même demande, de la même manière, attendra 24 heures (heure de jeu de la scène).
+  if (pending.influence && verdict === "fail" && pending.kind === "skill_check") {
+    const scene = await getSceneState(supabase, params.campaignId);
+    if (scene) {
+      const demande = (DEMANDES as readonly string[]).includes(pending.influence.demande ?? "") ? (pending.influence.demande as Demande) : null;
+      const influencesRatees = noterInfluenceRatee(scene.influencesRatees ?? [], { cible: pending.influence.npc_id, demande, skill: pending.action_id as Skill }, scene.time);
+      await putSceneState(supabase, { campaignId: params.campaignId, state: { ...scene, influencesRatees }, updatedBy: params.callerId });
     }
   }
 

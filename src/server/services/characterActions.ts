@@ -1,4 +1,5 @@
 import "server-only";
+import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
@@ -223,6 +224,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
+  languages?: string[];
 }
 
 /**
@@ -342,6 +345,9 @@ export async function resolveCharacterActionContext(
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
+      // V4-93 : Force minimale et Discrétion, lues par la fiche (rien n'est stocké).
+      ...(armor?.strengthMinimum !== undefined ? { strengthMinimum: armor.strengthMinimum } : {}),
+      ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
     };
@@ -417,7 +423,8 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      proficiencyKeys: assembled.proficiencies.map((p) => p.key),
+      // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes.
+      proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key)],
     },
     equippedItems,
     [...activeEffectsForSheet(activeEffects, entityId), ...(formeSauvage ? [effetDuProfil(formeSauvage)] : []), ...(options?.receivedAuras ?? [])],
@@ -457,6 +464,7 @@ export async function resolveCharacterActionContext(
     remainingChoices: assembled.remainingChoices,
     activeEffects,
     formeSauvage,
+    languages: [...new Set([...assembled.languages.map((l) => l.key), ...grantedChoices.languages.map((l) => l.key)])],
   };
 }
 
@@ -910,7 +918,7 @@ export async function castSpell(
      */
     interventionDivine?: boolean;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | RefusIntervention }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | "armor_untrained" | RefusIntervention }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   // V4-171 : l'Intervention divine lance un sort de clerc même non préparé ; elle est vérifiée plus bas, sur la fiche du sort.
@@ -954,6 +962,8 @@ export async function castSpell(
     });
     if (!permis.ok) return { error: permis.reason };
   }
+  // V4-93 : une armure portée sans formation interdit de lancer des sorts ; un sort que lance l'effet d'une aptitude passe.
+  if (ctx.sheet.armureSansFormation && !params.free) return { error: "armor_untrained" };
   // V4-129 : un sort accordé avec un lancer gratuit (Maîtrise des sorts, Sorts de prédilection), à son niveau.
   // Une lecture de l'état de jeu de plus, seulement pour un sort qui a un lancer gratuit.
   const accorde = ctx.sheet.grantedSpells.find((g) => g.key === params.spellKey && g.freeCast);
@@ -2195,6 +2205,23 @@ export async function changeInspiration(
     campaignId: params.campaignId,
     patch: { inspiration: Math.max(0, Math.min(params.max ?? 5, state.inspiration + params.delta)) },
     note: `Inspiration ${params.delta >= 0 ? "+" : ""}${params.delta}`,
+    sessionId,
+    actor: "player",
+    actorUserId: params.actorUserId,
+  });
+}
+
+/** V4-183 (choix A) : l'ordre des effets simultanés posé d'avance (lu par les zones et effets de chaque tour). */
+export async function changerOrdreDesEffets(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; preference: PreferenceDOrdre; actorUserId: string }
+): Promise<void> {
+  const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  await applyRuntimeStateChange(supabase, {
+    entityId: params.entityId,
+    campaignId: params.campaignId,
+    patch: { ordre_des_effets: params.preference },
+    note: `Effets simultanés : ${params.preference === "soins" ? "soins d'abord" : params.preference === "degats" ? "dégâts d'abord" : "dans l'ordre d'arrivée"}`,
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,

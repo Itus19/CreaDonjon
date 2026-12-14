@@ -1,5 +1,6 @@
 import { SKILLS, type Ability, type Modifier } from "./sheet";
 import { formatFormulaNode } from "../formula/format";
+import { proprietesDeJetLourdes } from "./armesEtArmures";
 import type {
   ActionsBlockData,
   ArmorBlockData,
@@ -365,6 +366,10 @@ export interface ArmorData {
   category: ArmorCategory;
   base: number;
   dexBonus: boolean;
+  /** V4-93 : la Force minimale (vitesse réduite de 3 m en dessous). */
+  strengthMinimum?: number;
+  /** V4-93 : le désavantage en Discrétion. */
+  stealthDisadvantage?: boolean;
 }
 
 /**
@@ -397,7 +402,14 @@ export function parseArmorData(fields: ParsedFields): ArmorData | null {
   if (!armorClass || typeof armorClass.base !== "number") return null;
   const category = resolveArmorCategory(fields);
   if (!category) return null;
-  return { category, base: armorClass.base, dexBonus: armorClass.dex_bonus === true };
+  const force = typeof fields.str_minimum === "number" && fields.str_minimum > 0 ? fields.str_minimum : undefined;
+  return {
+    category,
+    base: armorClass.base,
+    dexBonus: armorClass.dex_bonus === true,
+    ...(force !== undefined ? { strengthMinimum: force } : {}),
+    ...(fields.stealth_disadvantage === true ? { stealthDisadvantage: true } : {}),
+  };
 }
 
 /**
@@ -429,6 +441,8 @@ export interface WeaponData {
   masteryKey: string | null;
   /** V4-172 : arme courante ou de guerre (les armes de Moine en dépendent) ; absent : inconnu (une attaque de bête, une ancienne donnée). */
   category?: "simple" | "martial";
+  /** V4-93 : la portée d'une arme à distance ou de lancer, en pieds (normale, longue) ; absente : une arme de corps à corps sans Lancer. */
+  range?: { normalFt: number; longFt: number | null };
 }
 
 /**
@@ -444,6 +458,8 @@ export function weaponRollProperties(weapon: Pick<WeaponData, "properties" | "is
   // corps à corps Deux mains, ou Polyvalente quand on la prend à deux mains.
   const deuxMains = weapon.properties.includes("two-handed") || (grip.twoHanded === true && weapon.properties.includes("versatile"));
   if (!weapon.isRanged && deuxMains) out.push("melee-two-handed");
+  // V4-93 : arme lourde, selon qu'elle frappe au corps à corps ou à distance (la fiche y pose le désavantage sous 13).
+  out.push(...proprietesDeJetLourdes(weapon));
   return out;
 }
 
@@ -478,6 +494,12 @@ export function parseWeaponData(fields: ParsedFields): WeaponData | null {
   const categories = Array.isArray(fields.equipment_categories) ? (fields.equipment_categories as { index?: string }[]).map((c) => c.index) : [];
   const category = categories.includes("simple-weapons") ? "simple" : categories.includes("martial-weapons") ? "martial" : undefined;
 
+  // V4-93 : la portée de lancer prime sur l'allonge (même règle que l'import, `weaponBlock`).
+  const throwRange = fields.throw_range as { normal?: number; long?: number } | undefined;
+  const shotRange = fields.range as { normal?: number; long?: number } | undefined;
+  const rangeSource = typeof throwRange?.normal === "number" ? throwRange : isRanged ? shotRange : undefined;
+  const range = typeof rangeSource?.normal === "number" ? { normalFt: rangeSource.normal, longFt: typeof rangeSource.long === "number" ? rangeSource.long : null } : undefined;
+
   return {
     damageDice: damage.damage_dice,
     damageType: typeof damage.damage_type?.index === "string" ? damage.damage_type.index : null,
@@ -486,6 +508,7 @@ export function parseWeaponData(fields: ParsedFields): WeaponData | null {
     isRanged,
     masteryKey: typeof masteryRaw?.index === "string" ? masteryRaw.index : null,
     ...(category ? { category } : {}),
+    ...(range ? { range } : {}),
   };
 }
 
@@ -551,7 +574,15 @@ export function weaponDataFromBlock(data: WeaponBlockData): WeaponData {
     isRanged: data.is_ranged,
     masteryKey: data.mastery ? stripReferencePrefix(data.mastery.key) : null,
     ...(data.category === "simple" || data.category === "martial" ? { category: data.category } : {}),
+    ...(rangeDuBloc(data.range, data.is_ranged, data.properties.some((p) => stripReferencePrefix(p.key) === "thrown"))),
   };
+}
+
+/** V4-93 : la portée du bloc en pieds (une fiche maison en mètres est convertie) ; l'allonge d'une arme de corps à corps n'en est pas une. */
+function rangeDuBloc(range: WeaponBlockData["range"], isRanged: boolean, thrown: boolean): { range?: WeaponData["range"] } {
+  if (!range || (!isRanged && !thrown)) return {};
+  const pieds = (q: { value: number; unit: string }) => (/^m/i.test(q.unit) ? Math.round(q.value / 0.3) : q.value);
+  return { range: { normalFt: pieds(range.normal), longFt: range.long ? pieds(range.long) : null } };
 }
 
 // `armorAcModifier` compare `category` aux libelles anglais capitalises que
@@ -567,7 +598,13 @@ const ARMOR_CATEGORY_LABELS: Record<ArmorBlockData["category"], ArmorCategory> =
 };
 
 export function armorDataFromBlock(data: ArmorBlockData): ArmorData {
-  return { category: ARMOR_CATEGORY_LABELS[data.category], base: data.base_ac, dexBonus: data.dex_bonus };
+  return {
+    category: ARMOR_CATEGORY_LABELS[data.category],
+    base: data.base_ac,
+    dexBonus: data.dex_bonus,
+    ...(data.strength_minimum !== undefined && data.strength_minimum > 0 ? { strengthMinimum: data.strength_minimum } : {}),
+    ...(data.stealth_disadvantage === true ? { stealthDisadvantage: true } : {}),
+  };
 }
 
 export function weightFromQuantity(quantity: Quantity | undefined): number | null {

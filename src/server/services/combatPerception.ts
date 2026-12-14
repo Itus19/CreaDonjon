@@ -18,6 +18,8 @@ import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/ser
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import type { Locale } from "@/src/i18n/request";
+import { estNeutralise } from "@/src/core/rules/roublard";
+import type { CoverLevel } from "@/src/core/worldgen/spacePlan";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -288,4 +290,60 @@ export async function setCombatLighting(
 /** Après une écriture du moteur : ne recalcule que si un état qui compte pour la vue a changé. */
 export function touchesPerception(conditionKeys: readonly string[]): boolean {
   return perceptionConditions(conditionKeys).some((c) => ETATS_QUI_COMPTENT.includes(c));
+}
+
+/**
+ * V4-90 — ce que chaque ennemi debout voit de `who`, et l'abri entre eux :
+ * de quoi dire s'il peut se cacher (`conditionPourSeCacher`). `null` : `who`
+ * n'est pas posé, ou personne d'autre ne l'est (sans plan, rien ne se mesure).
+ * L'abri vient de l'appelant (obstacles du combat à la table, plan de la pièce
+ * en solo). Coût : rien de plus qu'une attaque quand le combat est en plein
+ * jour sans zone de vue ; sinon le bloc de stats de chaque ennemi posé.
+ */
+export async function vuesPourSeCacher(
+  supabase: TypedClient,
+  params: {
+    combat: CombatRow;
+    rows: readonly CombatParticipantRow[];
+    who: CombatParticipantRow;
+    campaignId: string;
+    worldId: string;
+    locale: Locale;
+    pcEntityIds: ReadonlySet<string>;
+    callerIsGm: boolean;
+    abri: (ennemi: CombatParticipantRow) => CoverLevel;
+    fiche?: CharacterActionContext | null;
+  },
+): Promise<{ label: string; voit: Sight; abri: CoverLevel }[] | null> {
+  if (!posOf(params.who) || params.rows.filter((r) => posOf(r) !== null).length < 2) return null;
+  const ennemis = params.rows.filter(
+    (r) => r.id !== params.who.id && r.is_ally !== params.who.is_ally && (r.hp_current ?? 1) > 0 && posOf(r) !== null && !estNeutralise(Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []),
+  );
+  if (ennemis.length === 0) return [];
+  const zonesVue = await zonesDeLaVue(supabase, { campaignId: params.campaignId, combatId: params.combat.id, lignes: params.rows, pcEntityIds: params.pcEntityIds, callerIsGm: params.callerIsGm });
+  // Qui se cache est vu sans son Caché d'avant : on mesure s'il peut l'être.
+  const moiSheet = params.fiche ? perceiverFromSheet(params.who, params.fiche) : null;
+  const moi: Perceiver = { ...(moiSheet?.who ?? { id: params.who.id, pos: posOf(params.who), senses: {} }), conditions: conditionsOf(params.who).filter((c) => c !== "hidden") };
+  const trivial = perceptionIsTrivial(params.combat, [params.who, ...ennemis]) && zonesVue.length === 0;
+  const vus = trivial
+    ? ennemis.map((e) => ({ e, who: null as Perceiver | null, light: null as LightSource | null }))
+    : await Promise.all(
+        ennemis.map(async (e) => {
+          if (e.entity_id && params.pcEntityIds.has(e.entity_id)) {
+            const ctx = await resolveCharacterActionContext(supabase, e.entity_id, params.campaignId, params.locale);
+            if (ctx) {
+              const p = perceiverFromSheet(e, ctx);
+              return { e, who: p.who, light: p.light };
+            }
+          }
+          return { e, who: (await perceiverFromStatBlock(supabase, e, params.worldId, params.locale)).who, light: null };
+        }),
+      );
+  const monde: PerceptionWorld = {
+    ambient: lightingOf(params.combat),
+    sources: [moiSheet?.light ?? null, ...vus.map((v) => v.light)].flatMap((l) => (l ? [l] : [])),
+    planned: true,
+    zones: zonesVue,
+  };
+  return vus.map((v) => ({ label: v.e.label, voit: v.who ? canSee(v.who, moi, monde) : "clear", abri: params.abri(v.e) }));
 }

@@ -139,8 +139,20 @@ export function jouerActionCommune(
 }
 
 /** L'action se paie-t-elle en action bonus ? L'action est dépensée, l'action bonus reste, et une règle le permet. */
-export function enActionBonus(budget: TurnBudget, action: ActionCommune, enBonusPermis: readonly string[]): boolean {
+export function enActionBonus(budget: TurnBudget, action: ActionCommune | "hide", enBonusPermis: readonly string[]): boolean {
   return actionEpuisee(budget) && budget.bonus > 0 && enBonusPermis.includes(action);
+}
+
+/**
+ * V4-183 — Se cacher est une action (en action bonus par la Ruse, quand
+ * l'action est prise) : payée sur le budget du tour, jamais bloquante
+ * (hors budget signalé, ADR 0029). `compterGeste` : le solo compte le geste (V4-64).
+ */
+export function payerSeCacher(budget: TurnBudget, p: { enBonusPermis: readonly string[]; attacksPerAction: number; compterGeste?: boolean }): { budget: TurnBudget; over: boolean; enBonus: boolean } {
+  const enBonus = enActionBonus(budget, "hide", p.enBonusPermis);
+  const kind = enBonus ? ("bonus" as const) : ("action" as const);
+  const r = p.compterGeste ? depenserGeste(budget, { kind }, p.attacksPerAction) : spendTurnBudget(budget, kind, p.attacksPerAction);
+  return { budget: r.budget, over: r.over, enBonus };
 }
 
 /** L'esquive vaut-elle ? La marque, et rien qui la fasse perdre. */

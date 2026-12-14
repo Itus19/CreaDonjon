@@ -1,4 +1,5 @@
 import "server-only";
+import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
@@ -73,6 +74,7 @@ import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudge
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
+import { interactionSolo } from "@/src/server/services/interactionSolo";
 import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
 import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
 import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
@@ -196,7 +198,8 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
     case "ability_check":
       return { kind: "action" };
     case "free":
-      return typeof detail.resolution === "string" && detail.resolution.startsWith("sans_jet_") ? { kind: "action" } : { kind: "none" };
+      // V4-183 : un geste refusé avant d'avoir lieu (se cacher à découvert) ne coûte rien.
+      return typeof detail.resolution === "string" && detail.resolution.startsWith("sans_jet_") && detail.resolution !== "sans_jet_refus" ? { kind: "action" } : { kind: "none" };
     default:
       return { kind: "none" };
   }
@@ -207,7 +210,9 @@ function attaquesDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, 
   if (kind !== "weapon_attack") return ctx.sheet.attacksPerAction;
   const id = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
   const tenue = typeof id === "string" ? armeDuPersonnage(ctx, id) : null;
-  return attaquesParActionAvec(ctx.sheet, tenue && !("error" in tenue) ? tenue.weapon.properties : undefined);
+  const proprietes = tenue && !("error" in tenue) ? tenue.weapon.properties : undefined;
+  // V4-93 : une arme à Chargement ne tire qu'une fois par action (sauf avec Expert en arbalète).
+  return attaquesSelonChargement(attaquesParActionAvec(ctx.sheet, proprietes), proprietes, ctx.sheet.features.some((f) => f.key === IGNORE_CHARGEMENT));
 }
 
 /** Le tour du personnage tel que le geste l'a laissé : son budget, et ce qui permet de dire s'il est fini. */
@@ -697,9 +702,11 @@ async function applyResolvedTurn(
           attacksPerAction: ctx.sheet.attacksPerAction,
         })
       : null);
+  // V4-90 : l'interaction gratuite avec un objet (« je dégaine ») ; la seconde du tour prend l'action.
+  const interaction = !commune && sceneBefore?.activeCombatId && params.choiceKind === "free" ? await interactionSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text }) : null;
   // V4-67 : Se tenir prêt — une phrase libre en combat, lue par le lexique ; l'action se paie, la préparation va dans la scène.
   const prete =
-    !commune && sceneBefore?.activeCombatId && params.choiceKind === "free"
+    !commune && !interaction && sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await preparerSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx, locale: params.locale })
       : null;
   // V4-172 : la frappe à mains nues du moine en action Bonus, ou du Déluge de coups (ouvert ici par la fiche, puis compté).
@@ -707,7 +714,9 @@ async function applyResolvedTurn(
   const payeDuMoine = frappeDuMoine && !commune && !prete ? await payerLaFrappeDuMoine(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, frappe: frappeDuMoine }) : null;
   const geste = commune
     ? commune.geste
-    : prete
+    : interaction
+      ? interaction.geste
+      : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
       ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
@@ -747,7 +756,7 @@ async function applyResolvedTurn(
   const targetId = (record.detail.intent as { target_id?: string | null } | undefined)?.target_id ?? null;
   const ac = record.detail.ac as number | null | undefined;
   // V3.2-213 : un sort dit le type de ses dégâts (`damage_type`) ; la cible y oppose ses défenses.
-  const damage = record.detail.damage as { total: number; damage_type?: string } | null | undefined;
+  const damage = record.detail.damage as { total: number; damage_type?: string; knock_out?: boolean } | null | undefined;
 
   // Les degats d'un coup porte sont le premier effet du tour, et le plus
   // simple : ils ne viennent d'aucun declencheur, ils viennent du coup.
@@ -768,7 +777,7 @@ async function applyResolvedTurn(
   };
   const cleCible = targetId === null ? null : enLigne(targetId);
   if (damage && cleCible) {
-    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}) });
+    effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}), ...(damage.knock_out === true ? { knock_out: true } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
@@ -915,7 +924,7 @@ async function applyResolvedTurn(
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
-  let faitsDuPlan: string[] = commune ? [commune.fait] : prete ? [prete.fait] : [];
+  let faitsDuPlan: string[] = commune ? [commune.fait] : interaction ? [interaction.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
   if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);

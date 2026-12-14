@@ -315,6 +315,34 @@ export const TOURNER_LE_VENT_FR = {
 } as const;
 
 /**
+ * V4-90 — L'interaction gratuite avec un objet, reconnue sans modèle en
+ * combat (`interactionSolo.ts`) : une par tour sans rien payer, la suivante
+ * prend l'action. Normalisées sans accents.
+ */
+export const INTERACTIONS_FR = [
+  "je degaine", "je rengaine", "je sors mon", "je sors ma", "je sors mes", "je range mon", "je range ma", "je tire mon epee", "je tire ma dague",
+  "j'ouvre la porte", "j ouvre la porte", "je ferme la porte", "j'ouvre le coffre", "je ferme le coffre", "j'ouvre la fenetre",
+  "je ramasse", "je lache", "je laisse tomber", "je change d'arme", "j'enfile mon bouclier", "j'allume ma torche", "j'eteins ma torche",
+] as const;
+
+/**
+ * V4-90 — Ce qu'une phrase d'Influence demande à la créature, en liste fermée
+ * (`lireDemande`, `influence.ts`) : le moteur la croise avec l'attitude, le
+ * but de combat et le moral. Normalisées sans accents ; la plus tôt dans la
+ * phrase l'emporte. Rien de reconnu : la créature hésite.
+ */
+export const DEMANDES_FR = {
+  renseigner: ["me dire", "nous dire", "de dire", "me renseigner", "nous renseigner", "me reveler", "nous reveler", "m'indiquer", "nous indiquer", "m'expliquer", "me raconter", "ce qu'il sait", "ce qu'elle sait", "ou se trouve", "ou est"],
+  laisser_passer: ["laisser passer", "me laisser entrer", "nous laisser entrer", "me laisser sortir", "nous laisser sortir", "ouvrir la porte", "ouvrir le passage", "fermer les yeux"],
+  service: ["m'aider", "nous aider", "m'accompagner", "nous accompagner", "me guider", "nous guider", "me suivre", "nous suivre", "me rendre un service", "travailler pour moi", "se battre pour moi", "nous proteger", "me proteger"],
+  don: ["me donner", "nous donner", "me preter", "nous preter", "me ceder", "me vendre moins cher", "baisser le prix", "baisser son prix", "un rabais", "une remise", "me faire credit"],
+  cesser: ["cesser le combat", "arreter le combat", "arreter de se battre", "arrete de te battre", "baisser les armes", "baisse ton arme", "baissez vos armes", "pose ton arme", "posez vos armes", "faire la paix", "une treve"],
+  fuir: ["fuir", "fuyez", "fuis", "partir", "pars", "partez", "decamper", "decampe", "va-t'en", "allez-vous-en", "s'en aller"],
+  se_rendre: ["se rendre", "rends-toi", "rendez-vous", "te rendre", "vous rendre", "capituler", "capitule", "rendre les armes"],
+  trahir: ["trahir", "trahis", "livrer son maitre", "livrer ses complices", "denoncer", "se retourner contre", "changer de camp"],
+} as const;
+
+/**
  * V4-67 — Se tenir prêt, reconnu sans modèle en combat (`lireSeTenirPret`) :
  * la tournure d'entrée, puis l'action préparée et son déclencheur, en liste
  * fermée (règle 8). Normalisées sans accents.

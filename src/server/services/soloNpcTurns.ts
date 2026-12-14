@@ -1,4 +1,5 @@
 import "server-only";
+import { rendreLesMunitionsTirees } from "@/src/server/services/tirDuPj";
 import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiattaque, poserDefenseMultiattaque } from "@/src/core/rules/rodeur";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
@@ -962,7 +963,12 @@ export async function jouerTourDesPnj(
   const minds = scene.combatMinds?.combatId === combat.id ? scene.combatMinds : null;
   const esprits = new Map<string, EspritDeCombat>(Object.entries(minds?.esprits ?? {}));
   const etat = (p: { entity_id: string | null }): EtatDeCombat => (p.entity_id ? (esprits.get(p.entity_id)?.etat ?? "combat") : "combat");
-  const auCombat = (p: { id: string; entity_id: string | null }) => (pv.get(p.id) ?? 0) > 0 && etat(p) === "combat";
+  // V4-93 : un ennemi assommé (Inconscient à 1 PV) ne se bat plus ; le combat peut finir sans qu'il tombe à 0.
+  const assomme = (id: string) => {
+    const l = lignes.find((x) => x.id === id);
+    return l ? clesDEtats(l).includes("unconscious") : false;
+  };
+  const auCombat = (p: { id: string; entity_id: string | null }) => (pv.get(p.id) ?? 0) > 0 && etat(p) === "combat" && !assomme(p.id);
   const campAgresseur = lignes.find((p) => p.entity_id === minds?.agresseurId)?.is_ally ?? pj.is_ally;
   let espritsChanges = false;
   // V3.2-220 : les familiers au combat (entité -> son maître) ; ils aident, n'attaquent jamais, et disparaissent à 0 PV.
@@ -3670,6 +3676,8 @@ export async function jouerTourDesPnj(
   }
   // Après l'écriture de la scène : `endCombat` la relit pour avancer l'heure et oublier le combat.
   if (fini) await endCombat(supabase, { combatId: combat.id, actorUserId: params.callerId });
+  // V4-93 : le combat fini, la moitié des munitions tirées revient au sac (une minute à les ramasser).
+  if (fini) faits.push(...(await rendreLesMunitionsTirees(supabase, { campaignId: params.campaignId, callerId: params.callerId })));
   // ADR 0123 : le capturé est emmené une fois le combat clos (la scène ne bouge pas pendant un combat).
   if (fini && capture) faits.push(await emmenerEnCaptivite(supabase, { campaignId: params.campaignId, callerId: params.callerId, ...capture }));
 
