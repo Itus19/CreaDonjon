@@ -116,6 +116,8 @@ import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
 import { detournerLAttaque, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
+import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
+import { assommeDemande } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -585,7 +587,14 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
 /** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. V4-105 (D10) : `charmed_by_target`, le personnage est charmé par sa cible. */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target";
+/** V4-93 : `beyond_range` (au-delà de la longue portée de l'arme), `no_ammunition` (plus de munition pour cette arme). */
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition";
+
+/** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
+function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
+  const tenue = armeDuPersonnage(ctx, itemId);
+  return !("error" in tenue) && !tenue.weapon.isRanged;
+}
 
 /** La CA augmentée de l'abri ; sans CA connue, rien à augmenter. */
 function avecAbri(ac: number | null, bonus: number): number | null {
@@ -1087,11 +1096,15 @@ export async function executeIntent(
     const etats = await etatsPourLAttaque(supabase, { entityId: params.entityId, target, ctx, itemId: choice.actionId });
     // Charmé par sa cible : il ne peut pas l'attaquer ; le moteur refuse, aucun dé ne roule (comme à la pose).
     if (etats?.interdite) return { error: "charmed_by_target" };
+    // V4-93 : un tir : sa portée et sa munition, vérifiées avant le dé (comme à la pose).
+    const tir = params.campaignId ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
+    if (tir && "refus" in tir) return { error: tir.refus };
+    const avantageDuTir = tir ? tir.avantage : "normal";
     const attackRoll = await rollWeaponAttack(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       itemId: choice.actionId,
-      advantage: etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage,
+      advantage: combineAdvantage(etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage, avantageDuTir),
       locale: params.locale,
     });
     if ("error" in attackRoll) return { error: attackRoll.error };
@@ -1108,7 +1121,8 @@ export async function executeIntent(
     // 20 naturel touche, un 1 naturel rate, quelle que soit la CA.
     // Le verdict sur le dé lancé : un 20 naturel touche même quand un état lui retire le critique.
     const verdictAttack = attackVerdict(rolledAttack, ac);
-    const hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
+    const hit = tir?.rateDOffice ? false : verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
@@ -1120,6 +1134,13 @@ export async function executeIntent(
         (ac === null ? "" : ` contre CA ${ac} — ${hit ? "touché" : "raté"}`) +
         `${crit}.`
     );
+
+    if (tir && tir.notes.length > 0) facts.push(`Tir : ${tir.notes.join(" ; ")}.`);
+    // V4-93 : le tir est parti, une munition quitte le sac (le sac et la scène d'avant vont au journal).
+    const tire = tir?.munition && params.campaignId ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tir.munition }) : null;
+    if (tire?.fait) facts.push(tire.fait);
+    // V4-93 : « je l'assomme », au corps à corps.
+    const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
     if (hit === true) {
@@ -1149,7 +1170,7 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}) } : null,
       weapon: attackRoll.weaponLabel,
     };
     const eventId = await journalTurn(supabase, {
@@ -1158,6 +1179,7 @@ export async function executeIntent(
     entityId: params.entityId,
     kind: "roll",
     payload,
+    ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [] };
   }
@@ -1606,6 +1628,14 @@ export async function proposeIntentRequest(
   }
   const bonusAbri = abri?.bonus ?? 0;
 
+  // V4-93 : un tir (arme à distance, arme lancée) : sa portée et sa munition, vérifiées avant tout dé.
+  const tir = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
+  if (tir && "refus" in tir) return { error: tir.refus };
+  if (tir && tir.notes.length > 0) basis.what = `${basis.what} (${tir.notes.join(" ; ")})`;
+  // V4-93 : « je l'assomme », au corps à corps seulement : le coup qui mettrait à 0 PV laissera la cible Inconsciente à 1 PV.
+  const assomme = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" && !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
+  if (assomme) basis.what = `${basis.what} (pour assommer)`;
+
   // Reste de V3.2-66 : la demande qu'on remplace avait ouvert un combat sans qu'aucun dé ne roule (l'initiative
   // ou l'ancienne attaque d'ouverture) : ce combat n'a pas eu lieu. Retiré AVANT d'en ouvrir un autre, qu'il bloquerait.
   const previous = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
@@ -1657,7 +1687,10 @@ export async function proposeIntentRequest(
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
-    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal"),
+    advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal", tir && !("refus" in tir) ? tir.avantage : "normal"),
+    ...(tir && !("refus" in tir) && tir.munition ? { ammunition: tir.munition } : {}),
+    ...(tir && !("refus" in tir) && tir.rateDOffice ? { auto_miss: true } : {}),
+    ...(assomme ? { knock_out: true } : {}),
     ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
@@ -2031,6 +2064,8 @@ async function finishResolution(
           })
         : null;
     if (parade) hit = false;
+    // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
+    if (pending.auto_miss) hit = false;
     // V4-105 (D9) : le critique selon les états de la cible, lus à la pose ; le verdict reste celui du dé.
     const isCritical = critiqueSelonEtats(hit === true, critiqueDuDe, { critiqueAuContact: pending.etats_critique === "contact", critiqueJamais: pending.etats_critique === "jamais" });
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
@@ -2104,7 +2139,18 @@ async function finishResolution(
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"] });
       for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
     }
-    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
+    // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).
+    const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
+    if (tire?.fait) facts.push(tire.fait);
+    const eventId = await journalTurn(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      entityId: params.entityId,
+      kind: "roll",
+      payload,
+      ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
+      ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
+    });
 
     let chained: PendingRequest | null = null;
     if (hit === true && !mainsNuesSansDe) {
@@ -2130,6 +2176,7 @@ async function finishResolution(
           ...(pending.cunning_strikes ? { cunning_strikes: pending.cunning_strikes } : {}),
           ...(pending.monk_techniques ? { monk_techniques: pending.monk_techniques } : {}),
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
+          ...(pending.knock_out ? { knock_out: true } : {}),
         };
       }
     }
@@ -2195,7 +2242,8 @@ async function finishResolution(
       attack: null,
       ac: null,
       verdict: null,
-      damage: { expression, total, trace },
+      // V4-93 : le coup voulait assommer ; l'application du tour le lit (`knock_out`).
+      damage: { expression, total, trace, ...(pending.knock_out ? { knock_out: true } : {}) },
       weapon: pending.what,
       origin,
     };

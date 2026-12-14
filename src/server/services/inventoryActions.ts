@@ -166,6 +166,20 @@ export async function applyTrade(
  * d'un tour (`undo_before`). Une seule lecture ciblée (bloc `inventory`) ;
  * `null` si la fiche n'en a pas encore.
  */
+/**
+ * V4-93 — change le sac d'une entité par une fonction pure (les munitions
+ * rendues après un combat). Sans sac, rien ; un conflit de version est rendu
+ * tel quel, l'appelant le dit au journal.
+ */
+export async function modifierLeSac(
+  supabase: TypedClient,
+  params: { entityId: string; actorUserId: string; changer: (inv: InventoryBlockData) => InventoryBlockData },
+): Promise<InventoryActionOutcome | { error: InventoryActionError } | null> {
+  const current = await loadInventory(supabase, params.entityId);
+  if (!current) return null;
+  return writeInventory(supabase, current, params.changer(current.data), params.actorUserId);
+}
+
 export async function readInventorySnapshot(supabase: TypedClient, entityId: string): Promise<InventoryBlockData | null> {
   const row = (await listBlocksByTypeForEntities(supabase, [entityId], "inventory"))[0];
   if (!row) return null;

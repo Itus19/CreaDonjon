@@ -1,0 +1,208 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import type { AdvantageState } from "@/src/core/rules/action";
+import { cleDeMunition, desavantageSousLEau, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
+import { cleDEtat } from "@/src/core/rules/etats";
+import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
+import { distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
+import type { SceneState } from "@/src/core/rules/scene";
+import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
+import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { armeDuPersonnage, itemLabel, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { modifierLeSac } from "@/src/server/services/inventoryActions";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-93 — le tir du personnage solo : la portée de son arme (désavantage à
+ * longue portée, refus au-delà, désavantage au contact d'un ennemi) et ses
+ * munitions (une de moins par tir, la moitié rendue après le combat). Le
+ * moteur tranche, les dés viennent du serveur (règle 8) ; le journal dit le
+ * verdict en mots, l'IA le raconte (ADR 0148).
+ *
+ * La distance : sur le plan, celle des deux jetons ; sans plan, la zone de la
+ * cible vis-à-vis du personnage (contact 1,5 m, proche 9 m, loin 30 m), comme
+ * le Contresort des PNJ. Ni l'un ni l'autre : seul le contact compte.
+ *
+ * Coût (docs/QUOTAS.md) : rien pour une arme de corps à corps qu'on ne lance
+ * pas ; sinon la scène, et en combat les lignes du combat (une lecture
+ * chacune) ; une écriture du sac et une de la scène par munition tirée.
+ */
+
+const pos = (l: Pick<CombatParticipantRow, "pos_x" | "pos_y">): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+const neutralise = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l.conditions : []).some((c) => typeof c === "string" && ["unconscious", "incapacitated", "paralyzed", "petrified", "stunned"].includes(cleDEtat(c)));
+
+export type TirALaPose =
+  | { refus: "beyond_range"; fait: string }
+  | { refus: "no_ammunition"; fait: string }
+  | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null; /** Faux : une attaque au corps à corps (sous l'eau). */ estUnTir: boolean };
+
+/** La ligne du sac qui fournit la munition de cette arme, la plus remplie ; `null` : aucune. */
+function ligneDeMunition(ctx: Pick<CharacterActionContext, "inventoryData">, cle: string): { id: string; qty: number } | null {
+  const lignes = (ctx.inventoryData?.items ?? []).filter((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === cle && i.qty > 0);
+  return lignes.sort((a, b) => b.qty - a.qty)[0] ?? null;
+}
+
+/** La clé de fiche de l'objet du sac (arme du ruleset), ou `null`. */
+function cleDeLObjet(ctx: Pick<CharacterActionContext, "inventoryData">, itemId: string): string | null {
+  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
+  return item && "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
+}
+
+/**
+ * À la pose d'une attaque d'arme : le verdict de portée et la munition à
+ * tirer. `null` : ce n'est pas un tir (une arme de corps à corps qu'on ne
+ * lance pas), rien ne change.
+ */
+export async function tirALaPose(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; entityId: string; itemId: string; targetId: string | null; text: string },
+): Promise<TirALaPose | null> {
+  const tenue = armeDuPersonnage(p.ctx, p.itemId);
+  if ("error" in tenue) return null;
+  const arme = tenue.weapon;
+  const lance = !arme.isRanged && arme.properties.includes("thrown") && tirLanceDemande(p.text);
+  if (!arme.isRanged && !lance) {
+    // Au corps à corps, seul le combat sous l'eau change l'attaque (la scène le sait : le souffle du personnage).
+    const scene = await getSceneState(supabase, p.campaignId);
+    if (!scene?.sousLEau?.[p.entityId]) return null;
+    const gene = desavantageSousLEau({ vitesseDeNage: p.ctx.sheet.speeds.swim?.value ?? 0, typeDeDegats: arme.damageType });
+    return gene ? { avantage: "disadvantage", notes: ["désavantage : sous l'eau, sans vitesse de nage ni arme perforante"], rateDOffice: false, munition: null, estUnTir: false } : null;
+  }
+
+  // Les munitions d'abord : sans elles, pas de tir (la fiche de l'arme dit laquelle, sinon le SRD).
+  const cleArme = cleDeLObjet(p.ctx, p.itemId);
+  const cleMun = arme.isRanged && cleArme ? cleDeMunition(cleArme, arme.properties, undefined) : null;
+  let munition: { ligne: string; cle: string; label: string } | null = null;
+  if (cleMun) {
+    const ligne = ligneDeMunition(p.ctx, cleMun);
+    const nom = p.ctx.ruleNameByKey[cleMun] ?? cleMun;
+    if (!ligne) return { refus: "no_ammunition", fait: `${p.ctx.entityName} n'a plus de munitions (${nom}) pour ${tenue.label}.` };
+    const item = p.ctx.inventoryData!.items.find((i) => i.id === ligne.id)!;
+    munition = { ligne: ligne.id, cle: cleMun, label: itemLabel(item, p.ctx.ruleNameByKey) || nom };
+  }
+
+  // Sans portée connue (une arme maison sans portée), le tir part sans verdict de distance.
+  const scene = await getSceneState(supabase, p.campaignId);
+  const { distanceM, ennemiAuContact } = await distancesDuTir(supabase, { scene, campaignId: p.campaignId, entityId: p.entityId, targetId: p.targetId });
+  if (!arme.range) {
+    return { avantage: ennemiAuContact ? "disadvantage" : "normal", notes: ennemiAuContact ? ["désavantage : un ennemi au contact"] : [], rateDOffice: false, munition, estUnTir: true };
+  }
+  const portee = porteeEnMetres(arme.range);
+  const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact, sousLEau: scene?.sousLEau?.[p.entityId] !== undefined });
+  if (verdict.refus) {
+    return { refus: "beyond_range", fait: `La cible est à ${Math.round(distanceM ?? 0)} m, au-delà de la portée de ${tenue.label} (${portee.longue ?? portee.normale} m).` };
+  }
+  const notes = verdict.desavantages.length > 0 ? [`désavantage : ${verdict.desavantages.join(", ")}`] : [];
+  if (lance) notes.unshift("lancée");
+  return { avantage: verdict.desavantages.length > 0 ? "disadvantage" : "normal", notes, rateDOffice: verdict.rateDOffice, munition, estUnTir: true };
+}
+
+/** La distance du personnage à sa cible, et s'il a un ennemi debout à son contact. */
+async function distancesDuTir(
+  supabase: TypedClient,
+  p: { scene: SceneState | null; campaignId: string; entityId: string; targetId: string | null },
+): Promise<{ distanceM: number | null; ennemiAuContact: boolean }> {
+  const tour = p.scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.entityId }) : null;
+  const zoneDe = (entityId: string | null) => (entityId ? (p.scene?.present.find((x) => x.entityId === entityId)?.zone ?? null) : null);
+  let cibleLigne: CombatParticipantRow | null = null;
+  let cibleEntite: string | null = null;
+  if (p.targetId?.startsWith("participant:")) {
+    const id = p.targetId.slice("participant:".length);
+    cibleLigne = tour?.lignes.find((l) => l.id === id) ?? (await getCombatParticipantById(supabase, id));
+    cibleEntite = cibleLigne?.entity_id ?? null;
+  } else if (p.targetId?.startsWith("entity:")) {
+    cibleEntite = p.targetId.slice("entity:".length);
+    cibleLigne = tour?.lignes.find((l) => l.entity_id === cibleEntite) ?? null;
+  }
+  const a = tour ? pos(tour.ligne) : null;
+  const b = cibleLigne ? pos(cibleLigne) : null;
+  const distanceM = a && b ? distance(a, b) : distanceDeZone(zoneDe(cibleEntite));
+  let ennemiAuContact = false;
+  if (tour) {
+    const ennemis = tour.lignes.filter((l) => l.id !== tour.ligne.id && l.is_ally !== tour.ligne.is_ally && (l.hp_current ?? 1) > 0 && !neutralise(l));
+    ennemiAuContact = ennemis.some((e) => {
+      const pe = pos(e);
+      return a && pe ? distance(a, pe) <= CONTACT_METRES + 1e-6 : zoneDe(e.entity_id) === "engaged";
+    });
+  }
+  return { distanceM, ennemiAuContact };
+}
+
+/**
+ * Le tir est parti (le dé a roulé) : une munition quitte le sac, et la scène
+ * retient, en combat, qu'elle a été tirée (la moitié reviendra). Rend le fait
+ * du journal et le sac d'avant, pour « Annuler ce tour ».
+ */
+export async function tirerUneMunition(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; munition: { ligne: string; cle: string; label: string } },
+): Promise<{ fait: string | null; inventaireAvant: CharacterActionContext["inventoryData"]; sceneAvant: SceneState | null }> {
+  const row = p.ctx.inventoryBlockRow;
+  const avant = p.ctx.inventoryData;
+  const scene = await getSceneState(supabase, p.campaignId);
+  const apres = avant ? retirerUneMunition(avant, p.munition.ligne) : null;
+  if (!row || !avant || !apres) return { fait: null, inventaireAvant: avant, sceneAvant: scene };
+  const ecrit = await updateBlockWithVersionCheck(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: apres as unknown as Json,
+    visibilityLevel: row.visibility_level,
+    visibilityScopeId: row.visibility_scope_id,
+  });
+  if (!ecrit) {
+    console.error("V4-93 : le sac a changé entre-temps, la munition tirée n'est pas retirée", p.ctx.entityId, p.munition.ligne);
+    return { fait: `Le sac a changé entre-temps : une munition (${p.munition.label}) est à retirer à la main.`, inventaireAvant: avant, sceneAvant: scene };
+  }
+  const reste = apres.items.find((i) => i.id === p.munition.ligne)?.qty ?? 0;
+  if (scene?.activeCombatId) {
+    const duPj = scene.munitionsTirees?.[p.ctx.entityId] ?? {};
+    const deja = duPj[p.munition.ligne]?.nombre ?? 0;
+    await putSceneState(supabase, {
+      campaignId: p.campaignId,
+      state: { ...scene, munitionsTirees: { ...(scene.munitionsTirees ?? {}), [p.ctx.entityId]: { ...duPj, [p.munition.ligne]: { cle: p.munition.cle, nombre: deja + 1, label: p.munition.label } } } },
+      updatedBy: p.callerId,
+    });
+  }
+  return { fait: `Une munition tirée (${p.munition.label}) : ${reste === 0 ? "plus aucune" : `il en reste ${reste}`}.`, inventaireAvant: avant, sceneAvant: scene };
+}
+
+/**
+ * Le combat est fini : la moitié des munitions tirées revient au sac de
+ * chaque tireur (une minute à les ramasser, comptée dans le temps du combat),
+ * et la scène les oublie. Rend les faits du journal. Coût : une lecture de la
+ * scène ; s'il y a eu des tirs, une écriture du sac par tireur et une de la scène.
+ */
+export async function rendreLesMunitionsTirees(supabase: TypedClient, p: { campaignId: string; callerId: string }): Promise<string[]> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  const tirees = scene?.munitionsTirees;
+  if (!scene || !tirees || Object.keys(tirees).length === 0) return [];
+  const faits: string[] = [];
+  for (const [entityId, parLigne] of Object.entries(tirees)) {
+    let rendues: ReturnType<typeof rendreLesMunitions>["rendues"] = [];
+    const noms = new Map(Object.values(parLigne).map((t) => [t.cle, t.label ?? t.cle]));
+    const ecrit = await modifierLeSac(supabase, {
+      entityId,
+      actorUserId: p.callerId,
+      changer: (inv) => {
+        const r = rendreLesMunitions(inv, parLigne, () => crypto.randomUUID());
+        rendues = r.rendues;
+        return r.inventaire;
+      },
+    });
+    if (ecrit && "error" in ecrit) {
+      console.error("V4-93 : munitions non rendues après le combat", entityId, ecrit.error);
+      faits.push("Les munitions ramassées après le combat n'ont pas pu revenir au sac : à ajouter à la main.");
+      continue;
+    }
+    for (const r of rendues.filter((x) => x.tirees > 0)) faits.push(`Après le combat, ${r.rendues} munition${r.rendues > 1 ? "s" : ""} sur ${r.tirees} tirée${r.tirees > 1 ? "s" : ""} se retrouve${r.rendues > 1 ? "nt" : ""} (${noms.get(r.cle) ?? r.cle}).`);
+  }
+  const { munitionsTirees: _oubliees, ...reste } = scene;
+  void _oubliees;
+  await putSceneState(supabase, { campaignId: p.campaignId, state: reste, updatedBy: p.callerId });
+  return faits;
+}
