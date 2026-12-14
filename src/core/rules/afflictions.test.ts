@@ -22,6 +22,9 @@ import {
   minuteDeJeu,
   poisonDuSrd,
   prixDeLaDoseCp,
+  propagationParEmanation,
+  convalescenceFaite,
+  propagationParContact,
   prochaineAube,
   pvNonSoignables,
   recoltePossible,
@@ -314,6 +317,58 @@ describe("les contagions magiques", () => {
 function consequenceDe(f: () => ActiveDurableEffect[]): Consequence {
   return { degats: [], epuisement: [], poser: f(), remplacer: [], retirer: [], faits: [] };
 }
+
+describe("la propagation des contagions", () => {
+  const fievre = contagionDuSrd("cackle-fever")!;
+  const pourriture = contagionDuSrd("sight-rot")!;
+  const malade = exposerALaContagion(fievre, { ...pose, porteur: "participant:m", qui: "Le malade", typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([], [1])).poser;
+  const place = (cle: string, x: number, y: number) => ({ cle, qui: cle, position: { x, y }, typeDeCreature: "humanoid" as string | null, espece: null as string | null });
+
+  it("Fièvre rieuse : qui commence son tour à 3 m d'un malade fait un JS de Constitution DD 10 ; raté, il est infecté", () => {
+    const c = propagationParEmanation(malade, [place("participant:m", 0, 0), place("pj", 3, 0)], "pj", pose.maintenant, jets([9], [3]));
+    expect(c.poser).toHaveLength(1);
+    expect(c.poser[0]).toMatchObject({ bearer: "pj", affliction: { cle: "cackle-fever", dormante: true } });
+    expect(c.faits.join(" ")).toMatch(/DD 10/);
+  });
+
+  it("réussi, 24 heures de répit contre ce malade ; plus loin que 3 m, rien ; un gnome, rien", () => {
+    const ok = propagationParEmanation(malade, [place("participant:m", 0, 0), place("pj", 1.5, 1.5)], "pj", pose.maintenant, jets([10]));
+    expect(ok.poser[0]).toMatchObject({ bearer: "pj", affliction: { cle: "immunite:cackle-fever:participant:m" }, remainingRounds: 24 * 60 * 10 });
+    expect(propagationParEmanation([...malade, ...ok.poser], [place("participant:m", 0, 0), place("pj", 1.5, 0)], "pj", pose.maintenant, jets([])).poser).toEqual([]);
+    expect(propagationParEmanation(malade, [place("participant:m", 0, 0), place("pj", 4.5, 0)], "pj", pose.maintenant, jets([])).poser).toEqual([]);
+    expect(propagationParEmanation(malade, [place("participant:m", 0, 0), { ...place("pj", 1.5, 0), espece: "gnome" }], "pj", pose.maintenant, jets([])).poser).toEqual([]);
+    // Un jeton qui n'est pas posé : on ne sait pas, rien ne se propage.
+    expect(propagationParEmanation(malade, [place("participant:m", 0, 0), { ...place("pj", 0, 0), position: null }], "pj", pose.maintenant, jets([])).poser).toEqual([]);
+  });
+
+  it("Pourriture oculaire : un contact de peau avec un malade, JS de Constitution DD 15 ; la Fièvre rieuse ne passe pas ainsi", () => {
+    const aveugle = exposerALaContagion(pourriture, { ...pose, porteur: "participant:m", qui: "Le malade", typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([1])).poser;
+    const c = propagationParContact(aveugle, { cle: "pj", qui: "Aube", typeDeCreature: "humanoid", espece: null }, "participant:m", pose.maintenant, jets([14]));
+    expect(c.poser[0]).toMatchObject({ bearer: "pj", conditions: ["blinded"], affliction: { cle: "sight-rot" } });
+    expect(propagationParContact(malade, { cle: "pj", qui: "Aube", typeDeCreature: "humanoid", espece: null }, "participant:m", pose.maintenant, jets([])).poser).toEqual([]);
+  });
+});
+
+describe("la convalescence", () => {
+  it("trois jours de repos de la règle, pas un de moins", () => {
+    expect(convalescenceFaite(3 * MINUTES_PAR_JOUR)).toBe(true);
+    expect(convalescenceFaite(3 * MINUTES_PAR_JOUR - 1)).toBe(false);
+  });
+});
+
+describe("l'Épuisement de la Peste des égouts", () => {
+  it("à l'aube, une réussite retire un niveau à celui qu'on a déjà ; la peste ne finit qu'à 0", () => {
+    const peste = contagionDuSrd("sewer-plague")!;
+    const malade = appliquer([], exposerALaContagion(peste, { ...pose, typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([1], [1])));
+    const sympt = avancerLesAfflictions(malade, { kind: "temps", jusqua: pose.maintenant + MINUTES_PAR_JOUR }, jets([]), ctx);
+    const effets = appliquer(malade, sympt);
+    const lendemain = pose.maintenant + MINUTES_PAR_JOUR + 12 * 60;
+    const c = avancerLesAfflictions(effets, { kind: "temps", jusqua: lendemain }, jets([20]), { ...ctx, epuisement: () => 2 });
+    expect(c.epuisement).toEqual([{ porteur: "pj", niveaux: -1 }]);
+    expect(c.retirer).toEqual([]);
+    expect(c.faits.join(" ")).toMatch(/Épuisement 1/);
+  });
+});
 
 describe("la peur et le grand stress", () => {
   it("la peur : Effrayé par sa source, un JS de Sagesse refait à la fin de chaque tour, et les effets en plus choisis", () => {

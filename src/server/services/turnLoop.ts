@@ -91,9 +91,11 @@ import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { minuteDeJeu } from "@/src/core/rules/afflictions";
+import { convalescenceFaite, minuteDeJeu } from "@/src/core/rules/afflictions";
+import { premiereTournure } from "@/src/core/rules/actionsCommunes";
+import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
-import { afflictionsAuReposLong, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -1481,6 +1483,15 @@ async function applyResolvedTurn(
       faitsDesAfflictions = await avancerLesAfflictionsEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, moment: { kind: "temps", jusqua: minuteDeJeu(scene.time) }, seulement: [params.entityId], note: "Le temps passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
     } catch (e) {
       console.error("Afflictions au temps du tour impossibles", e);
+    }
+    // La convalescence : trois jours de repos écrits par la personne (la durée vient de sa phrase), puis le jet de la règle.
+    const reposDit = sommeil !== null || pause !== null || premiereTournure(params.text, AFFLICTIONS_FR, ["convalescence"]) !== null;
+    if (sceneBefore && reposDit && convalescenceFaite(minuteDeJeu(scene.time) - minuteDeJeu(sceneBefore.time))) {
+      try {
+        faitsDesAfflictions.push(...(await convalescenceEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, porteurs: [params.entityId] })));
+      } catch (e) {
+        console.error("Convalescence impossible", e);
+      }
     }
   }
   const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);

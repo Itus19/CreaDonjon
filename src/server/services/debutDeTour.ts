@@ -1,5 +1,5 @@
 import "server-only";
-import { afflictionsAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuDebutDuTour, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -174,6 +174,14 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
     }
   }
   if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });
+  // V4-94 : qui commence son tour près d'un malade de Fièvre rieuse fait son jet. Une lecture d'effets ; une panne n'emporte pas la bascule.
+  if (entrant && avant && avant.status === "running") {
+    try {
+      await propagationAuDebutDuTour(supabase, { campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, entrantId: entrant.id, lignes: participants, moteur: MOTEUR_DES_AFFLICTIONS });
+    } catch (err) {
+      console.error("Propagation d'une contagion au début du tour impossible", entrant.id, err);
+    }
+  }
   // V4-114 (esquisse table A) : la conduite imposée de l'entrant ; le serveur tire le dé d'une table (Confusion), le range
   // sur l'effet (la ligne le montre) et l'écrit au Journal. Une lecture de ses effets ; une panne n'emporte pas la bascule.
   if (entrant && avant && avant.status === "running") {

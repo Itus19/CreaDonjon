@@ -188,9 +188,14 @@ export default function ExposerAUneAffliction({ campaignId, cibles, onJoue }: { 
               {t("appliquerRemede")}
             </button>
           </div>
-          <button type="button" className={`self-start ${boutonSecondaire}`} disabled={occupe} onClick={() => void jouer({ kind: "secouer" })}>
-            {t("secouer")}
-          </button>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className={boutonSecondaire} disabled={occupe} onClick={() => void jouer({ kind: "secouer" })}>
+              {t("secouer")}
+            </button>
+            <button type="button" className={boutonSecondaire} disabled={occupe} onClick={() => void jouer({ kind: "convalescence" })} title={t("convalescenceAide")}>
+              {t("convalescence")}
+            </button>
+          </div>
         </div>
       ) : (
         <button type="button" className={`self-start ${bouton}`} disabled={occupe || cibles.length === 0} onClick={envoyer}>

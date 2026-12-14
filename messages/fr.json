@@ -5166,6 +5166,8 @@
     },
     "appliquerRemede": "Appliquer",
     "secouer": "Secouer pour réveiller",
+    "convalescence": "Trois jours de repos",
+    "convalescenceAide": "Après trois jours de repos : JS de Constitution DD 15, réussi l'Avantage contre la maladie pendant 24 heures.",
     "jouer": "Lancer les sauvegardes",
     "enCours": "Le moteur joue…",
     "erreur": "Le geste n'a pas pu être joué.",

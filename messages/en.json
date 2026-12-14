@@ -5162,6 +5162,8 @@
     },
     "appliquerRemede": "Apply",
     "secouer": "Shake awake",
+    "convalescence": "Three days of rest",
+    "convalescenceAide": "After three days of rest: DC 15 Constitution save, success gives Advantage against the disease for 24 hours.",
     "jouer": "Roll the saves",
     "enCours": "The engine plays…",
     "erreur": "The gesture could not be played.",

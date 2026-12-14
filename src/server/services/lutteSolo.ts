@@ -33,6 +33,8 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 import { empoignadesTenues, poserEtatAvecSource } from "@/src/server/services/etatsPosesAvecSource";
+import { propagationAuContact } from "@/src/server/services/afflictionsEnBase";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { deplacerDeForce, metresFr } from "@/src/server/services/deplacementForceSolo";
 import { serverRng } from "@/src/server/services/rng";
 import { objetsTenus } from "@/src/server/services/soloSpells";
@@ -279,7 +281,12 @@ async function jouerEmpoignadeOuPoussee(
     await patchCombatParticipant(supabase, { participantId: cible.id, patch: { conditions: [...etatsCible, "grappled"] }, actorUserId: p.callerId, note: `Empoigné par ${qui}` });
     const combat = await getCombatById(supabase, lu.combatId);
     await poserEtatAvecSource(supabase, { campaignId: p.campaignId, ligneId: cible.id, etat: "grappled", source: { id: pj.id, label: qui }, round: combat?.round ?? null });
-    return fini(`${tente} — ratée : ${cible.label} est empoigné par ${qui} (Vitesse 0, désavantage pour attaquer quelqu'un d'autre que ${qui}).`);
+    // V4-94 : l'empoignade met les peaux en contact : la Pourriture oculaire passe, dans un sens ou dans l'autre (choix noté au ticket).
+    const contagion = await propagationAuContact(supabase, { campaignId: p.campaignId, callerId: p.callerId, a: pj, b: cible, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+      console.error("Contagion au contact impossible", cible.id, err);
+      return [] as string[];
+    });
+    return fini([`${tente} — ratée : ${cible.label} est empoigné par ${qui} (Vitesse 0, désavantage pour attaquer quelqu'un d'autre que ${qui}).`, ...contagion].join(" "));
   }
   if (p.geste === "shove_prone") {
     await patchCombatParticipant(supabase, { participantId: cible.id, patch: { conditions: [...etatsCible, "prone"] }, actorUserId: p.callerId, note: `Jeté à terre par ${qui}` });

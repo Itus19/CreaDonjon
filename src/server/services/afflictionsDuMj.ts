@@ -25,8 +25,8 @@ import { advanceSceneTime } from "@/src/core/rules/scene";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { isCampaignGm } from "@/src/server/repos/campaigns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
-import { avancerLesAfflictionsEnBase, effetsDesPorteurs, jetsDesPorteurs, jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
+import { convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { avancerLesAfflictionsEnBase, effetsDesPorteurs, epuisementDuPorteur, jetsDesPorteurs, jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { getCampaign } from "@/src/server/services/campaigns";
 
 /**
@@ -55,6 +55,7 @@ export const zGesteDAffliction = z.discriminatedUnion("kind", [
     .strict(),
   z.object({ kind: z.literal("remede"), remede: z.enum(REMEDES) }).strict(),
   z.object({ kind: z.literal("secouer") }).strict(),
+  z.object({ kind: z.literal("convalescence") }).strict(),
   z.object({ kind: z.literal("jour") }).strict(),
 ]);
 export type GesteDAffliction = z.infer<typeof zGesteDAffliction>;
@@ -143,6 +144,12 @@ export async function jouerLAffliction(
     return { faits: ["Un jour passe.", ...faits] };
   }
 
+  if (g.kind === "convalescence") {
+    if (p.cibles.length === 0) return { erreur: "Choisissez au moins une personne." };
+    const faits = await convalescenceEnBase(supabase, { campaignId: p.campaignId, callerId: p.userId, porteurs: p.cibles });
+    return { faits: faits.length > 0 ? faits : ["Personne n'a de contagion à combattre."] };
+  }
+
   const { porteurs: tous, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
   const porteurs = tous.filter((x) => p.cibles.includes(x.cle));
   if (porteurs.length === 0) return { erreur: "Choisissez au moins une personne." };
@@ -180,7 +187,8 @@ export async function jouerLAffliction(
     } else {
       const moment: MomentDAffliction = g.kind === "remede" ? { kind: "remede", porteur: x.cle, remede: g.remede, maintenant } : { kind: "secoue", porteur: x.cle };
       note = g.kind === "remede" ? "Remède" : "On secoue le dormeur";
-      c = fusionner(c, avancerLesAfflictions(siens, moment, j, { qui: () => x.nom, epuisement: () => 0 }));
+      const niveau = await epuisementDuPorteur(supabase, { campaignId: p.campaignId, porteur: x, effets: siens });
+      c = fusionner(c, avancerLesAfflictions(siens, moment, j, { qui: () => x.nom, epuisement: () => niveau }));
     }
   }
   if (c.faits.length === 0 && c.poser.length === 0 && c.remplacer.length === 0 && c.retirer.length === 0) return { faits: ["Rien ne change."] };

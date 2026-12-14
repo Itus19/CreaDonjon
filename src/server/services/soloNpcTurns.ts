@@ -128,6 +128,8 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
@@ -3510,6 +3512,13 @@ export async function jouerTourDesPnj(
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+    // V4-94 : il commence son tour près d'un malade de Fièvre rieuse : le jet de la règle.
+    faits.push(
+      ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pj.id, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+        console.error("Propagation d'une contagion au début du tour impossible", pj.id, err);
+        return [] as string[];
+      })),
+    );
     // V4-114 (esquisse solo A) : sous Confusion, le serveur tire son d10 au début de son tour ; le bandeau le relit.
     // La marque de son prochain tour : le round avance en fin de tour des PNJ (sauf quand ils jouaient avant lui).
     if (pjSousConduite) {

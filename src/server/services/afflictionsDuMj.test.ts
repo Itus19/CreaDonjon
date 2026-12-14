@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ isCampaignGm: vi.fn(async () => false) }));
-vi.mock("@/src/server/services/afflictions", () => ({ MOTEUR_DES_AFFLICTIONS: {} }));
+vi.mock("@/src/server/services/afflictions", () => ({ MOTEUR_DES_AFFLICTIONS: {}, convalescenceEnBase: vi.fn() }));
 vi.mock("@/src/server/services/afflictionsEnBase", () => ({
   avancerLesAfflictionsEnBase: vi.fn(),
   effetsDesPorteurs: vi.fn(),
+  epuisementDuPorteur: vi.fn(),
   jetsDesPorteurs: vi.fn(),
   jouerLaConsequence: vi.fn(),
   porteursDeLaCampagne: vi.fn(),

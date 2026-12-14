@@ -4,6 +4,7 @@ import { zOfferPrice } from "../schemas/blocks/priceList";
 import { priceCp } from "./priceList";
 import type { ActiveDurableEffect } from "./durableEffects";
 import type { Modifier } from "./sheet";
+import { inArea, type Point } from "./geometry";
 
 /**
  * V4-94 — Poisons, contagions magiques, peur et grand stress (SRD 5.2.1,
@@ -578,6 +579,65 @@ export function exposerALaContagion(contagion: Contagion, x: ExpositionAContagio
   return { ...fusionner(c, m.c), poser: [m.e] };
 }
 
+/** Une créature qui pourrait attraper une contagion : sa clé de porteur, son nom, son type et son espèce (`null` : inconnus, la règle ne refuse pas). */
+export interface Exposable {
+  cle: string;
+  qui: string;
+  typeDeCreature: string | null;
+  espece: string | null;
+}
+
+/** Les contagions d'une créature qui se propagent par ce déclencheur (la règle de la donnée), incubation comprise : elle est infectée. */
+function contagionsQuiSePropagent(effets: readonly ActiveDurableEffect[], porteur: string, declencheur: "emanation_debut_tour" | "contact_peau", tables: TablesDAfflictions): Contagion[] {
+  return effets.flatMap((e) => {
+    if (e.bearer !== porteur || e.affliction?.famille !== "contagion") return [];
+    const k = contagionDuSrd(e.affliction.cle, tables);
+    return k && k.propagation?.declencheur === declencheur ? [k] : [];
+  });
+}
+
+function seTransmet(effets: readonly ActiveDurableEffect[], k: Contagion, malade: string, cible: Exposable, maintenant: number, jets: Jets): Consequence {
+  return exposerALaContagion(
+    k,
+    { porteur: cible.cle, source: malade, qui: cible.qui, round: null, maintenant, typeDeCreature: cible.typeDeCreature, espece: cible.espece, dejaAtteinte: dejaAtteint(effets, cible.cle, k.cle, malade), parPropagation: true },
+    jets,
+  );
+}
+
+/**
+ * Le début du tour de `entrant` : chaque malade dont la contagion se propage
+ * en émanation (Fièvre rieuse, 3 m) et qui le tient dans son rayon lui fait
+ * faire le jet de la règle. Un jeton non posé : on ne sait pas, rien ne passe.
+ */
+export function propagationParEmanation(
+  effets: readonly ActiveDurableEffect[],
+  creatures: readonly (Exposable & { position: Point | null })[],
+  entrant: string,
+  maintenant: number,
+  jets: Jets,
+  tables: TablesDAfflictions = AFFLICTIONS_SRD,
+): Consequence {
+  let c = consequenceVide();
+  const lui = creatures.find((x) => x.cle === entrant);
+  if (!lui?.position) return c;
+  for (const malade of creatures) {
+    if (malade.cle === entrant || !malade.position) continue;
+    for (const k of contagionsQuiSePropagent(effets, malade.cle, "emanation_debut_tour", tables)) {
+      const rayon = k.propagation!.rayonM ?? 0;
+      if (!inArea({ shape: "emanation", size: rayon }, malade.position, malade.position, lui.position)) continue;
+      c = fusionner(c, seTransmet([...effets, ...c.poser], k, malade.cle, lui, maintenant, jets));
+    }
+  }
+  return c;
+}
+
+/** La peau de `cible` touche celle de `malade` (une empoignade, la décision du MJ) : la contagion qui passe ainsi (Pourriture oculaire) demande son jet. */
+export function propagationParContact(effets: readonly ActiveDurableEffect[], cible: Exposable, malade: string, maintenant: number, jets: Jets, tables: TablesDAfflictions = AFFLICTIONS_SRD): Consequence {
+  let c = consequenceVide();
+  for (const k of contagionsQuiSePropagent(effets, malade, "contact_peau", tables)) c = fusionner(c, seTransmet([...effets, ...c.poser], k, malade, cible, maintenant, jets));
+  return c;
+}
+
 /** La fin de l'incubation : les symptômes, et le calendrier de la lutte. */
 function manifester(e: ActiveDurableEffect, k: Contagion, a: number, qui: string): { e: ActiveDurableEffect; c: Consequence } {
   const c = consequenceVide();
@@ -711,6 +771,11 @@ export function recuperer(effets: readonly ActiveDurableEffect[], porteur: strin
   const jet = `JS de ${caracFr[r.caracteristique]} ${total} contre DD ${r.dd}`;
   if (!reussitDe(total, r.dd)) return { ...c, faits: [`${qui} se repose, sans prendre le dessus (${jet}).`] };
   return { ...c, remplacer: siennes.map((e) => ({ ...e, affliction: { ...e.affliction!, avantageJusqua: maintenant + r.avantageHeures * 60 } })), faits: [`${qui} sort de sa convalescence plus fort (${jet}) : Avantage contre la maladie pendant ${r.avantageHeures} heures.`] };
+}
+
+/** Ces minutes de repos valent-elles la convalescence de la règle (3 jours) ? */
+export function convalescenceFaite(minutesDeRepos: number, tables: TablesDAfflictions = AFFLICTIONS_SRD): boolean {
+  return minutesDeRepos >= tables.contagions.recuperation.jours * MINUTES_PAR_JOUR;
 }
 
 /** Peste des égouts : tant que dure l'Épuisement, les dés de vie ne rendent que la moitié, et un Repos long ne rend ni PV ni niveau d'Épuisement. */
