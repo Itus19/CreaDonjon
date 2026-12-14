@@ -7,8 +7,9 @@ import { planActivation } from "./activation";
 import { SeededRng } from "../dice/rng";
 import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
-import { estObjetJete, gesteDObjet, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
+import { EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
+import { figerZone, liberationsPossibles, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 const bloc = (cle: string) => zActivationBlockData.parse(OBJETS[cle]?.activation);
@@ -44,7 +45,11 @@ describe("V4-132 — les sept fiches jetées ou posées", () => {
     for (const cle of OBJETS_JETES_OU_POSES) {
       const b = bloc(cle);
       expect(b.activations.length, cle).toBeGreaterThan(0);
-      for (const a of b.activations) expect(a.cost.consume_item?.key, cle).toBe(cle);
+      // Chaque geste consomme l'objet, sauf celui qu'un effet posé accorde (Éteindre les flammes, accordé par « En feu »).
+      for (const a of b.activations) {
+        const accordee = b.durable_effects.some((d) => d.token?.grants === a.id);
+        expect(accordee ? a.cost.consume_item : a.cost.consume_item?.key, `${cle}:${a.id}`).toBe(accordee ? undefined : cle);
+      }
       expect(estObjetJete(b, cle), cle).toBe(true);
     }
   });
@@ -104,15 +109,35 @@ describe("V4-132 — les sept fiches jetées ou posées", () => {
   it("le piège à mâchoires retient jusqu'à ce qu'on s'en libère (Force (Athlétisme) DD 13)", () => {
     const coup = bloc("hunting-trap").durable_effects[0]?.zone?.hits?.[0];
     expect(coup?.conditions).toEqual([MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE]);
-    expect(coup?.escape).toEqual({ ability: "str", skill: "athletics", dc: { op: "num", value: 13 } });
+    expect(coup?.escape).toEqual({ ability: "str", skill: "athletics", dc: { op: "num", value: 13 }, fail_damage: { amount: { op: "num", value: 1 }, damage_type: "piercing" } });
   });
 
   it("le poison s'applique sur soi (action Bonus) : 1d4 de poison en plus, jusqu'aux premiers dégâts infligés", () => {
     const b = bloc("poison-basic");
     expect(b.activations[0]!.cost.action).toBe("bonus");
     const enduit = b.durable_effects[0]!;
-    expect(enduit.modifiers[0]).toMatchObject({ target: "damage.weapon", damage_type: "poison" });
+    // Seulement des dégâts perforants ou tranchants de l'arme : la cible du modificateur porte le type (`damage.weapon.<type>`).
+    expect(enduit.modifiers.map((m) => m.target)).toEqual(["damage.weapon.piercing", "damage.weapon.slashing"]);
+    for (const m of enduit.modifiers) expect(m.damage_type).toBe("poison");
     expect(enduit.ends_on).toEqual([{ event: "damage_dealt", subject: "bearer" }]);
+  });
+});
+
+describe("V4-132 — En feu, et s'éteindre", () => {
+  it("le feu grégeois pose « En feu » (1d4 de feu au début de chaque tour), qui accorde « Éteindre les flammes » une fois", () => {
+    const b = bloc("alchemists-fire");
+    const feu = b.durable_effects.find((d) => d.id === EN_FEU)!;
+    expect(feu.periodic).toEqual([{ when: "turn_start", kind: "damage", amount: { op: "dice", count: 1, faces: 4 }, damage_type: "fire" }]);
+    expect(feu.token).toEqual({ uses: 1, grants: "extinguish" });
+  });
+
+  it("s'éteindre coûte une action, met À terre et ne consomme pas d'objet", () => {
+    const b = bloc("alchemists-fire");
+    const r = planActivation({ block: b, activationId: "extinguish", actorId: "pj", targetIds: [], ctx: ctx(), resources: [], used: {}, budget: null, currentTurn: null, round: null, rng: new SeededRng(1) });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.consume).toBeUndefined();
+    expect(r.plan.effects).toContainEqual({ action: "apply_condition", who: "pj", key: "prone" });
   });
 });
 
@@ -166,5 +191,28 @@ describe("V4-132 — item_properties sans damage ni save", () => {
     const lu = zItemPropertiesBlockData.safeParse({ weight: { value: 1, unit: "lb" }, damage: { formula: { op: "dice", count: 2, faces: 6 }, damage_type: "Acid" }, save: { ability: "dex", dc: "13" } });
     expect(lu.success).toBe(true);
     if (lu.success) expect("damage" in lu.data || "save" in lu.data).toBe(false);
+  });
+});
+
+describe("V4-132 — se libérer du piège à mâchoires : le dégât d'un test raté", () => {
+  it("le dégât du test raté est figé avec la zone et offert à la libération", () => {
+    const zone = bloc("hunting-trap").durable_effects[0]!.zone!;
+    const figee = figerZone(zone, {});
+    expect(figee.hits?.[0]?.escape).toEqual({ ability: "str", skill: "athletics", dc: 13, fail_damage: { amount: { op: "num", value: 1 }, damage_type: "piercing" } });
+    const posee = { instanceId: "z1", label: "Piège à mâchoires", ruleKey: "hunting-trap", source: "pj", bearer: "pj", zone: figee, centre: { x: 0, y: 0 } } as unknown as ZonePosee;
+    const [lib] = liberationsPossibles([posee], { pos: { x: 0, y: 0 }, conditions: [MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE] });
+    expect(lib?.failDamage).toEqual({ amount: { op: "num", value: 1 }, damage_type: "piercing" });
+    expect(lib?.conditions).toEqual([MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE]);
+  });
+});
+
+describe("V4-132 — s'éteindre et se libérer du piège, par la phrase", () => {
+  it("reconnaît les deux gestes", () => {
+    expect(secoursDemande("je me roule par terre pour éteindre les flammes")).toBe("extinguish");
+    expect(secoursDemande("J'éteins le feu sur mes vêtements")).toBe("extinguish");
+    expect(secoursDemande("je me libère du piège")).toBe("escape_trap");
+    expect(secoursDemande("j'essaie d'ouvrir les mâchoires du piège")).toBe("escape_trap");
+    expect(secoursDemande("je pose le piège")).toBeNull();
+    expect(secoursDemande("j'éteins la lanterne")).toBeNull();
   });
 });

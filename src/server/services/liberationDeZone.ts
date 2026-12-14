@@ -13,6 +13,7 @@ import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/com
 import { rollSkillCheck } from "@/src/server/services/checkRolls";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
@@ -151,6 +152,25 @@ export async function seLibererDeLaZone(
       participants: lignes,
       ...(callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(mine ? [mine] : []) } }),
     });
+  } else if (reussi === false && liberation.failDamage) {
+    // V4-132 (Piège à mâchoires) : chaque test raté inflige ses dégâts à la créature retenue, dés du serveur (règle 8).
+    const montant = Math.max(0, evaluate(liberation.failDamage.amount, {}, serverRng, "roll").value);
+    const qui = porteurDeLaLigne(ligne, pcEntityIds);
+    const note = `${phrase} ${ligne.label} subit ${montant} dégât${montant > 1 ? "s" : ""} (${liberation.failDamage.damage_type}).`;
+    await applyResolvedEffects(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.userId,
+      actor: null,
+      scene: null,
+      spend: null,
+      effects: [{ action: "deal_damage", who: qui, amount: montant, damage_type: liberation.failDamage.damage_type }],
+      note,
+      fromEventId: null,
+      combatId: combat.id,
+      participants: lignes,
+      ...(callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set(mine ? [mine] : []) } }),
+    });
+    return { ok: true, reussi, phrase: note, over, interdit: null };
   } else {
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   }

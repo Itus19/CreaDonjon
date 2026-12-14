@@ -28,7 +28,7 @@ export interface CoupFige {
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
-  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
+  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number; /** V4-132 : les dégâts d'un test raté (Piège à mâchoires). */ fail_damage?: { amount: FormulaNode; damage_type: string } };
   /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif. */
   where?: "inside" | "active_side";
 }
@@ -86,7 +86,14 @@ export const zZoneFigee = z.object({
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
         while_inside: z.boolean().optional(),
-        escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
+        escape: z
+          .object({
+            ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+            skill: z.string().min(1).optional(),
+            dc: z.number().int(),
+            fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
+          })
+          .optional(),
         where: z.enum(["inside", "active_side"]).optional(),
       }),
     )
@@ -149,7 +156,16 @@ export function figerZone(
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
-            ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
+            ...(h.escape
+              ? {
+                  escape: {
+                    ability: h.escape.ability,
+                    ...(h.escape.skill ? { skill: h.escape.skill } : {}),
+                    dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value,
+                    ...(h.escape.fail_damage ? { fail_damage: { amount: substituteRefs(h.escape.fail_damage.amount, refs), damage_type: h.escape.fail_damage.damage_type } } : {}),
+                  },
+                }
+              : {}),
             ...(h.where ? { where: h.where } : {}),
           })),
         }
@@ -519,6 +535,8 @@ export interface Liberation {
   skill?: string;
   dc: number;
   conditions: string[];
+  /** V4-132 : les dégâts d'un test raté (Piège à mâchoires), lancés par le serveur. */
+  failDamage?: { amount: FormulaNode; damage_type: string };
 }
 
 /**
@@ -533,7 +551,15 @@ export function liberationsPossibles(zones: readonly ZonePosee[], creature: { po
     for (const h of z.zone.hits ?? []) {
       const portes = (h.conditions ?? []).filter((c) => creature.conditions.includes(c));
       if (!h.escape || portes.length === 0) continue;
-      out.push({ zoneId: z.instanceId, label: z.label, ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: h.escape.dc, conditions: portes });
+      out.push({
+        zoneId: z.instanceId,
+        label: z.label,
+        ability: h.escape.ability,
+        ...(h.escape.skill ? { skill: h.escape.skill } : {}),
+        dc: h.escape.dc,
+        conditions: portes,
+        ...(h.escape.fail_damage ? { failDamage: h.escape.fail_damage } : {}),
+      });
     }
   }
   return out;

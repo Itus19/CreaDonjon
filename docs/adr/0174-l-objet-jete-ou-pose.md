@@ -17,4 +17,5 @@ L'ADR 0157 (point 6) avait laissé `item_properties.damage` et `save` aux sept p
 
 - En solo, la phrase suffit (`objetJeteSolo`). Le tour des PNJ joue enfin les zones posées sur le plan : un PNJ qui a bougé les traverse (`zonesAuPasDesPnj`), après son tour, puisque ses places sont calculées en mémoire et écrites à la fin.
 - Les fiches du SRD 5.1 perdent leurs dégâts affichés (« Dégâts », « Jet de sauvegarde ») ; leur description les dit encore. Les jouer demanderait le même fichier pour l'édition 2014.
-- Limites : le poison n'est lié ni à une arme ni aux dégâts perforants et tranchants ; « en feu » ne s'éteint qu'à la main ; le piège se déclenche à chaque entrée, et un test raté pour s'en libérer n'inflige pas son dégât ; ramasser des chausse-trappes ou des billes se joue à la main.
+- « En feu » accorde par son jeton « Éteindre les flammes » (une action, À terre) ; la libération d'une zone gagne `escape.fail_damage` (le dégât d'un test raté, Piège à mâchoires). En solo, un PNJ en feu brûle au début de son tour puis s'éteint, et un PNJ pris tente de se libérer quand sa cible n'est pas à sa portée.
+- Limites : le poison n'est pas lié à une arme précise (seulement aux dégâts perforants ou tranchants) ; à la table, s'éteindre n'a pas encore de bouton ; le piège se redéclenche à chaque entrée ; ramasser des chausse-trappes ou des billes se joue à la main.

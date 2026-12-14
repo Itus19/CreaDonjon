@@ -19,6 +19,8 @@ export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "
  * au début du tour de son porteur (`expiredMasteryMarkers`).
  */
 export const MARQUE_IMMOBILISE = "immobilise";
+/** L'effet « En feu » que pose le feu grégeois (fiche `alchemists-fire`) ; s'éteindre est son activation `extinguish`. */
+export const EN_FEU = "burning";
 /** Pris dans un piège à mâchoires : Vitesse 0 jusqu'à s'en libérer (le test de la zone, `escape`). */
 export const MARQUE_PRIS_AU_PIEGE = "pris-au-piege";
 
@@ -66,5 +68,18 @@ export function gesteDObjet(texte: string, sac: readonly { key: string }[]): { k
     if (!portes.has(key) || !l.mots.test(t) || !l.verbe.test(t)) continue;
     return { key, activationId: l.activationId };
   }
+  return null;
+}
+
+/**
+ * Le secours que demande une phrase du solo : s'éteindre quand on est en feu
+ * (« je me roule par terre », « j'éteins les flammes »), ou se libérer d'un
+ * piège à mâchoires. `null` : une autre phrase. Le service vérifie que le
+ * personnage brûle ou est pris avant de jouer quoi que ce soit.
+ */
+export function secoursDemande(texte: string): "extinguish" | "escape_trap" | null {
+  const t = plat(texte);
+  if (/\b(je me roule|me rouler)\b.*\b(sol|terre)\b|\b(j'eteins|eteindre|etouffer|j'etouffe)\b.*\b(flammes?|feu)\b/.test(t)) return "extinguish";
+  if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je me libere|me liberer|je me degage|me degager|je m'extirpe|ouvrir|j'ouvre|je force|forcer|je tire)\b/.test(t)) return "escape_trap";
   return null;
 }

@@ -231,7 +231,15 @@ export const zZoneHit = z
      * Se libérer de ses états : une action, un test (Force (Athlétisme) contre
      * le DD du sort pour la Toile) ; réussi, les états tombent.
      */
-    escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
+    escape: z
+      .object({
+        ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+        skill: z.string().min(1).max(30).optional(),
+        dc: zFormulaNode,
+        /** V4-132 (Piège à mâchoires) : chaque test raté inflige ces dégâts à la créature retenue (dés du serveur). */
+        fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
+      })
+      .optional(),
     /**
      * V4-143 — où le coup frappe, pour un mur (`wall`) : dans le mur (défaut), ou
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).

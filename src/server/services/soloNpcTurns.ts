@@ -129,7 +129,9 @@ import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplace
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
-import { MARQUE_IMMOBILISE } from "@/src/core/rules/objetsJetes";
+import { EN_FEU, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
@@ -2269,6 +2271,18 @@ export async function jouerTourDesPnj(
         if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
       }
     }
+    // V4-132 : ses effets de chaque tour (En feu, du feu grégeois) au début de son tour, dés du serveur. Une lecture
+    // des effets du combat par passage des PNJ, partagée avec les marques.
+    if ((pv.get(pnj.id) ?? 0) > 0) {
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+      for (const per of periodiquesDuMoment(effetsDuCombatLus, `participant:${pnj.id}`, "turn_start")) {
+        if (per.effet.kind !== "damage") continue;
+        const n = lancerPeriodique(per.effet, serverRng);
+        if (n <= 0) continue;
+        await toucher(pnj, n, [], per.effet.damage_type ? [per.effet.damage_type] : []);
+        faits.push(`${pnj.label} (${per.label}) subit ${n} dégâts${per.effet.damage_type ? ` ${(DAMAGE_TYPE_LABELS_FR[per.effet.damage_type] ?? per.effet.damage_type).toLowerCase()}` : ""}.`);
+      }
+    }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     // V4-172 : son Hésitation (Technique de la Paume) aussi.
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION || key === MARQUE_IMMOBILISE) retirerMarque(pnj, key);
@@ -2335,6 +2349,14 @@ export async function jouerTourDesPnj(
         continue;
       }
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
+      continue;
+    }
+    // V4-132 : en feu, il prend son action pour s'éteindre (il se jette À terre et se roule au sol), comme le dit la règle.
+    const flammes = (pv.get(pnj.id) ?? 0) > 0 ? effetsDuCombatLus?.find((e) => e.bearer === `participant:${pnj.id}` && e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU) : undefined;
+    if (flammes) {
+      await deleteFeatureEffect(supabase, flammes.instanceId);
+      if (!clesDEtats(pnj).includes("prone")) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "prone" });
+      faits.push(`${pnj.label} se jette à terre et se roule au sol pour éteindre les flammes.`);
       continue;
     }
     // V4-68 : à terre, il se relève d'abord (la moitié de sa Vitesse), s'il peut bouger ; empoigné, il ne le peut pas.
@@ -2653,6 +2675,31 @@ export async function jouerTourDesPnj(
       const viseLAgrippeur = tenu !== undefined && visee?.id === tenu.sourceId;
       if (doitSeDegager({ but: esprit?.but ?? "vaincre", fuit: false, viseLAgrippeur, auContactDeSaCible })) {
         if ((await seDegager(pnj, ficheDuPnj)) === "pause") break;
+        continue;
+      }
+    }
+    // V4-132 : pris dans un piège à mâchoires, il s'en libère (son action) quand sa cible n'est pas à sa portée :
+    // Force (Athlétisme) contre le DD du piège, figé à la pose ; chaque test raté lui inflige le dégât du piège.
+    if (ficheDuPnj && clesDEtats(pnj).includes(MARQUE_PRIS_AU_PIEGE)) {
+      const viseeId = action.kind === "attack" ? action.targetId : null;
+      const visee = viseeId ? lignes.find((l) => l.id === viseeId) : undefined;
+      const aDistance = action.kind === "attack" && action.attack.ranged && !action.attack.melee;
+      const aPortee = aDistance || (visee ? (contactEntre(pnj, visee) ?? zone === "engaged") : false);
+      if (!aPortee) {
+        effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+        const piege = effetsDuCombatLus.flatMap((e) => e.zone?.hits ?? []).find((h) => h.escape && (h.conditions ?? []).includes(MARQUE_PRIS_AU_PIEGE))?.escape;
+        const dd = piege?.dc ?? 13;
+        const bonus = modificateurJetPnj(ficheDuPnj, { kind: "skill", key: "athletics", label: "athletics" });
+        const jet = resoudreJetPnj(bonus, dd, serverRng, testSelonEtats(profilDe(pnj), { ability: "str" }).avantage);
+        const lu = `Athlétisme : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
+        if (jet.reussi) {
+          retirerMarque(pnj, MARQUE_PRIS_AU_PIEGE);
+          faits.push(`${pnj.label} se libère du piège à mâchoires (${lu}).`);
+        } else {
+          const blesse = piege?.fail_damage ? Math.max(0, evaluate(piege.fail_damage.amount, {}, serverRng, "roll").value) : 0;
+          if (blesse > 0) await toucher(pnj, blesse, [], [piege?.fail_damage?.damage_type ?? "piercing"]);
+          faits.push(`${pnj.label} tente de se libérer du piège à mâchoires (${lu}) : raté${blesse > 0 ? `, ${blesse} dégât${blesse > 1 ? "s" : ""} perforant${blesse > 1 ? "s" : ""}` : ""}.`);
+        }
         continue;
       }
     }

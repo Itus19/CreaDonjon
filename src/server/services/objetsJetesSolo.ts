@@ -2,7 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { gesteDObjet, OBJETS_JETES_OU_POSES } from "@/src/core/rules/objetsJetes";
+import { EN_FEU, gesteDObjet, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, secoursDemande } from "@/src/core/rules/objetsJetes";
+import { lireLesZones, liberationsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -43,6 +45,11 @@ export async function objetJeteSolo(
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; enCombat: boolean },
 ): Promise<ObjetJeteJoue | null> {
   if (!p.enCombat) return null;
+  const secours = secoursDemande(p.text);
+  if (secours) {
+    const joue = await secoursSolo(supabase, p, secours);
+    if (joue) return joue;
+  }
   const connus = new Set<string>(OBJETS_JETES_OU_POSES);
   const sac = (p.ctx.inventoryData?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "rule" && connus.has(i.ref.key) ? [{ key: i.ref.key }] : []));
   const geste = gesteDObjet(p.text, sac);
@@ -103,4 +110,39 @@ export async function objetJeteSolo(
         ? `${nom} enduit son arme de poison. ${r.changes.join(" ")}`
         : `${nom} pose ${objet.toLowerCase()} à ses pieds. ${r.changes.join(" ")}`;
   return { geste: paye ?? tel, fait: fait.replace(/\s+/g, " ").replace(/\. \./g, ".").trim() };
+}
+
+/**
+ * V4-132 — les secours du personnage : s'éteindre (en feu, par le feu grégeois : une action, À terre, l'effet
+ * tombe par son jeton) ou se libérer d'un piège à mâchoires (le même service que le bouton de la table). Rien si
+ * le personnage ne brûle pas ou n'est pas pris : la phrase suit alors son chemin.
+ */
+async function secoursSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale },
+  secours: "extinguish" | "escape_trap",
+): Promise<ObjetJeteJoue | null> {
+  const nom = p.ctx.entityName;
+  if (secours === "extinguish") {
+    if (!p.ctx.activeEffects.some((e) => e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU)) return null;
+    const paye = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: { kind: "action" }, attacksPerAction: p.ctx.sheet.attacksPerAction, callerId: p.callerId });
+    if (!paye) return null;
+    if ("interdit" in paye && paye.interdit) return { geste: paye, fait: `${nom} ne peut pas éteindre les flammes : ${paye.interdit}.` };
+    const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+    const r = await activateFeature(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, ruleKey: "alchemists-fire", activationId: "extinguish", variantId: null, targetParticipantIds: [], callerId: p.callerId, callerIsGm, locale: p.locale, skipBudget: true });
+    return { geste: paye, fait: r.ok ? `${nom} se jette à terre et se roule au sol : les flammes s'éteignent.` : `${nom} n'arrive pas à éteindre les flammes (${r.reason}).` };
+  }
+  const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+  if (!lu) return null;
+  const pj = lu.ligne;
+  const etats = Array.isArray(pj.conditions) ? pj.conditions : [];
+  if (!etats.includes(MARQUE_PRIS_AU_PIEGE)) return null;
+  const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, lignes: lu.lignes, pcEntityIds: new Set([p.ctx.entityId]), callerIsGm });
+  const liberation = liberationsDeLaLigne(scene, pj).find((l) => l.conditions.includes(MARQUE_PRIS_AU_PIEGE));
+  if (!liberation) return null;
+  const r = await seLibererDeLaZone(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, participantId: pj.id, zoneId: liberation.zoneId, userId: p.callerId, locale: p.locale });
+  const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+  const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
+  return { geste, fait: r.ok ? r.phrase : `${nom} ne peut pas se libérer du piège (${r.reason}).` };
 }

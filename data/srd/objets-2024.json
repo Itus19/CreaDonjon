@@ -2264,7 +2264,7 @@
     }
   },
   "alchemists-fire": {
-    "_regle": "V4-132 : comme l'Acide ; sur un échec, 1d4 dégâts de feu et la cible prend feu (1d4 dégâts de feu au début de chacun de ses tours ; s'éteindre se joue à la main).",
+    "_regle": "V4-132 : comme l'Acide ; sur un échec, 1d4 dégâts de feu et la cible prend feu (1d4 dégâts de feu au début de chacun de ses tours). S'éteindre : une action, on se donne l'état À terre et on se roule au sol.",
     "activation": {
       "activations": [
         {
@@ -2338,6 +2338,30 @@
           "passages": {
             "effects.0": "La cible doit réussir un jet de sauvegarde de Dextérité ou subir 1d4 dégâts de feu et prendre feu."
           }
+        },
+        {
+          "id": "extinguish",
+          "label": {
+            "fr": "Éteindre les flammes"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_condition",
+              "who": "self",
+              "key": "prone"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Une créature en feu peut, par une action, éteindre les flammes qui la consument en se donnant l'état À terre et en se roulant au sol."
+          }
         }
       ],
       "durable_effects": [
@@ -2353,7 +2377,10 @@
           },
           "concentration": false,
           "ends_on": [],
-          "token": null,
+          "token": {
+            "uses": 1,
+            "grants": "extinguish"
+          },
           "periodic": [
             {
               "when": "turn_start",
@@ -2452,7 +2479,7 @@
     }
   },
   "poison-basic": {
-    "_regle": "V4-132 : action Bonus : enduire une arme ; la prochaine fois qu'elle inflige des dégâts, 1d4 dégâts de poison en plus ; 1 minute au plus.",
+    "_regle": "V4-132 : action Bonus : enduire une arme ; la prochaine fois qu'elle inflige des dégâts perforants ou tranchants, 1d4 dégâts de poison en plus ; 1 minute au plus.",
     "activation": {
       "activations": [
         {
@@ -2493,7 +2520,17 @@
           "conditions": [],
           "modifiers": [
             {
-              "target": "damage.weapon",
+              "target": "damage.weapon.piercing",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 4
+              },
+              "damage_type": "poison"
+            },
+            {
+              "target": "damage.weapon.slashing",
               "op": "add",
               "value": {
                 "op": "dice",
@@ -2693,7 +2730,7 @@
     }
   },
   "hunting-trap": {
-    "_regle": "V4-132 : action Utiliser : un piège de 1,5 m posé à côté de soi ; qui marche dessus fait un JS de Dextérité DD 13, ou 1d4 dégâts perforants, Vitesse 0 jusqu'au début de son prochain tour, puis retenu jusqu'à s'en libérer (action, Force (Athlétisme) DD 13).",
+    "_regle": "V4-132 : action Utiliser : un piège de 1,5 m posé à côté de soi ; qui marche dessus fait un JS de Dextérité DD 13, ou 1d4 dégâts perforants, Vitesse 0 jusqu'au début de son prochain tour, puis retenu jusqu'à s'en libérer (action, Force (Athlétisme) DD 13 ; chaque test raté inflige 1 dégât perforant).",
     "activation": {
       "activations": [
         {
@@ -2783,6 +2820,13 @@
                   "dc": {
                     "op": "num",
                     "value": 13
+                  },
+                  "fail_damage": {
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    },
+                    "damage_type": "piercing"
                   }
                 }
               }
