@@ -17,6 +17,8 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
 });
 vi.mock("server-only", () => ({}));
 // La fin du round décompte les effets posés : hors de ce que ce test simule.
+// Un personnage qui porte un état relance ses sauvegardes en fin de tour : aucune ici.
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 // V4-70 : le début du tour du personnage a ses propres lectures, hors de ce que ces tests simulent.
 vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
@@ -164,6 +166,15 @@ describe("V4-149 — le Nimbe sacré au tour des PNJ en solo", () => {
     zoneDe = { goule: "engaged" };
     expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).toContain("11 dégâts radiants");
     zoneDe = { goule: "far" };
+    expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("Nimbe sacré");
+  });
+
+  it("le paladin Étourdi (donc Neutralisé) : le Nimbe ne frappe plus, sur le plan comme sans plan", async () => {
+    lignes = [{ ...pj(10, 5), conditions: ["stunned"] }, pnj("goule", 13, 5)];
+    expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("Nimbe sacré");
+    plan = null;
+    lignes = [{ ...pj(null, null), conditions: ["stunned"] }, pnj("goule", null, null)];
+    zoneDe = { goule: "engaged" };
     expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("Nimbe sacré");
   });
 

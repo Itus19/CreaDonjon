@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, pointADistance, zonesAllumees, zonesDAuraDites, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -30,6 +30,28 @@ export interface ScèneDesZones {
   ligneDe: (cle: string) => CombatParticipantRow | undefined;
 }
 
+/** V4-149 : les états du porteur d'une zone, lus sur sa ligne (une zone d'aura s'éteint quand il est Neutralisé). */
+const etatsDuPorteurDesLignes = (ligneDe: (cle: string) => CombatParticipantRow | undefined) => (cle: string): string[] => {
+  const c = ligneDe(cle)?.conditions;
+  return Array.isArray(c) ? c.filter((x): x is string => typeof x === "string") : [];
+};
+
+/**
+ * V4-149 (esquisse A de V4-146) — sans plan, les zones d'aura (le Nimbe sacré)
+ * où le MJ a dit cette ligne, à la main (« Dans l'aura de… », `in_aura_of`).
+ * Une source posée avec la ligne se lit sur le plan, pas ici. La ligne s'y
+ * tient en `pointADistance(0)`. Aucune lecture : les effets sont déjà lus.
+ */
+export function zonesDitesPour(scene: Pick<ScèneDesZones, "effets" | "ligneDe">, ligne: CombatParticipantRow, lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): ZonePosee[] {
+  const dites = Array.isArray(ligne.in_aura_of) ? ligne.in_aura_of : [];
+  const porteurs = dites.flatMap((id) => {
+    const source = lignes.find((l) => l.id === id);
+    if (!source || (posOf(source) && posOf(ligne))) return [];
+    return [porteurDeLaLigne(source, pcEntityIds)];
+  });
+  return porteurs.length === 0 ? [] : zonesAllumees(zonesDAuraDites(scene.effets, porteurs), etatsDuPorteurDesLignes(scene.ligneDe));
+}
+
 /** Les zones posées, d'après les effets du combat déjà lus et les lignes (positions). */
 export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): ScèneDesZones {
   const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
@@ -41,7 +63,7 @@ export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: r
     const objet = lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
     return objet ? posOf(objet) : null;
   });
-  return { effets: [...effets], zones, campDe: (cle) => {
+  return { effets: [...effets], zones: zonesAllumees(zones, etatsDuPorteurDesLignes(ligneDe)), campDe: (cle) => {
       const l = ligneDe(cle);
       return l ? campDeLaLigne(l, pcEntityIds) : null;
     },
@@ -261,7 +283,7 @@ export async function effetsDesZonesPour(
 /**
  * V4-149 — la ligne est-elle en plein soleil par une zone (l'aura du Nimbe
  * sacré) ? Pour la situation `in_sunlight` (Sensibilité au soleil). Sans
- * position : non. Coût (QUOTAS) : une lecture des effets du combat ;
+ * position : seulement dans une aura où le MJ l'a dite à la main. Coût (QUOTAS) : une lecture des effets du combat ;
  * l'appelant ne la demande que si une règle lit le soleil.
  */
 export async function enPleinSoleilParUneZone(
@@ -269,9 +291,11 @@ export async function enPleinSoleilParUneZone(
   p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; ligne: CombatParticipantRow; callerIsGm: boolean },
 ): Promise<boolean> {
   const pos = posOf(p.ligne);
-  if (!pos) return false;
+  const dites = Array.isArray(p.ligne.in_aura_of) && p.ligne.in_aura_of.length > 0;
+  if (!pos && !dites) return false;
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.ligne.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
-  return enPleinSoleilDansLesZones(scene.zones, pos);
+  // Sans plan, l'aura où le MJ l'a dite (V4-149).
+  return enPleinSoleilDansLesZones(scene.zones, pos) || enPleinSoleilDansLesZones(zonesDitesPour(scene, p.ligne, p.lignes, p.pcEntityIds), pointADistance(0));
 }
 
 /**

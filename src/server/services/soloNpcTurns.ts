@@ -24,7 +24,7 @@ import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, zonesDesLignes } from "@/src/server/services/zonesLecture";
-import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesDuPorteurADistance, type ZonePosee } from "@/src/core/rules/zones";
+import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance, type ZonePosee } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -487,7 +487,10 @@ export async function jouerTourDesPnj(
     const auContact = lignes.some((l) => l.is_ally !== pnj.is_ally && (pv.get(l.id) ?? 0) > 0 && !estNeutralise(etatsActuels(l)) && (contactEntre(pnj, l) ?? (l.id === pj.id && present.find((x) => x.entityId === pnj.entity_id)?.zone === "engaged")));
     if (auContact) return;
     depenserActionBonus(pnj, geste.usage);
-    const naturel = serverRng.nextInt(20) + 1;
+    // V4-149 : en plein soleil (le Nimbe sacré compris), la Sensibilité au soleil lui donne le désavantage.
+    const auSoleil = await soleilSurSesTests(pnj);
+    const d1 = serverRng.nextInt(20) + 1;
+    const naturel = auSoleil === "disadvantage" ? Math.min(d1, serverRng.nextInt(20) + 1) : d1;
     const total = naturel + bonusDeDiscretion(fiche);
     if (pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
     const passive = ficheDuPj?.sheet.passives.perception.value ?? 10;
@@ -880,8 +883,10 @@ export async function jouerTourDesPnj(
     const agrippeur = x ? lignes.find((l) => l.id === x.sourceId) : undefined;
     const dd = agrippeur ? await ddDeLutteDe(agrippeur) : 10;
     const profil = profilDe(pnj);
+    // V4-149 : la Sensibilité au soleil pèse sur ses tests en plein soleil (le Nimbe sacré compris).
+    const auSoleil = await soleilSurSesTests(pnj);
     const choix = meilleurJet(
-      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage }))
+      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil) }))
     );
     const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
@@ -1592,18 +1597,30 @@ export async function jouerTourDesPnj(
     const avecZone = effetsDuCombatLus.filter((e) => e.zone !== undefined);
     if (avecZone.length === 0) return { zones: [], pos: null, campDe: () => null };
     if (surLePlanPnj(ligne)) {
-      const placees = lignes.map((l) => (at[l.id] ? { ...l, pos_x: at[l.id]!.x, pos_y: at[l.id]!.y } : l));
+      // Les places et les états de ce tour (un paladin tombé Neutralisé éteint son Nimbe).
+      const placees = lignes.map((l) => ({ ...l, conditions: etatsActuels(l), ...(at[l.id] ? { pos_x: at[l.id]!.x, pos_y: at[l.id]!.y } : {}) }));
       const lu = zonesDesLignes(avecZone, placees, pcIdsDesZones);
       return { zones: lu.zones, pos: at[ligne.id]!, campDe: lu.campDe };
     }
     const metres = distanceDeZone(ligne.entity_id ? (zones.get(ligne.entity_id) ?? null) : null);
     if (metres === null || !pj.entity_id) return { zones: [], pos: null, campDe: () => null };
-    return { zones: zonesDuPorteurADistance(avecZone, pj.entity_id), pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
+    const duPj = zonesAllumees(zonesDuPorteurADistance(avecZone, pj.entity_id), () => etatsActuels(pj), definitions);
+    return { zones: duPj, pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
   };
   /** V4-149 (E7) — la ligne est-elle en plein soleil par une zone (l'aura du Nimbe sacré) ? */
   const auSoleilDUneZone = async (ligne: CombatParticipantRow): Promise<boolean> => {
     const z = await zonesAutourDe(ligne);
     return enPleinSoleilDansLesZones(z.zones, z.pos);
+  };
+  /**
+   * V4-149 (E7) — la Sensibilité au soleil d'un PNJ sur ses tests (se dégager, se cacher) : le désavantage en plein
+   * soleil, dehors de jour ou dans le Nimbe sacré. Rien n'est lu si ses traits ne disent rien du soleil.
+   */
+  const soleilSurSesTests = async (pnj: CombatParticipantRow): Promise<Avantage> => {
+    const traits = pnj.entity_id ? modificateursDesTraits(statblocks.get(pnj.entity_id)?.traits) : [];
+    if (!traits.some((m) => m.target === "check" && m.if?.op === "situation" && m.if.key === "in_sunlight")) return "normal";
+    const soleil = (await enPleinSoleil()) || (await auSoleilDUneZone(pnj));
+    return jetEnSituation(traits, ["check"], { situations: soleil ? ["in_sunlight"] : [] }).avantage;
   };
   /**
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise

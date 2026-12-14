@@ -174,6 +174,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-185](backlog-v4/05-toutes-les-regles-jouables/185-les-actions-qui-restent-suite-2.md) | ☑ | Sonnet | sans | Les actions qui restent, suite 2 : le délai de l'Influence à la table, l'armure revêtue en combat, l'ordre des effets d'un PNJ | V4-183 |
 | [V4-188](backlog-v4/05-toutes-les-regles-jouables/188-les-combats-particuliers.md) | ☐ | Opus | sans | Les combats particuliers : le combat monté, le feu sous l'eau, l'abri sans plan | V4-93 |
 | [V4-189](backlog-v4/05-toutes-les-regles-jouables/189-l-emploi-des-armes-suite.md) | ☐ | Opus | sans | L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral | V4-93 |
+| [V4-190](backlog-v4/05-toutes-les-regles-jouables/190-la-sensibilite-au-soleil-sur-les-tests.md) | ☐ | Opus | sans | La Sensibilité au soleil sur tous les tests d'une créature (hors combat, table) | V4-149 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

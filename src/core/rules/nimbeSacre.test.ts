@@ -12,7 +12,7 @@ import { faitsDeSauvegarde, jetEnSituation } from "./situation";
 import { sourceDeLaDemande, zSaveRequestEffect } from "./saveRequest";
 import type { ResolvedFeature } from "./sheet";
 import type { TriggerContext } from "./triggers";
-import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, sceneEn, zonesDuPorteurADistance, zonesPosees, type ZonePosee } from "./zones";
+import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, sceneEn, zonesAllumees, zonesDAuraDites, zonesDuPorteurADistance, zonesPosees, type ZonePosee } from "./zones";
 import type { Point } from "./geometry";
 
 /**
@@ -156,5 +156,34 @@ describe("V4-149 — sans plan, l'aura se lit à la distance du paladin (le solo
 
   it("une zone d'un autre porteur n'est pas lue", () => {
     expect(zonesDuPorteurADistance([activer()], "quelqu-un-d-autre")).toEqual([]);
+  });
+});
+
+describe("V4-149 (compléments) — le Nimbe est l'aura du paladin", () => {
+  it("la zone est marquée comme une aura", () => {
+    expect(activer().zone?.aura).toBe(true);
+  });
+
+  it("le paladin Neutralisé (ou Étourdi, qui l'inclut) : le Nimbe ne frappe plus et n'éclaire plus ; debout, si", () => {
+    const zones = poser(activer(), { x: 0, y: 0 });
+    const etats: Record<string, string[]> = { [PALADIN]: ["stunned"] };
+    expect(zonesAllumees(zones, (cle) => etats[cle] ?? [])).toEqual([]);
+    expect(zonesAllumees(zones, () => ["Neutralisé"])).toEqual([]);
+    expect(zonesAllumees(zones, () => ["poisoned"])).toHaveLength(1);
+  });
+
+  it("une zone qui n'est pas une aura ne s'éteint pas avec son porteur", () => {
+    const effet = activer();
+    const zones = poser({ ...effet, zone: { ...effet.zone!, aura: undefined } }, { x: 0, y: 0 });
+    expect(zonesAllumees(zones, () => ["incapacitated"])).toHaveLength(1);
+  });
+
+  it("dite à la main dans l'aura du paladin (sans plan) : la goule est frappée au début de son tour, et en plein soleil", () => {
+    const zones = zonesDAuraDites([activer()], [PALADIN]);
+    expect(zones).toHaveLength(1);
+    const dus = coupsDuMoment({ zones, creature: { id: "goule", team: "adversaires", pos: pointADistance(0) }, moment: "turn_start", campDe, dejaFrappe: () => false });
+    expect(dus).toHaveLength(1);
+    expect(enPleinSoleilDansLesZones(zones, pointADistance(0))).toBe(true);
+    expect(zonesDAuraDites([activer()], ["autre"])).toEqual([]);
   });
 });

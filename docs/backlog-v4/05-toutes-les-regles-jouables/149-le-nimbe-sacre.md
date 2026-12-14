@@ -27,9 +27,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Tests** : `nimbeSacre.test.ts` (noyau, 13), `soloNpcTurnsNimbe.test.ts` (tour solo, 4) ; deux attentes complétées (`srdModifiersData`, `zonesQuiDurent` : la scène dit aussi le soleil).
 - Aucune migration, aucun écran nouveau.
 
+## Comblé avant la fusion (choix de l'auteur « Compléter d'abord », 14 décembre)
+
+- **La zone est l'aura du paladin** (`zone.aura`, `zZoneBrick`) : elle s'éteint tant qu'il est Neutralisé ou porte un état qui l'inclut (`zonesAllumees`, lu par `zonesDesLignes` à la table et au tour des PNJ en solo, et sans plan en solo).
+- **À la table sans plan** : une créature que le MJ dit « Dans l'aura de… » (`in_aura_of`) est dans le Nimbe : frappée au début de son tour (`zonesDitesPour`, `zonesALaBascule`) et en plein soleil (`enPleinSoleilParUneZone`). Deux jetons posés : le plan décide.
+- **La Sensibilité au soleil sur les tests** d'un PNJ en combat solo : se dégager d'une prise et se cacher (désavantage en plein soleil, dehors de jour ou dans le Nimbe). Les autres tests de créature : V4-190.
+- Tests : `nimbeSacre.test.ts` (+4), `zonesDitesNimbe.test.ts` (3), `soloNpcTurnsNimbe.test.ts` (+1).
+
 ## Limites
 
-- À la table, une zone ne frappe que si le paladin et l'ennemi ont un jeton sur le plan (comme toute zone, ADR 0162) ; l'aura déclarée à la main (« Dans l'aura de… », V4-146) ne déclenche pas les dégâts.
-- Le Nimbe ne s'éteint pas quand le paladin est Neutralisé (l'Aura de protection, elle, s'éteint) : la règle ne le dit pas, le moteur ne le fait pas.
-- La Sensibilité au soleil d'un monstre ne joue que sur ses attaques, pas sur ses tests (comme avant ce ticket).
+- La Sensibilité au soleil sur les autres tests de créature (hors combat, à la table) : V4-190.
 - Après la fusion : réimporter le SRD (`npm run ingest:srd`) puis régénérer le relevé (`scripts/couverture-srd.ts`) pour cocher le troisième critère.

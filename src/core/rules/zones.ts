@@ -6,6 +6,7 @@ import { substituteRefs } from "../formula/inspect";
 import { ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
+import { profilDEtats, type DefinitionsDEtats } from "./etats";
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
@@ -45,6 +46,8 @@ export interface ZoneFigee {
   anchor: ZoneBrick["anchor"];
   affects: ZoneBrick["affects"];
   self?: boolean;
+  /** V4-149 : la zone est l'aura de son porteur (Nimbe sacré). */
+  aura?: true;
   /** Les créatures désignées au lancement (clés de porteur) : la zone touche tout le monde sauf elles. */
   spared?: string[];
   hits?: CoupFige[];
@@ -77,6 +80,7 @@ export const zZoneFigee = z.object({
   anchor: z.enum(["bearer", "spell_object"]),
   affects: z.enum(["all", "enemies", "allies"]),
   self: z.boolean().optional(),
+  aura: z.literal(true).optional(),
   spared: z.array(z.string().min(1)).max(100).optional(),
   hits: z
     .array(
@@ -140,6 +144,7 @@ export function figerZone(
     anchor: zone.anchor,
     affects: zone.affects,
     ...(zone.self ? { self: true } : {}),
+    ...(zone.aura ? { aura: true as const } : {}),
     ...(zone.spare_chosen && spared ? { spared: [...new Set(spared)] } : {}),
     ...(zone.hits && zone.hits.length > 0
       ? {
@@ -498,6 +503,31 @@ export function zonesDuPorteurADistance(effects: readonly EffetAZone[], porteur:
     () => ({ x: 0, y: 0 }),
   );
 }
+/**
+ * V4-149 — sans plan, les zones d'aura (`aura`) des porteurs dans l'aura
+ * desquels le MJ a dit une créature (« Dans l'aura de… », V4-146) : reposées
+ * au centre, la créature s'y tient en `pointADistance(0)`.
+ */
+export function zonesDAuraDites(effects: readonly EffetAZone[], porteurs: readonly string[]): ZonePosee[] {
+  return porteurs.flatMap((porteur) => zonesDuPorteurADistance(effects, porteur).filter((z) => z.zone.aura === true));
+}
+
+/**
+ * V4-149 — les zones qui jouent : une zone d'aura (le Nimbe sacré) s'éteint
+ * tant que son porteur est Neutralisé, ou porte un état qui l'inclut
+ * (Étourdi, Paralysé, Inconscient…), comme l'Aura de protection. Les autres
+ * zones ne dépendent pas de leur porteur. `etatsDe` : les états d'un porteur
+ * (sa clé) ; inconnus, la zone joue.
+ */
+export function zonesAllumees<Z extends { bearer: string; zone: Pick<ZoneFigee, "aura"> }>(zones: readonly Z[], etatsDe: (porteur: string) => readonly string[], definitions?: DefinitionsDEtats): Z[] {
+  return zones.filter((z) => {
+    if (z.zone.aura !== true) return true;
+    const etats = etatsDe(z.bearer);
+    if (etats.length === 0) return true;
+    return !profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), ...(definitions ? { definitions } : {}) }).etats.includes("incapacitated");
+  });
+}
+
 /** Le point où se tient, pour `zonesDuPorteurADistance`, une créature à `metres` du porteur. */
 export const pointADistance = (metres: number): Point => ({ x: metres, y: 0 });
 
