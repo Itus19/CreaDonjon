@@ -79,6 +79,18 @@ const NALFESHNIE = {
   ],
 };
 
+/** V4-184 : le géant de pierre et Dévier le projectile. */
+const GEANT = {
+  ...BANDIT,
+  size: "Huge",
+  reactions: [
+    {
+      name: "Deflect Missile (Recharge 5-6)",
+      text: "Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6), and if that damage is reduced to 0, the giant can redirect some of the attack's force. Dexterity Saving Throw: DC 17, one creature the giant can see within 60 feet. Failure: 11 (1d10 + 6) Force damage.",
+    },
+  ],
+};
+
 let lignes: CombatParticipantRow[] = [];
 let naturels: number[] = [];
 const ecritures: { id: string; turnUsage?: unknown }[] = [];
@@ -103,7 +115,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
-    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
+    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "geant" ? GEANT : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
 const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
@@ -145,7 +157,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
-const { detournerLAttaque, poursuitesContreLePj, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
+const { detournerLAttaque, devierLeProjectile, poursuitesContreLePj, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -393,6 +405,42 @@ describe("V4-184 — Poursuite du nalfeshnie", () => {
     expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
     lignes = [pj(), bandit({ pos_x: 2, pos_y: 5 })];
     expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
+    expect(ecritures).toEqual([]);
+  });
+});
+
+describe("V4-184 — Dévier le projectile (géant de pierre)", () => {
+  const geant = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lg", entity_id: "geant", label: "le géant de pierre", ...p });
+  const tir = (degats: number, type: string | null = "piercing") =>
+    devierLeProjectile(supabase, { campaignId: "camp", callerId: "u", targetId: "participant:lg", degats, aDistance: true, type, tireur: { cle: "pj", nom: "Kaëlis", sauvegardeDex: 2 } });
+
+  it("réduit les dégâts d'un tir de 1d10 + 6 ; réaction et recharge dépensées", async () => {
+    lignes = [pj(), geant()];
+    naturels = [5];
+    const r = await tir(15);
+    expect(r?.degats).toBe(4);
+    expect(r?.faits).toEqual(["le géant de pierre réagit (Deflect Missile (Recharge 5-6)) : il dévie le projectile, les dégâts baissent de 11 (15 → 4)."]);
+    expect(r?.effets).toEqual([]);
+    expect(ecritures).toContainEqual({ id: "lg", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "lg", resourcesUsed: { "deflect-missile": 1 } });
+  });
+
+  it("réduits à 0 : il renvoie la force du coup, sauvegarde de Dextérité ratée, dégâts de force sur le tireur", async () => {
+    lignes = [pj(), geant()];
+    naturels = [5, 3, 4];
+    const r = await tir(9);
+    expect(r?.degats).toBe(0);
+    expect(r?.faits[1]).toBe("Il renvoie la force du coup sur Kaëlis (sauvegarde de Dextérité : 5 (dé : 3) contre DD 17) : ratée, 10 dégâts de force.");
+    expect(r?.effets).toEqual([{ action: "deal_damage", who: "pj", amount: 10, damage_type: "force" }]);
+  });
+
+  it("recharge dépensée, réaction prise, type non dévié : rien", async () => {
+    lignes = [pj(), geant({ resources_used: { "deflect-missile": 1 } })];
+    expect(await tir(15)).toBeNull();
+    lignes = [pj(), geant({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect(await tir(15)).toBeNull();
+    lignes = [pj(), geant()];
+    expect(await tir(15, "fire")).toBeNull();
     expect(ecritures).toEqual([]);
   });
 });

@@ -115,7 +115,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
-import { detournerLAttaque, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
+import { detournerLAttaque, devierLeProjectile, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { assommeDemande } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
@@ -2198,7 +2198,22 @@ async function finishResolution(
 
   if (pending.kind === "weapon_damage") {
     await recordDiceRoll(pending.what, null, null, { critical: pending.critical });
-    const facts = [`Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
+    // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
+    const armeTenue = ctx && pending.target_id ? armeDuPersonnage(ctx, pending.action_id) : null;
+    const deviation =
+      ctx && pending.target_id && armeTenue && !("error" in armeTenue) && armeTenue.weapon.isRanged
+        ? await devierLeProjectile(supabase, {
+            campaignId: params.campaignId,
+            callerId: params.callerId,
+            targetId: pending.target_id,
+            degats: total,
+            aDistance: true,
+            type: armeTenue.weapon.damageType,
+            tireur: { cle: ctx.entityId, nom: pending.actor_name, sauvegardeDex: ctx.sheet.savingThrows.dex.mod },
+          })
+        : null;
+    if (deviation) total = deviation.degats;
+    const facts = [...(deviation?.faits ?? []), `Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
     // V4-146 : les dégâts ajoutés dans leur type (le radiant du Châtiment divin), appliqués à part pour que la cible y
     // oppose ses défenses selon ce type.
     const ajoutsTypes: ResolvedEffect[] = [];
@@ -2253,7 +2268,7 @@ async function finishResolution(
     const sournoise = reglesJouees.includes(SNEAK_ATTACK);
     const frappes = (pending.cunning_strikes ?? []).length > 0 && sournoise ? { frappes: pending } : {};
     // Sans Attaque sournoise, pas d'Attaque furtive : l'attaque a révélé le Caché.
-    const effets: ResolvedEffect[] = [...ajoutsTypes];
+    const effets: ResolvedEffect[] = [...ajoutsTypes, ...(deviation?.effets ?? [])];
     if (!sournoise && (pending.cunning_strikes ?? []).includes("stealth-attack") && pending.combat_ref) {
       const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
       for (const key of (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden")) {

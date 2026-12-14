@@ -40,8 +40,10 @@ export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
-import { allieDuDetournement, detournementDe, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { allieDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
 import { arriveeDansLaPiece, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
+import { rollDice } from "@/src/core/dice/roll";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { sanctuaireDe } from "@/src/core/rules/renfortsPnj";
 import { deNom } from "@/src/core/rules/conduite";
@@ -217,6 +219,58 @@ export async function poursuitesContreLePj(
   }
   return { faits, places };
 }
+
+/**
+ * V4-184 — Dévier le projectile (géant de pierre, réaction, Recharge 5-6) : touché par l'attaque à distance du
+ * personnage, dans un type qu'il dévie (contondant, perforant, tranchant), il réduit les dégâts de 1d10 + 6 (dés
+ * du serveur). Réduits à 0, il renvoie la force du coup au personnage (le tireur, qu'il voit) : sauvegarde de
+ * Dextérité DD 17 au d20 du serveur, ratée 1d10 + 6 force. Sa réaction et sa recharge sont dépensées.
+ * `null` : pas de déviation. Coût : la scène, le combat et ses lignes, la fiche de la cible ; deux écritures.
+ */
+export async function devierLeProjectile(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; targetId: string; degats: number; aDistance: boolean; type: string | null; tireur: { cle: string; nom: string; sauvegardeDex: number } }
+): Promise<{ degats: number; faits: string[]; effets: ResolvedEffect[] } | null> {
+  if (!params.aDistance || params.degats <= 0 || !params.type) return null;
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  if (!combat || combat.status !== "running") return null;
+  const geant = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  if (!geant?.entity_id) return null;
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [geant.entity_id], "statblock");
+  const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  if (!fiche?.success) return null;
+  const profil = deviationDe(fiche.data.reactions);
+  if (!profil || !deviationDeclenchee(profil, { aDistance: params.aDistance, type: params.type, degats: params.degats })) return null;
+  const utilises = (geant.resources_used ?? {}) as Record<string, number>;
+  const ressource = profil.usage ? creatureResourcesFrom(fiche.data.reactions).find((r) => r.key === profil.usage) : undefined;
+  if (ressource && usagesRestants(utilises, ressource) <= 0) return null;
+  if (!peutReagir(geant, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(geant), combat.round)) return null;
+  await depenserReaction(supabase, geant, combat, params.callerId);
+  if (ressource) await updateCombatParticipant(supabase, geant.id, { resourcesUsed: depenserUsage(utilises, ressource.key) as unknown as Json });
+  const [reduite] = lancerLesDegats([profil.reduction], serverRng);
+  const reste = Math.max(0, params.degats - reduite!.montant);
+  const faits = [`${geant.label} réagit (${profil.nom}) : il dévie le projectile, les dégâts baissent de ${reduite!.montant} (${params.degats} → ${reste}).`];
+  const effets: ResolvedEffect[] = [];
+  if (reste === 0 && profil.renvoi) {
+    const de = rollDice(1, 20, serverRng).total;
+    const total = de + params.tireur.sauvegardeDex;
+    const reussi = total >= profil.renvoi.dd;
+    const [renvoi] = lancerLesDegats([profil.renvoi.degats], serverRng);
+    const lu = `sauvegarde de ${ABILITY_FR[profil.renvoi.ability]} : ${total} (dé : ${de}) contre DD ${profil.renvoi.dd}`;
+    if (reussi) faits.push(`Il renvoie la force du coup sur ${params.tireur.nom} (${lu}) : réussie, sans dégâts.`);
+    else {
+      faits.push(`Il renvoie la force du coup sur ${params.tireur.nom} (${lu}) : ratée, ${renvoi!.montant} dégâts de force.`);
+      effets.push({ action: "deal_damage", who: params.tireur.cle, amount: renvoi!.montant, damage_type: profil.renvoi.degats.type });
+    }
+  }
+  return { degats: reste, faits, effets };
+}
+
+const ABILITY_FR: Readonly<Record<string, string>> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
 
 interface ContexteDesCoups {
   combat: CombatRow;

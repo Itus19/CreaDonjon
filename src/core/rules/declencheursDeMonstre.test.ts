@@ -29,6 +29,8 @@ import {
   actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
   poursuiteDe,
+  deviationDe,
+  deviationDeclenchee,
   poursuiteDeclenchee,
   zoneDEncre,
   allieDuDetournement,
@@ -337,5 +339,32 @@ describe("V4-184 — Poursuite du nalfeshnie", () => {
     expect(poursuiteDeclenchee(p, { distance: 37, voit: true, reactionLibre: true })).toBe(false);
     expect(poursuiteDeclenchee(p, { distance: 20, voit: false, reactionLibre: true })).toBe(false);
     expect(poursuiteDeclenchee(p, { distance: 20, voit: true, reactionLibre: false })).toBe(false);
+  });
+});
+
+describe("V4-184 — Dévier le projectile du géant de pierre", () => {
+  const DEVIER = {
+    name: "Deflect Missile (Recharge 5-6)",
+    text: "Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6), and if that damage is reduced to 0, the giant can redirect some of the attack's force. Dexterity Saving Throw: DC 17, one creature the giant can see within 60 feet. Failure: 11 (1d10 + 6) Force damage.",
+  };
+
+  it("lit la recharge, les types déviés, la réduction et le renvoi", () => {
+    expect(deviationDe([DEVIER])).toEqual({
+      nom: "Deflect Missile (Recharge 5-6)",
+      usage: "deflect-missile",
+      types: ["bludgeoning", "piercing", "slashing"],
+      reduction: { count: 1, faces: 10, bonus: 6, type: "" },
+      renvoi: { ability: "dex", dd: 17, metres: 18, degats: { count: 1, faces: 10, bonus: 6, type: "force" } },
+    });
+    expect(actionADeclencheur(DEVIER)).toBe(true);
+    expect(deviationDe([{ name: "Parry", text: "Trigger: hit by a melee attack. Response: +2 AC." }])).toBeNull();
+  });
+
+  it("seulement un tir qui touche, dans un type dévié", () => {
+    const p = deviationDe([DEVIER])!;
+    expect(deviationDeclenchee(p, { aDistance: true, type: "piercing", degats: 8 })).toBe(true);
+    expect(deviationDeclenchee(p, { aDistance: false, type: "piercing", degats: 8 })).toBe(false);
+    expect(deviationDeclenchee(p, { aDistance: true, type: "fire", degats: 8 })).toBe(false);
+    expect(deviationDeclenchee(p, { aDistance: true, type: null, degats: 8 })).toBe(false);
   });
 });

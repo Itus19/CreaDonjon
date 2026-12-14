@@ -593,6 +593,56 @@ export function poursuiteDeclenchee(p: ProfilDePoursuite, s: { distance: number;
 }
 
 // ---------------------------------------------------------------------------
+// Dévier le projectile (géant de pierre)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeDeviation {
+  nom: string;
+  /** La clé de sa recharge (« Recharge 5-6 »), ou `null` : sans borne. */
+  usage: string | null;
+  /** Les types de dégâts qu'il dévie, en anglais minuscule (`bludgeoning`, `piercing`, `slashing`). */
+  types: string[];
+  /** De combien il réduit les dégâts (1d10 + 6). */
+  reduction: NpcDamage;
+  /** Réduits à 0, il renvoie la force du coup : une sauvegarde contre une créature qu'il voit à `metres`. */
+  renvoi: { ability: Ability; dd: number; metres: number; degats: NpcDamage } | null;
+}
+
+const DE = (s: string): { count: number; faces: number; bonus: number } | null => {
+  const m = /^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/.exec(s.trim());
+  return m ? { count: Number(m[1]), faces: Number(m[2]), bonus: m[3] ? (m[3] === "-" ? -1 : 1) * Number(m[4]) : 0 } : null;
+};
+const DEVIER_EN = /is hit by a ranged attack roll and takes ([\w, ]+?) damage from it\.\s*Response:\s*The [\w' -]+? reduces the damage it takes from the attack by \d+ \(([^)]+)\)/i;
+const RENVOI_EN = /reduced to 0, [^.]*redirect[^.]*\.\s*(\w+) Saving Throw: DC (\d+), one creature the [\w' -]+? can see within (\d+) feet\.\s*Failure: \d+ \(([^)]+)\) (\w+) damage/i;
+
+/** V4-184 — Dévier le projectile (réaction du géant de pierre). `null` : aucune. */
+export function deviationDe(reactions: readonly ActionDeFiche[]): ProfilDeDeviation | null {
+  for (const r of reactions) {
+    const t = r.text.replace(/\s+/g, " ");
+    const m = DEVIER_EN.exec(t);
+    const reduction = m ? DE(m[2]!) : null;
+    if (!m || !reduction) continue;
+    const types = m[1]!.split(/,\s*|\s+or\s+|\s+and\s+/i).map((x) => x.trim().toLowerCase().replace(/^(?:or|and)\s+/, "")).filter((x) => x !== "");
+    const r2 = RENVOI_EN.exec(t);
+    const renvoiDe = r2 ? DE(r2[4]!) : null;
+    const ability = r2 ? CARACS[r2[1]!.toLowerCase()] : undefined;
+    return {
+      nom: r.name,
+      usage: abilityName(r.name) !== r.name.trim() ? abilityKey(r.name) : null,
+      types,
+      reduction: { ...reduction, type: "" },
+      renvoi: r2 && renvoiDe && ability ? { ability, dd: Number(r2[2]), metres: pieds(Number(r2[3])), degats: { ...renvoiDe, type: r2[5]!.toLowerCase() } } : null,
+    };
+  }
+  return null;
+}
+
+/** Dévie-t-il ce coup ? Une attaque à distance qui touche, dans un des types qu'il dévie. */
+export function deviationDeclenchee(p: ProfilDeDeviation, coup: { aDistance: boolean; type: string | null; degats: number }): boolean {
+  return coup.aDistance && coup.degats > 0 && coup.type !== null && p.types.includes(coup.type.toLowerCase());
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -608,6 +658,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     ramenerDe([a]) !== null ||
     criDeGuerreDe([a]) !== null ||
     poursuiteDe([a], []) !== null ||
+    deviationDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

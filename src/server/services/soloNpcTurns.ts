@@ -373,7 +373,8 @@ export async function jouerTourDesPnj(
     if (cri) cris.set(b.entity_id, cri);
     const ramene = ramenerDe(parsed.data.actions);
     if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
-    const usages = creatureResourcesFrom(parsed.data.actions);
+    // V4-184 : les réactions bornées (Dévier le projectile, Recharge 5-6 ; Nuage d'encre, 1/jour) se rechargent aussi au début de son tour.
+    const usages = creatureResourcesFrom([...parsed.data.actions, ...parsed.data.reactions]);
     if (usages.length > 0) {
       ressources.set(b.entity_id, usages);
       const bornees = parsed.data.actions.flatMap((a) => {
@@ -530,6 +531,22 @@ export async function jouerTourDesPnj(
   const usageDisponible = (p: CombatParticipantRow) => (cle: string) => {
     const r = p.entity_id ? ressources.get(p.entity_id)?.find((x) => x.key === cle) : undefined;
     return !r || usagesRestants(usagesApres.get(p.id) ?? ((p.resources_used ?? {}) as Record<string, number>), r) > 0;
+  };
+  /**
+   * V4-184 — le milieu d'un PNJ : sous l'eau quand le personnage l'est (son souffle suivi, V4-110), ou quand il ne
+   * fait que ramper hors de l'eau (3 m au plus à pied, et nage) ; sa Vitesse de nage en mètres.
+   */
+  const milieuDe = (l: { entity_id: string | null }): MilieuDuPnj => {
+    const fiche = l.entity_id ? statblocks.get(l.entity_id) : undefined;
+    const nage = fiche ? vitesseDeNage(fiche.speed) : null;
+    const pied = fiche ? speedInMetres(fiche.speed) : speedInMetres("");
+    return { sousLEau: Object.keys(scene.sousLEau ?? {}).length > 0 || (nage !== null && pied <= 3.01 && nage > pied), nage };
+  };
+  /** V4-184 : sa Vitesse du tour, en mètres : sous l'eau, sa nage si elle passe sa Vitesse au sol. */
+  const vitesseDuMilieu = (l: { entity_id: string | null }): number => {
+    const pied = (l.entity_id ? vitesses.get(l.entity_id) : undefined) ?? speedInMetres("");
+    const m = milieuDe(l);
+    return m.sousLEau && m.nage !== null && m.nage > pied ? m.nage : pied;
   };
   /** V4-140 : ceux qui ont déjà joué leur action bonus ce tour (une seule par tour). */
   const bonusJoues = new Set<string>();
@@ -2425,7 +2442,7 @@ export async function jouerTourDesPnj(
         const bouge = bougeDe(a);
         if (seq.every((x) => x.melee && !x.ranged) && !contact() && bouge) {
           if (surLePlanPnj(l)) {
-            const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
+            const portee = bouge.metres ?? vitesseDuMilieu(l) * (bouge.speed_fraction ?? 1);
             const m = moveToward(plan!, at, l.id, cible.id, portee);
             if (m) deplacer(l, m.point);
           } else {
@@ -2489,16 +2506,6 @@ export async function jouerTourDesPnj(
    * « Nuage d'encre » posé à sa place porte la zone (Cube à Visibilité nulle, 1 minute, ADR 0162), qu'elle quitte en
    * nageant au plus loin du personnage. Sans plan, elle s'éloigne (zone « loin »).
    */
-  /**
-   * V4-184 — le milieu d'un PNJ : sous l'eau quand le personnage l'est (son souffle suivi, V4-110), ou quand il ne
-   * fait que ramper hors de l'eau (3 m au plus à pied, et nage) ; sa Vitesse de nage en mètres.
-   */
-  const milieuDe = (l: { entity_id: string | null }): MilieuDuPnj => {
-    const fiche = l.entity_id ? statblocks.get(l.entity_id) : undefined;
-    const nage = fiche ? vitesseDeNage(fiche.speed) : null;
-    const pied = fiche ? speedInMetres(fiche.speed) : speedInMetres("");
-    return { sousLEau: Object.keys(scene.sousLEau ?? {}).length > 0 || (nage !== null && pied <= 3.01 && nage > pied), nage };
-  };
   const nuagesDEncre = async () => {
     const pjSousLEau = Object.keys(scene.sousLEau ?? {}).length > 0;
     for (const l of lignes) {
@@ -2909,7 +2916,7 @@ export async function jouerTourDesPnj(
     if (empeche) {
       // V4-171 : renvoyé, il s'éloigne du personnage autant qu'il peut (sa Vitesse), sans rien faire d'autre.
       if (renvoyes.has(pnj.id) && (pv.get(pnj.id) ?? 0) > 0 && !interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET)) {
-        const metres = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj));
+        const metres = vitesseRalentie(vitesseDuMilieu(pnj), etatsDe(pnj));
         faits.push(await pousseeDuPnj(pj, pnj, metres, { quoi: "Renvoi des morts-vivants", sansLimiteDeTaille: true }));
         continue;
       }
@@ -2965,7 +2972,7 @@ export async function jouerTourDesPnj(
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
     // V4-91 : sur un sol difficile partout, chaque mètre coûte double : c'est la moitié de la vitesse.
-    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
+    let vitesse = vitesseRalentie(vitesseDuMilieu(pnj), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
