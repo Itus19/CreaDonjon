@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlocDeRegle } from "./initiative";
-import { objetsALaTable, sortsDesObjetsDuSac } from "./objetsALaTable";
+import { objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac } from "./objetsALaTable";
 
 type Entree = { resources?: unknown[]; activation?: unknown };
 const RAW = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, Entree>;
@@ -44,5 +44,21 @@ describe("objetsALaTable — V4-59, esquisse B", () => {
     const avec = objetsALaTable([ligne("b", "spell-scroll", { spell: { kind: "rule", key: "fireball" } })], blocs);
     expect(avec[0]?.choix).toEqual([expect.objectContaining({ niveau: 3, cout: "usage unique", genre: "spell_save" })]);
     expect(avec[0]?.inscrit).toBe("fireball");
+  });
+});
+
+describe("V4-132 — les objets jetés ou posés au groupe « Objets » (esquisse A)", () => {
+  it("une rangée par objet du sac, avec son geste et son résumé", () => {
+    const blocs = { acid: blocsObjet("acid"), caltrops: blocsObjet("caltrops"), "poison-basic": blocsObjet("poison-basic"), "wand-of-fireballs": blocsObjet("wand-of-fireballs") };
+    const items = [ligne("a", "acid", { qty: 2 }), ligne("b", "caltrops"), ligne("c", "poison-basic"), ligne("d", "wand-of-fireballs")];
+    expect(objetsJetesALaTable(items, blocs)).toEqual([
+      { inventoryId: "a", cle: "acid", ref: { kind: "rule", key: "acid" }, qty: 2, activationId: "throw", geste: "throw", resume: "JS Dex · 2d6 acide" },
+      { inventoryId: "b", cle: "caltrops", ref: { kind: "rule", key: "caltrops" }, qty: 1, activationId: "spread", geste: "place", resume: "JS Dex DD 15" },
+      { inventoryId: "c", cle: "poison-basic", ref: { kind: "rule", key: "poison-basic" }, qty: 1, activationId: "coat", geste: "coat", resume: "action Bonus" },
+    ]);
+  });
+
+  it("une fiche sans activation (objet ordinaire non relu) ne donne rien", () => {
+    expect(objetsJetesALaTable([ligne("a", "acid")], {})).toEqual([]);
   });
 });

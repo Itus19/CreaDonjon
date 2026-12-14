@@ -1,7 +1,10 @@
 import { coutLisible, chargesDuLancer, lancersDeLObjet, niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
-import { zActivationBlockData, zRuleResourcesBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { zActivationBlockData, zRuleResourcesBlockData, type Activation, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { estObjetJete } from "@/src/core/rules/objetsJetes";
+import { formatFormulaNode } from "@/src/core/formula";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { classerSort, type BlocDeRegle, type GenreSort } from "./initiative";
 
 /**
@@ -97,6 +100,55 @@ export function objetsALaTable(items: readonly InventoryItem[], blocsDeRegle: Re
       ...(charges && charges.max.op === "num" ? { chargesMax: charges.max.value } : {}),
       choix,
     });
+  }
+  return out;
+}
+
+/**
+ * V4-132 (ADR 0174), esquisse A choisie par l'auteur (14 décembre) : les objets jetés ou posés (fiole d'acide,
+ * poison, chausse-trappes) ont leur rangée dans le groupe « Objets », avec un bouton direct : « Lancer ▸ » (une
+ * cible à choisir), « Enduire ▸ », « Poser ▸ ». Le résumé se lit dans l'activation déjà chargée ; le serveur
+ * rejuge tout (`activateFeature`) et lance les dés.
+ */
+export interface ObjetJeteALaTable {
+  inventoryId: string;
+  cle: string;
+  ref: BlockReference;
+  qty: number;
+  activationId: string;
+  geste: "throw" | "coat" | "place";
+  /** « JS Dex · 2d6 acide », « JS Dex DD 15 », « action Bonus ». */
+  resume: string;
+}
+
+const CARAC_COURTE: Record<string, string> = { str: "For", dex: "Dex", con: "Con", int: "Int", wis: "Sag", cha: "Cha" };
+
+function resumeDuGeste(a: Activation, bloc: ActivationBlockData): { geste: ObjetJeteALaTable["geste"]; resume: string } {
+  const js = a.effects.find((e) => e.action === "saving_throw");
+  if (js && js.action === "saving_throw") {
+    const degats = (js.on_fail ?? []).find((e) => e.action === "deal_damage");
+    const quoi = degats && degats.action === "deal_damage" ? ` · ${formatFormulaNode(degats.amount)}${degats.damage_type ? ` ${(DAMAGE_TYPE_LABELS_FR[degats.damage_type] ?? degats.damage_type).toLowerCase()}` : ""}` : "";
+    return { geste: "throw", resume: `JS ${CARAC_COURTE[js.ability] ?? js.ability}${quoi}` };
+  }
+  if (a.effects.some((e) => e.action === "summon")) {
+    const coup = bloc.durable_effects.find((d) => d.zone)?.zone?.hits?.[0];
+    const dd = coup?.save?.dc.op === "num" ? ` DD ${coup.save.dc.value}` : "";
+    return { geste: "place", resume: coup?.save ? `JS ${CARAC_COURTE[coup.save.ability] ?? coup.save.ability}${dd}` : "" };
+  }
+  return { geste: "coat", resume: a.cost.action === "bonus" ? "action Bonus" : "" };
+}
+
+/** Les objets du sac qui se jettent ou se posent : une rangée chacun (la première activation qui les consomme). */
+export function objetsJetesALaTable(items: readonly InventoryItem[], blocsDeRegle: Readonly<Record<string, readonly BlocDeRegle[]>>): ObjetJeteALaTable[] {
+  const out: ObjetJeteALaTable[] = [];
+  for (const item of items) {
+    const ref = refDe(item);
+    if (!ref || ref.kind !== "rule" || item.magic) continue;
+    const act = zActivationBlockData.safeParse(blocsDeRegle[ref.key]?.find((b) => b.blockType === "activation")?.data);
+    if (!act.success || !estObjetJete(act.data, ref.key)) continue;
+    const a = act.data.activations.find((x) => !x.trigger && x.cost.consume_item?.key === ref.key);
+    if (!a) continue;
+    out.push({ inventoryId: item.id, cle: ref.key, ref, qty: item.qty ?? 1, activationId: a.id, ...resumeDuGeste(a, act.data) });
   }
   return out;
 }

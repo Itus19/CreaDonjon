@@ -294,7 +294,14 @@
       "choisirAide": "Until this is chosen, the item casts nothing and does not strike.",
       "lancer": "Cast…",
       "objets": "Items",
-      "charges": "{n, plural, one {# charge} other {# charges}}"
+      "charges": "{n, plural, one {# charge} other {# charges}}",
+      "lancerObjet": "Throw",
+      "enduire": "Coat",
+      "poser": "Place",
+      "surQui": "At whom?",
+      "esquive": "{nom} succeeds on the save.",
+      "subit": "{nom} fails the save.",
+      "erreurObjet": "The item could not be used."
     },
     "convocation": {
       "titre": "Summoned creature",

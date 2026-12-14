@@ -1,4 +1,4 @@
-# ☐ V4-132 — Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-132 — Lancer ou poser un objet d'équipement : flasque d'acide, feu grégeois, eau bénite, chausse-trappes · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -11,9 +11,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Écran** : rien de neuf si la rangée d'objet de la table (V4-59, groupe « Objets ») suffit ; sinon, esquisses d'abord.
 
 **Critères d'acceptation**
-- [ ] Une flasque d'acide lancée touche ou rate, fait 2d6 dégâts d'acide, et quitte le sac, en solo et à la table.
-- [ ] Des chausse-trappes posées imposent leur sauvegarde à qui traverse la zone.
-- [ ] `item_properties` n'a plus de champ `damage` ni `save` ; les anciennes fiches se relisent.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une flasque d'acide lancée touche ou rate, fait 2d6 dégâts d'acide, et quitte le sac, en solo et à la table.
+- [x] Des chausse-trappes posées imposent leur sauvegarde à qui traverse la zone.
+- [x] `item_properties` n'a plus de champ `damage` ni `save` ; les anciennes fiches se relisent.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-59. Les zones posées dépendent de V4-108.
+
+**Ce qui a été fait** (13 et 14 décembre 2026, ADR 0174).
+- **Données** : les sept fiches portent une activation dans `data/srd/objets-2024.json`, que l'import lit désormais aussi pour les objets ordinaires. Au SRD 2024, la fiole d'acide n'est pas une attaque : la cible fait un JS de Dextérité (DD 8 + Dextérité + maîtrise), et le critère « touche ou rate » se lit donc « réussit ou rate sa sauvegarde ». Le feu grégeois pose « En feu » (1d4 de feu au début de chaque tour), l'eau bénite ne vise qu'un Fiélon ou un Mort-vivant, le poison pose sur soi +1d4 de poison aux dégâts d'arme jusqu'aux premiers dégâts infligés. Les chausse-trappes, les billes et le piège se convoquent en jeton et portent une zone qui dure (V4-108).
+- **Moteur** : `activateFeature` joue l'activation d'un objet tenu dans le sac qui se consomme (`estObjetJete`) ; les marques `immobilise` (Vitesse 0 jusqu'au début de son prochain tour) et `pris-au-piege` (jusqu'à s'en libérer) ; `item_properties.damage` et `save` retirés du schéma, ancienne fiche relue sans eux.
+- **Solo** : `objetJeteSolo` joue la phrase (« je lance une fiole d'acide sur le gobelin », « je répands mes chausse-trappes », « j'enduis ma dague de poison ») ; l'objet posé l'est aux pieds du personnage ; le tour des PNJ joue désormais les zones qu'un PNJ traverse sur le plan (`zonesAuPasDesPnj`).
+- **Table** (esquisse A, choix de l'auteur du 14 décembre) : dans le groupe « Objets » de l'écran de combat, une rangée par objet avec « Lancer ▸ » (pastilles des cibles), « Enduire ▸ » ou « Poser ▸ » (`RangeesObjetsJetes`).
+- **Limites** : le poison n'est lié ni à une arme ni aux dégâts perforants ou tranchants ; « En feu » s'éteint à la main ; le piège se redéclenche à chaque entrée et un test raté pour s'en libérer n'inflige pas son dégât ; ramasser les chausse-trappes ou les billes se joue à la main ; en solo, le coup d'une zone traversée par un PNJ se joue après son tour ; les fiches du SRD 5.1 ne gardent leurs dégâts que dans leur texte.
+- **Après la fusion** : relire les objets du SRD (`npx tsx scripts/ingest-srd.ts --only=Equipment`).
+

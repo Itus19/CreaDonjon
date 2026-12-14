@@ -295,7 +295,14 @@
       "choisirAide": "Tant que ce choix n'est pas fait, l'objet ne lance rien et ne frappe pas.",
       "lancer": "Lancer…",
       "objets": "Objets",
-      "charges": "{n, plural, one {# charge} other {# charges}}"
+      "charges": "{n, plural, one {# charge} other {# charges}}",
+      "lancerObjet": "Lancer",
+      "enduire": "Enduire",
+      "poser": "Poser",
+      "surQui": "Sur qui ?",
+      "esquive": "{nom} réussit sa sauvegarde.",
+      "subit": "{nom} rate sa sauvegarde.",
+      "erreurObjet": "L'objet n'a pas pu servir."
     },
     "convocation": {
       "titre": "Créature convoquée",
