@@ -53,6 +53,9 @@ const REASON_STATUS = {
   tab_services_only: 400,
   no_pending_request: 409,
   out_of_range: 400,
+  // V4-93 : refus du tir, posés avant le dé ; jamais rendus à l'encaissement, nommés pour le type.
+  beyond_range: 409,
+  no_ammunition: 409,
 } as const;
 const REASON_MESSAGE = {
   not_found: "Fiche de personnage introuvable ou sans ruleset résolvable.",
@@ -71,6 +74,8 @@ const REASON_MESSAGE = {
   tab_services_only: "Seul ce qui se consomme sur place va sur l'ardoise.",
   no_pending_request: "Aucun jet n'est demandé en ce moment.",
   out_of_range: "Un dé annoncé se lit entre 1 et 20.",
+  beyond_range: "La cible est au-delà de la portée de cette arme.",
+  no_ammunition: "Plus de munitions pour cette arme.",
 } as const;
 
 export async function POST(request: NextRequest) {

@@ -345,6 +345,9 @@ export async function resolveCharacterActionContext(
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
+      // V4-93 : Force minimale et Discrétion, lues par la fiche (rien n'est stocké).
+      ...(armor?.strengthMinimum !== undefined ? { strengthMinimum: armor.strengthMinimum } : {}),
+      ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
     };
@@ -915,7 +918,7 @@ export async function castSpell(
      */
     interventionDivine?: boolean;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | RefusIntervention }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | "armor_untrained" | RefusIntervention }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
   // V4-171 : l'Intervention divine lance un sort de clerc même non préparé ; elle est vérifiée plus bas, sur la fiche du sort.
@@ -959,6 +962,8 @@ export async function castSpell(
     });
     if (!permis.ok) return { error: permis.reason };
   }
+  // V4-93 : une armure portée sans formation interdit de lancer des sorts ; un sort que lance l'effet d'une aptitude passe.
+  if (ctx.sheet.armureSansFormation && !params.free) return { error: "armor_untrained" };
   // V4-129 : un sort accordé avec un lancer gratuit (Maîtrise des sorts, Sorts de prédilection), à son niveau.
   // Une lecture de l'état de jeu de plus, seulement pour un sort qui a un lancer gratuit.
   const accorde = ctx.sheet.grantedSpells.find((g) => g.key === params.spellKey && g.freeCast);

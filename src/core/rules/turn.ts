@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ASSOMMER } from "./armesEtArmures";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
 import { sensDe, zoneDeLaPoussee } from "./deplacementForce";
@@ -279,7 +280,10 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
         // V4-151 : une mort (Mot de pouvoir mortel) ne laisse aucune règle de chute à 0 PV la retenir.
         const tueSurLeCoup = (updated.deathSaves !== undefined && updated.deathSaves.fail >= 3) || (effect.action === "deal_damage" && effect.lethal === true);
-        if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+        if (effect.action === "deal_damage" && effect.knock_out && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
+          // V4-93 (Assommer, SRD 5.2.1) : 1 PV et Inconsciente au lieu de tomber à 0 ; elle se réveille après un repos court ou des soins.
+          updated = { ...actor, hp: { ...updated.hp, current: Math.min(ASSOMMER.pv, updated.hp.max) }, conditions: actor.conditions.includes(ASSOMMER.etat) ? actor.conditions : [...actor.conditions, ASSOMMER.etat] };
+        } else if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const tranche = effect.at_zero;
           if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: Math.min(tranche.pv ?? 1, updated.hp.max) } };
           changes.push({ kind: "drop_to_zero", who: effect.who, stayed: tranche.stays, text: tranche.text, depense: tranche.depense, ...(tranche.depensePar ? { depensePar: tranche.depensePar } : {}) });

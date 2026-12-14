@@ -148,6 +148,9 @@ const REASON_STATUS = {
   item_not_found: 404,
   not_a_weapon: 400,
   total_cover: 409,
+  // V4-93 : le tir, refusé avant tout dé.
+  beyond_range: 409,
+  no_ammunition: 409,
   charmed_by_target: 409,
   not_a_spellcaster: 400,
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
@@ -173,6 +176,7 @@ const REASON_STATUS = {
   costly_component_missing: 400,
   wild_shape_no_spell: 409,
   wild_shape_costly_material: 409,
+  armor_untrained: 409,
   // V4-134 : une Métamagie nommée par la phrase et refusée.
   metamagic_refused: 400,
   // V4-59 : un sort lancé depuis un objet.
@@ -194,6 +198,8 @@ const REASON_MESSAGE = {
   item_not_found: "Cet objet n'est plus dans l'inventaire.",
   not_a_weapon: "Cet objet n'est pas une arme.",
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
+  beyond_range: "La cible est au-delà de la longue portée de ton arme : rapproche-toi d'abord.",
+  no_ammunition: "Tu n'as plus de munitions pour cette arme.",
   charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",
@@ -215,6 +221,7 @@ const REASON_MESSAGE = {
   mouth_not_free: "Il te faut parler pour lancer ce sort, et ta bouche n'est pas libre.",
   costly_component_missing: "Ce sort demande une composante coûteuse que tu n'as pas dans ton sac (réglage « Composantes coûteuses » allumé).",
   wild_shape_no_spell: "Sous Forme sauvage, tu ne peux pas lancer de sort : reprends d'abord ta forme.",
+  armor_untrained: "Tu portes une armure sans y être formé : impossible de lancer un sort tant que tu ne l'as pas retirée.",
   wild_shape_costly_material: "Même avec Sorts de bête, un sort à composante coûteuse ou consumée ne se lance pas sous forme de Bête.",
   metamagic_refused: "Cette Métamagie ne joue pas ici : option que tu n'as pas choisie, sort qui ne s'y prête pas, une option de trop, ou plus assez de points de sorcellerie.",
   item_attunement_required: "Cet objet demande un lien : harmonise-toi avec lui (un repos court) avant de t'en servir.",
