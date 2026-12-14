@@ -23,7 +23,11 @@ import {
   poisonDuSrd,
   prixDeLaDoseCp,
   propagationParEmanation,
+  consequenceVide,
   deguiser,
+  noterUnReposEnAttente,
+  avancerApresLesReposEnAttente,
+  rejouerLesReposEnAttente,
   devoiler,
   estDeguise,
   convalescenceFaite,
@@ -464,5 +468,57 @@ describe("le sac et la phrase", () => {
     expect(nommeDansLaPhrase(doses, (d) => d.poison.nom, "j'enduis ma dague")).toBeNull();
     expect(nommeDansLaPhrase(doses.slice(0, 1), (d) => d.poison.nom, "j'enduis ma dague")?.item.id).toBe("a");
     expect(viseDesProjectiles("j'enduis mes flèches")).toBe(true);
+  });
+});
+
+describe("un Repos long pris par la personne qui joue sur un mal caché (le MJ le rejoue)", () => {
+  const fievre = contagionDuSrd("cackle-fever")!;
+  const malade = () => {
+    let effets = exposerALaContagion(fievre, { ...pose, aSonInsu: true, typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([], [1])).poser;
+    effets = appliquer(effets, avancerLesAfflictions(effets, { kind: "temps", jusqua: pose.maintenant + MINUTES_PAR_JOUR }, jets([]), ctx));
+    return effets;
+  };
+
+  it("la note vit sur le déguisement, que la personne peut écrire, et passe au mal dévoilé", () => {
+    const vrai = malade()[0]!;
+    const { effet, secret } = deguiser(vrai);
+    const note = noterUnReposEnAttente(effet, 900);
+    expect(note.affliction).toMatchObject({ cle: "mal", reposEnAttente: [900] });
+    expect(JSON.stringify(effectToRow(note, "affliction"))).toMatch(/reposEnAttente/);
+    expect(devoiler(note, secret!.affliction).affliction).toMatchObject({ cle: "cackle-fever", reposEnAttente: [900] });
+  });
+
+  it("deux repos notés jouent deux luttes dans l'ordre, et la note s'efface", () => {
+    const vrai = malade()[0]!;
+    const note = noterUnReposEnAttente(noterUnReposEnAttente(vrai, 2000), 1000);
+    const c = rejouerLesReposEnAttente([note], "pj", jets([15, 2]), ctx);
+    expect(c.faits).toHaveLength(2);
+    expect(c.faits[0]).toMatch(/gagne du terrain/);
+    expect(c.faits[1]).toMatch(/lutte encore/);
+    expect(c.remplacer).toHaveLength(1);
+    expect(c.remplacer[0]!.affliction).toMatchObject({ reussites: 1 });
+    expect(c.remplacer[0]!.affliction!.reposEnAttente).toBeUndefined();
+  });
+
+  it("un repos noté sans effet de règle efface quand même la note ; sans note, rien", () => {
+    const vrai = malade()[0]!;
+    const c = rejouerLesReposEnAttente([noterUnReposEnAttente(vrai, 1000)], "pj", jets([2]), ctx);
+    expect(c.remplacer).toHaveLength(1);
+    expect(c.remplacer[0]!.affliction!.reposEnAttente).toBeUndefined();
+    expect(rejouerLesReposEnAttente([vrai], "pj", jets([]), ctx)).toEqual(consequenceVide());
+  });
+
+  it("le geste du MJ joue d'abord le repos noté, puis son propre moment, sur l'état d'après", () => {
+    const vrai = malade()[0]!;
+    const c = avancerApresLesReposEnAttente([noterUnReposEnAttente(vrai, 1000)], { kind: "repos_long", porteur: "pj", fin: 3000 }, "pj", jets([15, 15]), ctx);
+    expect(c.faits).toHaveLength(2);
+    expect(c.remplacer).toHaveLength(1);
+    expect(c.remplacer[0]!.affliction).toMatchObject({ reussites: 2 });
+    expect(c.remplacer[0]!.affliction!.reposEnAttente).toBeUndefined();
+  });
+
+  it("encore déguisé (lu sans le secret), on ne rejoue rien", () => {
+    const { effet } = deguiser(malade()[0]!);
+    expect(rejouerLesReposEnAttente([noterUnReposEnAttente(effet, 1000)], "pj", jets([]), ctx)).toEqual(consequenceVide());
   });
 });

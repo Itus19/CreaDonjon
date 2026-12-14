@@ -7,7 +7,7 @@ import {
   EFFETS_DE_PEUR_EN_PLUS,
   MINUTES_PAR_JOUR,
   REMEDES,
-  avancerLesAfflictions,
+  avancerApresLesReposEnAttente,
   consequenceVide,
   contagionDuSrd,
   dejaAtteint,
@@ -189,7 +189,7 @@ export async function jouerLAffliction(
       const moment: MomentDAffliction = g.kind === "remede" ? { kind: "remede", porteur: x.cle, remede: g.remede, maintenant } : { kind: "secoue", porteur: x.cle };
       note = g.kind === "remede" ? "Remède" : "On secoue le dormeur";
       const niveau = await epuisementDuPorteur(supabase, { campaignId: p.campaignId, porteur: x, effets: siens });
-      c = fusionner(c, avancerLesAfflictions(siens, moment, j, { qui: () => x.nom, epuisement: () => niveau }));
+      c = fusionner(c, avancerApresLesReposEnAttente(siens, moment, x.cle, j, { qui: () => x.nom, epuisement: () => niveau }));
     }
   }
   if (c.faits.length === 0 && c.poser.length === 0 && c.remplacer.length === 0 && c.retirer.length === 0) return { faits: ["Rien ne change."] };

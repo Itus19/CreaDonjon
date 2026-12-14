@@ -228,6 +228,12 @@ export const zEtatDAffliction = z.object({
   degatsNonSoignables: z.number().int().nonnegative().optional(),
   /** Arme enduite : l'objet et les doses (projectiles) qui restent. */
   doses: z.number().int().positive().optional(),
+  /**
+   * Les Repos longs (leur minute de fin) pris par la personne qui joue sans
+   * que le serveur ait pu lire le mal caché (le secret est au MJ) : le
+   * prochain geste du MJ les rejoue, dans l'ordre (`rejouerLesReposEnAttente`).
+   */
+  reposEnAttente: z.array(z.number().int()).optional(),
 });
 export type EtatDAffliction = z.infer<typeof zEtatDAffliction>;
 
@@ -949,7 +955,71 @@ export const CLE_DU_MAL = "mal";
 
 /** L'affliction telle que la ligne d'effet la garde : déguisée si le porteur l'ignore. */
 export function afflictionEnBase(a: EtatDAffliction): EtatDAffliction {
-  return a.ignore ? { cle: CLE_DU_MAL, famille: a.famille, ignore: true, ...(a.dormante ? { dormante: true } : {}) } : a;
+  return a.ignore ? { cle: CLE_DU_MAL, famille: a.famille, ignore: true, ...(a.dormante ? { dormante: true } : {}), ...(a.reposEnAttente?.length ? { reposEnAttente: a.reposEnAttente } : {}) } : a;
+}
+
+/** La personne qui joue a fini un Repos long sans pouvoir lire ce mal caché : la minute est notée sur le déguisement. */
+export function noterUnReposEnAttente(e: ActiveDurableEffect, fin: number): ActiveDurableEffect {
+  if (!e.affliction) return e;
+  return { ...e, affliction: { ...e.affliction, reposEnAttente: [...(e.affliction.reposEnAttente ?? []), fin] } };
+}
+
+function sansReposEnAttente(e: ActiveDurableEffect): ActiveDurableEffect {
+  if (!e.affliction?.reposEnAttente) return e;
+  const reste: EtatDAffliction = { ...e.affliction };
+  delete reste.reposEnAttente;
+  return { ...e, affliction: reste };
+}
+
+/** Deux conséquences jouées l'une après l'autre, relues comme une seule par rapport aux effets d'avant la première. */
+function enchainer(a: Consequence, b: Consequence): Consequence {
+  const poses = new Set(a.poser.map((e) => e.instanceId));
+  const parB = (e: ActiveDurableEffect) => b.remplacer.find((r) => r.instanceId === e.instanceId) ?? e;
+  return {
+    degats: [...a.degats, ...b.degats],
+    epuisement: [...a.epuisement, ...b.epuisement],
+    poser: [...a.poser.filter((e) => !b.retirer.includes(e.instanceId)).map(parB), ...b.poser],
+    remplacer: [...a.remplacer.filter((e) => !b.retirer.includes(e.instanceId) && !b.remplacer.some((r) => r.instanceId === e.instanceId)), ...b.remplacer.filter((e) => !poses.has(e.instanceId))],
+    retirer: [...a.retirer, ...b.retirer.filter((id) => !poses.has(id))],
+    faits: [...a.faits, ...b.faits],
+  };
+}
+
+/**
+ * Rejoue, du plus ancien au plus récent, les Repos longs notés sur les maux
+ * cachés de ce porteur (lus avec leur secret, donc par le MJ), puis efface
+ * la note : chaque effet qui en portait une est réécrit sans elle.
+ */
+export function rejouerLesReposEnAttente(effets: readonly ActiveDurableEffect[], porteur: string, jets: Jets, ctx: ContexteDAvance): Consequence {
+  const notes = effets.filter((e) => e.bearer === porteur && e.affliction?.reposEnAttente?.length && !estDeguise(e.affliction));
+  const fins = [...new Set(notes.flatMap((e) => e.affliction!.reposEnAttente!))].sort((x, y) => x - y);
+  if (fins.length === 0) return consequenceVide();
+  const notees = new Set(notes.map((e) => e.instanceId));
+  let courants = effets.map((e) => (notees.has(e.instanceId) ? sansReposEnAttente(e) : e));
+  let c = consequenceVide();
+  for (const fin of fins) {
+    const enChemin = c;
+    const r = avancerLesAfflictions(courants, { kind: "repos_long", porteur, fin }, jets, {
+      ...ctx,
+      epuisement: (q) => ctx.epuisement(q) + enChemin.epuisement.filter((x) => x.porteur === q).reduce((s, x) => s + x.niveaux, 0),
+    });
+    c = enchainer(c, r);
+    courants = [...courants.filter((e) => !r.retirer.includes(e.instanceId)).map((e) => r.remplacer.find((x) => x.instanceId === e.instanceId) ?? e), ...r.poser];
+  }
+  const aEffacer = courants.filter((e) => notees.has(e.instanceId) && !c.remplacer.some((r) => r.instanceId === e.instanceId));
+  return { ...c, remplacer: [...c.remplacer, ...aEffacer] };
+}
+
+/** Le moment du jeu, après les Repos longs notés que ce porteur attendait : ce que lit chaque geste du MJ. */
+export function avancerApresLesReposEnAttente(effets: readonly ActiveDurableEffect[], moment: MomentDAffliction, porteur: string, jets: Jets, ctx: ContexteDAvance): Consequence {
+  const r = rejouerLesReposEnAttente(effets, porteur, jets, ctx);
+  if (r.faits.length === 0 && r.remplacer.length === 0 && r.poser.length === 0 && r.retirer.length === 0) return avancerLesAfflictions(effets, moment, jets, ctx);
+  const apres = [...effets.filter((e) => !r.retirer.includes(e.instanceId)).map((e) => r.remplacer.find((x) => x.instanceId === e.instanceId) ?? e), ...r.poser];
+  const suite = avancerLesAfflictions(apres, moment, jets, {
+    ...ctx,
+    epuisement: (q) => ctx.epuisement(q) + r.epuisement.filter((x) => x.porteur === q).reduce((s, x) => s + x.niveaux, 0),
+  });
+  return enchainer(r, suite);
 }
 
 /** Le mal déguisé : la ligne d'effet le porte, lisible par la personne qui joue. */
@@ -974,7 +1044,9 @@ export function deguiser(e: ActiveDurableEffect, tables: TablesDAfflictions = AF
 /** Rejoint le secret lu (par le MJ) à l'effet déguisé ; une donnée illisible laisse le déguisement. */
 export function devoiler(e: ActiveDurableEffect, secret: unknown): ActiveDurableEffect {
   const lu = zEtatDAffliction.safeParse(secret);
-  return lu.success ? { ...e, affliction: lu.data } : e;
+  // Les Repos longs notés par la personne qui joue vivent sur le déguisement : ils passent au mal dévoilé.
+  const notes = e.affliction?.reposEnAttente;
+  return lu.success ? { ...e, affliction: { ...lu.data, ...(notes?.length ? { reposEnAttente: notes } : {}) } } : e;
 }
 
 /**

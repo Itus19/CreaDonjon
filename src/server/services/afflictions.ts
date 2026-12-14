@@ -3,9 +3,12 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { avancerLesAfflictionsEnBase, effetsDesPorteurs, ficheDesAfflictions, jetsDesPorteurs, jouerLaConsequence, porteursDeLaCampagne, type MoteurDesAfflictions } from "@/src/server/services/afflictionsEnBase";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { listFeatureEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { AFFLICTIONS_SRD, consequenceVide, fusionner, minuteDeJeu, recuperer } from "@/src/core/rules/afflictions";
+import { AFFLICTIONS_SRD, consequenceVide, estDeguise, fusionner, minuteDeJeu, noterUnReposEnAttente, recuperer } from "@/src/core/rules/afflictions";
+import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
+import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
+import type { Json } from "@/src/types/database";
 
 /**
  * V4-94 — le moteur des afflictions par défaut : la fiche par
@@ -28,16 +31,25 @@ export const MOTEUR_DES_AFFLICTIONS: MoteurDesAfflictions = {
  */
 export async function afflictionsAuReposLong(supabase: Parameters<MoteurDesAfflictions["appliquer"]>[0], p: { campaignId: string; entityId: string; callerId: string }): Promise<string[]> {
   const rows = await listFeatureEffectsForEntity(supabase, p.entityId, p.campaignId);
-  if (!rows.some((r) => (r.payload as { affliction?: { famille?: string } } | null)?.affliction?.famille === "contagion")) return [];
+  if (!rows.some((r) => (r.payload as { affliction?: unknown } | null)?.affliction)) return [];
   const scene = await getSceneState(supabase, p.campaignId);
-  return avancerLesAfflictionsEnBase(supabase, {
+  const fin = scene ? minuteDeJeu(scene.time) : 0;
+  const faits = await avancerLesAfflictionsEnBase(supabase, {
     campaignId: p.campaignId,
     callerId: p.callerId,
-    moment: { kind: "repos_long", porteur: p.entityId, fin: scene ? minuteDeJeu(scene.time) : 0 },
+    moment: { kind: "repos_long", porteur: p.entityId, fin },
     seulement: [p.entityId],
-    note: "Repos long : la maladie",
+    note: "Repos long : poisons et maladies",
     moteur: MOTEUR_DES_AFFLICTIONS,
   });
+  // Un mal caché que l'appelant ne lit pas (une joueuse à la table, sans le secret du MJ) : le repos est noté
+  // sur son déguisement, et le prochain geste du MJ le rejoue (`rejouerLesReposEnAttente`).
+  const effets = await avecLesSecrets(supabase, rows.flatMap((row) => effectFromRow(row, p.entityId) ?? []));
+  for (const e of effets) {
+    if (!estDeguise(e.affliction)) continue;
+    await updateFeatureEffect(supabase, e.instanceId, { payload: effectToRow(noterUnReposEnAttente(e, fin), e.ruleKey ?? "affliction").payload as unknown as Json });
+  }
+  return faits;
 }
 
 /**

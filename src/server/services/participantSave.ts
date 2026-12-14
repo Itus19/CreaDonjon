@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -84,7 +85,9 @@ export async function targetSaveBonus(
     if (monster?.statBlock) {
       const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
       const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })), dansSonAntre(params.target.conditions));
-      return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
+      // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+      const epuisement = malusDEpuisement(epuisementDesEtats(params.target.conditions as readonly unknown[] | null));
+      return { bonus: monsterSaveBonus(monster.statBlock, ability) + epuisement, hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
     }
   }
   return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [], situation: SANS_SITUATION };

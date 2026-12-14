@@ -3,10 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { ABILITIES, type Ability } from "@/src/core/rules/abilities";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { CLE_DU_MAL, avancerLesAfflictions, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
+import { CLE_DU_MAL, avancerApresLesReposEnAttente, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { marqueDEpuisement } from "@/src/core/rules/epuisement";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -231,6 +232,20 @@ export async function jouerLaConsequence(
   for (const e of c.poser) for (const k of e.conditions) resolus.push({ action: "apply_condition", who: quiDe(e.bearer), key: k });
   for (const d of c.degats) resolus.push({ action: "deal_damage", who: quiDe(d.porteur), amount: d.montant, damage_type: d.type });
 
+  // L'Épuisement d'une créature du combat : sa ligne en porte la marque, que ses jets lisent (V4-94).
+  const parPorteur = new Map<string, number>();
+  for (const x of c.epuisement) parPorteur.set(x.porteur, (parPorteur.get(x.porteur) ?? 0) + x.niveaux);
+  for (const [cle, niveaux] of parPorteur) {
+    const x = porteurDe(cle);
+    if (!niveaux || !x || (x.estPj && x.entityId) || !x.participant) continue;
+    const avant = epuisementTenuSurLesAfflictions(p.avant, cle);
+    const vieille = marqueDEpuisement(avant);
+    const neuve = marqueDEpuisement(avant + niveaux);
+    if (vieille === neuve) continue;
+    if (vieille) resolus.push({ action: "remove_condition", who: quiDe(cle), key: vieille });
+    if (neuve) resolus.push({ action: "apply_condition", who: quiDe(cle), key: neuve });
+  }
+
   if (c.retirer.length > 0) {
     await expireFeatureEffects(supabase, { campaignId: p.campaignId, events: [{ kind: "ended", effectInstanceIds: c.retirer }], callerId: p.callerId, callerIsGm: true, combatId: p.combatId });
   }
@@ -252,10 +267,8 @@ export async function jouerLaConsequence(
     await p.moteur.appliquer(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: acteur, scene: null, spend: null, effects: effets, note: p.note, fromEventId: null, combatId: cle === "combat" ? p.combatId : null });
   }
 
-  // L'Épuisement d'un PJ : son état de jeu, borné de 0 à 6. Une créature du combat n'en tient pas : le fait le dit.
+  // L'Épuisement d'un PJ : son état de jeu, borné de 0 à 6. Une créature du combat le tient sur sa contagion (et sa marque, plus haut).
   const faits = [...c.faits];
-  const parPorteur = new Map<string, number>();
-  for (const x of c.epuisement) parPorteur.set(x.porteur, (parPorteur.get(x.porteur) ?? 0) + x.niveaux);
   for (const [cle, niveaux] of parPorteur) {
     const x = porteurDe(cle);
     if (!niveaux || !x) continue;
@@ -301,7 +314,8 @@ export async function avancerLesAfflictionsEnBase(
   for (const x of concernes) {
     const siens = effets.filter((e) => e.bearer === x.cle);
     const niveau = await epuisementDuPorteur(supabase, { campaignId: p.campaignId, porteur: x, effets: siens });
-    const r = avancerLesAfflictions(siens, p.moment, jets.get(x.cle)!, {
+    // Les Repos longs notés par la personne qui joue sur un mal caché passent d'abord (lus ici avec le secret).
+    const r = avancerApresLesReposEnAttente(siens, p.moment, x.cle, jets.get(x.cle)!, {
       qui: () => x.nom,
       epuisement: () => niveau,
     });
