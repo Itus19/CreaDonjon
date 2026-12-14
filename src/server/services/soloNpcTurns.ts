@@ -24,7 +24,7 @@ import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnre
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
-import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
+import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus, type MilieuDuPnj } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
@@ -2483,6 +2483,16 @@ export async function jouerTourDesPnj(
    * « Nuage d'encre » posé à sa place porte la zone (Cube à Visibilité nulle, 1 minute, ADR 0162), qu'elle quitte en
    * nageant au plus loin du personnage. Sans plan, elle s'éloigne (zone « loin »).
    */
+  /**
+   * V4-184 — le milieu d'un PNJ : sous l'eau quand le personnage l'est (son souffle suivi, V4-110), ou quand il ne
+   * fait que ramper hors de l'eau (3 m au plus à pied, et nage) ; sa Vitesse de nage en mètres.
+   */
+  const milieuDe = (l: { entity_id: string | null }): MilieuDuPnj => {
+    const fiche = l.entity_id ? statblocks.get(l.entity_id) : undefined;
+    const nage = fiche ? vitesseDeNage(fiche.speed) : null;
+    const pied = fiche ? speedInMetres(fiche.speed) : speedInMetres("");
+    return { sousLEau: Object.keys(scene.sousLEau ?? {}).length > 0 || (nage !== null && pied <= 3.01 && nage > pied), nage };
+  };
   const nuagesDEncre = async () => {
     const pjSousLEau = Object.keys(scene.sousLEau ?? {}).length > 0;
     for (const l of lignes) {
@@ -3133,7 +3143,7 @@ export async function jouerTourDesPnj(
       // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
       const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
       // V4-139 : une action bonus qui le désengage (Ruse, Fuite agile) : il part sans attaque d'opportunité.
-      const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj)) : null;
+      const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj), milieuDe(pnj)) : null;
       if (desengage) {
         depenserActionBonus(pnj, desengage.usage);
         faits.push(`${pnj.label} ${motifDeFuite}, se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.`);
@@ -3775,7 +3785,7 @@ export async function jouerTourDesPnj(
     }
     // V4-139 : sans plan, loin de tout, une action bonus qui le déplace d'au moins sa Vitesse (Ruse, charge, téléport) l'amène au contact : il frappe.
     if (action.kind === "approach" && !surLePlan) {
-      const bond = choisirDeplacementBonus(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), vitesse, usageDisponible(pnj));
+      const bond = choisirDeplacementBonus(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse, milieuDe(pnj)), vitesse, usageDisponible(pnj));
       const auContact = bond ? tactiqueDuPnj({ zone: "near", attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) }) : null;
       if (bond && auContact?.kind === "attack") {
         depenserActionBonus(pnj, bond.usage);
@@ -3809,7 +3819,7 @@ export async function jouerTourDesPnj(
         // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
-          for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
+          for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse, milieuDe(pnj)), usageDisponible(pnj))) {
             const plus = moveToward(plan!, at, pnj.id, cible.id, vitesse + o.metres);
             if (plus?.contact) {
               m = plus;

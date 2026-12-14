@@ -28,6 +28,8 @@ import {
   capaciteJusquAuProchainTourJouee,
   actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
+  poursuiteDe,
+  poursuiteDeclenchee,
   zoneDEncre,
   allieDuDetournement,
 } from "./declencheursDeMonstre";
@@ -311,5 +313,29 @@ describe("V4-184 — Cri de guerre du géant du givre", () => {
       { id: "c", pv: 20, pvTemporaires: 0, auContact: true },
     ];
     expect(cibleDuCri({ ...lui, pvTemporaires: 5 }, allies)?.id).toBe("c");
+  });
+});
+
+describe("V4-184 — Poursuite du nalfeshnie", () => {
+  const POURSUITE = {
+    name: "Pursuit",
+    text: "Trigger: Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee. Response: The nalfeshnee uses Teleport, but its destination space must be within 10 feet of the triggering creature.",
+  };
+  const TELEPORT = { name: "Teleport", text: "The nalfeshnee teleports up to 120 feet to an unoccupied space it can see." };
+
+  it("lit la portée du déclencheur, celle du Téléport et la distance d'arrivée", () => {
+    expect(poursuiteDe([POURSUITE], [TELEPORT])).toEqual({ nom: "Pursuit", portee: 36, saut: 36, pres: 3 });
+    expect(poursuiteDe([POURSUITE], [{ ...TELEPORT, text: "The demon teleports up to 60 feet." }])?.saut).toBe(18);
+    expect(poursuiteDe([TELEPORT], [])).toBeNull();
+    expect(actionADeclencheur(POURSUITE)).toBe(true);
+  });
+
+  it("se déclenche à portée, vu, réaction libre, s'il n'est pas déjà à 3 m", () => {
+    const p = poursuiteDe([POURSUITE], [TELEPORT])!;
+    expect(poursuiteDeclenchee(p, { distance: 20, voit: true, reactionLibre: true })).toBe(true);
+    expect(poursuiteDeclenchee(p, { distance: 2, voit: true, reactionLibre: true })).toBe(false);
+    expect(poursuiteDeclenchee(p, { distance: 37, voit: true, reactionLibre: true })).toBe(false);
+    expect(poursuiteDeclenchee(p, { distance: 20, voit: false, reactionLibre: true })).toBe(false);
+    expect(poursuiteDeclenchee(p, { distance: 20, voit: true, reactionLibre: false })).toBe(false);
   });
 });

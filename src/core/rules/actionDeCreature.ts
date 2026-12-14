@@ -90,15 +90,21 @@ export function sansEffetEnCombat(texte: string): boolean {
  * after… », « While… ») n'est pas lue : le moteur ne sait pas en juger.
  */
 export function deplacementDuTexte(texte: string): CreatureMove | null {
-  const t = texte.trim();
+  // V4-184 : « While underwater, » est la seule condition que le moteur juge (la scène dit qui est sous l'eau).
+  const sousLEau = /^While underwater,\s*/i.exec(texte.trim());
+  const t = sousLEau ? texte.trim().slice(sousLEau[0].length) : texte.trim();
   if (/^(If|Immediately after|While)\b/i.test(t)) return null;
-  const vers = /straight toward an enemy/i.test(t) ? { toward_enemy: true as const } : {};
+  const vers = {
+    ...(/straight toward an enemy/i.test(t) ? { toward_enemy: true as const } : {}),
+    ...(sousLEau ? { underwater: true as const } : {}),
+    ...(/without provoking Opportunity Attacks/i.test(t) ? { no_opportunity: true as const } : {}),
+  };
   const tp = /\bteleports?\b[^.]*?\bup to (\d+) (?:feet|ft\.)/i.exec(t);
   if (tp) return { metres: Math.round(Number(tp[1]) * 0.3 * 10) / 10, teleport: true, ...vers };
   const saut = /\bjumps? up to (\d+) (?:feet|ft\.)/i.exec(t);
   if (saut) return { metres: Math.round(Number(saut[1]) * 0.3 * 10) / 10, ...vers };
-  const pas = /\b(?:moves|swims|flies) up to (half )?its (?:Swim |Fly |Burrow |Climb )?Speed/i.exec(t);
-  if (pas) return { speed_fraction: pas[1] ? 0.5 : 1, ...vers };
+  const pas = /\b(?:moves|swims|flies) up to (half )?its (Swim |Fly |Burrow |Climb )?Speed/i.exec(t);
+  if (pas) return { speed_fraction: pas[1] ? 0.5 : 1, ...(/swim/i.test(pas[2] ?? "") ? { swim: true as const } : {}), ...vers };
   return null;
 }
 

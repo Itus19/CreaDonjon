@@ -40,7 +40,9 @@ export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
-import { allieDuDetournement, detournementDe, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { allieDuDetournement, detournementDe, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { arriveeDansLaPiece, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { sanctuaireDe } from "@/src/core/rules/renfortsPnj";
 import { deNom } from "@/src/core/rules/conduite";
 
@@ -164,6 +166,56 @@ export async function pretsContreLePj(
   if (ids.length === 0) return { faits: [], declenches: [] };
   const faits = await porterLesCoups(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }, { combat, lignes, scene: params.scene, pj, fiches, preparee: true }, ids, null);
   return { faits, declenches: ids };
+}
+
+/**
+ * V4-184 — la Poursuite du nalfeshnie : le personnage finit son pas sur le plan à 36 m au plus d'un ennemi qui
+ * a cette réaction, le voit, et n'est pas déjà à 3 m de lui : celui-ci se téléporte (Téléport, 36 m, une place
+ * libre qu'il voit) au plus près du personnage, à 3 m au plus. Sa réaction est dépensée. Rend les faits et les
+ * places nouvelles (l'appelant recalcule les zones). Coût : seulement quand le personnage bouge en combat sur le
+ * plan ; le combat, ses lignes, les fiches allégées des ennemis ; une écriture de place et de réaction par poursuite.
+ */
+export async function poursuitesContreLePj(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; combatId: string; pcEntityId: string; apres: Point; at: Readonly<Record<string, Point>>; plan: SpacePlan; scene: SceneState }
+): Promise<{ faits: string[]; places: Record<string, Point> }> {
+  const rien = { faits: [], places: {} };
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, params.combatId), listCombatParticipants(supabase, params.combatId)]);
+  if (!combat || combat.status !== "running") return rien;
+  const pj = lignes.find((p) => p.entity_id === params.pcEntityId);
+  if (!pj) return rien;
+  const candidats = lignes.filter((p) => p.is_ally !== pj.is_ally && p.entity_id !== null && (p.hp_current ?? 0) > 0 && params.at[p.id] !== undefined);
+  if (candidats.length === 0) return rien;
+  const profils = new Map<string, NonNullable<ReturnType<typeof poursuiteDe>>>();
+  for (const b of await listBlocksByTypeForEntities(supabase, [...new Set(candidats.map((p) => p.entity_id!))], "statblock")) {
+    const lu = zStatblockBlockData.safeParse(b.data);
+    const profil = lu.success ? poursuiteDe(lu.data.reactions, lu.data.actions) : null;
+    if (profil) profils.set(b.entity_id, profil);
+  }
+  if (profils.size === 0) return rien;
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const at: Record<string, Point> = { ...params.at, [pj.id]: params.apres };
+  const faits: string[] = [];
+  const places: Record<string, Point> = {};
+  for (const p of candidats) {
+    const profil = profils.get(p.entity_id!);
+    const ici = at[p.id];
+    if (!profil || !ici) continue;
+    const declenchee = poursuiteDeclenchee(profil, {
+      distance: distance(ici, params.apres),
+      voit: vuDansLaPiece(params.plan, ici, params.apres),
+      reactionLibre: peutReagir(p, params.scene, definitions) && reactionLibreCeRound(usageDe(p), combat.round),
+    });
+    if (!declenchee) continue;
+    const arrivee = arriveeDansLaPiece({ plan: params.plan, at, moiId: p.id, porteeM: profil.saut, vise: { pres: params.apres } });
+    if (!arrivee || distance(arrivee, params.apres) > profil.pres + 0.01) continue;
+    await depenserReaction(supabase, p, combat, params.callerId);
+    await updateCombatParticipant(supabase, p.id, { position: arrivee });
+    at[p.id] = arrivee;
+    places[p.id] = arrivee;
+    faits.push(`${p.label} réagit (${profil.nom}) et se téléporte à côté ${deNom(pj.label)}.`);
+  }
+  return { faits, places };
 }
 
 interface ContexteDesCoups {

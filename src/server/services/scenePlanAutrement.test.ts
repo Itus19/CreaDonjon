@@ -35,7 +35,7 @@ vi.mock("@/src/server/services/combats", () => ({
   },
 }));
 vi.mock("@/src/server/services/definitionsDEtats", () => ({ definitionsDEtatsDeLaCampagne: async () => undefined }));
-vi.mock("@/src/server/services/opportunite", () => ({ opportunitesContreLePj: async () => [], pretsContreLePj: async () => ({ faits: [], declenches: [] }) }));
+vi.mock("@/src/server/services/opportunite", () => ({ opportunitesContreLePj: async () => [], pretsContreLePj: async () => ({ faits: [], declenches: [] }), poursuitesContreLePj: async () => ({ faits: [], places: {} }) }));
 vi.mock("@/src/server/services/peurEtApproche", () => ({ approcheDeSaPeur: async () => [] }));
 vi.mock("@/src/server/services/combatAuras", () => ({ immunitesDesLignesAvecEtats: async () => ({}) }));
 vi.mock("@/src/server/services/etatsPosesAvecSource", () => ({ empoignadesTenues: async () => [] }));

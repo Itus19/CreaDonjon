@@ -66,6 +66,19 @@ const CHEF = {
   ],
 };
 
+/** V4-184 : le nalfeshnie et sa réaction Poursuite. */
+const NALFESHNIE = {
+  ...BANDIT,
+  size: "Large",
+  actions: [...BANDIT.actions, { name: "Teleport", text: "The nalfeshnee teleports up to 120 feet to an unoccupied space it can see." }],
+  reactions: [
+    {
+      name: "Pursuit",
+      text: "Trigger: Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee. Response: The nalfeshnee uses Teleport, but its destination space must be within 10 feet of the triggering creature.",
+    },
+  ],
+};
+
 let lignes: CombatParticipantRow[] = [];
 let naturels: number[] = [];
 const ecritures: { id: string; turnUsage?: unknown }[] = [];
@@ -90,7 +103,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
-    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
+    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
 const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
@@ -132,7 +145,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
-const { detournerLAttaque, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
+const { detournerLAttaque, poursuitesContreLePj, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -353,5 +366,33 @@ describe("V4-176 — Sanctuaire contre l'attaque du personnage", () => {
     scene = { activeCombatId: "c", present: [] };
     lignes = [pj(), bandit()];
     expect(await attaquer(0)).toBeNull();
+  });
+});
+
+describe("V4-184 — Poursuite du nalfeshnie", () => {
+  const salle = { width: 40, depth: 10, exits: [], furniture: [], unplaced: [] };
+  const nalf = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "ln", entity_id: "nalf", label: "le nalfeshnie", pos_x: 2, pos_y: 5, ...p });
+  const poursuivre = (apres: { x: number; y: number }) =>
+    poursuitesContreLePj(supabase, { campaignId: "camp", callerId: "u", combatId: "c", pcEntityId: "pj", apres, at: { lpj: { x: 10, y: 5 }, ln: { x: 2, y: 5 } }, plan: salle, scene: { activeCombatId: "c", present: [] } as never });
+
+  it("le personnage finit son pas à 20 m : le nalfeshnie se téléporte à 3 m de lui au plus, réaction dépensée", async () => {
+    lignes = [pj(), nalf()];
+    const r = await poursuivre({ x: 22, y: 5 });
+    expect(r.faits).toEqual(["le nalfeshnie réagit (Pursuit) et se téléporte à côté de Kaëlis."]);
+    const arrivee = r.places.ln!;
+    expect(Math.hypot(arrivee.x - 22, arrivee.y - 5)).toBeLessThanOrEqual(3.01);
+    expect(ecritures).toContainEqual({ id: "ln", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "ln", position: arrivee });
+  });
+
+  it("déjà à 3 m, trop loin, ou sa réaction prise : il ne bouge pas", async () => {
+    lignes = [pj(), nalf()];
+    expect((await poursuivre({ x: 4, y: 5 })).faits).toEqual([]);
+    expect((await poursuivre({ x: 39, y: 5 })).faits).toEqual([]);
+    lignes = [pj(), nalf({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
+    lignes = [pj(), bandit({ pos_x: 2, pos_y: 5 })];
+    expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
+    expect(ecritures).toEqual([]);
   });
 });

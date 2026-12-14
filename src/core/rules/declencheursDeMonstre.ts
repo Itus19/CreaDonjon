@@ -550,6 +550,49 @@ export function cibleDuCri<T extends { id: string; pv: number; pvTemporaires: nu
 }
 
 // ---------------------------------------------------------------------------
+// La Poursuite (nalfeshnie)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDePoursuite {
+  nom: string;
+  /** La distance du déclencheur : la créature finit son mouvement à `portee` m au plus de lui (120 pieds). */
+  portee: number;
+  /** La portée de son Téléport (120 pieds), à défaut celle du déclencheur. */
+  saut: number;
+  /** Il arrive à `pres` m au plus de la créature qui a bougé (10 pieds). */
+  pres: number;
+}
+
+const POURSUITE_EN = /ends its move within (\d+) feet of the [\w' -]+?\.\s*Response:\s*The [\w' -]+? uses (\w+), but its destination space must be within (\d+) feet of the triggering creature/i;
+
+/**
+ * V4-184 — la Poursuite du nalfeshnie (réaction) : une créature qu'il voit
+ * finit son mouvement à 36 m de lui ; il se téléporte à 3 m d'elle. La portée
+ * du saut vient de l'action nommée (« Teleport … up to 120 feet »). `null` : aucune.
+ */
+export function poursuiteDe(reactions: readonly ActionDeFiche[], actions: readonly ActionDeFiche[]): ProfilDePoursuite | null {
+  for (const r of reactions) {
+    const m = POURSUITE_EN.exec(r.text.replace(/\s+/g, " "));
+    if (!m) continue;
+    const portee = pieds(Number(m[1]));
+    const nommee = actions.find((a) => abilityName(a.name).toLowerCase() === m[2]!.toLowerCase());
+    const saut = nommee ? /\bup to (\d+) feet/i.exec(nommee.text) : null;
+    return { nom: r.name, portee, saut: saut ? pieds(Number(saut[1])) : portee, pres: pieds(Number(m[3])) };
+  }
+  return null;
+}
+
+/**
+ * Le nalfeshnie poursuit-il ? Il voit la créature, elle a fini son pas à sa
+ * portée, et il n'est pas déjà à `pres` d'elle (il ne gaspille pas sa
+ * réaction). Le point d'arrivée, une place libre qu'il voit, est choisi par
+ * l'appelant (`arriveeDansLaPiece`) puis vérifié ici. PUR.
+ */
+export function poursuiteDeclenchee(p: ProfilDePoursuite, s: { distance: number; voit: boolean; reactionLibre: boolean }): boolean {
+  return s.reactionLibre && s.voit && s.distance <= p.portee + 0.01 && s.distance > p.pres + 0.01;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -564,6 +607,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     regardDeDebutDeTourDe([a]) !== null ||
     ramenerDe([a]) !== null ||
     criDeGuerreDe([a]) !== null ||
+    poursuiteDe([a], []) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

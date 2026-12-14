@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-13.
+Généré le 2026-12-14.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 75 |
+| `monster_action` (Action de monstre) | 72 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,7 +65,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 75
+### `monster_action` (Action de monstre) — 72
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
@@ -91,7 +91,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dryade (`dryad`) : Tree Stride
-- Hippocampe géant (`giant-sea-horse`) : Bubble Dash
 - Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
@@ -104,7 +103,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mage (`mage`) : Protective Magic (3/Day)
 - Méduse (`medusa`) : Petrifying Gaze (Recharge 5-6)
 - Mimique (`mimic`) : Shape-Shift
-- Nalfeshnie (`nalfeshnee`) : Pursuit
 - Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
 - Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
 - Horriflamme (destrier noir) (`nightmare`) : Ethereal Stride
@@ -118,7 +116,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Oxydeur (`rust-monster`) : Antennae
 - Oxydeur (`rust-monster`) : Destroy Metal
 - Oxydeur (`rust-monster`) : Reflexive Antennae
-- Hippocampe (`sea-horse`) : Bubble Dash
 - Garde animé (`shield-guardian`) : Protection
 - Criard (`shrieker`) : Shriek
 - Dragonnet d’argent (`silver-dragon-wyrmling`) : Paralyzing Breath
