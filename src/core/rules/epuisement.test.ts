@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { characterSheet, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { appliquerLEpuisement, epuisementDesEtats, malusDEpuisement, marqueDEpuisement } from "./epuisement";
 import { vitesseRalentie } from "./weaponMastery";
+import { deathSaveRules } from "./deathSaves";
+import { resoudreJetPnj } from "./npcRolls";
 
 const FIGHTER = { key: "fighter", label: "Guerrier", hitDie: 10, savingThrowProficiencies: ["str", "con"] as const };
 const build: CharacterBuild = {
@@ -55,6 +57,18 @@ describe("Épuisement d'un PNJ : la marque de sa ligne", () => {
     expect(epuisementDesEtats(["poisoned", "epuisement:3"])).toBe(3);
     expect(epuisementDesEtats(["poisoned"])).toBe(0);
     expect(epuisementDesEtats(null)).toBe(0);
+  });
+});
+
+describe("Épuisement : le jet contre la mort et les tests d'un PNJ", () => {
+  it("la fiche épuisée retranche au jet contre la mort", () => {
+    expect(deathSaveRules(appliquerLEpuisement(base, 3).rollModifiers).bonus).toBe(-6);
+    expect(deathSaveRules(base.rollModifiers).bonus).toBe(0);
+  });
+  it("un test de PNJ lit la marque de sa ligne", () => {
+    const de = { nextInt: () => 11 }; // un 12 naturel
+    expect(resoudreJetPnj(2, 14, de, null, ["epuisement:1"])).toMatchObject({ naturel: 12, total: 12, reussi: false });
+    expect(resoudreJetPnj(2, 14, de, null, [])).toMatchObject({ total: 14, reussi: true });
   });
 });
 

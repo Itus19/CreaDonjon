@@ -916,7 +916,7 @@ export async function jouerTourDesPnj(
     const choix = meilleurJet(
       (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage }))
     );
-    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
     // V4-150 : il se dégage de la prise du personnage ; celui-ci peut réagir à ce test réussi (Mots cinglants).
     if (avecFenetre && jet.reussi && !jet.automatique && agrippeur?.id === pj.id && pj.entity_id) {
@@ -1179,7 +1179,8 @@ export async function jouerTourDesPnj(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
-    return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
+    // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -2060,7 +2061,7 @@ export async function jouerTourDesPnj(
       const avant = ((ventre.resources_used ?? {}) as Record<string, number>)[MARQUE_PV_ENGLOUTISSEMENT];
       if (!dedans.some((l) => l.id === pj.id) || avant === undefined || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) continue;
       const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
-      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng);
+      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng, null, etatsActuels(ventre));
       const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
       if (jet.reussi) faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
       else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
@@ -2926,7 +2927,9 @@ export async function jouerTourDesPnj(
               const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
               bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
             } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
-              bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const deLaFiche = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const epuise = malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
+              bonusSauvegarde = (c) => deLaFiche(c) + epuise;
             }
             const profilCibleDuSort = profilDe(ligne);
             // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).

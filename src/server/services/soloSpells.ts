@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -288,7 +289,7 @@ async function saveBonusOf(
       const situation = jetEnSituation(modificateursDesTraits(fiche.data.traits), ["save", `save.${params.ability}`], faits);
       const legendaire = participant ? resistancesDeLaLigne(participant.resources_used, fiche.data.traits, dansSonAntre(participant.conditions)) : undefined;
       return {
-        bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }) + situation.bonus,
+        bonus: modificateurJetPnj(fiche.data, { kind: "save", key: params.ability, label: ABILITY_LABELS[params.ability] }) + situation.bonus + malusDEpuisement(epuisementDesEtats(etats)),
         hint: null,
         selonEtats: issueAvecSituation(selonEtats, situation.avantage),
         ...(legendaire !== undefined ? { legendaire } : {}),

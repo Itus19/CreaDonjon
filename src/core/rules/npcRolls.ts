@@ -1,3 +1,4 @@
+import { epuisementDesEtats, malusDEpuisement } from "./epuisement";
 import { avantageContreInsaisissable } from "./roublard";
 import type { ButDeCombat } from "./combatMinds";
 /**
@@ -534,9 +535,12 @@ export function resoudreJetPnj(
   mod: number,
   dc: number,
   rng: { nextInt(max: number): number },
-  selonEtats: "fail" | "advantage" | "disadvantage" | "normal" | null = null
+  selonEtats: "fail" | "advantage" | "disadvantage" | "normal" | null = null,
+  /** V4-94 : les états de la ligne du PNJ qui jette ; sa marque d'Épuisement retranche 2 par niveau. */
+  etatsDuLanceur: readonly unknown[] | null = null,
 ): { naturel: number; total: number; reussi: boolean; automatique?: true } {
   if (selonEtats === "fail") return { naturel: 0, total: 0, reussi: false, automatique: true };
+  mod += malusDEpuisement(epuisementDesEtats(etatsDuLanceur));
   const premier = rng.nextInt(20) + 1;
   const deux = selonEtats === "advantage" || selonEtats === "disadvantage";
   const second = deux ? rng.nextInt(20) + 1 : premier;

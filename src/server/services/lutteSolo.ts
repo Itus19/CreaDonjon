@@ -272,7 +272,7 @@ async function jouerEmpoignadeOuPoussee(
   const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsCible);
   const bonus = (a: Ability) => (fiche ? modificateurJetPnj(fiche, { kind: "save", key: a, label: a }) : 0);
   const choix = meilleurJet((["str", "dex"] as const).map((a) => ({ cle: a, bonus: bonus(a), issue: issues[a] ?? null })));
-  const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+  const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsCible);
   const de = jet.automatique ? "ratée d'office" : `${jet.total} contre DD ${dd}`;
   const tente = `${qui} tente ${verbe === "empoigner" ? "d'" : "de "}${verbe} ${cible.label} : sauvegarde de ${ABILITY_LABELS[choix.cle]} (${de})`;
   if (jet.reussi) return fini(`${tente} — réussie, ${cible.label} ne se laisse pas faire.`);

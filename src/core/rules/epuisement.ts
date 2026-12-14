@@ -37,7 +37,12 @@ export function appliquerLEpuisement(sheet: DerivedSheet, niveau: number): Deriv
     initiative: moins(sheet.initiative),
     speed: vitesse(sheet.speed),
     speeds: Object.fromEntries(Object.entries(sheet.speeds).flatMap(([k, v]) => (v ? [[k, vitesse(v)]] : []))) as DerivedSheet["speeds"],
-    rollModifiers: [...sheet.rollModifiers, { target: "attack", op: "add", value: malus, source: "exhaustion", label: `Épuisement ${n}`, layer: 7 }],
+    rollModifiers: [
+      ...sheet.rollModifiers,
+      { target: "attack", op: "add", value: malus, source: "exhaustion", label: `Épuisement ${n}`, layer: 7 },
+      // Le jet contre la mort est une sauvegarde : il le subit aussi (`deathSaveRules`).
+      { target: "death_save", op: "add", value: malus, source: "exhaustion", label: `Épuisement ${n}`, layer: 7 },
+    ],
   };
 }
 

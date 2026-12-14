@@ -2041,8 +2041,9 @@ export async function rollDeathSaveForCharacter(
     ast = parseFormula(String(natural));
     trace = [{ text: "annoncé", value: natural }] as unknown as Json;
   }
-  const after = rollDeathSave(before, natural, { critFrom: regles.critFrom });
-  const reussi = natural >= 10;
+  // V4-94 : l'Épuisement retranche au total (le 20 et le 1 se lisent sur le dé).
+  const after = rollDeathSave(before, natural, { critFrom: regles.critFrom, modificateur: regles.bonus });
+  const reussi = natural >= regles.critFrom || (natural > 1 && natural + regles.bonus >= 10);
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
   if (params.campaignId && sessionId) {
@@ -2051,8 +2052,8 @@ export async function rollDeathSaveForCharacter(
       campaignId: params.campaignId,
       expression,
       ast: ast as Json,
-      context: { modifier: 0 } as unknown as Json,
-      result: natural,
+      context: { modifier: regles.bonus } as unknown as Json,
+      result: natural + regles.bonus,
       detail: { who: ctx.entityName, what: "Jet contre la mort", dc: 10, verdict: reussi ? "success" : "fail", trace } as unknown as Json,
       rolledBy: "player",
       visibilityLevel: "public",

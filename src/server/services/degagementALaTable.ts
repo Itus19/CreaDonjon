@@ -147,7 +147,7 @@ export async function seDegagerALaTable(
   const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes, pnj });
   if (!prep.ok) return prep;
   const { apercu, agrippeur } = prep;
-  const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue);
+  const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue, pnj.conditions as readonly unknown[] | null);
   const lu = `${COMPETENCE_FR[apercu.competence]} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
   const phrase = `${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu}`;
   let reussi = jet.reussi;
