@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { ABILITIES, type Ability } from "@/src/core/rules/abilities";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { avancerLesAfflictions, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
+import { CLE_DU_MAL, avancerLesAfflictions, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import { insertFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -14,6 +14,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { avecLesSecrets, ecrireLeSecret } from "@/src/server/services/afflictionsSecretes";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
@@ -94,10 +95,13 @@ export async function effetsDesPorteurs(supabase: TypedClient, campaignId: strin
   const entites = porteurs.filter((p) => p.estPj && p.entityId).map((p) => p.entityId as string);
   const lignes = porteurs.filter((p) => !p.estPj && p.participant).map((p) => p.participant!.id);
   const rows = await listFeatureEffectsForBearers(supabase, { campaignId, entityIds: entites, participantIds: lignes });
-  return rows.flatMap((row) => {
-    const e = effectFromRow(row, row.entity_id ?? `participant:${row.combat_participant_id}`);
-    return e ? [e] : [];
-  });
+  return avecLesSecrets(
+    supabase,
+    rows.flatMap((row) => {
+      const e = effectFromRow(row, row.entity_id ?? `participant:${row.combat_participant_id}`);
+      return e ? [e] : [];
+    }),
+  );
 }
 
 /**
@@ -171,7 +175,7 @@ export async function jouerLaConsequence(
     const x = porteurDe(e.bearer);
     if (!x) continue;
     const ligne = effectToRow(e, e.ruleKey ?? "affliction");
-    await insertFeatureEffect(supabase, {
+    const row = await insertFeatureEffect(supabase, {
       campaignId: p.campaignId,
       bearer: x.estPj && x.entityId ? { entityId: x.entityId } : { participantId: x.participant!.id },
       label: ligne.label,
@@ -180,11 +184,13 @@ export async function jouerLaConsequence(
       duration: ligne.duration as unknown as Json,
       payload: ligne.payload as unknown as Json,
     });
+    await ecrireLeSecret(supabase, { effectId: row.id, campaignId: p.campaignId, effet: e });
   }
   const resolus: ResolvedEffect[] = [];
   for (const e of c.remplacer) {
     const ligne = effectToRow(e, e.ruleKey ?? "affliction");
     await updateFeatureEffect(supabase, e.instanceId, { duration: ligne.duration as unknown as Json, payload: ligne.payload as unknown as Json });
+    await ecrireLeSecret(supabase, { effectId: e.instanceId, campaignId: p.campaignId, effet: e });
     const vieux = p.avant.find((a) => a.instanceId === e.instanceId);
     for (const k of vieux?.conditions ?? []) if (!e.conditions.includes(k)) resolus.push({ action: "remove_condition", who: quiDe(e.bearer), key: k });
     for (const k of e.conditions) if (!(vieux?.conditions ?? []).includes(k)) resolus.push({ action: "apply_condition", who: quiDe(e.bearer), key: k });
@@ -291,8 +297,9 @@ export async function afflictionsAuxDegats(
   const lignes = blesses.filter((b) => b.cle.startsWith("participant:")).map((b) => b.cle.slice("participant:".length));
   const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [...new Set(entites)], participantIds: [...new Set(lignes)] });
   const reagit = rows.some((r) => {
-    const a = (r.payload as { affliction?: { famille?: string; reveil?: unknown; epuisement?: number } } | null)?.affliction;
-    return a !== undefined && ((a.famille === "poison" && a.reveil !== undefined) || (a.famille === "contagion" && (a.epuisement ?? 0) > 0));
+    const a = (r.payload as { affliction?: { cle?: string; ignore?: boolean; famille?: string; reveil?: unknown; epuisement?: number } } | null)?.affliction;
+    // Un mal déguisé ne dit rien de lui : on lit son secret pour savoir.
+    return a !== undefined && (a.cle === CLE_DU_MAL || (a.famille === "poison" && a.reveil !== undefined) || (a.famille === "contagion" && (a.epuisement ?? 0) > 0));
   });
   if (!reagit) return [];
   const faits: string[] = [];
@@ -316,7 +323,10 @@ export async function afflictionsAuxDegats(
  */
 export async function afflictionsAuDebutDuTour(supabase: TypedClient, p: { campaignId: string; callerId: string; entityId: string | null; participantId: string | null; moteur: MoteurDesAfflictions }): Promise<string[]> {
   const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: p.entityId ? [p.entityId] : [], participantIds: p.participantId ? [p.participantId] : [] });
-  const dus = rows.some((r) => (r.payload as { affliction?: { repetition?: { quand?: string } } } | null)?.affliction?.repetition?.quand === "debut_tour");
+  const dus = rows.some((r) => {
+    const a = (r.payload as { affliction?: { cle?: string; repetition?: { quand?: string } } } | null)?.affliction;
+    return a?.cle === CLE_DU_MAL || a?.repetition?.quand === "debut_tour";
+  });
   if (!dus) return [];
   const cle = p.entityId && rows.some((r) => r.entity_id === p.entityId) ? p.entityId : `participant:${p.participantId}`;
   return avancerLesAfflictionsEnBase(supabase, { campaignId: p.campaignId, callerId: p.callerId, moment: { kind: "debut_tour", acteur: cle }, seulement: [cle], note: "Début du tour : poison", moteur: p.moteur });
@@ -328,7 +338,7 @@ function propagationEnVue(rows: readonly { payload: unknown; entity_id: string |
     const a = (r.payload as { affliction?: { famille?: string; cle?: string } } | null)?.affliction;
     if (a?.famille !== "contagion" || !a.cle) return false;
     const cle = r.entity_id ?? `participant:${r.combat_participant_id}`;
-    return !sauf(cle) && contagionDuSrd(a.cle)?.propagation?.declencheur === declencheur;
+    return !sauf(cle) && (a.cle === CLE_DU_MAL || contagionDuSrd(a.cle)?.propagation?.declencheur === declencheur);
   });
 }
 

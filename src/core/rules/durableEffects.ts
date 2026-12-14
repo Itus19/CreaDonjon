@@ -6,7 +6,7 @@ import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
 import type { TriggerEvent } from "./triggers";
-import { zEtatDAffliction, type EtatDAffliction } from "./afflictions";
+import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
 import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
 
 /**
@@ -505,7 +505,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.tags ? { tags: e.tags } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
       ...(e.tirage ? { tirage: e.tirage } : {}),
-      ...(e.affliction ? { affliction: e.affliction } : {}),
+      // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.
+      ...(e.affliction ? { affliction: afflictionEnBase(e.affliction) } : {}),
     },
   };
 }

@@ -129,6 +129,7 @@ import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
 import { activeEffectsForSheet, effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
@@ -407,11 +408,15 @@ export async function resolveCharacterActionContext(
     choices: characterData.choices,
   };
 
-  const activeEffects = effectRows.flatMap((row) => {
-    const e = effectFromRow(row, entityId);
-    if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
-    return e ? [e] : [];
-  });
+  // V4-94 (choix A) : un mal pris à son insu se lit avec son secret quand l'appelant mène la partie.
+  const activeEffects = await avecLesSecrets(
+    supabase,
+    effectRows.flatMap((row) => {
+      const e = effectFromRow(row, entityId);
+      if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
+      return e ? [e] : [];
+    }),
+  );
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const sheet = characterSheet(

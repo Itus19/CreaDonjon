@@ -68,6 +68,7 @@ const FILTRES: Record<SaveTableName, Filtre> = {
   combat_participants: { colonne: "combats.campaign_id", jointure: "combats!combat_id!inner(campaign_id)", par: "partie" },
   entity_runtime_state: { ...PAR_FICHE, partieOuNul: true },
   entity_active_effects: { ...PAR_FICHE, partieOuNul: true },
+  affliction_secrets: PAR_PARTIE,
   entity_discoveries: PAR_PARTIE,
   entity_facet_discoveries: PAR_PARTIE,
   entity_attitudes: PAR_PARTIE,

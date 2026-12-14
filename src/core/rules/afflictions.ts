@@ -734,7 +734,7 @@ function avancerContagion(e: ActiveDurableEffect, a: EtatDAffliction, m: MomentD
       return {
         ...consequenceVide(),
         degats: [{ porteur: e.bearer, montant, type: crise.degats.type }],
-        poser: [effet(x, { id: `${k.cle}-crise`, label: `${a.ignore ? "Crise" : k.nom} : fou rire`, conditions: crise.etats, minutes: crise.dureeMinutes, repeatSave: { ability: s.caracteristique, dc: s.dd }, affliction: { cle: `${k.cle}-crise`, famille: "tension" } })],
+        poser: [effet(x, { id: `${k.cle}-crise`, label: `${a.ignore ? "Crise" : k.nom} : fou rire`, conditions: crise.etats, minutes: crise.dureeMinutes, repeatSave: { ability: s.caracteristique, dc: s.dd }, affliction: { cle: `${k.cle}-crise`, famille: "tension", ...(a.ignore ? { ignore: true as const } : {}) } })],
         faits: [`${qui} est pris d'un fou rire incontrôlable (${jet}) : ${montant} dégâts psychiques, ${etatsEnMots(crise.etats)}.`],
       };
     }
@@ -935,6 +935,41 @@ export function effetProlonge(p: Pose & { effet: EffetProlonge }, jets: Jets, ta
 }
 
 // --- ce que voit le navigateur (règle 5) --------------------------------------------
+
+// --- ce que lit la base : le secret du MJ à part (choix A, 14 décembre) ------
+
+/** La clé que porte, en base, un mal pris à son insu. */
+export const CLE_DU_MAL = "mal";
+
+/** L'affliction telle que la ligne d'effet la garde : déguisée si le porteur l'ignore. */
+export function afflictionEnBase(a: EtatDAffliction): EtatDAffliction {
+  return a.ignore ? { cle: CLE_DU_MAL, famille: a.famille, ignore: true, ...(a.dormante ? { dormante: true } : {}) } : a;
+}
+
+/** Le mal déguisé : la ligne d'effet le porte, lisible par la personne qui joue. */
+export function estDeguise(a: EtatDAffliction | undefined): boolean {
+  return a?.ignore === true && a.cle === CLE_DU_MAL;
+}
+
+/**
+ * Ce qu'on écrit d'un effet : un mal ignoré ne garde, dans sa ligne, que
+ * « mal », sa famille et s'il dort encore (la vue de la personne en a besoin) ;
+ * son vrai état part dans le secret, que seul le MJ lit.
+ */
+export function deguiser(e: ActiveDurableEffect, tables: TablesDAfflictions = AFFLICTIONS_SRD): { effet: ActiveDurableEffect; secret: { label: string; affliction: EtatDAffliction } | null } {
+  const a = e.affliction;
+  if (!a?.ignore || estDeguise(a)) return { effet: e, secret: null };
+  const vu = afflictionEnBase(a);
+  const base = a.cle.replace(/-crise$/, "");
+  const nom = poisonDuSrd(base, tables)?.nom ?? contagionDuSrd(base, tables)?.nom ?? a.cle;
+  return { effet: { ...e, affliction: vu }, secret: { label: nom, affliction: a } };
+}
+
+/** Rejoint le secret lu (par le MJ) à l'effet déguisé ; une donnée illisible laisse le déguisement. */
+export function devoiler(e: ActiveDurableEffect, secret: unknown): ActiveDurableEffect {
+  const lu = zEtatDAffliction.safeParse(secret);
+  return lu.success ? { ...e, affliction: lu.data } : e;
+}
 
 /**
  * Un effet tel qu'il peut partir vers le joueur qui porte l'affliction : un mal

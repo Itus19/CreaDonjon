@@ -23,6 +23,9 @@ import {
   poisonDuSrd,
   prixDeLaDoseCp,
   propagationParEmanation,
+  deguiser,
+  devoiler,
+  estDeguise,
   convalescenceFaite,
   propagationParContact,
   prochaineAube,
@@ -412,6 +415,33 @@ describe("ce qui part au navigateur (règle 5)", () => {
     expect(afflictionPourLeJoueur(connu)).toBe(connu);
     const incub = exposerALaContagion(contagionDuSrd("cackle-fever")!, { ...pose, typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([], [3])).poser[0]!;
     expect(afflictionPourLeJoueur(incub)).toBeNull();
+  });
+});
+
+describe("ce que lit la base (choix A : le secret du MJ à part)", () => {
+  it("la ligne d'effet ne garde que le mal déguisé ; le secret garde le vrai état, et le dévoile", () => {
+    const serum = exposerAuPoison(P("truth-serum"), { ...pose, aSonInsu: true }, jets([2])).poser[0]!;
+    const { effet, secret } = deguiser(serum);
+    expect(JSON.stringify(effectToRow(effet, effet.ruleKey ?? "affliction"))).not.toMatch(/truth-serum|Sérum/);
+    expect(effet.affliction).toEqual({ cle: "mal", famille: "poison", ignore: true });
+    expect(estDeguise(effet.affliction)).toBe(true);
+    expect(secret).toMatchObject({ label: "Sérum de vérité", affliction: { cle: "truth-serum", ignore: true } });
+    expect(devoiler(effet, secret!.affliction).affliction).toEqual(serum.affliction);
+    // Une donnée qui ne se lit pas : le déguisement reste, rien n'est inventé.
+    expect(devoiler(effet, { cle: 3 }).affliction).toEqual(effet.affliction);
+  });
+  it("un mal connu n'a pas de secret ; un mal qui dort garde « dort » pour la vue de la personne", () => {
+    const connu = exposerAuPoison(P("truth-serum"), pose, jets([2])).poser[0]!;
+    expect(deguiser(connu)).toEqual({ effet: connu, secret: null });
+    const larmes = exposerAuPoison(P("midnight-tears"), { ...pose, aSonInsu: true }, jets([])).poser[0]!;
+    expect(afflictionPourLeJoueur(deguiser(larmes).effet)).toBeNull();
+  });
+  it("la crise d'une Fièvre rieuse ignorée ne dit pas son nom", () => {
+    const fievre = contagionDuSrd("cackle-fever")!;
+    let effets = exposerALaContagion(fievre, { ...pose, aSonInsu: true, typeDeCreature: "humanoid", espece: null, dejaAtteinte: false }, jets([], [1])).poser;
+    effets = appliquer(effets, avancerLesAfflictions(effets, { kind: "temps", jusqua: pose.maintenant + MINUTES_PAR_JOUR }, jets([]), ctx));
+    const crise = avancerLesAfflictions(effets, { kind: "degats", porteur: "pj", type: "slashing", maintenant: 0, round: 1 }, jets([1], [4]), ctx).poser[0]!;
+    expect(JSON.stringify(deguiser(crise).effet)).not.toMatch(/cackle|Fièvre/);
   });
 });
 
