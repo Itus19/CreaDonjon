@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "../../i18n/fr";
-import { allumer, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { DIRECTIONS_DU_PLAN_FR, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR, TOURNER_LA_LANTERNE_FR } from "../../i18n/fr";
+import { allumer, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -88,5 +88,17 @@ describe("V4-187 — « j'allume ma torche » en solo", () => {
       { pos: { x: 1, y: 2 }, bright: 6, dim: 6 },
       { pos: { x: 1, y: 2 }, bright: 18, dim: 18, vers: -90 },
     ]);
+  });
+
+  it("lit « je tourne ma lanterne vers… » : une direction nommée, ou ce qui suit (une créature)", () => {
+    const lire = (t: string) => lireTournerLaLanterne(t, TOURNER_LA_LANTERNE_FR, DIRECTIONS_DU_PLAN_FR);
+    expect(lire("Je tourne ma lanterne vers le nord-est.")?.angle).toBe(-45);
+    expect(lire("j'oriente la lanterne vers le sud")?.angle).toBe(90);
+    expect(lire("Je braque ma lanterne vers l'ogre")).toMatchObject({ angle: null });
+    expect(lire("Je braque ma lanterne vers l'ogre")?.reste).toContain("ogre");
+    expect(Number.isNaN(lire("je tourne ma lanterne derrière moi")?.angle)).toBe(true);
+    expect(lire("j'allume ma lanterne")).toBeNull();
+    expect(lire("je tourne ma lanterne vers l'ogre qui est blessé")?.angle).toBeNull();
+    expect(lire("je tourne ma lanterne vers l'est")?.angle).toBe(0);
   });
 });

@@ -2,10 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
-import { allumer, baisserLeCapuchon, capuchonBaisse, flasqueDHuile, tournerLeFaisceau, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
+import { allumer, baisserLeCapuchon, capuchonBaisse, flasqueDHuile, lireTournerLaLanterne, tournerLeFaisceau, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import type { SceneState } from "@/src/core/rules/scene";
-import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "@/src/i18n/fr";
+import { DIRECTIONS_DU_PLAN_FR, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR, TOURNER_LA_LANTERNE_FR } from "@/src/i18n/fr";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -187,6 +188,8 @@ export async function lumiereSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; text: string; scene: SceneState | null },
 ): Promise<{ geste: ActionCommuneJouee["geste"] | null; fait: string } | null> {
+  const tourne = await lanterneSolo(supabase, p);
+  if (tourne) return { geste: null, fait: tourne };
   const lu = lireGesteDeLumiere(p.text, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR);
   if (!lu) return null;
   const sac = await lireLeSac(supabase, p.ctx.entityId);
@@ -204,4 +207,57 @@ export async function lumiereSolo(
   }
   const r = await gesteDeLumiere(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, userId: p.callerId, ligneId: ligne.id, geste: lu.geste, solo: true });
   return { geste, fait: r.ok ? `${nom} ${r.phrase}.` : `${nom} ne peut pas : ${REFUS_FR[r.reason]}.` };
+}
+
+const sansAccents = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * V4-187 (esquisse A) — en solo, « je tourne ma lanterne vers le nord » ou
+ * « … vers l'ogre » (une créature du combat, ou une personne présente dans
+ * la pièce), « … derrière moi » (le demi-tour). Aucune action. `null` : la
+ * phrase ne parle pas de tourner la lanterne.
+ */
+async function lanterneSolo(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; text: string; scene: SceneState | null },
+): Promise<string | null> {
+  const lu = lireTournerLaLanterne(p.text, TOURNER_LA_LANTERNE_FR, DIRECTIONS_DU_PLAN_FR);
+  if (!lu) return null;
+  const nom = p.ctx.entityName;
+  const lanterne = p.ctx.activeEffects.find((e) => e.faisceau);
+  if (!lanterne?.faisceau) return `${nom} n'a pas de lanterne sourde allumée.`;
+  // Les places du plan : les lignes du combat, sinon le plan de la pièce (les personnes présentes, nommées en une lecture).
+  let ici: Point | null = null;
+  const autres: { nom: string; pos: Point }[] = [];
+  if (p.scene?.activeCombatId) {
+    const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.scene.activeCombatId });
+    for (const l of lignes) {
+      if (l.pos_x === null || l.pos_y === null) continue;
+      const pos = { x: Number(l.pos_x), y: Number(l.pos_y) };
+      if (l.entity_id === p.ctx.entityId) ici = pos;
+      else if ((l.hp_current ?? 1) > 0) autres.push({ nom: l.label, pos });
+    }
+  } else if (p.scene?.positions && p.scene.positions.locationId === p.scene.locationId && p.scene.positions.room === pieceCourante(p.scene)) {
+    const at = p.scene.positions.at;
+    ici = at[p.ctx.entityId] ?? null;
+    const ids = Object.keys(at).filter((id) => id !== p.ctx.entityId);
+    if (lu.angle === null && ids.length > 0) for (const e of await listEntitiesByIds(supabase, ids)) if (at[e.id]) autres.push({ nom: e.name, pos: at[e.id]! });
+  }
+  if (!ici) return `${nom} tourne sa lanterne sourde ; sans place sur le plan, sa direction reste au récit.`;
+  let angle = lu.angle;
+  if (angle !== null && Number.isNaN(angle)) {
+    if (lanterne.faisceau.vers === undefined) return `${nom} tourne sa lanterne sourde, mais elle n'éclairait encore nulle part en particulier : il faut dire vers où.`;
+    angle = lanterne.faisceau.vers + 180;
+  }
+  let vers: Point | null = null;
+  if (angle !== null) {
+    const r = (angle * Math.PI) / 180;
+    vers = { x: ici.x + Math.cos(r), y: ici.y + Math.sin(r) };
+  } else {
+    const reste = sansAccents(lu.reste);
+    vers = autres.find((a) => a.nom.split(/[\s'’\-,]+/).some((m) => m.length >= 3 && reste.includes(sansAccents(m))))?.pos ?? null;
+  }
+  if (!vers) return `${nom} tourne sa lanterne sourde, mais vers où ? Un point cardinal ou une personne présente.`;
+  const r = await tournerLaLanterne(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, userId: p.callerId, vers });
+  return r.ok ? `${nom} ${r.phrase}.` : `${nom} ne peut pas tourner sa lanterne.`;
 }

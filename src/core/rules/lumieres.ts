@@ -184,3 +184,26 @@ export function lireGesteDeLumiere(
   }
   return null;
 }
+
+/**
+ * V4-187 (esquisse A) — « je tourne ma lanterne vers le nord », « … vers
+ * l'ogre » : ce qui suit la tournure (`reste`, normalisé), et la direction
+ * en degrés si elle est nommée (`derriere` : `NaN`, le demi-tour ; à
+ * l'appelant de la lire depuis le faisceau actuel). `null` : pas une phrase
+ * de lanterne.
+ */
+export function lireTournerLaLanterne(
+  texte: string,
+  lexique: Readonly<Record<"tourner", readonly string[]>>,
+  directions: readonly (readonly [string, number])[],
+): { reste: string; angle: number | null } | null {
+  const lue = premiereTournure(texte, lexique, ["tourner"] as const);
+  if (!lue) return null;
+  const reste = ` ${normalizeForMatching(lue.reste).replace(/[-'’]/g, " ")} `;
+  // Un point cardinal compte après « vers le », « au », « à l' », « plein » : « l'ogre qui est blessé » n'est pas l'est.
+  const dir = directions.find(([mot]) => {
+    const m = normalizeForMatching(mot).replace(/-/g, " ");
+    return Number.isNaN(directions.find(([x]) => x === mot)?.[1]) ? reste.includes(` ${m} `) : [" vers le ", " vers l ", " vers ", " au ", " a l ", " plein "].some((avant) => reste.includes(`${avant}${m} `));
+  });
+  return { reste: lue.reste, angle: dir ? dir[1] : null };
+}

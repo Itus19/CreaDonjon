@@ -1,5 +1,6 @@
 import "server-only";
 import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
+import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
@@ -304,7 +305,7 @@ export async function placerDansLePlan(
   }
   const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
   if (!lu) return { scene, faits: [], remarques: [] };
-  const placed = await deplacer(supabase, scene, lu, params);
+  const placed = await deplacer(supabase, scene, lu, { ...params, campaignId: params.remarquer?.campaignId ?? params.opportunite?.campaignId });
   if (!params.remarquer) return { ...placed, remarques: [] };
 
   // V3.2-126 — la Perception passive, sur ce que le personnage voit de la pièce depuis sa place.
@@ -371,7 +372,7 @@ async function deplacer(
   supabase: TypedClient,
   scene: SceneState,
   lu: PlanDuLieu,
-  params: { pcId: string; text: string },
+  params: { pcId: string; text: string; /** V4-187 : la partie, pour que la lanterne sourde suive le pas. */ campaignId?: string },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const { plan } = lu;
   const tenu = positionsAJour(scene, lu, params.pcId);
@@ -391,7 +392,16 @@ async function deplacer(
   if (!target) return { scene: next, faits: [] };
   const moved = approach(plan, next.positions.at, params.pcId, target);
   if (!moved) return { scene: next, faits: [] };
+  const avant = next.positions.at[params.pcId];
   next = poserLePj(next, lu, { pcId: params.pcId, entry, point: moved.point });
+  // V4-187 (esquisse A) : sa lanterne sourde regarde dans le sens de son pas.
+  if (params.campaignId && avant) {
+    try {
+      await lanterneSuitLePas(supabase, { campaignId: params.campaignId, entityId: params.pcId, de: avant, a: moved.point });
+    } catch (e) {
+      console.error("V4-187 : lanterne sourde non tournée après le pas", params.pcId, e);
+    }
+  }
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   return { scene: next, faits: [`Le personnage se déplace près ${deLandmark(vers)} (${String(moved.metres).replace(".", ",")} m).`] };
 }
@@ -828,6 +838,12 @@ export async function pasDuPjEnCombat(
     } catch (e) {
       console.error("V4-187 : flammes non soufflées après le pas du personnage", combat.id, e);
     }
+  }
+  // V4-187 (esquisse A) : sa lanterne sourde regarde dans le sens de son pas.
+  try {
+    await lanterneSuitLePas(supabase, { campaignId: combat.campaign_id, entityId: params.pcId, de: at[pj.id]!, a: pas.point });
+  } catch (e) {
+    console.error("V4-187 : lanterne sourde non tournée après le pas du personnage", combat.id, e);
   }
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
   const ici = { ...at, [pj.id]: pas.point };

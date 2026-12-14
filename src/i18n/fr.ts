@@ -308,6 +308,21 @@ export const MOTS_DES_LUMIERES_FR: Readonly<Record<string, readonly string[]>> =
   lamp: ["lampe"],
 };
 
+/** V4-187 (esquisse A) — « je tourne ma lanterne vers… » (lanterne sourde), lu sans modèle en solo. Normalisées sans accents. */
+export const TOURNER_LA_LANTERNE_FR = {
+  tourner: [
+    "je tourne ma lanterne", "je tourne la lanterne", "je braque ma lanterne", "je braque la lanterne", "je pointe ma lanterne", "je pointe la lanterne",
+    "j'oriente ma lanterne", "j oriente ma lanterne", "j'oriente la lanterne", "j oriente la lanterne", "je dirige ma lanterne", "je dirige la lanterne",
+    "j'eclaire vers", "j eclaire vers", "je braque le faisceau", "je tourne le faisceau",
+  ],
+} as const;
+
+/** V4-187 — les directions du plan en mots (0 = l'est, +y vers le sud), la plus précise d'abord. */
+export const DIRECTIONS_DU_PLAN_FR: readonly (readonly [string, number])[] = [
+  ["nord-est", -45], ["nord est", -45], ["nord-ouest", -135], ["nord ouest", -135], ["sud-est", 45], ["sud est", 45], ["sud-ouest", 135], ["sud ouest", 135],
+  ["nord", -90], ["sud", 90], ["est", 0], ["ouest", 180], ["derriere moi", NaN], ["derriere", NaN],
+];
+
 /** V4-187 — « je tourne le vent » (Bourrasque), lu sans modèle en solo (`lireTournerLeVent`). Normalisées sans accents. */
 export const TOURNER_LE_VENT_FR = {
   tourner: [

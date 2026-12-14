@@ -7,6 +7,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "@/src/core/rules/activation";
 import { effectToRow } from "@/src/core/rules/durableEffects";
+import { allumer, lumiereDeLObjet } from "@/src/core/rules/lumieres";
 import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
 
 vi.mock("server-only", () => ({}));
@@ -18,6 +19,8 @@ const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
 const { buildIntentBarData } = await import("./turnIntent");
 const { dirigerLeVentEnSolo, tournerLeVentSolo } = await import("./dirigerLeVent");
+const { lumiereSolo } = await import("./lumieresPortees");
+const { lanterneSuitLePas } = await import("./lanterneAuPas");
 
 /**
  * V4-179 (esquisse C) — en solo, le moteur pose le Mur de feu de Mira entre
@@ -157,6 +160,33 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     const encore = await tournerLeVentSolo(client(), { ctx, campaignId, callerId: gm.id, text: "je tourne le vent vers le gobelin", scene });
     expect(encore?.fait).toContain("garde sa direction");
     expect(Math.abs((await aim()) ?? 0)).toBe(180);
+    await admin.from("entity_active_effects").delete().eq("id", e!.id);
+  }, 90000);
+
+  it("V4-187 (esquisse A) — « je tourne ma lanterne vers le mercenaire », vers le nord, derrière moi ; puis elle suit le pas", async () => {
+    const e0 = allumer(lumiereDeLObjet("lantern-bullseye")!, { ligneId: "s1", porteur: mira, round: 1 });
+    const row = effectToRow(e0, "lantern-bullseye");
+    const { data: e } = await admin
+      .from("entity_active_effects")
+      .insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: e0.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json })
+      .select("id")
+      .single();
+    const vers = async () => ((await admin.from("entity_active_effects").select("payload").eq("id", e!.id).single()).data?.payload as { faisceau?: { vers?: number } } | null)?.faisceau?.vers;
+    const scene = { activeCombatId: combatId } as unknown as SceneState;
+    const dire = async (text: string) => {
+      const ctx = await resolveCharacterActionContext(client(), mira, campaignId, "fr");
+      if (!ctx) throw new Error("fiche");
+      return lumiereSolo(client(), { ctx, campaignId, callerId: gm.id, text, scene });
+    };
+    const r1 = await dire("Je tourne ma lanterne vers le mercenaire");
+    expect(r1).toEqual({ geste: null, fait: "Mira tourne sa lanterne sourde vers l'ouest." });
+    expect(Math.abs((await vers()) ?? 0)).toBe(180);
+    expect((await dire("je tourne ma lanterne vers le nord"))?.fait).toContain("vers le nord");
+    expect(await vers()).toBe(-90);
+    expect((await dire("je tourne ma lanterne derrière moi"))?.fait).toContain("vers le sud");
+    expect(await vers()).toBe(90);
+    await lanterneSuitLePas(client(), { campaignId, entityId: mira, de: { x: 0, y: 0 }, a: { x: 3, y: 0 } });
+    expect(await vers()).toBe(0);
     await admin.from("entity_active_effects").delete().eq("id", e!.id);
   }, 90000);
 
