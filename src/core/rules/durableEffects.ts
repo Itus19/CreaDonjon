@@ -77,6 +77,11 @@ export interface ActiveDurableEffect {
   spellLevel?: number;
   /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
   tags?: EffectTag[];
+  /**
+   * V4-187 : une lumière en cône (la lanterne sourde) : vive puis faible au-delà, en mètres, vers `vers`
+   * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
+   */
+  faisceau?: { bright: number; dim: number; vers?: number };
   /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
   conduct?: ConductBrick;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
@@ -482,6 +487,8 @@ export const zStoredEffectPayload = z.object({
   /** V4-112 : absents des lignes antérieures. */
   spellLevel: z.number().int().min(0).max(9).optional(),
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
+  /** V4-187 : absent des lignes antérieures. */
+  faisceau: z.object({ bright: z.number().nonnegative(), dim: z.number().nonnegative(), vers: z.number().optional() }).optional(),
   /** V4-114 : absent des lignes antérieures. */
   conduct: zConductBrick.optional(),
   tirage: zTirageDeConduite.optional(),
@@ -525,6 +532,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.form ? { form: e.form } : {}),
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
+      ...(e.faisceau ? { faisceau: e.faisceau } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
       ...(e.tirage ? { tirage: e.tirage } : {}),
     },

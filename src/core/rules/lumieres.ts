@@ -32,6 +32,8 @@ export interface LumiereDObjet {
   huile?: true;
   /** La torche et la bougie se consument : leur temps écoulé, il n'en reste rien au sac. */
   seConsume?: true;
+  /** La lanterne sourde éclaire en cône, qu'on tourne (`faisceau` de l'effet), pas en rond. */
+  cone?: true;
 }
 
 /** La boîte d'allume-feu : avec elle, allumer une torche, une bougie, une lampe ou une lanterne prend une action Bonus. */
@@ -42,8 +44,8 @@ const LUMIERES: readonly LumiereDObjet[] = [
   { cle: "candle", nom: "une bougie", defini: "la bougie", allumee: "Bougie allumée", vive: 1.5, faible: 1.5, minutes: 60, flammeNue: true, seConsume: true },
   { cle: "lamp", nom: "une lampe", defini: "la lampe", allumee: "Lampe allumée", vive: 4.5, faible: 9, minutes: 360, flammeNue: true, huile: true },
   { cle: "lantern-hooded", nom: "sa lanterne à capuchon", defini: "la lanterne à capuchon", allumee: "Lanterne à capuchon allumée", vive: 9, faible: 9, minutes: 360, flammeNue: false, capuchon: true, huile: true },
-  // Son cône de 18 m se lit comme un rayon : la vue ne connaît pas encore de lumière dirigée.
-  { cle: "lantern-bullseye", nom: "sa lanterne sourde", defini: "la lanterne sourde", allumee: "Lanterne sourde allumée", vive: 18, faible: 18, minutes: 360, flammeNue: false, huile: true },
+  // Un cône de 18 m de lumière vive, puis 18 m de faible (`faisceau`) : il éclaire en rond tant qu'on ne l'a pas tourné.
+  { cle: "lantern-bullseye", nom: "sa lanterne sourde", defini: "la lanterne sourde", allumee: "Lanterne sourde allumée", vive: 18, faible: 18, minutes: 360, flammeNue: false, huile: true, cone: true },
 ];
 
 /** Ce qu'éclaire un objet du sac, par sa clé de règle ; `null` s'il ne s'allume pas. */
@@ -71,7 +73,9 @@ export function allumer(l: LumiereDObjet, at: { ligneId: string; porteur: string
     bearer: at.porteur,
     source: at.porteur,
     conditions: [],
-    modifiers: modificateurs(l.vive, l.faible),
+    // Le cône ne passe pas par la fiche (elle ne connaît que des rayons) : il est lu comme une source à part (`sourcesPortees`).
+    modifiers: l.cone ? [] : modificateurs(l.vive, l.faible),
+    ...(l.cone ? { faisceau: { bright: l.vive, dim: l.faible } } : {}),
     concentration: false,
     endsOn: [],
     remainingRounds: l.minutes * ROUNDS_PAR_MINUTE,
@@ -84,6 +88,28 @@ export function allumer(l: LumiereDObjet, at: { ligneId: string; porteur: string
     item: `item:${at.ligneId}`,
     ...(l.flammeNue ? { tags: ["open_flame" as const] } : {}),
   };
+}
+
+/** Tourner une lumière en cône vers `vers` (degrés, 0 = +x) ; rien pour une autre lumière. */
+export function tournerLeFaisceau(e: ActiveDurableEffect, vers: number): ActiveDurableEffect {
+  if (!e.faisceau) return e;
+  const v = ((Math.round(vers) % 360) + 360) % 360;
+  return { ...e, faisceau: { ...e.faisceau, vers: v > 180 ? v - 360 : v } };
+}
+
+/**
+ * Les lumières que porte quelqu'un, posé en `pos`, pour la vue : la lumière
+ * de sa fiche (en rond, `sheet.light`) et chaque faisceau de ses effets.
+ */
+export function sourcesPortees(
+  pos: { x: number; y: number },
+  lumiereDeFiche: { bright: number; dim: number } | null,
+  effets: readonly ActiveDurableEffect[],
+): { pos: { x: number; y: number }; bright: number; dim: number; vers?: number }[] {
+  return [
+    ...(lumiereDeFiche ? [{ pos, ...lumiereDeFiche }] : []),
+    ...effets.flatMap((e) => (e.faisceau ? [{ pos, bright: e.faisceau.bright, dim: e.faisceau.dim, ...(e.faisceau.vers !== undefined ? { vers: e.faisceau.vers } : {}) }] : [])),
+  ];
 }
 
 /** La lanterne à capuchon, capuchon baissé (1,50 m de lumière faible) ou relevé. */

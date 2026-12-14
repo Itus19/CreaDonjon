@@ -1,4 +1,5 @@
 import "server-only";
+import { sourcesPortees } from "@/src/core/rules/lumieres";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
 import { sortieTouchee } from "@/src/core/worldgen/ville/flanerie";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
@@ -111,7 +112,7 @@ async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Context
   const fiche = ficheLue ?? (await resolveCharacterActionContext(supabase, pcId, campaignId, "fr"));
   if (ctx.combat) return vueDuCombat(ctx, ctx.combat.rows, fiche);
   const from = positionDuPj(scene, pcId);
-  const carried = fiche?.sheet.light && from ? [{ pos: from, ...fiche.sheet.light }] : [];
+  const carried = fiche && from ? sourcesPortees(from, fiche.sheet.light, fiche.activeEffects) : [];
   const light = planLight(lu.plan, { ambient: ambientIn(scene.lighting, lu.exposure), daylight: scene.lighting, carried });
   const sight = from ? planSight(lu.plan, from) : new Set<number>();
   const at = scene.positions?.at ?? {};
@@ -140,7 +141,7 @@ function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPl
   const at = positionsDuCombat(rows);
   const pj = rows.find((r) => r.entity_id === pcId);
   const from = pj ? (at[pj.id] ?? null) : null;
-  const carried = fiche?.sheet.light && from ? [{ pos: from, ...fiche.sheet.light }] : [];
+  const carried = fiche && from ? sourcesPortees(from, fiche.sheet.light, fiche.activeEffects) : [];
   const light = planLight(lu.plan, { ambient: ambientIn(scene.lighting, lu.exposure), daylight: scene.lighting, carried });
   const sight = from ? planSight(lu.plan, from) : new Set<number>();
   const people = rows.flatMap((r) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "../../i18n/fr";
-import { allumer, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { allumer, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -76,5 +76,17 @@ describe("V4-187 — « j'allume ma torche » en solo", () => {
     expect(ligneConsumee(b, "duration")).toBe("l3");
     expect(ligneConsumee(t, "ended")).toBeNull();
     expect(ligneConsumee(l, "duration")).toBeNull();
+  });
+
+  it("la lanterne sourde éclaire en cône : rien sur la fiche, un faisceau qu'on tourne", () => {
+    const l = allumer(lumiereDeLObjet("lantern-bullseye")!, { ligneId: "l4", porteur: "ilse", round: null });
+    expect(l.modifiers).toEqual([]);
+    expect(l.faisceau).toEqual({ bright: 18, dim: 18 });
+    const tournee = tournerLeFaisceau(l, 270);
+    expect(tournee.faisceau).toEqual({ bright: 18, dim: 18, vers: -90 });
+    expect(sourcesPortees({ x: 1, y: 2 }, { bright: 6, dim: 6 }, [tournee])).toEqual([
+      { pos: { x: 1, y: 2 }, bright: 6, dim: 6 },
+      { pos: { x: 1, y: 2 }, bright: 18, dim: 18, vers: -90 },
+    ]);
   });
 });

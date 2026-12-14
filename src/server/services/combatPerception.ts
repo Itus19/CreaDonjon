@@ -1,4 +1,5 @@
 import "server-only";
+import { sourcesPortees } from "@/src/core/rules/lumieres";
 import { lisLesMarques, passiveEnSituation } from "@/src/core/rules/situation";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
@@ -50,7 +51,7 @@ export function perceptionIsTrivial(combat: Pick<CombatRow, "lighting">, rows: r
 }
 
 /** Un PJ vu par le moteur : ses sens et sa lumière viennent de sa fiche ; sa Perception passive aussi. */
-function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionContext): { who: Perceiver; passive: number; light: LightSource | null; ctx: CharacterActionContext } {
+function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionContext): { who: Perceiver; passive: number; lumieres: LightSource[]; ctx: CharacterActionContext } {
   const senses: Perceiver["senses"] = {};
   for (const [k, v] of Object.entries(ctx.sheet.senses)) if (v && v.value > 0) senses[k as keyof Perceiver["senses"]] = v.value;
   const pos = posOf(row);
@@ -58,7 +59,8 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
     // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
     who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities) },
     passive: ctx.sheet.passives.perception.value,
-    light: pos && ctx.sheet.light ? { pos, bright: ctx.sheet.light.bright, dim: ctx.sheet.light.dim } : null,
+    // V4-187 : la lumière de la fiche en rond, et la lanterne sourde, un cône à part.
+    lumieres: pos ? sourcesPortees(pos, ctx.sheet.light, ctx.activeEffects) : [],
     ctx,
   };
 }
@@ -119,7 +121,7 @@ export async function recomputeMasking(
       : null;
     const monde: PerceptionWorld = {
       ambient: lightingOf(params.combat),
-      sources: vus.flatMap((v) => (v.light ? [v.light] : [])),
+      sources: vus.flatMap((v) => v.lumieres),
       planned: rows.filter((r) => posOf(r) !== null).length >= 2,
       zones: zonesVue,
     };
@@ -174,8 +176,7 @@ export async function lumiereEnPlace(
   const fiches = await Promise.all(pjs.map((r) => params.loaded?.find((c) => c.entityId === r.entity_id) ?? resolveCharacterActionContext(supabase, r.entity_id!, params.campaignId, params.locale)));
   const sources = pjs.flatMap((r, i) => {
     const fiche = fiches[i];
-    const lumiere = fiche ? perceiverFromSheet(r, fiche).light : null;
-    return lumiere ? [lumiere] : [];
+    return fiche ? perceiverFromSheet(r, fiche).lumieres : [];
   });
   return lightAt(pos, { ambient, sources, zones });
 }
@@ -252,12 +253,12 @@ export async function attackSightFor(
       if (ctx) return perceiverFromSheet(r, ctx);
     }
     const s = await perceiverFromStatBlock(supabase, r, params.worldId, params.locale);
-    return { who: s.who, passive: s.passive ?? 10, light: null, ctx: null };
+    return { who: s.who, passive: s.passive ?? 10, lumieres: [] as LightSource[], ctx: null };
   };
   const [a, t] = await Promise.all([vu(params.attacker), vu(params.target)]);
   const monde: PerceptionWorld = {
     ambient: lightingOf(params.combat),
-    sources: [a.light, t.light].flatMap((l) => (l ? [l] : [])),
+    sources: [...a.lumieres, ...t.lumieres],
     planned: params.rows.filter((r) => posOf(r) !== null).length >= 2,
     zones: zonesVue,
   };
@@ -326,22 +327,22 @@ export async function vuesPourSeCacher(
   const moi: Perceiver = { ...(moiSheet?.who ?? { id: params.who.id, pos: posOf(params.who), senses: {} }), conditions: conditionsOf(params.who).filter((c) => c !== "hidden") };
   const trivial = perceptionIsTrivial(params.combat, [params.who, ...ennemis]) && zonesVue.length === 0;
   const vus = trivial
-    ? ennemis.map((e) => ({ e, who: null as Perceiver | null, light: null as LightSource | null }))
+    ? ennemis.map((e) => ({ e, who: null as Perceiver | null, lumieres: [] as LightSource[] }))
     : await Promise.all(
         ennemis.map(async (e) => {
           if (e.entity_id && params.pcEntityIds.has(e.entity_id)) {
             const ctx = await resolveCharacterActionContext(supabase, e.entity_id, params.campaignId, params.locale);
             if (ctx) {
               const p = perceiverFromSheet(e, ctx);
-              return { e, who: p.who, light: p.light };
+              return { e, who: p.who, lumieres: p.lumieres };
             }
           }
-          return { e, who: (await perceiverFromStatBlock(supabase, e, params.worldId, params.locale)).who, light: null };
+          return { e, who: (await perceiverFromStatBlock(supabase, e, params.worldId, params.locale)).who, lumieres: [] as LightSource[] };
         }),
       );
   const monde: PerceptionWorld = {
     ambient: lightingOf(params.combat),
-    sources: [moiSheet?.light ?? null, ...vus.map((v) => v.light)].flatMap((l) => (l ? [l] : [])),
+    sources: [...(moiSheet?.lumieres ?? []), ...vus.flatMap((v) => v.lumieres)],
     planned: true,
     zones: zonesVue,
   };
