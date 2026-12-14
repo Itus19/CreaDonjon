@@ -19,7 +19,7 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
-import { campDeLaLigne, lireLesZones } from "@/src/server/services/zonesLecture";
+import { campDeLaLigne, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -45,6 +45,51 @@ export async function solDifficileDuLieu(
     neigeDehors = meteo.exposure === "outdoor" && meteo.weather.precipitation === "snow";
   }
   return terrainDifficileDuLieu({ noms: [lieu?.name ?? "", piece ?? ""], mots: DIFFICULT_GROUND_WORDS_FR, neigeDehors });
+}
+
+/** V4-182 — les zones du combat lues une fois, de quoi dire le facteur de terrain de chaque ligne. */
+export interface ZonesDuTerrain {
+  scene: ScèneDesZones;
+  pcIds: ReadonlySet<string>;
+}
+
+/**
+ * Les zones du combat pour le coût du pas. Une panne rend `null` : le pas se
+ * compte alors sans elles (le journal du serveur le dit).
+ *
+ * Coût : les personnages de la partie, les effets du combat.
+ */
+export async function lireZonesDuTerrain(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; rows: readonly CombatParticipantRow[] },
+): Promise<ZonesDuTerrain | null> {
+  try {
+    const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.rows, pcEntityIds: pcIds, callerIsGm: true });
+    return { scene, pcIds };
+  } catch (e) {
+    console.error("Zones du combat illisibles pour le coût du pas", p.combatId, e);
+    return null;
+  }
+}
+
+/**
+ * Le facteur de terrain des zones qui touchent cette ligne (terrain difficile,
+ * D6 : le clerc ne se ralentit pas dans ses Esprits gardiens) ; `undefined`
+ * quand aucune n'en pose.
+ */
+export function facteurDesZonesPour(
+  z: ZonesDuTerrain | null,
+  ligne: CombatParticipantRow,
+  trajet?: { de: Point; vers: Point },
+): ((pt: Point) => number) | undefined {
+  if (!z) return undefined;
+  const creature = { id: porteurDeLaLigne(ligne, z.pcIds), team: campDeLaLigne(ligne, z.pcIds) };
+  const touchent = z.scene.zones.filter((zone) => zone.zone.scene?.difficult_terrain && toucheParLaZone(zone, creature, z.scene.campDe));
+  // V4-187 : marcher contre une Bourrasque coûte double, comme un terrain difficile.
+  const contraires = trajet ? ventsContraires(z.scene.zones, trajet.de, trajet.vers) : [];
+  if (touchent.length === 0 && contraires.length === 0) return undefined;
+  return (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((zone) => dansLaZone(zone, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
 }
 
 /**
@@ -84,21 +129,8 @@ export async function terrainDuPjEnCombat(
     allie: r.is_ally === p.pj.is_ally,
     neutralise: (r.hp_current ?? 1) <= 0 || etatsDeLaLigne(r, undefined, definitions).etats.includes("incapacitated"),
   }));
-
-  // Les zones qui le touchent : une panne ne bloque pas le pas, il se compte sans elles.
-  let facteurDesZones: ((pt: Point) => number) | undefined;
-  try {
-    const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.rows, pcEntityIds: pcIds, callerIsGm: true });
-    const creature = { id: porteurDeLaLigne(p.pj, pcIds), team: campDeLaLigne(p.pj, pcIds) };
-    const touchent = scene.zones.filter((z) => z.zone.scene?.difficult_terrain && toucheParLaZone(z, creature, scene.campDe));
-    const ici = p.at[p.pj.id];
-    const contraires = ici && p.vers ? ventsContraires(scene.zones, ici, p.vers) : [];
-    if (touchent.length > 0 || contraires.length > 0)
-      facteurDesZones = (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((z) => dansLaZone(z, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
-  } catch (e) {
-    console.error("Zones du combat illisibles pour le coût du pas", p.combatId, e);
-  }
+  const ici = p.at[p.pj.id];
+  const facteurDesZones = facteurDesZonesPour(await lireZonesDuTerrain(supabase, p), p.pj, ici && p.vers ? { de: ici, vers: p.vers } : undefined);
   // V4-181 : sous Forme gazeuse, il entre dans l'espace des autres et l'occupe.
   const penetre = Array.isArray(p.pj.conditions) && p.pj.conditions.some((c) => typeof c === "string" && c === MARQUE_FORME_GAZEUSE);
   return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, penetre, ...(facteurDesZones ? { facteurDesZones } : {}) });

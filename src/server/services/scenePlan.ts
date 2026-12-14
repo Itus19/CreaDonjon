@@ -23,7 +23,8 @@ import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
 import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
-import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, elanDuSaut, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
+import { hauteurDuMeuble } from "@/src/core/worldgen/hauteurDesMeubles";
+import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, elanDuSaut, obstacleDuSaut, placePourLElan, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
 import { solDifficileDuLieu, terrainDuPjEnCombat } from "@/src/server/services/deplacementSolo";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { rollSkillCheck } from "@/src/server/services/checkRolls";
@@ -585,13 +586,33 @@ async function sauterEnCombat(
   const commentElan = elan.elan ? "avec élan" : "sans élan";
   const chute = atterrissageDuSaut({ plan: p.plan, at, actorId: pj.id, portee, ...(p.vers ? { vers: p.vers } : {}), ...(p.parDessus ? { parDessus: p.parDessus } : {}) });
   if (!chute) return { scene, faits: [`Le personnage ne trouve pas où retomber de l'autre côté ${deLandmark(p.quoi)}.`] };
+  // V4-182 : l'élan payé se court sur 3 m derrière lui ; dos à un mur ou à un meuble, il ne le prend pas.
+  if (!("trop" in chute) && elan.coutElan > 0 && !placePourLElan({ plan: p.plan, depart: at[pj.id]!, vers: chute.point }))
+    return { scene, faits: [`Le personnage n'a pas la place de prendre son élan (3 m derrière lui) : il ne s'élance pas.`] };
   if ("trop" in chute) return { scene, faits: [`Le saut est trop court : il faudrait ${m(chute.trop)} m, le personnage saute ${m(portee)} m ${commentElan}. Il ne s'élance pas.`] };
   const cout = Math.round((elan.coutElan + chute.metres) * 100) / 100;
   if (cout > reste + 1e-9) return { scene, faits: [`Il ne reste au personnage que ${m(reste)} m de mouvement : pas assez pour ce saut (${m(cout)} m${elan.coutElan > 0 ? ", élan compris" : ""}).`] };
+  // V4-182 : par-dessus un meuble de hauteur connue (SRD, Saut en longueur, option du MJ) : plus haut que le quart du
+  // saut, il ne s'élance pas ; plus bas, Athlétisme DD 10, sinon il le heurte et reste devant (l'élan couru est dépensé).
+  const hauteur = p.parDessus ? hauteurDuMeuble(p.quoi) : null;
+  const obstacle = obstacleDuSaut({ hauteur, longueur: chute.metres });
+  if (obstacle === "trop_haut") return { scene, faits: [`${p.quoi.charAt(0).toUpperCase()}${p.quoi.slice(1)} est trop haut (${m(hauteur ?? 0)} m) pour un saut de ${m(chute.metres)} m : le personnage ne s'élance pas.`] };
+  const faitsObstacle: string[] = [];
+  if (obstacle === "test") {
+    const jet = await rollSkillCheck(supabase, { entityId: p.pcId, campaignId: p.campaignId, callerId: p.callerId, advantage: "normal", dc: DD_OBSTACLE_BAS, hidden: false, locale: p.locale, skill: "athletics" });
+    if (!jet.ok) return { scene, faits: [`Le test d'Athlétisme pour franchir ${p.quoi} n'a pas pu être lancé : le personnage ne saute pas.`] };
+    if (jet.roll.rollWindowId) return { scene, faits: [`Pour franchir ${p.quoi}, test d'Athlétisme en attente d'une réaction.`] };
+    if (jet.roll.verdict === "fail") {
+      const elanPaye = elan.coutElan > 0 ? spendMovement(budget, elan.coutElan, vitesse).budget : budget;
+      if (elan.coutElan > 0) await updateCombatParticipant(supabase, pj.id, { turnUsage: { ...usage, budget: elanPaye } as unknown as Json });
+      return { scene, faits: [`Le personnage s'élance mais heurte ${p.quoi} (Athlétisme ${jet.roll.total} contre DD ${DD_OBSTACLE_BAS}) : il reste devant${elan.coutElan > 0 ? `, ${m(elan.coutElan)} m d'élan dépensés` : ""}.`] };
+    }
+    faitsObstacle.push(`Il franchit ${p.quoi} (Athlétisme ${jet.roll.total} contre DD ${DD_OBSTACLE_BAS}).`);
+  }
   const depense = spendMovement(budget, cout, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: chute.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
   const next = zonesDepuis(scene, p.rows, { ...at, [pj.id]: chute.point }, chute.point);
-  const faits = [`Le personnage saute ${p.parDessus ? `par-dessus ${p.quoi}` : `jusqu'${p.quoi ? `à ${p.quoi}` : "au point visé"}`}, ${commentElan} (${m(chute.metres)} m sur ${m(portee)} m possibles${elan.coutElan > 0 ? `, plus ${m(elan.coutElan)} m d'élan` : ""}).`];
+  const faits = [`Le personnage saute ${p.parDessus ? `par-dessus ${p.quoi}` : `jusqu'${p.quoi ? `à ${p.quoi}` : "au point visé"}`}, ${commentElan} (${m(chute.metres)} m sur ${m(portee)} m possibles${elan.coutElan > 0 ? `, plus ${m(elan.coutElan)} m d'élan` : ""}).`, ...faitsObstacle];
 
   // Retomber en terrain difficile : Acrobaties DD 10, sinon À terre (SRD, Saut en longueur).
   const terrain = await terrainDuPjEnCombat(supabase, { campaignId: p.campaignId, combatId: p.combatId, rows: p.rows, pj, at: { ...at, [pj.id]: chute.point }, taille: p.taille, allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, lieuDifficile: p.lieuDifficile });

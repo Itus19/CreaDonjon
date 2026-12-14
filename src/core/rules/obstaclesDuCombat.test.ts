@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abriParLesObstacles, caseDe, surTerrainDifficile, zObstacles, type Obstacle } from "./obstaclesDuCombat";
+import { abriParLesObstacles, auDessusDuVide, caseDe, metresSurLesCases, obstaclesSousLeSaut, traceDElan, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
 import { coutDuPas } from "./zones";
 
 /**
@@ -62,5 +62,60 @@ describe("les obstacles du plan", () => {
     // Trois cases vers l'est (4,5 m), dont une difficile : 1,5 m de plus.
     expect(coutDuPas([], centre(0, 0), centre(3, 0), (p) => surTerrainDifficile(obstacles, p))).toBeCloseTo(6, 1);
     expect(coutDuPas([], centre(0, 0), centre(3, 0))).toBeCloseTo(4.5, 5);
+  });
+});
+
+describe("V4-182 — l'eau, la paroi et le vide peints", () => {
+  const cases = [
+    { c: 1, r: 0, k: "water" as const },
+    { c: 2, r: 0, k: "water" as const },
+    { c: 4, r: 0, k: "void" as const },
+  ];
+  it("compte les mètres passés dans l'eau, sans abri", () => {
+    expect(metresSurLesCases(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 }, "water")).toBeCloseTo(3, 1);
+    expect(abriParLesObstacles(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe("none");
+  });
+  it("le vide : traversé ou non", () => {
+    expect(traverseLeVide(cases, { x: 0.75, y: 0.75 }, { x: 8.25, y: 0.75 })).toBe(true);
+    expect(traverseLeVide(cases, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe(false);
+    expect(auDessusDuVide(cases, { x: 6.75, y: 0.75 })).toBe(true);
+  });
+  it("les nouvelles sortes passent la validation", () => {
+    expect(zObstacles.safeParse([{ c: 0, r: 0, k: "sheer" }]).success).toBe(true);
+  });
+});
+
+describe("V4-182 (esquisse A) — obstacles bas et hauts sous un saut", () => {
+  const bas = [{ c: 2, r: 0, k: "low" as const }];
+  const haut = [{ c: 2, r: 0, k: "high" as const }];
+  it("un saut par-dessus un obstacle bas demande Athlétisme, et dit où revenir (devant l'obstacle)", () => {
+    const r = obstaclesSousLeSaut(bas, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 });
+    expect(r.haut).toBe(false);
+    expect(r.retour).not.toBeNull();
+    expect(r.retour!.x).toBeLessThan(3);
+    expect(r.retour!.x).toBeGreaterThanOrEqual(0.75);
+  });
+  it("un obstacle haut sur la trajectoire refuse le saut ; rien sur la trajectoire, rien à faire", () => {
+    expect(obstaclesSousLeSaut(haut, { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 }).haut).toBe(true);
+    expect(obstaclesSousLeSaut(bas, { x: 0.75, y: 3.75 }, { x: 5.25, y: 3.75 })).toEqual({ haut: false, retour: null });
+  });
+  it("à pied, l'obstacle bas est un terrain difficile ; le haut se grimpe ; aucun ne donne d'abri", () => {
+    expect(surTerrainDifficile(bas, { x: 3.5, y: 0.5 })).toBe(true);
+    expect(abriParLesObstacles([...bas, ...haut], { x: 0.75, y: 0.75 }, { x: 5.25, y: 0.75 })).toBe("none");
+    expect(zObstacles.safeParse([{ c: 0, r: 0, k: "low" }, { c: 1, r: 0, k: "high" }]).success).toBe(true);
+  });
+});
+
+describe("V4-182 (esquisse A) — l'élan à la table : 3 m libres derrière le jeton", () => {
+  it("la trace part à l'opposé du saut ; libre sur un plan vide", () => {
+    const r = traceDElan({ obstacles: [], autres: [], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } });
+    expect(r.a.x).toBeCloseTo(3);
+    expect(r.a.y).toBeCloseTo(0.75);
+    expect(r.libre).toBe(true);
+  });
+  it("un mur, un obstacle, le vide ou une créature derrière : pas de place", () => {
+    expect(traceDElan({ obstacles: [{ c: 2, r: 0, k: "wall" }], autres: [], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(false);
+    expect(traceDElan({ obstacles: [{ c: 2, r: 0, k: "difficult" }], autres: [], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(true);
+    expect(traceDElan({ obstacles: [], autres: [{ x: 4.5, y: 0.75 }], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(false);
   });
 });

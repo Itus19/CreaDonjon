@@ -2682,7 +2682,23 @@
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
   },
+  "fenetreChute": {
+    "titre": "{nom} tombe",
+    "titreJoueuse": "Tu tombes",
+    "titreFait": "Chute résolue",
+    "degats": "Chute de {m} m : {des}d6 contondants, puis À terre.",
+    "sansDegats": "Chute de {m} m : moins de 3 m, aucun dégât.",
+    "lancer": "Lancer {des}d6",
+    "tomber": "Tombe",
+    "total": "Total des dés",
+    "valider": "Valider (vrais dés)",
+    "poser": "Se pose sans dommage",
+    "pose": "{nom} se pose sans dommage.",
+    "tombe": "{nom} tombe : {total} dégâts contondants.",
+    "erreur": "La chute n'a pas pu être résolue."
+  },
   "fenetreDemande": {
+    "titreTest": "Test demandé · pour {nom}",
     "titreReaction": "Réaction possible · pour {nom}",
     "titreSauvegarde": "Sauvegarde demandée · pour {nom}",
     "titrePret": "Action préparée · {nom}",
@@ -2819,6 +2835,9 @@
     "planVide": "Aucun jeton n'est posé. Pose-les depuis « À poser ».",
     "aide": "Chaque case fait 1,50 m. Touche un jeton pour le choisir, puis un autre pour lire la distance. Glisse un jeton pour le déplacer : il se pose au centre d'une case.",
     "casesEtMetres": "{cases, plural, one {# case} other {# cases}} · {n, number} m",
+    "elan": "élan 3 m",
+    "elanSansPlace": "pas la place pour l'élan",
+    "badgeHauteur": "↑{m}",
     "distanceEntre": "{de} – {vers} : {cases, plural, one {# case} other {# cases}} · {n, number} m",
     "casesRestantes": "{n, plural, =0 {Plus de mouvement} one {# case restante} other {# cases restantes}}",
     "casesAuDela": "{n, plural, one {# case de trop} other {# cases de trop}}",
@@ -2854,6 +2873,11 @@
         "troisQuarts": "Abri important · +5",
         "moitie": "Abri partiel · +2",
         "difficile": "Terrain difficile",
+        "eau": "Eau · on y nage",
+        "paroi": "Paroi · on y grimpe",
+        "vide": "Vide · voler ou sauter",
+        "bas": "Obstacle bas · saut : Athlétisme DD 10",
+        "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
       "termine": "Terminé",
@@ -2864,7 +2888,12 @@
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
         "half": "{n, plural, one {# abri partiel} other {# abris partiels}}",
-        "difficult": "{n, plural, one {# case de terrain difficile} other {# cases de terrain difficile}}"
+        "difficult": "{n, plural, one {# case de terrain difficile} other {# cases de terrain difficile}}",
+        "water": "{n, plural, one {# case d'eau} other {# cases d'eau}}",
+        "sheer": "{n, plural, one {# case de paroi} other {# cases de paroi}}",
+        "void": "{n, plural, one {# case de vide} other {# cases de vide}}",
+        "low": "{n, plural, one {# obstacle bas} other {# obstacles bas}}",
+        "high": "{n, plural, one {# obstacle haut} other {# obstacles hauts}}"
       }
     }
   },
@@ -2892,6 +2921,28 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "voletCombat": {
+    "allure": {
+      "aria": "Comment le jeton bouge",
+      "marche": "Marcher",
+      "escalade": "Grimper",
+      "nage": "Nager",
+      "vol": "Voler",
+      "sauter": "Sauter…",
+      "avecVitesse": "Vitesse de {m} m : chaque mètre compte simple",
+      "double": "Sans vitesse dédiée : chaque mètre en coûte deux",
+      "sansVol": "Pas de vitesse de vol",
+      "longueur": "En longueur",
+      "hauteur": "En hauteur",
+      "elan": "Élan (3 m courus)",
+      "porteeAvecElan": "{m} m avec élan",
+      "porteeSansElan": "{m} m sans élan",
+      "glisser": "Glisse le jeton là où il retombe ; au-delà de la portée, le saut est refusé. Sur un sol difficile : Acrobaties DD 10.",
+      "enLAir": "En l'air : {m} m",
+      "auSol": "Au ras du sol",
+      "monter": "Monter de {m} m",
+      "descendre": "Descendre de {m} m",
+      "hauteurAide": "Monter ou descendre se paie sur le mouvement ; « Marcher » le pose."
+    },
     "concentration": "Concentration · {sort}",
     "rompreConcentration": "Rompre la concentration sur {sort}",
     "deMortALaTable": "Dé de la table (d20)",
@@ -3147,6 +3198,9 @@
     }
   },
   "sauvegardes": {
+    "titreTest": "Test demandé",
+    "testReussi": "Test réussi",
+    "testRate": "Test raté",
     "pastilleReactions": "{n, plural, one {# réaction à répondre} other {# réactions à répondre}}",
     "enAttenteReactions": "En attente des réactions…",
     "titreBandeau": "Sauvegarde demandée",
@@ -3166,6 +3220,7 @@
     "verdict": "{verdict} : {total} contre DD {dd}",
     "seReferme": "se referme dans {secondes} s…",
     "listeTitre": "Sauvegardes demandées",
+    "listeTitreTests": "Tests demandés",
     "attend": "attend {nom}",
     "attendJoueuse": "attend sa réponse",
     "aToi": "à toi",

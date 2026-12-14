@@ -48,7 +48,8 @@ import { abonnerAuPanVise, panVise, viserUnPan } from "@/lib/ui/panDeMurVise";
 import { apercuDeLaPoussee } from "@/src/core/rules/zones";
 import type { CorpsDeMur } from "@/lib/ui/planCombatApi";
 import { compteParSorte, OUTILS_DE_PEINTURE, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
-import { caseDe, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
+import { caseDe, traceDElan, type Obstacle, type ObstacleKind } from "@/src/core/rules/obstaclesDuCombat";
+import { abonnerAllure, allureDe, CHOIX_PAR_DEFAUT, ELAN_MIN_METRES } from "@/lib/ui/allureDuTour";
 
 /**
  * V3.1-170 (ADR 0077) — le plan du combat : une surface sans grille où les
@@ -133,6 +134,8 @@ export interface PlanCombatProps {
   mj?: boolean;
   /** V4-179 (esquisse A) : le combat du plan ; avec lui, toucher un pan de mur ouvre sa carte (CA, PV) et « Attaquer ce pan ». */
   combatId?: string;
+  /** V4-182 (esquisse A, élan) : le tour en cours (`cleDuTour`), pour lire le saut choisi sous la capsule et tracer l'élan. */
+  cleDuTour?: string;
 }
 
 interface Glisse {
@@ -153,8 +156,15 @@ const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string;
   three_quarters: { motif: "obstacle-trois-quarts", fond: "", trait: "stroke-accent" },
   half: { motif: "obstacle-moitie", fond: "", trait: "stroke-accent", pointille: "4 3" },
   difficult: { motif: "obstacle-difficile", fond: "", trait: "stroke-success", pointille: "1 3" },
+  // V4-182 (esquisse A) : l'eau en vagues bleues, la paroi en hachures verticales, le vide en noir plein.
+  water: { motif: "obstacle-eau", fond: "", trait: "stroke-hp-temp" },
+  sheer: { motif: "obstacle-paroi", fond: "", trait: "stroke-ink-soft" },
+  void: { motif: null, fond: "fill-bg", trait: "stroke-edge-strong", pointille: "2 2" },
+  // V4-182 (esquisse A) : l'obstacle bas en briques basses (ocre), le haut en gris plein strié.
+  low: { motif: "obstacle-bas", fond: "", trait: "stroke-accent", pointille: "6 2" },
+  high: { motif: "obstacle-haut", fond: "", trait: "stroke-ink" },
 };
-const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", erase: "gomme" };
+const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", low: "bas", high: "haut", erase: "gomme" };
 
 const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
   ally: { rond: "fill-accent stroke-accent", texte: "fill-accent-ink" },
@@ -164,7 +174,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture, onMur, combatId, mj = false }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture, onMur, combatId, mj = false, cleDuTour }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -176,6 +186,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const [vue, setVue] = useState<VuePlan>(VUE_DEPART);
   const [surcharges, setSurcharges] = useState<Record<string, Surcharge>>({});
   const [glisse, setGlisse] = useState<Glisse | null>(null);
+  const idGlisse = glisse?.id ?? null;
+  const choixDuGlisse = useSyncExternalStore(
+    abonnerAllure,
+    () => (idGlisse && cleDuTour ? allureDe(idGlisse, cleDuTour) : CHOIX_PAR_DEFAUT),
+    () => CHOIX_PAR_DEFAUT,
+  );
   const [choisi, setChoisi] = useState<string | null>(null);
   const [cibleToucher, setCibleToucher] = useState<string | null>(null);
   /** V4-179 : le pan de mur touché (sa carte), et celui que l'outil de dés propose en tête des cibles. */
@@ -499,6 +515,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     glisse && jetonGlisse?.actif && depart && mouvement?.id === glisse.id
       ? casesRestantes(mouvement.vitesse, mouvement.deplace, casesEntre(depart, glisse.pos).cases)
       : null;
+  // V4-182 (esquisse A, élan) : un saut avec élan pas encore acquis (moins de 3 m courus) : la course de 3 m, derrière le jeton.
+  const elanPaye = choixDuGlisse.saut?.elan === true && !(mouvement?.id === glisse?.id && (mouvement?.deplace ?? 0) >= ELAN_MIN_METRES - 1e-9);
+  const elan =
+    glisse && depart && elanPaye && (glisse.pos.x !== depart.x || glisse.pos.y !== depart.y)
+      ? traceDElan({ obstacles, autres: affiches.flatMap((j) => (j.id !== glisse.id && j.pos ? [j.pos] : [])), depart, vers: glisse.pos })
+      : null;
   const grille = metresVersEcran({ x: 0, y: 0 }, vue, cadre);
   const casePx = CASE_M * k;
 
@@ -690,6 +712,19 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             <pattern id="obstacle-difficile" width={9} height={9} patternUnits="userSpaceOnUse">
               <circle cx={4.5} cy={4.5} r={1.5} className="fill-success" fillOpacity={0.7} />
             </pattern>
+            <pattern id="obstacle-eau" width={12} height={8} patternUnits="userSpaceOnUse">
+              <path d="M0 4 Q3 1 6 4 T12 4" fill="none" className="stroke-hp-temp" strokeWidth={1.2} strokeOpacity={0.8} />
+            </pattern>
+            <pattern id="obstacle-paroi" width={6} height={6} patternUnits="userSpaceOnUse">
+              <line x1={1.5} y1={0} x2={1.5} y2={6} className="stroke-ink-soft" strokeWidth={1.5} strokeOpacity={0.7} />
+            </pattern>
+            <pattern id="obstacle-bas" width={12} height={6} patternUnits="userSpaceOnUse">
+              <path d="M0 5.5 H12 M6 2.5 V5.5" fill="none" className="stroke-accent" strokeWidth={1.2} strokeOpacity={0.75} />
+            </pattern>
+            <pattern id="obstacle-haut" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width={6} height={6} className="fill-ink-muted" fillOpacity={0.45} />
+              <line x1={0} y1={0} x2={0} y2={6} className="stroke-ink" strokeWidth={2} strokeOpacity={0.6} />
+            </pattern>
           </defs>
           {obstacles.map((o) => {
             const m = MOTIF_OBSTACLE[o.k];
@@ -703,7 +738,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 height={casePx}
                 fill={m.motif ? `url(#${m.motif})` : undefined}
                 className={`${m.fond} ${m.trait}`}
-                fillOpacity={o.k === "wall" ? 0.85 : undefined}
+                fillOpacity={o.k === "wall" || o.k === "void" ? 0.85 : undefined}
                 strokeWidth={1}
                 strokeDasharray={m.pointille}
                 pointerEvents="none"
@@ -861,6 +896,19 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                 <text textAnchor="middle" dominantBaseline="central" className={`${c.texte} pointer-events-none text-xs font-semibold`}>
                   {initiales(j.label)}
                 </text>
+                {/* V4-182 (esquisse A) : en l'air, sa hauteur en badge (« ↑6 », « ↑4,5 »). */}
+                {j.hauteur != null && j.hauteur > 0 && (() => {
+                  const texte = t("badgeHauteur", { m: String(j.hauteur).replace(".", ",") });
+                  const largeur = 10 + texte.length * 7;
+                  return (
+                    <g transform={`translate(${RAYON_JETON * 0.85} ${-RAYON_JETON * 0.85})`} className="pointer-events-none" data-testid="badge-hauteur">
+                      <rect x={-largeur / 2} y={-9} width={largeur} height={18} rx={9} className="fill-panel stroke-accent" strokeWidth={1} />
+                      <text textAnchor="middle" dominantBaseline="central" className="fill-accent text-xs font-semibold">
+                        {texte}
+                      </text>
+                    </g>
+                  );
+                })()}
                 {enGlisse && restant !== null && (
                   <text y={-RAYON_JETON - 10} textAnchor="middle" className={`pointer-events-none text-xs font-semibold ${restant < 0 ? "fill-danger" : "fill-ink"}`} data-testid="plan-restant">
                     {restant < 0 ? t("casesAuDela", { n: -restant }) : t("casesRestantes", { n: restant })}
@@ -874,6 +922,31 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               </g>
             );
           })}
+
+          {elan && (
+            <g className="pointer-events-none" data-testid="trace-elan">
+              <line
+                x1={ecran(elan.de).x}
+                y1={ecran(elan.de).y}
+                x2={ecran(elan.a).x}
+                y2={ecran(elan.a).y}
+                className={elan.libre ? "stroke-accent" : "stroke-danger"}
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+              />
+              <text
+                x={ecran(elan.a).x}
+                y={ecran(elan.a).y - 8}
+                textAnchor="middle"
+                className={`text-xs font-semibold ${elan.libre ? "fill-accent" : "fill-danger"}`}
+                paintOrder="stroke"
+                strokeWidth={4}
+                stroke="var(--color-panel-sunken, transparent)"
+              >
+                {t(elan.libre ? "elan" : "elanSansPlace")}
+              </text>
+            </g>
+          )}
 
           {dessus.map(peindre)}
 
@@ -910,7 +983,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             .map(([k, n]) => (
               <li key={k} className="flex items-center gap-1.5">
                 <svg width={14} height={14} aria-hidden="true" className="shrink-0">
-                  <rect width={14} height={14} fill={MOTIF_OBSTACLE[k].motif ? `url(#${MOTIF_OBSTACLE[k].motif})` : undefined} className={`${MOTIF_OBSTACLE[k].fond} ${MOTIF_OBSTACLE[k].trait}`} fillOpacity={k === "wall" ? 0.85 : undefined} strokeWidth={1} strokeDasharray={MOTIF_OBSTACLE[k].pointille} />
+                  <rect width={14} height={14} fill={MOTIF_OBSTACLE[k].motif ? `url(#${MOTIF_OBSTACLE[k].motif})` : undefined} className={`${MOTIF_OBSTACLE[k].fond} ${MOTIF_OBSTACLE[k].trait}`} fillOpacity={k === "wall" || k === "void" ? 0.85 : undefined} strokeWidth={1} strokeDasharray={MOTIF_OBSTACLE[k].pointille} />
                 </svg>
                 {t(`obstacles.sorte.${k}`, { n })}
               </li>

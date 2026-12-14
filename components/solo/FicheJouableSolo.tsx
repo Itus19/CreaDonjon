@@ -134,6 +134,9 @@ export interface ContexteEnTete {
   busy: boolean;
   /** Vitesse au sol de la fiche calculée, en mètres du plan (5 pieds = 1,5 m) ; pas de rechargement. */
   vitesseMetres: number;
+  /** V4-182 : les vitesses d'escalade, de nage et de vol (en mètres du plan), absentes sans elles ; le saut de la fiche, en pieds. */
+  vitesses: { climb?: number; swim?: number; fly?: number };
+  saut: { long: number; high: number };
   ecrire: (chemin: "hp" | "exhaustion" | "inspiration" | "conditions" | "effect-order", corps: Record<string, unknown>) => Promise<boolean>;
   /** V4-160 : relit l'état de jeu après une écriture faite hors de la fiche (correction à la main du MJ). */
   relire: () => Promise<void>;
@@ -637,6 +640,8 @@ export default function FicheJouableSolo({
           controls: remote?.controls,
           busy,
           vitesseMetres: feetToPlanMetres(sheet.speed.value),
+          vitesses: Object.fromEntries((["climb", "swim", "fly"] as const).flatMap((k) => ((sheet.speeds[k]?.value ?? 0) > 0 ? [[k, feetToPlanMetres(sheet.speeds[k]!.value)]] : []))),
+          saut: sheet.jump,
           ordreDesEffets: runtimeState?.ordre_des_effets,
           ecrire: async (chemin, corps) => (await postAction(chemin, { campaignId, ...corps })) !== null,
           relire: reloadRemote,
