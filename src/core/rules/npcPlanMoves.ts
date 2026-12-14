@@ -122,12 +122,14 @@ export function seekCover(
   actorId: string,
   threatId: string,
   metres: number,
+  /** V4-182 : le terrain (difficile, espaces barrés) ; `metres` est alors un coût en mouvement. */
+  terrain?: TerrainDuPlan,
 ): { point: Point; metres: number; level: CoverLevel } | null {
   const from = at[actorId];
   const threat = at[threatId];
   if (!from || !threat) return null;
   if (coverBetween(plan, threat, from) !== "none") return null;
-  const walk = walkDistances(plan, from);
+  const walk = walkDistances(plan, from, terrain);
   let best: { point: Point; metres: number; level: CoverLevel } | null = null;
   for (const p of freePlaces(plan, at, actorId)) {
     const d = walk(p);

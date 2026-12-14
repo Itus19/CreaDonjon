@@ -1,4 +1,4 @@
-# ☐ V4-91 — Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-91 — Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -30,7 +30,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-64.
 
-**Ce qui a été fait** (13 décembre 2026, sans migration ni changement d'écran).
+**Ce qui a été fait** (13 décembre 2026, PR 382 fusionnée, sans migration ni changement d’écran).
 - **Le noyau** `src/core/rules/deplacement.ts`, chiffres dans `data/srd/deplacement-2024.json` : un mètre coûte le facteur du terrain (1, 2 en terrain difficile, plus pour un mur lent) plus un mètre par gêne de l'allure (grimper ou nager sans la vitesse, ramper à terre, traîner sa prise) : ramper en terrain difficile coûte 3, grimper en terrain difficile le triple (`coutParMetre`, `surcoutDeLAllure`, `vitesseDeLAllure`). Le saut (`porteeDuSaut`, d'après `sheet.jump` ; `elanDuSaut` : 3 m déjà courus ce tour, ou l'élan pris exprès et payé ; `atterrissageDuSaut` en ligne droite, par-dessus un meuble ou vers un point). Le vol (`tombeEnVol`). L'espace des autres (`peutTraverser`, `espaceDifficilePour`, `rayonDeLEspace`). Le sol du lieu (`terrainDifficileDuLieu`), et `terrainPourLePas` qui réunit tout pour le plan.
 - **Le plan** : `walkDistances`, `walkPath` et `stepToward` prennent un `TerrainDuPlan` (facteur par point, surcoût de l'allure, points barrés) ; entrer dans une case coûte sa longueur fois son facteur, le plus court chemin évite le terrain difficile quand le détour coûte moins. Un meuble `difficult` (tas de charbon, d'ordures, de filets) ou brisé se traverse à double coût au lieu de barrer. L'article « une » se lit enfin en entier (« une table » était lue « e table »).
 - **Le solo** : `pasDuPjEnCombat` compte le terrain (zones du combat, sol du lieu, espace des autres : un ennemi de sa taille barre le passage) et l'allure ; « je grimpe vers… », « je nage… », « je vole… » (vitesse de vol : au-dessus des meubles) déplacent à leur coût, le fil dit les mètres de mouvement dépensés. « Je saute par-dessus la table », « je prends mon élan et je saute… » : saut en ligne droite payé sur le mouvement, trop court il ne part pas, à terre il ne saute pas, retomber en terrain difficile demande Acrobaties DD 10 (dés du serveur) ou À terre. Le sol du lieu (`solDifficileDuLieu` : nom du lieu ou de la pièce dans `DIFFICULT_GROUND_WORDS_FR`, ou la neige dehors) compte aussi au toucher du plan, au recul et pour les PNJ (la moitié de leur vitesse sur le plan).

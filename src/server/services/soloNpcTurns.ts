@@ -71,8 +71,9 @@ import {
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
-import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
-import { FACTEUR_TERRAIN_DIFFICILE } from "@/src/core/rules/deplacement";
+import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
+import { terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -808,6 +809,36 @@ export async function jouerTourDesPnj(
     if (e?.conduct?.order !== "serve") return l.is_ally;
     const maitre = sourceDeLaConduite(e);
     return maitre && maitre.id !== l.id ? maitre.is_ally : l.is_ally;
+  };
+  /** V4-182 : les zones du combat, lues une fois, au premier pas d'un PNJ sur le plan. */
+  let zonesDuTerrain: ZonesDuTerrain | null | undefined;
+  /**
+   * V4-182 — le terrain du pas d'un PNJ sur le plan (`terrainPourLePas`) : le sol du lieu, les zones de terrain
+   * difficile qui le touchent, et l'espace des autres, alliés ou non selon son camp (sous Domination, celui de sa source).
+   */
+  /**
+   * V4-182 — la taille d'un occupant pour le terrain, sans lire la base : la fiche du personnage n'est relue que si
+   * un autre geste l'a déjà chargée (sinon taille moyenne, celle de presque tout personnage joueur).
+   */
+  const tailleSansLecture = (l: CombatParticipantRow): Taille =>
+    l.id === pj.id
+      ? (ficheDuPj?.sheet.size?.value ?? TAILLE_PJ_PAR_DEFAUT)
+      : (tailleDeLaLigne(etatsActuels(l), l.entity_id ? statblocks.get(l.entity_id)?.size : null) ?? TAILLE_PJ_PAR_DEFAUT);
+  const terrainDuPnj = async (pnj: CombatParticipantRow): Promise<TerrainDuPlan> => {
+    if (zonesDuTerrain === undefined) zonesDuTerrain = await lireZonesDuTerrain(supabase, { campaignId: params.campaignId, combatId: combat.id, rows: lignes });
+    const autres: AutreSurLePlan[] = [];
+    for (const l of lignes) {
+      if (l.id === pnj.id || !at[l.id]) continue;
+      autres.push({
+        point: at[l.id]!,
+        taille: tailleSansLecture(l),
+        allie: campDe(l) === campDe(pnj),
+        neutralise: (pv.get(l.id) ?? 0) <= 0 || profilDe(l).etats.includes("incapacitated"),
+      });
+    }
+    const soi = tailleSansLecture(pnj);
+    const facteurDesZones = facteurDesZonesPour(zonesDuTerrain, pnj);
+    return terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi, autres, lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
   };
   const profilDe = (row: CombatParticipantRow) =>
     profilDEtats({
@@ -2386,11 +2417,13 @@ export async function jouerTourDesPnj(
       continue;
     }
     const surLePlan = surLePlanPnj(pnj);
+    // V4-182 : son pas sur le plan paie le terrain : sol du lieu, zones qui le touchent, espace des autres
+    // (un ennemi de sa taille barre le passage). Debout : il s'est relevé avant de bouger.
+    const terrain = surLePlan ? await terrainDuPnj(pnj) : undefined;
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    // V4-91 : sur un sol difficile partout, chaque mètre coûte double : c'est la moitié de la vitesse.
-    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
@@ -2433,7 +2466,7 @@ export async function jouerTourDesPnj(
       } else if (g.kind === "approach") {
         faits.push(fait);
         if (source && source.id !== pnj.id) {
-          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse) : null;
+          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse, terrain) : null;
           if (m && m.metres > 0) deplacer(pnj, m.point);
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
@@ -2450,7 +2483,7 @@ export async function jouerTourDesPnj(
         // Confusion 1 : tout son mouvement dans la direction tirée, sur le plan (murs et places prises tranchés par le pas).
         // Sans plan, rien ne dit où le mène l'est ou l'ouest : il reste dans sa zone, le récit dit qu'il erre.
         const depart = at[pnj.id];
-        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse) : null;
+        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse, terrain) : null;
         if (!pas || pas.metres <= 0) {
           faits.push(surLePlan ? `${fait.replace(/\.$/, "")}, mais aucun passage ne s'ouvre de ce côté.` : fait);
           continue;
@@ -2488,7 +2521,7 @@ export async function jouerTourDesPnj(
         solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
         faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
       } else {
-        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse);
+        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse, terrain);
         if (pas && pas.metres > 0) deplacer(pnj, pas.point);
         if (pas?.reached) {
           vitesse = Math.max(0, vitesse - pas.metres);
@@ -2679,7 +2712,7 @@ export async function jouerTourDesPnj(
       let approche = "";
       if (geste && !contact && !immobile) {
         if (surLePlan && at[cible.id]) {
-          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
             deplacer(pnj, m.point);
@@ -3302,7 +3335,7 @@ export async function jouerTourDesPnj(
       }
     }
     if (action.kind === "approach") {
-      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
+      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse, terrain) : null;
       if (m) deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
@@ -3323,7 +3356,7 @@ export async function jouerTourDesPnj(
       let bondPris: DeplacementBonus | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
-        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
         // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
@@ -3354,7 +3387,7 @@ export async function jouerTourDesPnj(
         }
       } else {
         // Un tireur à découvert gagne d'abord un abri.
-        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse);
+        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse, terrain);
         if (a) {
           vers = a.point;
           avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
