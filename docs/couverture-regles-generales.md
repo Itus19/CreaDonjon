@@ -83,7 +83,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Allure de voyage, terrain, routes | Jouée | `src/core/voyage/terrain.ts`, `vitesse.ts` | — |
 | Créer un historique | En partie | formulaire maison | V4-58, V4-63 |
 | Malédictions, créatures et objets maudits | Rien | | **V4-95** |
-| Contagions magiques (trois exemples) | Jouée | `src/core/rules/afflictions.ts` (données `data/srd/afflictions-2024.json`) : incubation, aube, repos long, crise, onguent, remèdes, immunité ; le MJ expose (page Afflictions, « Un jour passe ») ; la propagation d'une créature à l'autre et l'épidémie d'une ville vers un personnage restent au MJ | V4-94 |
+| Contagions magiques (trois exemples) | Jouée | `src/core/rules/afflictions.ts` (données `data/srd/afflictions-2024.json`) : incubation, aube, repos long, crise, onguent, remèdes, immunité ; propagation (émanation au début du tour, contact à l'empoignade), convalescence ; le MJ expose (page Afflictions, « Un jour passe », « Trois jours de repos ») ; l'épidémie d'une ville vers un personnage reste au MJ | V4-94 |
 | Froid et chaleur extrêmes, eau profonde, eau glaciale, altitude, glace, vent fort, fortes précipitations | Rien | la météo se calcule (`src/core/weather`), sans effet de règle | **V4-92** |
 | Chute, feu, suffocation | Rien | | **V4-92** |
 | Déshydratation, malnutrition | Jouée | `survival.ts` | — |
