@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   allureDuTexte,
+  placePourLElan,
+  obstacleDuSaut,
+  chuteDuVol,
+  etatDeVolApres,
+  sautALaTable,
   atterrissageDuSaut,
   coutParMetre,
   elanDuSaut,
@@ -195,5 +200,65 @@ describe("V4-91 — où retombe un saut sur le plan", () => {
   it("vers un point : en ligne droite, s'il est à portée", () => {
     expect(atterrissageDuSaut({ plan: salle, at, actorId: "pj", portee: 4.2, vers: { x: 4.25, y: 2.75 } })).toEqual({ point: { x: 4.25, y: 2.75 }, metres: 3 });
     expect(atterrissageDuSaut({ plan: salle, at, actorId: "pj", portee: 2.1, vers: { x: 4.25, y: 2.75 } })).toEqual({ trop: 3 });
+  });
+});
+
+describe("V4-182 — le saut à la table (glisser le jeton, la portée vérifiée)", () => {
+  // Force 15 : 15 pieds en longueur (4,5 m avec élan, 2,1 m sans), 5 pieds en hauteur (1,5 m avec élan).
+  const saut = { long: 15, high: 5 };
+  it("en longueur avec élan déjà couru : coûte la distance franchie, sans surcoût de terrain", () => {
+    expect(sautALaTable({ saut, genre: "longueur", demandeElan: false, dejaParcouru: 3, reste: 6, horizontal: 4 })).toEqual({ ok: true, cout: 4, elan: true, portee: 4.5 });
+  });
+  it("sans élan, la moitié ; au-delà, refusé avec la portée", () => {
+    const r = sautALaTable({ saut, genre: "longueur", demandeElan: false, dejaParcouru: 0, reste: 9, horizontal: 3 });
+    expect(r.ok).toBe(false);
+    expect(r.portee).toBeLessThan(3);
+  });
+  it("l'élan demandé se paie 3 m quand il n'a pas encore été couru", () => {
+    expect(sautALaTable({ saut, genre: "longueur", demandeElan: true, dejaParcouru: 0, reste: 9, horizontal: 4 })).toEqual({ ok: true, cout: 7, elan: true, portee: 4.5 });
+  });
+  it("en hauteur : chaque mètre franchi se paie, en plus du pas", () => {
+    expect(sautALaTable({ saut, genre: "hauteur", demandeElan: false, dejaParcouru: 3, reste: 9, horizontal: 1 })).toEqual({ ok: true, cout: 2.5, elan: true, portee: 1.5 });
+  });
+});
+
+describe("V4-182 — être en vol, et tomber (SRD : Vol ; Chute)", () => {
+  const lexique = { vol: ["je vole", "je m'envole"], escalade: ["je grimpe"] };
+  const atterrir = ["j'atterris", "je me pose"];
+  it("« je m'envole à 6 m » le met en l'air à 6 m ; sans hauteur dite, au ras du sol (0 m)", () => {
+    expect(etatDeVolApres({ texte: "je m'envole à 6 m vers la tour", avant: null, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 6 });
+    expect(etatDeVolApres({ texte: "je vole vers la porte", avant: null, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 0 });
+  });
+  it("sans vitesse de vol, il ne s'envole pas ; il garde sa hauteur d'un tour à l'autre, se pose en le disant ou en grimpant", () => {
+    expect(etatDeVolApres({ texte: "je vole", avant: null, vitesseVol: 0, lexique, atterrir })).toBeNull();
+    expect(etatDeVolApres({ texte: "je frappe le gobelin", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toEqual({ metres: 6 });
+    expect(etatDeVolApres({ texte: "je me pose près du puits", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toBeNull();
+    expect(etatDeVolApres({ texte: "je grimpe au mur", avant: { metres: 6 }, vitesseVol: 18, lexique, atterrir })).toBeNull();
+  });
+  it("à terre ou neutralisé en l'air, il tombe de sa hauteur ; debout, non", () => {
+    expect(chuteDuVol({ enVol: { metres: 6 }, etats: ["prone"], vitesseVol: 18 })).toBe(6);
+    expect(chuteDuVol({ enVol: { metres: 9 }, etats: ["unconscious"], vitesseVol: 18 })).toBe(9);
+    expect(chuteDuVol({ enVol: { metres: 6 }, etats: [], vitesseVol: 18 })).toBeNull();
+    expect(chuteDuVol({ enVol: null, etats: ["prone"], vitesseVol: 18 })).toBeNull();
+    // Sa vitesse de vol tombée à rien (une Forme sauvage qui finit) : il tombe aussi.
+    expect(chuteDuVol({ enVol: { metres: 3 }, etats: [], vitesseVol: 0 })).toBe(3);
+  });
+});
+
+describe("V4-182 — un obstacle bas sur un saut en longueur (SRD : Saut en longueur, option du MJ)", () => {
+  it("une table (0,8 m) sur un saut de 4,5 m : test d'Athlétisme ; une armoire (2 m) : trop haute ; hauteur inconnue : libre", () => {
+    expect(obstacleDuSaut({ hauteur: 0.8, longueur: 4.5 })).toBe("test");
+    expect(obstacleDuSaut({ hauteur: 2, longueur: 4.5 })).toBe("trop_haut");
+    expect(obstacleDuSaut({ hauteur: null, longueur: 4.5 })).toBe("libre");
+  });
+});
+
+describe("V4-182 — la place de prendre son élan (3 m derrière, à l'opposé du saut)", () => {
+  const glyph = { char: "#", ink: "#000000", ground: "#000000" };
+  const salle = { width: 10, depth: 4, exits: [], furniture: [{ id: "a", landmark: "une armoire", x: 1, y: 0, w: 1, d: 4, blocksSight: false, cover: "half" as const, glyph }], unplaced: [] };
+  it("dos au mur : pas d'élan ; avec 3 m libres derrière : élan", () => {
+    expect(placePourLElan({ plan: salle, depart: { x: 1.5 + 1, y: 2 }, vers: { x: 6, y: 2 } })).toBe(false);
+    expect(placePourLElan({ plan: salle, depart: { x: 6, y: 2 }, vers: { x: 9, y: 2 } })).toBe(true);
+    expect(placePourLElan({ plan: { ...salle, furniture: [] }, depart: { x: 1, y: 2 }, vers: { x: 5, y: 2 } })).toBe(false);
   });
 });

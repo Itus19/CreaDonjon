@@ -6,6 +6,7 @@ import type { TerrainDuPlan } from "./planPaths";
 import { freePlaces, PLACE_STEP_METRES } from "./scenePositions";
 import type { SpacePlan } from "../worldgen/spacePlan";
 import { TAILLES, type Taille } from "./tailles";
+import { ETATS_QUI_FONT_TOMBER } from "./enVol";
 
 /**
  * V4-91 — Se déplacer autrement : grimper, nager, ramper, voler, sauter, le
@@ -24,7 +25,7 @@ import { TAILLES, type Taille } from "./tailles";
 
 const zDonnees = z.object({
   surcoutParMetre: z.object({ escalade: z.number().min(0), nage: z.number().min(0), reptation: z.number().min(0), traine: z.number().min(0), terrainDifficile: z.number().min(0) }),
-  saut: z.object({ elanMinMetres: z.number().positive(), facteurSansElan: z.number().positive().max(1), ddAtterrissageDifficile: z.number().int().positive() }),
+  saut: z.object({ elanMinMetres: z.number().positive(), facteurSansElan: z.number().positive().max(1), ddAtterrissageDifficile: z.number().int().positive(), ddObstacleBas: z.number().int().positive(), fractionObstacleBas: z.number().positive().max(1) }),
   traverser: z.object({ ecartDeTailleLibre: z.number().int().positive(), taillesToujoursFranchissables: z.array(z.enum(TAILLES)) }),
 });
 
@@ -32,6 +33,8 @@ const D = zDonnees.parse(donnees);
 
 /** Le DD du test de Dextérité (Acrobaties) d'un saut qui finit en terrain difficile ; à défaut, À terre. */
 export const DD_ATTERRISSAGE_DIFFICILE = D.saut.ddAtterrissageDifficile;
+/** Les mètres courus qui donnent l'élan d'un saut (SRD : 3 m). */
+export const METRES_D_ELAN = D.saut.elanMinMetres;
 
 /** Le facteur d'un terrain difficile (un mètre en coûte deux). */
 export const FACTEUR_TERRAIN_DIFFICILE = 1 + D.surcoutParMetre.terrainDifficile;
@@ -107,10 +110,98 @@ export function elanDuSaut(p: { dejaParcouru: number; demandeElan: boolean; rest
   return { elan: false, coutElan: 0 };
 }
 
+/** Le DD du test de Force (Athlétisme) pour franchir un obstacle bas d'un saut en longueur (option du MJ, SRD). */
+export const DD_OBSTACLE_BAS = D.saut.ddObstacleBas;
+
+/**
+ * V4-182 — un obstacle sur la trajectoire d'un saut en longueur (SRD, Saut en
+ * longueur : « un obstacle bas, pas plus haut que le quart de la longueur du
+ * saut, demande un test de Force (Athlétisme) DD 10 ; sinon, on le heurte »).
+ * Hauteur inconnue : `libre` (le moteur n'invente pas la hauteur). Plus haut
+ * que le quart : `trop_haut`, on ne le franchit pas d'un saut en longueur.
+ */
+export function obstacleDuSaut(p: { hauteur: number | null; longueur: number }): "libre" | "test" | "trop_haut" {
+  if (p.hauteur === null) return "libre";
+  return p.hauteur <= p.longueur * D.saut.fractionObstacleBas + 1e-9 ? "test" : "trop_haut";
+}
+
+/**
+ * V4-182 — un saut à la table : le jeton glissé en ligne droite, d'une
+ * longueur `horizontal`. En longueur, il ne va pas au-delà de la portée (le
+ * terrain survolé ne coûte rien de plus) ; en hauteur, la portée est la
+ * hauteur franchie, qui se paie en plus du pas (SRD : chaque mètre franchi
+ * coûte un mètre de mouvement). L'élan suit `elanDuSaut`.
+ */
+export function sautALaTable(p: {
+  saut: { long: number; high: number };
+  genre: "longueur" | "hauteur";
+  demandeElan: boolean;
+  dejaParcouru: number;
+  reste: number;
+  horizontal: number;
+}): { ok: true; cout: number; elan: boolean; portee: number } | { ok: false; elan: boolean; portee: number } {
+  const avecElan = porteeDuSaut({ saut: p.saut, genre: p.genre, elan: true });
+  const prix = (portee: number) => (p.genre === "hauteur" ? p.horizontal + portee : p.horizontal);
+  const { elan, coutElan } = elanDuSaut({ dejaParcouru: p.dejaParcouru, demandeElan: p.demandeElan, reste: p.reste, saut: prix(avecElan) });
+  const portee = elan ? avecElan : porteeDuSaut({ saut: p.saut, genre: p.genre, elan: false });
+  if (p.genre === "longueur" && p.horizontal > portee + 1e-9) return { ok: false, elan, portee };
+  return { ok: true, cout: Math.round((prix(portee) + coutElan) * 100) / 100, elan, portee };
+}
+
 /** Une créature en vol tombe si elle est À terre, Neutralisée ou sans vitesse de vol, sauf en vol stationnaire (glossaire : Vol). */
 export function tombeEnVol(p: { enVol: boolean; stationnaire: boolean; aTerre: boolean; neutralise: boolean; vitesseVol: number }): boolean {
   if (!p.enVol || p.stationnaire) return false;
   return p.aTerre || p.neutralise || p.vitesseVol <= 0;
+}
+
+/** V4-182 — une créature en l'air, à cette hauteur (mètres ; 0 : au ras du sol, aucune hauteur dite). */
+export interface EnVol {
+  metres: number;
+}
+
+const HAUTEUR_DITE = /(\d+(?:[.,]\d+)?)\s*(?:m|mètres?|metres?)\b/i;
+const contientUnMot = (texte: string, mots: readonly string[]) => {
+  const t = ` ${normalizeForMatching(texte)} `;
+  return mots.some((m) => t.includes(` ${normalizeForMatching(m)} `));
+};
+
+/**
+ * V4-182 — l'état de vol après la phrase du tour : « je m'envole (à 6 m) »
+ * le met en l'air (à la hauteur dite, sinon au ras du sol : le moteur
+ * n'invente pas la hauteur) ; « je me pose », ou une autre allure dite
+ * (grimper, nager), le ramène au sol ; toute autre phrase garde l'état.
+ */
+export function etatDeVolApres(p: {
+  texte: string;
+  avant: EnVol | null;
+  vitesseVol: number;
+  lexique: Readonly<Partial<Record<Exclude<ModeDeDeplacement, "marche">, readonly string[]>>>;
+  atterrir: readonly string[];
+}): EnVol | null {
+  if (contientUnMot(p.texte, p.atterrir)) return null;
+  const allure = allureDuTexte(p.texte, p.lexique);
+  if (allure === "vol") {
+    if (!aLaVitesse(p.vitesseVol)) return p.avant;
+    const h = HAUTEUR_DITE.exec(p.texte);
+    const metres = h?.[1] ? Number(h[1].replace(",", ".")) : NaN;
+    return { metres: Number.isFinite(metres) && metres > 0 ? metres : (p.avant?.metres ?? 0) };
+  }
+  if (allure === "escalade" || allure === "nage") return null;
+  return p.avant;
+}
+
+
+/** V4-182 — la hauteur dont tombe une créature en vol (`tombeEnVol`), ou `null` si elle reste en l'air. */
+export function chuteDuVol(p: { enVol: EnVol | null; etats: readonly string[]; vitesseVol: number; stationnaire?: boolean }): number | null {
+  if (!p.enVol) return null;
+  const tombe = tombeEnVol({
+    enVol: true,
+    stationnaire: p.stationnaire ?? false,
+    aTerre: p.etats.includes("prone"),
+    neutralise: p.etats.some((e) => e !== "prone" && ETATS_QUI_FONT_TOMBER.includes(e)),
+    vitesseVol: p.vitesseVol,
+  });
+  return tombe ? p.enVol.metres : null;
 }
 
 const rang = (t: Taille) => TAILLES.indexOf(t);
@@ -253,4 +344,27 @@ export function atterrissageDuSaut(p: {
   }
   if (mieux) return { point: mieux.point, metres: arrondiDm(mieux.metres) };
   return plusCourt === Number.POSITIVE_INFINITY ? null : { trop: arrondiDm(plusCourt) };
+}
+
+/**
+ * V4-182 — la place de prendre son élan : les 3 m courus juste avant le saut,
+ * en ligne droite derrière le point de départ (à l'opposé du saut), dans le
+ * plan et sans meuble qui barre (un tas ou un meuble brisé se court, au prix
+ * du terrain difficile que l'appelant ne compte pas ici : l'élan payé reste
+ * 3 m). `false` quand un mur ou un meuble est trop près derrière.
+ */
+export function placePourLElan(p: { plan: SpacePlan; depart: Point; vers: Point }): boolean {
+  const d = distance(p.depart, p.vers);
+  if (d < 1e-9) return false;
+  const recul = D.saut.elanMinMetres;
+  const ux = (p.depart.x - p.vers.x) / d;
+  const uy = (p.depart.y - p.vers.y) / d;
+  const pas = 0.1;
+  for (let t = pas; t <= recul + 1e-9; t += pas) {
+    const x = p.depart.x + ux * t;
+    const y = p.depart.y + uy * t;
+    if (x < 0 || y < 0 || x > p.plan.width || y > p.plan.depth) return false;
+    if (p.plan.furniture.some((f) => !f.difficult && !f.broken && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.d)) return false;
+  }
+  return true;
 }

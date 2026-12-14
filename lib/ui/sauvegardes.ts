@@ -21,8 +21,19 @@ export const zDemandeSauvegarde = z.object({
   natural_roll: z.number().nullable(),
   total: z.number().nullable(),
   created_at: z.string(),
+  /**
+   * V4-182 : un test de compétence (Acrobaties à l'atterrissage) plutôt qu'une sauvegarde. La vue du serveur le
+   * donne en `skill` ; une ligne reçue en temps réel le porte dans son effet figé (`effect.skill`).
+   */
+  skill: z.string().nullish(),
+  effect: z.object({ skill: z.string().optional() }).passthrough().nullish(),
 });
 export type DemandeSauvegarde = z.infer<typeof zDemandeSauvegarde>;
+
+/** V4-182 : la demande est-elle un test de compétence (et non une sauvegarde) ? */
+export function estUnTest(d: Pick<DemandeSauvegarde, "skill" | "effect">): boolean {
+  return Boolean(d.skill ?? d.effect?.skill);
+}
 
 /** L'issue d'une sauvegarde répondue : ce que l'outil de l'auteur affiche. */
 export interface IssueSauvegarde {

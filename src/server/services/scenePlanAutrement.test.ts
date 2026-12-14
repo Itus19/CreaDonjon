@@ -59,13 +59,13 @@ type PlanDuLieu = NonNullable<Parameters<typeof placerDansLePlan>[2]["lu"]>;
 const supabase = {} as SupabaseClient<Database>;
 
 const glyph = { char: "#", ink: "#8a7f6e", ground: "#1c1a17" };
-/** Une salle de 20 × 6 m : une table d'un mètre de large en travers, au milieu ; un comptoir au fond. */
+/** Une salle de 20 × 6 m : une haie (hauteur inconnue) d'un mètre de large en travers, au milieu ; un comptoir au fond. */
 const plan: SpacePlan = {
   width: 20,
   depth: 6,
   exits: [],
   furniture: [
-    { id: "une-table-1", landmark: "une table", x: 3, y: 0, w: 1, d: 6, blocksSight: false, cover: "half", glyph },
+    { id: "une-haie-1", landmark: "une haie", x: 3, y: 0, w: 1, d: 6, blocksSight: false, cover: "half", glyph },
     { id: "le-comptoir-1", landmark: "le comptoir", x: 16, y: 0, w: 3, d: 1, blocksSight: false, cover: "half", glyph },
   ],
   unplaced: [],
@@ -124,31 +124,31 @@ describe("V4-91 — grimper, nager sur le plan", () => {
 
 describe("V4-91 — sauter sur le plan", () => {
   it("par-dessus la table, sans élan : 2,1 m au plus, en ligne droite, payés sur le mouvement", async () => {
-    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la table", lu, vitesse: 9, opportunite, autrement });
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     const pos = ecrits[0]!.position as { x: number; y: number };
     expect(pos.x).toBeGreaterThan(4);
     expect(Math.hypot(pos.x - 2.25, pos.y - 3.25)).toBeLessThanOrEqual(2.1 + 1e-9);
     expect(moved()).toBeCloseTo(Math.hypot(pos.x - 2.25, pos.y - 3.25), 1);
-    expect(r.faits[0]).toContain("saute par-dessus une table, sans élan");
+    expect(r.faits[0]).toContain("saute par-dessus une haie, sans élan");
     expect(jets).toEqual([]);
   });
 
   it("trop loin sans élan : il ne part pas ; en prenant son élan, il saute (3 m d'élan payés en plus)", async () => {
-    participants[0] = { ...participants[0]!, pos_x: 0.25 };
-    const court = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la table", lu, vitesse: 9, opportunite, autrement });
+    participants[0] = { ...participants[0]!, pos_x: 5.75 };
+    const court = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     expect(ecrits).toEqual([]);
     expect(court.faits[0]).toContain("trop court");
-    const long = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus la table", lu, vitesse: 9, opportunite, autrement });
+    const long = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     const pos = ecrits[0]!.position as { x: number; y: number };
-    expect(pos.x).toBeGreaterThan(4);
-    expect(moved()).toBeCloseTo(3 + Math.hypot(pos.x - 0.25, pos.y - 3.25), 1);
+    expect(pos.x).toBeLessThan(3);
+    expect(moved()).toBeCloseTo(3 + Math.hypot(pos.x - 5.75, pos.y - 3.25), 1);
     expect(long.faits[0]).toContain("avec élan");
   });
 
   it("retomber en terrain difficile : Acrobaties DD 10 ; raté, il est À terre", async () => {
     solDifficile = true;
     verdict = "fail";
-    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la table", lu, vitesse: 9, opportunite, autrement });
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     expect(jets).toEqual([{ skill: "acrobatics", dc: 10 }]);
     expect(patches[0]!.patch.conditions).toContain("prone");
     expect(r.faits.join(" ")).toContain("À terre");
@@ -156,8 +156,40 @@ describe("V4-91 — sauter sur le plan", () => {
 
   it("à terre, il ne saute pas", async () => {
     participants[0] = { ...participants[0]!, conditions: ["prone"] };
-    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la table", lu, vitesse: 9, opportunite, autrement });
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
     expect(ecrits).toEqual([]);
     expect(r.faits[0]).toContain("se relever");
+  });
+});
+
+describe("V4-182 — un obstacle de hauteur connue sur un saut en longueur", () => {
+  const avec = (landmark: string): PlanDuLieu => ({ ...lu, plan: { ...plan, furniture: [{ ...plan.furniture[0]!, id: "x", landmark }, plan.furniture[1]!] } });
+  beforeEach(() => {
+    participants[0] = { ...participants[0]!, pos_x: 5.75 };
+  });
+  it("un banc (0,5 m) : Athlétisme DD 10 ; réussi, il le franchit", async () => {
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus le banc", lu: avec("un banc"), vitesse: 9, opportunite, autrement });
+    expect(jets).toEqual([{ skill: "athletics", dc: 10 }]);
+    expect((ecrits[0]!.position as { x: number }).x).toBeLessThan(3);
+    expect(r.faits.join(" ")).toContain("franchit un banc");
+  });
+  it("raté, il heurte le banc et reste devant ; l'élan couru est dépensé", async () => {
+    verdict = "fail";
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus le banc", lu: avec("un banc"), vitesse: 9, opportunite, autrement });
+    expect(ecrits[0]!.position).toBeUndefined();
+    expect(moved()).toBe(3);
+    expect(r.faits[0]).toContain("heurte un banc");
+  });
+  it("dos au mur, il n'a pas la place de prendre son élan", async () => {
+    participants[0] = { ...participants[0]!, pos_x: 0.25 };
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus la haie", lu, vitesse: 9, opportunite, autrement });
+    expect(ecrits).toEqual([]);
+    expect(r.faits[0]).toContain("pas la place de prendre son élan");
+  });
+  it("une armoire (2 m) : trop haute pour un saut en longueur, il ne s'élance pas", async () => {
+    const r = await placerDansLePlan(supabase, scene, { pcId: "pj", text: "je prends mon élan et je saute par-dessus l'armoire", lu: avec("une armoire"), vitesse: 9, opportunite, autrement });
+    expect(ecrits).toEqual([]);
+    expect(jets).toEqual([]);
+    expect(r.faits[0]).toContain("trop haut");
   });
 });
