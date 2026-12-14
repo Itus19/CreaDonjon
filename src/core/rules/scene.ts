@@ -302,6 +302,8 @@ export interface SceneState {
       /** V4-184 : l'état tombe à la fin du prochain tour du PNJ ; `immunite` : réussie, elle immunise pour 24 heures. */
       prochainTour?: true;
       immunite?: true;
+      /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
+      aggrave?: { conditions: string[]; repeat: boolean; rounds: number | null; endsOnDamage: boolean };
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -603,6 +605,7 @@ export const zSceneState = z.object({
           repetee: z.literal(true).optional(),
           prochainTour: z.literal(true).optional(),
           immunite: z.literal(true).optional(),
+          aggrave: z.object({ conditions: z.array(z.string().min(1).max(40)).min(1).max(4), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),

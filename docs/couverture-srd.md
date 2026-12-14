@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 110 | 224 | 0 | 334 | 33 % |
+| Monstres | 114 | 220 | 0 | 334 | 34 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 614 | 277 | 599 | 1490 | 41 % |
+| **Ensemble** | 618 | 273 | 599 | 1490 | 41 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 60 |
+| `monster_action` (Action de monstre) | 52 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,21 +65,16 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 60
+### `monster_action` (Action de monstre) — 52
 
 - Aboleth (`aboleth`) : Dominate Mind
-- Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
 - Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
 - Dragon d’or adulte (`adult-gold-dragon`) : Weakening Breath
-- Dragon d’argent adulte (`adult-silver-dragon`) : Paralyzing Breath
-- Dragon d’airain vénérable (`ancient-brass-dragon`) : Sleep Breath
 - Dragon de cuivre vénérable (`ancient-copper-dragon`) : Slowing Breath
 - Dragon d’or vénérable (`ancient-gold-dragon`) : Weakening Breath
-- Dragon d’argent vénérable (`ancient-silver-dragon`) : Paralyzing Breath
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
 - Sphinx valeureux (`androsphinx`) : Second Roar
 - Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
-- Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
 - Chtuul (`chuul`) : Paralyzing Tentacles
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
@@ -108,7 +103,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Oxydeur (`rust-monster`) : Reflexive Antennae
 - Garde animé (`shield-guardian`) : Protection
 - Criard (`shrieker`) : Shriek
-- Dragonnet d’argent (`silver-dragon-wyrmling`) : Paralyzing Breath
 - Sphinx merveilleux (`sphinx-of-wonder`) : Burst of Ingenuity (2/Day)
 - Esprit follet (`sprite`) : Heart Sight
 - Succube (`succubus`) : Shape-Shift
@@ -123,10 +117,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Feu follet (`will-o-wisp`) : Consume Life
 - Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
-- Jeune dragon d’airain (`young-brass-dragon`) : Sleep Breath
 - Jeune dragon de cuivre (`young-copper-dragon`) : Slowing Breath
 - Jeune dragon d’or (`young-gold-dragon`) : Weakening Breath
-- Jeune dragon d’argent (`young-silver-dragon`) : Paralyzing Breath
 
 ### `monster_trait` (Trait de monstre) — 339
 

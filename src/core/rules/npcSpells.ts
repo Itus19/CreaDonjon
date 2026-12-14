@@ -6,7 +6,7 @@ import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
 import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
-import type { ActiveDurableEffect } from "./durableEffects";
+import type { ActiveDurableEffect, AggravationDEtat } from "./durableEffects";
 import type { ConductOrder } from "./conduite";
 
 /**
@@ -407,6 +407,8 @@ export function effetDEtatsDuSort(p: {
   round: number | null;
   /** V4-184 : l'état tombe à la fin du prochain tour de cette ligne de combat (« until the end of the mummy's next turn »). */
   jusquAuProchainTourDe?: string;
+  /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
+  aggrave?: AggravationDEtat;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -426,7 +428,7 @@ export function effetDEtatsDuSort(p: {
     tokenGrants: null,
     tokenUsesLeft: 0,
     startedRound: p.round,
-    ...(p.repete ? { repeatSave: p.repete } : {}),
+    ...(p.repete ? { repeatSave: { ...p.repete, ...(p.aggrave ? { escalate: p.aggrave } : {}) } } : {}),
   };
 }
 

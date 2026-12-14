@@ -88,6 +88,36 @@ export interface RepeatSave {
   dc: number;
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
   on?: "damage_taken";
+  /**
+   * V4-184 : ratée, l'effet s'aggrave au lieu de durer (« Second Failure » des souffles de Sommeil et de Paralysie) :
+   * ses états deviennent `conditions` ; `repeat` : il se secoue encore à la fin de chaque tour, sinon il dure `rounds`
+   * rounds ; `endsOnDamage` : il tombe quand le porteur subit des dégâts.
+   */
+  escalate?: AggravationDEtat;
+}
+
+/** V4-184 — ce que devient un effet quand sa sauvegarde refaite est ratée une seconde fois. */
+export interface AggravationDEtat {
+  conditions: string[];
+  repeat: boolean;
+  rounds: number | null;
+  endsOnDamage: boolean;
+}
+
+/** V4-184 — l'effet aggravé (ses nouveaux états, sa nouvelle durée) ; `null` : il ne s'aggrave pas. */
+export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | null {
+  const a = e.repeatSave?.escalate;
+  if (!a) return null;
+  const { escalate: _fait, ...sauvegarde } = e.repeatSave!;
+  void _fait;
+  return {
+    ...e,
+    conditions: [...a.conditions],
+    remainingRounds: a.rounds,
+    untilTurnEnd: null,
+    endsOn: a.endsOnDamage && !e.endsOn.some((f) => f.event === "damage_taken") ? [...e.endsOn, { event: "damage_taken", subject: "bearer" }] : e.endsOn,
+    ...(a.repeat ? { repeatSave: sauvegarde } : { repeatSave: undefined }),
+  };
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -438,7 +468,15 @@ export const zStoredEffectPayload = z.object({
   tokenUnlimited: z.boolean().optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
-  repeatSave: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), on: z.literal("damage_taken").optional() }).optional(),
+  repeatSave: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      dc: z.number().int(),
+      on: z.literal("damage_taken").optional(),
+      /** V4-184 : absent des lignes antérieures. */
+      escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
+    })
+    .optional(),
   /** V3.1-163 : absent des lignes antérieures. */
   tokenValues: z.record(z.string(), z.number()).optional(),
   /** V4-105 : absents des lignes antérieures. */

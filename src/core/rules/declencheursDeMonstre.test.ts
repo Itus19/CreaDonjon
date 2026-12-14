@@ -31,6 +31,7 @@ import {
   nuageDEncreDeclenche,
   poursuiteDe,
   souffleRepulsifDe,
+  souffleEnDeuxTempsDe,
   deviationDe,
   deviationDeclenchee,
   poursuiteDeclenchee,
@@ -386,5 +387,24 @@ describe("V4-184 — le Souffle répulsif des dragons de bronze", () => {
 
   it("sans l'option, la sauvegarde ne se lit pas à moitié (la table n'a pas la poussée)", () => {
     expect(npcSaveActionFromText(SOUFFLE)).toBeNull();
+  });
+});
+
+describe("V4-184 — les souffles en deux temps des dragons métalliques", () => {
+  const SOMMEIL = { name: "Sleep Breath", text: "Constitution Saving Throw: DC 11, each creature in a 15-foot Cone. Failure: The target has the Incapacitated condition until the end of its next turn, at which point it repeats the save. Second Failure: The target has the Unconscious condition for 1 minute. This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it." };
+  const PARALYSIE = { name: "Paralyzing Breath", text: "Constitution Saving Throw: DC 13, each creature in a 15-foot Cone. First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically." };
+
+  it("Sommeil : Neutralisé, puis Inconscient 1 minute, réveillé par des dégâts", () => {
+    expect(souffleEnDeuxTempsDe([SOMMEIL])).toEqual({
+      cap: { name: "Sleep Breath", ability: "con", dc: 11, zone: { shape: "cone", size: 4.5, origin: "self" }, failDamage: null, failCondition: "incapacitated", halfOnSuccess: false, repetee: true, aggrave: { conditions: ["unconscious"], repeat: false, rounds: 10, endsOnDamage: true } },
+      dansLaMultiattaque: false,
+    });
+  });
+
+  it("Paralysie : Neutralisé, puis Paralysé, sauvegarde refaite chaque tour, 1 minute au plus ; dans la multiattaque", () => {
+    const lu = souffleEnDeuxTempsDe([{ name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Paralyzing Breath." }, PARALYSIE]);
+    expect(lu?.cap.aggrave).toEqual({ conditions: ["paralyzed"], repeat: true, rounds: 10, endsOnDamage: false });
+    expect(lu?.dansLaMultiattaque).toBe(true);
+    expect(actionADeclencheur(PARALYSIE)).toBe(true);
   });
 });

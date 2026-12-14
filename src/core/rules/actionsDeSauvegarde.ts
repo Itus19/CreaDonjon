@@ -6,6 +6,7 @@ import { degatsDeFormule, formuleDeDegats, typeDeDegatsFr, type ActionDeFiche, t
 import type { ZoneDeSort } from "./npcSpells";
 import { degatsAvecDerobade } from "./roublard";
 import { feetToMeters } from "./spellForm";
+import type { AggravationDEtat } from "./durableEffects";
 import type { EffectNode } from "./triggers";
 import type { FormulaNode } from "../formula/ast";
 import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
@@ -51,6 +52,8 @@ export interface NpcSaveAction {
   immunite?: true;
   /** V4-184 : un échec repousse la cible de tant de mètres, droit loin de la créature (Souffle répulsif) ; lu avec l'option `poussee`. */
   pousse?: number;
+  /** V4-184 : la sauvegarde refaite ratée aggrave l'état (« Second Failure »), au lieu qu'il dure. */
+  aggrave?: AggravationDEtat;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */

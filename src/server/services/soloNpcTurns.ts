@@ -70,7 +70,7 @@ import {
   nuageDEncreDe,
   criDeGuerreDe,
   souffleRepulsifDe,
-  type SouffleRepulsif,
+  souffleEnDeuxTempsDe,
   marqueDeCriDeGuerre,
   avantageDuCri,
   cibleDuCri,
@@ -136,6 +136,7 @@ import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
+import type { AggravationDEtat } from "@/src/core/rules/durableEffects";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, marquesDe, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
@@ -323,7 +324,7 @@ export async function jouerTourDesPnj(
   /** V4-184 : le Cri de guerre (géant du givre), par fiche. */
   const cris = new Map<string, ProfilDeCriDeGuerre>();
   /** V4-184 : le Souffle répulsif (dragons de bronze), à la place d'une attaque de sa multiattaque ou en action entière. */
-  const repulsifs = new Map<string, SouffleRepulsif>();
+  const repulsifs = new Map<string, { cap: NpcSaveAction; dansLaMultiattaque: boolean }>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -376,7 +377,8 @@ export async function jouerTourDesPnj(
     if (regard) regards.set(b.entity_id, regard);
     const cri = criDeGuerreDe(parsed.data.actions);
     if (cri) cris.set(b.entity_id, cri);
-    const repulsif = souffleRepulsifDe(parsed.data.actions);
+    // V4-184 : le souffle secondaire d'un dragon métallique (répulsif, ou en deux temps : Sommeil, Paralysie).
+    const repulsif = souffleRepulsifDe(parsed.data.actions) ?? souffleEnDeuxTempsDe(parsed.data.actions);
     if (repulsif) repulsifs.set(b.entity_id, repulsif);
     const ramene = ramenerDe(parsed.data.actions);
     if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
@@ -1806,7 +1808,7 @@ export async function jouerTourDesPnj(
   /** V4-154 : l'effet qui tient l'état d'un sort de PNJ sur une ligne (le personnage le porte par son entité, ADR 0073). */
   const tenirLEtatDuSort = async (
     ligne: CombatParticipantRow,
-    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string; jusquAuProchainTourDe?: string },
+    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string; jusquAuProchainTourDe?: string; aggrave?: AggravationDEtat },
   ) => {
     const parEntite = ligne.id === pj.id && pj.entity_id !== null;
     const effet = effetDEtatsDuSort({ ...t, porteur: parEntite ? pj.entity_id! : `participant:${ligne.id}`, round: combat.round });
@@ -1888,6 +1890,7 @@ export async function jouerTourDesPnj(
               moitie: cap.halfOnSuccess,
               ...(derobade ? { derobade } : {}),
               ...(cap.repetee ? { repetee: true as const } : {}),
+              ...(cap.aggrave ? { aggrave: cap.aggrave } : {}),
               ...(cap.jusquAuProchainTour ? { prochainTour: true as const } : {}),
               ...(cap.immunite ? { immunite: true as const } : {}),
             },
@@ -1927,14 +1930,14 @@ export async function jouerTourDesPnj(
     return "suite";
   };
   /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
-  const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
+  const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour" | "aggrave">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
     if ((!cap.repetee && !cap.jusquAuProchainTour) || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
     // V4-184 : jusqu'à la fin du prochain tour de la créature (Regard effroyable, Gémissement) : l'effet tombe avec ce tour.
     if (cap.jusquAuProchainTour) {
       await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: null, lanceurId: source.id, jusquAuProchainTourDe: source.id });
       return;
     }
-    await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id });
+    await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id, ...(cap.aggrave ? { aggrave: cap.aggrave } : {}) });
   };
   /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
   const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
@@ -2795,7 +2798,7 @@ export async function jouerTourDesPnj(
         // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
         await toucher(pj, 0, refaite.etats);
         // V4-176 : l'état qu'elle secoue par une sauvegarde refaite à la fin de ses tours, tenu par un effet qui dure.
-        if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: false, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id });
+        if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: false, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id, ...(sv.aggrave ? { aggrave: sv.aggrave } : {}) });
         // V4-184 : jusqu'à la fin de son prochain tour ; réussie, l'immunité de 24 heures.
         await tenirSiRepetee({ name: sv.nom, ability: sv.ability, dc: sv.dc, ...(sv.prochainTour ? { jusquAuProchainTour: true as const } : {}) }, pj, refaite.etats, pnj);
         await immuniserSiReussie({ name: sv.nom, ...(sv.immunite ? { immunite: true as const } : {}) }, pj, reussi, pnj);

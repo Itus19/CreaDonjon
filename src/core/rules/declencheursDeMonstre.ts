@@ -671,6 +671,50 @@ export function souffleRepulsifDe(actions: readonly ActionDeFiche[]): SouffleRep
 }
 
 // ---------------------------------------------------------------------------
+// Les souffles en deux temps (Sommeil, Paralysie des dragons métalliques)
+// ---------------------------------------------------------------------------
+
+const DEUX_TEMPS_EN =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each creature in a (\d+)-foot Cone\.\s*(?:First )?Failure: The target has the (\w+) condition until the end of its next turn,? (?:at which point|when) it repeats the save\.\s*Second Failure: The target has the (\w+) condition([\s\S]*)$/i;
+
+/**
+ * V4-184 — un souffle dont l'état s'aggrave à la seconde sauvegarde ratée : Souffle de sommeil (Neutralisé, puis
+ * Inconscient 1 minute, réveillé par des dégâts), Souffle paralysant (Neutralisé, puis Paralysé, sauvegarde refaite à
+ * chaque fin de tour, 1 minute au plus). Dans la multiattaque s'il remplace une attaque, sinon en action entière.
+ */
+export function souffleEnDeuxTempsDe(actions: readonly ActionDeFiche[]): { cap: NpcSaveAction; dansLaMultiattaque: boolean } | null {
+  const multi = actions.find((a) => /^multiattack\b/i.test(a.name.trim()));
+  for (const a of actions) {
+    if (abilityName(a.name) !== a.name.trim()) continue;
+    const m = DEUX_TEMPS_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (!m) continue;
+    const reste = m[6]!;
+    const ability = CARACS[m[1]!.toLowerCase()];
+    if (!ability) continue;
+    const cap: NpcSaveAction = {
+      name: a.name,
+      ability,
+      dc: Number(m[2]),
+      zone: { shape: "cone", size: pieds(Number(m[3])), origin: "self" },
+      failDamage: null,
+      failCondition: m[4]!.toLowerCase(),
+      halfOnSuccess: false,
+      repetee: true,
+      aggrave: {
+        conditions: [m[5]!.toLowerCase()],
+        repeat: /repeats the save at the end of each of its turns/i.test(reste),
+        rounds: /1 minute/i.test(reste) ? 10 : null,
+        endsOnDamage: /ends for the target if it takes damage/i.test(reste),
+      },
+    };
+    const nom = a.name.trim().toLowerCase();
+    const dansLaMultiattaque = multi !== undefined && /replace (?:one|an) attack with a use of/i.test(multi.text) && multi.text.toLowerCase().includes(nom);
+    return { cap, dansLaMultiattaque };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -688,6 +732,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     poursuiteDe([a], []) !== null ||
     deviationDe([a]) !== null ||
     souffleRepulsifDe([a]) !== null ||
+    souffleEnDeuxTempsDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );
