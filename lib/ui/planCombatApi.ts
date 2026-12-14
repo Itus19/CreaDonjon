@@ -72,20 +72,37 @@ export interface LiberationOfferte {
   dc: number;
 }
 
-/**
- * Les libérations offertes du combat (le MJ : toutes ; une joueuse : la
- * sienne), lues avec les zones. Lue seulement pour une créature qui porte un
- * état, au changement de tour ou de ses états : jamais en boucle.
- */
-export async function lireLiberations(campaignId: string, combatId: string): Promise<LiberationOfferte[]> {
+/** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu. */
+export interface ExtinctionOfferte {
+  participantId: string;
+  effetId: string;
+  label: string;
+}
+
+/** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes), en une lecture des zones du combat. */
+export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
-    console.error("Libérations illisibles", res.status);
-    return [];
+    console.error("Gestes de secours illisibles", res.status);
+    return { liberations: [], extinctions: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const liste = corps && typeof corps === "object" ? (corps as { liberations?: unknown }).liberations : null;
-  return Array.isArray(liste) ? (liste as LiberationOfferte[]) : [];
+  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown }) : {};
+  return {
+    liberations: Array.isArray(lu.liberations) ? (lu.liberations as LiberationOfferte[]) : [],
+    extinctions: Array.isArray(lu.extinctions) ? (lu.extinctions as ExtinctionOfferte[]) : [],
+  };
+}
+
+/** Éteindre les flammes : le serveur paie l'action, retire « En feu » et met À terre. Un refus lève son message. */
+export async function eteindre(campaignId: string, combatId: string, participantId: string, parDefaut: string): Promise<{ eteint: boolean; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/extinguish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ participantId }) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { eteint: boolean; phrase: string; over: boolean };
 }
 
 /** Se libérer : le serveur paie l'action, lance le dé et rend la phrase du journal. Un refus lève son message. */

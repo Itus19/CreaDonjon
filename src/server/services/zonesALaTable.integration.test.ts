@@ -15,6 +15,7 @@ const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { expireFeatureEffects } = await import("./effectExpiry");
 const { seLibererDeLaZone } = await import("./liberationDeZone");
+const { eteindreLesFlammes } = await import("./extinctionALaTable");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -200,5 +201,23 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Ours, position: { x: 40, y: 0.5 }, locale: "fr" });
     const { data: ours } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Ours).single();
     expect(ours).toMatchObject({ conditions: [], hp_current: 50 });
+  }, 60000);
+  it("V4-132 : l'ours en feu éteint ses flammes : l'action est payée, « En feu » tombe, il est À terre", async () => {
+    const bloc = zActivationBlockData.parse(OBJETS["alchemists-fire"]?.activation);
+    const enFeu = bloc.durable_effects.find((d) => d.id === "burning")!;
+    const row = { label: "En feu", source_key: "alchemists-fire", modifiers: [], duration: { remainingRounds: null, untilTurnEnd: null, untilRest: false }, payload: { effectId: enFeu.id, activationId: "throw", source: mira, conditions: [], endsOn: [], concentration: false, tokenGrants: "extinguish", tokenUsesLeft: 1, startedRound: 1, periodic: [{ when: "turn_start", kind: "damage", amount: { op: "dice", count: 1, faces: 4 }, damage_type: "fire" }] } };
+    const { error: ee } = await admin.from("entity_active_effects").insert({ campaign_id: campaignId, combat_participant_id: ligne.Ours, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    if (ee) throw new Error(ee.message);
+
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(plan.ok && plan.extinctions.find((x) => x.participantId === ligne.Ours)).toMatchObject({ label: "En feu" });
+    const r = await eteindreLesFlammes(client(gm), { campaignId, combatId, participantId: ligne.Ours, userId: gm.id });
+    expect(r).toMatchObject({ ok: true, eteint: true });
+    const { data: ours } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Ours).single();
+    expect(ours?.conditions).toContain("prone");
+    const { count } = await admin.from("entity_active_effects").select("id", { count: "exact", head: true }).eq("combat_participant_id", ligne.Ours).eq("source_key", "alchemists-fire");
+    expect(count).toBe(0);
+    // Plus en feu : rien à éteindre.
+    expect(await eteindreLesFlammes(client(gm), { campaignId, combatId, participantId: ligne.Ours, userId: gm.id })).toEqual({ ok: false, reason: "not_burning" });
   }, 60000);
 });

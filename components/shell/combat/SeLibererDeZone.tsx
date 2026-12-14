@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { lireLiberations, seLiberer, type LiberationOfferte } from "@/lib/ui/planCombatApi";
+import { eteindre, lireSecours, seLiberer, type ExtinctionOfferte, type LiberationOfferte } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A, choix de l'auteur) — « Se libérer de la Toile (DD 15) »
@@ -11,6 +11,11 @@ import { lireLiberations, seLiberer, type LiberationOfferte } from "@/lib/ui/pla
  * la créature porte un état, et à nouveau quand ses états ou le tour changent
  * (`cle`) : jamais en boucle (docs/QUOTAS.md). Le serveur paie l'action et
  * lance le dé ; la phrase du journal s'affiche à côté.
+ *
+ * V4-132 (esquisse A, choix de l'auteur) : à côté, « Éteindre les flammes »
+ * pour une créature en feu (feu grégeois), lu dans la même réponse. « En feu »
+ * n'est pas un état de la ligne : la lecture se fait aussi pendant le tour de
+ * la créature (`sonTour`), une fois par tour.
  */
 export default function SeLibererDeZone({
   campaignId,
@@ -19,6 +24,7 @@ export default function SeLibererDeZone({
   etats,
   cle,
   classeBouton,
+  sonTour = false,
   onFait,
 }: {
   campaignId: string;
@@ -29,24 +35,45 @@ export default function SeLibererDeZone({
   /** Ce qui fait relire (le tour, les états). */
   cle: string;
   classeBouton: string;
+  /** V4-132 : c'est le tour de la créature (s'éteindre se lit alors même sans état). */
+  sonTour?: boolean;
   onFait?: () => void;
 }) {
   const t = useTranslations("combatJoueur");
   const [offertes, setOffertes] = useState<LiberationOfferte[]>([]);
+  const [feux, setFeux] = useState<ExtinctionOfferte[]>([]);
   const [busy, setBusy] = useState(false);
   const [statut, setStatut] = useState<string | null>(null);
   const porteUnEtat = etats.length > 0;
+  const aLire = porteUnEtat || sonTour;
 
   useEffect(() => {
-    if (!porteUnEtat) return;
+    if (!aLire) return;
     let vivant = true;
-    void lireLiberations(campaignId, combatId).then((l) => {
-      if (vivant) setOffertes(l.filter((x) => x.participantId === participantId));
+    void lireSecours(campaignId, combatId).then((l) => {
+      if (!vivant) return;
+      setOffertes(l.liberations.filter((x) => x.participantId === participantId));
+      setFeux(l.extinctions.filter((x) => x.participantId === participantId));
     });
     return () => {
       vivant = false;
     };
-  }, [campaignId, combatId, participantId, porteUnEtat, cle]);
+  }, [campaignId, combatId, participantId, aLire, cle]);
+
+  async function sEteindre() {
+    setBusy(true);
+    setStatut(null);
+    try {
+      const r = await eteindre(campaignId, combatId, participantId, t("erreurEteindre"));
+      setStatut(r.over ? `${r.phrase} ${t("horsBudget")}` : r.phrase);
+      if (r.eteint) setFeux([]);
+      onFait?.();
+    } catch (e) {
+      setStatut(e instanceof Error ? e.message : t("erreurEteindre"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function tenter(l: LiberationOfferte) {
     setBusy(true);
@@ -63,9 +90,14 @@ export default function SeLibererDeZone({
     }
   }
 
-  if (!porteUnEtat || (offertes.length === 0 && statut === null)) return null;
+  if (!aLire || (offertes.length === 0 && feux.length === 0 && statut === null)) return null;
   return (
     <>
+      {feux.length > 0 && (
+        <button type="button" disabled={busy} onClick={() => void sEteindre()} className={classeBouton}>
+          {t("eteindre")}
+        </button>
+      )}
       {offertes.map((l) => (
         <button key={l.zoneId} type="button" disabled={busy} onClick={() => void tenter(l)} className={classeBouton}>
           {t("seLiberer", { zone: l.label, dd: l.dc })}

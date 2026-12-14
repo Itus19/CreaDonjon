@@ -104,7 +104,7 @@ export function GestesDeLaJoueuse({
   const pilotees = participants.filter((p) => p.mine);
   return (
     <div aria-label={t("gestesAria")} className="flex shrink-0 flex-col gap-2 empty:hidden">
-      {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} classeBouton={BOUTON_GESTE} onFait={onFait} />}
+      {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} classeBouton={BOUTON_GESTE} sonTour={moi.isCurrent} onFait={onFait} />}
       {pilotees.map((p) => (
         <div key={p.id} className={CARTE}>
           <CreaturePilotee campaignId={campaignId} combatId={combat.id} creature={p} participants={participants} />

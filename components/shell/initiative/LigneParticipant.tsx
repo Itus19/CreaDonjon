@@ -370,7 +370,7 @@ export default function LigneParticipant({
             {/* V4-67 (esquisse A) : Se tenir prêt pour ce participant ; le rappel s'affiche sous sa ligne au tour d'un ennemi. */}
             {enCours && <SeTenirPret campaignId={campaignId} combatId={combatId} participantId={p.id} nom={p.label} taille="sm" classeBouton={PETIT_BOUTON} onPrepare={apresJet} />}
             {/* V4-108 (esquisse A) : se libérer d'une zone qui entrave (la Toile), seulement pour qui y est pris. */}
-            {enCours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} onFait={apresJet} />}
+            {enCours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} sonTour onFait={apresJet} />}
             {actionCommune && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}

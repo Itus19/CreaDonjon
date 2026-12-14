@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
@@ -91,6 +92,28 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
   if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
   const scene = zonesDesLignes(effets, lignes, pcEntityIds);
   return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
+}
+
+/** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu (feu grégeois) : qui, et l'effet à retirer. */
+export interface ExtinctionDuPlan {
+  participantId: string;
+  effetId: string;
+  label: string;
+}
+
+/** Les lignes en feu parmi `pour` (le MJ : toutes ; une joueuse : la sienne), d'après les effets déjà lus : aucune lecture de plus. */
+export function extinctionsDesLignes(effets: readonly ActiveDurableEffect[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): ExtinctionDuPlan[] {
+  const enFeu = effets.filter(estEnFeu);
+  if (enFeu.length === 0) return [];
+  return pour.flatMap((l) => {
+    const cle = porteurDeLaLigne(l, pcEntityIds);
+    return enFeu.filter((e) => e.bearer === cle).map((e) => ({ participantId: l.id, effetId: e.instanceId, label: e.label }));
+  });
+}
+
+/** V4-132 — l'effet « En feu » du feu grégeois. */
+export function estEnFeu(e: Pick<ActiveDurableEffect, "ruleKey" | "effectId">): boolean {
+  return e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU;
 }
 
 /**

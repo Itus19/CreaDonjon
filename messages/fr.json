@@ -3010,6 +3010,8 @@
     "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "eteindre": "Éteindre les flammes (action)",
+    "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
