@@ -485,6 +485,11 @@ export const zDurableEffect = z.object({
   /** V4-112 (C20) : ses étiquettes, liste fermée (`curse` : une malédiction, que Délivrance des malédictions lève). */
   tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
   /**
+   * V4-187 : une lumière en cône que le porteur tourne (la lanterne sourde, ou un objet maison), en mètres : vive,
+   * puis faible au-delà. Elle ne passe pas par les modificateurs `light.*` (des rayons) ; la vue la lit à part.
+   */
+  beam: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
+  /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
    */

@@ -101,7 +101,7 @@
 |---|---|---|---|---|---:|---|---|
 | E1 | Modificateur permanent | `modifiers` : cible fermée, formule, dé de bonus, par niveau | existe | aucune | 39 | Bénédiction, Fléau, Rage | — |
 | E2 | Défenses | résistance, vulnérabilité, immunité aux dégâts | existe | aucune | 19 | Rage, Faveur de l'esprit nocturne, Défense de chasseur supérieure | — |
-| E3 | Sens, vitesses, lumière émise | `sense.*`, `speed.*`, `light` | existe | aucune | 16 | Arme sacrée, Monte-en-l'air, Ailes draconiques | — |
+| E3 | Sens, vitesses, lumière émise | `sense.*`, `speed.*`, `light` ; V4-187 : une lumière en cône que le porteur tourne, `beam` de l'effet qui dure (lanterne sourde ou objet maison), et l'étiquette `open_flame` d'une flamme nue que le vent éteint | existe | aucune | 16 | Arme sacrée, Monte-en-l'air, Ailes draconiques | — |
 | E4 | CA alternative et conditions d'équipement | `ac_unarmored`, `when` (armure, bouclier, propriété de l'arme) | existe | aucune | 5 | Rage, Attaque sournoise, Déplacement sans armure | — |
 | E5 | Attaques par action, action en action bonus | `attacks`, `bonus_action.*` ; sur la fiche, mais un seul geste par tour en solo (V4-64) | partielle | action ou bonus | 5 | Action rusée, Déluge de coups, Attaque supplémentaire | V4-64 |
 | E6 | Sauvegarde contre une source | un modificateur de sauvegarde (avantage, désavantage, bonus) qui porte sa condition `if` : `save_vs_condition` (l'état que la sauvegarde évite ou termine), `situation` `save_vs_spell`, `save_vs_magic`, `save_vs_seen_source` ; la sauvegarde porte sa source jusqu'au jet (V4-106, `situation.ts`). L'immunité à un état donnée par une règle (Aura de dévotion) reste à V4-131 | existe | aucune | 6 | Aura de dévotion, Résistance naine, Ascendance féerique | — |

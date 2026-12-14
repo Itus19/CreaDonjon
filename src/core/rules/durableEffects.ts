@@ -187,6 +187,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
+    ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
     ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }

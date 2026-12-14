@@ -337,3 +337,22 @@ describe("V4-114 — un JS répété quand le porteur subit des dégâts (Domina
     expect(effectFromRow({ id: "x", ...row }, "garde")?.repeatSave).toEqual({ ability: "wis", dc: 15, on: "damage_taken" });
   });
 });
+
+describe("V4-187 — une lumière maison écrite en briques", () => {
+  it("une flamme nue (`open_flame`) et un cône (`beam`) passent de la fiche à l'effet posé", () => {
+    const lanterne: DurableEffect = {
+      ...EFFRAYE,
+      id: "lanterne-elfique",
+      label: { fr: "Lanterne elfique allumée" },
+      conditions: [],
+      ends_on: [],
+      duration: { unit: "hour", amount: 2 },
+      tags: ["open_flame"],
+      beam: { bright: 12, dim: 12 },
+    };
+    const e = instantiateDurableEffect(lanterne, { bearer: "ilse", source: "ilse", activationId: "a", round: null, currentTurn: null });
+    expect(e.tags).toEqual(["open_flame"]);
+    expect(e.faisceau).toEqual({ bright: 12, dim: 12 });
+    expect(effectFromRow({ id: "x", ...effectToRow(e, "lanterne-elfique") }, "ilse")?.faisceau).toEqual({ bright: 12, dim: 12 });
+  });
+});
