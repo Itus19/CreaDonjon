@@ -100,6 +100,7 @@ export default function InitiativeTracker({
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura, relues avec le combat. */
   const [porteursDAura, setPorteursDAura] = useState<string[]>(initialCombat?.porteursDAura ?? []);
+  const [porteursContreLesEnnemis, setPorteursContreLesEnnemis] = useState<string[]>(initialCombat?.porteursDAuraContreLesEnnemis ?? []);
   /** V4-126 : les seconds tours du round 1 (index dans `participants`), relus avec le combat. */
   const [secondsTours, setSecondsTours] = useState<SecondTourDansLOrdre[]>(initialCombat?.secondsTours ?? []);
   const [combatsList, setCombatsList] = useState<CombatRow[]>(savedCombats);
@@ -257,6 +258,7 @@ export default function InitiativeTracker({
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
     setPorteursDAura(detail.porteursDAura ?? []);
+    setPorteursContreLesEnnemis(detail.porteursDAuraContreLesEnnemis ?? []);
     setSecondsTours(detail.secondsTours ?? []);
     setRelectures((n) => n + 1);
   }
@@ -364,6 +366,7 @@ export default function InitiativeTracker({
       setCombat(detail.combat);
       poserParticipants(detail.participants);
       setPorteursDAura(detail.porteursDAura ?? []);
+      setPorteursContreLesEnnemis(detail.porteursDAuraContreLesEnnemis ?? []);
       setSecondsTours(detail.secondsTours ?? []);
       setOuverts(new Set());
       setDetails({});
@@ -625,6 +628,7 @@ export default function InitiativeTracker({
       combatId={combat.id}
       participants={participants}
       porteursDAura={porteursDAura}
+      porteursDAuraContreLesEnnemis={porteursContreLesEnnemis}
       actif={actif?.id === p.id}
       ouvert
       enCours={enCours}
@@ -931,6 +935,7 @@ export default function InitiativeTracker({
                   participants={participants}
                   obstacles={peindre.obstacles}
                   porteursDAura={porteursDAura}
+                  porteursDAuraContreLesEnnemis={porteursContreLesEnnemis}
                   profilLegendaire={profilsLegendaires[p.id]}
                   actif={entree.actif}
                   ouvert={ouverts.has(p.id)}

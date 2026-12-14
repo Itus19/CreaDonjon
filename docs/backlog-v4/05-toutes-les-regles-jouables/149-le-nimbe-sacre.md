@@ -25,14 +25,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Table** : les coups au début du tour passaient déjà par la bascule (`zonesALaBascule`) ; l'attaque d'un monstre qui lit le soleil (Sensibilité au soleil) le lit aussi dans une zone (`enPleinSoleilParUneZone`, `targetedRoll.ts`) ; le monstre qui impose une sauvegarde (capacité, sort) porte son type dans la demande (`source.creature_types`, `saveRequest.ts`) et dans la sauvegarde que le MJ tranche (`monstresALaTable.ts`).
 - **Solo** (`soloNpcTurns.ts`) : au début du tour de chaque PNJ, les coups des zones où il se tient (`coupsDeZoneAuDebutDuTour`, sauvegarde et dés du serveur), sur le plan comme sans plan ; le plein soleil d'une zone pour ses attaques ; son type dans la source des sauvegardes qu'il impose (touche, sorts, souffle, actions légendaires).
 - **Tests** : `nimbeSacre.test.ts` (noyau, 13), `soloNpcTurnsNimbe.test.ts` (tour solo, 4) ; deux attentes complétées (`srdModifiersData`, `zonesQuiDurent` : la scène dit aussi le soleil).
-- Aucune migration, aucun écran nouveau.
+- Aucune migration.
 
 ## Comblé avant la fusion (choix de l'auteur « Compléter d'abord », 14 décembre)
 
 - **La zone est l'aura du paladin** (`zone.aura`, `zZoneBrick`) : elle s'éteint tant qu'il est Neutralisé ou porte un état qui l'inclut (`zonesAllumees`, lu par `zonesDesLignes` à la table et au tour des PNJ en solo, et sans plan en solo).
 - **À la table sans plan** : une créature que le MJ dit « Dans l'aura de… » (`in_aura_of`) est dans le Nimbe : frappée au début de son tour (`zonesDitesPour`, `zonesALaBascule`) et en plein soleil (`enPleinSoleilParUneZone`). Deux jetons posés : le plan décide.
+- **La pastille sur l'ennemi** (esquisse A, choisie par l'auteur le 14 décembre) : la pastille « Dans l'aura de… » de V4-146 s'offre aussi sur la ligne d'un adversaire, seulement pour un paladin dont le Nimbe est allumé (`porteursDAuraContreLesEnnemis` de `getCombatDetail`, `aurasADire`) ; planche `OutilsMJ` complétée.
 - **La Sensibilité au soleil sur les tests** d'un PNJ en combat solo : se dégager d'une prise et se cacher (désavantage en plein soleil, dehors de jour ou dans le Nimbe). Les autres tests de créature : V4-190.
-- Tests : `nimbeSacre.test.ts` (+4), `zonesDitesNimbe.test.ts` (3), `soloNpcTurnsNimbe.test.ts` (+1).
+- Tests : `nimbeSacre.test.ts` (+4), `zonesDitesNimbe.test.ts` (3), `soloNpcTurnsNimbe.test.ts` (+1), `initiative.test.ts` (+1).
 
 ## Limites
 
