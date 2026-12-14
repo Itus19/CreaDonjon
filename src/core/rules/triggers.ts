@@ -387,6 +387,8 @@ export type ResolvedEffect =
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number; /** V4-138 : l'entité qui paie la ressource (Présent des sauveurs : l'occultiste) ; absente, celle qui tombe. */ depensePar?: string };
       /** V4-151 : une mort (Mot de pouvoir mortel), pas des dégâts — le montant vide les PV et passe le maximum. */
       lethal?: true;
+      /** V4-93 (Assommer) : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
+      knock_out?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
       by?: string;
     }
