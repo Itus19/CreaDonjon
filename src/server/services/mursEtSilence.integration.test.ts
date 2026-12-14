@@ -27,6 +27,7 @@ const { dirigerLeVent } = await import("./dirigerLeVent");
 const { gesteDeLumiere, tournerLaLanterne } = await import("./lumieresPortees");
 const { eteindreLesFlammesPortees } = await import("./souffleDuVent");
 const { expireFeatureEffects } = await import("./effectExpiry");
+const { moveParticipant } = await import("./combatPositions");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -404,6 +405,12 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const { data: lu } = await admin.from("entity_active_effects").select("payload, modifiers").eq("entity_id", mira).eq("source_key", "lantern-bullseye").single();
     expect((lu?.payload as { faisceau?: unknown }).faisceau).toEqual({ bright: 18, dim: 18, vers: 90 });
     expect(lu?.modifiers).toEqual([]);
+    // Le MJ glisse Mira vers l'est : sa lanterne regarde dans le sens du glissé.
+    const glisse = await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Mira, position: { x: 46, y: 40 }, locale: "fr" });
+    expect(glisse).toMatchObject({ ok: true });
+    const { data: apres } = await admin.from("entity_active_effects").select("payload").eq("entity_id", mira).eq("source_key", "lantern-bullseye").single();
+    expect((apres?.payload as { faisceau?: { vers?: number } }).faisceau?.vers).toBe(0);
+    await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
     await admin.from("entity_active_effects").delete().eq("entity_id", mira).eq("source_key", "lantern-bullseye");
     await admin.from("blocks").delete().eq("id", sac!.id);
   }, 120000);

@@ -1,4 +1,5 @@
 import "server-only";
+import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
 import { z } from "zod";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
@@ -257,6 +258,16 @@ export async function moveParticipant(
     }
   }
   const ligneBougee = zones?.lignes.find((l) => l.id === params.participantId);
+
+  // V4-187 (esquisse A) : la lanterne sourde d'un personnage regarde dans le sens de son glissé, comme en solo
+  // (une lecture de ses effets par pas ; une écriture seulement s'il en porte une allumée).
+  if (before && params.position && entityId && combat.status === "running" && !objetDeSort) {
+    try {
+      await lanterneSuitLePas(supabase, { campaignId: params.campaignId, entityId, de: before, a: params.position });
+    } catch (e) {
+      console.error("V4-187 : lanterne sourde non tournée après le glissé", params.participantId, e);
+    }
+  }
 
   // Le mouvement : seulement pour un PJ (fiche de personnage), seulement si le jeton était déjà posé.
   let movement: { moved: number; speed: number; over: boolean } | null = null;
