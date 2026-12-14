@@ -403,6 +403,24 @@ export interface ZoneDurable {
   mur?: MurDurable;
   /** V4-187 (esquisse A) : une ligne de vent dirigée depuis son porteur (miroir de `LigneDuPlan`). */
   ligne?: LigneDurable;
+  /** V4-187 (esquisse A) : le cône d'une lanterne sourde (miroir de `FaisceauDuPlan`). */
+  faisceau?: FaisceauDurable;
+}
+
+/** V4-187 (esquisse A) — une lanterne sourde : sa direction (`null` : pas encore tournée), sa portée, la fiche qui la porte. */
+export interface FaisceauDurable {
+  angle: number | null;
+  vive: number;
+  faible: number;
+  entityId: string;
+  tournable: boolean;
+}
+
+/** Le cône d'une lanterne sourde depuis son porteur : vers `vers` (l'aperçu qui suit le doigt), sinon selon son angle. */
+export function coneDeLanterne(f: Pick<FaisceauDurable, "angle" | "vive" | "faible">, depuis: Point, vers?: Point): ContourZone | null {
+  const r = f.angle === null ? null : (f.angle * Math.PI) / 180;
+  const aim = vers ?? (r === null ? undefined : { x: depuis.x + Math.cos(r), y: depuis.y + Math.sin(r) });
+  return contourZone({ shape: "cone", size: f.vive + f.faible, origin: "self" }, depuis, aim);
 }
 
 /** V4-187 (esquisse A) — une ligne de vent (Bourrasque) : sa direction (`null` : elle attend la touche), sa taille. */
@@ -497,6 +515,13 @@ export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pic
       const peint = murPeint(z.mur, centre);
       const couleur = z.mur.bloqueVue ? OPAQUE : TEINTES[i % TEINTES.length];
       out.push({ id: z.id, label: z.label, ...peint, teinte: couleur.teinte, texte: couleur.texte, opaque: false });
+      return;
+    }
+    if (z.faisceau) {
+      // V4-187 : une lanterne sourde pas encore tournée n'est pas peinte (elle éclaire en rond, comme une torche).
+      const cone = coneDeLanterne(z.faisceau, centre);
+      if (!cone) return;
+      out.push({ id: z.id, label: z.label, contour: cone, teinte: "fill-accent/10 stroke-accent/40", texte: "fill-accent", opaque: false, etiquette: { x: centre.x, y: centre.y - 0.6 } });
       return;
     }
     if (z.ligne) {

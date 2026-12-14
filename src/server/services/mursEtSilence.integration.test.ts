@@ -393,6 +393,12 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(await tournerLaLanterne(client(a), { campaignId, entityId: mira, userId: a.id, vers: { x: 40, y: 60 } })).toEqual({ ok: false, reason: "not_lit" });
     const r = await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "s1", geste: "allumer", solo: true });
     if (!r.ok) throw new Error(r.reason);
+    // Le plan de la joueuse reçoit la lanterne (pas encore tournée) avec son bouton ; le MJ aussi.
+    const plan = await lireZonesDuPlan(client(a), { campaignId, combatId, userId: a.id });
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(plan.zones.find((z) => z.faisceau)?.faisceau).toEqual({ angle: null, vive: 18, faible: 18, entityId: mira, tournable: true });
+    const planMj = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(planMj.ok && planMj.zones.find((z) => z.faisceau)?.faisceau?.tournable).toBe(true);
     const t = await tournerLaLanterne(client(a), { campaignId, entityId: mira, userId: a.id, vers: { x: 40, y: 60 } });
     expect(t).toEqual({ ok: true, phrase: "tourne sa lanterne sourde vers le sud", vers: 90 });
     const { data: lu } = await admin.from("entity_active_effects").select("payload, modifiers").eq("entity_id", mira).eq("source_key", "lantern-bullseye").single();

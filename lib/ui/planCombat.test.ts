@@ -12,6 +12,7 @@ import {
   ciblesAEnvoyer,
   contourZone,
   ligneDeVent,
+  coneDeLanterne,
   deplacerVue,
   distanceAffichee,
   echelleBarre,
@@ -410,5 +411,27 @@ describe("ligneDeVent (V4-187, esquisse A)", () => {
     expect(figee).toEqual(apercu);
     if (figee?.type !== "polygone") throw new Error("ligne attendue en polygone");
     expect(Math.max(...figee.points.map((p) => p.x))).toBeCloseTo(18);
+  });
+});
+
+describe("coneDeLanterne (V4-187, esquisse A)", () => {
+  const f = { vive: 18, faible: 18 };
+  it("pas encore tournée : ni cône, ni zone peinte", () => {
+    expect(coneDeLanterne({ ...f, angle: null }, { x: 0, y: 0 })).toBeNull();
+    const zone = { id: "l", label: "Lanterne sourde allumée", forme: "cercle" as const, taille: 36, ancreId: "j", opaque: false, faisceau: { ...f, angle: null, entityId: "e", tournable: true } };
+    expect(zonesPeintes([zone], [{ id: "j", pos: { x: 0, y: 0 } }])).toEqual([]);
+  });
+  it("tournée : un cône de 36 m vers son angle, peint depuis son porteur", () => {
+    const cone = coneDeLanterne({ ...f, angle: 90 }, { x: 0, y: 0 });
+    if (cone?.type !== "polygone") throw new Error("cône attendu en polygone");
+    expect(Math.max(...cone.points.map((p) => p.y))).toBeCloseTo(36);
+    const apercu = coneDeLanterne({ ...f, angle: null }, { x: 0, y: 0 }, { x: 0, y: 5 });
+    if (apercu?.type !== "polygone") throw new Error("aperçu attendu en polygone");
+    apercu.points.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(cone.points[i]!.x);
+      expect(p.y).toBeCloseTo(cone.points[i]!.y);
+    });
+    const zone = { id: "l", label: "Lanterne sourde allumée", forme: "cercle" as const, taille: 36, ancreId: "j", opaque: false, faisceau: { ...f, angle: 90, entityId: "e", tournable: false } };
+    expect(zonesPeintes([zone], [{ id: "j", pos: { x: 0, y: 0 } }])[0]?.contour).toEqual(cone);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { EFFETS_POSES } from "@/lib/ui/activationApi";
 import BlocMourant from "@/components/blocks/BlocMourant";
 import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
@@ -463,6 +464,8 @@ export default function FicheJouableSolo({
         return corps?.error ?? "La lumière n'a pas pu changer.";
       }
       apresGesteFiche();
+      // V4-187 : le plan relit ses zones (une lanterne sourde allumée ou éteinte y gagne ou perd son bouton « Tourner »).
+      window.dispatchEvent(new Event(EFFETS_POSES));
       return null;
     } finally {
       setBusy(false);

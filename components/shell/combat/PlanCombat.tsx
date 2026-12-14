@@ -28,6 +28,7 @@ import {
   panDeMurSous,
   ajouterUnCoude,
   ligneDeVent,
+  coneDeLanterne,
   longueurRestante,
   traitsDesPans,
   type PanDeMurTouche,
@@ -202,7 +203,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   // V4-181 (esquisse A) : un mur à forme libre (Mur de vent) prend des coudes, jusqu'à sa longueur.
   const [murEnPose, setMurEnPose] = useState<{ id: string; label: string; forme: "ligne" | "anneau"; a?: Point; coudes?: Point[]; tailleMax?: number } | null>(null);
   /** V4-187 (esquisse A) : une ligne de vent (Bourrasque) qu'une touche dirige ; `visee`, l'aperçu qui suit le doigt ou la souris. */
-  const [ventEnPose, setVentEnPose] = useState<{ id: string; label: string; ancreId: string; tourner: boolean } | null>(null);
+  const [ventEnPose, setVentEnPose] = useState<{ id: string; label: string; ancreId: string; tourner: boolean; /** V4-187 (esquisse A) : une lanterne sourde, tournée par la route de sa fiche. */ lanterneDe?: string } | null>(null);
   const [visee, setVisee] = useState<Point | null>(null);
   /** V4-181 (esquisse A) : le mur tracé mais pas encore validé, quand il repousse des créatures ; `retournes` : celles poussées de l'autre côté. */
   const [poussee, setPoussee] = useState<{ zoneId: string; label: string; a: Point; b: Point; mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number }; retournes: string[] } | null>(null);
@@ -356,7 +357,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   function toucherFond(p: Point) {
     if (ventEnPose && onMur) {
       const vers = arrondiPose(ecranVersMetres(p, vueRef.current, cadreRef.current));
-      const corps = { zoneId: ventEnPose.id, vers };
+      const corps = ventEnPose.lanterneDe ? { lanterneDe: ventEnPose.lanterneDe, vers } : { zoneId: ventEnPose.id, vers };
       setVentEnPose(null);
       setVisee(null);
       void envoyer(corps);
@@ -601,19 +602,38 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               {t("ventAnnuler")}
             </button>
           ) : (
-            zonesDurables
-              .filter((z) => z.ligne?.dirigeable)
-              .map((z) => (
-                <button
-                  key={z.id}
-                  type="button"
-                  className={BOUTON_PETIT}
-                  data-testid="plan-vent-diriger"
-                  onClick={() => setVentEnPose({ id: z.id, label: z.label, ancreId: z.ancreId, tourner: z.ligne!.angle !== null })}
-                >
-                  {z.ligne!.angle === null ? t("ventDiriger", { nom: z.label }) : t("ventTourner", { nom: z.label })}
-                </button>
-              ))
+            <>
+              {zonesDurables
+                .filter((z) => z.ligne?.dirigeable)
+                .map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={BOUTON_PETIT}
+                    data-testid="plan-vent-diriger"
+                    onClick={() => setVentEnPose({ id: z.id, label: z.label, ancreId: z.ancreId, tourner: z.ligne!.angle !== null })}
+                  >
+                    {z.ligne!.angle === null ? t("ventDiriger", { nom: z.label }) : t("ventTourner", { nom: z.label })}
+                  </button>
+                ))}
+              {/* V4-187 (esquisse A) : tourner la lanterne sourde d'une touche, sans action. */}
+              {zonesDurables
+                .filter((z) => z.faisceau?.tournable)
+                .map((z) => {
+                  const nom = affiches.find((j) => j.id === z.ancreId)?.label ?? z.label;
+                  return (
+                    <button
+                      key={z.id}
+                      type="button"
+                      className={BOUTON_PETIT}
+                      data-testid="plan-lanterne-tourner"
+                      onClick={() => setVentEnPose({ id: z.id, label: nom, ancreId: z.ancreId, tourner: true, lanterneDe: z.faisceau!.entityId })}
+                    >
+                      {t("lanterneTourner", { nom })}
+                    </button>
+                  );
+                })}
+            </>
           ))}
         {onMur &&
           !zone &&
@@ -789,8 +809,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           })()}
           {ventEnPose && visee && (() => {
             const depuis = affiches.find((j) => j.id === ventEnPose.ancreId)?.pos;
-            const ligne = zonesDurables.find((z) => z.id === ventEnPose.id)?.ligne;
-            const trace = depuis && ligne ? ligneDeVent(ligne, depuis, visee) : null;
+            const zoneVisee = zonesDurables.find((z) => z.id === ventEnPose.id);
+            const ligne = zoneVisee?.ligne;
+            const trace = depuis && ligne ? ligneDeVent(ligne, depuis, visee) : depuis && zoneVisee?.faisceau ? coneDeLanterne(zoneVisee.faisceau, depuis, visee) : null;
             return trace?.type === "polygone" ? (
               <polygon points={trace.points.map((q) => `${ecran(q).x},${ecran(q).y}`).join(" ")} className="fill-accent/15 stroke-accent" strokeWidth={2} strokeDasharray="6 5" data-testid="plan-vent-apercu" />
             ) : null;
@@ -1101,7 +1122,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         )}
         {ventEnPose && (
           <p className="text-ink-soft" data-testid="plan-vent-consigne">
-            {t(ventEnPose.tourner ? "ventConsigneTourner" : "ventConsigne", { nom: ventEnPose.label })}
+            {t(ventEnPose.lanterneDe ? "lanterneConsigne" : ventEnPose.tourner ? "ventConsigneTourner" : "ventConsigne", { nom: ventEnPose.label })}
           </p>
         )}
         {murEnPose && !(murEnPose.coudes && murEnPose.coudes.length > 0) && (

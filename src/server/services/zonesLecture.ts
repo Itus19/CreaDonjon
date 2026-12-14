@@ -151,6 +151,19 @@ export interface ZoneDuPlan {
   mur?: MurDuPlan;
   /** V4-187 (esquisse A) : une ligne dirigée depuis son porteur (Bourrasque). */
   ligne?: LigneDuPlan;
+  /** V4-187 (esquisse A) : le cône d'une lanterne sourde allumée, tourné d'une touche. */
+  faisceau?: FaisceauDuPlan;
+}
+
+/** V4-187 (esquisse A) — une lanterne sourde sur le plan : sa direction (`null` : pas encore tournée, elle éclaire en rond), sa portée. */
+export interface FaisceauDuPlan {
+  angle: number | null;
+  vive: number;
+  faible: number;
+  /** La fiche qui la porte : la route du geste est la sienne. */
+  entityId: string;
+  /** Celle ou celui qui regarde peut la tourner (le MJ ; la joueuse qui la porte). */
+  tournable: boolean;
 }
 
 /** V4-187 (esquisse A) — une ligne de vent sur le plan : sa direction (`null` tant qu'elle attend la touche), sa taille. */
@@ -244,7 +257,22 @@ export function zonesDuPlan(
 ): ZoneDuPlan[] {
   const out: ZoneDuPlan[] = [];
   for (const e of effets) {
-    if (!e.zone) continue;
+    if (!e.zone) {
+      // V4-187 : la lanterne sourde de qui la porte, posé sur le plan.
+      const l = e.faisceau ? lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === e.bearer && x.entity_id !== null) : undefined;
+      if (e.faisceau && l && l.entity_id && (!visibles || visibles.has(l.id))) {
+        out.push({
+          id: e.instanceId,
+          label: e.label,
+          forme: "cercle",
+          taille: e.faisceau.bright + e.faisceau.dim,
+          ancreId: l.id,
+          opaque: false,
+          faisceau: { angle: e.faisceau.vers ?? null, vive: e.faisceau.bright, faible: e.faisceau.dim, entityId: l.entity_id, tournable: peutPoser ? peutPoser(e) : false },
+        });
+      }
+      continue;
+    }
     const ancreId = ancreDeLaZone({ ...e, zone: e.zone }, lignes, pcEntityIds);
     if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
     const carre = e.zone.area.shape === "cube";

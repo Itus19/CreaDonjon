@@ -2822,6 +2822,8 @@
     "ventAnnuler": "Cancel",
     "ventConsigne": "{nom}: tap the map where the wind blows.",
     "ventConsigneTourner": "{nom}: tap the map where the wind now blows (Bonus Action).",
+    "lanterneTourner": "Turn the lantern: {nom}",
+    "lanterneConsigne": "{nom}: tap the map where the bullseye lantern should shine.",
     "murErreur": "The wall could not be placed.",
     "murCoudes": "{nom}: {n, plural, =0 {} one {# bend placed, } other {# bends placed, }}{reste} m left. Touch the plan for another bend.",
     "murTerminer": "Finish the wall",
