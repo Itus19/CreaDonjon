@@ -163,6 +163,13 @@ export const effectOrderSchema = z.object({
   preference: z.enum(PREFERENCES_D_ORDRE),
 });
 
+/** V4-187 (esquisse A) : allumer, éteindre une lumière du sac, ou baisser le capuchon d'une lanterne. */
+export const lumiereSchema = z.object({
+  campaignId: z.string().uuid(),
+  ligneId: z.string().min(1).max(120),
+  geste: z.enum(["allumer", "eteindre", "capuchon"]),
+});
+
 export const inspirationChangeSchema = z.object({
   campaignId: campaignIdField,
   delta: z.number().int(),
