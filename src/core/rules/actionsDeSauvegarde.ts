@@ -49,6 +49,8 @@ export interface NpcSaveAction {
   jusquAuProchainTour?: true;
   /** V4-184 : une réussite immunise la cible contre cette capacité de cette créature pour 24 heures. */
   immunite?: true;
+  /** V4-184 : un échec repousse la cible de tant de mètres, droit loin de la créature (Souffle répulsif) ; lu avec l'option `poussee`. */
+  pousse?: number;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
@@ -56,6 +58,8 @@ export interface OptionsDeLecture {
   repetee?: boolean;
   /** V4-184 : un état jusqu'au prochain tour de la créature, tenu par un effet qui finit avec ce tour. */
   tours?: boolean;
+  /** V4-184 : « is pushed up to N feet straight away from », quand l'appelant joue la poussée. */
+  poussee?: boolean;
 }
 
 const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
@@ -156,8 +160,13 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const d = DEGATS.exec(echec);
   const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
   const failDamage: NpcDamage | null = d ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type: d[5]!.toLowerCase() } : null;
-  const etat = ETAT.exec(echec);
-  const failCondition = etat ? etat[1]!.toLowerCase() : null;
+  // V4-184 : « The target is pushed up to 60 feet straight away from the dragon and has the Prone condition. »
+  const pousse = options.poussee === true ? /^The target is pushed up to (\d+) feet straight away from the [\w' -]+?(?: and has the (\w+) condition)?\.?$/i.exec(echec.trim()) : null;
+  const etat = pousse ? null : ETAT.exec(echec);
+  const failCondition = pousse ? (pousse[2]?.toLowerCase() ?? null) : etat ? etat[1]!.toLowerCase() : null;
+  if (pousse && !failCondition && !d) {
+    return { name: action.name, ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!, dc: Number(m[2]), zone, failDamage: null, failCondition: null, halfOnSuccess: false, pousse: feetToMeters(Number(pousse[1])) };
+  }
   if (!failDamage && !failCondition) return null;
   // V4-176 : seulement un état seul ; des dégâts avec l'état répété ne se lisent pas encore.
   if (repetee && (failDamage || !failCondition)) return null;
@@ -172,6 +181,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     ...(repetee ? { repetee: true as const } : {}),
     ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
     ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
+    ...(pousse ? { pousse: feetToMeters(Number(pousse[1])) } : {}),
   };
 }
 

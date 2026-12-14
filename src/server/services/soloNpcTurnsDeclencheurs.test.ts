@@ -185,6 +185,16 @@ FICHES.geant = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.bronze = {
+  __v: 1, size: "Large", creature_type: "Dragon", ac: { value: 17 }, hp: { value: 142 }, speed: "12 m",
+  abilities: { str: 21, dex: 10, con: 19, int: 14, wis: 13, cha: 17 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Repulsion Breath." },
+    { name: "Rend", text: "Melee Attack Roll: +8, reach 10 ft. Hit: 16 (2d10 + 5) Slashing damage." },
+    { name: "Repulsion Breath", text: "Strength Saving Throw: DC 15, each creature in a 30-foot Cone. Failure: The target is pushed up to 40 feet straight away from the dragon and has the Prone condition." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -502,5 +512,21 @@ describe("V4-184 — le Cri de guerre du géant du givre (action bonus)", () => 
     expect(effetsAppliques).toContainEqual({ action: "temp_hp", who: "participant:p-geant", amount: 25 });
     expect(faits).toContain("le géant attaque Ysolde avec Frost Axe (cri de guerre : avantage)");
     expect(ecrits).toContainEqual({ id: "p-geant", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ "war-cry": 1 }) }) });
+  });
+});
+
+describe("V4-184 — le Souffle répulsif du jeune dragon de bronze (dans sa multiattaque)", () => {
+  it("deux Griffures, puis le souffle à la place de la troisième", async () => {
+    lignes = [pj(), { id: "p-bronze", entity_id: "bronze", label: "le dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 142, hp_max: 142, ac: 17, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits.match(/avec Rend/g)?.length).toBe(2);
+    expect(faits).toContain("le dragon utilise Repulsion Breath");
+    expect(faits).toContain("Ysolde rate sa sauvegarde de Force (10 contre DD 15) : à terre. Repulsion Breath : Ysolde recule de 12 m.");
+  });
+
+  it("le personnage déjà à terre : ses trois Griffures", async () => {
+    lignes = [pj(["prone"]), { id: "p-bronze", entity_id: "bronze", label: "le dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 142, hp_max: 142, ac: 17, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Repulsion Breath");
   });
 });

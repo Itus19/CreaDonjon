@@ -69,6 +69,8 @@ import {
   type ProfilDeMoulinet,
   nuageDEncreDe,
   criDeGuerreDe,
+  souffleRepulsifDe,
+  type SouffleRepulsif,
   marqueDeCriDeGuerre,
   avantageDuCri,
   cibleDuCri,
@@ -320,6 +322,8 @@ export async function jouerTourDesPnj(
   const ramenes = new Map<string, { profil: ProfilDeRamener; parLaMultiattaque: boolean }>();
   /** V4-184 : le Cri de guerre (géant du givre), par fiche. */
   const cris = new Map<string, ProfilDeCriDeGuerre>();
+  /** V4-184 : le Souffle répulsif (dragons de bronze), à la place d'une attaque de sa multiattaque ou en action entière. */
+  const repulsifs = new Map<string, SouffleRepulsif>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -372,6 +376,8 @@ export async function jouerTourDesPnj(
     if (regard) regards.set(b.entity_id, regard);
     const cri = criDeGuerreDe(parsed.data.actions);
     if (cri) cris.set(b.entity_id, cri);
+    const repulsif = souffleRepulsifDe(parsed.data.actions);
+    if (repulsif) repulsifs.set(b.entity_id, repulsif);
     const ramene = ramenerDe(parsed.data.actions);
     if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
     // V4-184 : les réactions bornées (Dévier le projectile, Recharge 5-6 ; Nuage d'encre, 1/jour) se rechargent aussi au début de son tour.
@@ -1905,6 +1911,8 @@ export async function jouerTourDesPnj(
           `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`
       );
       await immuniserSiReussie(cap, p, issue.passed, pnj);
+      // V4-184 : le Souffle répulsif repousse qui le rate, droit loin de la créature.
+      if (cap.pousse && !issue.passed) faits.push(await pousseeDuPnj(pnj, p, cap.pousse, { quoi: abilityName(cap.name), sansLimiteDeTaille: true }));
       if (p.id === pj.id) {
         await toucher(p, 0, issue.etats);
         await tenirSiRepetee(cap, p, issue.etats, pnj);
@@ -3952,7 +3960,23 @@ export async function jouerTourDesPnj(
     // V4-184 : Ramener dans sa multiattaque (enlaceur) : ce qu'il empoigne déjà vient à ses crocs avant ses attaques ; sinon après.
     const ramenerParLaMulti = ramenes.get(pnj.entity_id)?.parLaMultiattaque === true;
     const rameneAvant = ramenerParLaMulti && (await ramener(pnj));
-    if (await frapper(pnj, cible, sequenceDuTour(pnj.entity_id, action.attack, zone), avant, bonusAbri)) break;
+    // V4-184 : le Souffle répulsif, quand il prend plus d'ennemis que d'alliés et qu'un ennemi pris est encore debout :
+    // à la place de sa dernière attaque (dans sa multiattaque), ou de toute son action s'il en prend au moins deux (dragonnet).
+    const repulsif = repulsifs.get(pnj.entity_id);
+    const sequence = sequenceDuTour(pnj.entity_id, action.attack, zone);
+    const prisParLeSouffle = repulsif ? ciblesDeCapacite(pnj, repulsif.cap, cible) : [];
+    const ennemisDuSouffle = prisParLeSouffle.filter((id) => campDe(lignes.find((l) => l.id === id)!) !== campDuPnj).length;
+    const souffleAuLieuDeFrapper = repulsif !== undefined && !repulsif.dansLaMultiattaque && ennemisDuSouffle >= 2;
+    const souffleDansLaMulti = repulsif !== undefined && repulsif.dansLaMultiattaque && sequence.length > 1 && ennemisDuSouffle >= 1;
+    if (souffleAuLieuDeFrapper) {
+      if ((await jouerCapacite(pnj, repulsif.cap, prisParLeSouffle)) !== "suite") break;
+      continue;
+    }
+    if (await frapper(pnj, cible, souffleDansLaMulti ? sequence.slice(0, -1) : sequence, avant, bonusAbri)) break;
+    if (souffleDansLaMulti && (pv.get(pnj.id) ?? 0) > 0) {
+      const encore = ciblesDeCapacite(pnj, repulsif.cap, cible);
+      if (encore.length > 0 && (await jouerCapacite(pnj, repulsif.cap, encore)) !== "suite") break;
+    }
     if (ramenerParLaMulti && !rameneAvant) await ramener(pnj);
     // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).
     if (multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;

@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 64 |
+| `monster_action` (Action de monstre) | 60 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,16 +65,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 64
+### `monster_action` (Action de monstre) — 60
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
-- Dragon de bronze adulte (`adult-bronze-dragon`) : Repulsion Breath
 - Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
 - Dragon d’or adulte (`adult-gold-dragon`) : Weakening Breath
 - Dragon d’argent adulte (`adult-silver-dragon`) : Paralyzing Breath
 - Dragon d’airain vénérable (`ancient-brass-dragon`) : Sleep Breath
-- Dragon de bronze vénérable (`ancient-bronze-dragon`) : Repulsion Breath
 - Dragon de cuivre vénérable (`ancient-copper-dragon`) : Slowing Breath
 - Dragon d’or vénérable (`ancient-gold-dragon`) : Weakening Breath
 - Dragon d’argent vénérable (`ancient-silver-dragon`) : Paralyzing Breath
@@ -82,7 +80,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Sphinx valeureux (`androsphinx`) : Second Roar
 - Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
 - Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
-- Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
 - Chtuul (`chuul`) : Paralyzing Tentacles
 - Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
@@ -127,7 +124,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
 - Jeune dragon d’airain (`young-brass-dragon`) : Sleep Breath
-- Jeune dragon de bronze (`young-bronze-dragon`) : Repulsion Breath
 - Jeune dragon de cuivre (`young-copper-dragon`) : Slowing Breath
 - Jeune dragon d’or (`young-gold-dragon`) : Weakening Breath
 - Jeune dragon d’argent (`young-silver-dragon`) : Paralyzing Breath

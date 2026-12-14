@@ -643,6 +643,34 @@ export function deviationDeclenchee(p: ProfilDeDeviation, coup: { aDistance: boo
 }
 
 // ---------------------------------------------------------------------------
+// Le Souffle répulsif (dragons de bronze)
+// ---------------------------------------------------------------------------
+
+export interface SouffleRepulsif {
+  /** La sauvegarde, sa zone, l'état d'un échec (À terre) et la poussée en mètres. */
+  cap: NpcSaveAction & { pousse: number };
+  /** Il remplace une attaque de la multiattaque (« It can replace one attack with a use of Repulsion Breath ») ; sinon c'est son action. */
+  dansLaMultiattaque: boolean;
+}
+
+/**
+ * V4-184 — une action à sauvegarde qui repousse (Souffle répulsif des dragons de bronze), sans borne d'usage :
+ * dans la multiattaque si elle la cite pour remplacer une attaque, sinon en action entière (dragonnet). `null` : aucune.
+ */
+export function souffleRepulsifDe(actions: readonly ActionDeFiche[]): SouffleRepulsif | null {
+  const multi = actions.find((a) => /^multiattack\b/i.test(a.name.trim()));
+  for (const a of actions) {
+    if (abilityName(a.name) !== a.name.trim()) continue;
+    const cap = npcSaveActionFromText(a, { poussee: true });
+    if (!cap?.pousse) continue;
+    const nom = a.name.trim().toLowerCase();
+    const dansLaMultiattaque = multi !== undefined && /replace (?:one|an) attack with a use of/i.test(multi.text) && multi.text.toLowerCase().includes(nom);
+    return { cap: { ...cap, pousse: cap.pousse }, dansLaMultiattaque };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -659,6 +687,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     criDeGuerreDe([a]) !== null ||
     poursuiteDe([a], []) !== null ||
     deviationDe([a]) !== null ||
+    souffleRepulsifDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

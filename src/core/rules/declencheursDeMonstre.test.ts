@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
@@ -29,6 +30,7 @@ import {
   actionsUtiliseesParLaMultiattaque,
   nuageDEncreDeclenche,
   poursuiteDe,
+  souffleRepulsifDe,
   deviationDe,
   deviationDeclenchee,
   poursuiteDeclenchee,
@@ -366,5 +368,23 @@ describe("V4-184 — Dévier le projectile du géant de pierre", () => {
     expect(deviationDeclenchee(p, { aDistance: false, type: "piercing", degats: 8 })).toBe(false);
     expect(deviationDeclenchee(p, { aDistance: true, type: "fire", degats: 8 })).toBe(false);
     expect(deviationDeclenchee(p, { aDistance: true, type: null, degats: 8 })).toBe(false);
+  });
+});
+
+describe("V4-184 — le Souffle répulsif des dragons de bronze", () => {
+  const MULTI = { name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Repulsion Breath." };
+  const SOUFFLE = { name: "Repulsion Breath", text: "Strength Saving Throw: DC 19, each creature in a 30-foot Cone. Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition." };
+
+  it("lit la poussée et l'état À terre ; dans la multiattaque, ou en action entière (dragonnet)", () => {
+    expect(souffleRepulsifDe([MULTI, SOUFFLE])).toEqual({
+      cap: { name: "Repulsion Breath", ability: "str", dc: 19, zone: { shape: "cone", size: 9, origin: "self" }, failDamage: null, failCondition: "prone", halfOnSuccess: false, pousse: 18 },
+      dansLaMultiattaque: true,
+    });
+    expect(souffleRepulsifDe([{ ...MULTI, text: "The dragon makes two Rend attacks." }, SOUFFLE])?.dansLaMultiattaque).toBe(false);
+    expect(actionADeclencheur(SOUFFLE)).toBe(true);
+  });
+
+  it("sans l'option, la sauvegarde ne se lit pas à moitié (la table n'a pas la poussée)", () => {
+    expect(npcSaveActionFromText(SOUFFLE)).toBeNull();
   });
 });
