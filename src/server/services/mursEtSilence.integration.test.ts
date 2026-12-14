@@ -24,7 +24,7 @@ const { lumiereEnPlace } = await import("./combatPerception");
 const { apparitionDesZonesDeLObjet, deriveDesZones } = await import("./zonesALaTable");
 const { getCombatById } = await import("@/src/server/repos/combats");
 const { dirigerLeVent } = await import("./dirigerLeVent");
-const { gesteDeLumiere } = await import("./lumieresPortees");
+const { gesteDeLumiere, tournerLaLanterne } = await import("./lumieresPortees");
 const { eteindreLesFlammesPortees } = await import("./souffleDuVent");
 const { expireFeatureEffects } = await import("./effectExpiry");
 
@@ -377,6 +377,28 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     expect(parties.map((x) => x.label)).toContain("Torche allumée (consumée)");
     expect((await lu()).find((i) => i.id === "t1")?.qty).toBe(1);
     await admin.from("entity_active_effects").delete().eq("entity_id", mira).eq("source_key", "torch");
+    await admin.from("blocks").delete().eq("id", sac!.id);
+  }, 120000);
+
+  it("V4-187 — Mira tourne sa lanterne sourde vers le sud : le cône y regarde, rien d'autre n'est dépensé", async () => {
+    await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
+    const { data: sac } = await admin
+      .from("blocks")
+      .insert({
+        entity_id: mira, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
+        data: { __v: 1, items: [{ id: "s1", qty: 1, ref: { kind: "rule", key: "lantern-bullseye" } }, { id: "h1", qty: 1, ref: { kind: "rule", key: "oil" } }, { id: "b1", qty: 1, ref: { kind: "rule", key: "tinderbox" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+      })
+      .select("id")
+      .single();
+    expect(await tournerLaLanterne(client(a), { campaignId, entityId: mira, userId: a.id, vers: { x: 40, y: 60 } })).toEqual({ ok: false, reason: "not_lit" });
+    const r = await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "s1", geste: "allumer", solo: true });
+    if (!r.ok) throw new Error(r.reason);
+    const t = await tournerLaLanterne(client(a), { campaignId, entityId: mira, userId: a.id, vers: { x: 40, y: 60 } });
+    expect(t).toEqual({ ok: true, phrase: "tourne sa lanterne sourde vers le sud", vers: 90 });
+    const { data: lu } = await admin.from("entity_active_effects").select("payload, modifiers").eq("entity_id", mira).eq("source_key", "lantern-bullseye").single();
+    expect((lu?.payload as { faisceau?: unknown }).faisceau).toEqual({ bright: 18, dim: 18, vers: 90 });
+    expect(lu?.modifiers).toEqual([]);
+    await admin.from("entity_active_effects").delete().eq("entity_id", mira).eq("source_key", "lantern-bullseye");
     await admin.from("blocks").delete().eq("id", sac!.id);
   }, 120000);
 

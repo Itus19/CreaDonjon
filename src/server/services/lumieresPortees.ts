@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
-import { allumer, baisserLeCapuchon, capuchonBaisse, flasqueDHuile, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
+import { allumer, baisserLeCapuchon, capuchonBaisse, flasqueDHuile, tournerLeFaisceau, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import type { SceneState } from "@/src/core/rules/scene";
 import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "@/src/i18n/fr";
@@ -11,7 +11,13 @@ import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSo
 import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign } from "@/src/server/repos/combats";
+import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { pieceCourante } from "@/src/core/rules/scenePresence";
+import { angleVers } from "@/src/core/rules/zones";
+import type { Point } from "@/src/core/rules/geometry";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -100,11 +106,62 @@ export async function gesteDeLumiere(
     phrase = baisse ? "baisse le capuchon de sa lanterne (action Bonus) : 1,50 m de lumière faible" : "relève le capuchon de sa lanterne (action Bonus)";
   }
   if (enCombat && !p.solo) {
-    const lignes = await listCombatParticipants(supabase, enCombat.id);
+    // Lecture signée : une joueuse ne lit pas les lignes du combat directement (RLS).
+    const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: enCombat.id });
     const sienne = lignes.find((l) => l.entity_id === p.entityId);
     if (sienne) await journalCombatEvent(supabase, enCombat, { target: "participant", targetId: sienne.id, before: null, after: null, note: `${sienne.label} ${phrase}`, actorUserId: p.userId, actor: "player" });
   }
   return { ok: true, phrase };
+}
+
+export type RefusDeFaisceau = "forbidden" | "not_lit" | "no_position" | "no_direction";
+
+/**
+ * V4-187 — tourner la lanterne sourde allumée de quelqu'un vers un point :
+ * son cône (`faisceau.vers`) regarde de sa place vers `vers`. Aucune action
+ * (le SRD n'en demande pas) ; la place est celle de son jeton en combat,
+ * sinon celle du plan de la pièce en solo.
+ *
+ * Coût (QUOTAS) : au geste seulement ; ses effets, le combat en cours (ou la
+ * scène), une écriture de l'effet.
+ */
+export async function tournerLaLanterne(
+  supabase: TypedClient,
+  p: { campaignId: string; entityId: string; userId: string; vers: Point },
+): Promise<{ ok: true; phrase: string; vers: number } | { ok: false; reason: RefusDeFaisceau }> {
+  if (!(await canUserEditEntityById(supabase, { entityId: p.entityId, userId: p.userId }))) return { ok: false, reason: "forbidden" };
+  const effets = (await listFeatureEffectsForEntity(supabase, p.entityId, p.campaignId)).flatMap((row) => {
+    const e = effectFromRow(row, p.entityId);
+    return e ? [e] : [];
+  });
+  const lanterne = effets.find((e) => e.faisceau);
+  if (!lanterne) return { ok: false, reason: "not_lit" };
+  const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
+  const enCombat = combat?.status === "running" ? combat : null;
+  let depuis: Point | null = null;
+  let sienne: CombatParticipantRow | undefined;
+  if (enCombat) {
+    sienne = (await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: enCombat.id })).find((l) => l.entity_id === p.entityId);
+    depuis = sienne && sienne.pos_x !== null && sienne.pos_y !== null ? { x: Number(sienne.pos_x), y: Number(sienne.pos_y) } : null;
+  } else {
+    const scene = await getSceneState(supabase, p.campaignId);
+    const pos = scene?.positions;
+    depuis = scene && pos && pos.locationId === scene.locationId && pos.room === pieceCourante(scene) ? (pos.at[p.entityId] ?? null) : null;
+  }
+  if (!depuis) return { ok: false, reason: "no_position" };
+  const angle = angleVers(depuis, p.vers);
+  if (angle === null) return { ok: false, reason: "no_direction" };
+  const tournee = tournerLeFaisceau(lanterne, angle);
+  await updateFeatureEffect(supabase, lanterne.instanceId, { payload: effectToRow(tournee, lanterne.ruleKey ?? lanterne.effectId).payload as unknown as Json });
+  const phrase = `tourne sa lanterne sourde ${directionEnClair(tournee.faisceau?.vers ?? angle)}`;
+  if (enCombat && sienne) await journalCombatEvent(supabase, enCombat, { target: "participant", targetId: sienne.id, before: null, after: null, note: `${sienne.label} ${phrase}`, actorUserId: p.userId, actor: "player" });
+  return { ok: true, phrase, vers: tournee.faisceau?.vers ?? angle };
+}
+
+/** Un angle du plan (0 = +x, l'est ; +y vers le bas de l'écran, le sud) en mots. */
+function directionEnClair(deg: number): string {
+  const noms = ["vers l'est", "vers le sud-est", "vers le sud", "vers le sud-ouest", "vers l'ouest", "vers le nord-ouest", "vers le nord", "vers le nord-est"];
+  return noms[((Math.round(deg / 45) % 8) + 8) % 8]!;
 }
 
 const REFUS_FR: Record<RefusDeLumiere, string> = {
