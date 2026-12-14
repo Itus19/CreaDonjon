@@ -224,6 +224,8 @@ describe("les contagions magiques", () => {
 
   it("ne prend que sur ses cibles : la fièvre rieuse épargne les gnomes et les bêtes", () => {
     expect(exposerALaContagion(fievre, { ...humain, espece: "gnome" }, jets([])).poser).toEqual([]);
+    expect(exposerALaContagion(fievre, { ...humain, espece: "Gnome-des-forêts" }, jets([])).poser).toEqual([]);
+    expect(exposerALaContagion(fievre, { ...humain, espece: "gnomide" }, jets([1])).poser).toHaveLength(1);
     expect(exposerALaContagion(fievre, { ...humain, typeDeCreature: "beast" }, jets([])).poser).toEqual([]);
     expect(exposerALaContagion(pourriture, { ...humain, typeDeCreature: "beast" }, jets([1])).poser).toHaveLength(1);
   });

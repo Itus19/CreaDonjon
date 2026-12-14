@@ -547,9 +547,15 @@ export function dejaAtteint(effets: readonly ActiveDurableEffect[], porteur: str
 }
 
 /** La contagion peut-elle prendre sur cette créature (type, espèce) ? */
+/** Une espèce comparée sans casse ni accent : « Gnome-des-forêts » est une lignée de « gnome ». */
+const sansAccent = (t: string) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 export function contagionPossible(c: Contagion, typeDeCreature: string | null, espece: string | null): boolean {
   if (typeDeCreature !== null && !c.cibles.types.includes(typeDeCreature.toLowerCase())) return false;
-  if (espece !== null && (c.cibles.saufEspeces ?? []).includes(espece.toLowerCase())) return false;
+  if (espece !== null) {
+    const e = sansAccent(espece);
+    if ((c.cibles.saufEspeces ?? []).some((x) => e === x || e.startsWith(`${x}-`) || e.startsWith(`${x}_`))) return false;
+  }
   return true;
 }
 

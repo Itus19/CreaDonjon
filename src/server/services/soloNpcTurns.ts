@@ -130,7 +130,7 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
-import { propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
@@ -2067,6 +2067,14 @@ export async function jouerTourDesPnj(
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
 
+  // V4-94 : une contagion qui se propage par émanation (Fièvre rieuse) ? Une lecture pour tout le passage.
+  const emanation = plan
+    ? await emanationEnJeu(supabase, { campaignId: params.campaignId, lignes }).catch((err: unknown) => {
+        console.error("[V4-94] Contagions du passage des PNJ illisibles", err);
+        return false;
+      })
+    : false;
+
   for (const pnj of suite) {
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
     if (!(aSauter && enAttente)) {
@@ -2274,6 +2282,15 @@ export async function jouerTourDesPnj(
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
+    }
+    // V4-94 : au début de son tour, le PNJ dans l'émanation d'un malade de Fièvre rieuse fait son jet (positions en mémoire).
+    if (emanation && (pv.get(pnj.id) ?? 0) > 0 && at[pnj.id]) {
+      faits.push(
+        ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pnj.id, lignes, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+          console.error("[V4-94] Propagation au tour du PNJ", err);
+          return [];
+        })),
+      );
     }
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
@@ -3553,7 +3570,7 @@ export async function jouerTourDesPnj(
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
     // V4-94 : il commence son tour près d'un malade de Fièvre rieuse : le jet de la règle.
     faits.push(
-      ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pj.id, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+      ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pj.id, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
         console.error("Propagation d'une contagion au début du tour impossible", pj.id, err);
         return [] as string[];
       })),

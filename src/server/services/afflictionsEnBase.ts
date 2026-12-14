@@ -6,6 +6,11 @@ import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core
 import { CLE_DU_MAL, avancerLesAfflictions, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { BonusDie } from "@/src/core/rules/sheet";
+import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { insertFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -30,7 +35,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 export interface MoteurDesAfflictions {
   /** La fiche d'un PJ : son nom, ses PV maximum, sa vitesse, ses sauvegardes. `null` : introuvable. */
-  fiche(supabase: TypedClient, entityId: string, campaignId: string): Promise<{ name: string; hpMax: number; speed: number; saves: Record<Ability, { mod: number; dice: readonly BonusDie[] }> } | null>;
+  fiche(supabase: TypedClient, entityId: string, campaignId: string): Promise<{ name: string; hpMax: number; speed: number; saves: Record<Ability, { mod: number; dice: readonly BonusDie[] }>; espece?: string } | null>;
   /** `applyResolvedEffects` (targetedRoll.ts). */
   appliquer(supabase: TypedClient, params: { campaignId: string; callerId: string; actor: { entityId: string; name: string; hpMax: number; speed: number } | null; scene: null; spend: null; effects: ResolvedEffect[]; note: string; fromEventId: null; combatId: string | null }): Promise<ApplyEffectsOutcome>;
 }
@@ -65,9 +70,9 @@ export interface PorteurDAffliction {
 type FicheDesAfflictions = NonNullable<Awaited<ReturnType<MoteurDesAfflictions["fiche"]>>>;
 
 /** La fiche que lit le moteur, tirée d'un contexte de personnage (`resolveCharacterActionContext`), sans l'importer. */
-export function ficheDesAfflictions(ctx: { entityName: string; sheet: { hitPoints: { max: number }; speed: { value: number }; savingThrows: Record<Ability, { mod: number; dice: readonly BonusDie[] }> } }): FicheDesAfflictions {
+export function ficheDesAfflictions(ctx: { entityName: string; speciesKey?: string; sheet: { hitPoints: { max: number }; speed: { value: number }; savingThrows: Record<Ability, { mod: number; dice: readonly BonusDie[] }> } }): FicheDesAfflictions {
   const saves = Object.fromEntries(ABILITIES.map((a) => [a, { mod: ctx.sheet.savingThrows[a].mod, dice: ctx.sheet.savingThrows[a].dice }])) as Record<Ability, { mod: number; dice: readonly BonusDie[] }>;
-  return { name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value, saves };
+  return { name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value, saves, ...(ctx.speciesKey ? { espece: ctx.speciesKey } : {}) };
 }
 
 /** Les porteurs d'une campagne : PJ (par entité) et lignes du combat en cours. Une lecture des personnages, une du combat. */
@@ -117,6 +122,34 @@ export async function epuisementDuPorteur(supabase: TypedClient, p: { campaignId
 /** Les niveaux d'Épuisement qu'une créature sans état de jeu doit à ses contagions. */
 export function epuisementTenuSurLesAfflictions(effets: readonly ActiveDurableEffect[], cle: string): number {
   return effets.filter((e) => e.bearer === cle && e.affliction?.famille === "contagion").reduce((s, e) => s + (e.affliction?.epuisement ?? 0), 0);
+}
+
+/**
+ * Ce qu'une contagion regarde avant de prendre (V4-94) : le type de la
+ * créature et son espèce. Un PJ est humanoïde (toutes les espèces du SRD le
+ * sont), son espèce vient de sa fiche ; une créature du combat, de son bloc
+ * de stats (« Humanoïde (gnome) »). `null` : on ne sait pas, la règle ne
+ * refuse pas. Lu seulement quand une contagion est en jeu.
+ */
+export async function natureDuPorteur(supabase: TypedClient, p: { campaignId: string; worldId: string; porteur: PorteurDAffliction; moteur: MoteurDesAfflictions }): Promise<{ typeDeCreature: string | null; espece: string | null }> {
+  if (p.porteur.estPj && p.porteur.entityId) {
+    const fiche = await p.moteur.fiche(supabase, p.porteur.entityId, p.campaignId);
+    return { typeDeCreature: "humanoid", espece: fiche?.espece ?? null };
+  }
+  const ligne = p.porteur.participant;
+  let brut: string | null = null;
+  if (ligne?.rule_key) {
+    const entry = await getRuleEntryForWorld(supabase, p.worldId, ligne.rule_key, "fr");
+    const stat = zStatBlockBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "stat_block")?.data);
+    if (stat.success) brut = stat.data.creature_type;
+  } else if (p.porteur.entityId) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.porteur.entityId], "statblock");
+    const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+    if (lu?.success) brut = lu.data.creature_type;
+  }
+  if (!brut) return { typeDeCreature: null, espece: null };
+  const entre = /\(([^)]+)\)/.exec(brut)?.[1];
+  return { typeDeCreature: typeDeCreatureSrd(brut), espece: entre?.trim() || null };
 }
 
 /**
@@ -333,6 +366,20 @@ export async function afflictionsAuDebutDuTour(supabase: TypedClient, p: { campa
 }
 
 /** Les contagions de ces lignes d'effets qui se propagent par ce déclencheur : de quoi décider sans rien lire de plus. */
+/**
+ * Une seule lecture avant tout le passage des PNJ du solo : quelqu'un du combat
+ * porte-t-il une contagion qui se propage par émanation ? Sinon, aucun tour
+ * de PNJ n'en relit rien (V4-94).
+ */
+export async function emanationEnJeu(supabase: TypedClient, p: { campaignId: string; lignes: readonly CombatParticipantRow[] }): Promise<boolean> {
+  const rows = await listFeatureEffectsForBearers(supabase, {
+    campaignId: p.campaignId,
+    entityIds: [...new Set(p.lignes.flatMap((l) => (l.entity_id ? [l.entity_id] : [])))],
+    participantIds: p.lignes.map((l) => l.id),
+  });
+  return propagationEnVue(rows, "emanation_debut_tour", () => false);
+}
+
 function propagationEnVue(rows: readonly { payload: unknown; entity_id: string | null; combat_participant_id: string | null }[], declencheur: "emanation_debut_tour" | "contact_peau", sauf: (cle: string) => boolean): boolean {
   return rows.some((r) => {
     const a = (r.payload as { affliction?: { famille?: string; cle?: string } } | null)?.affliction;
@@ -350,11 +397,21 @@ function propagationEnVue(rows: readonly { payload: unknown; entity_id: string |
  */
 export async function propagationAuDebutDuTour(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; combatId: string; entrantId: string; lignes?: readonly CombatParticipantRow[]; moteur: MoteurDesAfflictions },
+  p: {
+    campaignId: string;
+    callerId: string;
+    combatId: string;
+    entrantId: string;
+    lignes?: readonly CombatParticipantRow[];
+    /** Les positions tenues en mémoire par le tour des PNJ du solo, plus fraîches que la base. */
+    positions?: Readonly<Record<string, { x: number; y: number }>>;
+    moteur: MoteurDesAfflictions;
+  },
 ): Promise<string[]> {
   const lignes = p.lignes ?? (await listCombatParticipants(supabase, p.combatId));
+  const ou = (l: CombatParticipantRow) => p.positions?.[l.id] ?? (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
   const entrant = lignes.find((l) => l.id === p.entrantId);
-  if (!entrant || entrant.pos_x === null || entrant.pos_y === null) return [];
+  if (!entrant || !ou(entrant)) return [];
   const rows = await listFeatureEffectsForBearers(supabase, {
     campaignId: p.campaignId,
     entityIds: [...new Set(lignes.flatMap((l) => (l.entity_id ? [l.entity_id] : [])))],
@@ -369,9 +426,13 @@ export async function propagationAuDebutDuTour(
   const effets = await effetsDesPorteurs(supabase, p.campaignId, porteurs);
   const lui = porteurs.find((x) => x.participant?.id === entrant.id);
   if (!lui) return [];
-  const jets = await jetsDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: lui, moteur: p.moteur });
+  const [jets, nature] = await Promise.all([
+    jetsDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: lui, moteur: p.moteur }),
+    natureDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: lui, moteur: p.moteur }),
+  ]);
+  // Seule l'entrante fait un jet : sa nature est lue, celle des autres ne sert pas.
   const creatures = porteurs.flatMap((x) =>
-    x.participant ? [{ cle: x.cle, qui: x.nom, typeDeCreature: null, espece: null, position: x.participant.pos_x !== null && x.participant.pos_y !== null ? { x: x.participant.pos_x, y: x.participant.pos_y } : null }] : [],
+    x.participant ? [{ cle: x.cle, qui: x.nom, ...(x.cle === lui.cle ? nature : { typeDeCreature: null, espece: null }), position: ou(x.participant) }] : [],
   );
   const c = propagationParEmanation(effets, creatures, lui.cle, scene ? minuteDeJeu(scene.time) : 0, jets);
   if (c.faits.length === 0 && c.poser.length === 0) return [];
@@ -399,9 +460,13 @@ export async function propagationAuContact(
   const y = porteurs.find((q) => q.participant?.id === p.b.id);
   if (!x || !y) return [];
   const maintenant = scene ? minuteDeJeu(scene.time) : 0;
-  const jets = await jetsDesPorteurs(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteurs: [x, y], moteur: p.moteur });
-  const versY = propagationParContact(effets, { cle: y.cle, qui: y.nom, typeDeCreature: null, espece: null }, x.cle, maintenant, jets.get(y.cle)!);
-  const versX = propagationParContact(effets, { cle: x.cle, qui: x.nom, typeDeCreature: null, espece: null }, y.cle, maintenant, jets.get(x.cle)!);
+  const [jets, natureX, natureY] = await Promise.all([
+    jetsDesPorteurs(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteurs: [x, y], moteur: p.moteur }),
+    natureDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: x, moteur: p.moteur }),
+    natureDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: y, moteur: p.moteur }),
+  ]);
+  const versY = propagationParContact(effets, { cle: y.cle, qui: y.nom, ...natureY }, x.cle, maintenant, jets.get(y.cle)!);
+  const versX = propagationParContact(effets, { cle: x.cle, qui: x.nom, ...natureX }, y.cle, maintenant, jets.get(x.cle)!);
   const c = { ...versY, poser: [...versY.poser, ...versX.poser], faits: [...versY.faits, ...versX.faits] };
   if (c.faits.length === 0 && c.poser.length === 0) return [];
   return jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [x, y], consequence: c, avant: effets, note: "Contagion au contact", moteur: p.moteur });

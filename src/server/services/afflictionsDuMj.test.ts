@@ -7,6 +7,7 @@ vi.mock("@/src/server/services/afflictionsEnBase", () => ({
   avancerLesAfflictionsEnBase: vi.fn(),
   effetsDesPorteurs: vi.fn(),
   epuisementDuPorteur: vi.fn(),
+  natureDuPorteur: vi.fn(async () => ({ typeDeCreature: null, espece: null })),
   jetsDesPorteurs: vi.fn(),
   jouerLaConsequence: vi.fn(),
   porteursDeLaCampagne: vi.fn(),

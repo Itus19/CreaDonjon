@@ -26,7 +26,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { isCampaignGm } from "@/src/server/repos/campaigns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
-import { avancerLesAfflictionsEnBase, effetsDesPorteurs, epuisementDuPorteur, jetsDesPorteurs, jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
+import { avancerLesAfflictionsEnBase, effetsDesPorteurs, epuisementDuPorteur, jetsDesPorteurs, jouerLaConsequence, natureDuPorteur, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { getCampaign } from "@/src/server/services/campaigns";
 
 /**
@@ -174,7 +174,8 @@ export async function jouerLAffliction(
       const contagion = contagionDuSrd(g.cle);
       if (!contagion) return { erreur: "Contagion inconnue." };
       note = `Contagion : ${contagion.nom}`;
-      c = fusionner(c, exposerALaContagion(contagion, { ...pose, aSonInsu: g.aSonInsu === true, typeDeCreature: null, espece: null, dejaAtteinte: dejaAtteint(siens, x.cle, contagion.cle), parPropagation: g.parPropagation === true }, j));
+      const nature = await natureDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: x, moteur: MOTEUR_DES_AFFLICTIONS });
+      c = fusionner(c, exposerALaContagion(contagion, { ...pose, aSonInsu: g.aSonInsu === true, ...nature, dejaAtteinte: dejaAtteint(siens, x.cle, contagion.cle), parPropagation: g.parPropagation === true }, j));
     } else if (g.kind === "peur") {
       note = `Peur : ${g.source}`;
       c = fusionner(c, effrayer({ ...pose, dd: g.dd, nomDeLaSource: g.source, ...(g.enPlus ? { enPlus: g.enPlus } : {}) }, j));

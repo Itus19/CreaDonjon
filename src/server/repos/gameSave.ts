@@ -99,6 +99,7 @@ const CLES: Partial<Record<SaveTableName, string[]>> = {
   scene_states: ["campaign_id"],
   roll_request_gm_details: ["request_id"],
   map_region_reveals: ["region_id"],
+  affliction_secrets: ["effect_id"],
 };
 
 /** Toutes les lignes d'une table qui appartiennent à ce monde ou à cette partie, colonnes du fichier seulement. */
