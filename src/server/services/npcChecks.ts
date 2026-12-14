@@ -5,7 +5,9 @@ import type { Database, Json } from "@/src/types/database";
 import { dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
 import { NPC_CHECK_ACTIONS, ddOppose, jetOppose, modificateurJetPnj, resoudreJetPnj, type NpcCheckAction } from "@/src/core/rules/npcRolls";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
-import { profilDEtats, sauvegardeSelonEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { combinerTous, profilDEtats, sauvegardeSelonEtats, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
+import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -63,14 +65,17 @@ export async function jouerJetDePnj(
   const dc = dcForTier(params.tier);
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
-  const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage;
+  const soleil = jet.kind === "save" ? null : await soleilDuPnj(supabase, fiche, params.campaignId);
+  const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : combinerTous(testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage, soleil?.avantage ?? "normal");
   const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng, selonEtats);
+  // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
+  const auSoleil = soleil && soleil.avantage === "disadvantage" ? ", en plein soleil, avec désavantage" : "";
   const nom = entites[0]?.name ?? "Le PNJ";
   const skillSurPj = params.onPc ? PC_OBSERVATION_CHECKS[params.action] : undefined;
   // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui joue.
   const fait = params.onPc && skillSurPj
-    ? `Issue décidée par le moteur : ${nom} tente de ${jet.label} ${params.onPc.pcName} ; ce qu'il ou elle en retient reste secret.`
-    : `Issue décidée par le moteur : ${nom} tente de ${jet.label} (DD ${dc}) — ${issue.reussi ? "réussite" : "échec"}.`;
+    ? `Issue décidée par le moteur : ${nom} tente de ${jet.label} ${params.onPc.pcName}${auSoleil} ; ce qu'il ou elle en retient reste secret.`
+    : `Issue décidée par le moteur : ${nom} tente de ${jet.label} (DD ${dc}${auSoleil}) — ${issue.reussi ? "réussite" : "échec"}.`;
 
   const event = await insertSessionEvent(supabase, {
     sessionId: params.sessionId,
@@ -110,7 +115,7 @@ export async function jouerJetDePnj(
 export async function ddOpposeDuPnj(
   supabase: TypedClient,
   params: { npcId: string; skill: Skill; /** V4-105 : la partie, pour lire ses états (Empoisonné, Effrayé…). */ campaignId?: string | null }
-): Promise<{ dc: number; label: string } | null> {
+): Promise<{ dc: number; label: string; /** V4-190 : son jet au désavantage, en plein soleil. */ auSoleil?: true } | null> {
   const jet = jetOppose(params.skill);
   if (!jet || jet.kind !== "skill") return null;
   const [blocs, runtime, definitions] = await Promise.all([
@@ -121,6 +126,17 @@ export async function ddOpposeDuPnj(
   const fiche = blocs.map((b) => zStatblockBlockData.safeParse(b.data)).find((p) => p.success)?.data;
   if (!fiche) return null;
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
-  const dc = ddOppose(fiche, params.skill, serverRng, testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage);
-  return dc === null ? null : { dc, label: jet.label };
+  const soleil = await soleilDuPnj(supabase, fiche, params.campaignId ?? undefined);
+  const dc = ddOppose(fiche, params.skill, serverRng, combinerTous(testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage, soleil?.avantage ?? "normal"));
+  return dc === null ? null : { dc, label: jet.label, ...(soleil?.avantage === "disadvantage" ? { auSoleil: true } : {}) };
+}
+
+/**
+ * V4-190 — la Sensibilité au soleil d'un PNJ sur ses tests hors combat : désavantage dehors, en plein jour
+ * (`sceneEnPleinSoleil`). `null` : ses traits ne disent rien du soleil (rien n'est lu), ou pas de partie.
+ */
+async function soleilDuPnj(supabase: TypedClient, fiche: { traits?: readonly { name: string }[] }, campaignId: string | undefined): Promise<{ avantage: Avantage; raisons: string[] } | null> {
+  const traits = modificateursDesTraits(fiche.traits);
+  if (!campaignId || !litLeSoleil(traits, ["check"])) return null;
+  return testAuSoleil(traits, await sceneEnPleinSoleil(supabase, { campaignId }));
 }

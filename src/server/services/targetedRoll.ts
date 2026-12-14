@@ -9,7 +9,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
@@ -1318,11 +1318,10 @@ export async function resolveTargetedRoll(
     const marquesDuJet = action.kind === "weapon" ? await faitsDesMarques() : undefined;
     // V4-149 : l'assaillant dans une zone de lumière du soleil (l'aura du Nimbe sacré) ; lu seulement si une de ses
     // règles lit le soleil (Sensibilité au soleil) et que le combat n'est pas déjà en plein soleil.
-    const litLeSoleil = (mods: readonly { if?: unknown }[]) => mods.some((m) => JSON.stringify(m.if ?? null).includes('"in_sunlight"'));
     const soleilDeZone =
       !enPleinSoleil(combat.lighting) &&
       attaquant !== undefined &&
-      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(monster.traits))) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers)))
+      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(monster.traits), ["attack"])) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"])))
         ? await enPleinSoleilParUneZone(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, ligne: attaquant, callerIsGm: !joueur })
         : false;
     const faitsDuJet: FaitsDuJet = {

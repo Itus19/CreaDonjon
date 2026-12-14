@@ -1558,7 +1558,7 @@ export async function proposeIntentRequest(
       ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
-    const what = `${basis.what}, contre la ${oppose.label} de ${target?.label ?? "la cible"}`;
+    const what = `${basis.what}, contre la ${oppose.label} de ${target?.label ?? "la cible"}${oppose.auSoleil ? " (en plein soleil, avec désavantage)" : ""}`;
     if (1 + basis.modifier >= oppose.dc) return { kind: "auto", what, dc: oppose.dc };
     basis.what = what;
   }

@@ -1,4 +1,5 @@
 import type { Rng } from "../dice/rng";
+import type { Avantage } from "./etats";
 import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
 import { TAILLES, type Taille } from "./tailles";
 import { ABRIS_POUR_SE_CACHER, DD_SE_CACHER_SRD } from "./actionsSrd";
@@ -51,11 +52,14 @@ export function voileParPlusGrand(p: { capacites?: WorldCapabilities | null; tai
  * Sagesse (Perception) lancé ici (le serveur fournit le dé, règle 8).
  */
 export function chercherLeCache(
-  p: { bonusPerception: number; stealthTotal: number },
+  p: { bonusPerception: number; stealthTotal: number; /** V4-190 : la Sensibilité au soleil (désavantage) ; ±5 à la passive (SRD 5.2.1). */ avantage?: Avantage },
   rng: Rng,
 ): { trouve: boolean; parPassive: true } | { trouve: boolean; parPassive: false; jet: { naturel: number; total: number } } {
-  if (10 + p.bonusPerception >= p.stealthTotal) return { trouve: true, parPassive: true };
-  const naturel = rng.nextInt(20) + 1;
+  const avantage = p.avantage ?? "normal";
+  const passive = 10 + p.bonusPerception + (avantage === "advantage" ? 5 : avantage === "disadvantage" ? -5 : 0);
+  if (passive >= p.stealthTotal) return { trouve: true, parPassive: true };
+  const premier = rng.nextInt(20) + 1;
+  const naturel = avantage === "normal" ? premier : avantage === "advantage" ? Math.max(premier, rng.nextInt(20) + 1) : Math.min(premier, rng.nextInt(20) + 1);
   const total = naturel + p.bonusPerception;
   return { trouve: total >= p.stealthTotal, parPassive: false, jet: { naturel, total } };
 }

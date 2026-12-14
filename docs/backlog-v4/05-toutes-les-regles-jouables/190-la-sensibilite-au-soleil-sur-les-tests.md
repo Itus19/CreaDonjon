@@ -9,8 +9,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Une seule fonction pour « ce PNJ est-il en plein soleil ? », partagée par ces chemins.
 
 **Critères d'acceptation**
-- [ ] Un kobold en plein jour dehors rate plus souvent sa Perception hors combat (désavantage lu et journalisé).
-- [ ] À la table sous la pastille « Plein soleil », le test de dégagement d'un kobold a le désavantage.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un kobold en plein jour dehors rate plus souvent sa Perception hors combat (désavantage lu et journalisé).
+- [x] À la table sous la pastille « Plein soleil », le test de dégagement d'un kobold a le désavantage.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-149.
+
+## Ce qui a été fait (14 décembre, dans la PR 388 du Nimbe sacré, choix de l'auteur « Compléter d'abord »)
+
+- **Une seule lecture du noyau** (`situation.ts`) : `litLeSoleil(règles, cibles)` dit si une règle lit le soleil sur ce jet (le serveur ne cherche le soleil qu'alors) ; `testAuSoleil(règles, auSoleil)` rend l'avantage et sa raison. L'attaque de monstre à la table (`targetedRoll.ts`) lit la même fonction.
+- **D'où vient le soleil** (`pleinSoleil.ts`) : en solo, `sceneEnPleinSoleil` (dehors, en plein jour, d'après la météo ; sorti du tour des PNJ, qui l'appelle aussi) ; à la table, `ligneEnPleinSoleil` (la pastille « Plein soleil », sinon le Nimbe sacré, sur le plan ou dit à la main).
+- **Solo hors combat** (`npcChecks.ts`) : le jet du PNJ (`jouerJetDePnj`) et son jet opposé (`ddOpposeDuPnj`) au désavantage ; le fait du journal le dit (« en plein soleil, avec désavantage »), sans dé ni total.
+- **Solo en combat** : chercher le personnage caché (`chercherLeCache`) : −5 à la Perception passive, pire dé à l'action Chercher ; se dégager et se cacher l'avaient déjà (V4-149).
+- **Table** : le test de dégagement d'une empoignade (`degagementALaTable.ts`) et la libération d'une zone (`liberationDeZone.ts`) d'un monstre ; la phrase du journal le dit.
+- **Lutte et bousculade** : en 2024, la cible fait une sauvegarde, pas un test ; la Sensibilité au soleil n'y pèse pas. Rien à lire.
+- **Tests** : `soleilSurLesTests.test.ts` (noyau, 3), `npcChecks.test.ts` (+3), `degagementALaTable.test.ts` (+2), `soloNpcTurnsCache.test.ts` (+1).
+
+## Limites
+
+- L'initiative d'un monstre (un test de Dextérité) ne lit pas encore le soleil.

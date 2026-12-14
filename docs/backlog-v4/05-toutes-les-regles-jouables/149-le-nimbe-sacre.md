@@ -37,5 +37,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 ## Limites
 
-- La Sensibilité au soleil sur les autres tests de créature (hors combat, à la table) : V4-190.
+- La Sensibilité au soleil sur les autres tests de créature : faite dans la même PR (V4-190).
 - Après la fusion : réimporter le SRD (`npm run ingest:srd`) puis régénérer le relevé (`scripts/couverture-srd.ts`) pour cocher le troisième critère.

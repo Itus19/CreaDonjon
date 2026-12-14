@@ -225,6 +225,23 @@ export function modificateursDesTraits(traits: readonly { name: string }[] | und
 }
 
 /**
+ * V4-190 — une de ces règles lit-elle le soleil sur ce type de jet (Sensibilité au soleil) ? Le serveur ne cherche
+ * le soleil (météo, pastille, Nimbe sacré) qu'alors : rien n'est lu pour une créature qui n'y est pas sensible.
+ */
+export function litLeSoleil(mods: readonly ModificateurEnSituation[], cibles: readonly string[]): boolean {
+  return mods.some((m) => cibles.includes(m.target) && m.if?.op === "situation" && m.if.key === "in_sunlight");
+}
+
+/**
+ * V4-190 — un test de créature, au soleil ou non : l'avantage que ses règles en tirent (le désavantage de la
+ * Sensibilité au soleil) et leur nom pour le journal. Partagé par tous les tests de créature, en solo et à la table.
+ */
+export function testAuSoleil(mods: readonly ModificateurEnSituation[], enSoleil: boolean): { avantage: Avantage; raisons: string[] } {
+  const r = jetEnSituation(mods, ["check"], { situations: enSoleil ? ["in_sunlight"] : [] });
+  return { avantage: r.avantage, raisons: r.raisons };
+}
+
+/**
  * Un allié du porteur, non Neutralisé, est-il au contact de la cible (1,5 m
  * sur le plan) ? `null` : la position de la cible est inconnue. Un allié sans
  * position ne compte pas.

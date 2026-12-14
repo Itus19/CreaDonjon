@@ -113,15 +113,14 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
-import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, marquesDe, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
-import { lightingAt, pieceCourante } from "@/src/core/rules/scene";
+import { lightingAt } from "@/src/core/rules/scene";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
-import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { getCampaignById } from "@/src/server/repos/campaigns";
-import { loadWeatherContext } from "@/src/server/services/sceneWeather";
+import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { EMPTY_TURN_BUDGET } from "@/src/core/rules/turnBudget";
 import { ABILITIES } from "@/src/core/rules/abilities";
@@ -1221,12 +1220,8 @@ export async function jouerTourDesPnj(
   let pleinSoleil: boolean | undefined;
   const enPleinSoleil = async (): Promise<boolean> => {
     if (pleinSoleil !== undefined) return pleinSoleil;
-    pleinSoleil = false;
-    if (lightingAt(scene.time) !== "bright") return pleinSoleil;
-    const partie = await getCampaignById(supabase, params.campaignId);
-    if (!partie) return pleinSoleil;
-    const meteoCtx = await loadWeatherContext(supabase, { worldId: partie.world_id, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
-    pleinSoleil = weatherForScene(meteoCtx, scene.time, pieceCourante(scene)).exposure === "outdoor";
+    // V4-190 : la même lecture que les tests du PNJ hors combat (`sceneEnPleinSoleil`).
+    pleinSoleil = await sceneEnPleinSoleil(supabase, { campaignId: params.campaignId, scene });
     return pleinSoleil;
   };
   /**
@@ -1618,9 +1613,8 @@ export async function jouerTourDesPnj(
    */
   const soleilSurSesTests = async (pnj: CombatParticipantRow): Promise<Avantage> => {
     const traits = pnj.entity_id ? modificateursDesTraits(statblocks.get(pnj.entity_id)?.traits) : [];
-    if (!traits.some((m) => m.target === "check" && m.if?.op === "situation" && m.if.key === "in_sunlight")) return "normal";
-    const soleil = (await enPleinSoleil()) || (await auSoleilDUneZone(pnj));
-    return jetEnSituation(traits, ["check"], { situations: soleil ? ["in_sunlight"] : [] }).avantage;
+    if (!litLeSoleil(traits, ["check"])) return "normal";
+    return testAuSoleil(traits, (await enPleinSoleil()) || (await auSoleilDUneZone(pnj))).avantage;
   };
   /**
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
@@ -2725,7 +2719,9 @@ export async function jouerTourDesPnj(
       const fichePnj = statblocks.get(pnj.entity_id);
       const bonus = fichePnj ? bonusDePerception(fichePnj) : 0;
       const seuil = pj.stealth_total ?? DD_SE_CACHER;
-      const passive = 10 + bonus >= seuil;
+      // V4-190 : la Sensibilité au soleil pèse sur sa Perception (désavantage, −5 à la passive).
+      const auSoleil = await soleilSurSesTests(pnj);
+      const passive = 10 + bonus + (auSoleil === "advantage" ? 5 : auSoleil === "disadvantage" ? -5 : 0) >= seuil;
       const autres = ennemisTous.filter((e) => !e.joueur);
       if (passive) {
         for (const key of cacheDuPj) retirerMarque(pj, key);
@@ -2733,8 +2729,8 @@ export async function jouerTourDesPnj(
       } else if (autres.length > 0) {
         ennemis = autres;
       } else {
-        const r = chercherLeCache({ bonusPerception: bonus, stealthTotal: seuil }, serverRng);
-        const lu = r.parPassive ? "" : ` (Perception : ${r.jet.total}, dé : ${r.jet.naturel})`;
+        const r = chercherLeCache({ bonusPerception: bonus, stealthTotal: seuil, avantage: auSoleil }, serverRng);
+        const lu = r.parPassive ? "" : ` (Perception${auSoleil === "disadvantage" ? " en plein soleil, avec désavantage" : ""} : ${r.jet.total}, dé : ${r.jet.naturel})`;
         if (r.trouve) for (const key of cacheDuPj) retirerMarque(pj, key);
         faits.push(r.trouve ? `${pnj.label} cherche et trouve ${pj.label}${lu} : il n'est plus caché.` : `${pnj.label} cherche ${pj.label} sans le trouver${lu}.`);
         continue;
