@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
-import { allumer, baisserLeCapuchon, capuchonBaisse, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
+import { allumer, baisserLeCapuchon, capuchonBaisse, flasqueDHuile, lireGesteDeLumiere, lumiereAllumee, lumiereDeLObjet, peutAllumer } from "@/src/core/rules/lumieres";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import type { SceneState } from "@/src/core/rules/scene";
 import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "@/src/i18n/fr";
@@ -15,11 +15,13 @@ import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { retirerUneMunition } from "@/src/core/rules/armesEtArmures";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
 
 type TypedClient = SupabaseClient<Database>;
 
 export type GesteDeLumiere = "allumer" | "eteindre" | "capuchon";
-export type RefusDeLumiere = "forbidden" | "not_found" | "not_a_light" | "no_tinderbox" | "already_lit" | "not_lit" | "no_hood" | "no_bonus";
+export type RefusDeLumiere = "forbidden" | "not_found" | "not_a_light" | "no_tinderbox" | "already_lit" | "not_lit" | "no_hood" | "no_bonus" | /** La lampe ou la lanterne sans flasque d'huile au sac. */ "no_oil" | /** Le sac a changé pendant le geste : à refaire. */ "bag_busy";
 
 /** La clé de règle d'une ligne du sac (`null` : un objet du wiki ou écrit à la main). */
 function cleDeLaLigne(item: InventoryItem): string | null {
@@ -64,6 +66,8 @@ export async function gesteDeLumiere(
   if (p.geste !== "allumer" && !allumee) return { ok: false, reason: "not_lit" };
   if (p.geste === "allumer" && !peutAllumer(sac.map((i) => ({ ref: cleDeLaLigne(i) })))) return { ok: false, reason: "no_tinderbox" };
   if (p.geste === "capuchon" && !def.capuchon) return { ok: false, reason: "no_hood" };
+  const huile = p.geste === "allumer" ? flasqueDHuile(def, sac.map((i) => ({ id: i.id, ref: cleDeLaLigne(i), qty: i.qty }))) : null;
+  if (huile === undefined) return { ok: false, reason: "no_oil" };
 
   const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
   const enCombat = combat?.status === "running" ? combat : null;
@@ -74,10 +78,18 @@ export async function gesteDeLumiere(
 
   let phrase: string;
   if (p.geste === "allumer") {
+    // L'huile quitte le sac AVANT que la flamme ne s'allume : un sac qui a changé entre-temps n'allume rien.
+    if (huile) {
+      const ecrit = await modifierLeSac(supabase, { entityId: p.entityId, actorUserId: p.userId, changer: (inv) => retirerUneMunition(inv, huile.id) ?? inv });
+      if (!ecrit || "error" in ecrit) {
+        console.error("V4-187 : flasque d'huile non retirée du sac", p.entityId, ecrit && "error" in ecrit ? ecrit.error : "sans sac");
+        return { ok: false, reason: "bag_busy" };
+      }
+    }
     const e = allumer(def, { ligneId: p.ligneId, porteur: p.entityId, round: enCombat?.round ?? null });
     const row = effectToRow(e, def.cle);
     await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { entityId: p.entityId }, label: e.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
-    phrase = `allume ${def.nom}${enCombat ? " (action Bonus)" : ""} : lumière vive ${String(def.vive).replace(".", ",")} m, faible ${String(def.faible).replace(".", ",")} m de plus, ${def.minutes >= 60 ? `${def.minutes / 60} h` : `${def.minutes} min`}`;
+    phrase = `allume ${def.nom}${enCombat ? " (action Bonus)" : ""} : lumière vive ${String(def.vive).replace(".", ",")} m, faible ${String(def.faible).replace(".", ",")} m de plus, ${def.minutes >= 60 ? `${def.minutes / 60} h` : `${def.minutes} min`}${huile ? ", une flasque d'huile brûlée" : ""}`;
   } else if (p.geste === "eteindre") {
     await deleteFeatureEffect(supabase, allumee!.instanceId);
     phrase = `éteint ${def.nom}`;
@@ -104,6 +116,8 @@ const REFUS_FR: Record<RefusDeLumiere, string> = {
   not_lit: "elle n'est pas allumée",
   no_hood: "seule la lanterne à capuchon en a un",
   no_bonus: "l'action Bonus est déjà prise ce tour",
+  no_oil: "il faut une flasque d'huile dans le sac",
+  bag_busy: "le sac vient de changer, il faut recommencer",
 };
 
 /**

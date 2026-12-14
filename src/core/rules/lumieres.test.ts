@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR } from "../../i18n/fr";
-import { allumer, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { allumer, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -55,5 +55,26 @@ describe("V4-187 — « j'allume ma torche » en solo", () => {
   it("ne lit rien sans lumière nommée, ni dans une hypothèse", () => {
     expect(lire("j'allume un feu de camp")).toBeNull();
     expect(lire("si j'allume ma torche, ils me verront")).toBeNull();
+  });
+
+  it("la lampe et les lanternes prennent une flasque d'huile au sac ; la torche n'en veut pas", () => {
+    const sac = [
+      { id: "h0", ref: "oil", qty: 0 },
+      { id: "h1", ref: "oil-flask", qty: 2 },
+      { id: "t", ref: "torch", qty: 1 },
+    ];
+    expect(flasqueDHuile(lumiereDeLObjet("lamp")!, sac)?.id).toBe("h1");
+    expect(flasqueDHuile(lumiereDeLObjet("lantern-bullseye")!, sac.slice(0, 1))).toBeUndefined();
+    expect(flasqueDHuile(lumiereDeLObjet("torch")!, sac)).toBeNull();
+  });
+
+  it("une torche ou une bougie au bout de son temps quitte le sac ; une lampe, une flamme soufflée, non", () => {
+    const t = allumer(lumiereDeLObjet("torch")!, { ligneId: "l1", porteur: "ilse", round: null });
+    const b = allumer(lumiereDeLObjet("candle")!, { ligneId: "l3", porteur: "ilse", round: null });
+    const l = allumer(lumiereDeLObjet("lamp")!, { ligneId: "l2", porteur: "ilse", round: null });
+    expect(ligneConsumee(t, "duration")).toBe("l1");
+    expect(ligneConsumee(b, "duration")).toBe("l3");
+    expect(ligneConsumee(t, "ended")).toBeNull();
+    expect(ligneConsumee(l, "duration")).toBeNull();
   });
 });

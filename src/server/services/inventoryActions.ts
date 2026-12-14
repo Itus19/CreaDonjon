@@ -4,11 +4,10 @@ import type { Database, Json } from "@/src/types/database";
 import { applyCurrencyDelta, isStandardCoin, type CurrencyDelta, type CurrencySystem } from "@/src/core/rules/currency";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/trade";
-import { listBlocksByTypeForEntities, listBlocksForEntity } from "@/src/server/repos/blocks";
-import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { createBlock } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { objetsQuiQuittentLaMain } from "@/src/core/rules/durableEffects";
-import { deleteEffectsBoundToItems } from "@/src/server/repos/activeEffects";
+import { EMPTY_INVENTORY, loadInventory, writeInventory, type InventoryActionError, type InventoryActionOutcome, type LoadedInventory } from "@/src/server/services/sacEcriture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -22,71 +21,8 @@ type TypedClient = SupabaseClient<Database>;
  * (l'économie de campagne et le journal lisent le porte-monnaie dans les
  * révisions). Jamais un renvoi du bloc entier par le client.
  */
-export type InventoryActionError = "not_found" | "forbidden" | "conflict" | "insufficient_funds" | "item_not_found" | "unknown_coin";
-
-export interface InventoryActionOutcome {
-  /** Le bloc tel qu'il est écrit — de quoi rafraîchir l'écran sans le recharger (`onBlockRefreshed`). */
-  block: { id: string; version: number; data: InventoryBlockData };
-}
-
-const EMPTY_INVENTORY: InventoryBlockData = { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
-
-interface LoadedInventory {
-  /** V4-146 : la fiche qui porte le sac (les effets liés à ses objets). */
-  entityId: string;
-  id: string;
-  version: number;
-  display: Json;
-  data: InventoryBlockData;
-  visibilityLevel: string;
-  visibilityScopeId: string | null;
-}
-
-/** Le bloc `inventory` de l'entité, ou `null` si elle n'en a pas encore. */
-async function loadInventory(supabase: TypedClient, entityId: string): Promise<LoadedInventory | null> {
-  const row = (await listBlocksForEntity(supabase, entityId)).find((b) => b.block_type === "inventory");
-  if (!row) return null;
-  return {
-    entityId,
-    id: row.id,
-    version: row.version,
-    display: row.display,
-    data: row.data as unknown as InventoryBlockData,
-    visibilityLevel: row.visibility_level,
-    visibilityScopeId: row.visibility_scope_id,
-  };
-}
-
-async function writeInventory(
-  supabase: TypedClient,
-  current: LoadedInventory,
-  nextData: InventoryBlockData,
-  actorUserId: string
-): Promise<InventoryActionOutcome | { error: InventoryActionError }> {
-  // V4-137 : une arme de pacte invoquée qui quitte la main disparaît (le lien tombe avec elle, ci-dessous).
-  let next = nextData;
-  if (next.items.some((i) => i.conjured === "pact" && i.equipped !== true)) next = { ...next, items: next.items.filter((i) => i.conjured !== "pact" || i.equipped === true) };
-  const result = await updateBlockContent(supabase, {
-    id: current.id,
-    expectedVersion: current.version,
-    display: current.display,
-    data: next,
-    visibilityLevel: current.visibilityLevel,
-    visibilityScopeId: current.visibilityScopeId,
-    changedBy: actorUserId,
-  });
-  if (!result.ok) return { error: result.reason === "forbidden" ? "forbidden" : result.reason === "conflict" ? "conflict" : "not_found" };
-  // V4-146 : un effet lié à une arme (Arme sacrée) tombe quand elle quitte la main ; l'inventaire est déjà écrit.
-  const laches = objetsQuiQuittentLaMain(current.data.items, next.items);
-  if (laches.length > 0) {
-    try {
-      await deleteEffectsBoundToItems(supabase, { entityId: current.entityId, itemRefs: laches });
-    } catch (e) {
-      console.error("Effets liés aux objets lâchés non retirés", current.entityId, laches, e);
-    }
-  }
-  return { block: { id: result.block.id, version: result.block.version, data: next } };
-}
+export type { InventoryActionError, InventoryActionOutcome } from "@/src/server/services/sacEcriture";
+export { modifierLeSac } from "@/src/server/services/sacEcriture";
 
 /**
  * Dépôt (delta positif) et dépense (delta négatif) par pièce. Refus sans rien
@@ -166,20 +102,6 @@ export async function applyTrade(
  * d'un tour (`undo_before`). Une seule lecture ciblée (bloc `inventory`) ;
  * `null` si la fiche n'en a pas encore.
  */
-/**
- * V4-93 — change le sac d'une entité par une fonction pure (les munitions
- * rendues après un combat). Sans sac, rien ; un conflit de version est rendu
- * tel quel, l'appelant le dit au journal.
- */
-export async function modifierLeSac(
-  supabase: TypedClient,
-  params: { entityId: string; actorUserId: string; changer: (inv: InventoryBlockData) => InventoryBlockData },
-): Promise<InventoryActionOutcome | { error: InventoryActionError } | null> {
-  const current = await loadInventory(supabase, params.entityId);
-  if (!current) return null;
-  return writeInventory(supabase, current, params.changer(current.data), params.actorUserId);
-}
-
 export async function readInventorySnapshot(supabase: TypedClient, entityId: string): Promise<InventoryBlockData | null> {
   const row = (await listBlocksByTypeForEntities(supabase, [entityId], "inventory"))[0];
   if (!row) return null;

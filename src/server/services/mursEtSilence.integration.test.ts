@@ -26,6 +26,7 @@ const { getCombatById } = await import("@/src/server/repos/combats");
 const { dirigerLeVent } = await import("./dirigerLeVent");
 const { gesteDeLumiere } = await import("./lumieresPortees");
 const { eteindreLesFlammesPortees } = await import("./souffleDuVent");
+const { expireFeatureEffects } = await import("./effectExpiry");
 
 /**
  * V4-143 — les murs et le Silence contre la vraie base : le Mur de feu de Mira
@@ -349,6 +350,33 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const phrases = await eteindreLesFlammesPortees(client(gm), { campaignId, lignes, vent: vent!, callerIsGm: true });
     expect(phrases.join(" ")).toContain("éteint la torche de Mira");
     expect(await flammes()).toHaveLength(0);
+    await admin.from("blocks").delete().eq("id", sac!.id);
+  }, 120000);
+
+  it("V4-187 — la lampe brûle une flasque d'huile du sac ; la torche au bout de son heure quitte le sac", async () => {
+    const { data: sac } = await admin
+      .from("blocks")
+      .insert({
+        entity_id: mira, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
+        data: { __v: 1, items: [{ id: "l1", qty: 1, ref: { kind: "rule", key: "lamp" } }, { id: "h1", qty: 1, ref: { kind: "rule", key: "oil" } }, { id: "t1", qty: 2, ref: { kind: "rule", key: "torch" } }, { id: "b1", qty: 1, ref: { kind: "rule", key: "tinderbox" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+      })
+      .select("id")
+      .single();
+    const lu = async () => ((await admin.from("blocks").select("data").eq("id", sac!.id).single()).data?.data as { items: { id: string; qty: number }[] }).items;
+    // `solo` : l'action Bonus de Mira est déjà prise ce tour par la torche du test d'avant.
+    const lampe = await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "l1", geste: "allumer", solo: true });
+    if (!lampe.ok) throw new Error(lampe.reason);
+    expect(lampe.phrase).toContain("une flasque d'huile brûlée");
+    expect((await lu()).some((i) => i.id === "h1")).toBe(false);
+    await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "l1", geste: "eteindre", solo: true });
+    expect(await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "l1", geste: "allumer", solo: true })).toEqual({ ok: false, reason: "no_oil" });
+
+    const torche = await gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "t1", geste: "allumer", solo: true });
+    if (!torche.ok) throw new Error(torche.reason);
+    const parties = await expireFeatureEffects(client(a), { campaignId, events: [{ kind: "time", minutes: 60 }], callerId: a.id, ownEntityId: mira, onlyBearer: mira });
+    expect(parties.map((x) => x.label)).toContain("Torche allumée (consumée)");
+    expect((await lu()).find((i) => i.id === "t1")?.qty).toBe(1);
+    await admin.from("entity_active_effects").delete().eq("entity_id", mira).eq("source_key", "torch");
     await admin.from("blocks").delete().eq("id", sac!.id);
   }, 120000);
 

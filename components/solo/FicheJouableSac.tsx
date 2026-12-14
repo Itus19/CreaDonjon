@@ -14,7 +14,7 @@ import type { CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import Checkbox from "@/components/shared/Checkbox";
 import { JaugeCirculaire } from "./FicheJouableEnTete";
-import { lumiereDeLObjet, peutAllumer, type LumiereDObjet } from "@/src/core/rules/lumieres";
+import { flasqueDHuile, lumiereDeLObjet, peutAllumer, type LumiereDObjet } from "@/src/core/rules/lumieres";
 
 /** V4-187 (esquisse A) : les lumières allumées du sac, par ligne, et le geste qui les change. */
 export interface LumieresDuSac {
@@ -31,13 +31,13 @@ function cleDeRegle(item: InventoryItem): string | null {
 }
 
 /** V4-187 (esquisse A) : la pastille de flamme d'une lumière du sac. */
-function PastilleDeFlamme({ lumiere, allumee, permis, occupe, onGeste }: { lumiere: LumiereDObjet; allumee: { minutes: number | null; capuchonBaisse: boolean } | undefined; permis: boolean; occupe: boolean; onGeste: (geste: "allumer" | "eteindre" | "capuchon") => void }) {
+function PastilleDeFlamme({ lumiere, allumee, manque, occupe, onGeste }: { lumiere: LumiereDObjet; allumee: { minutes: number | null; capuchonBaisse: boolean } | undefined; /** Ce qui manque pour l'allumer (boîte d'allume-feu, huile) ; `null` : rien. */ manque: string | null; occupe: boolean; onGeste: (geste: "allumer" | "eteindre" | "capuchon") => void }) {
   if (!allumee) {
     return (
       <button
         type="button"
-        disabled={!permis || occupe}
-        title={permis ? "Allumer (action Bonus en combat)" : "Il faut une boîte d'allume-feu"}
+        disabled={manque !== null || occupe}
+        title={manque ?? (lumiere.huile ? "Allumer (action Bonus en combat, une flasque d'huile)" : "Allumer (action Bonus en combat)")}
         onClick={() => onGeste("allumer")}
         className="rounded-full border border-accent/60 px-2 py-0.5 text-xs text-accent disabled:cursor-not-allowed disabled:opacity-40"
       >
@@ -116,6 +116,7 @@ export default function FicheJouableSac({
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
   const [refusDeLumiere, setRefusDeLumiere] = useState<string | null>(null);
   const allumeFeu = useMemo(() => peutAllumer(items.map((i) => ({ ref: cleDeRegle(i) }))), [items]);
+  const huile = useMemo(() => items.map((i) => ({ id: i.id, ref: cleDeRegle(i), qty: i.qty })), [items]);
   // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment entre parenthèses.
   const precisions = useMemo(() => items.flatMap((it) => [it.spell, it.magic]).filter((r): r is BlockReference => r !== undefined), [items]);
   const chipsPrecision = useReferenceChips(worldSlug, precisions);
@@ -202,7 +203,7 @@ export default function FicheJouableSac({
                     <PastilleDeFlamme
                       lumiere={lumiere}
                       allumee={lumieres.allumees[item.id]}
-                      permis={allumeFeu}
+                      manque={!allumeFeu ? "Il faut une boîte d'allume-feu" : flasqueDHuile(lumiere, huile) === undefined ? "Il faut une flasque d'huile" : null}
                       occupe={lumieres.occupe ?? false}
                       onGeste={(geste) => {
                         setRefusDeLumiere(null);

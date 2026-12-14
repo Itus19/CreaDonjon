@@ -28,18 +28,22 @@ export interface LumiereDObjet {
   flammeNue: boolean;
   /** La lanterne à capuchon : capuchon baissé, 1,50 m de lumière faible seulement (action Bonus). */
   capuchon?: true;
+  /** La lampe et les lanternes brûlent une flasque d'huile, prise au sac à l'allumage. */
+  huile?: true;
+  /** La torche et la bougie se consument : leur temps écoulé, il n'en reste rien au sac. */
+  seConsume?: true;
 }
 
 /** La boîte d'allume-feu : avec elle, allumer une torche, une bougie, une lampe ou une lanterne prend une action Bonus. */
 export const CLE_BOITE_D_ALLUME_FEU = "tinderbox";
 
 const LUMIERES: readonly LumiereDObjet[] = [
-  { cle: "torch", nom: "une torche", defini: "la torche", allumee: "Torche allumée", vive: 6, faible: 6, minutes: 60, flammeNue: true },
-  { cle: "candle", nom: "une bougie", defini: "la bougie", allumee: "Bougie allumée", vive: 1.5, faible: 1.5, minutes: 60, flammeNue: true },
-  { cle: "lamp", nom: "une lampe", defini: "la lampe", allumee: "Lampe allumée", vive: 4.5, faible: 9, minutes: 360, flammeNue: true },
-  { cle: "lantern-hooded", nom: "sa lanterne à capuchon", defini: "la lanterne à capuchon", allumee: "Lanterne à capuchon allumée", vive: 9, faible: 9, minutes: 360, flammeNue: false, capuchon: true },
+  { cle: "torch", nom: "une torche", defini: "la torche", allumee: "Torche allumée", vive: 6, faible: 6, minutes: 60, flammeNue: true, seConsume: true },
+  { cle: "candle", nom: "une bougie", defini: "la bougie", allumee: "Bougie allumée", vive: 1.5, faible: 1.5, minutes: 60, flammeNue: true, seConsume: true },
+  { cle: "lamp", nom: "une lampe", defini: "la lampe", allumee: "Lampe allumée", vive: 4.5, faible: 9, minutes: 360, flammeNue: true, huile: true },
+  { cle: "lantern-hooded", nom: "sa lanterne à capuchon", defini: "la lanterne à capuchon", allumee: "Lanterne à capuchon allumée", vive: 9, faible: 9, minutes: 360, flammeNue: false, capuchon: true, huile: true },
   // Son cône de 18 m se lit comme un rayon : la vue ne connaît pas encore de lumière dirigée.
-  { cle: "lantern-bullseye", nom: "sa lanterne sourde", defini: "la lanterne sourde", allumee: "Lanterne sourde allumée", vive: 18, faible: 18, minutes: 360, flammeNue: false },
+  { cle: "lantern-bullseye", nom: "sa lanterne sourde", defini: "la lanterne sourde", allumee: "Lanterne sourde allumée", vive: 18, faible: 18, minutes: 360, flammeNue: false, huile: true },
 ];
 
 /** Ce qu'éclaire un objet du sac, par sa clé de règle ; `null` s'il ne s'allume pas. */
@@ -102,6 +106,29 @@ export function lumiereAllumee(effets: readonly ActiveDurableEffect[], ligneId: 
 /** Les flammes nues que porte quelqu'un (une Bourrasque les éteint). */
 export function flammesNuesPortees(effets: readonly ActiveDurableEffect[]): ActiveDurableEffect[] {
   return effets.filter((e) => e.tags?.includes("open_flame") === true);
+}
+
+/** L'huile au sac : `oil` (SRD 5.2.1), `oil-flask` (fiches SRD 5.1). */
+const CLES_D_HUILE: readonly string[] = ["oil", "oil-flask"];
+
+/**
+ * La ligne d'huile où puiser une flasque pour allumer `l` ; `null` si la
+ * lumière n'en brûle pas, `undefined` si elle en brûle et que le sac n'en a
+ * plus. Une flasque brûle 6 heures dans la lampe ou la lanterne (SRD).
+ */
+export function flasqueDHuile<T extends { id: string; ref: string | null; qty: number }>(l: LumiereDObjet, sac: readonly T[]): T | null | undefined {
+  if (!l.huile) return null;
+  return sac.find((i) => i.ref !== null && CLES_D_HUILE.includes(i.ref) && i.qty > 0);
+}
+
+/**
+ * La ligne du sac qu'une lumière consumée emporte : la torche ou la bougie
+ * dont le temps s'est écoulé (`duration`) ; rien pour une lampe (seule
+ * l'huile brûle), ni pour une flamme éteinte avant la fin.
+ */
+export function ligneConsumee(e: ActiveDurableEffect, raison: string): string | null {
+  if (e.effectId !== EFFET_LUMIERE || raison !== "duration" || !e.item?.startsWith("item:")) return null;
+  return lumiereDeLObjet(e.ruleKey)?.seConsume ? e.item.slice("item:".length) : null;
 }
 
 /** Une boîte d'allume-feu dans le sac (`ref` : la clé de règle de la ligne). */
