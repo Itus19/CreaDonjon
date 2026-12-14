@@ -1,4 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 import "server-only";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1087,6 +1089,11 @@ export interface CombatDetail {
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ qui portent une aura, pour la pastille « Dans l'aura de… » des alliés sans jeton. */
   porteursDAura: string[];
+  /**
+   * V4-149 : parmi eux, ceux dont l'aura frappe les ennemis en ce moment (le Nimbe sacré allumé) : la pastille
+   * « Dans l'aura de… » se montre alors aussi sur les lignes d'ennemis.
+   */
+  porteursDAuraContreLesEnnemis: string[];
   /** V4-126 : au round 1, le second tour de chaque Voleur (index dans `participants`, rang, ouvert) ; vide ensuite. */
   secondsTours: SecondTourDansLOrdre[];
 }
@@ -1102,8 +1109,19 @@ export async function getCombatDetail(supabase: TypedClient, combatId: string): 
   const entites = [...new Set(participants.filter((p) => p.source_kind === "entity" && p.entity_id !== null).map((p) => p.entity_id!))];
   const porteuses = new Set((await listBlocksByTypeForEntities(supabase, entites, "character")).filter((b) => porteUneAura(b.data)).map((b) => b.entity_id));
   const porteursDAura = participants.filter((p) => p.entity_id !== null && porteuses.has(p.entity_id)).map((p) => p.id);
+  // V4-149 : leurs effets, lus seulement s'il y a un porteur d'aura (une requête de plus) : une zone d'aura contre les ennemis.
+  const lignesPorteuses = participants.filter((p) => porteursDAura.includes(p.id));
+  const effetsDesPorteurs = lignesPorteuses.length > 0 ? await listFeatureEffectsForBearers(supabase, { campaignId: combat.campaign_id, entityIds: lignesPorteuses.map((p) => p.entity_id!), participantIds: [] }) : [];
+  const porteursDAuraContreLesEnnemis = lignesPorteuses
+    .filter((p) =>
+      effetsDesPorteurs.some((r) => {
+        const zone = r.entity_id === p.entity_id ? effectFromRow(r, p.entity_id!)?.zone : undefined;
+        return zone?.aura === true && zone.affects !== "allies";
+      }),
+    )
+    .map((p) => p.id);
   // V4-126 (esquisse A) : au round 1, les seconds tours des Voleurs, lus sur les comptes de tour (aucune lecture de plus).
-  return { combat, participants, porteursDAura, secondsTours: secondsToursDuRound(participants, combat.round) };
+  return { combat, participants, porteursDAura, porteursDAuraContreLesEnnemis, secondsTours: secondsToursDuRound(participants, combat.round) };
 }
 
 export { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign };
