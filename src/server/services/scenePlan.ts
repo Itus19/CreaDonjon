@@ -823,11 +823,17 @@ export async function pasDuPjEnCombat(
   // et celles que portent les créatures de fiche dans sa ligne (torche, bougie, lampe). Rien n'est lu sans l'une ni l'autre.
   const flammesAuPlan = params.plan.furniture.some((f) => f.light?.open === true);
   const porteurs = params.rows.some((r) => r.entity_id !== null && r.entity_id !== params.pcId);
-  if (params.campaignId && (flammesAuPlan || porteurs)) {
+  // Le vent d'un autre (Bourrasque d'un PNJ, sous concentration) souffle aussi la flamme du personnage qui y entre.
+  const ventsDAutrui = params.rows.some((r) => r.id !== pj.id && r.concentration);
+  if (params.campaignId && (flammesAuPlan || porteurs || ventsDAutrui)) {
     try {
       const zones = scene ?? (await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true }));
       const siens = zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer === params.pcId).map((z) => ({ ...z, centre: pas.point }));
       for (const vent of siens) disperses.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: combat.campaign_id, lignes: params.rows, vent, callerIsGm: true })));
+      const ligneAuPas = { ...pj, pos_x: pas.point.x, pos_y: pas.point.y };
+      for (const vent of zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer !== params.pcId)) {
+        disperses.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: combat.campaign_id, lignes: [ligneAuPas], vent, callerIsGm: true })));
+      }
       const sceneDuJeu = flammesAuPlan && siens.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
       const lu = sceneDuJeu ? await planDeLaPiece(supabase, sceneDuJeu) : null;
       const partie = lu ? await getCampaignById(supabase, params.campaignId) : null;

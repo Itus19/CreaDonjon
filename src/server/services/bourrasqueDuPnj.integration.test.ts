@@ -25,6 +25,7 @@ vi.mock("./rules", async (importOriginal) => {
 const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lancerBourrasqueDuPnj } = await import("./bourrasqueDuPnj");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
+const { pasDuPjEnCombat } = await import("./scenePlan");
 
 /**
  * V4-187 — en solo, le mage ennemi lance Bourrasque vers Mira, qui porte une
@@ -95,5 +96,22 @@ describe.skipIf(!hasCreds)("Bourrasque d'un PNJ en solo (V4-187, integration, ba
     expect((await admin.from("entity_active_effects").select("id").eq("id", torche!.id)).data).toEqual([]);
     const sort = (await admin.from("entity_active_effects").select("payload").eq("combat_participant_id", ligne.Mage!)).data ?? [];
     expect(sort.some((s) => (s.payload as { zone?: { aimed?: unknown } } | null)?.zone?.aimed !== undefined)).toBe(true);
+  }, 90000);
+
+  it("Mira rallume sa torche hors du vent, puis entre d'elle-même dans la Bourrasque du mage : la torche est soufflée", async () => {
+    const t = allumer(lumiereDeLObjet("torch")!, { ligneId: "t2", porteur: mira, round: 1 });
+    const row = effectToRow(t, "torch");
+    const { data: torche } = await admin
+      .from("entity_active_effects")
+      .insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: t.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json })
+      .select("id")
+      .single();
+    await admin.from("combat_participants").update({ pos_x: 0, pos_y: 6 }).eq("id", ligne.Mira!);
+    await admin.from("combat_participants").update({ concentration: { label: "Bourrasque" } as unknown as Json }).eq("id", ligne.Mage!);
+    const rows = await listCombatParticipants(client(), combatId);
+    const pas = await pasDuPjEnCombat(client(), { combatId, rows, plan: { width: 20, depth: 20, exits: [], furniture: [], unplaced: [] }, dest: { x: 0, y: 0 }, vitesse: 9, pcId: mira, campaignId });
+    expect(pas?.point).toEqual({ x: 0, y: 0 });
+    expect(pas?.disperses?.join(" ")).toContain("éteint la torche de Mira");
+    expect((await admin.from("entity_active_effects").select("id").eq("id", torche!.id)).data).toEqual([]);
   }, 90000);
 });
