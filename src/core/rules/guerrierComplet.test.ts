@@ -47,7 +47,7 @@ describe("Survivant (Champion 18)", () => {
 
   it("Défier la mort : avantage aux jets contre la mort, et un 18 vaut un 20", () => {
     const declares = (MODIFIERS["champion-survivor"]!.modifiers as DeclaredModifier[]) ?? [];
-    expect(deathSaveRules(resolveDeclaredModifiers(declares, "champion-survivor", "Survivant", 3))).toEqual({ advantage: true, critFrom: 18 });
+    expect(deathSaveRules(resolveDeclaredModifiers(declares, "champion-survivor", "Survivant", 3))).toEqual({ advantage: true, critFrom: 18, bonus: 0 });
   });
 });
 

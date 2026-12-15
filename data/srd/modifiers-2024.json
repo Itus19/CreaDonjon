@@ -326,7 +326,7 @@
     ]
   },
   "paladin-aura-expansion": {
-    "_regle": "Aura etendue (paladin, niveau 18) : l'Aura de protection, et avec elle les Auras de dévotion et de courage (V4-131) et l'abri du Châtiment de protection (V4-152), devient une Emanation de 9 m (retouche du rayon, V3.1-171, ADR 0077).",
+    "_regle": "Aura etendue (paladin, niveau 18) : l'Aura de protection, et avec elle les Auras de dévotion et de courage (V4-131) et l'abri du Châtiment de protection (V4-152), devient une Emanation de 9 m (retouche du rayon, V3.1-171, ADR 0077) ; le Nimbe sacré aussi : sa zone et sa Lumière vive passent à 9 m (V4-149).",
     "modifiers": [],
     "patches": [
       {
@@ -348,6 +348,24 @@
         "rule": "devotion-smite-of-protection",
         "field": "aura.radius",
         "value": 9
+      },
+      {
+        "rule": "devotion-holy-nimbus",
+        "field": "durable_effect.holy-nimbus.zone_size",
+        "value": 9
+      },
+      {
+        "rule": "devotion-holy-nimbus",
+        "field": "durable_effect.holy-nimbus.modifiers",
+        "value": {
+          "append": [
+            {
+              "target": "light.bright",
+              "op": "max",
+              "value": 9
+            }
+          ]
+        }
       }
     ]
   },

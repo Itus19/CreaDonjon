@@ -84,11 +84,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (402 Ko, 32 sections)
+## OutilsMJ.dc.html (407 Ko, 33 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 14 |
+| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 15 |
 | `offre-opportunite` | Attaque d'opportunité offerte à la table | components/shell/combat/OffreOpportunite.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · V4-65 (esquisse A) | 3 |
 | `offre-reaction` | Réaction offerte à la table | components/shell/combat/OffreReaction.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · lib/ui/offresReaction.ts · V4-109 (esquisse A) | 3 |
 | `lancer-monstre` | Un monstre lance par le moteur | components/shell/initiative/RangeesLancer.tsx · initiative/ActionsParticipant.tsx · lib/ui/initiative.ts (lancablesDeMonstre) · lib/ui/monstreLancerApi.ts · V4-127 (esquisse A) · RangeeDegager.tsx · lib/ui/degagementApi.ts · V4-156 (esquisse A) | 5 |
@@ -99,6 +99,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx · combat/FenetreDeChute.tsx | 7 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
+| `afflictions` | Afflictions | afflictions/ExposerAUneAffliction.tsx · afflictions/PanneauDesAfflictions.tsx · combat/VoletDeLaSelection.tsx · V4-94 | 5 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |
 | `quete` | Quête | QuestBlockEditor.tsx · quest/QuestLigne.tsx · PublicQuestBlock.tsx · lib/ui/quete.ts | 12 |
 | `musique` | Musique | MusicBlockEditor.tsx · lib/ui/musique.ts | 15 |

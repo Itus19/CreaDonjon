@@ -108,6 +108,9 @@ vi.mock("@/src/server/services/bottesDesPnj", () => ({
   ],
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+// V4-190 : la scène dehors, en plein jour (la météo est simulée).
+let soleil = false;
+vi.mock("@/src/server/services/pleinSoleil", () => ({ sceneEnPleinSoleil: async () => soleil }));
 
 const { jouerTourDesPnj } = await import("./soloNpcTurns");
 const supabase = {} as SupabaseClient<Database>;
@@ -120,6 +123,7 @@ beforeEach(() => {
   zone = "engaged";
   but = "vaincre";
   traits = [];
+  soleil = false;
   effetsEnBase = [];
   effetsPoses.length = 0;
   effetsRetires.length = 0;
@@ -141,5 +145,16 @@ describe("V4-125 — chercher le personnage Caché", () => {
     expect(faits).toContain("le garde repère Ysolde, qui n'est plus caché.");
     expect(faits).toContain("Épée longue");
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "hidden" });
+  });
+});
+
+describe("V4-190 — la Sensibilité au soleil sur sa Perception", () => {
+  it("Discrétion 10 : à l'ombre, sa passive (10) le repère ; en plein soleil (5), il doit chercher, au pire dé", async () => {
+    traits = [{ name: "Sunlight Sensitivity", text: "" }];
+    lignes = [pj(["hidden"], 10), garde()];
+    expect((await jouer()).join(" ")).toContain("le garde repère Ysolde, qui n'est plus caché.");
+    soleil = true;
+    lignes = [pj(["hidden"], 10), garde()];
+    expect((await jouer()).join(" ")).toContain("le garde cherche et trouve Ysolde (Perception en plein soleil, avec désavantage : 10, dé : 10) : il n'est plus caché.");
   });
 });

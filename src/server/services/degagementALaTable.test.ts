@@ -26,6 +26,9 @@ const OGRE = {
   abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 }, skills: { Athletics: 6 },
 };
 
+/** V4-190 — le kobold : Dextérité 15 (+2), Sensibilité au soleil. */
+const KOBOLD = { ...OGRE, size: "Small", creature_type: "dragon", abilities: { str: 7, dex: 15, con: 9, int: 8, wis: 7, cha: 8 }, skills: {}, traits: [{ name: "Sunlight Sensitivity", text: "" }] };
+
 let lignes: CombatParticipantRow[] = [];
 const combat = { id: "c", campaign_id: "camp", status: "running", round: 2, turn_index: 1, session_id: null } as unknown as CombatRow;
 let prises: { cibleId: string; sourceId: string; effetId: string }[] = [];
@@ -36,7 +39,9 @@ const supprimes: string[] = [];
 const jets: PendingRoll[] = [];
 
 vi.mock("@/src/server/repos/combats", () => ({ getCombatById: async () => combat, listCombatParticipants: async () => lignes }));
-vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ogre") ? [{ entity_id: "ogre", data: OGRE }] : []) }));
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ogre") ? [{ entity_id: "ogre", data: OGRE }] : ids.includes("kobold") ? [{ entity_id: "kobold", data: KOBOLD }] : []),
+}));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "ysolde", is_pc: true, user_id: "u-y" }, { entity_id: "lyra", is_pc: true, user_id: "u-l" }] }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
   deleteFeatureEffect: async (_s: unknown, id: string) => {
@@ -55,7 +60,8 @@ vi.mock("@/src/server/services/combats", () => ({
   },
 }));
 vi.mock("@/src/server/services/etatsPosesAvecSource", () => ({ empoignadesTenues: async () => prises }));
-vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de } }));
+let desSuite: number[] = [];
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (desSuite.length > 0 ? desSuite.shift()! : de) } }));
 vi.mock("@/src/server/services/rollWindows", () => ({
   gatherReactors: async () => ({ candidates: [], meta: {}, ctx: { actors: {} }, teams: {}, spellSlots: {}, positions: {} }),
   nomsDesReactions: () => "Mots cinglants (Lyra)",
@@ -76,6 +82,8 @@ beforeEach(() => {
   lignes = [ligne({ id: "p-ogre", entity_id: "ogre", label: "l'ogre", conditions: ["grappled"] }), ligne({ id: "p-ysolde", entity_id: "ysolde", label: "Ysolde", is_ally: true }), ligne({ id: "p-lyra", entity_id: "lyra", label: "Lyra", is_ally: true })];
   prises = [{ cibleId: "p-ogre", sourceId: "p-ysolde", effetId: "00000000-0000-4000-8000-000000000001" }];
   de = 9;
+  desSuite = [];
+  (combat as { lighting?: string | null }).lighting = null;
   fenetre = "continue";
   patchs.length = 0;
   supprimes.length = 0;
@@ -136,5 +144,28 @@ describe("V4-156 — un monstre se dégage d'une empoignade à la table", () => 
     await reprendreDegagementALaTable(supabase, { callerId: "mj", reussi: true, reprise });
     expect(patchs).toEqual([expect.objectContaining({ participantId: "p-ogre", patch: { conditions: [] } })]);
     expect(supprimes).toHaveLength(1);
+  });
+});
+
+describe("V4-190 — la Sensibilité au soleil sur le test de dégagement", () => {
+  beforeEach(() => {
+    lignes = [ligne({ id: "p-kobold", entity_id: "kobold", label: "le kobold", conditions: ["grappled"] }), ligne({ id: "p-ysolde", entity_id: "ysolde", label: "Ysolde", is_ally: true })];
+    prises = [{ cibleId: "p-kobold", sourceId: "p-ysolde", effetId: "00000000-0000-4000-8000-000000000002" }];
+  });
+  const kobold = { ...base, participantId: "p-kobold" };
+
+  it("sous la pastille « Plein soleil », le kobold garde le pire dé : 3 + 2 contre DD 13, raté", async () => {
+    (combat as { lighting?: string | null }).lighting = "sunlight";
+    desSuite = [17, 2]; // 18 puis 3
+    const r = await seDegagerALaTable(supabase, kobold);
+    expect(r).toMatchObject({ ok: true, enAttente: false });
+    expect(r.ok && r.faits[0]).toBe("le kobold tente de se dégager (prise de Ysolde) : Acrobaties en plein soleil (désavantage) : 5 contre DD 13 — raté.");
+    expect(patchs).toHaveLength(0);
+  });
+
+  it("à l'ombre, le même dé le libère : 18 + 2", async () => {
+    desSuite = [17, 2];
+    const r = await seDegagerALaTable(supabase, kobold);
+    expect(r.ok && r.faits[0]).toBe("le kobold tente de se dégager (prise de Ysolde) : Acrobaties : 20 contre DD 13 — le kobold se dégage : Ysolde ne le tient plus.");
   });
 });

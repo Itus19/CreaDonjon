@@ -293,6 +293,8 @@ export const zZoneScene = z.object({
   light: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
   /** V4-181 : la zone est un gaz (brouillard, fumée, vapeurs) : un vent fort la tient à distance (Mur de vent, `wall.repels_gas`). */
   gas: z.boolean().optional(),
+  /** V4-149 (Nimbe sacré) : la zone est inondée d'une Lumière vive qui est la lumière du soleil (Sensibilité au soleil). */
+  sunlight: z.boolean().optional(),
 });
 
 /**
@@ -396,6 +398,12 @@ export const zZoneBrick = z
      * `affects` ne vaut plus que si rien n'a été désigné.
      */
     spare_chosen: z.boolean().optional(),
+    /**
+     * V4-149 (Nimbe sacré) : la zone est l'aura de son porteur. Elle s'éteint quand
+     * il est Neutralisé, comme l'Aura de protection ; sans plan, une créature que le
+     * MJ dit dans son aura (« Dans l'aura de… ») y est.
+     */
+    aura: z.literal(true).optional(),
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
     /**
@@ -419,6 +427,7 @@ export const zZoneBrick = z
     aimed: z.literal(true).optional(),
     wind: z.object({ disperses_gas: z.boolean().optional(), headwind: z.boolean().optional() }).optional(),
   })
+  .refine((z0) => z0.aura === undefined || z0.anchor === "bearer", { message: "Une zone d'aura suit son porteur." })
   .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined || z0.aimed === true), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur ou une ligne dirigée." })
   .refine((z0) => z0.aimed === undefined || (z0.area.shape === "line" && z0.anchor === "bearer" && z0.wall === undefined), { message: "Une ligne dirigée part de son porteur, et n'est pas un mur." })
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })

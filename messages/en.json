@@ -1322,7 +1322,8 @@
     "spikeSolo": "Solo spike (V2-S1)",
     "blocNotes": "Notes",
     "calendrierReel": "Real calendar",
-    "livreDeSessions": "Session journal"
+    "livreDeSessions": "Session journal",
+    "afflictions": "Afflictions"
   },
   "settings": {
     "theme": {
@@ -5207,5 +5208,69 @@
       "concentration": "Concentration",
       "rituel": "Ritual"
     }
+  },
+  "afflictions": {
+    "titre": "Afflictions",
+    "description": "Poisons, contagions, fear and mental stress: choose who, the engine rolls the saves and tracks the days.",
+    "aucuneCampagne": "This world has no campaign yet.",
+    "exposer": "Expose to…",
+    "onglets": {
+      "poison": "Poison",
+      "contagion": "Contagion",
+      "peur": "Fear",
+      "stress": "Mental stress",
+      "soigner": "Cure"
+    },
+    "dd": "DC",
+    "ddDeLaRegle": "Rule DC: {dd}",
+    "aSonInsu": "Unknowingly",
+    "aSonInsuAide": "Their sheet will say \"An unknown ailment\"; you see the real name.",
+    "dosePartielle": "Partial dose (Advantage on the save)",
+    "parPropagation": "By spreading (the rule's spreading save)",
+    "source": "What frightens",
+    "sourceStress": "What shakes",
+    "exemple": "Example",
+    "enPlus": {
+      "fuir": "Must flee",
+      "attaques_avantage": "Attacks against it have Advantage",
+      "une_chose_par_tour": "Only one thing per turn"
+    },
+    "des": "Psychic damage (d6)",
+    "caracteristique": "Save",
+    "moitie": "Half damage on a success",
+    "caracs": {
+      "str": "Strength",
+      "dex": "Dexterity",
+      "con": "Constitution",
+      "int": "Intelligence",
+      "wis": "Wisdom",
+      "cha": "Charisma"
+    },
+    "remedes": {
+      "fin_empoisonne": "The Poisoned condition ends",
+      "lesser-restoration": "Lesser Restoration",
+      "greater-restoration": "Greater Restoration",
+      "heal": "Heal",
+      "onguent": "Ointment (herbalism kit)"
+    },
+    "appliquerRemede": "Apply",
+    "secouer": "Shake awake",
+    "convalescence": "Three days of rest",
+    "convalescenceAide": "After three days of rest: DC 15 Constitution save, success gives Advantage against the disease for 24 hours.",
+    "jouer": "Roll the saves",
+    "enCours": "The engine plays…",
+    "erreur": "The gesture could not be played.",
+    "toutLaTable": "Whole table",
+    "personne": "Nobody is chosen.",
+    "aucunPorteur": "No character or combat creature in this campaign.",
+    "aucune": "No affliction.",
+    "unJourPasse": "A day passes",
+    "unJourPasseAide": "Moves the scene clock one day: 24-hour saves, dawn, midnight, incubations.",
+    "reussites": "{n}/{total} successes",
+    "dormante": "incubating",
+    "epuisement": "Exhaustion {n}",
+    "enCombat": "in combat",
+    "chargement": "Loading…",
+    "journal": "What just happened"
   }
 }

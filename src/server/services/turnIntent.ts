@@ -100,6 +100,7 @@ import { zonePoint } from "@/src/core/rules/rollWindow";
 import { conditionSournoise, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { frappesALaPose } from "@/src/server/services/frappeMalicieuseSolo";
 import { barbareALaPose, barbareALaTouche } from "@/src/server/services/barbareSolo";
+import { poisonALaTouche } from "@/src/server/services/afflictionsSolo";
 import { moineALaPose } from "@/src/server/services/moineSolo";
 import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
 import { refusDeSeCacherSolo, seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
@@ -1581,7 +1582,7 @@ export async function proposeIntentRequest(
       ? await ddOpposeDuPnj(supabase, { npcId: target.id.slice("entity:".length), skill: choice.actionId, campaignId: params.campaignId })
       : null;
   if (oppose) {
-    const what = `${basis.what}, contre la ${oppose.label} de ${target?.label ?? "la cible"}`;
+    const what = `${basis.what}, contre la ${oppose.label} de ${target?.label ?? "la cible"}${oppose.auSoleil ? " (en plein soleil, avec désavantage)" : ""}`;
     if (1 + basis.modifier >= oppose.dc) return { kind: "auto", what, dc: oppose.dc };
     basis.what = what;
   }
@@ -2140,6 +2141,8 @@ async function finishResolution(
       bottes.effects.push(...barbare.effects);
       if (barbare.zone && !bottes.zone) bottes.zone = barbare.zone;
     }
+    // V4-94 : une arme enduite empoisonne à la touche ; la dose tombe, touche ou non, selon la règle.
+    if (ctx && hit === true) facts.push(...(await poisonALaTouche(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, pending })));
     // V4-125 : attaquer révèle un Caché ; l'Attaque furtive (Voleur 9) le garde caché si le coup porte (et l'Attaque sournoise avec).
     const furtive = hit === true && (pending.cunning_strikes ?? []).includes("stealth-attack");
     if (pending.combat_ref && !furtive) {

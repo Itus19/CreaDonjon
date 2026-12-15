@@ -56,9 +56,16 @@ export function estUnPj(p: CombatParticipantRow): boolean {
  * V4-146 (esquisse A) — les porteurs d'aura dont le MJ peut dire cette ligne « dans l'aura » à la main :
  * sur un allié (PJ ou allié), chaque autre porteur, quand l'un des deux n'a pas de jeton sur le plan
  * (posés tous deux, la distance mesurée l'emporte). Un porteur déjà allumé reste montré, pour l'éteindre.
+ * V4-149 : sur un adversaire, seulement les porteurs dont le Nimbe sacré est allumé (l'aura frappe les ennemis).
  */
-export function aurasADire(p: CombatParticipantRow, participants: readonly CombatParticipantRow[], porteurs: readonly string[]): CombatParticipantRow[] {
-  if (!p.is_ally && !estUnPj(p)) return [];
+export function aurasADire(
+  p: CombatParticipantRow,
+  participants: readonly CombatParticipantRow[],
+  porteurs: readonly string[],
+  /** V4-149 (esquisse A) : les porteurs dont l'aura frappe les ennemis en ce moment (Nimbe sacré allumé) ; seuls offerts sur un adversaire. */
+  contreLesEnnemis: readonly string[] = [],
+): CombatParticipantRow[] {
+  if (!p.is_ally && !estUnPj(p)) porteurs = porteurs.filter((id) => contreLesEnnemis.includes(id));
   const pose = (q: CombatParticipantRow) => q.pos_x !== null && q.pos_y !== null;
   const allumees = p.in_aura_of ?? [];
   return participants.filter((q) => q.id !== p.id && porteurs.includes(q.id) && (!pose(p) || !pose(q) || allumees.includes(q.id)));

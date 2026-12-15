@@ -3,7 +3,9 @@ import { modDeLutte } from "@/src/core/rules/moine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { cleDEtat, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
+import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { ddDeLaFiche, ddDeLutte, meilleurJet } from "@/src/core/rules/lutte";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { outcomeOf, type PendingRoll } from "@/src/core/rules/rollWindow";
@@ -46,6 +48,8 @@ interface FicheDeTest {
   abilities: Record<Ability, number>;
   skills: Record<string, number>;
   challenge_rating: string | number | null;
+  /** V4-190 : ses traits, pour la Sensibilité au soleil. */
+  traits: readonly { name: string }[];
 }
 
 const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -55,13 +59,13 @@ async function ficheDeTest(supabase: TypedClient, p: CombatParticipantRow, campa
     const bloc = (await listBlocksByTypeForEntities(supabase, [p.entity_id], "statblock"))[0];
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (!lu?.success) return null;
-    return { abilities: lu.data.abilities, skills: lu.data.skills ?? {}, challenge_rating: lu.data.challenge_rating ?? null };
+    return { abilities: lu.data.abilities, skills: lu.data.skills ?? {}, challenge_rating: lu.data.challenge_rating ?? null, traits: lu.data.traits ?? [] };
   }
   if (p.source_kind === "statblock" && p.rule_key) {
     const car = await getParticipantCharacteristics(supabase, { participant: p, campaignId, locale });
     if (car.kind !== "monster") return null;
     const s = car.statBlock;
-    return { abilities: s.abilities, skills: Object.fromEntries((s.skills ?? []).map((k) => [k.name, k.bonus])), challenge_rating: s.challenge_rating };
+    return { abilities: s.abilities, skills: Object.fromEntries((s.skills ?? []).map((k) => [k.name, k.bonus])), challenge_rating: s.challenge_rating, traits: car.traits?.traits ?? [] };
   }
   return null;
 }
@@ -87,8 +91,8 @@ export interface ApercuDegagement {
 /** Le test, sans le lancer : `null` si la ligne n'est pas empoignée avec sa source, ou si une fiche manque. */
 async function preparer(
   supabase: TypedClient,
-  p: { campaignId: string; locale: Locale; lignes: CombatParticipantRow[]; pnj: CombatParticipantRow },
-): Promise<{ ok: true; apercu: ApercuDegagement; issue: "fail" | "advantage" | "disadvantage" | "normal" | null; effetId: string; agrippeur: CombatParticipantRow } | { ok: false; reason: RefusDegagement }> {
+  p: { campaignId: string; locale: Locale; lignes: CombatParticipantRow[]; pnj: CombatParticipantRow; /** V4-146 : la pastille « Plein soleil » du combat. */ lighting: string | null },
+): Promise<{ ok: true; apercu: ApercuDegagement; issue: "fail" | "advantage" | "disadvantage" | "normal" | null; auSoleil: boolean; effetId: string; agrippeur: CombatParticipantRow } | { ok: false; reason: RefusDegagement }> {
   if (!etatsDe(p.pnj).some((c) => cleDEtat(c) === "grappled")) return { ok: false, reason: "pas_empoigne" };
   const prise = (await empoignadesTenues(supabase, { campaignId: p.campaignId, lignes: [p.pnj] })).find((x) => x.cibleId === p.pnj.id);
   const agrippeur = prise ? p.lignes.find((l) => l.id === prise.sourceId) : undefined;
@@ -100,10 +104,15 @@ async function preparer(
   ]);
   if (!fiche || dd === null) return { ok: false, reason: "fiche_illisible" };
   const profil = profilDEtats({ conditions: etatsDe(p.pnj).map((key) => ({ key: cleDEtat(key), sourceId: null })) });
+  // V4-190 : la Sensibilité au soleil (désavantage), sous la pastille « Plein soleil » ou dans un Nimbe sacré.
+  const traits = modificateursDesTraits(fiche.traits);
+  const soleil = litLeSoleil(traits, ["check"])
+    ? testAuSoleil(traits, await ligneEnPleinSoleil(supabase, { campaignId: p.campaignId, lighting: p.lighting, lignes: p.lignes, pcEntityIds: pcs, ligne: p.pnj, callerIsGm: true })).avantage
+    : "normal";
   const choix = meilleurJet(
-    (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage })),
+    (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, soleil) })),
   );
-  return { ok: true, apercu: { competence: choix.cle, bonus: choix.bonus, dd, agrippeur: agrippeur.label }, issue: choix.issue, effetId: prise.effetId, agrippeur };
+  return { ok: true, apercu: { competence: choix.cle, bonus: choix.bonus, dd, agrippeur: agrippeur.label }, issue: choix.issue, auSoleil: soleil === "disadvantage", effetId: prise.effetId, agrippeur };
 }
 
 const COMPETENCE_FR = { athletics: "Athlétisme", acrobatics: "Acrobaties" } as const;
@@ -127,7 +136,7 @@ export async function apercuDegagement(
 ): Promise<{ ok: true; apercu: ApercuDegagement } | { ok: false; reason: RefusDegagement }> {
   const o = await ouvrir(supabase, params);
   if (!o.ok) return o;
-  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes: o.lignes, pnj: o.pnj });
+  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes: o.lignes, pnj: o.pnj, lighting: o.combat.lighting ?? null });
   return prep.ok ? { ok: true, apercu: prep.apercu } : prep;
 }
 
@@ -144,11 +153,11 @@ export async function seDegagerALaTable(
   const o = await ouvrir(supabase, params);
   if (!o.ok) return o;
   const { combat, lignes, pnj } = o;
-  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes, pnj });
+  const prep = await preparer(supabase, { campaignId: params.campaignId, locale: params.locale, lignes, pnj, lighting: combat.lighting ?? null });
   if (!prep.ok) return prep;
   const { apercu, agrippeur } = prep;
-  const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue);
-  const lu = `${COMPETENCE_FR[apercu.competence]} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
+  const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue, pnj.conditions as readonly unknown[] | null);
+  const lu = `${COMPETENCE_FR[apercu.competence]}${prep.auSoleil ? " en plein soleil (désavantage)" : ""} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
   const phrase = `${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu}`;
   let reussi = jet.reussi;
   const faits: string[] = [];

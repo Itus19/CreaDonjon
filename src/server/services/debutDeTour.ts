@@ -1,4 +1,6 @@
 import "server-only";
+import { afflictionsAuDebutDuTour, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -52,6 +54,15 @@ export async function debutDuTourDuPersonnage(
   }
 ): Promise<string[]> {
   const moment = params.moment ?? "turn_start";
+  // V4-94 : un poison qui se refait au début du tour (Fumées d'othur), avant ses déclencheurs.
+  const faitsDuPoison: string[] = [];
+  if (moment === "turn_start") {
+    try {
+      faitsDuPoison.push(...(await afflictionsAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, participantId: null, moteur: MOTEUR_DES_AFFLICTIONS })));
+    } catch (err) {
+      console.error("Afflictions au début du tour impossibles", params.entityId, err);
+    }
+  }
   try {
     const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
     if (!ctx) return [];
@@ -63,9 +74,9 @@ export async function debutDuTourDuPersonnage(
       runtime,
       event: { event: moment, subject: params.entityId },
     });
-    if (out.effects.length === 0) return [];
+    if (out.effects.length === 0) return faitsDuPoison;
 
-    const faits: string[] = [];
+    const faits: string[] = [...faitsDuPoison];
     // L'Inspiration héroïque : « quand vous commencez votre tour sans elle ». Une seule, quel que soit le plafond de la table.
     const inspiration = out.effects.some((e) => e.action === "grant_inspiration" && e.who === params.entityId);
     if (inspiration && runtime.inspiration < 1) {
@@ -100,7 +111,7 @@ export async function debutDuTourDuPersonnage(
     return faits;
   } catch (err) {
     console.error("Déclencheurs du début de tour du personnage impossibles", params.entityId, err);
-    return [];
+    return faitsDuPoison;
   }
 }
 
@@ -177,11 +188,21 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
     try {
       const campagne = await getCampaign(supabase, combat.campaign_id);
       if (campagne) await debutDeTourDeCreature(supabase, { row: entrant, isPc: false, worldId: campagne.worldId, actorUserId: params.actorUserId, locale: "fr" });
+      // V4-94 : un poison qui se refait au début de son tour (Fumées d'othur).
+      await afflictionsAuDebutDuTour(supabase, { campaignId: combat.campaign_id, callerId: params.actorUserId, entityId: null, participantId: entrant.id, moteur: MOTEUR_DES_AFFLICTIONS });
     } catch (err) {
       console.error("Début du tour d'une créature impossible (régénération, actions légendaires)", entrant.id, err);
     }
   }
   if (pj) await debutDuTourDuPersonnage(supabase, { entityId: pj.entity_id, campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, locale: "fr", gmJournal: true });
+  // V4-94 : qui commence son tour près d'un malade de Fièvre rieuse fait son jet. Une lecture d'effets ; une panne n'emporte pas la bascule.
+  if (entrant && avant && avant.status === "running") {
+    try {
+      await propagationAuDebutDuTour(supabase, { campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, entrantId: entrant.id, lignes: participants, moteur: MOTEUR_DES_AFFLICTIONS });
+    } catch (err) {
+      console.error("Propagation d'une contagion au début du tour impossible", entrant.id, err);
+    }
+  }
   // V4-114 (esquisse table A) : la conduite imposée de l'entrant ; le serveur tire le dé d'une table (Confusion), le range
   // sur l'effet (la ligne le montre) et l'écrit au Journal. Une lecture de ses effets ; une panne n'emporte pas la bascule.
   if (entrant && avant && avant.status === "running") {
