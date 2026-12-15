@@ -193,7 +193,7 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     await admin.from("entity_active_effects").delete().eq("id", e!.id);
   }, 90000);
 
-  it("V4-187 (esquisse A) — le combat s'ouvre dans le noir : le garde qui a une torche dans son inventaire l'allume", async () => {
+  it("V4-187 (esquisse A) — le combat s'ouvre de jour dans une pièce intérieure (pénombre) : le garde qui a une torche dans son inventaire l'allume", async () => {
     // Une partie par monde : celle-ci a le sien.
     const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
     const { data: monde, error: me } = await admin.from("worlds").insert({ name: "Monde de nuit", slug: `integration-test-nuit-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id }).select("id").single();
@@ -209,6 +209,7 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
         data: { __v: 1, species: { kind: "rule", key: "human" }, background: null, classes: [{ class: { kind: "rule", key: cls }, level: 1, subclass: null }], abilities: { method: "manual", base: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }, choices: {}, hp_method: "fixed", portrait_asset_id: null },
       });
       const { error: be } = await admin.from("blocks").insert([
+        { entity_id: lieu, block_type: "rooms", display: { label: "Pièces", layout: "rooms" }, visibility_level: "players", created_by: gm.id, data: { __v: 1, rooms: [], main_exposure: "indoor" } },
         fiche(nox, "rogue"),
         fiche(garde, "fighter"),
         {
@@ -219,7 +220,7 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
       if (be) throw new Error(be.message);
       await admin.from("campaign_characters").insert({ campaign_id: partie.id, entity_id: nox, user_id: gm.id, is_pc: true });
       const scene = enterScene(enterScene(emptyScene(lieu), { entityId: nox, zone: "engaged" }), { entityId: garde, zone: "engaged" });
-      await putSceneState(client(), { campaignId: partie.id, state: { ...scene, lighting: "dark" }, updatedBy: gm.id });
+      await putSceneState(client(), { campaignId: partie.id, state: { ...scene, lighting: "bright" }, updatedBy: gm.id });
       const ouvert = await ouvrirCombatSolo(client(), { campaignId: partie.id, worldId: monde.id, actorEntityId: nox, targetEntityId: garde, callerId: gm.id, locale: "fr" });
       if (!ouvert) throw new Error("combat non ouvert");
       expect(ouvert.fait).toContain("Garde allume une torche.");

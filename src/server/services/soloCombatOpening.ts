@@ -21,7 +21,10 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRelationsOfTypesFromSources } from "@/src/server/repos/relations";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { LUMIERES_DES_CREATURES, lumiereAAllumer, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
+import { ambientIn } from "@/src/core/rules/searchReach";
+import type { SceneState } from "@/src/core/rules/scene";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { lumiereAAllumer, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import { creaturesDansLeurAntre, lieuEtParents, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
@@ -171,7 +174,7 @@ export async function ouvrirCombatSolo(
   }
 
   // V4-187 (esquisse A) : dans la pénombre ou le noir, un PNJ qui a une lumière dans son inventaire l'allume.
-  const allumees = await allumerLesLumieresDesPnj(supabase, { ambiante: scene.lighting, entres: entres.filter((e) => e.id !== params.actorEntityId) });
+  const allumees = await allumerLesLumieresDesPnj(supabase, { scene, entres: entres.filter((e) => e.id !== params.actorEntityId) });
 
   // V4-115 (antre, esquisse A) : une créature que le wiki lie au lieu du combat y est dans son antre.
   const antres = await poserLesAntres(supabase, {
@@ -226,23 +229,30 @@ export async function ouvrirCombatSolo(
  * sur sa ligne, que la vue lit (sans action dépensée, sans objet consommé).
  * Met à jour `conditions` des entrées pour les écritures qui suivent (antre).
  *
- * Coût : rien en pleine lumière ; sinon une lecture des inventaires des PNJ
- * entrés et une écriture par PNJ qui allume. Une fois par combat.
+ * Coût : une lecture des inventaires des PNJ entrés ; si l'un porte une
+ * lumière et que la scène est en plein jour, une lecture du plan du lieu
+ * (pièce intérieure : pénombre) ; une écriture par PNJ qui allume. Une fois par combat.
  */
 async function allumerLesLumieresDesPnj(
   supabase: TypedClient,
-  p: { ambiante: string; entres: { id: string; participantId: string; label: string; conditions: unknown }[] },
+  p: { scene: SceneState; entres: { id: string; participantId: string; label: string; conditions: unknown }[] },
 ): Promise<{ label: string; nom: string }[]> {
-  if (p.entres.length === 0 || lumiereAAllumer(p.ambiante, LUMIERES_DES_CREATURES) === null) return [];
+  if (p.entres.length === 0) return [];
   const sacs = await listBlocksByTypeForEntities(supabase, p.entres.map((e) => e.id), "inventory");
-  const out: { label: string; nom: string }[] = [];
-  for (const e of p.entres) {
+  const porteurs = p.entres.flatMap((e) => {
     const sac = zInventoryBlockData.safeParse(sacs.find((b) => b.entity_id === e.id)?.data);
-    if (!sac.success) continue;
+    if (!sac.success) return [];
     const cles = sac.data.items.flatMap((i) => ("ref" in i && i.ref.kind === "rule" ? [i.ref.key] : []));
-    const cle = lumiereAAllumer(p.ambiante, cles);
-    const lumiere = lumiereDeLObjet(cle);
-    if (!cle || !lumiere) continue;
+    const cle = lumiereAAllumer("dark", cles);
+    return cle ? [{ e, cle }] : [];
+  });
+  if (porteurs.length === 0) return [];
+  // Dehors en plein jour, une pièce intérieure reste dans la pénombre : le plan du lieu le dit (une lecture, seulement alors).
+  const ambiante = p.scene.lighting === "bright" ? ambientIn("bright", (await planDeLaPiece(supabase, p.scene))?.exposure ?? "outdoor") : p.scene.lighting;
+  const out: { label: string; nom: string }[] = [];
+  for (const { e, cle } of porteurs) {
+    const lumiere = lumiereDeLObjet(lumiereAAllumer(ambiante, [cle]));
+    if (!lumiere) continue;
     const etats = Array.isArray(e.conditions) ? e.conditions.filter((c): c is string => typeof c === "string") : [];
     const avec = [...sansMarquesDeLumiere(etats), marqueDeLumiere(cle)];
     await updateCombatParticipant(supabase, e.participantId, { conditions: avec });
