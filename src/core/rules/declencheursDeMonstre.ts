@@ -6,6 +6,8 @@ import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
 import { npcSaveActionFromText, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
+import type { Modifier } from "../schemas/rule-blocks/primitives";
+import type { ActionRestriction } from "../schemas/rule-blocks/effectVocabulary";
 
 /**
  * V4-142 — les actions de monstres à déclencheur que la fiche de créature
@@ -715,6 +717,80 @@ export function souffleEnDeuxTempsDe(actions: readonly ActionDeFiche[]): { cap: 
 }
 
 // ---------------------------------------------------------------------------
+// Les souffles qui gênent (Lenteur des dragons de cuivre, Affaiblissement des dragons d'or)
+// ---------------------------------------------------------------------------
+
+/** Ce qu'un souffle pose sur qui le rate : une marque (lue par le choix des cibles), des modificateurs, des restrictions, sa durée. */
+export interface EffetDeSouffle {
+  marque: string;
+  modifiers: Modifier[];
+  restrictions: ActionRestriction[];
+  /** Jusqu'à la fin du prochain tour de la cible (« This effect lasts until the end of its next turn »). */
+  finDeSonProchainTour: boolean;
+  /** Sauvegarde refaite à la fin de chacun de ses tours ; `rounds` : réussie d'office au bout de ce nombre de rounds. */
+  repete: boolean;
+  rounds: number | null;
+}
+
+const LENTEUR = /can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\. This effect lasts until the end of its next turn/i;
+const AFFAIBLISSEMENT = /has Disadvantage on Strength-based D20 Tests and subtracts (\d+) \(\d+d\d+\) from its damage rolls\. It repeats the save at the end of each of its turns, ending the effect on itself on a success\. After 1 minute, it succeeds automatically/i;
+const TETE_DE_SOUFFLE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each creature (?:that isn't currently affected by this breath )?in a (\d+)-foot Cone\. Failure:/i;
+
+/** L'effet d'un souffle qui gêne, lu dans son texte ; `null` : ce n'en est pas un. */
+export function effetDeSouffleDuTexte(texte: string): EffetDeSouffle | null {
+  const t = texte.replace(/\s+/g, " ");
+  if (LENTEUR.test(t)) {
+    return { marque: "ralenti_par_souffle", modifiers: [{ target: "speed_halved", op: "set", value: 1 }], restrictions: ["no_reaction", "one_thing_per_turn"], finDeSonProchainTour: true, repete: false, rounds: null };
+  }
+  const a = AFFAIBLISSEMENT.exec(t);
+  if (a) {
+    // « subtracts 2 (1d4) » : la valeur fixe que la fiche donne, faute de dé négatif dans les modificateurs.
+    return {
+      marque: "affaibli_par_souffle",
+      modifiers: [
+        { target: "save.str", op: "disadvantage" },
+        { target: "check.str", op: "disadvantage" },
+        { target: "damage", op: "add", value: -Number(a[1]) },
+      ],
+      restrictions: [],
+      finDeSonProchainTour: false,
+      repete: true,
+      rounds: 10,
+    };
+  }
+  return null;
+}
+
+/**
+ * V4-184 — Souffle de lenteur (cuivre) et Souffle affaiblissant (or) : la sauvegarde, son cône, et l'effet posé sur qui
+ * la rate (sa marque sert d'état, pour ne pas reprendre qui l'a déjà). Dans la multiattaque s'il remplace une attaque.
+ */
+export function souffleQuiGeneDe(actions: readonly ActionDeFiche[]): { cap: NpcSaveAction; dansLaMultiattaque: boolean; effet: EffetDeSouffle } | null {
+  const multi = actions.find((a) => /^multiattack\b/i.test(a.name.trim()));
+  for (const a of actions) {
+    if (abilityName(a.name) !== a.name.trim()) continue;
+    const t = a.text.replace(/\s+/g, " ").trim();
+    const tete = TETE_DE_SOUFFLE.exec(t);
+    const effet = tete ? effetDeSouffleDuTexte(t) : null;
+    const ability = tete ? CARACS[tete[1]!.toLowerCase()] : undefined;
+    if (!tete || !effet || !ability) continue;
+    const cap: NpcSaveAction = {
+      name: a.name,
+      ability,
+      dc: Number(tete[2]),
+      zone: { shape: "cone", size: pieds(Number(tete[3])), origin: "self" },
+      failDamage: null,
+      failCondition: effet.marque,
+      halfOnSuccess: false,
+    };
+    const nom = a.name.trim().toLowerCase();
+    const dansLaMultiattaque = multi !== undefined && /replace (?:one|an) attack with a use of/i.test(multi.text) && multi.text.toLowerCase().includes(nom);
+    return { cap, dansLaMultiattaque, effet };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -733,6 +809,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     deviationDe([a]) !== null ||
     souffleRepulsifDe([a]) !== null ||
     souffleEnDeuxTempsDe([a]) !== null ||
+    souffleQuiGeneDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

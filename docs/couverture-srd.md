@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-14.
+Généré le 2026-12-15.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 9 | 3 | 0 | 12 | 75 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 114 | 220 | 0 | 334 | 34 % |
+| Monstres | 116 | 218 | 0 | 334 | 35 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 618 | 273 | 599 | 1490 | 41 % |
+| **Ensemble** | 620 | 271 | 599 | 1490 | 42 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 6 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 52 |
+| `monster_action` (Action de monstre) | 44 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 25 |
 
@@ -65,22 +65,16 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 52
+### `monster_action` (Action de monstre) — 44
 
 - Aboleth (`aboleth`) : Dominate Mind
-- Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
-- Dragon d’or adulte (`adult-gold-dragon`) : Weakening Breath
-- Dragon de cuivre vénérable (`ancient-copper-dragon`) : Slowing Breath
-- Dragon d’or vénérable (`ancient-gold-dragon`) : Weakening Breath
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
 - Sphinx valeureux (`androsphinx`) : Second Roar
 - Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
 - Chtuul (`chuul`) : Paralyzing Tentacles
-- Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Dryade (`dryad`) : Tree Stride
-- Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
 - Harpie (`harpy`) : Luring Song
@@ -117,8 +111,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Feu follet (`will-o-wisp`) : Consume Life
 - Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
-- Jeune dragon de cuivre (`young-copper-dragon`) : Slowing Breath
-- Jeune dragon d’or (`young-gold-dragon`) : Weakening Breath
 
 ### `monster_trait` (Trait de monstre) — 339
 

@@ -1,6 +1,7 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
+import type { Modifier } from "../schemas/rule-blocks/primitives";
 import { exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
-import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
+import type { ActionRestriction, EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
@@ -409,6 +410,13 @@ export function effetDEtatsDuSort(p: {
   jusquAuProchainTourDe?: string;
   /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
   aggrave?: AggravationDEtat;
+  /** V4-184 : les modificateurs et restrictions d'un souffle qui gêne (Lenteur, Affaiblissement). */
+  modifiers?: Modifier[];
+  restrictions?: ActionRestriction[];
+  /** V4-184 : l'effet tombe à la fin du prochain tour du porteur (posé hors de son tour). */
+  finDuProchainTourDuPorteur?: true;
+  /** V4-184 : il tombe au bout de tant de rounds (« After 1 minute, it succeeds automatically »). */
+  rounds?: number;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -418,12 +426,13 @@ export function effetDEtatsDuSort(p: {
     bearer: p.porteur,
     source: `participant:${p.lanceurId}`,
     conditions: [...p.etats],
-    modifiers: [],
+    modifiers: [...(p.modifiers ?? [])],
+    ...(p.restrictions && p.restrictions.length > 0 ? { restrictions: [...p.restrictions] } : {}),
     concentration: p.concentration,
     endsOn: [],
-    remainingRounds: null,
-    // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant.
-    untilTurnEnd: p.jusquAuProchainTourDe ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 } : null,
+    remainingRounds: p.rounds ?? null,
+    // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant ; posé hors du tour du porteur, à la fin du prochain (1).
+    untilTurnEnd: p.jusquAuProchainTourDe ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 } : p.finDuProchainTourDuPorteur ? { actor: p.porteur, left: 2 } : null,
     untilRest: false,
     tokenGrants: null,
     tokenUsesLeft: 0,

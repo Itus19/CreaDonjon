@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { npcSaveActionFromText } from "./actionsDeSauvegarde";
+import { effetDEtatsDuSort } from "./npcSpells";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
@@ -32,6 +33,8 @@ import {
   poursuiteDe,
   souffleRepulsifDe,
   souffleEnDeuxTempsDe,
+  souffleQuiGeneDe,
+  effetDeSouffleDuTexte,
   deviationDe,
   deviationDeclenchee,
   poursuiteDeclenchee,
@@ -406,5 +409,46 @@ describe("V4-184 — les souffles en deux temps des dragons métalliques", () =>
     expect(lu?.cap.aggrave).toEqual({ conditions: ["paralyzed"], repeat: true, rounds: 10, endsOnDamage: false });
     expect(lu?.dansLaMultiattaque).toBe(true);
     expect(actionADeclencheur(PARALYSIE)).toBe(true);
+  });
+});
+
+describe("V4-184 — les souffles qui gênent (Lenteur du cuivre, Affaiblissement de l'or)", () => {
+  const LENTEUR = { name: "Slowing Breath", text: "Constitution Saving Throw: DC 18, each creature in a 60-foot Cone. Failure: The target can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both. This effect lasts until the end of its next turn." };
+  const AFFAIBLISSEMENT = { name: "Weakening Breath", text: "Strength Saving Throw: DC 21, each creature that isn't currently affected by this breath in a 60-foot Cone. Failure: The target has Disadvantage on Strength-based D20 Tests and subtracts 3 (1d6) from its damage rolls. It repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically." };
+
+  it("Lenteur : vitesse moitié, ni réaction ni action et action bonus, jusqu'à la fin de son prochain tour", () => {
+    const lu = souffleQuiGeneDe([{ name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Slowing Breath." }, LENTEUR]);
+    expect(lu?.cap).toEqual({ name: "Slowing Breath", ability: "con", dc: 18, zone: { shape: "cone", size: 18, origin: "self" }, failDamage: null, failCondition: "ralenti_par_souffle", halfOnSuccess: false });
+    expect(lu?.dansLaMultiattaque).toBe(true);
+    expect(lu?.effet).toEqual({ marque: "ralenti_par_souffle", modifiers: [{ target: "speed_halved", op: "set", value: 1 }], restrictions: ["no_reaction", "one_thing_per_turn"], finDeSonProchainTour: true, repete: false, rounds: null });
+    expect(actionADeclencheur(LENTEUR)).toBe(true);
+  });
+
+  it("Affaiblissement : désavantage aux tests de Force, -3 aux dégâts, sauvegarde refaite, 1 minute au plus", () => {
+    const lu = souffleQuiGeneDe([AFFAIBLISSEMENT]);
+    expect(lu?.cap.ability).toBe("str");
+    expect(lu?.dansLaMultiattaque).toBe(false);
+    expect(lu?.effet.modifiers).toEqual([
+      { target: "save.str", op: "disadvantage" },
+      { target: "check.str", op: "disadvantage" },
+      { target: "damage", op: "add", value: -3 },
+    ]);
+    expect(lu?.effet.repete).toBe(true);
+    expect(lu?.effet.rounds).toBe(10);
+  });
+
+  it("un autre souffle n'en est pas un", () => {
+    expect(effetDeSouffleDuTexte("Dexterity Saving Throw: DC 18, each creature in a 60-foot Line. Failure: 54 (12d8) Acid damage. Success: Half damage.")).toBeNull();
+    expect(souffleQuiGeneDe([{ name: "Acid Breath (Recharge 5–6)", text: "Dexterity Saving Throw: DC 18, each creature in a 60-foot Line. Failure: 54 (12d8) Acid damage." }])).toBeNull();
+  });
+
+  it("l'effet tenu : la marque, les briques, et sa durée sur qui le porte", () => {
+    const lent = effetDEtatsDuSort({ sortKey: "slowing-breath", nom: "Slowing Breath", etats: ["ralenti_par_souffle"], concentration: false, repete: null, lanceurId: "d", porteur: "pj", round: 1, modifiers: [{ target: "speed_halved", op: "set", value: 1 }], restrictions: ["no_reaction"], finDuProchainTourDuPorteur: true });
+    expect(lent.modifiers).toEqual([{ target: "speed_halved", op: "set", value: 1 }]);
+    expect(lent.restrictions).toEqual(["no_reaction"]);
+    expect(lent.untilTurnEnd).toEqual({ actor: "pj", left: 2 });
+    const faible = effetDEtatsDuSort({ sortKey: "weakening-breath", nom: "Weakening Breath", etats: ["affaibli_par_souffle"], concentration: false, repete: { ability: "str", dc: 21 }, lanceurId: "d", porteur: "participant:x", round: 1, rounds: 10 });
+    expect(faible.remainingRounds).toBe(10);
+    expect(faible.untilTurnEnd).toBeNull();
   });
 });

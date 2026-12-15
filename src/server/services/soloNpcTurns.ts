@@ -71,6 +71,8 @@ import {
   criDeGuerreDe,
   souffleRepulsifDe,
   souffleEnDeuxTempsDe,
+  souffleQuiGeneDe,
+  type EffetDeSouffle,
   marqueDeCriDeGuerre,
   avantageDuCri,
   cibleDuCri,
@@ -137,6 +139,8 @@ import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsP
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { AggravationDEtat } from "@/src/core/rules/durableEffects";
+import type { Modifier } from "@/src/core/schemas/rule-blocks/primitives";
+import type { ActionRestriction } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, marquesDe, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
@@ -193,6 +197,9 @@ const CLE_NUAGE_D_ENCRE = "ink-cloud";
  * (usages) et, s'il est vu, une écriture groupée de facettes (V3.2-147).
  */
 /** V4-67 — ce que fait le PNJ quand l'action prête du personnage se déclenche (le fil, puis la carte). */
+/** V4-184 : les marques des souffles qui gênent, dites dans le journal. */
+const MARQUES_DE_SOUFFLE_FR: Record<string, string> = { ralenti_par_souffle: "ralenti par le souffle", affaibli_par_souffle: "affaibli par le souffle" };
+
 const PRET_DECLENCHE_FR: Record<Declencheur, string> = {
   approche: "arrive à portée",
   attaque: "vient d'attaquer",
@@ -324,7 +331,7 @@ export async function jouerTourDesPnj(
   /** V4-184 : le Cri de guerre (géant du givre), par fiche. */
   const cris = new Map<string, ProfilDeCriDeGuerre>();
   /** V4-184 : le Souffle répulsif (dragons de bronze), à la place d'une attaque de sa multiattaque ou en action entière. */
-  const repulsifs = new Map<string, { cap: NpcSaveAction; dansLaMultiattaque: boolean }>();
+  const repulsifs = new Map<string, { cap: NpcSaveAction; dansLaMultiattaque: boolean; effet?: EffetDeSouffle }>();
   /** V4-139 : les actions de chaque fiche, pour son action bonus (Ruse, bond, téléport, Foulée brumeuse). */
   const actionsDesFiches = new Map<string, ActionDeFiche[]>();
   /** V4-115 (F3, D11 + F5) : les actions légendaires et la Régénération de chaque fiche. */
@@ -378,7 +385,8 @@ export async function jouerTourDesPnj(
     const cri = criDeGuerreDe(parsed.data.actions);
     if (cri) cris.set(b.entity_id, cri);
     // V4-184 : le souffle secondaire d'un dragon métallique (répulsif, ou en deux temps : Sommeil, Paralysie).
-    const repulsif = souffleRepulsifDe(parsed.data.actions) ?? souffleEnDeuxTempsDe(parsed.data.actions);
+    // Ou qui gêne (Lenteur du cuivre, Affaiblissement de l'or) : son effet tient sur qui le rate.
+    const repulsif = souffleRepulsifDe(parsed.data.actions) ?? souffleEnDeuxTempsDe(parsed.data.actions) ?? souffleQuiGeneDe(parsed.data.actions);
     if (repulsif) repulsifs.set(b.entity_id, repulsif);
     const ramene = ramenerDe(parsed.data.actions);
     if (ramene) ramenes.set(b.entity_id, { profil: ramene, parLaMultiattaque: ramene.cout !== "bonus" && texteMulti !== undefined && texteMulti.includes(abilityName(ramene.nom)) });
@@ -1270,7 +1278,7 @@ export async function jouerTourDesPnj(
     const beni = desDeBenediction(clesDEtats(ligne)).length > 0 ? serverRng.nextInt(4) + 1 : 0;
     return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + beni;
   };
-  const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
+  const etatFr = (cle: string) => MARQUES_DE_SOUFFLE_FR[cle] ?? (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
   /** V4-104 (F2) : les attaques qu'il enchaîne ce tour — sa multiattaque dans le mode de l'attaque choisie, sinon elle seule. */
   const sequenceDuTour = (entityId: string, choisie: NpcAttack, zone: ZoneCombat): NpcAttack[] => {
@@ -1808,7 +1816,20 @@ export async function jouerTourDesPnj(
   /** V4-154 : l'effet qui tient l'état d'un sort de PNJ sur une ligne (le personnage le porte par son entité, ADR 0073). */
   const tenirLEtatDuSort = async (
     ligne: CombatParticipantRow,
-    t: { sortKey: string; nom: string; etats: readonly string[]; concentration: boolean; repete: { ability: Ability; dc: number } | null; lanceurId: string; jusquAuProchainTourDe?: string; aggrave?: AggravationDEtat },
+    t: {
+      sortKey: string;
+      nom: string;
+      etats: readonly string[];
+      concentration: boolean;
+      repete: { ability: Ability; dc: number } | null;
+      lanceurId: string;
+      jusquAuProchainTourDe?: string;
+      aggrave?: AggravationDEtat;
+      modifiers?: Modifier[];
+      restrictions?: ActionRestriction[];
+      finDuProchainTourDuPorteur?: true;
+      rounds?: number;
+    },
   ) => {
     const parEntite = ligne.id === pj.id && pj.entity_id !== null;
     const effet = effetDEtatsDuSort({ ...t, porteur: parEntite ? pj.entity_id! : `participant:${ligne.id}`, round: combat.round });
@@ -1931,6 +1952,24 @@ export async function jouerTourDesPnj(
   };
   /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
   const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour" | "aggrave">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
+    // V4-184 : le souffle qui gêne (Lenteur, Affaiblissement) : sa marque, ses modificateurs et restrictions, sa durée.
+    const gene = repulsifs.get(source.entity_id ?? "")?.effet;
+    if (gene && etats.includes(gene.marque)) {
+      if ((pv.get(ligne.id) ?? 0) <= 0) return;
+      await tenirLEtatDuSort(ligne, {
+        sortKey: abilityKey(cap.name),
+        nom: abilityName(cap.name),
+        etats: [gene.marque],
+        concentration: false,
+        repete: gene.repete ? { ability: cap.ability, dc: cap.dc } : null,
+        lanceurId: source.id,
+        modifiers: gene.modifiers,
+        restrictions: gene.restrictions,
+        ...(gene.finDeSonProchainTour ? { finDuProchainTourDuPorteur: true as const } : {}),
+        ...(gene.rounds ? { rounds: gene.rounds } : {}),
+      });
+      return;
+    }
     if ((!cap.repetee && !cap.jusquAuProchainTour) || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
     // V4-184 : jusqu'à la fin du prochain tour de la créature (Regard effroyable, Gémissement) : l'effet tombe avec ce tour.
     if (cap.jusquAuProchainTour) {
@@ -4309,6 +4348,8 @@ export async function finDuRoundSolo(
   // décompte des rounds de ce qu'il a posé (Nuage d'encre), comme celui du personnage.
   const evenements: ExpiryEvent[] = [];
   if (lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) evenements.push({ kind: "turn_start", actor: params.pjEntityId });
+  // V4-184 : ce que le personnage porte « jusqu'à la fin de son prochain tour » (Souffle de lenteur), compté en fin de round.
+  if (lignes.some((r) => duree(r).untilTurnEnd?.actor === params.pjEntityId)) evenements.push({ kind: "turn_end", actor: params.pjEntityId });
   for (const pnj of params.pnjs) {
     const cle = `participant:${pnj.id}`;
     if (lignes.some((r) => duree(r).untilTurnEnd?.actor === cle)) evenements.push({ kind: "turn_end", actor: cle });
