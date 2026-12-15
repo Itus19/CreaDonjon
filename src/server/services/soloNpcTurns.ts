@@ -49,6 +49,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { MARQUE_SOUFFLEE, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere } from "@/src/core/rules/lumieres";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
@@ -492,6 +493,25 @@ export async function jouerTourDesPnj(
   const depenserActionBonus = (p: CombatParticipantRow, usage: string | null) => {
     bonusJoues.add(p.id);
     if (usage) usagesApres.set(p.id, depenserUsage(usagesApres.get(p.id) ?? ((p.resources_used ?? {}) as Record<string, number>), usage));
+  };
+  /**
+   * V4-187 — le PNJ dont la Bourrasque a soufflé la torche (marque `lumiere:soufflee:`) la rallume
+   * en action Bonus, s'il a une boîte d'allume-feu dans son inventaire du wiki. Coût : une lecture
+   * de son inventaire, seulement quand sa ligne porte une flamme soufflée.
+   */
+  const rallumerSaFlamme = async (pnj: CombatParticipantRow) => {
+    const etats = etatsActuels(pnj);
+    if (!pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || !etats.some((c) => c.startsWith(MARQUE_SOUFFLEE))) return;
+    const [sac] = await listBlocksByTypeForEntities(supabase, [pnj.entity_id], "inventory");
+    const lu = sac ? zInventoryBlockData.safeParse(sac.data) : null;
+    const cles = lu?.success ? lu.data.items.flatMap((i) => ("ref" in i && i.ref.kind === "rule" ? [i.ref.key] : [])) : [];
+    const rallume = lumiereARallumer(etats, cles);
+    const lumiere = rallume ? lumiereDeLObjet(rallume.cle) : null;
+    if (!rallume || !lumiere) return;
+    depenserActionBonus(pnj, null);
+    for (const c of etats.filter((x) => x.startsWith(MARQUE_SOUFFLEE))) retirerMarque(pnj, c);
+    effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: marqueDeLumiere(rallume.cle) });
+    faits.push(`${pnj.label} rallume ${lumiere.defini} (boîte d'allume-feu, action bonus).`);
   };
   /**
    * V4-140 — se cacher en action bonus après son attaque : aucun ennemi debout à son contact, un test de
@@ -2606,6 +2626,8 @@ export async function jouerTourDesPnj(
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
     } else await soinParAptitude(pnj, allies, "bonus");
+    // V4-187 : la torche que le vent a soufflée, il la rallume (boîte d'allume-feu, action Bonus).
+    if (!sansBonus) await rallumerSaFlamme(pnj);
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);

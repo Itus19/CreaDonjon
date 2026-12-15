@@ -22,6 +22,7 @@ const { dirigerLeVentEnSolo, tournerLeVentSolo } = await import("./dirigerLeVent
 const { lumiereSolo } = await import("./lumieresPortees");
 const { lanterneSuitLePas } = await import("./lanterneAuPas");
 const { ouvrirCombatSolo } = await import("./soloCombatOpening");
+const { jouerTourDesPnj } = await import("./soloNpcTurns");
 const { putSceneState } = await import("../repos/sceneStates");
 const { emptyScene, enterScene } = await import("@/src/core/rules/scene");
 
@@ -193,7 +194,7 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     await admin.from("entity_active_effects").delete().eq("id", e!.id);
   }, 90000);
 
-  it("V4-187 (esquisse A) — le combat s'ouvre de jour dans une pièce intérieure (pénombre) : le garde qui a une torche dans son inventaire l'allume", async () => {
+  it("V4-187 (esquisse A) — le combat s'ouvre de jour dans une pièce intérieure (pénombre) : le garde qui a une torche dans son inventaire l'allume, puis la rallume une fois soufflée", async () => {
     // Une partie par monde : celle-ci a le sien.
     const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
     const { data: monde, error: me } = await admin.from("worlds").insert({ name: "Monde de nuit", slug: `integration-test-nuit-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id }).select("id").single();
@@ -214,7 +215,7 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
         fiche(garde, "fighter"),
         {
           entity_id: garde, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
-          data: { __v: 1, items: [{ id: "c1", qty: 1, ref: { kind: "rule", key: "rope-hempen" } }, { id: "t1", qty: 3, ref: { kind: "rule", key: "torch" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+          data: { __v: 1, items: [{ id: "c1", qty: 1, ref: { kind: "rule", key: "rope-hempen" } }, { id: "t1", qty: 3, ref: { kind: "rule", key: "torch" } }, { id: "b1", qty: 1, ref: { kind: "rule", key: "tinderbox" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
         },
       ]);
       if (be) throw new Error(be.message);
@@ -227,6 +228,14 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
       const lignes = await listCombatParticipants(client(), ouvert.combatId);
       expect(lignes.find((l) => l.entity_id === garde)?.conditions).toEqual(["lumiere:torch"]);
       expect(lignes.find((l) => l.entity_id === nox)?.conditions).toEqual([]);
+      // La Bourrasque la souffle ; à son tour, le garde la rallume (boîte d'allume-feu, action Bonus).
+      const ligneGarde = lignes.find((l) => l.entity_id === garde)!;
+      await admin.from("combat_participants").update({ conditions: ["lumiere:soufflee:torch"] }).eq("id", ligneGarde.id);
+      const tour = await jouerTourDesPnj(client(), { campaignId: partie.id, callerId: gm.id, pcEntityId: nox, locale: "fr" });
+      expect(JSON.stringify(tour)).toContain("Garde rallume la torche (boîte d'allume-feu, action bonus).");
+      const apres = (await listCombatParticipants(client(), ouvert.combatId)).find((l) => l.id === ligneGarde.id)!;
+      expect(apres.conditions).toContain("lumiere:torch");
+      expect(apres.conditions).not.toContain("lumiere:soufflee:torch");
     } finally {
       await admin.from("worlds").delete().eq("id", monde.id);
     }

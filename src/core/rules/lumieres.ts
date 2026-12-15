@@ -256,10 +256,33 @@ export function sourcesDesMarques(pos: { x: number; y: number }, conditions: unk
   return [{ pos, bright: lu.lumiere.vive, dim: lu.lumiere.faible, ...(lu.lumiere.cone && lu.vers !== undefined ? { vers: lu.vers } : {}) }];
 }
 
-/** Les états sans la flamme nue que porte la ligne (la Bourrasque) ; `null` si elle n'en porte pas. */
+/** La marque d'une flamme soufflée : la créature sait qu'elle peut la rallumer ; ni lumière ni état. */
+export const MARQUE_SOUFFLEE = `${MARQUE_LUMIERE}soufflee:`;
+
+/**
+ * Les états après le passage du vent (la Bourrasque) : la flamme nue que porte
+ * la ligne devient une marque soufflée. `null` si elle n'en porte pas.
+ */
 export function sansFlammeNue(conditions: readonly string[]): string[] | null {
-  const garde = conditions.filter((c) => !(lireMarqueDeLumiere(c)?.lumiere.flammeNue));
-  return garde.length === conditions.length ? null : garde;
+  const soufflees = conditions.flatMap((c) => {
+    const lu = lireMarqueDeLumiere(c);
+    return lu?.lumiere.flammeNue ? [lu.lumiere.cle] : [];
+  });
+  if (soufflees.length === 0) return null;
+  const garde = conditions.filter((c) => !(lireMarqueDeLumiere(c)?.lumiere.flammeNue) && !c.startsWith(MARQUE_SOUFFLEE));
+  return [...garde, `${MARQUE_SOUFFLEE}${soufflees[0]}`];
+}
+
+/**
+ * V4-187 — en solo, un PNJ rallume la flamme que le vent a soufflée (action
+ * Bonus) s'il a une boîte d'allume-feu. Rend sa clé et ses états rallumés,
+ * ou `null` (rien de soufflé, ou de quoi rallumer).
+ */
+export function lumiereARallumer(conditions: readonly string[], cles: readonly string[]): { cle: string; conditions: string[] } | null {
+  const soufflee = conditions.find((c) => c.startsWith(MARQUE_SOUFFLEE));
+  const cle = soufflee?.slice(MARQUE_SOUFFLEE.length);
+  if (!cle || !lumiereDeLObjet(cle) || !cles.includes(CLE_BOITE_D_ALLUME_FEU)) return null;
+  return { cle, conditions: [...sansMarquesDeLumiere(conditions), marqueDeLumiere(cle)] };
 }
 
 /**

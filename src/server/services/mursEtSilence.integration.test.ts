@@ -378,7 +378,7 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const phrases = await eteindreLesFlammesPortees(client(gm), { campaignId, lignes, vent: vent!, callerIsGm: true });
     expect(phrases.join(" ")).toContain("éteint la torche de Garde à la torche");
     const apres = await listCombatParticipants(client(gm), combatId);
-    expect(apres.find((l) => l.id === id("Garde à la torche"))!.conditions).toEqual([]);
+    expect(apres.find((l) => l.id === id("Garde à la torche"))!.conditions).toEqual(["lumiere:soufflee:torch"]);
     expect(apres.find((l) => l.id === id("Garde à la lanterne"))!.conditions).toEqual(["lumiere:lantern-hooded", "prone"]);
     await admin.from("combat_participants").delete().in("id", porteurs!.map((p) => p.id));
   }, 120000);

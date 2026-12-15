@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { LUMIERES_DES_CREATURES, lireMarqueDeLumiere, lumiereDeLObjet, marqueDeLumiere } from "@/src/core/rules/lumieres";
+import { LUMIERES_DES_CREATURES, lireMarqueDeLumiere, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 
 /**
  * V4-187 (esquisse A, choix de l'auteur) — la lumière que tient une créature
@@ -16,7 +16,7 @@ export default function LumiereDeLaCreature({ conditions, occupe, permis, onChan
   const t = useTranslations("voletCombat.lumiere");
   const [menu, setMenu] = useState(false);
   const allumee = conditions.map((c) => lireMarqueDeLumiere(c)).find((m) => m !== null) ?? null;
-  const sansLumiere = conditions.filter((c) => lireMarqueDeLumiere(c) === null);
+  const sansLumiere = sansMarquesDeLumiere(conditions);
   const metres = (m: number) => m.toLocaleString("fr-FR");
 
   return (
