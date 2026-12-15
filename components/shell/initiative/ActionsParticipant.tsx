@@ -36,7 +36,7 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { cleMagiqueDe, objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
 
@@ -423,6 +423,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   };
 
   const armesDuSac = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
+  // V4-132 : les armes tenues qu'un poison du sac peut enduire (seulement s'il y en a un).
+  const aEnduire = jetes.some((o) => o.geste === "coat") ? armesAEnduireALaTable(armesDuSac, blocsDeRegle) : [];
   // V4-167 (esquisse 2A) : sous Forme sauvage, les attaques de la bête remplacent les armes.
   const armes = forme ? [] : armesDuSac;
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
@@ -592,7 +594,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           </Rangee>
         );
       })}
-      <RangeesObjetsJetes objets={jetes} nomDe={(o) => nomDe(o.ref)} contexte={contexte} />
+      <RangeesObjetsJetes objets={jetes} nomDe={(o) => nomDe(o.ref)} armes={aEnduire.map((a) => ({ itemId: a.itemId, nom: nomDe(a.ref) }))} contexte={contexte} />
       {legendaires && <RangeesLegendaires legendaires={legendaires} contexte={contexte} ouvrirAttaque={ouvrirAttaque} />}
     </ul>
   );

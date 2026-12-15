@@ -7,8 +7,9 @@ import { planActivation } from "./activation";
 import { SeededRng } from "../dice/rng";
 import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
-import { EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
+import { armeAEnduire, armesAEnduire, EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
+import { activeEffectsForSheet, type ActiveDurableEffect } from "./durableEffects";
 import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
@@ -119,7 +120,42 @@ describe("V4-132 — les sept fiches jetées ou posées", () => {
     // Seulement des dégâts perforants ou tranchants de l'arme : la cible du modificateur porte le type (`damage.weapon.<type>`).
     expect(enduit.modifiers.map((m) => m.target)).toEqual(["damage.weapon.piercing", "damage.weapon.slashing"]);
     for (const m of enduit.modifiers) expect(m.damage_type).toBe("poison");
+    // Seulement l'arme enduite : l'effet se lie à elle à l'enduit.
+    for (const m of enduit.modifiers) expect(m.when).toEqual({ this_item: true });
     expect(enduit.ends_on).toEqual([{ event: "damage_dealt", subject: "bearer" }]);
+  });
+});
+
+describe("V4-132 — le poison lié à l'arme enduite", () => {
+  const sac = [
+    { id: "masse", equipped: true, arme: { damageType: "bludgeoning" } },
+    { id: "dague", equipped: true, arme: { damageType: "piercing" } },
+    { id: "arc", equipped: true, arme: { damageType: "piercing" } },
+    { id: "hache", equipped: false, arme: { damageType: "slashing" } },
+    { id: "corde", equipped: true, arme: null },
+  ];
+
+  it("seules les armes tenues, perforantes ou tranchantes, s'enduisent (à distance comprises)", () => {
+    expect(armesAEnduire(sac).map((o) => o.id)).toEqual(["dague", "arc"]);
+  });
+
+  it("l'arme demandée si elle convient, sinon la première ; rien sans arme qui convienne", () => {
+    expect(armeAEnduire(sac, "arc")?.id).toBe("arc");
+    expect(armeAEnduire(sac)?.id).toBe("dague");
+    expect(armeAEnduire(sac, "masse")).toBeNull();
+    expect(armeAEnduire(sac, "hache")).toBeNull();
+    expect(armeAEnduire([sac[0]!])).toBeNull();
+  });
+
+  it("lié à la dague, le poison n'ajoute ses dégâts qu'aux jets faits avec elle", () => {
+    const d = bloc("poison-basic").durable_effects[0]!;
+    const effet: ActiveDurableEffect = {
+      instanceId: "p1", effectId: d.id, activationId: "coat", label: "Arme empoisonnée", bearer: "pj", source: "pj",
+      conditions: [], modifiers: d.modifiers, concentration: false, endsOn: [], remainingRounds: 10, untilTurnEnd: null, untilRest: false,
+      tokenGrants: null, tokenUsesLeft: 0, startedRound: null, item: "item:dague",
+    };
+    const [a] = activeEffectsForSheet([effet], "pj");
+    expect(a!.modifiers.map((m) => m.source)).toEqual(["item:dague", "item:dague"]);
   });
 });
 

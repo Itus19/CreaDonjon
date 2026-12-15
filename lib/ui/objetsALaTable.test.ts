@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlocDeRegle } from "./initiative";
-import { objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac } from "./objetsALaTable";
+import { armesAEnduireALaTable, objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac } from "./objetsALaTable";
 
 type Entree = { resources?: unknown[]; activation?: unknown };
 const RAW = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, Entree>;
@@ -60,5 +60,18 @@ describe("V4-132 — les objets jetés ou posés au groupe « Objets » (esquiss
 
   it("une fiche sans activation (objet ordinaire non relu) ne donne rien", () => {
     expect(objetsJetesALaTable([ligne("a", "acid")], {})).toEqual([]);
+  });
+});
+
+describe("V4-132 — les armes qu'un poison peut enduire, à la table", () => {
+  const arme = (type: string) => [{ blockType: "weapon", data: { category: "simple", is_ranged: false, damage: { dice: { op: "dice", count: 1, faces: 4 }, type }, properties: [] } }];
+  it("garde les armes tenues perforantes ou tranchantes", () => {
+    const objets = [
+      { itemId: "a", ref: { kind: "rule" as const, key: "dagger" } },
+      { itemId: "b", ref: { kind: "rule" as const, key: "mace" } },
+      { itemId: "c", ref: { kind: "rule" as const, key: "handaxe" } },
+    ];
+    const blocs = { dagger: arme("piercing"), mace: arme("bludgeoning"), handaxe: arme("Slashing") };
+    expect(armesAEnduireALaTable(objets, blocs).map((o) => o.itemId)).toEqual(["a", "c"]);
   });
 });

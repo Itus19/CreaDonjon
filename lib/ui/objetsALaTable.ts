@@ -2,7 +2,8 @@ import { coutLisible, chargesDuLancer, lancersDeLObjet, niveauDuLancer, quantite
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { zActivationBlockData, zRuleResourcesBlockData, type Activation, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
-import { estObjetJete } from "@/src/core/rules/objetsJetes";
+import { armesAEnduire, estObjetJete } from "@/src/core/rules/objetsJetes";
+import { zWeaponBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { classerSort, type BlocDeRegle, type GenreSort } from "./initiative";
@@ -151,4 +152,22 @@ export function objetsJetesALaTable(items: readonly InventoryItem[], blocsDeRegl
     out.push({ inventoryId: item.id, cle: ref.key, ref, qty: item.qty ?? 1, activationId: a.id, ...resumeDuGeste(a, act.data) });
   }
   return out;
+}
+
+/**
+ * V4-132 — les armes tenues qu'un poison peut enduire (perforantes ou
+ * tranchantes), d'après les fiches d'arme déjà chargées : les pastilles de
+ * « Enduire ▸ ». Le serveur revérifie l'arme choisie.
+ */
+export function armesAEnduireALaTable(
+  objets: readonly { itemId: string; ref: BlockReference }[],
+  blocsDeRegle: Readonly<Record<string, readonly BlocDeRegle[]>>,
+): { itemId: string; ref: BlockReference }[] {
+  const sac = objets.map((o) => {
+    const bloc = o.ref.kind === "rule" ? blocsDeRegle[o.ref.key]?.find((b) => b.blockType === "weapon") : undefined;
+    const lu = bloc ? zWeaponBlockData.safeParse(bloc.data) : null;
+    return { id: o.itemId, equipped: true, arme: lu?.success ? { damageType: lu.data.damage.type?.toLowerCase() ?? null } : null };
+  });
+  const ids = new Set(armesAEnduire(sac).map((a) => a.id));
+  return objets.filter((o) => ids.has(o.itemId));
 }

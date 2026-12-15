@@ -2527,7 +2527,10 @@
                 "count": 1,
                 "faces": 4
               },
-              "damage_type": "poison"
+              "damage_type": "poison",
+              "when": {
+                "this_item": true
+              }
             },
             {
               "target": "damage.weapon.slashing",
@@ -2537,7 +2540,10 @@
                 "count": 1,
                 "faces": 4
               },
-              "damage_type": "poison"
+              "damage_type": "poison",
+              "when": {
+                "this_item": true
+              }
             }
           ],
           "duration": {

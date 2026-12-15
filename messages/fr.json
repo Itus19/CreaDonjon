@@ -300,6 +300,8 @@
       "enduire": "Enduire",
       "poser": "Poser",
       "surQui": "Sur qui ?",
+      "quelleArme": "Quelle arme ?",
+      "aucuneArmeAEnduire": "Aucune arme perforante ou tranchante en main.",
       "esquive": "{nom} réussit sa sauvegarde.",
       "subit": "{nom} rate sa sauvegarde.",
       "erreurObjet": "L'objet n'a pas pu servir."

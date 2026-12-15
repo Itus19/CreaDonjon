@@ -27,6 +27,8 @@ export interface DemandeActivation {
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */
   creature?: string;
+  /** V4-132 : l'arme du sac qu'un poison enduit ; le serveur la revérifie. */
+  armeLiee?: string;
   /** V3.1-182 : la quantité choisie (Imposition des mains) ; le serveur la borne. */
   amount?: number;
   /** V4-146 : les états retirés du même geste (Toucher réparateur) ; le serveur les revérifie. */

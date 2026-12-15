@@ -326,6 +326,8 @@ export const activateFeatureSchema = z.object({
   retraits: z.array(z.string().min(1).max(40)).max(12).optional(),
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la vérifie contre le sort et la fiche de la créature. */
   creature: z.string().min(1).max(200).optional(),
+  /** V4-132 : l'arme du sac (son identifiant) qu'un poison enduit. */
+  armeLiee: z.string().min(1).max(200).optional(),
   /** V3.1-169 (ADR 0077) : une zone posée sur le plan (mètres) — son point, et vers où vise un cône ou une ligne. */
   area: z
     .object({

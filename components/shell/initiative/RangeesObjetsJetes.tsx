@@ -12,8 +12,9 @@ const PASTILLE = "rounded-full border px-2 py-0.5 text-xs transition-colors";
 
 /**
  * V4-132 (ADR 0174), esquisse A choisie par l'auteur (14 décembre 2026) — dans le groupe « Objets », une
- * rangée par objet jeté ou posé du sac : « Lancer ▸ » ouvre les créatures du combat à viser, « Enduire ▸ » et
- * « Poser ▸ » jouent aussitôt. Le serveur (`POST …/actions/activate`) vérifie l'objet, lance les dés (règle 8)
+ * rangée par objet jeté ou posé du sac : « Lancer ▸ » ouvre les créatures du combat à viser, « Enduire ▸ » les
+ * armes tenues à enduire (perforantes ou tranchantes : le poison se lie à l'arme choisie), « Poser ▸ » joue
+ * aussitôt. Le serveur (`POST …/actions/activate`) vérifie l'objet, lance les dés (règle 8)
  * et le retire du sac ; un objet posé entre au combat comme un jeton, que l'on place ensuite sur le plan.
  *
  * Coût (docs/QUOTAS.md) : rien à l'affichage (les fiches sont celles que la ligne a déjà chargées) ; un appel par
@@ -22,10 +23,13 @@ const PASTILLE = "rounded-full border px-2 py-0.5 text-xs transition-colors";
 export default function RangeesObjetsJetes({
   objets,
   nomDe,
+  armes,
   contexte,
 }: {
   objets: readonly ObjetJeteALaTable[];
   nomDe: (o: ObjetJeteALaTable) => string;
+  /** V4-132 : les armes tenues qu'un poison peut enduire, nommées. */
+  armes: readonly { itemId: string; nom: string }[];
   contexte: { acteur: CombatParticipantRow; participants: CombatParticipantRow[]; campaignId: string; enCours: boolean; apresJet: () => void };
 }) {
   const t = useTranslations("regles.objet");
@@ -37,10 +41,14 @@ export default function RangeesObjetsJetes({
   if (!entityId || objets.length === 0) return null;
   const cibles = contexte.participants.filter((p) => p.id !== contexte.acteur.id && !estObjetDeSort(p) && (p.hp_current === null || p.hp_current > 0));
 
-  async function jouer(o: ObjetJeteALaTable, cible: string | null) {
+  async function jouer(o: ObjetJeteALaTable, cible: string | null, arme?: string) {
     setBusy(true);
     try {
-      const r = await activerRegle(entityId!, { campaignId: contexte.campaignId, ruleKey: o.cle, activationId: o.activationId, variantId: null, targetParticipantIds: cible ? [cible] : [] }, t("erreurObjet"));
+      const r = await activerRegle(
+        entityId!,
+        { campaignId: contexte.campaignId, ruleKey: o.cle, activationId: o.activationId, variantId: null, targetParticipantIds: cible ? [cible] : [], ...(arme ? { armeLiee: arme } : {}) },
+        t("erreurObjet"),
+      );
       const verdicts = r.targets.filter((c) => c.saved !== null).map((c) => (c.saved ? t("esquive", { nom: c.label }) : t("subit", { nom: c.label })));
       setResultat({ id: o.inventoryId, texte: [...verdicts, ...r.changes].join(" "), erreur: false });
       setOuvert(null);
@@ -66,14 +74,24 @@ export default function RangeesObjetsJetes({
               type="button"
               disabled={!contexte.enCours || busy}
               title={contexte.enCours ? undefined : ti("jetsApresDebut")}
-              aria-expanded={o.geste === "throw" ? ouvert === o.inventoryId : undefined}
-              onClick={() => (o.geste === "throw" ? setOuvert(ouvert === o.inventoryId ? null : o.inventoryId) : void jouer(o, null))}
+              aria-expanded={o.geste !== "place" ? ouvert === o.inventoryId : undefined}
+              onClick={() => (o.geste !== "place" ? setOuvert(ouvert === o.inventoryId ? null : o.inventoryId) : void jouer(o, null))}
               className={BOUTON}
             >
               {t(o.geste === "throw" ? "lancerObjet" : o.geste === "coat" ? "enduire" : "poser")} ▸
             </button>
           </div>
-          {ouvert === o.inventoryId && (
+          {ouvert === o.inventoryId && o.geste === "coat" && (
+            <div className="ml-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("quelleArme")}>
+              <span className="text-xs text-ink-muted">{armes.length > 0 ? t("quelleArme") : t("aucuneArmeAEnduire")}</span>
+              {armes.map((a) => (
+                <button key={a.itemId} type="button" disabled={busy} onClick={() => void jouer(o, null, a.itemId)} className={`${PASTILLE} border-edge text-ink hover:border-accent hover:text-accent`}>
+                  {a.nom}
+                </button>
+              ))}
+            </div>
+          )}
+          {ouvert === o.inventoryId && o.geste === "throw" && (
             <div className="ml-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("surQui")}>
               <span className="text-xs text-ink-muted">{t("surQui")}</span>
               {cibles.map((c) => (

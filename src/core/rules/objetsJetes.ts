@@ -83,3 +83,32 @@ export function secoursDemande(texte: string): "extinguish" | "escape_trap" | nu
   if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je me libere|me liberer|je me degage|me degager|je m'extirpe|ouvrir|j'ouvre|je force|forcer|je tire)\b/.test(t)) return "escape_trap";
   return null;
 }
+
+/** Une ligne du sac telle que l'enduit la lit : son identifiant, la fiche d'arme qu'elle désigne, si elle est en main. */
+export interface ArmeDuSac {
+  id: string;
+  arme: { damageType: string | null } | null;
+  equipped: boolean;
+}
+
+const ENDUISABLES = new Set(["piercing", "slashing"]);
+
+/**
+ * V4-132 — les armes qu'un poison peut enduire : tenues en main, à dégâts
+ * perforants ou tranchants (le poison n'agit que par eux), à distance comprises
+ * (« une arme ou jusqu'à trois munitions »).
+ */
+export function armesAEnduire(sac: readonly ArmeDuSac[]): ArmeDuSac[] {
+  return sac.filter((o) => o.equipped && o.arme !== null && o.arme.damageType !== null && ENDUISABLES.has(o.arme.damageType));
+}
+
+/**
+ * L'arme enduite : celle demandée si elle convient (`choisie`, son
+ * identifiant), sinon la première tenue (le solo, qui ne nomme pas l'arme).
+ * `null` : l'arme demandée ne convient pas, ou aucune arme à enduire en main.
+ */
+export function armeAEnduire(sac: readonly ArmeDuSac[], choisie?: string): ArmeDuSac | null {
+  const possibles = armesAEnduire(sac);
+  if (choisie !== undefined) return possibles.find((o) => o.id === choisie) ?? null;
+  return possibles[0] ?? null;
+}

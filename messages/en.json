@@ -299,6 +299,8 @@
       "enduire": "Coat",
       "poser": "Place",
       "surQui": "At whom?",
+      "quelleArme": "Which weapon?",
+      "aucuneArmeAEnduire": "No piercing or slashing weapon in hand.",
       "esquive": "{nom} succeeds on the save.",
       "subit": "{nom} fails the save.",
       "erreurObjet": "The item could not be used."

@@ -44,6 +44,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
   removal_not_allowed: "Cet état ne peut pas être retiré par ce geste.",
   weapon_not_held: "Il faut tenir une arme de corps à corps pour l'imprégner.",
+  no_weapon_to_coat: "Il faut tenir en main une arme perforante ou tranchante à enduire.",
   item_not_held: "L'objet à consommer n'est pas dans l'inventaire.",
   limit_reached: "Déjà utilisée ce tour-ci : une seule fois par tour.",
   creature_not_allowed: "Cette forme n'est pas permise par le sort.",
@@ -78,6 +79,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.amount !== undefined ? { amount: body.amount } : {}),
     ...(body.retraits !== undefined ? { retraits: body.retraits } : {}),
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
+    // V4-132 : l'arme qu'un poison enduit (le service ne l'accepte que tenue, perforante ou tranchante).
+    ...(body.armeLiee !== undefined ? { armeLiee: body.armeLiee } : {}),
     ...(body.sparedParticipantIds ? { sparedParticipantIds: body.sparedParticipantIds } : {}),
   });
   if (!result.ok) {

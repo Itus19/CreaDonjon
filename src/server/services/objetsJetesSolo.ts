@@ -89,7 +89,7 @@ export async function objetJeteSolo(
     skipBudget: true,
   });
   if (!r.ok) {
-    const pourquoi = r.reason === "target_filtered" ? "la cible n'est ni un Fiélon ni un Mort-vivant" : r.reason === "item_not_held" ? "l'objet n'est plus dans le sac" : r.reason;
+    const pourquoi = r.reason === "target_filtered" ? "la cible n'est ni un Fiélon ni un Mort-vivant" : r.reason === "item_not_held" ? "l'objet n'est plus dans le sac" : r.reason === "no_weapon_to_coat" ? "aucune arme perforante ou tranchante en main" : r.reason;
     return { geste: paye ?? tel, fait: `${nom} ne peut pas se servir de ${objet.toLowerCase()} (${pourquoi}).` };
   }
 
