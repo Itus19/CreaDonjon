@@ -120,6 +120,14 @@ export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | nu
   };
 }
 
+/**
+ * V4-184 — un sommeil qu'une créature secoue par une action (Souffle de sommeil : « wakes … if … uses an action to
+ * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber.
+ */
+export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" | "endsOn">): boolean {
+  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && f.subject === "bearer");
+}
+
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
 export function localized(label: Readonly<Record<string, string>>, locale = "fr"): string {
   return label[locale] ?? label.fr ?? Object.values(label)[0] ?? "";

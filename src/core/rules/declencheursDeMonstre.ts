@@ -732,6 +732,17 @@ export interface EffetDeSouffle {
   rounds: number | null;
 }
 
+/** La marque du Souffle de lenteur, posée sur la ligne de qui l'a raté. */
+export const MARQUE_DE_LENTEUR = "ralenti_par_souffle";
+
+/**
+ * Ralenti par un Souffle de lenteur : ni réaction, Vitesse divisée par deux, action ou action bonus. Le personnage le lit
+ * par les briques de l'effet (sa fiche, son compte de tour) ; un PNJ, qui n'a pas de fiche de personnage, par la marque.
+ */
+export function estRalentiParSouffle(etats: readonly string[]): boolean {
+  return etats.includes(MARQUE_DE_LENTEUR);
+}
+
 const LENTEUR = /can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\. This effect lasts until the end of its next turn/i;
 const AFFAIBLISSEMENT = /has Disadvantage on Strength-based D20 Tests and subtracts (\d+) \(\d+d\d+\) from its damage rolls\. It repeats the save at the end of each of its turns, ending the effect on itself on a success\. After 1 minute, it succeeds automatically/i;
 const TETE_DE_SOUFFLE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each creature (?:that isn't currently affected by this breath )?in a (\d+)-foot Cone\. Failure:/i;
@@ -740,7 +751,7 @@ const TETE_DE_SOUFFLE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|C
 export function effetDeSouffleDuTexte(texte: string): EffetDeSouffle | null {
   const t = texte.replace(/\s+/g, " ");
   if (LENTEUR.test(t)) {
-    return { marque: "ralenti_par_souffle", modifiers: [{ target: "speed_halved", op: "set", value: 1 }], restrictions: ["no_reaction", "one_thing_per_turn"], finDeSonProchainTour: true, repete: false, rounds: null };
+    return { marque: MARQUE_DE_LENTEUR, modifiers: [{ target: "speed_halved", op: "set", value: 1 }], restrictions: ["no_reaction", "one_thing_per_turn"], finDeSonProchainTour: true, repete: false, rounds: null };
   }
   const a = AFFAIBLISSEMENT.exec(t);
   if (a) {

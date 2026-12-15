@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 import { effetDEtatsDuSort } from "./npcSpells";
+import { reveilleParUneAction } from "./durableEffects";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
@@ -35,6 +36,7 @@ import {
   souffleEnDeuxTempsDe,
   souffleQuiGeneDe,
   effetDeSouffleDuTexte,
+  estRalentiParSouffle,
   deviationDe,
   deviationDeclenchee,
   poursuiteDeclenchee,
@@ -450,5 +452,17 @@ describe("V4-184 — les souffles qui gênent (Lenteur du cuivre, Affaiblissemen
     const faible = effetDEtatsDuSort({ sortKey: "weakening-breath", nom: "Weakening Breath", etats: ["affaibli_par_souffle"], concentration: false, repete: { ability: "str", dc: 21 }, lanceurId: "d", porteur: "participant:x", round: 1, rounds: 10 });
     expect(faible.remainingRounds).toBe(10);
     expect(faible.untilTurnEnd).toBeNull();
+  });
+});
+
+describe("V4-184 — ce que les PNJ lisent des souffles qui gênent", () => {
+  it("la marque de lenteur se lit sur la ligne", () => {
+    expect(estRalentiParSouffle(["ralenti_par_souffle"])).toBe(true);
+    expect(estRalentiParSouffle(["prone"])).toBe(false);
+  });
+  it("un sommeil que des dégâts font tomber se secoue par une action ; une inconscience d'autre sorte, non", () => {
+    expect(reveilleParUneAction({ conditions: ["unconscious"], endsOn: [{ event: "damage_taken", subject: "bearer" }] })).toBe(true);
+    expect(reveilleParUneAction({ conditions: ["unconscious"], endsOn: [] })).toBe(false);
+    expect(reveilleParUneAction({ conditions: ["incapacitated"], endsOn: [{ event: "damage_taken", subject: "bearer" }] })).toBe(false);
   });
 });

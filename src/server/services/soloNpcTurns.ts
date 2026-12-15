@@ -10,7 +10,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, effectToRow, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, reveilleParUneAction, effectToRow, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -72,6 +72,7 @@ import {
   souffleRepulsifDe,
   souffleEnDeuxTempsDe,
   souffleQuiGeneDe,
+  estRalentiParSouffle,
   type EffetDeSouffle,
   marqueDeCriDeGuerre,
   avantageDuCri,
@@ -567,6 +568,8 @@ export async function jouerTourDesPnj(
   };
   /** V4-140 : ceux qui ont déjà joué leur action bonus ce tour (une seule par tour). */
   const bonusJoues = new Set<string>();
+  /** Sa Vitesse ce tour : ralentie (bottes, Visée), divisée par deux sous un Souffle de lenteur (V4-184). */
+  const vitesseDuPnj = (p: CombatParticipantRow, metres: number) => vitesseRalentie(metres, etatsDe(p)) / (estRalentiParSouffle(etatsDe(p)) ? 2 : 1);
   /** V4-139 : son action bonus jouée ; son usage borné, s'il en a un, est dépensé (écrit en fin de tour). */
   const depenserActionBonus = (p: CombatParticipantRow, usage: string | null) => {
     bonusJoues.add(p.id);
@@ -885,14 +888,19 @@ export async function jouerTourDesPnj(
   /** V4-114 : le personnage suit déjà un ordre imposé ; un PNJ ne lui en redonne pas un. */
   let pjSousConduite = effetsDuPj.some((e) => e.conduct);
   // V4-114 (C18) : les conduites imposées (Injonction, Suggestion, Confusion) portées par les PNJ, lues une fois par tour des PNJ.
-  const conduites = new Map(
-    (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: lignes.filter((l) => l.id !== pj.id).map((l) => l.id) }))
-      .filter((r) => r.combat_participant_id !== null && (r.payload as { conduct?: unknown } | null)?.conduct !== undefined)
-      .flatMap((r) => {
-        const e = effectFromRow(r, `participant:${r.combat_participant_id}`);
-        return e?.conduct ? [[r.combat_participant_id as string, e] as const] : [];
-      })
-  );
+  // V4-184 : la même lecture donne aussi les sommeils qu'une action secoue (Souffle de sommeil).
+  const effetsDesPnj = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: lignes.filter((l) => l.id !== pj.id).map((l) => l.id) }))
+    .filter((r) => r.combat_participant_id !== null)
+    .flatMap((r) => {
+      const e = effectFromRow(r, `participant:${r.combat_participant_id}`);
+      return e ? [{ ligneId: r.combat_participant_id as string, e }] : [];
+    });
+  const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
+  /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
+  const sommeils = new Map<string, string[]>();
+  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
+  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction).map((e) => e.instanceId);
+  if (sommeilsDuPj.length > 0) sommeils.set(pj.id, sommeilsDuPj);
   /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
   const conduitesSuivies: string[] = [];
   /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
@@ -1978,6 +1986,14 @@ export async function jouerTourDesPnj(
     }
     await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id, ...(cap.aggrave ? { aggrave: cap.aggrave } : {}) });
   };
+  /** V4-184 : une créature secoue un allié endormi (Souffle de sommeil) : l'effet prend fin, Inconscient avec lui. */
+  const reveiller = async (qui: CombatParticipantRow, dormeur: CombatParticipantRow) => {
+    const ids = sommeils.get(dormeur.id) ?? [];
+    sommeils.delete(dormeur.id);
+    await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+    retirerMarque(dormeur, "unconscious");
+    faits.push(`${qui.label} secoue ${dormeur.label}, qui se réveille.`);
+  };
   /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
   const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
     if (!reussie || !cap.immunite) return;
@@ -2992,16 +3008,25 @@ export async function jouerTourDesPnj(
     }
     // V4-67 : ce qu'il tenait prêt depuis son tour d'avant, et qui n'est pas parti, est perdu.
     if (preparationDe(preparees, combat.id, pnj.id)) retirerPrep(pnj.id);
-    // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque).
-    const empeche = empecheDAgir(Array.isArray(pnj.conditions) ? pnj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions);
+    // V4-184 : ralenti par un Souffle de lenteur, il joue son action, pas d'action bonus (« not both »).
+    if (estRalentiParSouffle(etatsDe(pnj))) bonusJoues.add(pnj.id);
+    // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque). V4-184 : réveillé
+    // plus tôt dans ce passage (un allié l'a secoué), il joue.
+    const empeche = empecheDAgir(etatsActuels(pnj), [], definitions);
     if (empeche) {
       // V4-171 : renvoyé, il s'éloigne du personnage autant qu'il peut (sa Vitesse), sans rien faire d'autre.
       if (renvoyes.has(pnj.id) && (pv.get(pnj.id) ?? 0) > 0 && !interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET)) {
-        const metres = vitesseRalentie(vitesseDuMilieu(pnj), etatsDe(pnj));
+        const metres = vitesseDuPnj(pnj, vitesseDuMilieu(pnj));
         faits.push(await pousseeDuPnj(pj, pnj, metres, { quoi: "Renvoi des morts-vivants", sansLimiteDeTaille: true }));
         continue;
       }
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
+      continue;
+    }
+    // V4-184 : un allié endormi par un souffle à sa portée : il le secoue, de son action, avant de se battre.
+    const dormeur = lignes.find((l) => l.id !== pnj.id && campDe(l) === campDe(pnj) && (pv.get(l.id) ?? 0) > 0 && sommeils.has(l.id) && contactEntre(pnj, l) !== false);
+    if (dormeur) {
+      await reveiller(pnj, dormeur);
       continue;
     }
     // V4-68 : à terre, il se relève d'abord (la moitié de sa Vitesse), s'il peut bouger ; empoigné, il ne le peut pas.
@@ -3028,7 +3053,7 @@ export async function jouerTourDesPnj(
           if (pj.entity_id === maitre) ficheDuPj ??= await resolveCharacterActionContext(supabase, maitre, params.campaignId, params.locale ?? "fr");
           const engage = pj.entity_id === maitre && (ficheDuPj?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ?? false);
           const v = vitesseDuFamilier(vitessesDesFiches.get(pnj.entity_id) ?? {}, engage);
-          const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1)) : null;
+          const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseDuPnj(pnj, v.metres) / (demiVitesse ? 2 : 1)) : null;
           const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
           if (m && m.metres > 0) deplacer(pnj, m.point);
           if (!m?.contact) {
@@ -3055,7 +3080,7 @@ export async function jouerTourDesPnj(
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    let vitesse = vitesseRalentie(vitesseDuMilieu(pnj), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
+    let vitesse = vitesseDuPnj(pnj, vitesseDuMilieu(pnj)) / (demiVitesse ? 2 : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);

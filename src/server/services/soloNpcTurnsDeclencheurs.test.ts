@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { effectToRow } from "@/src/core/rules/durableEffects";
+import { effetDEtatsDuSort } from "@/src/core/rules/npcSpells";
 
 /**
  * V4-142 — les actions de monstres à déclencheur au tour solo des PNJ (sans
@@ -192,6 +194,16 @@ FICHES.bronze = {
     { name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Repulsion Breath." },
     { name: "Rend", text: "Melee Attack Roll: +8, reach 10 ft. Hit: 16 (2d10 + 5) Slashing damage." },
     { name: "Repulsion Breath", text: "Strength Saving Throw: DC 15, each creature in a 30-foot Cone. Failure: The target is pushed up to 40 feet straight away from the dragon and has the Prone condition." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.cuivre = {
+  __v: 1, size: "Large", creature_type: "Dragon", ac: { value: 17 }, hp: { value: 119 }, speed: "12 m",
+  abilities: { str: 19, dex: 12, con: 17, int: 16, wis: 13, cha: 15 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The dragon makes three Rend attacks. It can replace one attack with a use of Slowing Breath." },
+    { name: "Rend", text: "Melee Attack Roll: +7, reach 10 ft. Hit: 13 (2d8 + 4) Slashing damage." },
+    { name: "Slowing Breath", text: "Constitution Saving Throw: DC 14, each creature in a 30-foot Cone. Failure: The target can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both. This effect lasts until the end of its next turn." },
   ],
   reactions: [], legendary_actions: [],
 };
@@ -528,5 +540,32 @@ describe("V4-184 — le Souffle répulsif du jeune dragon de bronze (dans sa mul
     lignes = [pj(["prone"]), { id: "p-bronze", entity_id: "bronze", label: "le dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 142, hp_max: 142, ac: 17, conditions: [], pos_x: null, pos_y: null }];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("Repulsion Breath");
+  });
+});
+
+describe("V4-184 — le Souffle de lenteur du jeune dragon de cuivre, et le réveil au contact", () => {
+  it("deux Griffures, puis le souffle : la marque et l'effet tenu (Vitesse divisée, pas de réaction, jusqu'à la fin de son prochain tour)", async () => {
+    lignes = [pj(), { id: "p-cuivre", entity_id: "cuivre", label: "le dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 119, hp_max: 119, ac: 17, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits.match(/avec Rend/g)?.length).toBe(2);
+    expect(faits).toContain("Ysolde rate sa sauvegarde de Constitution (10 contre DD 14) : ralenti par le souffle.");
+    const pose = effetsPoses.find((e) => JSON.stringify(e.payload).includes("ralenti_par_souffle")) as { payload: Record<string, unknown> } | undefined;
+    expect(pose?.payload).toEqual(expect.objectContaining({ restrictions: ["no_reaction", "one_thing_per_turn"] }));
+  });
+
+  it("un allié endormi par un souffle, à son contact : il le secoue au lieu d'attaquer", async () => {
+    lignes = [
+      pj(),
+      { id: "p-cuivre", entity_id: "cuivre", label: "le dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 119, hp_max: 119, ac: 17, conditions: [], pos_x: null, pos_y: null },
+      { id: "p-dort", entity_id: "geant", label: "le géant", is_ally: false, initiative: 5, display_order: 2, hp_current: 149, hp_max: 149, ac: 15, conditions: ["unconscious"], pos_x: null, pos_y: null },
+    ];
+    const sommeil = effetDEtatsDuSort({ sortKey: "sleep-breath", nom: "Sleep Breath", etats: ["incapacitated"], concentration: false, repete: { ability: "con", dc: 11 }, lanceurId: "p-x", porteur: "participant:p-dort", round: 1, aggrave: { conditions: ["unconscious"], repeat: false, rounds: 10, endsOnDamage: true } });
+    const endormi = { ...sommeil, conditions: ["unconscious"], endsOn: [{ event: "damage_taken" as const, subject: "bearer" as const }], repeatSave: undefined };
+    effetsEnBase = [{ ...effectToRow(endormi, "sleep-breath"), id: "e-sommeil", entity_id: null, combat_participant_id: "p-dort" } as never];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le dragon secoue le géant, qui se réveille.");
+    expect(faits).not.toContain("avec Rend");
+    expect(expirations).toContainEqual([{ kind: "ended", effectInstanceIds: ["e-sommeil"] }]);
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-dort", key: "unconscious" });
   });
 });
