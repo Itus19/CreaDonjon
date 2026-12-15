@@ -16,6 +16,8 @@ import { zRemovableConditions } from "../schemas/rule-blocks/playable";
  * V4-125 : des variantes (`activation.<id>.variants`, `{ append: [...] }`).
  * V4-130 : des modificateurs ajoutés à un effet qui dure (`durable_effect.<id>.modifiers`,
  * `{ append: [...] }` : Savoir primal et Rage aveugle ajoutent à la Rage).
+ * V4-149 : la taille de la zone d'un effet qui dure (`durable_effect.<id>.zone_size`,
+ * un nombre de mètres : Aura étendue porte le Nimbe sacré à 9 m).
  */
 const zAppendModifiers = z.object({ append: z.array(zModifier).min(1).max(12) });
 const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
@@ -74,6 +76,15 @@ export function applyPatches(
                 ? { ...d, duration: p.value as typeof d.duration }
                 : d,
             ),
+          },
+        };
+      } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "zone_size" && typeof p.value === "number" && p.value > 0 && p.value <= 300 && out.activation) {
+        const taille = p.value;
+        out = {
+          ...out,
+          activation: {
+            ...out.activation,
+            durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] && d.zone ? { ...d, zone: { ...d.zone, area: { ...d.zone.area, size: taille } } } : d)),
           },
         };
       } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "modifiers" && out.activation) {

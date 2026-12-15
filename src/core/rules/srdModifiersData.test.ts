@@ -41,9 +41,12 @@ describe("les effets passifs SRD écrits à la main", () => {
     expect(RAW["brave"].modifiers).toEqual([{ target: "save", op: "advantage", if: { op: "save_vs_condition", key: "frightened" } }]);
     expect(RAW["paladin-aura-of-protection"].auras).toMatchObject([{ radius: 3, affects: "allies", self: false }]);
     // V4-131 : les Auras de dévotion et de courage suivent le rayon de l'Aura de protection.
-    expect(RAW["paladin-aura-expansion"].patches).toEqual(
-      ["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "devotion-smite-of-protection"].map((rule) => ({ rule, field: "aura.radius", value: 9 }))
-    );
+    // V4-149 : et la zone du Nimbe sacré, avec sa Lumière vive.
+    expect(RAW["paladin-aura-expansion"].patches).toEqual([
+      ...["paladin-aura-of-protection", "devotion-aura-of-devotion", "paladin-aura-of-courage", "devotion-smite-of-protection"].map((rule) => ({ rule, field: "aura.radius", value: 9 })),
+      { rule: "devotion-holy-nimbus", field: "durable_effect.holy-nimbus.zone_size", value: 9 },
+      { rule: "devotion-holy-nimbus", field: "durable_effect.holy-nimbus.modifiers", value: { append: [{ target: "light.bright", op: "max", value: 9 }] } },
+    ]);
   });
 
   it("chaque clé désigne une VRAIE entrée du SRD 2024", () => {

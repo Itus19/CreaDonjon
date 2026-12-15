@@ -234,6 +234,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       proficiencyBonus: 2,
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       features: [],
+      situationalModifiers: [],
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
   }),
