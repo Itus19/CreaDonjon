@@ -2992,6 +2992,17 @@
       "degats": "Damage first",
       "arrivee": "In order of arrival"
     },
+    "lumiere": {
+      "titre": "Light:",
+      "ajouter": "+ Light",
+      "choix": "{nom} · {vive} m + {faible} m",
+      "eteindre": "Put out: {nom}",
+      "nom": {
+        "torch": "Torch",
+        "lantern-hooded": "Hooded lantern",
+        "candle": "Candle"
+      }
+    },
     "restantes": {
       "ouvrir": "{nom}…",
       "chargement": "Reading creatures and tools…",

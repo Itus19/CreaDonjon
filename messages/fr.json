@@ -2997,6 +2997,17 @@
       "degats": "Dégâts d'abord",
       "arrivee": "Dans l'ordre d'arrivée"
     },
+    "lumiere": {
+      "titre": "Lumière :",
+      "ajouter": "+ Lumière",
+      "choix": "{nom} · {vive} m + {faible} m",
+      "eteindre": "Éteindre : {nom}",
+      "nom": {
+        "torch": "Torche",
+        "lantern-hooded": "Lanterne à capuchon",
+        "candle": "Bougie"
+      }
+    },
     "restantes": {
       "ouvrir": "{nom}…",
       "chargement": "Lecture des créatures et des outils…",

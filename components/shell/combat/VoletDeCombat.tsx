@@ -18,6 +18,8 @@ import { changerDeHauteur } from "@/lib/ui/planCombatApi";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
+import LumiereDeLaCreature from "./LumiereDeLaCreature";
+import { sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import OrdreDesEffets from "./OrdreDesEffets";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
@@ -134,6 +136,7 @@ function HautDuVolet({
   etats,
   tour,
   ordre,
+  lumiere,
   corrections,
   mourant,
   allure,
@@ -148,6 +151,8 @@ function HautDuVolet({
   tour: { capsule: ReturnType<typeof capsuleDuTour>; reactionDepensee: boolean | undefined } | null;
   /** V4-183 (esquisse A) : l'ordre des effets simultanés d'un personnage, sous la capsule du tour. */
   ordre?: ReactNode;
+  /** V4-187 (esquisse A) : la lumière que tient une créature sans fiche, sous ses états. */
+  lumiere?: ReactNode;
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-1.5">
@@ -158,6 +163,7 @@ function HautDuVolet({
       {tour && allure}
       {tour && ordre}
       <CapsuleDesEtats {...etats} />
+      {lumiere}
     </div>
   );
 }
@@ -447,7 +453,8 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           corrections: { visible: parCorrection, onOuvrir: corr.basculer },
         }}
         etats={{
-          conditions: ligne.conditions,
+          // V4-187 : la marque de lumière a sa propre ligne, pas une pastille d'état.
+          conditions: sansMarquesDeLumiere(ligne.conditions),
           etatsDisponibles,
           permis: droits.etats,
           occupe,
@@ -473,6 +480,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           ) : undefined
         }
         ordre={estMj ? <OrdreDesEffets valeur={ligne.ordreDesEffets} occupe={occupe} permis onChoisir={(preference) => void poserOrdre(preference)} /> : undefined}
+        lumiere={estMj ? <LumiereDeLaCreature conditions={ligne.conditions} occupe={occupe} permis={droits.etats} onChanger={(conditions) => void ecrire({ conditions })} /> : undefined}
       />
       {erreur && (
         <p role="alert" className="text-xs text-danger">
