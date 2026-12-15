@@ -569,3 +569,12 @@ describe("V4-184 — le Souffle de lenteur du jeune dragon de cuivre, et le rév
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-dort", key: "unconscious" });
   });
 });
+
+describe("V4-184 — un PNJ affaibli par un Souffle affaiblissant", () => {
+  it("son attaque au corps à corps : le désavantage et le malus aux dégâts", async () => {
+    lignes = [pj(), { id: "p-ettercap", entity_id: "ettercap", label: "l'ettercap", is_ally: false, initiative: 10, display_order: 1, hp_current: 44, hp_max: 44, ac: 13, conditions: ["affaibli_par_souffle"], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("(affaibli : désavantage, -2 aux dégâts)");
+    expect(faits).toContain("Dégâts : 20 tranchants"); // 22 sans le malus (dé de test : 10)
+  });
+});

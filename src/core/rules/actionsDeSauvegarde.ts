@@ -225,12 +225,21 @@ export interface IssueDeSauvegarde {
  * Joue l'action contre ses cibles : les dégâts lancés une fois, puis une
  * sauvegarde par cible avec son bonus (`sauvegardes`, absents : +0).
  */
+/** L'avantage et le désavantage de chaque caractéristique ; les deux s'annulent (règle 2024). */
+function issuesDesSauvegardes(avantage: readonly Ability[], desavantage: readonly Ability[]): Partial<Record<Ability, "advantage" | "disadvantage">> {
+  const issues: Partial<Record<Ability, "advantage" | "disadvantage">> = {};
+  for (const a of avantage) if (!desavantage.includes(a)) issues[a] = "advantage";
+  for (const a of desavantage) if (!avantage.includes(a)) issues[a] = "disadvantage";
+  return issues;
+}
+
 export function resoudreSauvegardePnj(
   a: NpcSaveAction,
   cibles: readonly {
     id: string;
     sauvegardes: Partial<Record<Ability, number>>;
     /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[];
+    /** V4-184 : sauvegardes avec le désavantage (Souffle affaiblissant) ; avec l'avantage aussi, le jet est normal. */ desavantage?: readonly Ability[];
     /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
     conditions?: readonly string[];
   }[],
@@ -244,7 +253,7 @@ export function resoudreSauvegardePnj(
         conditions: [...(c.conditions ?? [])],
         features: [],
         numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])),
-        ...(c.avantage?.length ? { saveOutcomes: Object.fromEntries(c.avantage.map((a) => [a, "advantage" as const])) } : {}),
+        ...(c.avantage?.length || c.desavantage?.length ? { saveOutcomes: issuesDesSauvegardes(c.avantage ?? [], c.desavantage ?? []) } : {}),
         ...(c.evasion ? { evasion: true } : {}),
       },
     ]),

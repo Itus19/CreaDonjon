@@ -303,6 +303,11 @@ export const INTERACTIONS_FR = [
   "je ramasse", "je lache", "je laisse tomber", "je change d'arme", "j'enfile mon bouclier", "j'allume ma torche", "j'eteins ma torche",
 ] as const;
 
+/** V4-184 — secouer un allié endormi (Souffle de sommeil), par la phrase, en combat solo. */
+export const REVEILLER_FR = [
+  "je secoue", "je reveille", "je gifle", "je tente de reveiller", "j'essaie de reveiller", "j essaie de reveiller", "je tache de reveiller",
+] as const;
+
 /**
  * V4-90 — Ce qu'une phrase d'Influence demande à la créature, en liste fermée
  * (`lireDemande`, `influence.ts`) : le moteur la croise avec l'attitude, le

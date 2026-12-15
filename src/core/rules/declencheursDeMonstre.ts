@@ -743,6 +743,17 @@ export function estRalentiParSouffle(etats: readonly string[]): boolean {
   return etats.includes(MARQUE_DE_LENTEUR);
 }
 
+/** La marque du Souffle affaiblissant. */
+export const MARQUE_D_AFFAIBLISSEMENT = "affaibli_par_souffle";
+
+/**
+ * V4-184 — affaibli par un Souffle affaiblissant, lu par la marque sur la ligne d'un PNJ : le désavantage à ses tests de
+ * Force (sauvegardes, attaques au corps à corps) et le malus à ses dégâts, celui du souffle qui l'a posé (`malus`).
+ */
+export function affaiblissementDuSouffle(etats: readonly string[], malus: number): { desavantageEnForce: true; malusAuxDegats: number } | null {
+  return etats.includes(MARQUE_D_AFFAIBLISSEMENT) ? { desavantageEnForce: true, malusAuxDegats: malus } : null;
+}
+
 const LENTEUR = /can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\. This effect lasts until the end of its next turn/i;
 const AFFAIBLISSEMENT = /has Disadvantage on Strength-based D20 Tests and subtracts (\d+) \(\d+d\d+\) from its damage rolls\. It repeats the save at the end of each of its turns, ending the effect on itself on a success\. After 1 minute, it succeeds automatically/i;
 const TETE_DE_SOUFFLE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each creature (?:that isn't currently affected by this breath )?in a (\d+)-foot Cone\. Failure:/i;
@@ -757,7 +768,7 @@ export function effetDeSouffleDuTexte(texte: string): EffetDeSouffle | null {
   if (a) {
     // « subtracts 2 (1d4) » : la valeur fixe que la fiche donne, faute de dé négatif dans les modificateurs.
     return {
-      marque: "affaibli_par_souffle",
+      marque: MARQUE_D_AFFAIBLISSEMENT,
       modifiers: [
         { target: "save.str", op: "disadvantage" },
         { target: "check.str", op: "disadvantage" },

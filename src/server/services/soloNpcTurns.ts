@@ -73,6 +73,7 @@ import {
   souffleEnDeuxTempsDe,
   souffleQuiGeneDe,
   estRalentiParSouffle,
+  affaiblissementDuSouffle,
   type EffetDeSouffle,
   marqueDeCriDeGuerre,
   avantageDuCri,
@@ -569,6 +570,14 @@ export async function jouerTourDesPnj(
   /** V4-140 : ceux qui ont déjà joué leur action bonus ce tour (une seule par tour). */
   const bonusJoues = new Set<string>();
   /** Sa Vitesse ce tour : ralentie (bottes, Visée), divisée par deux sous un Souffle de lenteur (V4-184). */
+  /**
+   * V4-184 : affaibli par un Souffle affaiblissant (sa marque) : le désavantage en Force, et le malus aux dégâts du souffle
+   * d'un dragon du combat (sinon 2, le plus petit : « subtracts 2 (1d4) »).
+   */
+  const affaibliDe = (p: CombatParticipantRow) => {
+    const malus = [...repulsifs.values()].flatMap((r) => r.effet?.modifiers.filter((m) => m.target === "damage" && typeof m.value === "number").map((m) => -Number(m.value)) ?? []);
+    return affaiblissementDuSouffle(etatsActuels(p), malus.length > 0 ? Math.max(...malus) : 2);
+  };
   const vitesseDuPnj = (p: CombatParticipantRow, metres: number) => vitesseRalentie(metres, etatsDe(p)) / (estRalentiParSouffle(etatsDe(p)) ? 2 : 1);
   /** V4-139 : son action bonus jouée ; son usage borné, s'il en a un, est dépensé (écrit en fin de tour). */
   const depenserActionBonus = (p: CombatParticipantRow, usage: string | null) => {
@@ -1413,6 +1422,9 @@ export async function jouerTourDesPnj(
       for (const key of cacheAvant) retirerMarque(pnj, key);
       // V4-184 : le Cri de guerre d'un géant du givre lui donne l'avantage.
       const crie = avantageDuCri(clesDEtats(pnj));
+      // V4-184 : affaibli par un souffle, le désavantage à ses attaques de Force (au corps à corps) et le malus aux dégâts.
+      const affaibli = affaibliDe(pnj);
+      const enForce = attaque.melee && !attaque.ranged;
       const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
@@ -1428,6 +1440,7 @@ export async function jouerTourDesPnj(
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
         ...(crie ? ["cri de guerre : avantage"] : []),
+        ...(affaibli ? [`affaibli : ${enForce ? "désavantage, " : ""}-${affaibli.malusAuxDegats} aux dégâts`] : []),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
@@ -1450,13 +1463,17 @@ export async function jouerTourDesPnj(
         Object.fromEntries(ABILITIES.flatMap((a) => {
           const parSesEtats = sauvegardeSelonEtats(profilCible, a);
           const enSituationSave = etatsEnJeu.has(a) ? issueAvecSituation(parSesEtats, situationDeSauvegarde(cible, a, { etats: etatsEnJeu.get(a)! })) : parSesEtats;
-          const issue = ficheCible ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : enSituationSave;
+          const issueLue = ficheCible ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(ficheCible, a, etatsCible)) : enSituationSave;
+          // V4-184 : la cible affaiblie par un souffle fait ses sauvegardes de Force avec le désavantage.
+          const issue = a === "str" && affaibliDe(cible) ? issueAvecSituation(issueLue, "disadvantage") : issueLue;
           return issue ? [[a, issue] as const] : [];
         })),
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
-      const attaqueJouee = dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque;
+      const attaqueDechirante = dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque;
+      const attaqueJouee = affaibli ? { ...attaqueDechirante, damage: attaqueDechirante.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus - affaibli.malusAuxDegats } : d)) } : attaqueDechirante;
+      const avantageDuJet = affaibli && enForce ? combinerTous(marques.advantage, "disadvantage") : marques.advantage;
       const optionsDuJet = {
         attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
@@ -1464,9 +1481,9 @@ export async function jouerTourDesPnj(
       };
       // V4-154 : les dés gardés, pour refaire l'issue d'une sauvegarde changée par une réaction sans rien relancer.
       const des = desEnregistres(serverRng);
-      const jet = resoudreAttaquePnj(attaqueJouee, ca, des.rng, sauvegardes, marques.advantage, optionsDuJet);
+      const jet = resoudreAttaquePnj(attaqueJouee, ca, des.rng, sauvegardes, avantageDuJet, optionsDuJet);
       const siSauvegardeReussie = (ability: Ability) =>
-        resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, marques.advantage, optionsDuJet);
+        resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, avantageDuJet, optionsDuJet);
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : "abri"} : +${abri})` : "";
       const suites = [
@@ -1869,6 +1886,8 @@ export async function jouerTourDesPnj(
           ...sauvegardesAvecAvantage(etatsActuels(p)),
           ...(p.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, cap.ability, etatsActuels(p)) === "advantage" ? [cap.ability] : []),
         ],
+        // V4-184 : affaibli par un souffle, le désavantage à ses sauvegardes de Force.
+        ...(cap.ability === "str" && affaibliDe(p) ? { desavantage: ["str" as const] } : {}),
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
         ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
       })),
