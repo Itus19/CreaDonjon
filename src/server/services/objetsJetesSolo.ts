@@ -3,8 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { EN_FEU, gesteDObjet, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, secoursDemande } from "@/src/core/rules/objetsJetes";
-import { lireLesZones, liberationsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { lireLesZones, liberationsDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
 import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
+import { retendreLePiege } from "@/src/server/services/secoursALaTable";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -120,7 +121,7 @@ export async function objetJeteSolo(
 async function secoursSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale },
-  secours: "extinguish" | "escape_trap",
+  secours: "extinguish" | "escape_trap" | "reset_trap",
 ): Promise<ObjetJeteJoue | null> {
   const nom = p.ctx.entityName;
   if (secours === "extinguish") {
@@ -136,6 +137,17 @@ async function secoursSolo(
   if (!lu) return null;
   const pj = lu.ligne;
   const etats = Array.isArray(pj.conditions) ? pj.conditions : [];
+  if (secours === "reset_trap") {
+    // Retendre : le même service que la table (portée de main, plus personne dedans, une action).
+    const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, lignes: lu.lignes, pcEntityIds: new Set([p.ctx.entityId]), callerIsGm });
+    const piege = retensionsDeLaLigne(scene, lu.lignes, pj)[0];
+    if (!piege) return null;
+    const r = await retendreLePiege(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, participantId: pj.id, zoneId: piege.zoneId, userId: p.callerId });
+    const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+    const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
+    return { geste, fait: r.ok ? r.phrase : `${nom} ne peut pas retendre le piège (${r.reason}).` };
+  }
   if (!etats.includes(MARQUE_PRIS_AU_PIEGE)) return null;
   const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, lignes: lu.lignes, pcEntityIds: new Set([p.ctx.entityId]), callerIsGm });

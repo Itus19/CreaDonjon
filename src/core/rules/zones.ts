@@ -582,6 +582,40 @@ export function liberationsPossibles(zones: readonly ZonePosee[], creature: { po
   return out;
 }
 
+/** V4-132 — un piège refermé qu'une créature peut retendre (une action). */
+export interface Retension {
+  zoneId: string;
+  label: string;
+}
+
+/** La portée d'une main : retendre se fait à côté du piège (1,5 m de son bord). */
+const A_PORTEE_DE_MAIN = 1.5;
+
+/**
+ * Les pièges refermés qu'une créature peut retendre : une zone dont un coup
+ * `springs` l'a refermée, à portée de main de la créature, qui ne retient
+ * plus personne (une créature prise dedans, `prises`, l'en empêche), et que
+ * la créature elle-même ne retient pas.
+ */
+export function retensionsPossibles(
+  zones: readonly ZonePosee[],
+  creature: { pos: Point | null; conditions: readonly string[] },
+  prises: readonly { pos: Point | null; conditions: readonly string[] }[],
+): Retension[] {
+  const out: Retension[] = [];
+  if (!creature.pos) return out;
+  for (const z of zones) {
+    const coups = (z.zone.hits ?? []).filter((h) => h.springs);
+    if (!z.zone.sprung || coups.length === 0) continue;
+    const portee = A_PORTEE_DE_MAIN + z.zone.area.size / 2;
+    if (Math.hypot(creature.pos.x - z.centre.x, creature.pos.y - z.centre.y) > portee + 1e-9) continue;
+    const retient = (c: { pos: Point | null; conditions: readonly string[] }) => c.pos !== null && dansLaZone(z, c.pos) && coups.some((h) => (h.conditions ?? []).some((k) => c.conditions.includes(k)));
+    if (retient(creature) || prises.some(retient)) continue;
+    out.push({ zoneId: z.instanceId, label: z.label });
+  }
+  return out;
+}
+
 export interface IssueDuCoup {
   /** Le total de sauvegarde ; `null` : pas de sauvegarde. */
   sauvegarde: number | null;

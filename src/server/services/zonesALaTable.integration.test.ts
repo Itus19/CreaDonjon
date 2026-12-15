@@ -15,7 +15,7 @@ const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { expireFeatureEffects } = await import("./effectExpiry");
 const { seLibererDeLaZone } = await import("./liberationDeZone");
-const { eteindreLesFlammes } = await import("./extinctionALaTable");
+const { eteindreLesFlammes, retendreLePiege } = await import("./secoursALaTable");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -201,6 +201,15 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Ours, position: { x: 40, y: 0.5 }, locale: "fr" });
     const { data: ours } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Ours).single();
     expect(ours).toMatchObject({ conditions: [], hp_current: 50 });
+
+    // Retendre : pas tant que le loup y est pris ; libéré, l'ours (à portée de main) le retend, et le piège est réarmé.
+    expect(await retendreLePiege(client(gm), { campaignId, combatId, participantId: ligne.Ours, zoneId: pose.id, userId: gm.id })).toEqual({ ok: false, reason: "nothing_to_reset" });
+    await admin.from("combat_participants").update({ conditions: [] }).eq("id", ligne.Loup);
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(plan.ok && plan.retensions.filter((x) => x.zoneId === pose.id).map((x) => x.participantId).sort()).toEqual([ligne.Loup, ligne.Ours].sort());
+    expect(await retendreLePiege(client(gm), { campaignId, combatId, participantId: ligne.Ours, zoneId: pose.id, userId: gm.id })).toMatchObject({ ok: true, retendu: true });
+    const { data: rearme } = await admin.from("entity_active_effects").select("payload").eq("id", pose.id).single();
+    expect((rearme?.payload as { zone?: { sprung?: boolean } } | null)?.zone?.sprung).toBeUndefined();
   }, 60000);
   it("V4-132 : l'ours en feu éteint ses flammes : l'action est payée, « En feu » tombe, il est À terre", async () => {
     const bloc = zActivationBlockData.parse(OBJETS["alchemists-fire"]?.activation);

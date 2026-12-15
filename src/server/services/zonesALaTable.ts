@@ -183,26 +183,29 @@ async function jouerLesCoups(
     else signes.push({ kind: "turn_usage", id, turn_usage: suite });
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
-  if (refermees.size > 0) await refermerLesZones(supabase, { ...p, instanceIds: refermees });
+  if (refermees.size > 0) await ecrireLesZonesRefermees(supabase, { ...p, instanceIds: refermees, refermees: true });
   return phrases;
 }
 
 /**
- * V4-132 — range les zones refermées (`zone.sprung`) dans leur effet, et dans
- * la scène déjà lue (un autre pas du même lot ne les déclenche plus). Le MJ,
+ * V4-132 — range les zones refermées (`zone.sprung`), ou retendues
+ * (`refermees: false`), dans leur effet, et dans la scène déjà lue (un autre
+ * pas du même lot ne déclenche plus un piège refermé). Le MJ,
  * ou la personne qui porte l'effet, réécrit la ligne ; sinon l'effet est
  * retiré puis reposé par changement signé (ce que la base accepte d'un
  * joueur), comme un transfert. Coût : une écriture par zone refermée.
  */
-async function refermerLesZones(
+export async function ecrireLesZonesRefermees(
   supabase: TypedClient,
-  p: { campaignId: string; scene: ScèneDesZones; instanceIds: ReadonlySet<string>; callerIsGm: boolean; ownEntityId?: string },
+  p: { campaignId: string; scene: ScèneDesZones; instanceIds: ReadonlySet<string>; refermees: boolean; callerIsGm: boolean; ownEntityId?: string },
 ): Promise<void> {
   const signes: EngineChangeLine[] = [];
   for (const id of p.instanceIds) {
     const e = p.scene.effets.find((x) => x.instanceId === id);
     if (!e?.zone || !e.ruleKey) continue;
-    const zone = { ...e.zone, sprung: true };
+    const zone = { ...e.zone };
+    if (p.refermees) zone.sprung = true;
+    else delete zone.sprung;
     const refermee: ActiveDurableEffect = { ...e, zone };
     for (const z of p.scene.zones) if (z.instanceId === id) z.zone = zone;
     const i = p.scene.effets.indexOf(e);

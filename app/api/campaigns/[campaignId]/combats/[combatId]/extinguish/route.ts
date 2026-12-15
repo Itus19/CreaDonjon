@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { eteindreLesFlammes } from "@/src/server/services/extinctionALaTable";
+import { eteindreLesFlammes } from "@/src/server/services/secoursALaTable";
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
 const zCorps = z.object({ participantId: z.string().uuid() }).strict();

@@ -5,7 +5,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { coutDuPas, etatsDeLaScene, tailleDuMur, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -92,6 +92,29 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
   if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
   const scene = zonesDesLignes(effets, lignes, pcEntityIds);
   return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
+}
+
+const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
+
+/** V4-132 — les pièges refermés que cette ligne peut retendre (à portée de main, plus personne dedans), d'après les zones déjà lues. */
+export function retensionsDeLaLigne(scene: Pick<ScèneDesZones, "zones">, lignes: readonly CombatParticipantRow[], ligne: CombatParticipantRow): Retension[] {
+  if (!scene.zones.some((z) => z.zone.sprung)) return [];
+  const autres = lignes.filter((l) => l.id !== ligne.id && !estObjetDeSort(l)).map((l) => ({ pos: posOf(l), conditions: etatsDe(l) }));
+  return retensionsPossibles(scene.zones, { pos: posOf(ligne), conditions: etatsDe(ligne) }, autres);
+}
+
+/** V4-132 — un piège à retendre tel que l'écran le propose : qui, et quel piège. */
+export interface RetensionDuPlan {
+  participantId: string;
+  zoneId: string;
+  label: string;
+}
+
+/** Les retensions des lignes données (le MJ : toutes ; une joueuse : la sienne), sans lecture de plus. */
+export function retensionsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): RetensionDuPlan[] {
+  if (!effets.some((e) => e.zone?.sprung)) return [];
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.filter((l) => !estObjetDeSort(l)).flatMap((l) => retensionsDeLaLigne(scene, lignes, l).map((r) => ({ participantId: l.id, zoneId: r.zoneId, label: r.label })));
 }
 
 /** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu (feu grégeois) : qui, et l'effet à retirer. */

@@ -10,7 +10,7 @@ import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weapon
 import { armeAEnduire, armesAEnduire, EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import { activeEffectsForSheet, type ActiveDurableEffect } from "./durableEffects";
-import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, zZoneFigee, type ZonePosee } from "./zones";
+import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 const bloc = (cle: string) => zActivationBlockData.parse(OBJETS[cle]?.activation);
@@ -262,6 +262,16 @@ describe("V4-132 — le piège à mâchoires ne se referme qu'une fois", () => {
     expect(liberationsPossibles([posee(refermee)], { pos: { x: 0, y: 0 }, conditions: [MARQUE_PRIS_AU_PIEGE] })).toHaveLength(1);
   });
 
+  it("refermé et vide, il se retend à portée de main ; pas s'il retient encore quelqu'un, ni de loin, ni armé", () => {
+    const refermee = posee(zZoneFigee.parse({ ...figee(), sprung: true }));
+    const a = (x: number, conditions: string[] = []) => ({ pos: { x, y: 0 }, conditions });
+    expect(retensionsPossibles([refermee], a(1.5), [])).toEqual([{ zoneId: "z1", label: "Piège à mâchoires" }]);
+    expect(retensionsPossibles([refermee], a(4), [])).toEqual([]);
+    expect(retensionsPossibles([refermee], a(1.5), [a(0, [MARQUE_PRIS_AU_PIEGE])])).toEqual([]);
+    expect(retensionsPossibles([refermee], a(0, [MARQUE_PRIS_AU_PIEGE]), [])).toEqual([]);
+    expect(retensionsPossibles([posee(figee())], a(1.5), [])).toEqual([]);
+  });
+
   it("les chausse-trappes, elles, piquent à chaque entrée", () => {
     const z = figerZone(bloc("caltrops").durable_effects[0]!.zone!, {});
     expect(z.hits![0]!.springs).toBeUndefined();
@@ -275,6 +285,7 @@ describe("V4-132 — s'éteindre et se libérer du piège, par la phrase", () =>
     expect(secoursDemande("J'éteins le feu sur mes vêtements")).toBe("extinguish");
     expect(secoursDemande("je me libère du piège")).toBe("escape_trap");
     expect(secoursDemande("j'essaie d'ouvrir les mâchoires du piège")).toBe("escape_trap");
+    expect(secoursDemande("je retends le piège à mâchoires")).toBe("reset_trap");
     expect(secoursDemande("je pose le piège")).toBeNull();
     expect(secoursDemande("j'éteins la lanterne")).toBeNull();
   });
