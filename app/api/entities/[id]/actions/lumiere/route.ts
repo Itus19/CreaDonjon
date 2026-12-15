@@ -12,6 +12,7 @@ const MESSAGES: Record<RefusDeLumiere, { status: number; error: string }> = {
   not_lit: { status: 409, error: "Elle n'est pas allumée." },
   no_hood: { status: 409, error: "Seule la lanterne à capuchon en a un." },
   no_bonus: { status: 409, error: "L'action Bonus est déjà prise ce tour." },
+  no_interaction: { status: 409, error: "Un état empêche d'agir : la lumière reste allumée." },
   no_oil: { status: 409, error: "Il faut une flasque d'huile dans le sac." },
   bag_busy: { status: 409, error: "Le sac vient de changer : recommence." },
 };

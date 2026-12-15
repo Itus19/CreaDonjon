@@ -388,6 +388,28 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     await admin.from("combat_participants").delete().in("id", porteurs!.map((p) => p.id));
   }, 120000);
 
+  it("V4-187 — éteindre sa torche à la table prend l'interaction gratuite du tour, puis l'action", async () => {
+    await admin.from("combat_participants").update({ turn_usage: {} }).eq("id", ligne.Mira);
+    await admin.from("combats").update({ turn_index: 0 }).eq("id", combatId);
+    const { data: sac } = await admin
+      .from("blocks")
+      .insert({
+        entity_id: mira, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
+        data: { __v: 1, items: [{ id: "t1", qty: 2, ref: { kind: "rule", key: "torch" } }, { id: "b1", qty: 1, ref: { kind: "rule", key: "tinderbox" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+      })
+      .select("id")
+      .single();
+    const geste = (g: "allumer" | "eteindre", solo: boolean) => gesteDeLumiere(client(a), { campaignId, entityId: mira, userId: a.id, ligneId: "t1", geste: g, solo });
+    await geste("allumer", true);
+    const premiere = await geste("eteindre", false);
+    expect(premiere.ok && premiere.phrase).toBe("éteint une torche (interaction gratuite du tour)");
+    await geste("allumer", true);
+    const seconde = await geste("eteindre", false);
+    expect(seconde.ok && seconde.phrase).toContain("seconde interaction : elle prend l'action");
+    await admin.from("blocks").delete().eq("id", sac!.id);
+    await admin.from("combat_participants").update({ turn_usage: {} }).eq("id", ligne.Mira);
+  }, 120000);
+
   it("V4-187 — la lampe brûle une flasque d'huile du sac ; la torche au bout de son heure quitte le sac", async () => {
     // L'heure qui passe ici finirait aussi les murs que les tests d'avant ont laissés sur Mira : leur objet de sort,
     // posé par le compte de service sans `controlled_by`, ne se retire pas par un changement signé. On les ôte d'abord.

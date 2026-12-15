@@ -21,14 +21,16 @@ import { angleVers } from "@/src/core/rules/zones";
 import type { Point } from "@/src/core/rules/geometry";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
-import { depenserGesteSolo, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { depenserGesteSolo, interagirPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { interagirEnSolo } from "@/src/server/services/interactionSolo";
+import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
 import { retirerUneMunition } from "@/src/core/rules/armesEtArmures";
 import { modifierLeSac } from "@/src/server/services/sacEcriture";
 
 type TypedClient = SupabaseClient<Database>;
 
 export type GesteDeLumiere = "allumer" | "eteindre" | "capuchon";
-export type RefusDeLumiere = "forbidden" | "not_found" | "not_a_light" | "no_tinderbox" | "already_lit" | "not_lit" | "no_hood" | "no_bonus" | /** La lampe ou la lanterne sans flasque d'huile au sac. */ "no_oil" | /** Le sac a changé pendant le geste : à refaire. */ "bag_busy";
+export type RefusDeLumiere = "forbidden" | "not_found" | "not_a_light" | "no_tinderbox" | "already_lit" | "not_lit" | "no_hood" | "no_bonus" | /** L'interaction pour éteindre est interdite (un état empêche l'action). */ "no_interaction" | /** La lampe ou la lanterne sans flasque d'huile au sac. */ "no_oil" | /** Le sac a changé pendant le geste : à refaire. */ "bag_busy";
 
 /** La clé de règle d'une ligne du sac (`null` : un objet du wiki ou écrit à la main). */
 function cleDeLaLigne(item: InventoryItem): string | null {
@@ -82,6 +84,13 @@ export async function gesteDeLumiere(
     const r = await spendTurnBudgetFor(supabase, { campaignId: p.campaignId, actor: { entityId: p.entityId }, kind: "bonus", attacksPerAction: 1, callerIsGm: false, callerId: p.userId });
     if (r && r.over) return { ok: false, reason: "no_bonus" };
   }
+  // V4-187 : éteindre est une interaction avec un objet (la gratuite du tour, puis l'action) ; hors de son tour, rien n'est compté.
+  let interaction = "";
+  if (enCombat && !p.solo && p.geste === "eteindre") {
+    const r = await interagirPour(supabase, { campaignId: p.campaignId, actor: { entityId: p.entityId }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm: false, callerId: p.userId, seulementSonTour: true });
+    if (r?.interdit) return { ok: false, reason: "no_interaction" };
+    if (r) interaction = r.payee === "gratuite" ? " (interaction gratuite du tour)" : ` (seconde interaction : elle prend l'action${r.over ? ", déjà dépensée" : ""})`;
+  }
 
   let phrase: string;
   if (p.geste === "allumer") {
@@ -99,7 +108,7 @@ export async function gesteDeLumiere(
     phrase = `allume ${def.nom}${enCombat ? " (action Bonus)" : ""} : lumière vive ${String(def.vive).replace(".", ",")} m, faible ${String(def.faible).replace(".", ",")} m de plus, ${def.minutes >= 60 ? `${def.minutes / 60} h` : `${def.minutes} min`}${huile ? ", une flasque d'huile brûlée" : ""}`;
   } else if (p.geste === "eteindre") {
     await deleteFeatureEffect(supabase, allumee!.instanceId);
-    phrase = `éteint ${def.nom}`;
+    phrase = `éteint ${def.nom}${interaction}`;
   } else {
     const baisse = !capuchonBaisse(allumee!);
     const e = baisserLeCapuchon(allumee!, baisse);
@@ -174,6 +183,7 @@ const REFUS_FR: Record<RefusDeLumiere, string> = {
   not_lit: "elle n'est pas allumée",
   no_hood: "seule la lanterne à capuchon en a un",
   no_bonus: "l'action Bonus est déjà prise ce tour",
+  no_interaction: "un état l'empêche d'agir",
   no_oil: "il faut une flasque d'huile dans le sac",
   bag_busy: "le sac vient de changer, il faut recommencer",
 };
@@ -205,8 +215,17 @@ export async function lumiereSolo(
     if (geste?.interdit) return { geste, fait: `${nom} ne peut pas le faire : ${geste.interdit}.` };
     if (geste?.over) return { geste, fait: `${nom} a déjà pris son action Bonus ce tour : ${lumiereDeLObjet(lu.cle)?.defini ?? "la lumière"} attend.` };
   }
+  // V4-187 : éteindre, en combat, est une interaction avec un objet (la gratuite du tour, puis l'action).
+  let interaction = "";
+  if (p.scene?.activeCombatId && lu.geste === "eteindre" && allumees.has(ligne.id)) {
+    const r = await interagirEnSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+    if (r) {
+      geste = r.geste;
+      interaction = r.payee === "gratuite" ? " (interaction gratuite du tour)" : ` (seconde interaction : elle prend son action${r.geste.over ? ", déjà dépensée" : ""})`;
+    }
+  }
   const r = await gesteDeLumiere(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, userId: p.callerId, ligneId: ligne.id, geste: lu.geste, solo: true });
-  return { geste, fait: r.ok ? `${nom} ${r.phrase}.` : `${nom} ne peut pas : ${REFUS_FR[r.reason]}.` };
+  return { geste, fait: r.ok ? `${nom} ${r.phrase}${interaction}.` : `${nom} ne peut pas : ${REFUS_FR[r.reason]}.` };
 }
 
 const sansAccents = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
