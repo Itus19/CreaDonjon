@@ -130,7 +130,8 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
-import { zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
+import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
+import { lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
 import { evaluate } from "@/src/core/formula/evaluate";
@@ -752,9 +753,37 @@ export async function jouerTourDesPnj(
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
-  const deplacer = (pnj: CombatParticipantRow, point: Point) => {
+  /** V4-132 : les zones posées sur le plan (chausse-trappes, billes, Toile), lues au premier pas, et celles déjà frappées dans ce tour des PNJ. */
+  let zonesDuPlan: { scene: ScèneDesZones; worldId: string } | null | undefined;
+  const frappesDeZone = new Set<string>();
+  const deplacer = async (pnj: CombatParticipantRow, point: Point) => {
+    const avant = at[pnj.id];
     at[pnj.id] = point;
     bouges.add(pnj.id);
+    // V4-132 : un PNJ qui entre dans une zone posée en subit le coup PENDANT son pas (dégâts et états tenus en mémoire,
+    // comme les siens) ; retenu (chausse-trappes ratées, piège), il s'arrête là où il est entré.
+    if (avant && plan && pnj.id !== pj.id && pj.entity_id) {
+      if (zonesDuPlan === undefined) {
+        try {
+          const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([pj.entity_id]), callerIsGm: true });
+          const partie = scene.zones.length > 0 ? await getCampaignById(supabase, params.campaignId) : null;
+          zonesDuPlan = partie ? { scene, worldId: partie.world_id } : null;
+        } catch (e) {
+          console.error("Zones du plan illisibles au pas des PNJ : jouées après leur tour", e);
+          zonesDuPlan = null;
+        }
+      }
+      if (zonesDuPlan) {
+        const r = await coupsDuPasEnMemoire(supabase, { campaignId: params.campaignId, worldId: zonesDuPlan.worldId, combat, lignes, pcEntityIds: new Set([pj.entity_id]), scene: zonesDuPlan.scene, mover: pnj, avant, apres: point, callerId: params.callerId, frappes: frappesDeZone });
+        faits.push(...r.phrases);
+        if (r.arret) {
+          at[pnj.id] = r.arret;
+          point = r.arret;
+        }
+        for (const d of r.degats) await toucher(pnj, d.amount, [], [d.damage_type]);
+        if (r.conditions.length > 0) await toucher(pnj, 0, r.conditions);
+      }
+    }
     const pjPos = at[pj.id];
     if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
   };
@@ -1762,7 +1791,7 @@ export async function jouerTourDesPnj(
           const ligne = lignes.find((l) => l.entity_id === p.entityId);
           return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, r.point)) } : p;
         });
-      } else deplacer(cible, r.point);
+      } else await deplacer(cible, r.point);
       return recit(r.metres);
     }
     // Sans plan : la zone de celui qui bouge vis-à-vis du personnage (la cible, ou le PNJ quand c'est le personnage qui bouge).
@@ -2065,7 +2094,7 @@ export async function jouerTourDesPnj(
           if (surLePlanPnj(l)) {
             const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
             const m = moveToward(plan!, at, l.id, cible.id, portee);
-            if (m) deplacer(l, m.point);
+            if (m) await deplacer(l, m.point);
           } else {
             present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "engaged" } : p));
             zones.set(l.entity_id, "engaged");
@@ -2266,7 +2295,7 @@ export async function jouerTourDesPnj(
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
         }
-        deplacer(pnj, enAttente.vers);
+        await deplacer(pnj, enAttente.vers);
         const visee = lignes.find((l) => l.id === enAttente.cibleId);
         const attaquesRestantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
         if (!visee || attaquesRestantes.length === 0 || !at[visee.id]) {
@@ -2534,7 +2563,7 @@ export async function jouerTourDesPnj(
           const v = vitesseDuFamilier(vitessesDesFiches.get(pnj.entity_id) ?? {}, engage);
           const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1)) : null;
           const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
-          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
           if (!m?.contact) {
             faits.push(m && m.metres > 0 ? `${pnj.label} ${verbe} vers ${ennemi.label} (${metresFr(m.metres)}) sans l'atteindre.` : `${pnj.label} ne trouve pas de chemin jusqu'à ${ennemi.label}.`);
             continue;
@@ -2603,7 +2632,7 @@ export async function jouerTourDesPnj(
         faits.push(fait);
         if (source && source.id !== pnj.id) {
           const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse, terrain) : null;
-          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
         }
@@ -2633,7 +2662,7 @@ export async function jouerTourDesPnj(
           pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true, vers: pas.point, suite: [] };
           break;
         }
-        deplacer(pnj, pas.point);
+        await deplacer(pnj, pas.point);
         continue;
       } else {
         // Halte, Lâche, et Confusion 2 à 6 : il ne fait rien de son tour.
@@ -2658,7 +2687,7 @@ export async function jouerTourDesPnj(
         faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
       } else {
         const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse, terrain);
-        if (pas && pas.metres > 0) deplacer(pnj, pas.point);
+        if (pas && pas.metres > 0) await deplacer(pnj, pas.point);
         if (pas?.reached) {
           vitesse = Math.max(0, vitesse - pas.metres);
           solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
@@ -2878,7 +2907,7 @@ export async function jouerTourDesPnj(
           const m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
-            deplacer(pnj, m.point);
+            await deplacer(pnj, m.point);
             approche = ` s'approche (${metresFr(m.metres)}) et`;
             atteint = m.contact;
             if (!m.contact) {
@@ -3503,7 +3532,7 @@ export async function jouerTourDesPnj(
     }
     if (action.kind === "approach") {
       const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse, terrain) : null;
-      if (m) deplacer(pnj, m.point);
+      if (m) await deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
       // V4-67 : il arrive vers le personnage, qui guettait l'approche.
@@ -3581,7 +3610,7 @@ export async function jouerTourDesPnj(
         };
         break;
       }
-      if (vers) deplacer(pnj, vers);
+      if (vers) await deplacer(pnj, vers);
       if (sansAttaque) {
         faits.push(sansAttaque);
         if (await surveiller("approche", pnj)) break;
@@ -3698,8 +3727,8 @@ export async function jouerTourDesPnj(
   // V4-114 : un ordre d'un seul tour (Injonction) suivi est fini.
   for (const id of conduitesSuivies) await deleteFeatureEffect(supabase, id);
 
-  // V4-132 : sur le plan, un PNJ qui a bougé entre dans les zones posées (chausse-trappes, billes, Toile) : ses coups
-  // se jouent ici, après son tour (le moteur des PNJ calcule les places en mémoire et les écrit à la fin).
+  // V4-132 : sur le plan, les zones posées se jouent au pas de chaque PNJ (`deplacer`) ; ce relevé de fin de tour
+  // joue ce qui reste (une zone qui suit une créature, sortir d'une Toile), sans refrapper une zone datée.
   if (bouges.size > 0 && pj.entity_id) faits.push(...(await zonesAuPasDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, combat, pcEntityId: pj.entity_id, bouges: [...bouges].filter((id) => id !== pj.id).map((id) => ({ id, apres: at[id]! })) })));
 
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.

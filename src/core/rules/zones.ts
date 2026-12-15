@@ -468,6 +468,16 @@ export function coupsALEntree(p: {
 }
 
 /**
+ * V4-132 — le premier point du trajet `avant → apres` où la créature entre
+ * dans la région du coup : là où elle s'arrête quand le coup la retient
+ * (chausse-trappes ratées, piège à mâchoires). `null` : le trajet n'y entre pas.
+ */
+export function pointDEntree(z: ZonePosee, coup: CoupFige, avant: Point, apres: Point): Point | null {
+  if (dansLaRegionDuCoup(z, coup, avant)) return null;
+  return echantillons(avant, apres).find((pt) => dansLaRegionDuCoup(z, coup, pt)) ?? null;
+}
+
+/**
  * Une zone qui se DÉPLACE sur une créature (les Esprits gardiens qui avancent
  * avec leur lanceur : « l'Émanation pénètre dans l'espace » de la créature) :
  * elle entre dans la zone sans bouger. Mêmes règles que `coupsALEntree`. La

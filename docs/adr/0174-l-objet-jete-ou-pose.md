@@ -18,7 +18,9 @@ L'ADR 0157 (point 6) avait laissé `item_properties.damage` et `save` aux sept p
 - En solo, la phrase suffit (`objetJeteSolo`). Le tour des PNJ joue enfin les zones posées sur le plan : un PNJ qui a bougé les traverse (`zonesAuPasDesPnj`), après son tour, puisque ses places sont calculées en mémoire et écrites à la fin.
 - Les fiches du SRD 5.1 perdent leurs dégâts affichés (« Dégâts », « Jet de sauvegarde ») ; leur description les dit encore. Les jouer demanderait le même fichier pour l'édition 2014.
 - « En feu » accorde par son jeton « Éteindre les flammes » (une action, À terre) ; la libération d'une zone gagne `escape.fail_damage` (le dégât d'un test raté, Piège à mâchoires). En solo, un PNJ en feu brûle au début de son tour puis s'éteint, et un PNJ pris tente de se libérer quand sa cible n'est pas à sa portée.
-- Limites : ramasser des chausse-trappes ou des billes se joue à la main (le poison de la première version tombait aux premiers dégâts infligés : remplacé par le quatrième tour, ci-dessous).
+- Limites de la première version : ramasser des chausse-trappes ou des billes se jouait à la main, et le poison tombait aux premiers dégâts infligés (comblés aux quatrième et cinquième tours, ci-dessous).
 
 
 **Amendement (15 décembre, quatrième tour)** : le poison n'est plus une activation d'objet. Il suit le modèle des afflictions de V4-94 (`afflictions.ts` : `enduire`, `coupEnduit`), en solo comme à la table : la dose s'enduit sur une arme tenue (trois projectiles pour une arme à munitions) et part au coup qui blesse. Six fiches gardent donc une activation.
+
+**Amendement (15 décembre, cinquième tour)** : un objet posé se ramasse (une action, à portée de main, quand il ne retient personne) ; l'effet prend fin par l'événement `ended` (comme une dissipation), ce qui retire son jeton, et l'objet revient au sac d'un PJ. En solo, le moteur des PNJ joue la zone au pas même du PNJ (`coupsDuPasEnMemoire`) : les jets se lancent et les suites (zone datée, piège refermé) s'écrivent tout de suite, mais dégâts et états restent en mémoire avec les siens ; un coup qui met la Vitesse à 0 l'arrête au point d'entrée.

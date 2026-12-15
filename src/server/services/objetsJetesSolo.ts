@@ -28,7 +28,7 @@ type TypedClient = SupabaseClient<Database>;
  *
  * La cible d'un objet lancé : l'adversaire nommé, ou le seul qui reste. Un
  * objet posé l'est aux pieds du personnage (sur le plan) ; les PNJ qui
- * traversent sa zone en subissent le coup (`zonesAuPasDesPnj`).
+ * traversent sa zone en subissent le coup pendant leur pas (`coupsDuPasEnMemoire`).
  *
  * Hors combat, rien : la phrase suit son chemin.
  *

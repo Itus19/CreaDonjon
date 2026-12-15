@@ -1,4 +1,5 @@
 import "server-only";
+import { MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { ordreDesEffetsSimultanes, preferenceDeLaLigne } from "@/src/core/rules/effetsSimultanes";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -23,6 +24,7 @@ import {
   lancerPeriodique,
   periodiquesDuMoment,
   pointADistance,
+  pointDEntree,
   resoudreCoup,
   type CoupDue,
   type ZonePosee,
@@ -76,12 +78,31 @@ interface Coup {
  * états et ses règles contre un sort), dégâts et états, puis date chaque zone
  * sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
  */
-async function jouerLesCoups(
-  supabase: TypedClient,
-  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; scene: ScèneDesZones; coups: readonly Coup[]; stamp: string; callerId: string; callerIsGm: boolean; ownEntityId?: string },
-): Promise<string[]> {
-  if (p.coups.length === 0) return [];
+/** V4-132 — les états qui mettent la Vitesse à 0 : un pas qui en reçoit un s'arrête où il est entré. */
+const ETATS_QUI_ARRETENT = new Set<string>([MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, "restrained", "grappled", "paralyzed", "petrified", "stunned", "unconscious"]);
+
+type ParamsDesCoups = { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; scene: ScèneDesZones; coups: readonly Coup[]; stamp: string; callerId: string; callerIsGm: boolean; ownEntityId?: string };
+
+/** Ce que des coups de zone ont donné : les effets à écrire, et les suites (usages, zones refermées). */
+interface CoupsResolus {
+  phrases: string[];
+  effets: ResolvedEffect[];
+  defenses: Record<string, TurnActor["defenses"]>;
+  datees: Map<string, Set<string>>;
+  surDesPj: DegatsSurUnPj[];
+  employees: Map<string, number>;
+  refermees: Set<string>;
+  /** Par ligne frappée : ses dégâts et ses états, et la zone qui l'a retenue (vitesse 0) s'il y en a une. */
+  parLigne: Map<string, { degats: { amount: number; damage_type: string }[]; conditions: string[]; retenuPar: CoupDue[] }>;
+}
+
+/**
+ * Lance les coups de zone : sauvegarde (d20 + bonus de la créature, avec ses
+ * états et ses règles contre un sort), dégâts et états. N'écrit rien.
+ */
+async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<CoupsResolus> {
   const phrases: string[] = [];
+  const parLigne: CoupsResolus["parLigne"] = new Map();
   const effets: ResolvedEffect[] = [];
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const datees = new Map<string, Set<string>>();
@@ -126,13 +147,28 @@ async function jouerLesCoups(
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
+    const suiteDeLigne = parLigne.get(ligne.id) ?? { degats: [], conditions: [], retenuPar: [] };
+    if (issue.degats) suiteDeLigne.degats.push(issue.degats);
+    suiteDeLigne.conditions.push(...issue.conditions);
+    if (issue.conditions.some((c) => ETATS_QUI_ARRETENT.has(c))) suiteDeLigne.retenuPar.push(du);
+    parLigne.set(ligne.id, suiteDeLigne);
     const suite = [issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null, issue.conditions.length > 0 ? issue.conditions.join(", ") : null].filter(Boolean).join(", ");
     const referme = coupQuiReferme(du.coup, issue);
     if (referme) refermees.add(du.zone.instanceId);
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}${referme ? ` ; ${du.zone.label} se referme` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
+  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, parLigne };
+}
 
+/**
+ * Joue des coups de zone : les lance, écrit dégâts et états, puis date chaque
+ * zone sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
+ */
+async function jouerLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<string[]> {
+  if (p.coups.length === 0) return [];
+  const r = await resoudreLesCoups(supabase, p);
+  const { phrases, effets, defenses, surDesPj } = r;
   if (effets.length > 0) {
     // V4-173 : la fenêtre d'une réaction aux dégâts subis s'ouvre d'abord ; la concentration de ces PJ attend sa reprise.
     const fenetres = await fenetresApresDegatsALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, coups: surDesPj, callerIsGm: p.callerIsGm, locale: "fr" });
@@ -154,6 +190,14 @@ async function jouerLesCoups(
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
+  phrases.push(...(await ecrireLesSuites(supabase, p, r)));
+  return phrases;
+}
+
+/** Les suites des coups : Résistances légendaires décomptées, zones datées « une fois par tour », pièges refermés. */
+async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick<CoupsResolus, "employees" | "datees" | "refermees">): Promise<string[]> {
+  const { employees, datees, refermees } = r;
+  const phrases: string[] = [];
   // V4-115 (F3) : les Résistances employées, décomptées sur la ligne du monstre (journal du MJ, ou écriture signée).
   if (employees.size > 0) {
     const resolus: ResolvedEffect[] = [...employees].flatMap(([id, n]) =>
@@ -383,6 +427,60 @@ export async function zonesALaBascule(
     }
   }
   return phrases;
+}
+
+/**
+ * V4-132 — le pas d'un PNJ du solo, PENDANT son tour : le moteur des PNJ tient
+ * places, PV et états en mémoire et les écrit à la fin. Les zones où il entre
+ * sont lancées ici (sauvegardes, dégâts, états) ; leurs suites s'écrivent tout
+ * de suite (zone datée « une fois par tour », piège refermé, Résistance
+ * légendaire), mais dégâts et états reviennent à l'appelant, qui les tient en
+ * mémoire avec les siens. Un coup qui retient (Vitesse 0) l'arrête où il est
+ * entré : `arret`. Le relevé de fin de tour (`zonesAuPasDesPnj`) ne le refrappe
+ * pas, la zone étant datée.
+ *
+ * Coût (docs/QUOTAS.md) : rien sans zone où il entre ; sinon le bonus de
+ * sauvegarde de la créature, une écriture de son usage du tour, et une par
+ * piège refermé.
+ */
+export async function coupsDuPasEnMemoire(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    scene: ScèneDesZones;
+    mover: CombatParticipantRow;
+    avant: Point;
+    apres: Point;
+    callerId: string;
+    /** Les zones déjà frappées pendant ce tour des PNJ (`<ligne>|<clé>`), tenues par l'appelant ; complété ici. */
+    frappes: Set<string>;
+  },
+): Promise<{ phrases: string[]; degats: { amount: number; damage_type: string }[]; conditions: string[]; arret: Point | null }> {
+  const rien = { phrases: [], degats: [], conditions: [], arret: null };
+  if (estObjetDeSort(p.mover) || p.scene.zones.length === 0) return rien;
+  const stamp = turnStamp(p.combat.round, p.combat.turn_index);
+  const cle = porteurDeLaLigne(p.mover, p.pcEntityIds);
+  const deja = dejaFrappeSur(p.mover, stamp);
+  const dus = coupsALEntree({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: (c) => deja(c) || p.frappes.has(`${p.mover.id}|${c}`) });
+  if (dus.length === 0) return rien;
+  const params: ParamsDesCoups = { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups: dus.map((du) => ({ ligne: p.mover, du })), stamp, callerId: p.callerId, callerIsGm: true };
+  const r = await resoudreLesCoups(supabase, params);
+  for (const du of dus) p.frappes.add(`${p.mover.id}|${du.cle}`);
+  // La zone datée s'ajoute à celles du tour : la ligne en mémoire n'a pas les dates écrites plus tôt dans ce tour.
+  const datees = new Map([...r.datees].map(([id, cles]) => [id, new Set([...cles, ...[...p.frappes].filter((f) => f.startsWith(`${id}|`)).map((f) => f.slice(id.length + 1))])]));
+  const phrases = [...r.phrases, ...(await ecrireLesSuites(supabase, params, { ...r, datees }))];
+  const suite = r.parLigne.get(p.mover.id) ?? { degats: [], conditions: [], retenuPar: [] };
+  let arret: Point | null = null;
+  for (const du of suite.retenuPar) {
+    const pt = pointDEntree(du.zone, du.coup, p.avant, p.apres);
+    if (pt) arret = pt;
+    if (pt) break;
+  }
+  return { phrases, degats: suite.degats, conditions: suite.conditions, arret };
 }
 
 /**
