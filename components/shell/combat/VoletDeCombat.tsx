@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { epuisementDesEtats, etatsAvecEpuisement, sansMarqueDEpuisement } from "@/src/core/rules/epuisement";
 import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
@@ -12,6 +13,10 @@ import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMai
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
+import SelecteurDAllure from "./SelecteurDAllure";
+import { cleDuTour } from "@/lib/ui/allureDuTour";
+import { changerDeHauteur } from "@/lib/ui/planCombatApi";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
 import OrdreDesEffets from "./OrdreDesEffets";
@@ -65,6 +70,8 @@ export interface LigneMonstre {
   conditions: string[];
   /** V4-166 : le sort tenu en concentration (ligne du combat), affiché dans la capsule des états. */
   concentration?: string | null;
+  /** V4-182 : ses vitesses d'escalade, de nage et de vol (mètres), lues dans son bloc de statistiques ; absentes, inconnues. */
+  vitesses?: { climb?: number; swim?: number; fly?: number };
   /** V4-185 : l'ordre des effets simultanés posé par le MJ sur sa ligne (absent : soins d'abord). */
   ordreDesEffets?: PreferenceDOrdre;
 }
@@ -130,8 +137,11 @@ function HautDuVolet({
   ordre,
   corrections,
   mourant,
+  allure,
 }: {
   corrections?: ReactNode;
+  /** V4-182 (esquisse A) : sous la capsule du tour d'un PJ, comment son jeton bouge. */
+  allure?: ReactNode;
   /** V4-166 : à 0 PV, le bloc des jets contre la mort, en tête du volet. */
   mourant?: ReactNode;
   bandeau: Parameters<typeof BandeauDeCombat>[0];
@@ -146,6 +156,7 @@ function HautDuVolet({
       {corrections}
       {mourant}
       {tour && <CapsuleDuTour tour={tour.capsule} reactionDepensee={tour.reactionDepensee} />}
+      {tour && allure}
       {tour && ordre}
       <CapsuleDesEtats {...etats} />
     </div>
@@ -265,6 +276,39 @@ function SectionCorrections({ etat, ca, tempHp, initiative }: { etat: EtatCorrec
   );
 }
 
+/**
+ * V4-182 (esquisse A) — monter, descendre ou se poser (▲▼ de la capsule) : un geste, une requête,
+ * puis la vue se relit (les états et le budget viennent du serveur).
+ */
+function useHauteur({ campaignId, tour, apres }: { campaignId: string; tour: TourDuVolet | null; apres: () => void }) {
+  const t = useTranslations("voletCombat");
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  async function changer(metres: number) {
+    if (!tour) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await changerDeHauteur(campaignId, tour.combatId, tour.participantId, metres, t("erreurGeste"));
+      apres();
+    } catch (e) {
+      console.error("Changement de hauteur en échec", e);
+      setErreur(e instanceof Error ? e.message : t("erreurGeste"));
+    } finally {
+      setOccupe(false);
+    }
+  }
+  return { occupe, erreur, changer };
+}
+
+function ErreurHauteur({ erreur }: { erreur: string | null }) {
+  return erreur ? (
+    <p role="alert" className="px-3 text-xs text-danger">
+      {erreur}
+    </p>
+  ) : null;
+}
+
 function capsule(tour: TourDuVolet | null, vitesseDeLaFiche?: number) {
   // La vitesse connue après un pas (Ralenti compris) prime ; sinon celle de la fiche calculée.
   return tour
@@ -280,8 +324,34 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
   // Le MJ en combat écrit par la route de correction (valeur absolue, « À la main » au journal) ; sinon, les routes de la fiche.
   const parCorrection = estMj && tour !== null;
   const occupe = contexte.busy || corr.occupe;
+  const capsuleDuPj = capsule(tour, contexte.vitesseMetres);
+  const hauteur = useHauteur({
+    campaignId,
+    tour,
+    apres: () => {
+      void contexte.relire();
+      apresGeste?.();
+    },
+  });
   return (
     <HautDuVolet
+      allure={
+        tour && capsuleDuPj ? (
+          <>
+            <SelecteurDAllure
+              participantId={tour.participantId}
+              cle={cleDuTour(tour.combat)}
+              vitesses={contexte.vitesses}
+              saut={contexte.saut}
+              dejaParcouru={Math.max(0, capsuleDuPj.capsule.metresTotal - capsuleDuPj.capsule.metresRestants)}
+              hauteur={hauteurEnVol(contexte.conditions)}
+              onHauteur={(m) => void hauteur.changer(m)}
+              occupe={occupe || hauteur.occupe}
+            />
+            <ErreurHauteur erreur={hauteur.erreur} />
+          </>
+        ) : undefined
+      }
       corrections={parCorrection && corr.ouvert ? <SectionCorrections etat={corr} ca={tour?.caDuCombat ?? jauges.ac} tempHp={contexte.tempHp} initiative={tour?.initiative ?? null} /> : <ErreurCorrection etat={corr} />}
       bandeau={{
         nom: contexte.name,
@@ -308,7 +378,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
         onAjouter: (nom) => void contexte.ecrire("conditions", { add: nom }),
         concentration: contexte.concentration ? { sort: contexte.concentration, ...(droits.etats ? { onRompre: () => void contexte.rompreConcentration() } : {}) } : null,
       }}
-      tour={capsule(tour, contexte.vitesseMetres)}
+      tour={capsuleDuPj}
       ordre={<OrdreDesEffets valeur={contexte.ordreDesEffets} occupe={contexte.busy} permis={estMj || contexte.controls !== undefined} onChoisir={(preference) => void contexte.ecrire("effect-order", { preference })} />}
       mourant={contexte.mourant}
     />
@@ -321,9 +391,12 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const droits = droitsDuVolet({ estMj, commandes: TOUTES_LES_COMMANDES });
-  const droitsMonstre: DroitsVolet = { ...droits, epuisement: false, inspiration: false };
+  // V4-94 (esquisse A) : son Épuisement, tenu sur sa ligne, se corrige comme celui d'un personnage.
+  const droitsMonstre: DroitsVolet = { ...droits, inspiration: false };
+  const epuisement = epuisementDesEtats(ligne.conditions);
   const corr = useCorrections({ campaignId, tour, apresGeste });
   const parCorrection = estMj && tour !== null;
+  const hauteur = useHauteur({ campaignId, tour, apres: () => apresGeste?.() });
 
   async function ecrire(correctif: { hpCurrent: number } | { conditions: string[] }) {
     setOccupe(true);
@@ -363,7 +436,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           identite: ligne.identite,
           ca: ligne.ca,
           pv: { current: ligne.hpCurrent, max: ligne.hpMax, temp: ligne.tempHp },
-          epuisement: null,
+          epuisement: { valeur: epuisement, max: 6 },
           inspiration: null,
           droits: droitsMonstre,
           occupe: occupe || corr.occupe,
@@ -371,13 +444,17 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
             const valeur = valeurApresDelta(ligne.hpCurrent, delta, ligne.hpMax);
             void (parCorrection ? corr.corriger({ kind: "hp", value: valeur }) : ecrire({ hpCurrent: valeur }));
           },
-          onEpuisement: () => {},
+          onEpuisement: (delta) => {
+            const valeur = valeurApresDelta(epuisement, delta, 6);
+            void (parCorrection ? corr.corriger({ kind: "exhaustion", value: valeur }) : ecrire({ conditions: etatsAvecEpuisement(ligne.conditions, valeur) }));
+          },
           onInspiration: () => {},
           ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
           corrections: { visible: parCorrection, onOuvrir: corr.basculer },
         }}
         etats={{
-          conditions: ligne.conditions,
+          // La marque d'Épuisement se lit sur sa jauge, pas parmi les états.
+          conditions: sansMarqueDEpuisement(ligne.conditions),
           etatsDisponibles,
           permis: droits.etats,
           occupe,
@@ -386,6 +463,22 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           concentration: ligne.concentration ? { sort: ligne.concentration } : null,
         }}
         tour={capsule(tour)}
+        allure={
+          tour && ligne.vitesses ? (
+            // V4-182 : à la table, le mouvement d'un monstre n'est pas compté ; l'allure va au journal, sans saut.
+            <>
+              <SelecteurDAllure
+                participantId={tour.participantId}
+                cle={cleDuTour(tour.combat)}
+                vitesses={ligne.vitesses}
+                hauteur={hauteurEnVol(ligne.conditions)}
+                onHauteur={(m) => void hauteur.changer(m)}
+                occupe={occupe || hauteur.occupe}
+              />
+              <ErreurHauteur erreur={hauteur.erreur} />
+            </>
+          ) : undefined
+        }
         ordre={estMj ? <OrdreDesEffets valeur={ligne.ordreDesEffets} occupe={occupe} permis onChoisir={(preference) => void poserOrdre(preference)} /> : undefined}
       />
       {erreur && (

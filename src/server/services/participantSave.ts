@@ -1,10 +1,11 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { BonusDie } from "@/src/core/rules/sheet";
-import type { Ability } from "@/src/core/rules/abilities";
+import type { Ability, Skill } from "@/src/core/rules/abilities";
 import { monsterSaveBonus } from "@/src/core/rules/targeting";
 import { zActionsBlockData, zLegendaryActionsBlockData, zStatBlockBlockData, zTraitsBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { formatFormulaNode } from "@/src/core/formula/format";
@@ -62,7 +63,7 @@ const SANS_SITUATION: SituationDeSauvegarde = { avantage: "normal", bonus: 0, ra
  */
 export async function targetSaveBonus(
   supabase: TypedClient,
-  params: { target: CombatParticipantRow; isPc: boolean; ability: string; campaignId: string; worldId: string; locale: Locale; source?: SourceDeSauvegarde }
+  params: { target: CombatParticipantRow; isPc: boolean; ability: string; /** V4-182 : un test de compétence (Acrobaties à l'atterrissage) au lieu d'une sauvegarde. */ skill?: Skill; campaignId: string; worldId: string; locale: Locale; source?: SourceDeSauvegarde }
 ): Promise<{ bonus: number; hint: string | null; dice: BonusDie[]; situation: SituationDeSauvegarde; /** V4-115 (F3) : ses Résistances légendaires restantes (un monstre qui a le trait). */ legendaire?: number }> {
   const ability = params.ability.toLowerCase();
   const etats = Array.isArray(params.target.conditions) ? params.target.conditions.filter((c): c is string => typeof c === "string") : [];
@@ -71,6 +72,10 @@ export async function targetSaveBonus(
     const brute = await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale);
     // V3.1-169 (ADR 0077) : les auras reçues sur le plan (Aura de protection) comptent pour la sauvegarde.
     const ctx = brute ? await withReceivedAuras(supabase, brute, { campaignId: params.campaignId, locale: params.locale, callerIsGm: true }) : null;
+    if (params.skill && ctx) {
+      const competence = ctx.sheet.skills[params.skill];
+      return { bonus: competence.mod, hint: null, dice: competence.dice, situation: SANS_SITUATION };
+    }
     const save = ctx?.sheet.savingThrows[ability as keyof typeof ctx.sheet.savingThrows];
     // V3.1-156 (ADR 0074) : un PJ béni ajoute son 1d4, lancé par le serveur avec le d20.
     if (save && ctx) return { bonus: save.mod, hint: null, dice: save.dice, situation: faits ? sauvegardeEnSituation(ctx.sheet, ability as Ability, faits) : SANS_SITUATION };
@@ -80,7 +85,9 @@ export async function targetSaveBonus(
     if (monster?.statBlock) {
       const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
       const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })), dansSonAntre(params.target.conditions));
-      return { bonus: monsterSaveBonus(monster.statBlock, ability), hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
+      // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+      const epuisement = malusDEpuisement(epuisementDesEtats(params.target.conditions as readonly unknown[] | null));
+      return { bonus: monsterSaveBonus(monster.statBlock, ability) + epuisement, hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
     }
   }
   return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [], situation: SANS_SITUATION };

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { effetsPourLeJoueur } from "@/src/core/rules/afflictions";
 import { z } from "zod";
 import { getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +67,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // V3.1-109 : `controls` dit à la fiche quelles commandes montrer à CET appelant.
   return NextResponse.json(
     // V3.1-131 : les effets que porte le personnage (onglet Actions, « Sur la scène ») — déjà lus pour la fiche.
-    { sheet: ctx.sheet, hitDiceTotals: ctx.hitDiceTotals, runtimeState, controls, effects: ctx.activeEffects, spellActivations },
+    // V4-94 (règle 5) : un mal ignoré ne part pas tant qu'il dort, puis sans son nom.
+    { sheet: ctx.sheet, hitDiceTotals: ctx.hitDiceTotals, runtimeState, controls, effects: effetsPourLeJoueur(ctx.activeEffects), spellActivations },
     { status: 200 }
   );
 }

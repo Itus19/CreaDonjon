@@ -34,7 +34,8 @@ import { useProfilsLegendaires } from "./initiative/useProfilsLegendaires";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanAvecZones from "./combat/PlanAvecZones";
-import { zTurnUsage } from "@/src/core/rules/rollWindow";
+import { turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { budgetForTurn } from "@/src/core/rules/turnBudget";
 import OffreOpportunite from "./combat/OffreOpportunite";
 import OffreReaction from "./combat/OffreReaction";
 import { reactionsDuCombat } from "@/lib/ui/offresReaction";
@@ -46,11 +47,15 @@ import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type Entr
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import FenetreDeDemande from "./combat/FenetreDeDemande";
+import FenetreDeChute from "./combat/FenetreDeChute";
+import { chuteALaTable } from "@/src/core/rules/enVol";
 import InitiativesAttendues from "./combat/InitiativesAttendues";
 import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
+import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
+import { estUnTest } from "@/lib/ui/sauvegardes";
 
 /**
  * L'outil Initiative du MJ (V3.1-38, specs/outils-mj.md §5) : une ligne par
@@ -178,6 +183,13 @@ export default function InitiativeTracker({
       setErreur(e instanceof Error ? e.message : t("erreurLecture"));
     });
   };
+  /** V4-182 (esquisse A) : qui tombe du ciel (en l'air et À terre ou neutralisé), d'après les lignes déjà lues. */
+  const chutes = combat?.status === "running"
+    ? participants.flatMap((p) => {
+        const c = chuteALaTable(Array.isArray(p.conditions) ? p.conditions.filter((x): x is string => typeof x === "string") : []);
+        return c ? [{ id: p.id, label: p.label, ...c }] : [];
+      })
+    : [];
   /** V4-67 (esquisse A) : les actions préparées à rappeler, pendant le tour d'un ennemi de qui les tient. */
   const prets = combat ? pretsARappeler(participants, combat) : [];
   const clePret = (r: (typeof prets)[number]) => `${r.holderId}:${actif?.id ?? ""}:${combat?.round ?? 0}`;
@@ -543,8 +555,21 @@ export default function InitiativeTracker({
   /** V3.1-170 : un jeton lâché (ou retiré) sur le plan ; la route répond avec le mouvement du tour. Un refus lève, le plan le montre. */
   async function deplacerSurLePlan(id: string, position: Point | null) {
     if (!combat) return null;
-    const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"));
-    setParticipants((prev) => prev.map((x) => (x.id === id ? { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null } : x)));
+    // V4-182 : l'allure ou le saut choisis dans la capsule du tour (volet de la sélection) partent avec le pas.
+    const cle = cleDuTour({ round: combat.round, turnIndex: combat.turn_index });
+    const reponse = await deplacerJeton(campaignId, combat.id, id, position, t("plan.erreurDeplacement"), maniereDuPas(id, cle));
+    apresLePas(id, cle);
+    // V4-182 : le mouvement dépensé (cumulé du tour) rafraîchit aussi la capsule du volet, sans relire le combat.
+    const mouvement = reponse.movement;
+    setParticipants((prev) =>
+      prev.map((x) => {
+        if (x.id !== id) return x;
+        const place = { ...x, pos_x: reponse.position?.x ?? null, pos_y: reponse.position?.y ?? null };
+        if (!mouvement) return place;
+        const usage = turnUsageOf(x.turn_usage);
+        return { ...place, turn_usage: { ...usage, budget: { ...budgetForTurn(usage.budget, cle), moved: mouvement.moved } } };
+      })
+    );
     setPasDuPlan((n) => n + 1);
     if (reponse.movement) {
       const vitesse = reponse.movement.speed;
@@ -821,6 +846,7 @@ export default function InitiativeTracker({
             <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />
           </FenetreDeDemande>
         )}
+        {chutes.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chutes} onResolue={relireApresOffre} />}
         {fenetreDemande && (() => {
           const { demande, refus, termine } = fenetreDemande;
           const offre = offres.find((o) => idDOffre(o) === demande.id);
@@ -832,7 +858,7 @@ export default function InitiativeTracker({
           return (
             <FenetreDeDemande
               variante="modale"
-              titre={tFenetre(demande.genre === "sauvegarde" ? "titreSauvegarde" : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
+              titre={tFenetre(demande.genre === "sauvegarde" ? (sauvegarde && estUnTest(sauvegarde) ? "titreTest" : "titreSauvegarde") : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
               note={demande.genre === "pret" ? tFenetre("notePret") : tFenetre("note", { nom: demande.qui })}
               refus={refus ?? (disparue ? tFenetre(cleDuRefus("mj"), { nom: demande.qui }) : null)}
               termine={termine}
@@ -895,7 +921,7 @@ export default function InitiativeTracker({
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
-          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable {...peindre} />
+          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable {...peindre} cleDuTour={`${combat.round}:${combat.turn_index}`} />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
           {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map((r) => pretUI(r))}</div>}

@@ -1,3 +1,4 @@
+import { epuisementDesEtats } from "./epuisement";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
@@ -7,6 +8,7 @@ import { MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "./objetsJetes";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
+import { libelleEnVol } from "./enVol";
 import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
 /**
@@ -79,7 +81,9 @@ export function vitesseRalentie(vitesseMetres: number, conditions: readonly stri
   if (conditions.includes(MARQUE_IMMOBILISE) || conditions.includes(MARQUE_PRIS_AU_PIEGE)) return 0;
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
   // V4-130 : Coup au jarret retire aussi 4,5 m (il s'ajoute au Ralentissement : deux effets différents).
-  return vitesseAuJarret(ralenti ? Math.max(0, vitesseMetres - RALENTISSEMENT_METRES) : vitesseMetres, conditions);
+  // V4-94 : l'Épuisement d'un PNJ (marque de sa ligne) retire 1,5 m par niveau.
+  const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions));
+  return vitesseAuJarret(ralenti ? Math.max(0, epuise - RALENTISSEMENT_METRES) : epuise, conditions);
 }
 
 /** Ce que la botte de l'arme fait après un jet d'attaque. `mastery` : la clé de botte de l'arme, si elle est maîtrisée. */
@@ -218,7 +222,13 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_IMMOBILISE) return "Vitesse 0";
   if (condition === MARQUE_PRIS_AU_PIEGE) return "Pris au piège";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
+  // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).
+  const epuise = epuisementDesEtats([condition]);
+  if (epuise > 0) return `Épuisement ${epuise}`;
   if (parseAideMarker(condition)) return "Aidé";
+  // V4-182 : en l'air à la table (« En l'air : 6 m »).
+  const enVol = libelleEnVol(condition);
+  if (enVol) return enVol;
   if (lireDefenseMultiattaque(condition)) return "Défense contre les attaques multiples";
   if (condition === MARQUE_HESITATION) return "Hésitant";
   if (condition === MARQUE_OUVERTURE) return "Ébranlé";

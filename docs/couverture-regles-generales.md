@@ -32,23 +32,23 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Effets simultanés (qui choisit l'ordre) | Jouée | chaque personnage pose d'avance sa préférence (soins d'abord, dégâts d'abord, ordre d'arrivée : `ordre_des_effets`, pastilles sous la capsule du tour et sous l'en-tête solo), lue par les effets de chaque tour quand deux tombent ensemble ; le MJ pose celle d'un monstre sur sa ligne | V4-90, V4-183, V4-185 |
 | Lumière vive, faible, ténèbres ; visibilité réduite ou nulle | Jouée | `perception.ts`, `planView.ts` (V3.2-139) | — |
 | Vision dans le noir, vision aveugle, perception des vibrations, vision véritable | Jouée | `perception.ts` | — |
-| Abri | En partie | calculé quand un plan existe ; sans plan, rien | **V4-93** |
+| Abri | En partie | calculé quand un plan existe ; sans plan, rien : le lieu ne dit pas encore s'il abrite | V4-93, **V4-188** |
 | Attaquant ou cible qu'on ne voit pas | Jouée | états Aveuglé et Invisible (`coverage.ts`) | — |
 | Coup critique, types de dégâts, résistance, vulnérabilité, immunité | Jouée | `action.ts`, `adjustDamage` | — |
 | Points de vie temporaires | Jouée | `tempHp.ts` | — |
 | 0 PV, jets contre la mort, stabilisation, mort directe | Jouée | `deathSaves.ts` | — |
-| Assommer une créature | Rien | | **V4-93** |
+| Assommer une créature | Jouée en solo | « je l'assomme » sur un coup de corps à corps qui mettrait à 0 PV : 1 PV et Inconscient (`knock_out` de `deal_damage`, `turn.ts`) ; un ennemi assommé ne compte plus au combat. Restent : la table, le réveil par des soins ou après un repos court | V4-93, **V4-189** |
 | Repos court, repos long, dés de vie | Jouée | `shortRest.ts`, `sleepRest.ts`, `sleepInterrupt.ts` | — |
-| Portée normale et longue, attaque à distance au contact | Rien de trouvé | | **V4-93** |
-| Munitions, chargement, lancer, allonge | En partie | les propriétés sont sur la fiche de l'arme ; leur effet reste à vérifier | **V4-93** |
-| Arme improvisée | Rien | | **V4-93** |
-| Combat monté, combat sous l'eau | Rien | | **V4-93** |
-| Briser un objet (CA, PV, seuil de dégâts) | Rien | seul le DD pour forcer une porte existe (`fineDc.ts`) | **V4-93** |
-| Sauter, grimper, nager, ramper, terrain difficile | Jouée | coût par mètre cumulé (`deplacement.ts`, chiffres dans `data/srd/deplacement-2024.json`) ; solo sur le plan : « je grimpe / nage / saute par-dessus… », plus court chemin au coût (zones, sol du lieu, tas et débris), saut d'après la fiche avec ou sans élan, Acrobaties DD 10 à l'atterrissage en terrain difficile ; table : ramper et terrain difficile comptés au pas. Restent l'allure choisie à la table, le saut en hauteur, l'eau sur le plan | V4-91, **V4-182** |
-| Voler, vol stationnaire, chuter en vol | En partie | solo : « je vole vers… » avec une vitesse de vol, au-dessus des meubles ; `tombeEnVol` existe, mais aucun état ne dit qu'une créature est en l'air | V4-91, **V4-182** |
-| Se relever, espace occupé, traverser l'espace d'une créature | Jouée | se relever et ramper (V4-68) ; traverser : un ennemi de sa taille barre le passage du personnage en solo, une créature non alliée est un terrain difficile (solo et table) ; on ne s'arrête pas sur une place occupée (`freePlaces`) ; les PNJ du solo ne lisent pas encore l'espace du personnage | V4-91, **V4-182** |
+| Portée normale et longue, attaque à distance au contact | Jouée en solo | désavantage au-delà de la portée normale, refus au-delà de la longue, désavantage avec un ennemi debout au contact (`armesEtArmures.ts`, `tirDuPj.ts`) ; distance du plan, sinon de la zone. Reste la table | V4-93, **V4-189** |
+| Munitions, chargement, lancer, allonge | En partie | solo : une munition par tir retirée du sac, refus sans munition, la moitié rendue à la fin du combat ; Chargement : une attaque par action (sauf Expert en arbalète) ; Lancer : « je lance ma dague » prend la portée de lancer ; arme lourde : désavantage sous 13 (fiche, partout). Restent la table, l'arme lancée qui reste au sol, l'allonge du personnage pour l'attaque d'opportunité | V4-93, **V4-189** |
+| Arme improvisée | Dans le noyau | 1d4, sans maîtrise, portée de lancer 6/18 m (`ARME_IMPROVISEE`, chiffres dans les données) ; aucune phrase ne la joue encore | V4-93, **V4-189** |
+| Combat monté, combat sous l'eau | En partie | sous l'eau, en solo : corps à corps sans vitesse de nage ni arme perforante au désavantage, tir raté d'office au-delà de la portée normale, désavantage en deçà. Restent la résistance au feu sous l'eau et tout le combat monté | V4-93, **V4-188** |
+| Briser un objet (CA, PV, seuil de dégâts) | Dans le noyau | CA selon la matière, PV selon la taille et la solidité, immunités, seuil de dégâts, même forme que les pans de mur (`profilDObjet`, `frapperUnObjet`) ; forcer reste un test (`fineDc.ts`). Reste à viser un objet en jeu | V4-93, **V4-189** |
+| Sauter, grimper, nager, ramper, terrain difficile | Jouée | coût par mètre cumulé (`deplacement.ts`, chiffres dans `data/srd/deplacement-2024.json`) ; solo sur le plan : « je grimpe / nage / saute par-dessus… », plus court chemin au coût (zones, sol du lieu, tas et débris), saut d'après la fiche avec ou sans élan, Acrobaties DD 10 à l'atterrissage en terrain difficile ; table : ramper et terrain difficile comptés au pas, l'allure choisie sous la capsule du tour (Marcher, Grimper, Nager, Voler) et « Sauter… » (longueur ou hauteur, élan, portée vérifiée par le serveur).; en solo un meuble bas (hauteur connue) demande Athlétisme DD 10, trop haut refuse le saut, l'élan veut 3 m libres derrière ; à la table, pinceaux eau (nage), paroi (escalade) et vide (refusé à pied), Acrobaties DD 10 à l'atterrissage par la fenêtre des sauvegardes. à la table aussi, obstacle bas (Athlétisme DD 10, raté : revient devant) et haut (pas de saut), trace d'élan de 3 m. Reste le Mur d'épines en solo | V4-91, V4-182, **V4-186** |
+| Voler, vol stationnaire, chuter en vol | Jouée | solo : « je m'envole (à 6 m) », « je vole vers… », « je me pose » ; à terre ou neutralisé en l'air, la chute (1d6 par 3 m) ; table : « Voler » sous la capsule du tour, hauteur ▲▼ payée en mètres de vol, badge sur le jeton, fenêtre de chute des deux côtés (dés de l'app, vrais dés ; posé sans dommage pour un vol stationnaire, par le MJ). Reste le Mur de vent qui laisse passer qui vole | V4-91, V4-182, **V4-186** |
+| Se relever, espace occupé, traverser l'espace d'une créature | Jouée | se relever et ramper (V4-68) ; traverser : un ennemi de sa taille barre le passage du personnage en solo, une créature non alliée est un terrain difficile (solo et table) ; on ne s'arrête pas sur une place occupée (`freePlaces`) ; les PNJ du solo lisent aussi les zones de terrain difficile et l'espace des autres | V4-91, V4-182 |
 | Les quinze états | En briques (V4-105) | Empoigné et À terre joués en entier (V4-68) | V4-56 |
-| Épuisement | En partie | le niveau se compte (faim, route, repos) ; son effet sur les jets est à vérifier | V4-56 |
+| Épuisement | Jouée | le niveau se compte (faim, route, repos, maladie) ; la fiche du PJ retranche 2 par niveau à chaque test d20 (attaque, sauvegarde, test, initiative, jet contre la mort) et 5 pieds par niveau à la Vitesse (`appliquerLEpuisement`) ; un PNJ porte la marque `epuisement:<n>` sur sa ligne, lue par tous ses jets d20 (`resoudreJetPnj`, sauvegardes, attaques) et sa Vitesse | V4-56, V4-94 |
 | Concentration | Jouée pour le personnage | absente pour les PNJ lanceurs | V4-60 |
 | Sorts : emplacements, composantes, rituels, zones, durée | En partie | | V4-55 |
 | Téléportation, télépathie, métamorphose, illusions, possession | Selon l'effet | ce sont des effets de fiches | V4-54, V4-55, V4-60 |
@@ -62,7 +62,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Pièces et monnaie | Jouée | `currency.ts` | — |
 | Acheter, vendre, revendre à moitié prix | Jouée | `trade.ts` (ADR 0110) | prix selon le lieu : V4-83 à V4-88 |
 | Armes et bottes d'arme | Jouée | `weaponMastery.ts` | — |
-| Armure : sans formation, Force minimale, désavantage en Discrétion, temps pour l'enfiler | Rien | les champs sont sur la fiche, le moteur ne les lit pas | **V4-93** |
+| Armure : sans formation, Force minimale, désavantage en Discrétion, temps pour l'enfiler | Jouée | la fiche dérivée les lit (`effetsDeLArmure`) : vitesse réduite de 3 m, désavantage en Discrétion, sans formation désavantage à tout d20 de Force et de Dextérité et aucun sort, bouclier sans formation sans CA ; rien n'est stocké. Le temps d'enfiler : V4-185. Reste l'armure de mithral, qui lève Force et Discrétion | V4-93, V4-185, **V4-189** |
 | Outils : test avec un outil, maîtrise, avantage si la compétence est maîtrisée, DD de l'entrée « Utilisation » | Jouée | `outils.ts` : maîtrise de l'outil (fiche dérivée `toolProficiencies`) ajoute le bonus, avantage si la compétence l'est aussi ; les 36 outils et leurs DD d'utilisation dans `data/srd/actions-2024.json` ; solo : les outils de voleur jouent sur le jet, plus sur le DD ; table : menu « Utiliser… » | V4-90 |
 | Capacité de charge | Jouée | `encumbrance.ts` | — |
 | Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts` | V4-80 |
@@ -83,12 +83,12 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Allure de voyage, terrain, routes | Jouée | `src/core/voyage/terrain.ts`, `vitesse.ts` | — |
 | Créer un historique | En partie | formulaire maison | V4-58, V4-63 |
 | Malédictions, créatures et objets maudits | Rien | | **V4-95** |
-| Contagions magiques (trois exemples) | Rien | les épidémies du monde existent, pas la règle sur un personnage | **V4-94** |
+| Contagions magiques (trois exemples) | Jouée | `src/core/rules/afflictions.ts` (données `data/srd/afflictions-2024.json`) : incubation, aube, repos long, crise, onguent, remèdes, immunité ; propagation (émanation au début du tour, contact à l'empoignade), convalescence ; le MJ expose (page Afflictions, « Un jour passe », « Trois jours de repos ») ; l'épidémie d'une ville vers un personnage reste au MJ | V4-94 |
 | Froid et chaleur extrêmes, eau profonde, eau glaciale, altitude, glace, vent fort, fortes précipitations | Rien | la météo se calcule (`src/core/weather`), sans effet de règle | **V4-92** |
 | Chute, feu, suffocation | Rien | | **V4-92** |
 | Déshydratation, malnutrition | Jouée | `survival.ts` | — |
-| Peur et tension mentale | Rien | | **V4-94** |
-| Poisons : acheter, récolter, appliquer ; quatorze exemples | Rien | la table est dans `data/srd/srd-2024.json`, non lue | **V4-94** (plantes toxiques : V4-77) |
+| Peur et tension mentale | Jouée | `afflictions.ts` : `effrayer` (effets en plus), `grandStress`, effets prolongés court, long, indéfini et leur fin ; le MJ les déclenche ; en solo, rien sans une règle qui les cite | V4-94 |
+| Poisons : acheter, récolter, appliquer ; quatorze exemples | En partie | `afflictions.ts` : les quatorze poisons et le poison basique, par leur voie (DD, durée, répétition, minuit, réveil, soins bloqués), arme enduite, récolte ; solo : « j'enduis », « je bois », « je recueille le poison » ; à la table : Gestes du MJ et page Afflictions. L'achat attend le marché noir | V4-94 (achat : V4-88 ; plantes toxiques : V4-77) |
 | Pièges : détecter, désamorcer ; huit exemples | Rien | | **V4-96** |
 | Budget de rencontre | Jouée | `encounter.ts` (outil du MJ) | — |
 | Fabrication d'objets magiques | Rien | | **V4-89** |
@@ -101,4 +101,4 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 
 ## 5. Les tickets nés de ce relevé
 
-V4-89 (fabriquer), V4-90 (les actions qui restent et les outils), V4-91 (se déplacer autrement, suite en V4-182), V4-92 (les dangers du milieu), V4-93 (l'emploi des armes et des armures, les combats particuliers), V4-94 (poisons, contagions, peur), V4-95 (malédictions, objets maudits, identifier un objet), V4-96 (pièges), V4-97 (train de vie, personnes à gages, sorts payants).
+V4-89 (fabriquer), V4-90 (les actions qui restent et les outils), V4-91 (se déplacer autrement, suite en V4-182 puis V4-186), V4-92 (les dangers du milieu), V4-93 (l'emploi des armes et des armures, les combats particuliers), V4-94 (poisons, contagions, peur), V4-95 (malédictions, objets maudits, identifier un objet), V4-96 (pièges), V4-97 (train de vie, personnes à gages, sorts payants).

@@ -242,6 +242,9 @@ export const MOVEMENT_MODE_VERBS_FR: Readonly<Record<"escalade" | "nage" | "vol"
   saut: ["je saute", "je bondis", "je m'elance", "je m elance", "je prends mon elan"],
 };
 
+/** V4-182 — « je me pose » : une créature en vol revient au sol (`etatDeVolApres`). */
+export const LANDING_WORDS_FR: readonly string[] = ["j'atterris", "j atterris", "je me pose", "je redescends", "je descends au sol", "je reprends pied"];
+
 /** V4-91 — « par-dessus la table » : le saut franchit le meuble nommé au lieu de le contourner. */
 export const JUMP_OVER_WORDS_FR: readonly string[] = ["par-dessus", "par dessus", "au-dessus", "au dessus"];
 
@@ -1332,3 +1335,16 @@ export const RELATIONSHIP_AXES_FR: Record<RelationshipAxisKey, RelationshipAxisD
 };
 
 export const fr = { RELATION_LABELS_FR } as const;
+
+/**
+ * V4-94 — les gestes du solo sur les poisons, en liste fermée
+ * (`premiereTournure`) : enduire son arme, boire ou s'appliquer une dose,
+ * recueillir le venin d'une créature. Normalisées sans accents.
+ */
+export const AFFLICTIONS_FR = {
+  enduire: ["j'enduis", "j enduis", "j'empoisonne ma lame", "j'empoisonne mon arme", "j'empoisonne mes fleches", "j'empoisonne mes carreaux", "j'applique le poison sur", "j'applique du poison sur", "je badigeonne"],
+  boire: ["je bois le poison", "je bois la dose", "j'avale le poison", "j'avale la dose", "je respire la poudre", "je me frotte avec"],
+  /** V4-94 : des jours de repos (« je me repose trois jours ») ; la durée, elle, vient de la phrase du temps. */
+  convalescence: ["je me repose", "je garde le lit", "je reste alite", "je reste alitee", "je me soigne", "convalescence", "je reprends des forces"],
+  recolter: ["je recueille le venin", "je recueille le poison", "je preleve le venin", "je preleve le poison", "j'extrais le venin", "j'extrais le poison", "je recolte le venin", "je recolte le poison", "je trais le venin"],
+} as const;

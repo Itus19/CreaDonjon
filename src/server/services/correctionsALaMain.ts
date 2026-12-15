@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, etatsAvecEpuisement } from "@/src/core/rules/epuisement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { decrireCorrection, rendreAuTour, type Correction } from "@/src/core/rules/correctionsALaMain";
@@ -55,9 +56,17 @@ export async function corrigerALaMain(
     }
     case "exhaustion":
     case "inspiration": {
-      // Un personnage seulement (bloc `character`) : une créature n'a ni épuisement suivi ni inspiration.
+      // Un personnage (bloc `character`) tient l'un et l'autre dans son état de jeu.
       const entityId = ligne.source_kind === "entity" ? ligne.entity_id : null;
-      if (!entityId || (await listBlocksByTypeForEntities(supabase, [entityId], "character")).length === 0) return { ok: false, reason: "not_a_character" };
+      const personnage = entityId !== null && (await listBlocksByTypeForEntities(supabase, [entityId], "character")).length > 0;
+      if (!personnage && c.kind === "exhaustion") {
+        // V4-94 : une créature tient son Épuisement sur sa ligne (marque `epuisement:<n>`), que ses jets lisent.
+        const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((x): x is string => typeof x === "string") : [];
+        const note = decrireCorrection(ligne.label, c, epuisementDesEtats(etats));
+        await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { conditions: etatsAvecEpuisement(etats, c.value) }, actorUserId: params.actorUserId, note, byHand: true });
+        return { ok: true, note };
+      }
+      if (!entityId || !personnage) return { ok: false, reason: "not_a_character" };
       const etat = await getEntityRuntimeState(supabase, entityId, params.campaignId);
       const note = decrireCorrection(ligne.label, c, c.kind === "exhaustion" ? etat.exhaustion : etat.inspiration);
       await applyRuntimeStateChange(supabase, {

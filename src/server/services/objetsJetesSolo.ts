@@ -54,7 +54,8 @@ export async function objetJeteSolo(
   const connus = new Set<string>(OBJETS_JETES_OU_POSES);
   const sac = (p.ctx.inventoryData?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "rule" && connus.has(i.ref.key) ? [{ key: i.ref.key }] : []));
   const geste = gesteDObjet(p.text, sac);
-  if (!geste) return null;
+  // Enduire une arme de poison, en solo, est à V4-94 (`afflictionsSolo` : la dose part au coup qui blesse) : jamais ici.
+  if (!geste || geste.activationId === "coat") return null;
 
   const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
   if (!lu) return null;

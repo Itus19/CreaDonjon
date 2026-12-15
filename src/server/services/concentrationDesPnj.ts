@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { combinerTous } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -102,7 +103,7 @@ export async function jetsDeConcentrationDesPnj(
       publiques.push(phrase);
       continue;
     }
-    const jet = concentrationCheck({ damage: v.degats, mod: bonus("con"), rollState: "normal" }, serverRng);
+    const jet = concentrationCheck({ damage: v.degats, mod: bonus("con") + malusDEpuisement(epuisementDesEtats(v.p.conditions as readonly unknown[] | null)), rollState: "normal" }, serverRng);
     const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
     if (jet.kept) {
       mj.push(`${v.p.label} garde sa concentration sur ${v.label} (${lu}).`);
