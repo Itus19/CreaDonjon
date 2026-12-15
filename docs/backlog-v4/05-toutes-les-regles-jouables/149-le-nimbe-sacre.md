@@ -12,11 +12,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Critères d'acceptation**
 - [x] Une goule qui débute son tour à 3 m d'un paladin de niveau 20 sous Nimbe sacré subit Charisme + maîtrise de dégâts radiants, en solo et à la table.
 - [x] Le paladin sous Nimbe sacré sauvegarde avec l'Avantage contre le souffle d'un fiélon.
-<<<<<<< HEAD
 - [x] Le relevé régénéré donne le Nimbe sacré jouable.
-=======
-- [ ] Le relevé régénéré donne le Nimbe sacré jouable.
->>>>>>> 3c47ff031dc1215941982aca1c33374fc79c1f9d
 - [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-146, V4-108 (PR 325), V4-131.
