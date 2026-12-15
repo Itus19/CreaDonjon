@@ -1,5 +1,5 @@
 {
-  "_lisezmoi": "V4-59 (ADR 0157) — ce que font les objets magiques du SRD 5.2.1, en briques : charges (`resources`), « lance un sort » (`activation` dont l'effet est `cast_spell`), bonus (`modifiers`), et ce que la fiche reçoit à l'obtention (`receives`). Lu par scripts/ingest-srd.ts (catégorie Magic-Items). Écrit d'après le texte du SRD, CC-BY-4.0. V4-132 : aussi les sept pièces d'équipement d'aventure qu'on jette ou qu'on pose (Acide, Feu grégeois, Eau bénite, Poison, Chausse-trappes, Billes, Piège à mâchoires), lues pour les objets ordinaires du SRD 5.2.1.",
+  "_lisezmoi": "V4-59 (ADR 0157) — ce que font les objets magiques du SRD 5.2.1, en briques : charges (`resources`), « lance un sort » (`activation` dont l'effet est `cast_spell`), bonus (`modifiers`), et ce que la fiche reçoit à l'obtention (`receives`). Lu par scripts/ingest-srd.ts (catégorie Magic-Items). Écrit d'après le texte du SRD, CC-BY-4.0. V4-132 : aussi les six pièces d'équipement d'aventure qu'on jette ou qu'on pose (Acide, Feu grégeois, Eau bénite, Chausse-trappes, Billes, Piège à mâchoires ; le Poison s'enduit par les afflictions de V4-94), lues pour les objets ordinaires du SRD 5.2.1.",
   "spell-scroll": {
     "receives": "spell",
     "activation": {
@@ -2476,90 +2476,6 @@
         }
       ],
       "durable_effects": []
-    }
-  },
-  "poison-basic": {
-    "_regle": "V4-132 : action Bonus : enduire une arme ; la prochaine fois qu'elle inflige des dégâts perforants ou tranchants, 1d4 dégâts de poison en plus ; 1 minute au plus.",
-    "activation": {
-      "activations": [
-        {
-          "id": "coat",
-          "label": {
-            "fr": "Enduire une arme de poison"
-          },
-          "cost": {
-            "action": "bonus",
-            "resources": [],
-            "consume_item": {
-              "key": "poison-basic",
-              "count": 1
-            }
-          },
-          "targets": {
-            "kind": "self"
-          },
-          "effects": [
-            {
-              "action": "apply_effect",
-              "who": "self",
-              "effect": "poisoned-weapon"
-            }
-          ],
-          "variants": null,
-          "passages": {
-            "effects.0": "Vous enduisez une arme ou jusqu'à trois munitions. Une créature qui subit des dégâts perforants ou tranchants de l'arme empoisonnée subit 1d4 dégâts de poison en plus."
-          }
-        }
-      ],
-      "durable_effects": [
-        {
-          "id": "poisoned-weapon",
-          "label": {
-            "fr": "Arme empoisonnée"
-          },
-          "conditions": [],
-          "modifiers": [
-            {
-              "target": "damage.weapon.piercing",
-              "op": "add",
-              "value": {
-                "op": "dice",
-                "count": 1,
-                "faces": 4
-              },
-              "damage_type": "poison",
-              "when": {
-                "this_item": true
-              }
-            },
-            {
-              "target": "damage.weapon.slashing",
-              "op": "add",
-              "value": {
-                "op": "dice",
-                "count": 1,
-                "faces": 4
-              },
-              "damage_type": "poison",
-              "when": {
-                "this_item": true
-              }
-            }
-          ],
-          "duration": {
-            "unit": "minute",
-            "amount": 1
-          },
-          "concentration": false,
-          "ends_on": [
-            {
-              "event": "damage_dealt",
-              "subject": "bearer"
-            }
-          ],
-          "token": null
-        }
-      ]
     }
   },
   "caltrops": {

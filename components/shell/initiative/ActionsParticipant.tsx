@@ -36,7 +36,7 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
 
@@ -406,7 +406,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const blocsDeRegle = useMemo(() => ({ ...blocsMagiques, ...blocsDesSorts }), [blocsMagiques, blocsDesSorts]);
   const lanceurs = useMemo(() => objetsALaTable(items, blocsDeRegle), [items, blocsDeRegle]);
   // V4-132 (esquisse A) : les objets jetés ou posés (fiole d'acide, chausse-trappes), dans le même groupe « Objets ».
-  const jetes = useMemo(() => objetsJetesALaTable(items, blocsMagiques), [items, blocsMagiques]);
+  const jetes = useMemo(() => [...objetsJetesALaTable(items, blocsMagiques), ...poisonsALaTable(items)], [items, blocsMagiques]);
   const refsNommees = useMemo(
     () => [
       ...refs,

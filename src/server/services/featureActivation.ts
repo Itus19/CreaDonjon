@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
-import { armeAEnduire, estObjetJete } from "@/src/core/rules/objetsJetes";
+import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
@@ -119,9 +119,7 @@ export type ActivateFeatureFailure =
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
   | "effect_not_movable"
   /** V4-146 : l'arme à imprégner (Arme sacrée) n'est pas une arme de corps à corps tenue. */
-  | "weapon_not_held"
-  /** V4-132 : le poison n'a pas d'arme perforante ou tranchante tenue à enduire. */
-  | "no_weapon_to_coat";
+  | "weapon_not_held";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -550,17 +548,8 @@ export async function activateFeature(
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
-  // V4-132 : un objet qui enduit (poison) lie son effet à une arme tenue, perforante ou tranchante : celle demandée, sinon
-  // la première ; ses modificateurs `when.this_item` ne valent que pour elle. Vérifié avant toute écriture.
-  if (objetTenu && plan.plan.applied.some((e) => e.bearer === params.entityId && e.modifiers.some((m) => m.when?.this_item))) {
-    const sac = (ctx.inventoryData?.items ?? []).flatMap((i) =>
-      "ref" in i && i.ref.kind === "rule" ? [{ id: i.id, equipped: i.equipped === true, arme: ctx.weaponByKey[i.ref.key] ?? null }] : [],
-    );
-    const enduite = armeAEnduire(sac, params.armeLiee);
-    if (!enduite) return { ok: false, reason: "no_weapon_to_coat", ...(params.armeLiee ? { detail: params.armeLiee } : {}) };
-    for (const effet of plan.plan.applied) if (effet.bearer === params.entityId) effet.item = `item:${enduite.id}`;
-  } else if (params.armeLiee !== undefined) {
-    // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
+  // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
+  if (params.armeLiee !== undefined) {
     const objet = ctx.inventoryData?.items.find((i) => i.id === params.armeLiee) as { equipped?: boolean; ref?: { kind: string; key?: string } } | undefined;
     const arme = objet?.ref?.kind === "rule" && objet.ref.key ? ctx.weaponByKey[objet.ref.key] : undefined;
     if (!objet || objet.equipped !== true || !arme || arme.isRanged) return { ok: false, reason: "weapon_not_held", detail: params.armeLiee };

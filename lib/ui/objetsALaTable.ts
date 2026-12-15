@@ -3,6 +3,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { zActivationBlockData, zRuleResourcesBlockData, type Activation, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { armesAEnduire, estObjetJete } from "@/src/core/rules/objetsJetes";
+import { poisonsDuSac } from "@/src/core/rules/afflictions";
 import { zWeaponBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
@@ -117,6 +118,7 @@ export interface ObjetJeteALaTable {
   ref: BlockReference;
   qty: number;
   activationId: string;
+  /** `coat` : une dose de poison (V4-94), enduite par sa route, pas par une activation (`activationId` vide). */
   geste: "throw" | "coat" | "place";
   /** « JS Dex · 2d6 acide », « JS Dex DD 15 », « action Bonus ». */
   resume: string;
@@ -136,7 +138,7 @@ function resumeDuGeste(a: Activation, bloc: ActivationBlockData): { geste: Objet
     const dd = coup?.save?.dc.op === "num" ? ` DD ${coup.save.dc.value}` : "";
     return { geste: "place", resume: coup?.save ? `JS ${CARAC_COURTE[coup.save.ability] ?? coup.save.ability}${dd}` : "" };
   }
-  return { geste: "coat", resume: a.cost.action === "bonus" ? "action Bonus" : "" };
+  return { geste: "place", resume: "" };
 }
 
 /** Les objets du sac qui se jettent ou se posent : une rangée chacun (la première activation qui les consomme). */
@@ -152,6 +154,20 @@ export function objetsJetesALaTable(items: readonly InventoryItem[], blocsDeRegl
     out.push({ inventoryId: item.id, cle: ref.key, ref, qty: item.qty ?? 1, activationId: a.id, ...resumeDuGeste(a, act.data) });
   }
   return out;
+}
+
+/**
+ * V4-132 (ADR 0174) sur le modèle de V4-94 — les doses de poison du sac qui
+ * s'enduisent sur une arme (`voie` blessure) : une rangée « Enduire ▸ » chacune,
+ * dans le même groupe « Objets ». Le serveur (`POST …/actions/coat`) rejoue tout.
+ */
+export function poisonsALaTable(items: readonly InventoryItem[]): ObjetJeteALaTable[] {
+  return poisonsDuSac(items)
+    .filter((d) => d.poison.voie === "blessure")
+    .flatMap((d) => {
+      const ref = refDe(d.item);
+      return ref ? [{ inventoryId: d.item.id, cle: d.poison.cle, ref, qty: d.item.qty ?? 1, activationId: "", geste: "coat" as const, resume: "action Bonus" }] : [];
+    });
 }
 
 /**

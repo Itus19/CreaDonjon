@@ -1,7 +1,7 @@
 /**
  * V4-132 — lancer ou poser un objet d'équipement : la fiole d'acide, le feu
- * grégeois, l'eau bénite, le poison, les chausse-trappes, les billes et le
- * piège à mâchoires. Chaque fiche porte une activation (`data/srd/objets-2024.json`)
+ * grégeois, l'eau bénite, les chausse-trappes, les billes et le piège à
+ * mâchoires (le poison s'enduit par les afflictions de V4-94). Chaque fiche porte une activation (`data/srd/objets-2024.json`)
  * dont le coût consomme l'objet lui-même ; le moteur la joue par le même
  * chemin que les aptitudes (`activateFeature`), en solo comme à la table.
  *
@@ -10,8 +10,8 @@
  */
 import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
 
-/** Les sept fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose. */
-export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "poison-basic", "caltrops", "ball-bearings", "hunting-trap"] as const;
+/** Les six fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose. */
+export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "caltrops", "ball-bearings", "hunting-trap"] as const;
 
 /**
  * « Vitesse 0 jusqu'au début de son prochain tour » (chausse-trappes, piège à
@@ -41,14 +41,12 @@ const plat = (t: string) =>
 
 const LANCER = /\b(je (lance|jette|balance|projette|envoie|fracasse|brise)|j'(asperge|arrose|envoie)|lancer|jeter|asperger)\b/;
 const POSER = /\b(je (pose|repands|seme|eparpille|disperse|tends|installe|place|deverse)|j'(eparpille|installe)|poser|repandre|semer|eparpiller|tendre)\b/;
-const ENDUIRE = /\b(j'(enduis|applique|empoisonne)|enduire|empoisonner|appliquer)\b/;
 
 /** Ce qui nomme chaque objet dans une phrase, et le geste qu'il demande. */
 const LEXIQUE: Record<(typeof OBJETS_JETES_OU_POSES)[number], { mots: RegExp; verbe: RegExp; activationId: string }> = {
   acid: { mots: /\b(fiole d'acide|acide)\b|\bacid\b/, verbe: LANCER, activationId: "throw" },
   "alchemists-fire": { mots: /\bfeu gregeois\b|\balchemist/, verbe: LANCER, activationId: "throw" },
   "holy-water": { mots: /\beau benite\b|\bholy water\b/, verbe: LANCER, activationId: "throw" },
-  "poison-basic": { mots: /\bpoison\b/, verbe: ENDUIRE, activationId: "coat" },
   caltrops: { mots: /\bchausse-?trap+es?\b|\bcaltrops\b/, verbe: POSER, activationId: "spread" },
   "ball-bearings": { mots: /\bbilles\b|\bball bearings\b/, verbe: POSER, activationId: "spill" },
   "hunting-trap": { mots: /\bpiege( a machoires)?\b|\bhunting trap\b/, verbe: POSER, activationId: "set" },
@@ -57,8 +55,7 @@ const LEXIQUE: Record<(typeof OBJETS_JETES_OU_POSES)[number], { mots: RegExp; ve
 /**
  * Le geste d'objet que demande une phrase du solo, parmi les objets jetés ou
  * posés que le personnage porte (`sac` : leurs clés) : « je lance une fiole
- * d'acide sur le gobelin », « je répands mes chausse-trappes », « j'enduis ma
- * dague de poison ». `null` : une autre phrase, ou un objet absent du sac.
+ * d'acide sur le gobelin », « je répands mes chausse-trappes ». `null` : une autre phrase, ou un objet absent du sac.
  */
 export function gesteDObjet(texte: string, sac: readonly { key: string }[]): { key: string; activationId: string } | null {
   const t = plat(texte);
@@ -101,15 +98,4 @@ const ENDUISABLES = new Set(["piercing", "slashing"]);
  */
 export function armesAEnduire(sac: readonly ArmeDuSac[]): ArmeDuSac[] {
   return sac.filter((o) => o.equipped && o.arme !== null && o.arme.damageType !== null && ENDUISABLES.has(o.arme.damageType));
-}
-
-/**
- * L'arme enduite : celle demandée si elle convient (`choisie`, son
- * identifiant), sinon la première tenue (le solo, qui ne nomme pas l'arme).
- * `null` : l'arme demandée ne convient pas, ou aucune arme à enduire en main.
- */
-export function armeAEnduire(sac: readonly ArmeDuSac[], choisie?: string): ArmeDuSac | null {
-  const possibles = armesAEnduire(sac);
-  if (choisie !== undefined) return possibles.find((o) => o.id === choisie) ?? null;
-  return possibles[0] ?? null;
 }

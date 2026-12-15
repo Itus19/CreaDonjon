@@ -39,7 +39,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 export type ObjetJeteJoue = { geste: ActionCommuneJouee["geste"]; fait: string };
 
-const COUT: Record<string, CoutDuGeste> = { throw: { kind: "attack" }, coat: { kind: "bonus" }, spread: { kind: "action" }, spill: { kind: "action" }, set: { kind: "action" } };
+const COUT: Record<string, CoutDuGeste> = { throw: { kind: "attack" }, spread: { kind: "action" }, spill: { kind: "action" }, set: { kind: "action" } };
 
 export async function objetJeteSolo(
   supabase: TypedClient,
@@ -54,8 +54,7 @@ export async function objetJeteSolo(
   const connus = new Set<string>(OBJETS_JETES_OU_POSES);
   const sac = (p.ctx.inventoryData?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "rule" && connus.has(i.ref.key) ? [{ key: i.ref.key }] : []));
   const geste = gesteDObjet(p.text, sac);
-  // Enduire une arme de poison, en solo, est à V4-94 (`afflictionsSolo` : la dose part au coup qui blesse) : jamais ici.
-  if (!geste || geste.activationId === "coat") return null;
+  if (!geste) return null;
 
   const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
   if (!lu) return null;
@@ -91,12 +90,12 @@ export async function objetJeteSolo(
     skipBudget: true,
   });
   if (!r.ok) {
-    const pourquoi = r.reason === "target_filtered" ? "la cible n'est ni un Fiélon ni un Mort-vivant" : r.reason === "item_not_held" ? "l'objet n'est plus dans le sac" : r.reason === "no_weapon_to_coat" ? "aucune arme perforante ou tranchante en main" : r.reason;
+    const pourquoi = r.reason === "target_filtered" ? "la cible n'est ni un Fiélon ni un Mort-vivant" : r.reason === "item_not_held" ? "l'objet n'est plus dans le sac" : r.reason;
     return { geste: paye ?? tel, fait: `${nom} ne peut pas se servir de ${objet.toLowerCase()} (${pourquoi}).` };
   }
 
   // Un objet posé : aux pieds du personnage, sur le plan (le MJ le déplacerait à la table).
-  if (geste.activationId !== "throw" && geste.activationId !== "coat" && pj.pos_x !== null && pj.pos_y !== null) {
+  if (geste.activationId !== "throw" && pj.pos_x !== null && pj.pos_y !== null) {
     const lignes = await listCombatParticipants(supabase, pj.combat_id);
     const pose = [...lignes].reverse().find((l) => l.summoned_by === pj.id && l.rule_key === geste.key && l.pos_x === null);
     if (pose) await updateCombatParticipant(supabase, pose.id, { position: { x: Number(pj.pos_x), y: Number(pj.pos_y) } });
@@ -108,9 +107,7 @@ export async function objetJeteSolo(
   const fait =
     geste.activationId === "throw"
       ? `${nom} lance ${objet.toLowerCase()}. ${issue.join(" ; ")}. ${r.changes.join(" ")}`
-      : geste.activationId === "coat"
-        ? `${nom} enduit son arme de poison. ${r.changes.join(" ")}`
-        : `${nom} pose ${objet.toLowerCase()} à ses pieds. ${r.changes.join(" ")}`;
+      : `${nom} pose ${objet.toLowerCase()} à ses pieds. ${r.changes.join(" ")}`;
   return { geste: paye ?? tel, fait: fait.replace(/\s+/g, " ").replace(/\. \./g, ".").trim() };
 }
 

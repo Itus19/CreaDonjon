@@ -27,8 +27,6 @@ export interface DemandeActivation {
   spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string } };
   /** V4-122 : la forme choisie (Appel de familier) ; le serveur la revérifie. */
   creature?: string;
-  /** V4-132 : l'arme du sac qu'un poison enduit ; le serveur la revérifie. */
-  armeLiee?: string;
   /** V3.1-182 : la quantité choisie (Imposition des mains) ; le serveur la borne. */
   amount?: number;
   /** V4-146 : les états retirés du même geste (Toucher réparateur) ; le serveur les revérifie. */
@@ -82,4 +80,9 @@ export async function gestePageDesNoms(entityId: string, corps: { geste: "inscri
 export async function lienDePerception(entityId: string, campaignId: string, parDefaut: string): Promise<LienDePerception | null> {
   const r = await posterActionFiche<{ lie: LienDePerception | null }>(entityId, "gaze-link", { campaignId }, parDefaut);
   return r.lie;
+}
+
+/** V4-132 (modèle de V4-94) : enduire une arme tenue d'une dose de poison du sac ; le serveur revérifie tout. Un refus lève son message. */
+export async function enduireUneArme(entityId: string, corps: { campaignId: string; doseId: string; armeId: string }, parDefaut: string): Promise<{ fait: string; over: boolean }> {
+  return posterActionFiche(entityId, "coat", corps, parDefaut);
 }

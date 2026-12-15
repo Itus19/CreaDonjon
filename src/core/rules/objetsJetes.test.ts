@@ -7,9 +7,8 @@ import { planActivation } from "./activation";
 import { SeededRng } from "../dice/rng";
 import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
-import { armeAEnduire, armesAEnduire, EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
+import { armesAEnduire, EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
-import { activeEffectsForSheet, type ActiveDurableEffect } from "./durableEffects";
 import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
@@ -41,7 +40,7 @@ function jouer(cle: string, activationId: string, cibles: string[], graine = 1) 
   });
 }
 
-describe("V4-132 — les sept fiches jetées ou posées", () => {
+describe("V4-132 — les six fiches jetées ou posées", () => {
   it("chaque fiche porte une activation valide qui consomme l'objet lui-même", () => {
     for (const cle of OBJETS_JETES_OU_POSES) {
       const b = bloc(cle);
@@ -113,49 +112,18 @@ describe("V4-132 — les sept fiches jetées ou posées", () => {
     expect(coup?.escape).toEqual({ ability: "str", skill: "athletics", dc: { op: "num", value: 13 }, fail_damage: { amount: { op: "num", value: 1 }, damage_type: "piercing" } });
   });
 
-  it("le poison s'applique sur soi (action Bonus) : 1d4 de poison en plus, jusqu'aux premiers dégâts infligés", () => {
-    const b = bloc("poison-basic");
-    expect(b.activations[0]!.cost.action).toBe("bonus");
-    const enduit = b.durable_effects[0]!;
-    // Seulement des dégâts perforants ou tranchants de l'arme : la cible du modificateur porte le type (`damage.weapon.<type>`).
-    expect(enduit.modifiers.map((m) => m.target)).toEqual(["damage.weapon.piercing", "damage.weapon.slashing"]);
-    for (const m of enduit.modifiers) expect(m.damage_type).toBe("poison");
-    // Seulement l'arme enduite : l'effet se lie à elle à l'enduit.
-    for (const m of enduit.modifiers) expect(m.when).toEqual({ this_item: true });
-    expect(enduit.ends_on).toEqual([{ event: "damage_dealt", subject: "bearer" }]);
-  });
 });
 
-describe("V4-132 — le poison lié à l'arme enduite", () => {
-  const sac = [
-    { id: "masse", equipped: true, arme: { damageType: "bludgeoning" } },
-    { id: "dague", equipped: true, arme: { damageType: "piercing" } },
-    { id: "arc", equipped: true, arme: { damageType: "piercing" } },
-    { id: "hache", equipped: false, arme: { damageType: "slashing" } },
-    { id: "corde", equipped: true, arme: null },
-  ];
-
-  it("seules les armes tenues, perforantes ou tranchantes, s'enduisent (à distance comprises)", () => {
+describe("V4-132 — les armes qu'un poison peut enduire à la table", () => {
+  it("seules les armes tenues, perforantes ou tranchantes (à distance comprises)", () => {
+    const sac = [
+      { id: "masse", equipped: true, arme: { damageType: "bludgeoning" } },
+      { id: "dague", equipped: true, arme: { damageType: "piercing" } },
+      { id: "arc", equipped: true, arme: { damageType: "piercing" } },
+      { id: "hache", equipped: false, arme: { damageType: "slashing" } },
+      { id: "corde", equipped: true, arme: null },
+    ];
     expect(armesAEnduire(sac).map((o) => o.id)).toEqual(["dague", "arc"]);
-  });
-
-  it("l'arme demandée si elle convient, sinon la première ; rien sans arme qui convienne", () => {
-    expect(armeAEnduire(sac, "arc")?.id).toBe("arc");
-    expect(armeAEnduire(sac)?.id).toBe("dague");
-    expect(armeAEnduire(sac, "masse")).toBeNull();
-    expect(armeAEnduire(sac, "hache")).toBeNull();
-    expect(armeAEnduire([sac[0]!])).toBeNull();
-  });
-
-  it("lié à la dague, le poison n'ajoute ses dégâts qu'aux jets faits avec elle", () => {
-    const d = bloc("poison-basic").durable_effects[0]!;
-    const effet: ActiveDurableEffect = {
-      instanceId: "p1", effectId: d.id, activationId: "coat", label: "Arme empoisonnée", bearer: "pj", source: "pj",
-      conditions: [], modifiers: d.modifiers, concentration: false, endsOn: [], remainingRounds: 10, untilTurnEnd: null, untilRest: false,
-      tokenGrants: null, tokenUsesLeft: 0, startedRound: null, item: "item:dague",
-    };
-    const [a] = activeEffectsForSheet([effet], "pj");
-    expect(a!.modifiers.map((m) => m.source)).toEqual(["item:dague", "item:dague"]);
   });
 });
 
@@ -199,20 +167,19 @@ describe("V4-132 — le geste par la phrase (solo)", () => {
   const sac = [
     { key: "acid", nom: "Acide" },
     { key: "caltrops", nom: "Chausse-trappes (sac de 20)" },
-    { key: "poison-basic", nom: "Poison" },
     { key: "holy-water", nom: "Eau bénite" },
     { key: "alchemists-fire", nom: "Feu grégeois" },
     { key: "ball-bearings", nom: "Billes" },
     { key: "hunting-trap", nom: "Piège à mâchoires" },
   ];
-  it("reconnaît le lancer, la pose et l'enduit", () => {
+  it("reconnaît le lancer et la pose ; l'enduit est aux afflictions (V4-94)", () => {
     expect(gesteDObjet("Je lance une fiole d'acide sur le gobelin", sac)).toEqual({ key: "acid", activationId: "throw" });
     expect(gesteDObjet("je jette mon feu grégeois sur le bandit", sac)).toEqual({ key: "alchemists-fire", activationId: "throw" });
     expect(gesteDObjet("J'asperge le zombie d'eau bénite", sac)).toEqual({ key: "holy-water", activationId: "throw" });
     expect(gesteDObjet("je répands mes chausse-trapes devant moi", sac)).toEqual({ key: "caltrops", activationId: "spread" });
     expect(gesteDObjet("je pose le piège à mâchoires", sac)).toEqual({ key: "hunting-trap", activationId: "set" });
     expect(gesteDObjet("j'éparpille les billes", sac)).toEqual({ key: "ball-bearings", activationId: "spill" });
-    expect(gesteDObjet("j'enduis ma dague de poison", sac)).toEqual({ key: "poison-basic", activationId: "coat" });
+    expect(gesteDObjet("j'enduis ma dague de poison", [...sac, { key: "poison-basic" }])).toBeNull();
   });
 
   it("ne joue rien pour un objet absent du sac ni pour une autre phrase", () => {

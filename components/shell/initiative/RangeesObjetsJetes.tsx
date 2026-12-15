@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { activerRegle } from "@/lib/ui/activationApi";
+import { activerRegle, enduireUneArme } from "@/lib/ui/activationApi";
 import type { ObjetJeteALaTable } from "@/lib/ui/objetsALaTable";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -13,8 +13,8 @@ const PASTILLE = "rounded-full border px-2 py-0.5 text-xs transition-colors";
 /**
  * V4-132 (ADR 0174), esquisse A choisie par l'auteur (14 décembre 2026) — dans le groupe « Objets », une
  * rangée par objet jeté ou posé du sac : « Lancer ▸ » ouvre les créatures du combat à viser, « Enduire ▸ » les
- * armes tenues à enduire (perforantes ou tranchantes : le poison se lie à l'arme choisie), « Poser ▸ » joue
- * aussitôt. Le serveur (`POST …/actions/activate`) vérifie l'objet, lance les dés (règle 8)
+ * armes tenues à enduire (perforantes ou tranchantes ; une dose de poison du sac, sur le modèle de V4-94 : la dose
+ * part au coup qui blesse), « Poser ▸ » joue aussitôt. Le serveur (`POST …/actions/activate`) vérifie l'objet, lance les dés (règle 8)
  * et le retire du sac ; un objet posé entre au combat comme un jeton, que l'on place ensuite sur le plan.
  *
  * Coût (docs/QUOTAS.md) : rien à l'affichage (les fiches sont celles que la ligne a déjà chargées) ; un appel par
@@ -44,11 +44,16 @@ export default function RangeesObjetsJetes({
   async function jouer(o: ObjetJeteALaTable, cible: string | null, arme?: string) {
     setBusy(true);
     try {
-      const r = await activerRegle(
-        entityId!,
-        { campaignId: contexte.campaignId, ruleKey: o.cle, activationId: o.activationId, variantId: null, targetParticipantIds: cible ? [cible] : [], ...(arme ? { armeLiee: arme } : {}) },
-        t("erreurObjet"),
-      );
+      // Une dose de poison (V4-94) s'enduit par sa route ; le reste est une activation de la fiche de l'objet.
+      if (o.geste === "coat") {
+        if (!arme) return;
+        const fait = await enduireUneArme(entityId!, { campaignId: contexte.campaignId, doseId: o.inventoryId, armeId: arme }, t("erreurObjet"));
+        setResultat({ id: o.inventoryId, texte: fait.fait, erreur: false });
+        setOuvert(null);
+        contexte.apresJet();
+        return;
+      }
+      const r = await activerRegle(entityId!, { campaignId: contexte.campaignId, ruleKey: o.cle, activationId: o.activationId, variantId: null, targetParticipantIds: cible ? [cible] : [] }, t("erreurObjet"));
       const verdicts = r.targets.filter((c) => c.saved !== null).map((c) => (c.saved ? t("esquive", { nom: c.label }) : t("subit", { nom: c.label })));
       setResultat({ id: o.inventoryId, texte: [...verdicts, ...r.changes].join(" "), erreur: false });
       setOuvert(null);
