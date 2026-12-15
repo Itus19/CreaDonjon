@@ -1,5 +1,5 @@
 import "server-only";
-import { sourcesPortees } from "@/src/core/rules/lumieres";
+import { sourcesDesMarques, sourcesPortees } from "@/src/core/rules/lumieres";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
 import { sortieTouchee } from "@/src/core/worldgen/ville/flanerie";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
@@ -141,7 +141,9 @@ function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPl
   const at = positionsDuCombat(rows);
   const pj = rows.find((r) => r.entity_id === pcId);
   const from = pj ? (at[pj.id] ?? null) : null;
-  const carried = fiche && from ? sourcesPortees(from, fiche.sheet.light, fiche.activeEffects) : [];
+  // V4-187 : la torche d'un PNJ (marque `lumiere:` sur sa ligne) éclaire autour de lui.
+  const desPnj = rows.flatMap((r) => (r.id !== pj?.id && at[r.id] ? sourcesDesMarques(at[r.id]!, r.conditions) : []));
+  const carried = [...(fiche && from ? sourcesPortees(from, fiche.sheet.light, fiche.activeEffects) : []), ...desPnj];
   const light = planLight(lu.plan, { ambient: ambientIn(scene.lighting, lu.exposure), daylight: scene.lighting, carried });
   const sight = from ? planSight(lu.plan, from) : new Set<number>();
   const people = rows.flatMap((r) => {

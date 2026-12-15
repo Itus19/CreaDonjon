@@ -207,3 +207,57 @@ export function lireTournerLaLanterne(
   });
   return { reste: lue.reste, angle: dir ? dir[1] : null };
 }
+
+/**
+ * V4-187 (esquisse A) — la lumière d'une créature sans fiche de personnage
+ * (un gobelin, un garde du bestiaire) : une marque sur sa ligne du combat,
+ * `lumiere:<clé>` (`lumiere:<clé>:<degrés>` pour une lanterne sourde
+ * tournée). Pas d'effet, pas de sac : la vue la lit sur la ligne, sans
+ * requête ; la Bourrasque efface une flamme nue ; elle ne se consume pas.
+ */
+export const MARQUE_LUMIERE = "lumiere:";
+
+/** Les lumières qu'on donne à une créature sans fiche, dans l'ordre du menu. */
+export const LUMIERES_DES_CREATURES = ["torch", "lantern-hooded", "candle"] as const;
+
+export function marqueDeLumiere(cle: string, vers?: number): string {
+  return `${MARQUE_LUMIERE}${cle}${vers !== undefined ? `:${Math.round(vers)}` : ""}`;
+}
+
+/** La lumière d'une marque, ou `null` si ce n'en est pas une (ou une clé inconnue). */
+export function lireMarqueDeLumiere(c: unknown): { lumiere: LumiereDObjet; vers?: number } | null {
+  if (typeof c !== "string" || !c.startsWith(MARQUE_LUMIERE)) return null;
+  const [cle, v] = c.slice(MARQUE_LUMIERE.length).split(":");
+  const lumiere = lumiereDeLObjet(cle);
+  if (!lumiere) return null;
+  const vers = v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
+  return { lumiere, ...(vers !== undefined ? { vers } : {}) };
+}
+
+/** Les états d'une ligne sans ses marques de lumière (la capsule des états ne les montre pas). */
+export function sansMarquesDeLumiere(conditions: readonly string[]): string[] {
+  return conditions.filter((c) => !c.startsWith(MARQUE_LUMIERE));
+}
+
+/** La lumière que porte une ligne, d'après ses marques (la première). */
+export function lumiereDesMarques(conditions: unknown): { lumiere: LumiereDObjet; vers?: number } | null {
+  if (!Array.isArray(conditions)) return null;
+  for (const c of conditions) {
+    const lu = lireMarqueDeLumiere(c);
+    if (lu) return lu;
+  }
+  return null;
+}
+
+/** Les sources de lumière d'une ligne posée en `pos`, d'après ses marques : en rond, ou en cône tourné. */
+export function sourcesDesMarques(pos: { x: number; y: number }, conditions: unknown): { pos: { x: number; y: number }; bright: number; dim: number; vers?: number }[] {
+  const lu = lumiereDesMarques(conditions);
+  if (!lu) return [];
+  return [{ pos, bright: lu.lumiere.vive, dim: lu.lumiere.faible, ...(lu.lumiere.cone && lu.vers !== undefined ? { vers: lu.vers } : {}) }];
+}
+
+/** Les états sans la flamme nue que porte la ligne (la Bourrasque) ; `null` si elle n'en porte pas. */
+export function sansFlammeNue(conditions: readonly string[]): string[] | null {
+  const garde = conditions.filter((c) => !(lireMarqueDeLumiere(c)?.lumiere.flammeNue));
+  return garde.length === conditions.length ? null : garde;
+}

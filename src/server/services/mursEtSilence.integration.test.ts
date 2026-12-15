@@ -354,6 +354,35 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     await admin.from("blocks").delete().eq("id", sac!.id);
   }, 120000);
 
+  it("V4-187 (esquisse A) — la torche d'un PNJ sans fiche éclaire dans le noir ; la Bourrasque la souffle, pas la lanterne à capuchon", async () => {
+    const { data: porteurs } = await admin
+      .from("combat_participants")
+      .insert([
+        { combat_id: combatId, source_kind: "custom", label: "Garde à la torche", display_order: 9, ac: 10, hp_max: 20, hp_current: 20, temp_hp: 0, is_ally: false, conditions: ["lumiere:torch"], pos_x: 44, pos_y: 40 },
+        { combat_id: combatId, source_kind: "custom", label: "Garde à la lanterne", display_order: 10, ac: 10, hp_max: 20, hp_current: 20, temp_hp: 0, is_ally: false, conditions: ["lumiere:lantern-hooded", "prone"], pos_x: 42, pos_y: 40 },
+      ])
+      .select("id, label");
+    const id = (l: string) => porteurs!.find((p) => p.label === l)!.id;
+    const lignes = await listCombatParticipants(client(gm), combatId);
+    const torche = lignes.find((l) => l.id === id("Garde à la torche"))!;
+    const sombre = { id: combatId, lighting: "dark" };
+    const en = (x: number, y: number) => lumiereEnPlace(client(gm), { combat: sombre, rows: lignes, who: { ...torche, pos_x: x, pos_y: y }, campaignId, locale: "fr" });
+    expect(await en(46, 40)).toBe("bright");
+    expect(await en(80, 80)).toBe("dark");
+
+    const PLAYABLE_VENT = zActivationBlockData.parse(PLAYABLE["gust-of-wind"]?.activation);
+    const plan = planActivation({ block: PLAYABLE_VENT, activationId: "gust-of-wind", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 2, ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } }, rng: { nextInt: () => 0 } });
+    if (!plan.ok) throw new Error(plan.reason);
+    const eff = plan.plan.applied[0]!;
+    const [vent] = zonesPosees([{ ...eff, zone: { ...eff.zone!, aim: 0 } }], () => ({ x: 30, y: 40 }));
+    const phrases = await eteindreLesFlammesPortees(client(gm), { campaignId, lignes, vent: vent!, callerIsGm: true });
+    expect(phrases.join(" ")).toContain("éteint la torche de Garde à la torche");
+    const apres = await listCombatParticipants(client(gm), combatId);
+    expect(apres.find((l) => l.id === id("Garde à la torche"))!.conditions).toEqual([]);
+    expect(apres.find((l) => l.id === id("Garde à la lanterne"))!.conditions).toEqual(["lumiere:lantern-hooded", "prone"]);
+    await admin.from("combat_participants").delete().in("id", porteurs!.map((p) => p.id));
+  }, 120000);
+
   it("V4-187 — la lampe brûle une flasque d'huile du sac ; la torche au bout de son heure quitte le sac", async () => {
     const { data: sac } = await admin
       .from("blocks")

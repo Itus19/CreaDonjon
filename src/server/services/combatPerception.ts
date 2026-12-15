@@ -1,5 +1,5 @@
 import "server-only";
-import { sourcesPortees } from "@/src/core/rules/lumieres";
+import { sourcesDesMarques, sourcesPortees } from "@/src/core/rules/lumieres";
 import { lisLesMarques, passiveEnSituation } from "@/src/core/rules/situation";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
@@ -39,6 +39,13 @@ const ETATS_QUI_COMPTENT = ["blinded", "invisible", "hidden"];
 const posOf = (p: CombatParticipantRow): Point | null => (p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
 const conditionsOf = (p: CombatParticipantRow) =>
   perceptionConditions(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
+
+/** V4-187 : les lumières que portent les créatures sans fiche (marque `lumiere:` sur leur ligne de combat). */
+const lumieresDesLignes = (rows: readonly CombatParticipantRow[]): LightSource[] =>
+  rows.flatMap((r) => {
+    const pos = posOf(r);
+    return pos ? sourcesDesMarques(pos, r.conditions) : [];
+  });
 
 export function lightingOf(combat: Pick<CombatRow, "lighting">): Lighting {
   // V4-146 : le plein soleil est une lumière vive pour la vue.
@@ -121,7 +128,7 @@ export async function recomputeMasking(
       : null;
     const monde: PerceptionWorld = {
       ambient: lightingOf(params.combat),
-      sources: vus.flatMap((v) => v.lumieres),
+      sources: [...vus.flatMap((v) => v.lumieres), ...lumieresDesLignes(rows)],
       planned: rows.filter((r) => posOf(r) !== null).length >= 2,
       zones: zonesVue,
     };
@@ -178,7 +185,7 @@ export async function lumiereEnPlace(
     const fiche = fiches[i];
     return fiche ? perceiverFromSheet(r, fiche).lumieres : [];
   });
-  return lightAt(pos, { ambient, sources, zones });
+  return lightAt(pos, { ambient, sources: [...sources, ...lumieresDesLignes(params.rows)], zones });
 }
 
 /**
@@ -258,7 +265,7 @@ export async function attackSightFor(
   const [a, t] = await Promise.all([vu(params.attacker), vu(params.target)]);
   const monde: PerceptionWorld = {
     ambient: lightingOf(params.combat),
-    sources: [...a.lumieres, ...t.lumieres],
+    sources: [...a.lumieres, ...t.lumieres, ...lumieresDesLignes(params.rows)],
     planned: params.rows.filter((r) => posOf(r) !== null).length >= 2,
     zones: zonesVue,
   };
@@ -342,7 +349,7 @@ export async function vuesPourSeCacher(
       );
   const monde: PerceptionWorld = {
     ambient: lightingOf(params.combat),
-    sources: [...(moiSheet?.lumieres ?? []), ...vus.flatMap((v) => v.lumieres)],
+    sources: [...(moiSheet?.lumieres ?? []), ...vus.flatMap((v) => v.lumieres), ...lumieresDesLignes(params.rows)],
     planned: true,
     zones: zonesVue,
   };

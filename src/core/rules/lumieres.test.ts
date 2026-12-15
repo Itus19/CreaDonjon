@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIRECTIONS_DU_PLAN_FR, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR, TOURNER_LA_LANTERNE_FR } from "../../i18n/fr";
-import { allumer, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { allumer, lireMarqueDeLumiere, marqueDeLumiere, sansFlammeNue, sansMarquesDeLumiere, sourcesDesMarques, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -100,5 +100,16 @@ describe("V4-187 — « j'allume ma torche » en solo", () => {
     expect(lire("j'allume ma lanterne")).toBeNull();
     expect(lire("je tourne ma lanterne vers l'ogre qui est blessé")?.angle).toBeNull();
     expect(lire("je tourne ma lanterne vers l'est")?.angle).toBe(0);
+  });
+
+  it("une créature sans fiche porte sa lumière en marque : lue par la vue, soufflée si c'est une flamme nue", () => {
+    expect(marqueDeLumiere("torch")).toBe("lumiere:torch");
+    expect(lireMarqueDeLumiere("lumiere:lantern-bullseye:90")).toMatchObject({ vers: 90 });
+    expect(lireMarqueDeLumiere("lumiere:rope")).toBeNull();
+    expect(sourcesDesMarques({ x: 1, y: 1 }, ["prone", "lumiere:torch"])).toEqual([{ pos: { x: 1, y: 1 }, bright: 6, dim: 6 }]);
+    expect(sourcesDesMarques({ x: 1, y: 1 }, ["lumiere:lantern-bullseye:90"])).toEqual([{ pos: { x: 1, y: 1 }, bright: 18, dim: 18, vers: 90 }]);
+    expect(sansMarquesDeLumiere(["prone", "lumiere:torch"])).toEqual(["prone"]);
+    expect(sansFlammeNue(["prone", "lumiere:torch"])).toEqual(["prone"]);
+    expect(sansFlammeNue(["lumiere:lantern-hooded"])).toBeNull();
   });
 });
