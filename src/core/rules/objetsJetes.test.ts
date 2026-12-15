@@ -7,7 +7,7 @@ import { planActivation } from "./activation";
 import { SeededRng } from "../dice/rng";
 import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
-import { armesAEnduire, EN_FEU, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
+import { armesAEnduire, EN_FEU, objetPoseNomme, ramassagesPossibles, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
@@ -254,6 +254,42 @@ describe("V4-132 — s'éteindre et se libérer du piège, par la phrase", () =>
     expect(secoursDemande("j'essaie d'ouvrir les mâchoires du piège")).toBe("escape_trap");
     expect(secoursDemande("je retends le piège à mâchoires")).toBe("reset_trap");
     expect(secoursDemande("je pose le piège")).toBeNull();
+    expect(secoursDemande("je ramasse les chausse-trappes")).toBe("pick_up");
+    expect(secoursDemande("je récupère mes billes")).toBe("pick_up");
+    expect(secoursDemande("je ramasse le piège à mâchoires")).toBe("pick_up");
+    expect(secoursDemande("je ramasse l'épée du garde")).toBeNull();
     expect(secoursDemande("j'éteins la lanterne")).toBeNull();
+  });
+});
+
+describe("V4-132 — ramasser un objet posé", () => {
+  const posee = (key: string, extra: Record<string, unknown> = {}) =>
+    ({ instanceId: `z-${key}`, label: key, ruleKey: key, source: "pj", bearer: "pj", zone: zZoneFigee.parse({ ...figerZone(bloc(key).durable_effects[0]!.zone!, {}), ...extra }), centre: { x: 0, y: 0 } }) as unknown as ZonePosee;
+  const a = (x: number, conditions: string[] = []) => ({ pos: { x, y: 0 }, conditions });
+
+  it("chausse-trappes, billes et piège se ramassent à portée de main, pas de loin", () => {
+    const zones = [posee("caltrops"), posee("ball-bearings"), posee("hunting-trap")];
+    expect(ramassagesPossibles(zones, a(1.5), []).map((r) => r.ruleKey)).toEqual(["caltrops", "ball-bearings", "hunting-trap"]);
+    expect(ramassagesPossibles(zones, a(6), [])).toEqual([]);
+    expect(ramassagesPossibles(zones, { pos: null, conditions: [] }, [])).toEqual([]);
+  });
+
+  it("un piège qui retient quelqu'un ne se ramasse pas ; on ramasse les chausse-trappes même immobilisé", () => {
+    expect(ramassagesPossibles([posee("hunting-trap", { sprung: true })], a(1.5), [a(0, [MARQUE_PRIS_AU_PIEGE])])).toEqual([]);
+    expect(ramassagesPossibles([posee("hunting-trap", { sprung: true })], a(0, [MARQUE_PRIS_AU_PIEGE]), [])).toEqual([]);
+    expect(ramassagesPossibles([posee("hunting-trap", { sprung: true })], a(1.5), [])).toHaveLength(1);
+    expect(ramassagesPossibles([posee("caltrops")], a(0, [MARQUE_IMMOBILISE]), [])).toHaveLength(1);
+  });
+
+  it("la phrase nomme l'objet à ramasser", () => {
+    expect(objetPoseNomme("je ramasse les billes")).toBe("ball-bearings");
+    expect(objetPoseNomme("je récupère mes chausse-trappes")).toBe("caltrops");
+    expect(objetPoseNomme("je ramasse le piège")).toBe("hunting-trap");
+    expect(objetPoseNomme("je ramasse tout")).toBeNull();
+  });
+
+  it("une zone d'une autre règle (la Toile) ne se ramasse pas", () => {
+    const toile = { ...posee("caltrops"), ruleKey: "web" } as ZonePosee;
+    expect(ramassagesPossibles([toile], a(0), [])).toEqual([]);
   });
 });

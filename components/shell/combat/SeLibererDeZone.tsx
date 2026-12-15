@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { eteindre, lireSecours, retendre, seLiberer, type ExtinctionOfferte, type LiberationOfferte, type RetensionOfferte } from "@/lib/ui/planCombatApi";
+import { eteindre, lireSecours, ramasser, retendre, seLiberer, type ExtinctionOfferte, type LiberationOfferte, type RamassageOffert, type RetensionOfferte } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A, choix de l'auteur) — « Se libérer de la Toile (DD 15) »
@@ -44,6 +44,7 @@ export default function SeLibererDeZone({
   const [offertes, setOffertes] = useState<LiberationOfferte[]>([]);
   const [feux, setFeux] = useState<ExtinctionOfferte[]>([]);
   const [pieges, setPieges] = useState<RetensionOfferte[]>([]);
+  const [objets, setObjets] = useState<RamassageOffert[]>([]);
   const [busy, setBusy] = useState(false);
   const [statut, setStatut] = useState<string | null>(null);
   const porteUnEtat = etats.length > 0;
@@ -57,6 +58,7 @@ export default function SeLibererDeZone({
       setOffertes(l.liberations.filter((x) => x.participantId === participantId));
       setFeux(l.extinctions.filter((x) => x.participantId === participantId));
       setPieges(l.retensions.filter((x) => x.participantId === participantId));
+      setObjets(l.ramassages.filter((x) => x.participantId === participantId));
     });
     return () => {
       vivant = false;
@@ -108,12 +110,35 @@ export default function SeLibererDeZone({
     }
   }
 
-  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && statut === null)) return null;
+  async function prendre(o: RamassageOffert) {
+    setBusy(true);
+    setStatut(null);
+    try {
+      const fait = await ramasser(campaignId, combatId, { participantId, zoneId: o.zoneId }, t("erreurRamasser"));
+      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
+      if (fait.ramasse) {
+        setObjets((p) => p.filter((x) => x.zoneId !== o.zoneId));
+        setPieges((p) => p.filter((x) => x.zoneId !== o.zoneId));
+      }
+      onFait?.();
+    } catch (e) {
+      setStatut(e instanceof Error ? e.message : t("erreurRamasser"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && statut === null)) return null;
   return (
     <>
       {pieges.map((r) => (
         <button key={r.zoneId} type="button" disabled={busy} onClick={() => void reArmer(r)} className={classeBouton}>
           {t("retendre", { piege: r.label })}
+        </button>
+      ))}
+      {objets.map((o) => (
+        <button key={`ramasser-${o.zoneId}`} type="button" disabled={busy} onClick={() => void prendre(o)} className={classeBouton}>
+          {t("ramasser", { objet: o.label })}
         </button>
       ))}
       {feux.length > 0 && (

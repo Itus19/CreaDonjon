@@ -9,6 +9,8 @@
  * demande une phrase du solo. Rien n'est lancé ici (règle 8).
  */
 import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
+import { aPorteeDeMain, zoneQuiRetient, type ZonePosee } from "./zones";
+import type { Point } from "./geometry";
 
 /** Les six fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose. */
 export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "caltrops", "ball-bearings", "hunting-trap"] as const;
@@ -74,8 +76,9 @@ export function gesteDObjet(texte: string, sac: readonly { key: string }[]): { k
  * piège à mâchoires, ou retendre un piège refermé. `null` : une autre phrase. Le service vérifie que le
  * personnage brûle ou est pris avant de jouer quoi que ce soit.
  */
-export function secoursDemande(texte: string): "extinguish" | "escape_trap" | "reset_trap" | null {
+export function secoursDemande(texte: string): "extinguish" | "escape_trap" | "reset_trap" | "pick_up" | null {
   const t = plat(texte);
+  if (/\b(je ramasse|ramasser|je recupere|recuperer|je reprends|reprendre)\b/.test(t) && /\bchausse-?trappes?\b|\bbilles\b|\bpiege\b|\bmachoires\b/.test(t)) return "pick_up";
   if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je retends|retendre|je rearme|rearmer|je retend|je remets en place|remettre en place)\b/.test(t)) return "reset_trap";
   if (/\b(je me roule|me rouler)\b.*\b(sol|terre)\b|\b(j'eteins|eteindre|etouffer|j'etouffe)\b.*\b(flammes?|feu)\b/.test(t)) return "extinguish";
   if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je me libere|me liberer|je me degage|me degager|je m'extirpe|ouvrir|j'ouvre|je force|forcer|je tire)\b/.test(t)) return "escape_trap";
@@ -98,4 +101,43 @@ const ENDUISABLES = new Set(["piercing", "slashing"]);
  */
 export function armesAEnduire(sac: readonly ArmeDuSac[]): ArmeDuSac[] {
   return sac.filter((o) => o.equipped && o.arme !== null && o.arme.damageType !== null && ENDUISABLES.has(o.arme.damageType));
+}
+
+/** V4-132 — les objets qu'on pose et qu'on peut ramasser : leur zone disparaît, l'objet revient au sac. */
+export const OBJETS_POSES = ["caltrops", "ball-bearings", "hunting-trap"] as const;
+
+export interface Ramassage {
+  zoneId: string;
+  label: string;
+  ruleKey: string;
+}
+
+/**
+ * V4-132 — les objets posés qu'une créature peut ramasser (une action,
+ * l'action Utiliser) : à portée de main, et qui ne retiennent personne (ni
+ * elle, ni une autre créature : `prises`). Le SRD ne dit rien du ramassage ;
+ * il se joue comme la pose, une action.
+ */
+export function ramassagesPossibles(
+  zones: readonly ZonePosee[],
+  creature: { pos: Point | null; conditions: readonly string[] },
+  prises: readonly { pos: Point | null; conditions: readonly string[] }[],
+): Ramassage[] {
+  const out: Ramassage[] = [];
+  if (!creature.pos) return out;
+  const poses = new Set<string>(OBJETS_POSES);
+  for (const z of zones) {
+    if (!z.ruleKey || !poses.has(z.ruleKey)) continue;
+    if (!aPorteeDeMain(z, creature.pos)) continue;
+    if (zoneQuiRetient(z, [creature, ...prises])) continue;
+    out.push({ zoneId: z.instanceId, label: z.label, ruleKey: z.ruleKey });
+  }
+  return out;
+}
+
+/** V4-132 — l'objet posé qu'une phrase nomme (« je ramasse les billes ») ; `null` : aucun, ou plusieurs. */
+export function objetPoseNomme(texte: string): (typeof OBJETS_POSES)[number] | null {
+  const t = plat(texte);
+  const nommes = OBJETS_POSES.filter((k) => LEXIQUE[k].mots.test(t));
+  return nommes.length === 1 ? nommes[0]! : null;
 }

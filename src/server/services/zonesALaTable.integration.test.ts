@@ -15,7 +15,7 @@ const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { expireFeatureEffects } = await import("./effectExpiry");
 const { seLibererDeLaZone } = await import("./liberationDeZone");
-const { eteindreLesFlammes, retendreLePiege } = await import("./secoursALaTable");
+const { eteindreLesFlammes, ramasserLObjet, retendreLePiege } = await import("./secoursALaTable");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -210,6 +210,16 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     expect(await retendreLePiege(client(gm), { campaignId, combatId, participantId: ligne.Ours, zoneId: pose.id, userId: gm.id })).toMatchObject({ ok: true, retendu: true });
     const { data: rearme } = await admin.from("entity_active_effects").select("payload").eq("id", pose.id).single();
     expect((rearme?.payload as { zone?: { sprung?: boolean } } | null)?.zone?.sprung).toBeUndefined();
+
+    // Ramasser : l'ours l'atteint de la main ; l'effet prend fin et le jeton du piège quitte le plan.
+    const offerts = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(offerts.ok && offerts.ramassages.some((x) => x.zoneId === pose.id && x.participantId === ligne.Ours)).toBe(true);
+    expect(await ramasserLObjet(client(gm), { campaignId, combatId, participantId: ligne.Ours, zoneId: pose.id, userId: gm.id })).toMatchObject({ ok: true, ramasse: true });
+    const { count: effets } = await admin.from("entity_active_effects").select("id", { count: "exact", head: true }).eq("id", pose.id);
+    expect(effets).toBe(0);
+    const { count: jetons } = await admin.from("combat_participants").select("id", { count: "exact", head: true }).eq("id", ligne.Piège);
+    expect(jetons).toBe(0);
+    expect(await ramasserLObjet(client(gm), { campaignId, combatId, participantId: ligne.Ours, zoneId: pose.id, userId: gm.id })).toEqual({ ok: false, reason: "nothing_to_pick_up" });
   }, 60000);
   it("V4-132 : l'ours en feu éteint ses flammes : l'action est payée, « En feu » tombe, il est À terre", async () => {
     const bloc = zActivationBlockData.parse(OBJETS["alchemists-fire"]?.activation);

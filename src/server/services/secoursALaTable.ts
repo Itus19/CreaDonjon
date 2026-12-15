@@ -9,7 +9,10 @@ import { readCombatParticipantsSigned } from "@/src/server/services/engineSignin
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { estEnFeu, lireLesZones, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { estEnFeu, lireLesZones, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
+import { applyTrade } from "@/src/server/services/inventoryActions";
 import { ecrireLesZonesRefermees } from "@/src/server/services/zonesALaTable";
 
 type TypedClient = SupabaseClient<Database>;
@@ -143,4 +146,57 @@ export async function retendreLePiege(
   const phrase = `${ligne.label} retend ${piege.label}.`;
   await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   return { ok: true, retendu: true, phrase, over };
+}
+
+export type RamassageResult =
+  | { ok: true; ramasse: boolean; phrase: string; over: boolean }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" | "nothing_to_pick_up" };
+
+/**
+ * V4-132 — ramasser un objet posé (chausse-trappes, billes, piège à mâchoires)
+ * à la table : une action (l'action Utiliser, comme pour le poser), à portée
+ * de main, quand il ne retient personne. L'effet prend fin (sa zone disparaît,
+ * son jeton quitte le plan, comme à la fin de la Toile) et l'objet revient au
+ * sac d'un PJ qui le ramasse ; un PNJ le garde sans sac (le journal le dit).
+ *
+ * Coût (docs/QUOTAS.md) : le combat, l'accès, les lignes, les effets du
+ * combat (une lecture), une écriture du compte du tour, la fin de l'effet
+ * (suppression ou changement signé, retrait du jeton), le sac du PJ (une
+ * lecture, une écriture), une ligne de journal.
+ */
+export async function ramasserLObjet(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; participantId: string; zoneId: string; userId: string },
+): Promise<RamassageResult> {
+  const a = await ligneQuiAgit(supabase, params);
+  if (!a.ok) return a;
+  const { combat, lignes, ligne, callerIsGm, mine, pcEntityIds } = a;
+  const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm });
+  const objet = ramassagesDeLaLigne(scene, lignes, ligne).find((r) => r.zoneId === params.zoneId);
+  if (!objet) return { ok: false, reason: "nothing_to_pick_up" };
+
+  const { over, refus } = await payerLAction(supabase, a, { campaignId: params.campaignId, userId: params.userId, refus: (pourquoi) => `${ligne.label} ne peut pas ramasser ${objet.label} (${pourquoi}).` });
+  if (refus) return { ok: true, ramasse: false, phrase: refus, over };
+
+  await expireFeatureEffects(supabase, {
+    campaignId: params.campaignId,
+    events: [{ kind: "ended", effectInstanceIds: [objet.zoneId] }],
+    callerId: params.userId,
+    callerIsGm,
+    combatId: combat.id,
+    participants: lignes,
+    ...(mine ? { ownEntityId: mine } : {}),
+  });
+
+  // Au sac : seulement celui d'un PJ (un PNJ de combat n'a pas de sac tenu par le moteur).
+  let auSac = false;
+  if (ligne.entity_id && pcEntityIds.has(ligne.entity_id)) {
+    const system = await readCurrencySystemForEntity(supabase, { entityId: ligne.entity_id, campaignId: params.campaignId });
+    const r = await applyTrade(supabase, { entityId: ligne.entity_id, trade: { give: [], receive: [{ kind: "item", item: { ref: { kind: "rule", key: objet.ruleKey } }, qty: 1 }] }, actorUserId: params.userId, system });
+    if ("error" in r) console.error("Objet ramassé non remis au sac", ligne.entity_id, r.error);
+    else auSac = true;
+  }
+  const phrase = auSac ? `${ligne.label} ramasse ${objet.label} et le remet dans son sac.` : `${ligne.label} ramasse ${objet.label}.`;
+  await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  return { ok: true, ramasse: true, phrase, over };
 }

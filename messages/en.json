@@ -3063,6 +3063,8 @@
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",
     "erreurRetendre": "The trap could not be reset.",
+    "ramasser": "Pick up {objet} (action)",
+    "erreurRamasser": "The item could not be picked up.",
     "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",

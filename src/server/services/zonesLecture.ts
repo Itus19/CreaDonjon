@@ -5,6 +5,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
+import { OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
 import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, pointADistance, zonesAllumees, zonesDAuraDites, tailleDuMur, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -137,6 +138,31 @@ export function retensionsDesLignes(effets: readonly ActiveDurableEffect[], lign
   if (!effets.some((e) => e.zone?.sprung)) return [];
   const scene = zonesDesLignes(effets, lignes, pcEntityIds);
   return pour.filter((l) => !estObjetDeSort(l)).flatMap((l) => retensionsDeLaLigne(scene, lignes, l).map((r) => ({ participantId: l.id, zoneId: r.zoneId, label: r.label })));
+}
+
+const POSES = new Set<string>(OBJETS_POSES);
+/** V4-132 — l'effet d'un objet posé (chausse-trappes, billes, piège à mâchoires). */
+export const estObjetPose = (e: Pick<ActiveDurableEffect, "ruleKey" | "zone">): boolean => e.zone !== undefined && e.ruleKey !== undefined && POSES.has(e.ruleKey);
+
+/** V4-132 — les objets posés que cette ligne peut ramasser (à portée de main, personne de pris dedans), d'après les zones déjà lues. */
+export function ramassagesDeLaLigne(scene: Pick<ScèneDesZones, "zones">, lignes: readonly CombatParticipantRow[], ligne: CombatParticipantRow): Ramassage[] {
+  if (!scene.zones.some((z) => z.ruleKey && POSES.has(z.ruleKey))) return [];
+  const autres = lignes.filter((l) => l.id !== ligne.id && !estObjetDeSort(l)).map((l) => ({ pos: posOf(l), conditions: etatsDe(l) }));
+  return ramassagesPossibles(scene.zones, { pos: posOf(ligne), conditions: etatsDe(ligne) }, autres);
+}
+
+/** V4-132 — un objet à ramasser tel que l'écran le propose : qui, et quel objet. */
+export interface RamassageDuPlan {
+  participantId: string;
+  zoneId: string;
+  label: string;
+}
+
+/** Les ramassages des lignes données (le MJ : toutes ; une joueuse : la sienne), sans lecture de plus. */
+export function ramassagesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): RamassageDuPlan[] {
+  if (!effets.some(estObjetPose)) return [];
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.filter((l) => !estObjetDeSort(l)).flatMap((l) => ramassagesDeLaLigne(scene, lignes, l).map((r) => ({ participantId: l.id, zoneId: r.zoneId, label: r.label })));
 }
 
 /** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu (feu grégeois) : qui, et l'effet à retirer. */

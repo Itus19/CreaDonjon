@@ -2,10 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { EN_FEU, gesteDObjet, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, secoursDemande } from "@/src/core/rules/objetsJetes";
-import { lireLesZones, liberationsDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { EN_FEU, gesteDObjet, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, objetPoseNomme, secoursDemande } from "@/src/core/rules/objetsJetes";
+import { lireLesZones, liberationsDeLaLigne, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
 import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
-import { retendreLePiege } from "@/src/server/services/secoursALaTable";
+import { ramasserLObjet, retendreLePiege } from "@/src/server/services/secoursALaTable";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -48,7 +48,7 @@ export async function objetJeteSolo(
   if (!p.enCombat) return null;
   const secours = secoursDemande(p.text);
   if (secours) {
-    const joue = await secoursSolo(supabase, p, secours);
+    const joue = await secoursSolo(supabase, p, secours, p.text);
     if (joue) return joue;
   }
   const connus = new Set<string>(OBJETS_JETES_OU_POSES);
@@ -113,13 +113,15 @@ export async function objetJeteSolo(
 
 /**
  * V4-132 — les secours du personnage : s'éteindre (en feu, par le feu grégeois : une action, À terre, l'effet
- * tombe par son jeton) ou se libérer d'un piège à mâchoires (le même service que le bouton de la table). Rien si
+ * tombe par son jeton), se libérer d'un piège à mâchoires, le retendre, ou ramasser un objet posé (les mêmes
+ * services que les boutons de la table). Rien si
  * le personnage ne brûle pas ou n'est pas pris : la phrase suit alors son chemin.
  */
 async function secoursSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale },
-  secours: "extinguish" | "escape_trap" | "reset_trap",
+  secours: "extinguish" | "escape_trap" | "reset_trap" | "pick_up",
+  texte: string,
 ): Promise<ObjetJeteJoue | null> {
   const nom = p.ctx.entityName;
   if (secours === "extinguish") {
@@ -145,6 +147,19 @@ async function secoursSolo(
     const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
     const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
     return { geste, fait: r.ok ? r.phrase : `${nom} ne peut pas retendre le piège (${r.reason}).` };
+  }
+  if (secours === "pick_up") {
+    // Ramasser : le même service que la table (portée de main, personne de pris dedans, une action) ; l'objet nommé, sinon le seul à portée.
+    const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, lignes: lu.lignes, pcEntityIds: new Set([p.ctx.entityId]), callerIsGm });
+    const offerts = ramassagesDeLaLigne(scene, lu.lignes, pj);
+    const nomme = objetPoseNomme(texte);
+    const objet = nomme ? offerts.find((o) => o.ruleKey === nomme) : offerts.length === 1 ? offerts[0] : undefined;
+    if (!objet) return null;
+    const r = await ramasserLObjet(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, participantId: pj.id, zoneId: objet.zoneId, userId: p.callerId });
+    const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+    const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
+    return { geste, fait: r.ok ? r.phrase : `${nom} ne peut pas ramasser ${objet.label} (${r.reason}).` };
   }
   if (!etats.includes(MARQUE_PRIS_AU_PIEGE)) return null;
   const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });

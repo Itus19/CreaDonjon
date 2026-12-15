@@ -655,13 +655,28 @@ export function retensionsPossibles(
   for (const z of zones) {
     const coups = (z.zone.hits ?? []).filter((h) => h.springs);
     if (!z.zone.sprung || coups.length === 0) continue;
-    const portee = A_PORTEE_DE_MAIN + z.zone.area.size / 2;
-    if (Math.hypot(creature.pos.x - z.centre.x, creature.pos.y - z.centre.y) > portee + 1e-9) continue;
+    if (!aPorteeDeMain(z, creature.pos)) continue;
     const retient = (c: { pos: Point | null; conditions: readonly string[] }) => c.pos !== null && dansLaZone(z, c.pos) && coups.some((h) => (h.conditions ?? []).some((k) => c.conditions.includes(k)));
     if (retient(creature) || prises.some(retient)) continue;
     out.push({ zoneId: z.instanceId, label: z.label });
   }
   return out;
+}
+
+/** V4-132 — une créature à `pos` atteint-elle de la main l'objet qui porte la zone (1,5 m de son bord) ? */
+export function aPorteeDeMain(z: Pick<ZonePosee, "centre" | "zone">, pos: Point): boolean {
+  const portee = A_PORTEE_DE_MAIN + z.zone.area.size / 2;
+  return Math.hypot(pos.x - z.centre.x, pos.y - z.centre.y) <= portee + 1e-9;
+}
+
+/**
+ * V4-132 — la zone retient-elle une de ces créatures ? Elle y est, et porte un
+ * état qu'un coup de la zone pose et dont on doit se libérer (`escape`) : le
+ * loup pris dans le piège à mâchoires.
+ */
+export function zoneQuiRetient(z: ZonePosee, creatures: readonly { pos: Point | null; conditions: readonly string[] }[]): boolean {
+  const coups = (z.zone.hits ?? []).filter((h) => h.escape);
+  return creatures.some((c) => c.pos !== null && dansLaZone(z, c.pos) && coups.some((h) => (h.conditions ?? []).some((k) => c.conditions.includes(k))));
 }
 
 export interface IssueDuCoup {

@@ -3068,6 +3068,8 @@
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "retendre": "Retendre {piege} (action)",
     "erreurRetendre": "Le piège n'a pas pu être retendu.",
+    "ramasser": "Ramasser {objet} (action)",
+    "erreurRamasser": "L'objet n'a pas pu être ramassé.",
     "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",
