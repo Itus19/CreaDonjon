@@ -83,6 +83,14 @@ describe("aurasADire (V4-146, esquisse A)", () => {
     expect(aurasADire(lia, tous, [])).toEqual([]);
   });
 
+  it("V4-149 : sur un adversaire, seulement le porteur dont le Nimbe sacré est allumé", () => {
+    expect(aurasADire(gob, tous, ["aldric"], ["aldric"]).map((q) => q.id)).toEqual(["aldric"]);
+    expect(aurasADire(gob, tous, ["aldric", "lia"], ["aldric"]).map((q) => q.id)).toEqual(["aldric"]);
+    expect(aurasADire(gob, tous, ["aldric"], [])).toEqual([]);
+    // un allié garde tous les porteurs
+    expect(aurasADire(lia, tous, ["aldric"], []).map((q) => q.id)).toEqual(["aldric"]);
+  });
+
   it("posés tous deux, le plan mesure : rien à dire, sauf une pastille déjà allumée, pour l'éteindre", () => {
     const poses = [pj("aldric", { pos_x: 0, pos_y: 0 }), pj("lia", { pos_x: 3, pos_y: 0 })];
     expect(aurasADire(poses[1]!, poses, ["aldric"])).toEqual([]);

@@ -11,7 +11,7 @@ import type { Ability } from "@/src/core/rules/abilities";
 import { issueAvecSituation } from "@/src/core/rules/situation";
 import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
-import { campDeLaLigne, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { campDeLaLigne, lireLesZones, posOf, zonesDitesPour, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
 import {
@@ -22,6 +22,7 @@ import {
   etatsQuiTombentEnSortant,
   lancerPeriodique,
   periodiquesDuMoment,
+  pointADistance,
   resoudreCoup,
   type CoupDue,
   type ZonePosee,
@@ -324,7 +325,9 @@ export async function zonesALaBascule(
 ): Promise<string[]> {
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
   const aDesPeriodiques = scene.effets.some((e) => (e.periodic ?? []).length > 0);
-  if (scene.zones.length === 0 && !aDesPeriodiques) return [];
+  // V4-149 : une zone d'aura sans jeton peut encore frapper qui le MJ a dit dans l'aura de son porteur.
+  const aDesAurasDites = scene.effets.some((e) => e.zone?.aura === true) && p.lignes.some((l) => Array.isArray(l.in_aura_of) && l.in_aura_of.length > 0);
+  if (scene.zones.length === 0 && !aDesPeriodiques && !aDesAurasDites) return [];
   const phrases: string[] = [];
   const moments: { ligne: CombatParticipantRow | undefined; moment: "turn_end" | "turn_start"; stamp: string }[] = [
     { ligne: p.sortant, moment: "turn_end", stamp: turnStamp(p.combat.round, p.combat.turn_index) },
@@ -369,7 +372,11 @@ export async function zonesALaBascule(
       if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
     }
     // D5 : les zones où la créature commence ou finit son tour.
-    const dus = coupsDuMoment({ zones: scene.zones, creature: { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
+    const creature = { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds) };
+    const surLePlan = coupsDuMoment({ zones: scene.zones, creature: { ...creature, pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
+    // V4-149 : sans plan, les zones d'aura où le MJ l'a dite (« Dans l'aura de… ») ; une zone déjà jouée sur le plan ne frappe pas deux fois.
+    const dites = coupsDuMoment({ zones: zonesDitesPour(scene, ligne, lignes, p.pcEntityIds), creature: { ...creature, pos: pointADistance(0) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
+    const dus = [...surLePlan, ...dites.filter((d) => !surLePlan.some((x) => x.zone.instanceId === d.zone.instanceId))];
     phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, scene, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
     if (periodiques.length > 0 || dus.length > 0) {
       lignes = await listCombatParticipants(supabase, p.combat.id);

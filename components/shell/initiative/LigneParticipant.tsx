@@ -48,6 +48,7 @@ export default function LigneParticipant({
   obstacles,
   participants,
   porteursDAura,
+  porteursDAuraContreLesEnnemis = [],
   profilLegendaire,
   actif,
   ouvert,
@@ -78,6 +79,8 @@ export default function LigneParticipant({
   participants: CombatParticipantRow[];
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura du combat. */
   porteursDAura: readonly string[];
+  /** V4-149 (esquisse A) : les porteurs dont le Nimbe sacré est allumé ; seuls offerts sur la ligne d'un adversaire. */
+  porteursDAuraContreLesEnnemis?: readonly string[];
   /** V4-115 : son budget légendaire et ses Résistances par jour, lus pour tout le combat (pastilles sans déplier). */
   profilLegendaire?: ProfilLegendaire | undefined;
   actif: boolean;
@@ -134,7 +137,7 @@ export default function LigneParticipant({
   const repereLigne = compteurs.length > 0 || etats.length > 0 || concentration || horsCombat || p.hidden_from_players || forme || p.summoned_by !== null;
   const peutRenommer = !p.is_ally && !estUnPj(p);
   // V4-146 (esquisse A) : sur un allié, une pastille par porteur d'aura quand l'un des deux n'a pas de jeton ; posés tous deux, le plan mesure.
-  const dansLAura = aurasADire(p, participants, porteursDAura);
+  const dansLAura = aurasADire(p, participants, porteursDAura, porteursDAuraContreLesEnnemis);
 
   function basculerAura(porteur: CombatParticipantRow) {
     const actuelles = p.in_aura_of ?? [];

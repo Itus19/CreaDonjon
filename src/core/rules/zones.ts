@@ -6,6 +6,7 @@ import { substituteRefs } from "../formula/inspect";
 import { ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
+import { profilDEtats, type DefinitionsDEtats } from "./etats";
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
@@ -47,6 +48,8 @@ export interface ZoneFigee {
   anchor: ZoneBrick["anchor"];
   affects: ZoneBrick["affects"];
   self?: boolean;
+  /** V4-149 : la zone est l'aura de son porteur (Nimbe sacré). */
+  aura?: true;
   /** Les créatures désignées au lancement (clés de porteur) : la zone touche tout le monde sauf elles. */
   spared?: string[];
   hits?: CoupFige[];
@@ -81,6 +84,7 @@ export const zZoneFigee = z.object({
   anchor: z.enum(["bearer", "spell_object"]),
   affects: z.enum(["all", "enemies", "allies"]),
   self: z.boolean().optional(),
+  aura: z.literal(true).optional(),
   spared: z.array(z.string().min(1)).max(100).optional(),
   hits: z
     .array(
@@ -153,6 +157,7 @@ export function figerZone(
     anchor: zone.anchor,
     affects: zone.affects,
     ...(zone.self ? { self: true } : {}),
+    ...(zone.aura ? { aura: true as const } : {}),
     ...(zone.spare_chosen && spared ? { spared: [...new Set(spared)] } : {}),
     ...(zone.hits && zone.hits.length > 0
       ? {
@@ -517,6 +522,49 @@ export function coupsDuMoment(p: {
 }
 
 /**
+ * V4-149 — sans plan (le solo qui se joue par zones : au contact, proche,
+ * loin), les zones qui SUIVENT un porteur se lisent à la distance de la
+ * créature à ce porteur : chacune est reposée au centre, la créature à cette
+ * distance (l'Aura du Nimbe sacré, 3 m : au contact, oui ; proche, à 9 m,
+ * seulement avec Aura étendue). Les zones posées sur un objet et les murs ne
+ * se lisent pas ainsi. Rend des zones posées, à passer à `coupsDuMoment` ou
+ * `enPleinSoleilDansLesZones` avec `pointADistance`.
+ */
+export function zonesDuPorteurADistance(effects: readonly EffetAZone[], porteur: string): ZonePosee[] {
+  return zonesPosees(
+    effects.filter((e) => e.bearer === porteur && e.zone?.anchor === "bearer" && e.zone.wall === undefined),
+    () => ({ x: 0, y: 0 }),
+  );
+}
+/**
+ * V4-149 — sans plan, les zones d'aura (`aura`) des porteurs dans l'aura
+ * desquels le MJ a dit une créature (« Dans l'aura de… », V4-146) : reposées
+ * au centre, la créature s'y tient en `pointADistance(0)`.
+ */
+export function zonesDAuraDites(effects: readonly EffetAZone[], porteurs: readonly string[]): ZonePosee[] {
+  return porteurs.flatMap((porteur) => zonesDuPorteurADistance(effects, porteur).filter((z) => z.zone.aura === true));
+}
+
+/**
+ * V4-149 — les zones qui jouent : une zone d'aura (le Nimbe sacré) s'éteint
+ * tant que son porteur est Neutralisé, ou porte un état qui l'inclut
+ * (Étourdi, Paralysé, Inconscient…), comme l'Aura de protection. Les autres
+ * zones ne dépendent pas de leur porteur. `etatsDe` : les états d'un porteur
+ * (sa clé) ; inconnus, la zone joue.
+ */
+export function zonesAllumees<Z extends { bearer: string; zone: Pick<ZoneFigee, "aura"> }>(zones: readonly Z[], etatsDe: (porteur: string) => readonly string[], definitions?: DefinitionsDEtats): Z[] {
+  return zones.filter((z) => {
+    if (z.zone.aura !== true) return true;
+    const etats = etatsDe(z.bearer);
+    if (etats.length === 0) return true;
+    return !profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), ...(definitions ? { definitions } : {}) }).etats.includes("incapacitated");
+  });
+}
+
+/** Le point où se tient, pour `zonesDuPorteurADistance`, une créature à `metres` du porteur. */
+export const pointADistance = (metres: number): Point => ({ x: metres, y: 0 });
+
+/**
  * Les états qui tombent quand une créature sort d'une zone : ceux des coups
  * `while_inside` (Toile d'araignée : Entravé « tant qu'elle est dans la
  * toile »). Dedans au départ, dehors à l'arrivée. L'appelant ne retire que
@@ -679,9 +727,11 @@ export interface SceneEnUnPoint {
   darkness: "normal" | "magical" | null;
   difficultTerrain: boolean;
   silence: boolean;
+  /** V4-149 : une zone de lumière du soleil couvre le point (Nimbe sacré). */
+  sunlight: boolean;
 }
 
-const SCENE_NEUTRE: SceneEnUnPoint = { obscured: null, darkness: null, difficultTerrain: false, silence: false };
+const SCENE_NEUTRE: SceneEnUnPoint = { obscured: null, darkness: null, difficultTerrain: false, silence: false, sunlight: false };
 
 /** La scène en un point : la plus forte de chaque zone qui le couvre (lourd l'emporte sur léger, magique sur normal). */
 export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
@@ -693,8 +743,18 @@ export function sceneEn(zones: readonly ZonePosee[], p: Point): SceneEnUnPoint {
     if (sc.darkness === "magical" || (sc.darkness === "normal" && s.darkness === null)) s.darkness = sc.darkness;
     if (sc.difficult_terrain) s.difficultTerrain = true;
     if (sc.silence) s.silence = true;
+    if (sc.sunlight) s.sunlight = true;
   }
   return s;
+}
+
+/**
+ * V4-149 — la créature est-elle en plein soleil par une zone (l'aura du Nimbe
+ * sacré) ? La situation `in_sunlight` vaut alors pour elle, comme sous le
+ * soleil du combat. Sans position : non (un fait qu'on ne sait pas établir est faux).
+ */
+export function enPleinSoleilDansLesZones(zones: readonly ZonePosee[], pos: Point | null): boolean {
+  return pos !== null && zones.some((z) => z.zone.scene?.sunlight === true && dansLaZone(z, pos));
 }
 
 /**

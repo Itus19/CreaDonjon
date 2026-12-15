@@ -30,6 +30,8 @@ export interface FaitsDuJet {
   marques?: readonly string[];
   /** V4-124 : les états du ruleset (leur fiche) ; absent : le SRD. */
   definitions?: DefinitionsDEtats;
+  /** V4-149 : le type de la créature qui impose la sauvegarde (clés du SRD) ; absent : inconnu. */
+  typesDeSource?: readonly string[];
 }
 
 /** La condition d'un modificateur est-elle vraie pour ce jet ? Les états se comparent par leur clé (« Empoisonné » = `poisoned`). */
@@ -50,6 +52,8 @@ export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
       return f.situations.includes(c.key);
     case "save_vs_condition":
       return (f.etatsEnJeu ?? []).some((e) => cleDansLesDefinitions(e, f.definitions ?? SRD_CONDITION_EFFECTS) === cleDansLesDefinitions(c.key, f.definitions ?? SRD_CONDITION_EFFECTS));
+    case "save_vs_creature_type":
+      return (f.typesDeSource ?? []).some((t) => c.types.includes(t.toLowerCase()));
     case "target_bears_effect":
       return (f.marques ?? []).includes(c.key);
     case "has_feature":
@@ -112,6 +116,8 @@ export interface SourceDeSauvegarde {
   magique?: boolean;
   etats?: readonly string[];
   sourceVue?: boolean;
+  /** V4-149 : le type de la créature qui l'impose (`fiend`, `undead`), quand le serveur le connaît. */
+  typesDeCreature?: readonly string[];
 }
 
 /** Les faits d'une sauvegarde, d'après sa source et les états du porteur. */
@@ -120,7 +126,13 @@ export function faitsDeSauvegarde(src: SourceDeSauvegarde, porteur?: readonly st
   if (src.sort) situations.push("save_vs_spell");
   if (src.sort || src.magique) situations.push("save_vs_magic");
   if (src.sourceVue) situations.push("save_vs_seen_source");
-  return { situations, ...(porteur ? { porteur } : {}), etatsEnJeu: src.etats ?? [], ...(definitions ? { definitions } : {}) };
+  return {
+    situations,
+    ...(porteur ? { porteur } : {}),
+    etatsEnJeu: src.etats ?? [],
+    ...(definitions ? { definitions } : {}),
+    ...(src.typesDeCreature && src.typesDeCreature.length > 0 ? { typesDeSource: [...src.typesDeCreature] } : {}),
+  };
 }
 
 /** Les états que pose l'échec d'une sauvegarde (`apply_condition`), branches imbriquées comprises : ceux qu'elle évite. */
@@ -210,6 +222,23 @@ export function modificateursDesTraits(traits: readonly { name: string }[] | und
     if (connu) out.push(...connu.modifiers.map((m) => ({ ...m, label: t.name })));
   }
   return out;
+}
+
+/**
+ * V4-190 — une de ces règles lit-elle le soleil sur ce type de jet (Sensibilité au soleil) ? Le serveur ne cherche
+ * le soleil (météo, pastille, Nimbe sacré) qu'alors : rien n'est lu pour une créature qui n'y est pas sensible.
+ */
+export function litLeSoleil(mods: readonly ModificateurEnSituation[], cibles: readonly string[]): boolean {
+  return mods.some((m) => cibles.includes(m.target) && m.if?.op === "situation" && m.if.key === "in_sunlight");
+}
+
+/**
+ * V4-190 — un test de créature, au soleil ou non : l'avantage que ses règles en tirent (le désavantage de la
+ * Sensibilité au soleil) et leur nom pour le journal. Partagé par tous les tests de créature, en solo et à la table.
+ */
+export function testAuSoleil(mods: readonly ModificateurEnSituation[], enSoleil: boolean): { avantage: Avantage; raisons: string[] } {
+  const r = jetEnSituation(mods, ["check"], { situations: enSoleil ? ["in_sunlight"] : [] });
+  return { avantage: r.avantage, raisons: r.raisons };
 }
 
 /**

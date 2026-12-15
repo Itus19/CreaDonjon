@@ -175,6 +175,13 @@ export type ModifierCondition =
   | { op: "situation"; key: Situation }
   | { op: "save_vs_condition"; key: string }
   /**
+   * V4-149 (Nimbe sacré, Périmètre sacré) — la sauvegarde est imposée par une
+   * créature de l'un de ces types (en clés du SRD, minuscules : `fiend`,
+   * `undead`). Le serveur établit le type de la source là où il la connaît
+   * (le tour des PNJ, les monstres à la table) ; inconnu, la condition est fausse.
+   */
+  | { op: "save_vs_creature_type"; types: string[] }
+  /**
    * V4-107 (B5) — la cible porte l'effet qui dure `key` (son `id` dans la fiche)
    * que le porteur lui a posé : la Marque du chasseur, le Maléfice. Plus précis
    * que la situation `target_marked_by_self`, qui vaut pour n'importe quelle marque.
@@ -195,6 +202,7 @@ export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
     z.object({ op: z.literal("has_condition"), who: z.enum(["self", "target"]), key: z.string().min(1).max(40) }),
     z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
     z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1).max(40) }),
+    z.object({ op: z.literal("save_vs_creature_type"), types: z.array(z.string().min(1).max(40)).min(1).max(14) }),
     z.object({ op: z.literal("target_bears_effect"), key: z.string().min(1).max(60) }),
     z.object({ op: z.literal("has_feature"), key: z.string().min(1).max(120) }),
   ]),
@@ -261,7 +269,7 @@ export type Aura = z.infer<typeof zAura>;
 /** V3.1-168 (ADR 0077) — une retouche d'une règle par une autre ; `field` est pris dans une liste fermée (V4-70 : `activation.<id>.effects`, des effets ajoutés). */
 export const zPatch = z.object({
   rule: z.string().min(1),
-  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions))$/),
+  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers|zone_size)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions))$/),
   value: z.union([z.number(), z.string(), z.record(z.string(), z.unknown())]),
 });
 export type Patch = z.infer<typeof zPatch>;
