@@ -389,6 +389,9 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
   }, 120000);
 
   it("V4-187 — la lampe brûle une flasque d'huile du sac ; la torche au bout de son heure quitte le sac", async () => {
+    // L'heure qui passe ici finirait aussi les murs que les tests d'avant ont laissés sur Mira : leur objet de sort,
+    // posé par le compte de service sans `controlled_by`, ne se retire pas par un changement signé. On les ôte d'abord.
+    await admin.from("entity_active_effects").delete().eq("entity_id", mira);
     const { data: sac } = await admin
       .from("blocks")
       .insert({
