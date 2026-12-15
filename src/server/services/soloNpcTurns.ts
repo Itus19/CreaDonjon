@@ -50,7 +50,8 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { MARQUE_SOUFFLEE, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere, sansFlammeNue } from "@/src/core/rules/lumieres";
+import { MARQUE_SOUFFLEE, flammesNuesPortees, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere, sansFlammeNue } from "@/src/core/rules/lumieres";
+import { CLE_BOURRASQUE, lancerBourrasqueDuPnj } from "@/src/server/services/bourrasqueDuPnj";
 import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -3055,6 +3056,26 @@ export async function jouerTourDesPnj(
             return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
           }),
         };
+        // V4-187 — Bourrasque contre le personnage qui porte une flamme nue : elle l'éteint, le repousse peut-être.
+        const bourrasque = incantation.sorts.find((s) => s.key === CLE_BOURRASQUE && !s.cout && (s.usages === null || (utilises[cleDUsage(s)] ?? 0) < s.usages));
+        const posPnj = at[pnj.id];
+        const posPj = at[pj.id];
+        if (bourrasque && visee.id === pj.id && plan && posPnj && posPj && distance(posPnj, posPj) <= 18 && !concentrationsApres.has(pnj.id) && !pnj.concentration && pj.entity_id) {
+          ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+          if (ficheDuPj && flammesNuesPortees(ficheDuPj.activeEffects).length > 0) {
+            const phrases = await lancerBourrasqueDuPnj(supabase, { campaignId: params.campaignId, combatId: combat.id, callerId: params.callerId, pnj, vers: posPj, dd: incantation.dd ?? 13, round: combat.round });
+            if (phrases) {
+              if (bourrasque.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(bourrasque)]: (utilises[cleDUsage(bourrasque)] ?? 0) + 1 });
+              concentrationsApres.set(pnj.id, { label: "Bourrasque" });
+              faits.push(`${pnj.label} lance Bourrasque vers ${pj.label} (action). ${phrases.map((x) => (x.endsWith(".") ? x : `${x}.`)).join(" ")}`);
+              // Le vent a pu repousser le personnage et souffler sa torche : sa place et sa fiche se relisent.
+              const relu = (await listCombatParticipants(supabase, combat.id)).find((l) => l.id === pj.id);
+              if (relu && relu.pos_x !== null && relu.pos_y !== null) at[pj.id] = { x: Number(relu.pos_x), y: Number(relu.pos_y) };
+              ficheDuPj = undefined;
+              return "joue";
+            }
+          }
+        }
         const cle = sortDuTour({
           sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
             const { cibles } = ciblesPour(m, niveau);

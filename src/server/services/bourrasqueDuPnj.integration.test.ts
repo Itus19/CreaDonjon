@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Database, Json } from "@/src/types/database";
+import { effectToRow } from "@/src/core/rules/durableEffects";
+import { allumer, lumiereDeLObjet } from "@/src/core/rules/lumieres";
+import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
+
+vi.mock("server-only", () => ({}));
+/**
+ * La fiche de Bourrasque n'a son activation en base qu'après l'ingestion des
+ * sorts, qu'on ne lance jamais depuis une branche : le test la lit dans
+ * `playable-2024.json`, comme l'ingestion l'écrira.
+ */
+vi.mock("./rules", async (importOriginal) => {
+  const reel = await importOriginal<typeof import("./rules")>();
+  const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+  return {
+    ...reel,
+    resolveEntryBlocksInRuleset: async (...args: Parameters<typeof reel.resolveEntryBlocksInRuleset>) =>
+      args[2] === "gust-of-wind" ? { blocksByType: new Map([["activation", PLAYABLE["gust-of-wind"]?.activation]]), rejectedBlocks: [], name: "Gust of Wind" } : reel.resolveEntryBlocksInRuleset(...args),
+  };
+});
+const { getOrOpenSessionForCampaign } = await import("./sessions");
+const { lancerBourrasqueDuPnj } = await import("./bourrasqueDuPnj");
+const { listCombatParticipants } = await import("@/src/server/repos/combats");
+
+/**
+ * V4-187 — en solo, le mage ennemi lance Bourrasque vers Mira, qui porte une
+ * torche allumée : la torche s'éteint, et l'effet du sort (concentration) est
+ * posé sur la ligne du mage. Comptes du groupe fixe, monde supprimé à la fin.
+ */
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY && ANON_KEY);
+
+describe.skipIf(!hasCreds)("Bourrasque d'un PNJ en solo (V4-187, integration, base reelle)", () => {
+  let admin: SupabaseClient<Database>;
+  let gm: ReusableAccount;
+  let worldId: string;
+  let campaignId: string;
+  let combatId: string;
+  let mira: string;
+  const ligne: Record<string, string> = {};
+  const client = () => gm.client as unknown as SupabaseClient<Database>;
+
+  beforeAll(async () => {
+    admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    gm = await getReusableTestAccount(admin, "gm");
+    const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
+    const { data: world, error } = await admin
+      .from("worlds")
+      .insert({ name: "Monde de test Bourrasque de PNJ", slug: `integration-test-bourrasque-pnj-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id })
+      .select("id")
+      .single();
+    if (error || !world) throw new Error(error?.message ?? "monde");
+    worldId = world.id;
+    const { data: campaign } = await admin.from("campaigns").insert({ world_id: worldId, name: "Partie", ruleset_id: official!.id, mode: "solo", gm_user_id: gm.id }).select("id").single();
+    campaignId = campaign!.id;
+    await admin.from("campaign_members").insert([{ campaign_id: campaignId, user_id: gm.id, role: "gm" }]);
+    const { data: e } = await admin.from("entities").insert({ world_id: worldId, slug: `mira-${Date.now()}`, name: "Mira", entity_kind: "character", created_by: gm.id }).select("id").single();
+    mira = e!.id;
+    await admin.from("campaign_characters").insert({ campaign_id: campaignId, entity_id: mira, user_id: gm.id, is_pc: true });
+    const sessionId = await getOrOpenSessionForCampaign(client(), campaignId);
+    const { data: combat } = await admin.from("combats").insert({ campaign_id: campaignId, session_id: sessionId, name: "Ruelle", status: "running", round: 1, turn_index: 0 }).select("id").single();
+    combatId = combat!.id;
+    const { data: rows, error: re } = await admin
+      .from("combat_participants")
+      .insert([
+        { combat_id: combatId, source_kind: "entity", entity_id: mira, label: "Mira", initiative: 15, display_order: 1, ac: 12, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: true, conditions: [], pos_x: 0, pos_y: 0 },
+        { combat_id: combatId, source_kind: "custom", label: "Mage", initiative: 10, display_order: 2, ac: 12, hp_max: 40, hp_current: 40, temp_hp: 0, is_ally: false, conditions: [], pos_x: 6, pos_y: 0 },
+      ])
+      .select("id, label");
+    if (re || !rows) throw new Error(re?.message ?? "participants");
+    for (const r of rows) ligne[r.label] = r.id;
+  }, 120000);
+
+  afterAll(async () => {
+    if (worldId) await admin.from("worlds").delete().eq("id", worldId);
+  });
+
+  it("le mage lance Bourrasque vers Mira : sa torche s'éteint, l'effet du sort est sur la ligne du mage", async () => {
+    const t = allumer(lumiereDeLObjet("torch")!, { ligneId: "t1", porteur: mira, round: 1 });
+    const row = effectToRow(t, "torch");
+    const { data: torche } = await admin
+      .from("entity_active_effects")
+      .insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: t.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json })
+      .select("id")
+      .single();
+    const mage = (await listCombatParticipants(client(), combatId)).find((l) => l.id === ligne.Mage)!;
+    const phrases = await lancerBourrasqueDuPnj(client(), { campaignId, combatId, callerId: gm.id, pnj: mage, vers: { x: 0, y: 0 }, dd: 13, round: 1 });
+    expect(phrases?.join(" ")).toContain("éteint la torche de Mira");
+    expect((await admin.from("entity_active_effects").select("id").eq("id", torche!.id)).data).toEqual([]);
+    const sort = (await admin.from("entity_active_effects").select("payload").eq("combat_participant_id", ligne.Mage!)).data ?? [];
+    expect(sort.some((s) => (s.payload as { zone?: { aimed?: unknown } } | null)?.zone?.aimed !== undefined)).toBe(true);
+  }, 90000);
+});
