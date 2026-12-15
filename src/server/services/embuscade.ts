@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { abilityModifier, rollInitiative } from "@/src/core/rules/combat";
@@ -160,10 +161,13 @@ export async function ouvrirLeCombat(
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const combat = await insertCombat(supabase, { campaignId: p.campaignId, sessionId, name: null });
   const auJet: string[] = [];
+  // V4-190 : la Sensibilité au soleil pèse sur l'initiative (un test de Dextérité) ; la météo n'est lue qu'une fois, et seulement pour une créature sensible.
+  let soleilLu: Promise<boolean> | null = null;
+  const auSoleil = () => (soleilLu ??= sceneEnPleinSoleil(supabase, { campaignId: p.campaignId }));
   for (const [id, allie] of [[p.pcEntityId, true] as const, ...p.creatures.map((x) => [x, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: p.campaignId, locale: p.locale, isAlly: allie });
     if (!ligne) continue;
-    const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale);
+    const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale, auSoleil);
     const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
     // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.

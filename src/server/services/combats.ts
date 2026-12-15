@@ -65,6 +65,8 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { advanceSceneTime } from "@/src/core/rules/scene";
 import { minutesDeCombat } from "@/src/core/rules/elapsed";
 import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
+import { enPleinSoleil } from "@/src/core/rules/perception";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -76,28 +78,42 @@ async function getMonsterCombatStats(
   supabase: TypedClient,
   rulesetId: string,
   entryKey: string
-): Promise<{ ac: number; hpMax: number; dexMod: number } | null> {
+): Promise<{ ac: number; hpMax: number; dexMod: number; /** V4-190 : ses traits (Sensibilité au soleil). */ traits: readonly { name: string }[] } | null> {
   const entry = await getRulesetEntryByKey(supabase, rulesetId, entryKey);
   if (!entry) return null;
   const blocks = await listBlocksForRulesetEntry(supabase, entry.id);
   const statBlock = blocks.find((b) => b.block_type === "stat_block");
   if (!statBlock) return null;
   const data = statBlock.data as unknown as StatBlockBlockData;
-  return { ac: data.armor_class, hpMax: data.hit_points, dexMod: abilityModifier(data.abilities.dex) };
+  const traits = (blocks.find((b) => b.block_type === "traits")?.data as unknown as TraitsBlockData | undefined)?.traits ?? [];
+  return { ac: data.armor_class, hpMax: data.hit_points, dexMod: abilityModifier(data.abilities.dex), traits };
 }
 
 export async function initiativeForParticipant(
   supabase: TypedClient,
   participant: CombatParticipantRow,
   campaignId: string,
-  locale: Locale
+  locale: Locale,
+  /**
+   * V4-190 — la créature est-elle en plein soleil ? Lu seulement si ses traits le demandent (Sensibilité au soleil :
+   * l'initiative est un test de Dextérité). Solo : la météo et l'heure ; table : la pastille « Plein soleil ». Absent : rien.
+   */
+  auSoleil?: () => Promise<boolean>,
 ): Promise<{ mod: number; advantage: "normal" | "advantage" | "disadvantage" }> {
   const lu = await initiativeDeLaFiche(supabase, participant, campaignId, locale);
+  const traits = modificateursDesTraits(lu.traits);
+  const soleil = auSoleil && litLeSoleil(traits, ["check"]) ? testAuSoleil(traits, await auSoleil()).avantage : "normal";
   // V4-105 (suite) — les états de sa ligne, pour un PJ comme pour un PNJ (CAP §2 ter) : Neutralisé, Empoisonné (désavantage), Invisible (avantage).
   const cles = Array.isArray(participant.conditions) ? participant.conditions.filter((c): c is string => typeof c === "string") : [];
-  if (cles.length === 0) return lu;
+  if (cles.length === 0) return { mod: lu.mod, advantage: combinerTous(lu.advantage, soleil) };
   const etats = testSelonEtats(profilDEtats({ conditions: cles.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, campaignId) }), { ability: "dex", initiative: true });
-  return { mod: lu.mod, advantage: combinerTous(lu.advantage, etats.avantage) };
+  return { mod: lu.mod, advantage: combinerTous(lu.advantage, etats.avantage, soleil) };
+}
+
+/** V4-190 — à la table : la pastille « Plein soleil » du combat de la ligne (lu une fois, à la demande). */
+function soleilDuCombat(supabase: TypedClient, combatId: string): () => Promise<boolean> {
+  let lu: Promise<boolean> | null = null;
+  return () => (lu ??= getCombatById(supabase, combatId).then((c) => enPleinSoleil(c?.lighting)));
 }
 
 async function initiativeDeLaFiche(
@@ -105,7 +121,7 @@ async function initiativeDeLaFiche(
   participant: CombatParticipantRow,
   campaignId: string,
   locale: Locale
-): Promise<{ mod: number; advantage: "normal" | "advantage" | "disadvantage" }> {
+): Promise<{ mod: number; advantage: "normal" | "advantage" | "disadvantage"; traits?: readonly { name: string }[] }> {
   if (participant.source_kind === "entity" && participant.entity_id) {
     const ctx = await resolveCharacterActionContext(supabase, participant.entity_id, campaignId, locale);
     // L'initiative de la fiche : la Dextérité, plus ce que ses règles posent sur `initiative` (Athlète accompli : l'avantage).
@@ -114,13 +130,13 @@ async function initiativeDeLaFiche(
     const statblock = (await listBlocksByTypeForEntities(supabase, [participant.entity_id], "statblock"))
       .map((b) => zStatblockBlockData.safeParse(b.data))
       .find((r) => r.success);
-    return { mod: statblock?.success ? abilityModifier(statblock.data.abilities.dex) : 0, advantage: "normal" };
+    return { mod: statblock?.success ? abilityModifier(statblock.data.abilities.dex) : 0, advantage: "normal", ...(statblock?.success ? { traits: statblock.data.traits ?? [] } : {}) };
   }
   if (participant.source_kind === "statblock" && participant.rule_key) {
     const campaign = await getCampaign(supabase, campaignId);
     if (!campaign) return { mod: 0, advantage: "normal" };
     const stats = await getMonsterCombatStats(supabase, campaign.rulesetId, participant.rule_key);
-    return { mod: stats?.dexMod ?? 0, advantage: "normal" };
+    return { mod: stats?.dexMod ?? 0, advantage: "normal", traits: stats?.traits ?? [] };
   }
   return { mod: 0, advantage: "normal" }; // saisie libre (piege...) : le MJ fixe l'initiative a la main.
 }
@@ -416,7 +432,7 @@ export async function rollParticipantInitiative(
 ): Promise<CombatParticipantRow | null> {
   const participant = await getCombatParticipantById(supabase, params.participantId);
   if (!participant) return null;
-  const init = await initiativeForParticipant(supabase, participant, params.campaignId, params.locale);
+  const init = await initiativeForParticipant(supabase, participant, params.campaignId, params.locale, soleilDuCombat(supabase, participant.combat_id));
   return updateCombatParticipant(supabase, participant.id, { initiative: rollInitiative(init.mod, params.rng, init.advantage) });
 }
 
@@ -443,8 +459,9 @@ export async function rollAllInitiatives(
 ): Promise<CombatParticipantRow[]> {
   const participants = await listCombatParticipants(supabase, params.combatId);
 
+  const auSoleil = soleilDuCombat(supabase, params.combatId);
   const inits = await Promise.all(
-    participants.map((p) => initiativeForParticipant(supabase, p, params.campaignId, params.locale))
+    participants.map((p) => initiativeForParticipant(supabase, p, params.campaignId, params.locale, auSoleil))
   );
   const initiatives = participants.map((_, i) => rollInitiative(inits[i]!.mod, params.rng, inits[i]!.advantage));
 

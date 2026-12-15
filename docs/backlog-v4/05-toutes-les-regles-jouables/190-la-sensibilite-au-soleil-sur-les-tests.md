@@ -22,9 +22,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Solo hors combat** (`npcChecks.ts`) : le jet du PNJ (`jouerJetDePnj`) et son jet opposé (`ddOpposeDuPnj`) au désavantage ; le fait du journal le dit (« en plein soleil, avec désavantage »), sans dé ni total.
 - **Solo en combat** : chercher le personnage caché (`chercherLeCache`) : −5 à la Perception passive, pire dé à l'action Chercher ; se dégager et se cacher l'avaient déjà (V4-149).
 - **Table** : le test de dégagement d'une empoignade (`degagementALaTable.ts`) et la libération d'une zone (`liberationDeZone.ts`) d'un monstre ; la phrase du journal le dit.
+- **L'initiative** (un test de Dextérité, ajoutée le 15 décembre sur « Compléter d'abord ») : `initiativeForParticipant` lit les traits du monstre (fiche allégée ou bestiaire) et, s'il y est sensible, demande le soleil à l'appelant : en solo la météo (ouverture du combat, embuscade), à la table la pastille « Plein soleil » du combat (« Lancer toutes les initiatives », relancer une ligne), lue une fois.
 - **Lutte et bousculade** : en 2024, la cible fait une sauvegarde, pas un test ; la Sensibilité au soleil n'y pèse pas. Rien à lire.
-- **Tests** : `soleilSurLesTests.test.ts` (noyau, 3), `npcChecks.test.ts` (+3), `degagementALaTable.test.ts` (+2), `soloNpcTurnsCache.test.ts` (+1).
+- **Tests** : `soleilSurLesTests.test.ts` (noyau, 3), `npcChecks.test.ts` (+3), `degagementALaTable.test.ts` (+2), `soloNpcTurnsCache.test.ts` (+1), `combatsInitiativeSoleil.test.ts` (4).
 
 ## Limites
 
-- L'initiative d'un monstre (un test de Dextérité) ne lit pas encore le soleil.
+- À la table, l'initiative ne lit que la pastille « Plein soleil », pas le Nimbe sacré : le combat ne fait que commencer, l'aura n'est en général pas encore allumée.

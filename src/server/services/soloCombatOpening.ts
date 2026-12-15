@@ -1,5 +1,6 @@
 import "server-only";
 import { rangerLesFamiliers } from "@/src/core/rules/familier";
+import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -149,12 +150,15 @@ export async function ouvrirCombatSolo(
   let initiativePj: CombatOuvert["initiativePj"];
   const entres: { id: string; participantId: string; label: string; conditions: unknown }[] = [];
   const auJet: string[] = [];
+  // V4-190 : la Sensibilité au soleil pèse sur l'initiative (un test de Dextérité) ; la météo n'est lue qu'une fois, et seulement pour une créature sensible.
+  let soleilLu: Promise<boolean> | null = null;
+  const auSoleil = () => (soleilLu ??= sceneEnPleinSoleil(supabase, { campaignId: params.campaignId, scene }));
   for (const [id, allie] of [...camps.agresseurs.map((i) => [i, true] as const), ...camps.defenseurs.map((i) => [i, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: params.campaignId, locale: params.locale, isAlly: allie });
     if (!ligne) continue;
     if (id === params.targetEntityId) cibleAc = ligne.ac;
     entres.push({ id, participantId: ligne.id, label: ligne.label, conditions: ligne.conditions });
-    const init = await initiativeForParticipant(supabase, ligne, params.campaignId, params.locale);
+    const init = await initiativeForParticipant(supabase, ligne, params.campaignId, params.locale, auSoleil);
     const avantage = surpris.has(id) ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     // V3.2-127 : chacun entre au combat là où il se tenait dans le plan de la pièce.
     const pos = positionsDuPlan?.[id];
