@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIRECTIONS_DU_PLAN_FR, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR, TOURNER_LA_LANTERNE_FR } from "../../i18n/fr";
-import { allumer, lireMarqueDeLumiere, marqueDeLumiere, sansFlammeNue, sansMarquesDeLumiere, sourcesDesMarques, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { allumer, lumiereAAllumer, lireMarqueDeLumiere, marqueDeLumiere, sansFlammeNue, sansMarquesDeLumiere, sourcesDesMarques, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -111,5 +111,15 @@ describe("V4-187 — « j'allume ma torche » en solo", () => {
     expect(sansMarquesDeLumiere(["prone", "lumiere:torch"])).toEqual(["prone"]);
     expect(sansFlammeNue(["prone", "lumiere:torch"])).toEqual(["prone"]);
     expect(sansFlammeNue(["lumiere:lantern-hooded"])).toBeNull();
+  });
+});
+
+describe("V4-187 (esquisse A) — le PNJ allume sa lumière dans le noir", () => {
+  it("la première lumière de son sac, seulement dans la pénombre ou le noir", () => {
+    expect(lumiereAAllumer("dark", ["rope", "candle", "torch"])).toBe("torch");
+    expect(lumiereAAllumer("dim", ["lantern-hooded"])).toBe("lantern-hooded");
+    expect(lumiereAAllumer("bright", ["torch"])).toBeNull();
+    expect(lumiereAAllumer("sunlight", ["torch"])).toBeNull();
+    expect(lumiereAAllumer("dark", ["rope"])).toBeNull();
   });
 });

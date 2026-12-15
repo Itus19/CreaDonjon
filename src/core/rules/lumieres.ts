@@ -261,3 +261,14 @@ export function sansFlammeNue(conditions: readonly string[]): string[] | null {
   const garde = conditions.filter((c) => !(lireMarqueDeLumiere(c)?.lumiere.flammeNue));
   return garde.length === conditions.length ? null : garde;
 }
+
+/**
+ * V4-187 (esquisse A, en solo) — la lumière qu'un PNJ allume de lui-même quand
+ * le combat s'ouvre dans la pénombre ou le noir : la première que son
+ * inventaire porte, dans l'ordre du menu (torche, lanterne à capuchon,
+ * bougie). `null` en pleine lumière, ou s'il n'en a aucune.
+ */
+export function lumiereAAllumer(ambiante: string, cles: readonly string[]): string | null {
+  if (ambiante !== "dim" && ambiante !== "dark") return null;
+  return LUMIERES_DES_CREATURES.find((c) => cles.includes(c)) ?? null;
+}

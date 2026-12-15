@@ -20,6 +20,8 @@ import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRelationsOfTypesFromSources } from "@/src/server/repos/relations";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { LUMIERES_DES_CREATURES, lumiereAAllumer, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import { creaturesDansLeurAntre, lieuEtParents, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
@@ -168,6 +170,9 @@ export async function ouvrirCombatSolo(
     if (id === params.actorEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: params.locale })));
   }
 
+  // V4-187 (esquisse A) : dans la pénombre ou le noir, un PNJ qui a une lumière dans son inventaire l'allume.
+  const allumees = await allumerLesLumieresDesPnj(supabase, { ambiante: scene.lighting, entres: entres.filter((e) => e.id !== params.actorEntityId) });
+
   // V4-115 (antre, esquisse A) : une créature que le wiki lie au lieu du combat y est dans son antre.
   const antres = await poserLesAntres(supabase, {
     worldId: params.worldId,
@@ -209,8 +214,42 @@ export async function ouvrirCombatSolo(
     (surprisNoms.length > 0 ? ` Pris par surprise${cache ? `, ${nom.get(params.actorEntityId) ?? "l'agresseur"} frappant depuis sa cachette` : ""} : ${liste(surprisNoms)}.` : "") +
     (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "") +
     (auJet.length > 0 ? ` ${auJet.join(" ")}` : "") +
+    allumees.map((l) => ` ${l.label} allume ${l.nom}.`).join("") +
     antres.map((a) => ` ${a.label} se bat dans son antre : ${a.budget} actions légendaires par round.`).join("");
   return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
+}
+
+/**
+ * V4-187 (esquisse A, choix de l'auteur) — dans la pénombre ou le noir, un PNJ
+ * dont l'inventaire du wiki porte une torche, une lanterne à capuchon ou une
+ * bougie l'allume de lui-même à l'ouverture du combat : la marque `lumiere:`
+ * sur sa ligne, que la vue lit (sans action dépensée, sans objet consommé).
+ * Met à jour `conditions` des entrées pour les écritures qui suivent (antre).
+ *
+ * Coût : rien en pleine lumière ; sinon une lecture des inventaires des PNJ
+ * entrés et une écriture par PNJ qui allume. Une fois par combat.
+ */
+async function allumerLesLumieresDesPnj(
+  supabase: TypedClient,
+  p: { ambiante: string; entres: { id: string; participantId: string; label: string; conditions: unknown }[] },
+): Promise<{ label: string; nom: string }[]> {
+  if (p.entres.length === 0 || lumiereAAllumer(p.ambiante, LUMIERES_DES_CREATURES) === null) return [];
+  const sacs = await listBlocksByTypeForEntities(supabase, p.entres.map((e) => e.id), "inventory");
+  const out: { label: string; nom: string }[] = [];
+  for (const e of p.entres) {
+    const sac = zInventoryBlockData.safeParse(sacs.find((b) => b.entity_id === e.id)?.data);
+    if (!sac.success) continue;
+    const cles = sac.data.items.flatMap((i) => ("ref" in i && i.ref.kind === "rule" ? [i.ref.key] : []));
+    const cle = lumiereAAllumer(p.ambiante, cles);
+    const lumiere = lumiereDeLObjet(cle);
+    if (!cle || !lumiere) continue;
+    const etats = Array.isArray(e.conditions) ? e.conditions.filter((c): c is string => typeof c === "string") : [];
+    const avec = [...sansMarquesDeLumiere(etats), marqueDeLumiere(cle)];
+    await updateCombatParticipant(supabase, e.participantId, { conditions: avec });
+    e.conditions = avec;
+    out.push({ label: e.label, nom: lumiere.nom });
+  }
+  return out;
 }
 
 /**

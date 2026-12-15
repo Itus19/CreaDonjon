@@ -21,6 +21,9 @@ const { buildIntentBarData } = await import("./turnIntent");
 const { dirigerLeVentEnSolo, tournerLeVentSolo } = await import("./dirigerLeVent");
 const { lumiereSolo } = await import("./lumieresPortees");
 const { lanterneSuitLePas } = await import("./lanterneAuPas");
+const { ouvrirCombatSolo } = await import("./soloCombatOpening");
+const { putSceneState } = await import("../repos/sceneStates");
+const { emptyScene, enterScene } = await import("@/src/core/rules/scene");
 
 /**
  * V4-179 (esquisse C) — en solo, le moteur pose le Mur de feu de Mira entre
@@ -189,6 +192,44 @@ describe.skipIf(!hasCreds)("murs en solo (V4-179, integration, base reelle)", ()
     expect(await vers()).toBe(0);
     await admin.from("entity_active_effects").delete().eq("id", e!.id);
   }, 90000);
+
+  it("V4-187 (esquisse A) — le combat s'ouvre dans le noir : le garde qui a une torche dans son inventaire l'allume", async () => {
+    // Une partie par monde : celle-ci a le sien.
+    const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
+    const { data: monde, error: me } = await admin.from("worlds").insert({ name: "Monde de nuit", slug: `integration-test-nuit-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id }).select("id").single();
+    if (me || !monde) throw new Error(me?.message ?? "monde");
+    try {
+      const { data: partie, error: pe } = await admin.from("campaigns").insert({ world_id: monde.id, name: "Partie de nuit", ruleset_id: official!.id, mode: "solo", gm_user_id: gm.id }).select("id").single();
+      if (pe || !partie) throw new Error(pe?.message ?? "partie");
+      await admin.from("campaign_members").insert([{ campaign_id: partie.id, user_id: gm.id, role: "gm" }]);
+      const entite = async (name: string, kind: "character" | "location") => (await admin.from("entities").insert({ world_id: monde.id, slug: `${name.toLowerCase()}-${Date.now()}`, name, entity_kind: kind, created_by: gm.id }).select("id").single()).data!.id;
+      const [nox, garde, lieu] = [await entite("Nox", "character"), await entite("Garde", "character"), await entite("Ruelle", "location")];
+      const fiche = (id: string, cls: string) => ({
+        entity_id: id, block_type: "character", display: { label: "Personnage", layout: "character" }, visibility_level: "players", created_by: gm.id,
+        data: { __v: 1, species: { kind: "rule", key: "human" }, background: null, classes: [{ class: { kind: "rule", key: cls }, level: 1, subclass: null }], abilities: { method: "manual", base: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }, choices: {}, hp_method: "fixed", portrait_asset_id: null },
+      });
+      const { error: be } = await admin.from("blocks").insert([
+        fiche(nox, "rogue"),
+        fiche(garde, "fighter"),
+        {
+          entity_id: garde, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, visibility_level: "players", created_by: gm.id,
+          data: { __v: 1, items: [{ id: "c1", qty: 1, ref: { kind: "rule", key: "rope-hempen" } }, { id: "t1", qty: 3, ref: { kind: "rule", key: "torch" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } },
+        },
+      ]);
+      if (be) throw new Error(be.message);
+      await admin.from("campaign_characters").insert({ campaign_id: partie.id, entity_id: nox, user_id: gm.id, is_pc: true });
+      const scene = enterScene(enterScene(emptyScene(lieu), { entityId: nox, zone: "engaged" }), { entityId: garde, zone: "engaged" });
+      await putSceneState(client(), { campaignId: partie.id, state: { ...scene, lighting: "dark" }, updatedBy: gm.id });
+      const ouvert = await ouvrirCombatSolo(client(), { campaignId: partie.id, worldId: monde.id, actorEntityId: nox, targetEntityId: garde, callerId: gm.id, locale: "fr" });
+      if (!ouvert) throw new Error("combat non ouvert");
+      expect(ouvert.fait).toContain("Garde allume une torche.");
+      const lignes = await listCombatParticipants(client(), ouvert.combatId);
+      expect(lignes.find((l) => l.entity_id === garde)?.conditions).toEqual(["lumiere:torch"]);
+      expect(lignes.find((l) => l.entity_id === nox)?.conditions).toEqual([]);
+    } finally {
+      await admin.from("worlds").delete().eq("id", monde.id);
+    }
+  }, 120000);
 
   it("Silence : posé sur la cible nommée", async () => {
     const ctx = await resolveCharacterActionContext(client(), mira, campaignId, "fr");
