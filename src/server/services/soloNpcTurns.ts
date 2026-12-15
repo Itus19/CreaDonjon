@@ -2488,22 +2488,24 @@ export async function jouerTourDesPnj(
    * empoigne, assez petite, fait sa sauvegarde ; ratée, elle est engloutie : plus empoignée, Aveuglée et Entravée, à
    * l'abri total de ce qui vient du dehors (marque `englouti_par:<ligne>`). Le personnage d'abord, s'il est tenu.
    */
-  const engloutirApres = async (pnj: CombatParticipantRow) => {
+  const engloutirApres = async (pnj: CombatParticipantRow, enAction = false): Promise<boolean> => {
     const profil = pnj.entity_id ? engloutissements.get(pnj.entity_id) : undefined;
-    if (!profil || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || engloutiesPar(pnj).length >= profil.max) return;
+    // V4-184 : la grenouille et le crapaud géants engloutissent de leur action, sans sauvegarde (`parAction`).
+    if (!profil || Boolean(profil.parAction) !== enAction || (!enAction && bonusJoues.has(pnj.id)) || (pv.get(pnj.id) ?? 0) <= 0 || engloutiesPar(pnj).length >= profil.max) return false;
+    const cout = enAction ? "action" : "action bonus";
     const tenues = prises.filter((x) => x.sourceId === pnj.id).sort((a, b) => Number(b.cibleId === pj.id) - Number(a.cibleId === pj.id));
     for (const x of tenues) {
       const cible = lignes.find((l) => l.id === x.cibleId);
       if (!cible || (pv.get(cible.id) ?? 0) <= 0) continue;
       const taille = await tailleDeLaCible(cible);
       if (taille && TAILLES.indexOf(taille) > TAILLES.indexOf(profil.tailleMax)) continue;
-      depenserActionBonus(pnj, null);
+      if (!enAction) depenserActionBonus(pnj, null);
       const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(cible), profil.ability) ?? undefined }, etatsActuels(cible))[profil.ability] ?? null;
-      const jet = resoudreJetPnj(await sauvegardeDe(cible, profil.ability), profil.dd, serverRng, issue);
-      const lu = `sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}`;
-      if (jet.reussi) {
-        faits.push(`${pnj.label} tente d'engloutir ${cible.label} (${abilityName(profil.nom)}, action bonus ; ${lu}) : ${cible.label} lui échappe.`);
-        return;
+      const jet = enAction ? null : resoudreJetPnj(await sauvegardeDe(cible, profil.ability), profil.dd, serverRng, issue);
+      const lu = jet ? `${cout} ; sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}` : `${cout}, sans sauvegarde`;
+      if (jet?.reussi) {
+        faits.push(`${pnj.label} tente d'engloutir ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} lui échappe.`);
+        return true;
       }
       retirerMarque(cible, "grappled");
       if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
@@ -2512,11 +2514,41 @@ export async function jouerTourDesPnj(
       const poses = prisesPosees.findIndex((y) => y.cibleId === cible.id && y.sourceId === pnj.id);
       if (poses >= 0) prisesPosees.splice(poses, 1);
       await toucher(cible, 0, etatsDeLEngloutie(pnj.id));
+      if (enAction) engloutisCePassage.add(cible.id);
+      const sucs = profil.parAction ? (profil.parAction.recrache ? "ses sucs le rongent à la fin de son prochain tour, puis il le recrache" : "ses sucs le rongent à la fin de chacun de ses tours") : "ses sucs le rongent au début de chacun de ses tours";
       faits.push(
-        `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, action bonus ; ${lu}) : ${cible.label} n'est plus empoigné, mais aveuglé et entravé, ` +
-          `à l'abri de tout ce qui vient du dehors ; il ne peut frapper que ${pnj.label}, et ses sucs le rongent au début de chacun de ses tours.`
+        `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} n'est plus empoigné, mais aveuglé et entravé, ` +
+          `à l'abri de tout ce qui vient du dehors ; il ne peut frapper que ${pnj.label}, et ${sucs}.`
       );
-      return;
+      return true;
+    }
+    return false;
+  };
+  /** V4-184 : ceux qu'une grenouille ou un crapaud a engloutis dans ce passage (la grenouille ne les ronge qu'au tour d'après). */
+  const engloutisCePassage = new Set<string>();
+  /**
+   * V4-184 — à la fin du passage des PNJ (la fin de leurs tours), les sucs de la grenouille et du crapaud géants : le crapaud
+   * ronge à chacun de ses tours ; la grenouille, une fois, au tour d'après l'engloutissement, puis recrache, À terre, ce qui
+   * a survécu. Dés du serveur.
+   */
+  const sucsEnFinDeTour = async () => {
+    for (const ventre of lignes) {
+      const profil = ventre.entity_id ? engloutissements.get(ventre.entity_id) : undefined;
+      if (!profil?.parAction || (pv.get(ventre.id) ?? 0) <= 0) continue;
+      for (const dedans of engloutiesPar(ventre)) {
+        if (profil.parAction.recrache && engloutisCePassage.has(dedans.id)) continue;
+        const parts = lancerLesDegats(profil.degats, serverRng).filter((x) => x.montant > 0);
+        for (const x of parts) await toucher(dedans, x.montant, [], [x.type]);
+        const lu = parts.map((x) => `${x.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[x.type] ?? x.type}`).join(" et ");
+        if (lu) faits.push(`${dedans.label}, englouti par ${ventre.label}, subit ${lu}.`);
+        if (!profil.parAction.recrache || (pv.get(dedans.id) ?? 0) <= 0) continue;
+        for (const key of etatsLevesParLaRegurgitation(etatsActuels(dedans))) retirerMarque(dedans, key);
+        if (!etatsActuels(dedans).includes("prone")) {
+          effets.push({ action: "apply_condition", who: `participant:${dedans.id}`, key: "prone" });
+          etatsPoses.set(dedans.id, [...(etatsPoses.get(dedans.id) ?? []), "prone"]);
+        }
+        faits.push(`${ventre.label} recrache ${dedans.label}, à terre près de lui.`);
+      }
     }
   };
 
@@ -3069,9 +3101,10 @@ export async function jouerTourDesPnj(
       const utilisesL = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
       if (pnj.entity_id && legendairesDe.has(pnj.entity_id) && budgetEntame(utilisesL)) usagesApres.set(pnj.id, rendreLeBudgetLegendaire(utilisesL));
     }
-    // V4-142 : au début de chacun de ses tours, ses sucs rongent ce qu'elle a englouti (dés du serveur).
+    // V4-142 : au début de chacun de ses tours, ses sucs rongent ce qu'elle a englouti (dés du serveur). V4-184 : la
+    // grenouille et le crapaud, eux, à la fin de leurs tours (`sucsEnFinDeTour`).
     const sucs = pnj.entity_id ? engloutissements.get(pnj.entity_id) : undefined;
-    if (sucs && (pv.get(pnj.id) ?? 0) > 0) {
+    if (sucs && !sucs.parAction && (pv.get(pnj.id) ?? 0) > 0) {
       for (const dedans of engloutiesPar(pnj)) {
         const parts = lancerLesDegats(sucs.degats, serverRng).filter((x) => x.montant > 0);
         for (const x of parts) await toucher(dedans, x.montant, [], [x.type]);
@@ -4162,6 +4195,13 @@ export async function jouerTourDesPnj(
     }
     // V4-176 : seul un coup de ce tour-ci ouvre son Moulinet.
     moulinetsOuverts.delete(pnj.id);
+    // V4-184 : la grenouille ou le crapaud géant engloutit, de son action, ce qu'il tient ; ventre plein, il ne mord plus.
+    const avale = engloutissements.get(pnj.entity_id)?.parAction;
+    if (avale && (await engloutirApres(pnj, true))) continue;
+    if (avale?.sansAttaque && engloutiesPar(pnj).length > 0) {
+      faits.push(`${pnj.label}, qui garde ${engloutiesPar(pnj).map((l) => l.label).join(", ")} englouti, ne peut pas utiliser ${avale.sansAttaque} : il digère.`);
+      continue;
+    }
     // V4-104 (F2) : sa multiattaque entière, dans le mode de l'attaque choisie par la tactique.
     // V4-184 : Ramener dans sa multiattaque (enlaceur) : ce qu'il empoigne déjà vient à ses crocs avant ses attaques ; sinon après.
     const ramenerParLaMulti = ramenes.get(pnj.entity_id)?.parLaMultiattaque === true;
@@ -4197,6 +4237,8 @@ export async function jouerTourDesPnj(
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.
     await seCacherApres(pnj);
   }
+  // V4-184 : la fin des tours de la grenouille et du crapaud géants : leurs sucs.
+  if (pause === null && !avantLePjSeulement) await sucsEnFinDeTour();
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);

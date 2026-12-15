@@ -487,3 +487,18 @@ describe("V4-184 — le désavantage en Force de l'Affaiblissement", () => {
     expect(rollBonus(fiche as never, { roll: "attack", kind: "weapon", ability: "dex" }).rollState).toBe("normal");
   });
 });
+
+describe("V4-184 — engloutir en action, sans sauvegarde (grenouille et crapaud géants)", () => {
+  const GRENOUILLE = { name: "Swallow", text: "The frog swallows a Small or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the frog. While swallowing the target, the frog can't use Bite, and if the frog dies, the swallowed target is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition. At the end of the frog's next turn, the swallowed target takes 5 (2d4) Acid damage. If that damage doesn't kill it, the frog disgorges it, causing it to exit Prone." };
+  const CRAPAUD = { name: "Swallow", text: "The toad swallows a Medium or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the toad. In addition, the target takes 10 (3d6) Acid damage at the end of each of the toad's turns. The toad can have only one target swallowed at a time, and it can't use Bite while it has a swallowed target. If the toad dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition." };
+
+  it("la grenouille : une créature P, 2d4 d'acide à la fin de son tour d'après, puis recrachée ; pas de Morsure entre-temps", () => {
+    expect(engloutissementDe([GRENOUILLE])).toMatchObject({ tailleMax: "small", max: 1, degats: [{ count: 2, faces: 4, bonus: 0, type: "acid" }], parAction: { degatsEnFinDeTour: true, recrache: true, sansAttaque: "Bite" } });
+  });
+  it("le crapaud : une créature M, 3d6 d'acide à la fin de chacun de ses tours, gardée", () => {
+    expect(engloutissementDe([CRAPAUD])).toMatchObject({ tailleMax: "medium", degats: [{ count: 3, faces: 6, bonus: 0, type: "acid" }], parAction: { degatsEnFinDeTour: true, recrache: false, sansAttaque: "Bite" } });
+  });
+  it("une action bonus à sauvegarde reste lue comme avant", () => {
+    expect(engloutissementDe([bonus("Swallow", ENGLOUTIR_VER, "swallow")])?.parAction).toBeUndefined();
+  });
+});

@@ -86,6 +86,13 @@ export interface ProfilDEngloutissement {
   seuil: number;
   /** Le DD de sa sauvegarde de Constitution pour garder ce qu'elle a englouti. */
   ddRegurgiter: number;
+  /**
+   * V4-184 — la grenouille et le crapaud géants : l'engloutissement prend son action, sans sauvegarde (`ability`/`dd`
+   * sans objet), ne régurgite pas sur des dégâts ; les sucs rongent à la FIN de ses tours (`degatsEnFinDeTour`), la
+   * grenouille une seule fois, au tour d'après, puis recrache ce qui a survécu (`recrache`) ; tant qu'elle a englouti,
+   * pas de Morsure (`sansAttaque`).
+   */
+  parAction?: { degatsEnFinDeTour: true; recrache: boolean; sansAttaque: string | null };
 }
 
 const CARACS: Readonly<Record<string, Ability>> = {
@@ -105,13 +112,15 @@ const EST_ENGLOUTIR = /\bswallow|\bengloutiss|\bengloutie?\b/i;
 
 /**
  * L'action bonus qui engloutit une créature agrippée, lue dans son texte ;
- * `null` : la fiche n'en a pas. Seulement l'action bonus à sauvegarde du SRD
- * 2024 (ver pourpre, béhir, remorhaz, tarasque) : celle de la grenouille et
- * du crapaud géants (une action, sans sauvegarde) et celle du kraken (des
- * dégâts d'abord) restent décrites.
+ * `null` : la fiche n'en a pas. L'action bonus à sauvegarde du SRD 2024 (ver
+ * pourpre, béhir, remorhaz, tarasque) et, depuis V4-184, l'action sans
+ * sauvegarde de la grenouille et du crapaud géants (`parAction`) ; celle du
+ * kraken (des dégâts d'abord) reste décrite.
  */
 export function engloutissementDe(actions: readonly ActionDeFiche[]): ProfilDEngloutissement | null {
   for (const a of actions) {
+    const parAction = engloutissementParActionDe(a);
+    if (parAction) return parAction;
     if (a.play?.cost !== "bonus" || !(a.id === "swallow" || EST_ENGLOUTIR.test(a.name))) continue;
     const t = a.text;
     const sauvegarde = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+)/i.exec(t) ?? /JS (Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)\s*:\s*DD (\d+)/i.exec(t);
@@ -143,6 +152,35 @@ export function engloutissementDe(actions: readonly ActionDeFiche[]): ProfilDEng
     };
   }
   return null;
+}
+
+/**
+ * V4-184 — « The frog swallows a Small or smaller target it is grappling » : l'engloutissement en action, sans
+ * sauvegarde (grenouille et crapaud géants). Les sucs : « at the end of each of the toad's turns », ou « At the end of
+ * the frog's next turn … the frog disgorges it ». « can't use Bite » : l'attaque qu'il ne fait plus.
+ */
+function engloutissementParActionDe(a: ActionDeFiche): ProfilDEngloutissement | null {
+  if (a.play?.cost === "bonus" || a.play?.cost === "reaction" || !EST_ENGLOUTIR.test(a.name)) return null;
+  const t = a.text.replace(/\s+/g, " ");
+  const taille = /swallows a (\w+) or smaller (?:target|creature) it is grappling/i.exec(t);
+  const tailleMax = taille ? tailleDe(taille[1]!) : null;
+  if (!tailleMax || /Saving Throw/i.test(t)) return null;
+  const phrase = t.split(/(?<=\.)\s+/).find((p) => /at the end of (?:each of )?the \w+'s (?:next )?turns?/i.test(p)) ?? "";
+  const degats: NpcDamage[] = [];
+  for (const m of phrase.matchAll(/\((\d+)d(\d+)\)\s+([A-Za-z]+) damage/gi)) degats.push({ count: Number(m[1]), faces: Number(m[2]), bonus: 0, type: m[3]!.toLowerCase() });
+  if (degats.length === 0) return null;
+  const morsure = /can't use (\w[\w ]*?)(?: while|,|\.)/i.exec(t);
+  return {
+    nom: a.name,
+    ability: "str",
+    dd: 0,
+    tailleMax,
+    max: 1,
+    degats,
+    seuil: Number.POSITIVE_INFINITY,
+    ddRegurgiter: 0,
+    parAction: { degatsEnFinDeTour: true, recrache: /disgorges it/i.test(t), sansAttaque: morsure ? morsure[1]!.trim() : null },
+  };
 }
 
 const PREFIXE_ENGLOUTI = "englouti_par:";

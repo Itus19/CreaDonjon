@@ -207,6 +207,24 @@ FICHES.cuivre = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.crapaud = {
+  __v: 1, size: "Large", creature_type: "Beast", ac: { value: 11 }, hp: { value: 39 }, speed: "9 m",
+  abilities: { str: 15, dex: 13, con: 13, int: 2, wis: 10, cha: 3 }, traits: [],
+  actions: [
+    { name: "Bite", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 5 (2d4) Poison damage. If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12)." },
+    { name: "Swallow", text: "The toad swallows a Medium or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the toad. In addition, the target takes 10 (3d6) Acid damage at the end of each of the toad's turns. The toad can have only one target swallowed at a time, and it can't use Bite while it has a swallowed target. If the toad dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.grenouille = {
+  __v: 1, size: "Medium", creature_type: "Beast", ac: { value: 11 }, hp: { value: 18 }, speed: "9 m",
+  abilities: { str: 12, dex: 13, con: 11, int: 2, wis: 10, cha: 3 }, traits: [],
+  actions: [
+    { name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage. If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 11)." },
+    { name: "Swallow", text: "The frog swallows a Small or smaller target it is grappling. While swallowed, the target isn't Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the frog. While swallowing the target, the frog can't use Bite, and if the frog dies, the swallowed target is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition. At the end of the frog's next turn, the swallowed target takes 5 (2d4) Acid damage. If that damage doesn't kill it, the frog disgorges it, causing it to exit Prone." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -577,5 +595,32 @@ describe("V4-184 — un PNJ affaibli par un Souffle affaiblissant", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).toContain("(affaibli : désavantage, -2 aux dégâts)");
     expect(faits).toContain("Dégâts : 20 tranchants"); // 22 sans le malus (dé de test : 10)
+  });
+});
+
+describe("V4-184 — la grenouille et le crapaud géants, ventre plein", () => {
+  it("le crapaud garde le personnage : il ne l'attaque pas, et ses sucs à la fin de son tour", async () => {
+    lignes = [pj(["blinded", "restrained", "englouti_par:p-crapaud"]), { id: "p-crapaud", entity_id: "crapaud", label: "le crapaud", is_ally: false, initiative: 10, display_order: 1, hp_current: 39, hp_max: 39, ac: 11, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("attaque Ysolde");
+    // Le dé simulé fait toujours 10 : 3 × 10.
+    expect(faits).toContain("Ysolde, englouti par le crapaud, subit 30 dégâts d'acide.");
+    expect(faits).not.toContain("recrache");
+  });
+
+  it("la grenouille ronge une fois, au tour d'après, puis recrache, à terre, ce qui a survécu", async () => {
+    lignes = [
+      pj(),
+      { id: "p-gnome", entity_id: "gnome", label: "le gnome", is_ally: true, initiative: 15, display_order: 1, hp_current: 30, hp_max: 30, ac: 12, conditions: ["blinded", "restrained", "englouti_par:p-grenouille"], pos_x: null, pos_y: null },
+      { id: "p-grenouille", entity_id: "grenouille", label: "la grenouille", is_ally: false, initiative: 10, display_order: 2, hp_current: 18, hp_max: 18, ac: 11, conditions: [], pos_x: null, pos_y: null },
+      // Deux autres grenouilles, sans fiche lue : la première ne se sent pas en infériorité numérique (pas de test de moral).
+      { id: "p-g2", entity_id: "g2", label: "une grenouille", is_ally: false, initiative: 9, display_order: 3, hp_current: 18, hp_max: 18, ac: 11, conditions: [], pos_x: null, pos_y: null },
+      { id: "p-g3", entity_id: "g3", label: "une autre grenouille", is_ally: false, initiative: 8, display_order: 4, hp_current: 18, hp_max: 18, ac: 11, conditions: [], pos_x: null, pos_y: null },
+    ];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le gnome, englouti par la grenouille, subit 20 dégâts d'acide.");
+    expect(faits).toContain("la grenouille recrache le gnome, à terre près de lui.");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnome", key: "englouti_par:p-grenouille" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnome", key: "prone" });
   });
 });
