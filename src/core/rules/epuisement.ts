@@ -65,3 +65,14 @@ export function epuisementDesEtats(etats: readonly unknown[] | null | undefined)
   }
   return 0;
 }
+
+/** Les états d'une ligne avec ce niveau d'Épuisement : l'ancienne marque part, la nouvelle (s'il y a lieu) entre. */
+export function etatsAvecEpuisement(etats: readonly string[], niveau: number): string[] {
+  const marque = marqueDEpuisement(niveau);
+  return [...etats.filter((e) => !e.startsWith(`${MARQUE_EPUISEMENT}:`)), ...(marque ? [marque] : [])];
+}
+
+/** Les états à montrer : la marque d'Épuisement se lit sur sa jauge, pas comme un état. */
+export function sansMarqueDEpuisement(etats: readonly string[]): string[] {
+  return etats.filter((e) => !e.startsWith(`${MARQUE_EPUISEMENT}:`));
+}

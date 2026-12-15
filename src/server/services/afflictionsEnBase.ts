@@ -7,7 +7,7 @@ import { CLE_DU_MAL, avancerApresLesReposEnAttente, consequenceVide, contagionDu
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
-import { marqueDEpuisement } from "@/src/core/rules/epuisement";
+import { epuisementDesEtats, marqueDEpuisement } from "@/src/core/rules/epuisement";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -118,7 +118,16 @@ export async function effetsDesPorteurs(supabase: TypedClient, campaignId: strin
  */
 export async function epuisementDuPorteur(supabase: TypedClient, p: { campaignId: string; porteur: PorteurDAffliction; effets: readonly ActiveDurableEffect[] }): Promise<number> {
   if (p.porteur.estPj && p.porteur.entityId) return (await getEntityRuntimeState(supabase, p.porteur.entityId, p.campaignId)).exhaustion ?? 0;
-  return epuisementTenuSurLesAfflictions(p.effets, p.porteur.cle);
+  return epuisementDeLaCreature(p.porteur, p.effets);
+}
+
+/**
+ * Une créature du combat : la marque de sa ligne fait foi (maladies et corrections du MJ) ; une ligne
+ * marquée avant que la marque existe se rabat sur ce que ses contagions tiennent.
+ */
+function epuisementDeLaCreature(porteur: PorteurDAffliction, effets: readonly ActiveDurableEffect[]): number {
+  const marque = porteur.participant ? epuisementDesEtats(porteur.participant.conditions as readonly unknown[] | null) : 0;
+  return Math.max(marque, epuisementTenuSurLesAfflictions(effets, porteur.cle));
 }
 /** Les niveaux d'Épuisement qu'une créature sans état de jeu doit à ses contagions. */
 export function epuisementTenuSurLesAfflictions(effets: readonly ActiveDurableEffect[], cle: string): number {
@@ -238,7 +247,7 @@ export async function jouerLaConsequence(
   for (const [cle, niveaux] of parPorteur) {
     const x = porteurDe(cle);
     if (!niveaux || !x || (x.estPj && x.entityId) || !x.participant) continue;
-    const avant = epuisementTenuSurLesAfflictions(p.avant, cle);
+    const avant = epuisementDeLaCreature(x, p.avant);
     const vieille = marqueDEpuisement(avant);
     const neuve = marqueDEpuisement(avant + niveaux);
     if (vieille === neuve) continue;
@@ -274,7 +283,7 @@ export async function jouerLaConsequence(
     if (!niveaux || !x) continue;
     if (!x.estPj || !x.entityId) {
       // Pas d'état de jeu : le niveau vit sur la contagion qui l'a donné (`affliction.epuisement`), le moteur le relit de là.
-      const apres = Math.max(0, Math.min(6, epuisementTenuSurLesAfflictions(p.avant, cle) + niveaux));
+      const apres = Math.max(0, Math.min(6, epuisementDeLaCreature(x, p.avant) + niveaux));
       faits.push(`${x.nom} : Épuisement ${apres}.`);
       continue;
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
-import { appliquerLEpuisement, epuisementDesEtats, malusDEpuisement, marqueDEpuisement } from "./epuisement";
+import { appliquerLEpuisement, epuisementDesEtats, etatsAvecEpuisement, malusDEpuisement, marqueDEpuisement, sansMarqueDEpuisement } from "./epuisement";
 import { vitesseRalentie } from "./weaponMastery";
 import { deathSaveRules } from "./deathSaves";
 import { resoudreJetPnj } from "./npcRolls";
@@ -76,5 +76,13 @@ describe("Épuisement d'un PNJ : sa Vitesse", () => {
   it("perd 1,5 m par niveau, jamais sous 0", () => {
     expect(vitesseRalentie(9, ["epuisement:2"])).toBe(6);
     expect(vitesseRalentie(9, ["epuisement:6"])).toBe(0);
+  });
+});
+
+describe("Épuisement d'un PNJ corrigé par le MJ", () => {
+  it("remplace la marque, l'ôte à 0, et ne touche pas aux autres états", () => {
+    expect(etatsAvecEpuisement(["poisoned", "epuisement:1"], 3)).toEqual(["poisoned", "epuisement:3"]);
+    expect(etatsAvecEpuisement(["epuisement:2"], 0)).toEqual([]);
+    expect(sansMarqueDEpuisement(["prone", "epuisement:2"])).toEqual(["prone"]);
   });
 });
