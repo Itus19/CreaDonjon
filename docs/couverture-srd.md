@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 279 | 14 | 98 | 391 | 71 % |
+| Aptitudes et dons | 280 | 13 | 98 | 391 | 72 % |
 | Sorts | 113 | 7 | 219 | 339 | 33 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 9 | 3 | 0 | 12 | 75 % |
+| Sous-classes | 10 | 2 | 0 | 12 | 83 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
 | Monstres | 116 | 218 | 0 | 334 | 35 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 620 | 271 | 599 | 1490 | 42 % |
+| **Ensemble** | 622 | 269 | 599 | 1490 | 42 % |
 
 ## Lacunes par brique
 
@@ -33,14 +33,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
 | `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 4 |
+| `target_filter` (Cibles filtrées) | 3 |
 | `scaling` (Progression par niveau) | 0 |
-| `area_damage` (Dégâts de zone) | 6 |
+| `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 44 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 25 |
+| `other` (Autre) | 24 |
 
 ## Règles concernées, par brique
 
@@ -49,16 +49,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
 - Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 4
+### `target_filter` (Cibles filtrées) — 3
 
-- Nimbe sacré (`devotion-holy-nimbus`) : Vous bénéficiez de l’Avantage à tout jet de sauvegarde que vous contraint d’effectuer un Fiélon ou un Mort-vivant
 - Traversée des enfers (`fiend-patron-hurl-through-hell`) : si elle n’est pas un Fiélon
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
 - Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
 
-### `area_damage` (Dégâts de zone) — 6
+### `area_damage` (Dégâts de zone) — 5
 
-- Nimbe sacré (`devotion-holy-nimbus`) : Chaque fois qu’un ennemi débute son tour dans l’aura
 - Souffle : Acide (`draconic-breath-weapon-acid`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Froid (`draconic-breath-weapon-cold`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Feu (`draconic-breath-weapon-fire`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
@@ -454,12 +452,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 25
+### `other` (Autre) — 24
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
-- Nimbe sacré (`devotion-holy-nimbus`) : L’aura est inondée d’une Lumière vive qui est la lumière du soleil
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
@@ -793,7 +790,7 @@ aptitudes : 26 jouable(s) sur 26
 
 ### Paladin
 
-aptitudes : 19 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
+aptitudes : 20 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -811,7 +808,7 @@ aptitudes : 19 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
 | 15 | 1 | 0 | 0 | – |
 | 18 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
-| 20 | 0 | 1 | 0 | Nimbe sacré (Serment de Dévotion) |
+| 20 | 1 | 0 | 0 | – |
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
