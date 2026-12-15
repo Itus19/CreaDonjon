@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { appliquerLEpuisement, epuisementDesEtats, etatsAvecEpuisement, malusDEpuisement, marqueDEpuisement, sansMarqueDEpuisement } from "./epuisement";
-import { vitesseRalentie } from "./weaponMastery";
+import { conditionLabel, vitesseRalentie } from "./weaponMastery";
 import { deathSaveRules } from "./deathSaves";
 import { resoudreJetPnj } from "./npcRolls";
 
@@ -84,5 +84,6 @@ describe("Épuisement d'un PNJ corrigé par le MJ", () => {
     expect(etatsAvecEpuisement(["poisoned", "epuisement:1"], 3)).toEqual(["poisoned", "epuisement:3"]);
     expect(etatsAvecEpuisement(["epuisement:2"], 0)).toEqual([]);
     expect(sansMarqueDEpuisement(["prone", "epuisement:2"])).toEqual(["prone"]);
+    expect(conditionLabel("epuisement:2")).toBe("Épuisement 2");
   });
 });

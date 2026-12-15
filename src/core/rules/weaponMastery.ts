@@ -216,6 +216,9 @@ export function conditionLabel(condition: string): string {
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
+  // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).
+  const epuise = epuisementDesEtats([condition]);
+  if (epuise > 0) return `Épuisement ${epuise}`;
   if (parseAideMarker(condition)) return "Aidé";
   // V4-182 : en l'air à la table (« En l'air : 6 m »).
   const enVol = libelleEnVol(condition);
