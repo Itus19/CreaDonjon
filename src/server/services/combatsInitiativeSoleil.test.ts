@@ -43,6 +43,13 @@ vi.mock("@/src/server/repos/combats", async (importOriginal) => ({
   updateCombatParticipant: async (_s: unknown, id: string, patch: { initiative: number }) => ({ id, initiative: patch.initiative }),
 }));
 let lignes: CombatParticipantRow[] = [];
+vi.mock("@/src/server/repos/campaigns", async (importOriginal) => ({ ...(await importOriginal<object>()), listCampaignCharacters: async () => [{ entity_id: "ysolde", is_pc: true }] }));
+// Les lignes dans l'aura d'un Nimbe sacré allumé (sur le plan ou dites à la main) : simulé.
+let dansLeNimbe: string[] = [];
+vi.mock("@/src/server/services/zonesLecture", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  enPleinSoleilParUneZone: async (_s: unknown, p: { ligne: CombatParticipantRow }) => dansLeNimbe.includes(p.ligne.id),
+}));
 
 const { initiativeForParticipant } = await import("./combats");
 const supabase = {} as SupabaseClient<Database>;
@@ -52,6 +59,7 @@ beforeEach(() => {
   traits = SOLEIL;
   lighting = "sunlight";
   lecturesDuCombat = 0;
+  dansLeNimbe = [];
 });
 
 describe("V4-190 — la Sensibilité au soleil sur l'initiative", () => {
@@ -82,5 +90,16 @@ describe("V4-190 — la Sensibilité au soleil sur l'initiative", () => {
     lighting = null;
     const ombre = await rollAllInitiatives(supabase, { combatId: "c", campaignId: "camp", locale: "fr", rng: de([18, 15]) });
     expect(ombre.map((l) => l.initiative)).toEqual([20, 17]);
+  });
+
+  it("table : sans la pastille, le kobold dans le Nimbe sacré d'un paladin garde le pire dé, l'autre non", async () => {
+    const { rollAllInitiatives } = await import("./combats");
+    const kobold = ligne({ id: "k1", source_kind: "statblock", entity_id: null, rule_key: "kobold" });
+    lignes = [kobold, { ...kobold, id: "k2" }];
+    lighting = null;
+    dansLeNimbe = ["k1"];
+    const de = (valeurs: number[]) => ({ nextInt: () => valeurs.shift()! - 1 });
+    const r = await rollAllInitiatives(supabase, { combatId: "c", campaignId: "camp", locale: "fr", rng: de([18, 3, 15]) });
+    expect(r.map((l) => l.initiative)).toEqual([5, 17]);
   });
 });

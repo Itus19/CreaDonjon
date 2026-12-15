@@ -66,7 +66,7 @@ import { advanceSceneTime } from "@/src/core/rules/scene";
 import { minutesDeCombat } from "@/src/core/rules/elapsed";
 import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
 import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
-import { enPleinSoleil } from "@/src/core/rules/perception";
+import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -96,7 +96,7 @@ export async function initiativeForParticipant(
   locale: Locale,
   /**
    * V4-190 — la créature est-elle en plein soleil ? Lu seulement si ses traits le demandent (Sensibilité au soleil :
-   * l'initiative est un test de Dextérité). Solo : la météo et l'heure ; table : la pastille « Plein soleil ». Absent : rien.
+   * l'initiative est un test de Dextérité). Solo : la météo et l'heure ; table : la pastille « Plein soleil » ou le Nimbe sacré. Absent : rien.
    */
   auSoleil?: () => Promise<boolean>,
 ): Promise<{ mod: number; advantage: "normal" | "advantage" | "disadvantage" }> {
@@ -110,10 +110,26 @@ export async function initiativeForParticipant(
   return { mod: lu.mod, advantage: combinerTous(lu.advantage, etats.avantage, soleil) };
 }
 
-/** V4-190 — à la table : la pastille « Plein soleil » du combat de la ligne (lu une fois, à la demande). */
-function soleilDuCombat(supabase: TypedClient, combatId: string): () => Promise<boolean> {
-  let lu: Promise<boolean> | null = null;
-  return () => (lu ??= getCombatById(supabase, combatId).then((c) => enPleinSoleil(c?.lighting)));
+/**
+ * V4-190 — à la table : la ligne est-elle en plein soleil ? La pastille « Plein soleil » du combat, sinon l'aura d'un
+ * Nimbe sacré (sur le plan ou dite à la main, `ligneEnPleinSoleil`). Le combat, ses lignes et les PJ sont lus une
+ * fois, à la demande : rien pour un combat sans créature sensible au soleil.
+ */
+function soleilALaTable(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes?: readonly CombatParticipantRow[] },
+): (ligne: CombatParticipantRow) => () => Promise<boolean> {
+  let contexte: Promise<{ lighting: string | null; lignes: readonly CombatParticipantRow[]; pcs: Set<string> }> | null = null;
+  const lire = () =>
+    (contexte ??= Promise.all([getCombatById(supabase, p.combatId), p.lignes ?? listCombatParticipants(supabase, p.combatId), listCampaignCharacters(supabase, p.campaignId)]).then(([c, lignes, persos]) => ({
+      lighting: c?.lighting ?? null,
+      lignes,
+      pcs: new Set(persos.filter((x) => x.is_pc).map((x) => x.entity_id)),
+    })));
+  return (ligne) => async () => {
+    const c = await lire();
+    return ligneEnPleinSoleil(supabase, { campaignId: p.campaignId, lighting: c.lighting, lignes: c.lignes, pcEntityIds: c.pcs, ligne, callerIsGm: true });
+  };
 }
 
 async function initiativeDeLaFiche(
@@ -432,7 +448,7 @@ export async function rollParticipantInitiative(
 ): Promise<CombatParticipantRow | null> {
   const participant = await getCombatParticipantById(supabase, params.participantId);
   if (!participant) return null;
-  const init = await initiativeForParticipant(supabase, participant, params.campaignId, params.locale, soleilDuCombat(supabase, participant.combat_id));
+  const init = await initiativeForParticipant(supabase, participant, params.campaignId, params.locale, soleilALaTable(supabase, { campaignId: params.campaignId, combatId: participant.combat_id })(participant));
   return updateCombatParticipant(supabase, participant.id, { initiative: rollInitiative(init.mod, params.rng, init.advantage) });
 }
 
@@ -459,9 +475,9 @@ export async function rollAllInitiatives(
 ): Promise<CombatParticipantRow[]> {
   const participants = await listCombatParticipants(supabase, params.combatId);
 
-  const auSoleil = soleilDuCombat(supabase, params.combatId);
+  const auSoleil = soleilALaTable(supabase, { campaignId: params.campaignId, combatId: params.combatId, lignes: participants });
   const inits = await Promise.all(
-    participants.map((p) => initiativeForParticipant(supabase, p, params.campaignId, params.locale, auSoleil))
+    participants.map((p) => initiativeForParticipant(supabase, p, params.campaignId, params.locale, auSoleil(p)))
   );
   const initiatives = participants.map((_, i) => rollInitiative(inits[i]!.mod, params.rng, inits[i]!.advantage));
 
