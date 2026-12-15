@@ -74,6 +74,7 @@ import {
   souffleQuiGeneDe,
   estRalentiParSouffle,
   affaiblissementDuSouffle,
+  issueEnForceAffaiblie,
   type EffetDeSouffle,
   marqueDeCriDeGuerre,
   avantageDuCri,
@@ -1029,7 +1030,8 @@ export async function jouerTourDesPnj(
     const dd = agrippeur ? await ddDeLutteDe(agrippeur) : 10;
     const profil = profilDe(pnj);
     const choix = meilleurJet(
-      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage }))
+      // V4-184 : affaibli par un souffle, son Athlétisme (Force) avec le désavantage.
+      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: issueEnForceAffaiblie(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, k === "athletics" ? "str" : "dex", etatsActuels(pnj)) }))
     );
     const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
@@ -3438,7 +3440,7 @@ export async function jouerTourDesPnj(
         const dd = ddDeLaFiche(ficheDuPnj);
         const profilCible = profilDe(cible);
         const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsActuels(cible));
-        const choix = meilleurJet(await Promise.all((["str", "dex"] as const).map(async (a) => ({ cle: a, bonus: await sauvegardeDe(cible, a), issue: issues[a] ?? null }))));
+        const choix = meilleurJet(await Promise.all((["str", "dex"] as const).map(async (a) => ({ cle: a, bonus: await sauvegardeDe(cible, a), issue: issueEnForceAffaiblie(issues[a] ?? null, a, etatsActuels(cible)) }))));
         const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
         const verbe = geste === "grapple" ? "empoigner" : "jeter à terre";
         const tente = `${pnj.label}${approche} tente ${verbe === "empoigner" ? "d'" : "de "}${verbe} ${cible.label} : sauvegarde de ${ABILITY_LABELS[choix.cle]} (${jet.automatique ? "ratée d'office" : `${jet.total} contre DD ${dd}`})`;

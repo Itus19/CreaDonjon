@@ -20,7 +20,7 @@ import {
   type GesteDeLutte,
 } from "@/src/core/rules/lutte";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { MARQUE_ENTRAVE_PAR_PRISE, ddDEvasion } from "@/src/core/rules/declencheursDeMonstre";
+import { MARQUE_ENTRAVE_PAR_PRISE, ddDEvasion, issueEnForceAffaiblie } from "@/src/core/rules/declencheursDeMonstre";
 import type { SceneState } from "@/src/core/rules/scene";
 import { depenserGeste, suiteDuTour } from "@/src/core/rules/tourSolo";
 import { spendMovement, type TurnBudget } from "@/src/core/rules/turnBudget";
@@ -271,7 +271,8 @@ async function jouerEmpoignadeOuPoussee(
   const profilCible = profilDEtats({ conditions: etatsCible.map((key) => ({ key: cleDEtat(key), sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });
   const issues = issuesAvecEsquive({ str: sauvegardeSelonEtats(profilCible, "str") ?? undefined, dex: sauvegardeSelonEtats(profilCible, "dex") ?? undefined }, etatsCible);
   const bonus = (a: Ability) => (fiche ? modificateurJetPnj(fiche, { kind: "save", key: a, label: a }) : 0);
-  const choix = meilleurJet((["str", "dex"] as const).map((a) => ({ cle: a, bonus: bonus(a), issue: issues[a] ?? null })));
+  // V4-184 : affaiblie par un souffle, sa sauvegarde de Force avec le désavantage.
+  const choix = meilleurJet((["str", "dex"] as const).map((a) => ({ cle: a, bonus: bonus(a), issue: issueEnForceAffaiblie(issues[a] ?? null, a, etatsCible) })));
   const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsCible);
   const de = jet.automatique ? "ratée d'office" : `${jet.total} contre DD ${dd}`;
   const tente = `${qui} tente ${verbe === "empoigner" ? "d'" : "de "}${verbe} ${cible.label} : sauvegarde de ${ABILITY_LABELS[choix.cle]} (${de})`;

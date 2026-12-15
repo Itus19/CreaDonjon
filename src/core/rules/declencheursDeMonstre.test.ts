@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 import { effetDEtatsDuSort } from "./npcSpells";
 import { reveilleParUneAction } from "./durableEffects";
+import { rollBonus } from "./sheet";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
@@ -37,6 +38,7 @@ import {
   souffleQuiGeneDe,
   effetDeSouffleDuTexte,
   estRalentiParSouffle,
+  issueEnForceAffaiblie,
   deviationDe,
   deviationDeclenchee,
   poursuiteDeclenchee,
@@ -433,6 +435,7 @@ describe("V4-184 — les souffles qui gênent (Lenteur du cuivre, Affaiblissemen
     expect(lu?.effet.modifiers).toEqual([
       { target: "save.str", op: "disadvantage" },
       { target: "check.str", op: "disadvantage" },
+      { target: "attack.weapon.str", op: "disadvantage" },
       { target: "damage", op: "add", value: -3 },
     ]);
     expect(lu?.effet.repete).toBe(true);
@@ -464,5 +467,23 @@ describe("V4-184 — ce que les PNJ lisent des souffles qui gênent", () => {
     expect(reveilleParUneAction({ conditions: ["unconscious"], endsOn: [{ event: "damage_taken", subject: "bearer" }] })).toBe(true);
     expect(reveilleParUneAction({ conditions: ["unconscious"], endsOn: [] })).toBe(false);
     expect(reveilleParUneAction({ conditions: ["incapacitated"], endsOn: [{ event: "damage_taken", subject: "bearer" }] })).toBe(false);
+  });
+});
+
+describe("V4-184 — le désavantage en Force de l'Affaiblissement", () => {
+  it("un test ou une sauvegarde de Force d'un PNJ affaibli : désavantage, annulé par un avantage, l'échec d'office reste", () => {
+    const etats = ["affaibli_par_souffle"];
+    expect(issueEnForceAffaiblie(null, "str", etats)).toBe("disadvantage");
+    expect(issueEnForceAffaiblie("normal", "str", etats)).toBe("disadvantage");
+    expect(issueEnForceAffaiblie("advantage", "str", etats)).toBe("normal");
+    expect(issueEnForceAffaiblie("fail", "str", etats)).toBe("fail");
+    expect(issueEnForceAffaiblie(null, "dex", etats)).toBeNull();
+    expect(issueEnForceAffaiblie(null, "str", [])).toBeNull();
+  });
+  it("le personnage affaibli : ses attaques d'arme en Force au désavantage, pas celles en Dextérité", () => {
+    const modificateurs = effetDeSouffleDuTexte("Strength Saving Throw: DC 21, each creature in a 60-foot Cone. Failure: The target has Disadvantage on Strength-based D20 Tests and subtracts 3 (1d6) from its damage rolls. It repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.")!.modifiers;
+    const fiche = { rollModifiers: modificateurs.filter((m) => m.target.startsWith("attack")).map((m) => ({ ...m, layer: 6, source: "weakening-breath", label: "Affaibli" })) };
+    expect(rollBonus(fiche as never, { roll: "attack", kind: "weapon", ability: "str" }).rollState).toBe("disadvantage");
+    expect(rollBonus(fiche as never, { roll: "attack", kind: "weapon", ability: "dex" }).rollState).toBe("normal");
   });
 });

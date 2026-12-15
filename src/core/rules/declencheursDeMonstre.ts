@@ -754,6 +754,17 @@ export function affaiblissementDuSouffle(etats: readonly string[], malus: number
   return etats.includes(MARQUE_D_AFFAIBLISSEMENT) ? { desavantageEnForce: true, malusAuxDegats: malus } : null;
 }
 
+/**
+ * V4-184 — un test ou une sauvegarde de Force d'un PNJ affaibli (sa marque) prend le désavantage : combiné à l'issue que
+ * ses états donnaient déjà (avantage et désavantage s'annulent ; l'échec d'office reste). Sans la marque, ou hors de la Force,
+ * l'issue ne change pas.
+ */
+export function issueEnForceAffaiblie<T extends "fail" | "advantage" | "disadvantage" | "normal" | null | undefined>(issue: T, ability: string, etats: readonly unknown[] | null | undefined): T | "disadvantage" | "normal" {
+  if (ability !== "str" || !(etats ?? []).includes(MARQUE_D_AFFAIBLISSEMENT) || issue === "fail") return issue;
+  if (issue === "advantage") return "normal";
+  return "disadvantage";
+}
+
 const LENTEUR = /can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\. This effect lasts until the end of its next turn/i;
 const AFFAIBLISSEMENT = /has Disadvantage on Strength-based D20 Tests and subtracts (\d+) \(\d+d\d+\) from its damage rolls\. It repeats the save at the end of each of its turns, ending the effect on itself on a success\. After 1 minute, it succeeds automatically/i;
 const TETE_DE_SOUFFLE = /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each creature (?:that isn't currently affected by this breath )?in a (\d+)-foot Cone\. Failure:/i;
@@ -772,6 +783,8 @@ export function effetDeSouffleDuTexte(texte: string): EffetDeSouffle | null {
       modifiers: [
         { target: "save.str", op: "disadvantage" },
         { target: "check.str", op: "disadvantage" },
+        // Les attaques d'arme basées sur la Force (la fiche lit `attack.weapon.<car>`, comme la Témérité).
+        { target: "attack.weapon.str", op: "disadvantage" },
         { target: "damage", op: "add", value: -Number(a[1]) },
       ],
       restrictions: [],
