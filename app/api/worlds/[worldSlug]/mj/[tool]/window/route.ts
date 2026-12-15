@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
+import { vueDesAfflictions } from "@/src/server/services/afflictionsDuMj";
 import { listEtatsASource } from "@/src/server/services/definitionsDEtats";
 import { loadNotebookWorkspace } from "@/src/server/services/sharedNotes";
 import { createClient } from "@/lib/supabase/server";
@@ -224,6 +225,14 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     case "notes": {
       const notebook = await loadNotebookWorkspace(supabase, { worldId: world.id, userId: user.id });
       data = { tool, ...notebook };
+      break;
+    }
+
+    case "afflictions": {
+      // V4-94 : la vue des afflictions, lue pour le MJ seul (le service revérifie le rôle).
+      const campaignId = await resolveCampaignId(supabase, world.id);
+      const vue = campaignId ? await vueDesAfflictions(supabase, { campaignId, userId: user.id }) : null;
+      data = { tool, campaignId, vue: vue === "forbidden" ? null : vue };
       break;
     }
 

@@ -9,6 +9,7 @@ import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
+import { afflictionsSolo } from "@/src/server/services/afflictionsSolo";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
@@ -31,9 +32,12 @@ import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { chuteDemandee, consequencesDuMilieu, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
+import { allureDuTexte, chuteDuVol, etatDeVolApres } from "@/src/core/rules/deplacement";
+import { cleDEtat } from "@/src/core/rules/etats";
+import { LANDING_WORDS_FR, MOVEMENT_MODE_VERBS_FR } from "@/src/i18n/fr";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
@@ -91,6 +95,11 @@ import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { convalescenceFaite, minuteDeJeu } from "@/src/core/rules/afflictions";
+import { premiereTournure } from "@/src/core/rules/actionsCommunes";
+import { AFFLICTIONS_FR } from "@/src/i18n/fr";
+import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -670,10 +679,16 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
+  const poison =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+      ? null
+      : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || poison ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? poisonEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -809,6 +824,29 @@ async function applyResolvedTurn(
   if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
   if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
 
+  // V4-182 : en l'air (« je m'envole à 6 m »), jeté à terre ou neutralisé depuis son dernier tour : il tombe de sa
+  // hauteur au début de ce tour-ci (1d6 par 3 m, à terre à l'arrivée). Lu seulement quand il vole (une lecture de plus).
+  // Lue seulement quand il vole ou en parle (les fiches simplifiées des tests n'ont pas de `speeds`).
+  const vitesseVol = () => feetToPlanMetres(ctx.sheet.speeds.fly?.value ?? 0);
+  const enVolAvant = params.choiceKind !== null ? (sceneBefore?.enVol?.[params.entityId] ?? null) : null;
+  const hauteurDeChute = enVolAvant
+    ? chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol() })
+    : null;
+  const faitsDeChuteEnVol: string[] = [];
+  if (hauteurDeChute !== null) {
+    const chute = degatsDeChute({ metres: hauteurDeChute, capacites: ctx.sheet.worldCapabilities });
+    const lances = chute.des > 0 ? rollDice(chute.des, 6, serverRng).total : 0;
+    if (lances > 0) effects.push({ action: "deal_damage", who: params.entityId, amount: lances, damage_type: "bludgeoning" });
+    if (!chute.lente) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+    faitsDeChuteEnVol.push(
+      chute.lente
+        ? `${ctx.entityName} redescend lentement de ${hauteurDeChute} m (chute lente) : aucun dégât.`
+        : lances > 0
+          ? `${ctx.entityName} tombe de ${hauteurDeChute} m : ${chute.des}d6 = ${lances} dégâts contondants, à terre à l'arrivée.`
+          : `${ctx.entityName} ne tient plus en l'air et retombe au sol, à terre.`
+    );
+  }
+
   // 3 a 5. L'application, la persistance et son journal : le coeur commun
   // (V3.1-105, ADR 0042), partage avec la table. Le combat de la scene s'il
   // y en a un, sinon celui qui tourne dans la campagne — meme source que les
@@ -899,8 +937,10 @@ async function applyResolvedTurn(
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (pageDesNoms && !pageDesNoms.geste) faitsDuPlan.push(pageDesNoms.fait);
+  if (poison && !poison.geste) faitsDuPlan.push(poison.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
+  faitsDuPlan.push(...faitsDeChuteEnVol);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
   let indicesRemarques: { seed: number; text: string }[] = [];
@@ -1131,6 +1171,18 @@ async function applyResolvedTurn(
         else delete sous[params.entityId];
         const suite: typeof scene = { ...scene, sousLEau: sous };
         if (Object.keys(sous).length === 0) delete suite.sousLEau;
+        scene = suite;
+      }
+      // V4-182 : en l'air ou non après la phrase (« je m'envole à 6 m », « je me pose ») ; tombé, il est au sol.
+      const volAvant = scene.enVol?.[params.entityId] ?? null;
+      const parleDeVol = volAvant !== null || allureDuTexte(params.text, MOVEMENT_MODE_VERBS_FR) === "vol";
+      const volApres = hauteurDeChute !== null || !parleDeVol ? null : etatDeVolApres({ texte: params.text, avant: volAvant, vitesseVol: vitesseVol(), lexique: MOVEMENT_MODE_VERBS_FR, atterrir: LANDING_WORDS_FR });
+      if (volApres || scene.enVol?.[params.entityId]) {
+        const enVol = { ...(scene.enVol ?? {}) };
+        if (volApres) enVol[params.entityId] = volApres;
+        else delete enVol[params.entityId];
+        const suite: typeof scene = { ...scene, enVol };
+        if (Object.keys(enVol).length === 0) delete suite.enVol;
         scene = suite;
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
@@ -1415,6 +1467,14 @@ async function applyResolvedTurn(
     } else if (hasSpellbook(ctx.spellcastingData)) {
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
+    if (!("error" in repos)) {
+      try {
+        const lutte = await afflictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+        if (lutte.length > 0) reposChange = `${reposChange ?? ""} ${lutte.join(" ")}`.trim();
+      } catch (e) {
+        console.error("Afflictions au Repos long impossibles", e);
+      }
+    }
   }
   // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et
   // Restauration magique d'office. Les dés de vie : ceux que le joueur nomme, sinon ce que la blessure absorbe.
@@ -1457,7 +1517,26 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  // V4-94 — le temps du tour fait avancer poisons et contagions du personnage (24 heures, minuit, aube, incubation, onguent).
+  // Une lecture de ses effets quand il n'en porte aucun.
+  let faitsDesAfflictions: string[] = [];
+  if (scene && (ctx.activeEffects ?? []).some((e) => e.affliction)) {
+    try {
+      faitsDesAfflictions = await avancerLesAfflictionsEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, moment: { kind: "temps", jusqua: minuteDeJeu(scene.time) }, seulement: [params.entityId], note: "Le temps passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
+    } catch (e) {
+      console.error("Afflictions au temps du tour impossibles", e);
+    }
+    // La convalescence : trois jours de repos écrits par la personne (la durée vient de sa phrase), puis le jet de la règle.
+    const reposDit = sommeil !== null || pause !== null || premiereTournure(params.text, AFFLICTIONS_FR, ["convalescence"]) !== null;
+    if (sceneBefore && reposDit && convalescenceFaite(minuteDeJeu(scene.time) - minuteDeJeu(sceneBefore.time))) {
+      try {
+        faitsDesAfflictions.push(...(await convalescenceEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, porteurs: [params.entityId] })));
+      } catch (e) {
+        console.error("Convalescence impossible", e);
+      }
+    }
+  }
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

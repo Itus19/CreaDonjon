@@ -60,6 +60,7 @@ import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
+import { appliquerLEpuisement } from "@/src/core/rules/epuisement";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -129,7 +130,9 @@ import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
 import { activeEffectsForSheet, effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
 type TypedClient = SupabaseClient<Database>;
@@ -224,6 +227,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
+  speciesKey?: string;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
   languages?: string[];
 }
@@ -252,12 +257,14 @@ export async function resolveCharacterActionContext(
 ): Promise<CharacterActionContext | null> {
   // V3.1-62 (docs/CABLAGE.md, C3) : la fiche, ses blocs et la campagne ne
   // dependent pas les uns des autres — une seule vague au lieu de trois.
-  const [entity, campaign, blocks, effectRows] = await Promise.all([
+  const [entity, campaign, blocks, effectRows, etatDeJeu] = await Promise.all([
     getEntityById(supabase, entityId),
     campaignId ? getCampaignById(supabase, campaignId) : Promise.resolve(null),
     listBlocksForEntity(supabase, entityId),
     // V3.1-130 : les effets qui durent portés par ce personnage (couche 7), dans la même vague.
     campaignId ? listFeatureEffectsForEntity(supabase, entityId, campaignId) : Promise.resolve([]),
+    // V4-94 : son niveau d'Épuisement, que la fiche retranche à chaque test d20 et à la Vitesse.
+    getRuntimeStateRow(supabase, entityId, campaignId),
   ]);
   if (!entity) return null;
 
@@ -409,14 +416,19 @@ export async function resolveCharacterActionContext(
     choices: characterData.choices,
   };
 
-  const activeEffects = effectRows.flatMap((row) => {
-    const e = effectFromRow(row, entityId);
-    if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
-    return e ? [e] : [];
-  });
+  // V4-94 (choix A) : un mal pris à son insu se lit avec son secret quand l'appelant mène la partie.
+  const activeEffects = await avecLesSecrets(
+    supabase,
+    effectRows.flatMap((row) => {
+      const e = effectFromRow(row, entityId);
+      if (!e) console.error("Effet actif mal formé, ignoré sur la fiche", row.id);
+      return e ? [e] : [];
+    }),
+  );
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
-  const sheet = characterSheet(
+  const epuisement = etatDeJeu ? (zRuntimeState.safeParse(etatDeJeu.state).data?.exhaustion ?? 0) : 0;
+  const ficheSansEpuisement = characterSheet(
     build,
     // V3.1-115 : plafond de caracteristique et charge lus dans les regles du ruleset.
     {
@@ -431,6 +443,7 @@ export async function resolveCharacterActionContext(
     carriedWeight,
     porteurs
   );
+  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement);
 
   const hitDiceTotals: Record<string, number> = {};
   for (const cl of build.classes) {
@@ -462,6 +475,7 @@ export async function resolveCharacterActionContext(
     openChoices: grantedChoices.open,
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
+    ...(speciesKey ? { speciesKey } : {}),
     activeEffects,
     formeSauvage,
     languages: [...new Set([...assembled.languages.map((l) => l.key), ...grantedChoices.languages.map((l) => l.key)])],
@@ -1483,9 +1497,12 @@ export async function takeShortRest(
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
   const maxHp = ctx.sheet.hitPoints.max;
+  // V4-94 : la Peste des égouts ne laisse aux dés de vie que la moitié des PV ; la Teinture pâle garde ses dégâts.
+  if (entraveDuRepos(ctx.activeEffects, ctx.entityId, state.exhaustion).desDeVieMoitie) hpHealed = Math.floor(hpHealed / 2);
+  const plafond = Math.max(state.hp.current, maxHp - pvNonSoignables(ctx.activeEffects, ctx.entityId));
   const basePatch: RuntimeStatePatch = {
     hit_dice: nextHitDice,
-    ...healedByRest(state, maxHp, Math.min(maxHp, state.hp.current + hpHealed)),
+    ...healedByRest(state, maxHp, Math.min(plafond, state.hp.current + hpHealed)),
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,
@@ -1600,10 +1617,12 @@ export async function takeLongRest(
   }
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
+  // V4-94 (Peste des égouts) : tant que dure son Épuisement, le Repos long ne rend ni PV ni niveau d'Épuisement.
+  const entrave = entraveDuRepos(ctx.activeEffects, params.entityId, state.exhaustion);
   const basePatch: RuntimeStatePatch = {
-    ...healedByRest(state, ctx.sheet.hitPoints.max, ctx.sheet.hitPoints.max),
+    ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false ? state.exhaustion : Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(0, state.exhaustion - 1),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
@@ -1640,7 +1659,6 @@ export async function takeLongRest(
   }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "long", actorUserId: params.actorUserId });
-
   return { ok: true };
 }
 
@@ -2023,8 +2041,9 @@ export async function rollDeathSaveForCharacter(
     ast = parseFormula(String(natural));
     trace = [{ text: "annoncé", value: natural }] as unknown as Json;
   }
-  const after = rollDeathSave(before, natural, { critFrom: regles.critFrom });
-  const reussi = natural >= 10;
+  // V4-94 : l'Épuisement retranche au total (le 20 et le 1 se lisent sur le dé).
+  const after = rollDeathSave(before, natural, { critFrom: regles.critFrom, modificateur: regles.bonus });
+  const reussi = natural >= regles.critFrom || (natural > 1 && natural + regles.bonus >= 10);
 
   const sessionId = params.campaignId ? await getOrOpenSessionForCampaign(supabase, params.campaignId) : null;
   if (params.campaignId && sessionId) {
@@ -2033,8 +2052,8 @@ export async function rollDeathSaveForCharacter(
       campaignId: params.campaignId,
       expression,
       ast: ast as Json,
-      context: { modifier: 0 } as unknown as Json,
-      result: natural,
+      context: { modifier: regles.bonus } as unknown as Json,
+      result: natural + regles.bonus,
       detail: { who: ctx.entityName, what: "Jet contre la mort", dc: 10, verdict: reussi ? "success" : "fail", trace } as unknown as Json,
       rolledBy: "player",
       visibilityLevel: "public",

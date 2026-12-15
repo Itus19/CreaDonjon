@@ -4,12 +4,13 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { reactionAvailable, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
-import { vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
+import { metresDe, vitessesDe, vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
 import { preferenceDeLaLigne } from "@/src/core/rules/effetsSimultanes";
 import { concentrationDe, etatsDe } from "@/lib/ui/initiative";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
+import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 
 /**
  * V4-158 — le volet de la créature sélectionnée, monté dans la colonne de
@@ -20,7 +21,8 @@ import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCom
  * Dessous, le panneau « Gestes du MJ » garde tout ce que l'ancienne ligne
  * dépliée offrait et que le volet n'a pas (corrections, état avec source,
  * renommer, relancer l'initiative, retirer, fiche complète) : `gestes` est
- * la ligne d'origine, dépliée.
+ * la ligne d'origine, dépliée. V4-94 y ajoute « Exposer à… » (poison,
+ * contagion, peur, grand stress, remède), le même que la page Afflictions.
  */
 export default function VoletDeLaSelection({
   worldSlug,
@@ -60,6 +62,7 @@ export default function VoletDeLaSelection({
 }) {
   const t = useTranslations("bataille.volet");
   const [gestesOuverts, setGestesOuverts] = useState(false);
+  const [faitsDAffliction, setFaitsDAffliction] = useState<string[]>([]);
   const enCours = combat.status === "running";
   const estPj = p.source_kind === "entity" && p.entity_id !== null;
 
@@ -67,6 +70,14 @@ export default function VoletDeLaSelection({
     estPj || !details || details === "chargement" || details === "erreur" || details.kind !== "monstre" || details.caracteristiques.kind !== "monster"
       ? vitessePjMetres
       : vitesseDeDeplacement(vitessesDe(details.caracteristiques.statBlock.speed));
+  // V4-182 : ses vitesses spéciales, pour les pastilles d'allure (connues une fois sa fiche ouverte).
+  const vitessesDuMonstre =
+    !estPj && details && details !== "chargement" && details !== "erreur" && details.kind === "monstre" && details.caracteristiques.kind === "monster"
+      ? (() => {
+          const v = vitessesDe(details.caracteristiques.statBlock.speed);
+          return { climb: metresDe(v, "climb"), swim: metresDe(v, "swim"), fly: metresDe(v, "fly") };
+        })()
+      : null;
   const usage = turnUsageOf(p.turn_usage);
   const tour: TourDuVolet | null = enCours
     ? {
@@ -89,7 +100,7 @@ export default function VoletDeLaSelection({
       : {
           kind: "monstre",
           combatId: combat.id,
-          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p), concentration: concentrationDe(p), ordreDesEffets: preferenceDeLaLigne(turnUsageOf(p.turn_usage).once) },
+          ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p), concentration: concentrationDe(p), ordreDesEffets: preferenceDeLaLigne(turnUsageOf(p.turn_usage).once), ...(vitessesDuMonstre ? { vitesses: vitessesDuMonstre } : {}) },
         };
 
   const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));
@@ -127,6 +138,25 @@ export default function VoletDeLaSelection({
         <p className="py-1 text-xs text-ink-muted">{t("gestesAide")}</p>
         <div className={`max-h-[45vh] overflow-y-auto ${occupe ? "opacity-70" : ""}`}>
           <ul>{gestes}</ul>
+          {/* V4-94 (option C) : le même « Exposer à… » que la page Afflictions, pour cette créature seule. */}
+          <div className="mt-2">
+            <ExposerAUneAffliction
+              key={p.id}
+              campaignId={campaignId}
+              cibles={[estPj && p.entity_id ? p.entity_id : `participant:${p.id}`]}
+              onJoue={(faits) => {
+                setFaitsDAffliction(faits);
+                apresGeste();
+              }}
+            />
+            {faitsDAffliction.length > 0 && (
+              <ul className="mt-1 list-disc pl-4 text-xs text-ink">
+                {faitsDAffliction.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </details>
     </div>

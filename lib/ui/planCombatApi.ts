@@ -1,5 +1,6 @@
 import type { MouvementRecu, Point, ZoneDurable } from "@/lib/ui/planCombat";
 import { EFFETS_POSES } from "@/lib/ui/activationApi";
+import type { maniereDuPas } from "@/lib/ui/allureDuTour";
 
 /**
  * V3.1-170 : l'appel du plan du combat. Il part d'un geste (le lâcher d'un
@@ -22,12 +23,14 @@ export async function deplacerJeton(
   combatId: string,
   participantId: string,
   position: Point | null,
-  parDefaut: string
+  parDefaut: string,
+  /** V4-182 : l'allure ou le saut choisis dans la capsule du tour (`maniereDuPas`). */
+  maniere: ReturnType<typeof maniereDuPas> = {}
 ): Promise<ReponseDeplacement> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/position`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ participantId, position }),
+    body: JSON.stringify({ participantId, position, ...maniere }),
   });
   const corps: unknown = await res.json().catch(() => null);
   if (!res.ok) {
@@ -35,6 +38,33 @@ export async function deplacerJeton(
     throw new ErreurPlan(message);
   }
   return corps as ReponseDeplacement;
+}
+
+async function poster(url: string, corps: unknown, parDefaut: string): Promise<unknown> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new ErreurPlan(message);
+  }
+  return lu;
+}
+
+/** V4-182 (esquisse A) — monter ou descendre en vol (flèches ▲▼ de la capsule) ; 0 : il se pose. Un geste, une requête. */
+export async function changerDeHauteur(campaignId: string, combatId: string, participantId: string, metres: number, parDefaut: string): Promise<void> {
+  await poster(`/api/campaigns/${campaignId}/combats/${combatId}/hauteur`, { participantId, metres }, parDefaut);
+}
+
+/** V4-182 (esquisse A) — la chute d'un jeton en l'air devenu À terre (MJ) : dés de l'app, total des vrais dés, ou posé sans dommage. */
+export async function resoudreLaChute(
+  campaignId: string,
+  combatId: string,
+  participantId: string,
+  choix: { resolution: "rouler" | "poser" } | { resolution: "saisir"; total: number },
+  parDefaut: string,
+): Promise<{ total: number }> {
+  const lu = await poster(`/api/campaigns/${campaignId}/combats/${combatId}/chute`, { participantId, ...choix }, parDefaut);
+  return { total: lu && typeof lu === "object" && typeof (lu as { total?: unknown }).total === "number" ? (lu as { total: number }).total : 0 };
 }
 
 /**

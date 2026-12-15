@@ -94,10 +94,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☑ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
 | [V4-89](backlog-v4/05-toutes-les-regles-jouables/89-fabriquer-des-objets.md) | ☐ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) | — |
 | [V4-90](backlog-v4/05-toutes-les-regles-jouables/90-les-actions-qui-restent.md) | ☑ | Opus | sans | Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil | — |
-| [V4-91](backlog-v4/05-toutes-les-regles-jouables/91-se-deplacer-autrement.md) | ☐ | Opus | sans | Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile | — |
+| [V4-91](backlog-v4/05-toutes-les-regles-jouables/91-se-deplacer-autrement.md) | ☑ | Opus | sans | Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile | — |
 | [V4-92](backlog-v4/05-toutes-les-regles-jouables/92-les-dangers-du-milieu.md) | ☐ | Opus | sans | Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent | — |
 | [V4-93](backlog-v4/05-toutes-les-regles-jouables/93-l-emploi-des-armes-et-des-armures.md) | ☑ | Opus | sans | L'emploi des armes et des armures, et les combats particuliers | — |
-| [V4-94](backlog-v4/05-toutes-les-regles-jouables/94-poisons-contagions-peur.md) | ☐ | Opus | sans | Poisons, contagions magiques, peur et tension mentale | — |
+| [V4-94](backlog-v4/05-toutes-les-regles-jouables/94-poisons-contagions-peur.md) | ☑ | Opus | sans | Poisons, contagions magiques, peur et tension mentale | — |
 | [V4-95](backlog-v4/05-toutes-les-regles-jouables/95-maledictions-et-identifier-un-objet.md) | ☐ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique | — |
 | [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
 | [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☑ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
@@ -169,9 +169,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-178](backlog-v4/05-toutes-les-regles-jouables/178-la-conduite-imposee-au-personnage-et-a-la-table.md) | ☑ | Opus | sans | La conduite imposée au personnage, à la table et par les PNJ lanceurs | V4-114 |
 | [V4-179](backlog-v4/05-toutes-les-regles-jouables/179-les-murs-suite.md) | ☐ | Opus | sans | Les murs, suite : le mur en solo, à l'apparition, qu'on brise, et les autres murs du SRD | V4-143 |
 | [V4-180](backlog-v4/05-toutes-les-regles-jouables/180-la-conduite-imposee-suite.md) | ☑ | Opus | sans | La conduite imposée, suite : le personnage dominé, l'avantage de Domination, l'errance du personnage, « Lâche » | V4-178 |
-| [V4-182](backlog-v4/05-toutes-les-regles-jouables/182-se-deplacer-autrement-suite.md) | ☐ | Opus | sans | Se déplacer autrement, suite : l'allure à la table, le pas des PNJ, le vol, la hauteur, l'eau | V4-91 |
+| [V4-182](backlog-v4/05-toutes-les-regles-jouables/182-se-deplacer-autrement-suite.md) | ☑ | Opus | sans | Se déplacer autrement, suite : l'allure à la table, le pas des PNJ, le vol, la hauteur, l'eau | V4-91 |
 | [V4-183](backlog-v4/05-toutes-les-regles-jouables/183-les-actions-qui-restent-suite.md) | ☑ | Opus | sans | Les actions qui restent, suite : se cacher payé sur le tour, le délai et la langue de l'Influence, l'ordre des effets choisi, l'interaction au changement d'arme | V4-90 |
 | [V4-185](backlog-v4/05-toutes-les-regles-jouables/185-les-actions-qui-restent-suite-2.md) | ☑ | Sonnet | sans | Les actions qui restent, suite 2 : le délai de l'Influence à la table, l'armure revêtue en combat, l'ordre des effets d'un PNJ | V4-183 |
+| [V4-186](backlog-v4/05-toutes-les-regles-jouables/186-se-deplacer-autrement-fin.md) | ☐ | Opus | sans | Se déplacer autrement, fin : le Mur d'épines et le Mur de vent (PR 379) | V4-182 |
 | [V4-188](backlog-v4/05-toutes-les-regles-jouables/188-les-combats-particuliers.md) | ☐ | Opus | sans | Les combats particuliers : le combat monté, le feu sous l'eau, l'abri sans plan | V4-93 |
 | [V4-189](backlog-v4/05-toutes-les-regles-jouables/189-l-emploi-des-armes-suite.md) | ☐ | Opus | sans | L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral | V4-93 |
 | [V4-190](backlog-v4/05-toutes-les-regles-jouables/190-la-sensibilite-au-soleil-sur-les-tests.md) | ☐ | Opus | sans | La Sensibilité au soleil sur tous les tests d'une créature (hors combat, table) | V4-149 |

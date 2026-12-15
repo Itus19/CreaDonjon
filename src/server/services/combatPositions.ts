@@ -1,8 +1,14 @@
 import "server-only";
+import { z } from "zod";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
+import { randomUUID } from "node:crypto";
+import { insertSaveRequest } from "@/src/server/repos/saveRequests";
+import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
+import { auDessusDuVide, metresSurLesCases, obstaclesSousLeSaut, traceDElan, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, setOwnPosition, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
@@ -24,7 +30,9 @@ import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { espaceDifficilePour, rayonDeLEspace, surcoutDeLAllure } from "@/src/core/rules/deplacement";
+import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
+import { facteurDesZonesPour } from "@/src/server/services/deplacementSolo";
+import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
@@ -37,9 +45,33 @@ export type MoveResult =
       /** Le mouvement du tour, quand le déplacement a eu lieu pendant le tour d'un PJ ; jamais bloquant. */
       movement: { moved: number; speed: number; over: boolean } | null;
     }
-  | { ok: false; reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" };
+  | {
+      ok: false;
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up";
+      /** V4-182 : la portée du saut refusé, en mètres. */
+      portee?: number;
+    };
+
+/** V4-182 (esquisse A) : comment le jeton bouge, choisi dans la capsule du tour. */
+export type AllureDuPas = "marche" | "escalade" | "nage" | "vol";
+export type SautDuPas = { genre: "longueur" | "hauteur"; elan: boolean };
+
+const NOMS_D_ALLURE: Record<Exclude<AllureDuPas, "marche">, string> = { escalade: "en grimpant", nage: "à la nage", vol: "en volant" };
 
 const arrondi = (n: number) => Math.round(n * 2) / 2;
+
+/** V4-182 : ce que le pas lit du budget du tour (le reste ne compte pas ici). */
+const zBudgetDuPas = z.object({ at: z.string(), moved: z.number().optional(), extraMovement: z.number().optional() }).passthrough();
+
+/** V4-182 : les vitesses d'escalade, de nage et de vol de la fiche, en mètres du plan ; absentes sans elles. */
+export function vitessesSpecialesEnMetres(sheet: { speeds: Partial<Record<"climb" | "swim" | "fly", { value: number } | undefined>> }): Allure["vitesses"] {
+  const v: Allure["vitesses"] = {};
+  for (const k of ["climb", "swim", "fly"] as const) {
+    const s = sheet.speeds[k];
+    if (s && s.value > 0) v[k] = feetToPlanMetres(s.value);
+  }
+  return v;
+}
 const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(p.y)})` : "retiré du plan");
 
 /**
@@ -52,7 +84,8 @@ const libellePosition = (p: Point | null) => (p ? `(${arrondi(p.x)} ; ${arrondi(
  *
  * Coût (QUOTAS) : une lecture du combat et du participant, une écriture, une
  * ligne de journal ; pendant le tour d'un PJ seulement, une fiche et le
- * compte de tour en plus.
+ * compte de tour en plus. V4-182 : les cases peintes, lues une fois par pas
+ * en combat (le vide se refuse avant d'écrire).
  */
 /**
  * V4-91 — les espaces des autres créatures non alliées posées, en terrain
@@ -74,7 +107,7 @@ function espacesTraverses(lignes: readonly CombatParticipantRow[], bouge: Combat
 
 export async function moveParticipant(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; userId: string; participantId: string; position: Point | null; locale: Locale },
+  params: { campaignId: string; combatId: string; userId: string; participantId: string; position: Point | null; locale: Locale; allure?: AllureDuPas; saut?: SautDuPas },
 ): Promise<MoveResult> {
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
@@ -95,6 +128,56 @@ export async function moveParticipant(
   let written: { before: unknown; after: unknown };
   /** V4-108 : le PJ de la joueuse (ses propres écritures, directes). */
   let mine: string | null = null;
+  /** V4-182 : la fiche du PJ, lue AVANT d'écrire quand l'allure ou le saut se vérifient (et reprise ensuite). */
+  let ficheLue: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  // Assigné dans `verifierLaManiere` : l'assertion garde le type entier (TypeScript ne suit pas l'affectation dans la fonction).
+  let sautCompte = null as { cout: number; elan: boolean; portee: number } | null;
+  // V4-182 (esquisse A) : un jeton en l'air (marque `en_vol`) vole, quelle que soit la pastille ; « Marcher » le pose d'abord.
+  let autrement: Exclude<AllureDuPas, "marche"> | null = params.allure !== undefined && params.allure !== "marche" ? params.allure : null;
+  const enLAir = (c: unknown) => {
+    if (autrement === null && !params.saut && hauteurEnVol(c) !== null) autrement = "vol";
+  };
+  /**
+   * V4-182 — avant d'écrire : voler demande une vitesse de vol ; un saut ne va pas au-delà de sa portée.
+   * Seulement pendant le tour de ce PJ (le budget du tour dit ce qu'il a déjà couru, pour l'élan).
+   */
+  /** V4-182 : les cases peintes, lues une fois (avant d'écrire pour le vide, puis pour le coût du pas). */
+  let obstaclesLus: Obstacle[] | undefined;
+  /** V4-182 : la place devant le premier obstacle bas sauté (Athlétisme DD 10 raté : le jeton y revient). */
+  let retourDevantLObstacle = null as Point | null;
+  const obstaclesDuPlan = async () => (obstaclesLus ??= await lireObstacles(supabase, combat.id));
+  const verifierLaManiere = async (avant: Point | null, entite: string | null, budgetBrut: unknown): Promise<MoveResult | null> => {
+    // V4-182 (esquisse A) : le vide peint ne se traverse ni ne se gagne à pied ; un saut ne peut pas y retomber.
+    if (avant && params.position && combat.status === "running" && autrement !== "vol") {
+      const obstacles = await obstaclesDuPlan();
+      if (params.saut ? auDessusDuVide(obstacles, params.position) : traverseLeVide(obstacles, avant, params.position)) return { ok: false, reason: "void" };
+      // V4-182 (esquisse A) : un obstacle haut peint ne se saute pas ; un bas demandera Athlétisme DD 10 (après le saut).
+      if (params.saut) {
+        const sous = obstaclesSousLeSaut(obstacles, avant, params.position);
+        if (sous.haut) return { ok: false, reason: "jump_blocked" };
+        retourDevantLObstacle = sous.retour;
+      }
+    }
+    if ((autrement !== "vol" && !params.saut) || !avant || !params.position || !entite || combat.status !== "running") return null;
+    ficheLue = await resolveCharacterActionContext(supabase, entite, params.campaignId, params.locale);
+    if (!ficheLue) return null;
+    const vitesses = vitessesSpecialesEnMetres(ficheLue.sheet);
+    if (autrement === "vol" && !vitesses.fly) return { ok: false, reason: "no_fly" };
+    if (!params.saut) return null;
+    const lu = zBudgetDuPas.safeParse(budgetBrut);
+    const dejaParcouru = lu.success && lu.data.at === `${combat.round}:${combat.turn_index}` ? (lu.data.moved ?? 0) : 0;
+    const vitesse = feetToPlanMetres(ficheLue.sheet.speed.value) + (lu.success && lu.data.at === `${combat.round}:${combat.turn_index}` ? (lu.data.extraMovement ?? 0) : 0);
+    const r = sautALaTable({ saut: ficheLue.sheet.jump, genre: params.saut.genre, demandeElan: params.saut.elan, dejaParcouru, reste: Math.max(0, vitesse - dejaParcouru), horizontal: distance(avant, params.position) });
+    if (!r.ok) return { ok: false, reason: "jump_too_far", portee: r.portee };
+    // V4-182 (esquisse A, élan) : un élan payé (moins de 3 m courus ce tour) se court sur 3 m libres derrière le jeton.
+    if (r.elan && dejaParcouru < METRES_D_ELAN - 1e-9) {
+      const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : ((await listPlayerCombatViewRows(supabase, combat.id)) ?? []);
+      const autres = lignes.filter((l) => l.id !== params.participantId && l.pos_x != null && l.pos_y != null).map((l) => ({ x: Number(l.pos_x), y: Number(l.pos_y) }));
+      if (!traceDElan({ obstacles: await obstaclesDuPlan(), autres, depart: avant, vers: params.position }).libre) return { ok: false, reason: "no_run_up" };
+    }
+    sautCompte = r;
+    return null;
+  };
 
   if (callerIsGm) {
     const row = await getCombatParticipantById(supabase, params.participantId);
@@ -103,7 +186,11 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    enLAir(etats);
     objetDeSort = estObjetDeSort(row);
+    // L'objet de sort (l'Arme spirituelle) flotte : ni vide, ni allure.
+    const refus = objetDeSort ? null : await verifierLaManiere(before, entityId, turnUsageOf(row.turn_usage).budget);
+    if (refus) return refus;
     const after = await updateCombatParticipant(supabase, row.id, { position: params.position });
     written = { before: row, after };
   } else {
@@ -123,7 +210,10 @@ export async function moveParticipant(
     entityId = row.entity_id;
     label = row.label;
     etats = row.conditions;
+    enLAir(etats);
     objetDeSort = row.spell_object === true;
+    const refus = objetDeSort ? null : await verifierLaManiere(before, entityId, row.budget);
+    if (refus) return refus;
     // V4-107 : la joueuse ne mène pas son Arme spirituelle plus loin que son pas ; compté AVANT d'écrire la position.
     if (objetDeSort && before && combat.status === "running") {
       const pas = await spendSpellObjectMovement(supabase, { campaignId: params.campaignId, participantId: row.id, metres: distance(before, params.position), callerIsGm: false, bloquer: true });
@@ -154,23 +244,44 @@ export async function moveParticipant(
   let movement: { moved: number; speed: number; over: boolean } | null = null;
   /** V4-172 : les aptitudes du PJ qui bouge (Porté par le vent, Credo accru). */
   let aptitudes: string[] = [];
+  /** V4-182 : un saut qui retombe sur un sol difficile (Acrobaties DD 10, au journal). */
+  let atterrissageDifficile = false;
   if (before && params.position && entityId && combat.status === "running") {
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
     // V4-161 : et un mètre sur une case de terrain difficile peinte par le MJ.
-    const terrainPeint = terrainDifficilePeint(await lireObstacles(supabase, combat.id));
+    const obstacles = await obstaclesDuPlan();
+    const peint = terrainDifficilePeint(obstacles);
+    // V4-182 : en volant, le sol peint ne gêne pas (les zones et les espaces des autres, si).
+    const terrainPeint = autrement === "vol" ? undefined : peint;
     // V4-91 : l'espace d'une autre créature (non alliée) qu'on traverse est un terrain difficile ;
     // la taille n'est pas lue à la table, chacun compte comme Moyen (un demi-mètre, comme au plan).
     const espaces = zones && ligneBougee ? espacesTraverses(zones.lignes, ligneBougee, zones.pcIds) : undefined;
     const terrain = terrainPeint && espaces ? (pt: Point) => terrainPeint(pt) || espaces(pt) : (terrainPeint ?? espaces);
+    // V4-182 : retomber d'un saut sur une case peinte difficile ou dans une zone de terrain difficile.
+    if (sautCompte) {
+      const arrivee = params.position;
+      atterrissageDifficile = (peint?.(arrivee) ?? false) || (zones && ligneBougee ? (facteurDesZonesPour(zones, ligneBougee)?.(arrivee) ?? 1) > 1 : false);
+    }
     const etatsBouge = (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
     // V4-91 : à terre, il rampe : chaque mètre en coûte un de plus (le terrain difficile s'y ajoute).
-    const rampe = surcoutDeLAllure({ mode: "marche", aTerre: etatsBouge.includes("prone"), traine: false, vitesses: {} }) * distance(before, params.position);
-    const metres = Math.round(((zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrain) : coutDuPas([], before, params.position, terrain)) + rampe) * 100) / 100;
-    const ctx = metres > 0 ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
-    if (ctx) {
+    // V4-182 : grimper ou nager sans la vitesse qui va avec coûte un mètre de plus par mètre.
+    const ctx = distance(before, params.position) > 0 ? (ficheLue !== undefined ? ficheLue : await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale)) : null;
+    const allure: Allure = { mode: autrement ?? "marche", aTerre: etatsBouge.includes("prone"), traine: false, vitesses: ctx ? vitessesSpecialesEnMetres(ctx.sheet) : {} };
+    // V4-182 (esquisse A) : l'eau peinte se nage, la paroi peinte se grimpe, sans choisir l'allure (un mètre de plus
+    // par mètre sans la vitesse qui va avec) ; l'allure déjà choisie (Nager, Grimper) les paie déjà ; en vol, rien.
+    const surLesCases = (k: "water" | "sheer" | "high", mode: "nage" | "escalade", v: number | undefined) =>
+      autrement === "vol" || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
+    const surcout =
+      surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb) + surLesCases("high", "escalade", allure.vitesses.climb);
+    // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.
+    const metres = sautCompte
+      ? sautCompte.cout
+      : Math.round(((zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrain) : coutDuPas([], before, params.position, terrain)) + surcout) * 100) / 100;
+    if (ctx && metres > 0) {
       aptitudes = ctx.sheet.features.map((f) => f.key);
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
-      const speed = vitesseRalentie(feetToPlanMetres(ctx.sheet.speed.value), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
+      // V4-182 : la vitesse de l'allure (de vol, d'escalade, de nage) remplace celle au sol.
+      const speed = vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value)), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
       if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
     }
@@ -266,7 +377,53 @@ export async function moveParticipant(
     }
   }
 
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
+  const sautReussi = sautCompte;
+  // V4-182 (esquisse A) : un PJ qui retombe sur un sol difficile reçoit la fenêtre « Acrobaties DD 10 » (celle des
+  // sauvegardes, effet `skill`) ; raté, À terre. Le MJ écrit la demande, une joueuse par un changement signé.
+  // Un échec ici n'annule pas le saut : le journal garde la consigne, le MJ tranche à la main.
+  // V4-182 (esquisse A) : par-dessus un obstacle bas peint, Athlétisme DD 10 ; raté, le jeton revient devant (`retour`).
+  const tests: { label: string; ability: "dex" | "str"; dc: number; effect: SaveRequestEffect }[] = [];
+  if (sautReussi && retourDevantLObstacle)
+    tests.push({
+      label: `${label} saute par-dessus un obstacle bas : Athlétisme DD ${DD_OBSTACLE_BAS}`,
+      ability: "str",
+      dc: DD_OBSTACLE_BAS,
+      effect: { on_fail: { damage: 0, conditions: [] }, on_success: { damage: 0, conditions: [] }, skill: "athletics", retour: retourDevantLObstacle },
+    });
+  if (sautReussi && atterrissageDifficile)
+    tests.push({
+      label: `${label} retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}`,
+      ability: "dex",
+      dc: DD_ATTERRISSAGE_DIFFICILE,
+      effect: { on_fail: { damage: 0, conditions: ["prone"] }, on_success: { damage: 0, conditions: [] }, skill: "acrobatics" },
+    });
+  let testDemande = false;
+  if (tests.length > 0 && entityId && params.position) {
+    try {
+      const persos = await listCampaignCharacters(supabase, params.campaignId);
+      const joueuse = persos.find((c) => c.is_pc && c.entity_id === entityId)?.user_id ?? null;
+      if (joueuse) {
+        for (const demande of tests) {
+          if (callerIsGm)
+            await insertSaveRequest(supabase, { campaignId: params.campaignId, combatId: combat.id, originRollId: null, targetKind: "participant", targetId: params.participantId, targetEntityId: entityId, targetUserId: joueuse, ...demande, effect: demande.effect as unknown as Json });
+          else
+            await applySignedEngineChange(supabase, {
+              campaignId: params.campaignId,
+              changes: [{ kind: "save_request", id: randomUUID(), request: { combat_id: combat.id, target_id: params.participantId, ...demande, effect: demande.effect as unknown as Record<string, unknown>, origin_roll_id: null } }],
+            });
+        }
+        testDemande = true;
+      }
+    } catch (e) {
+      console.error("Test de saut non demandé", params.participantId, e);
+    }
+  }
+  const maniere = sautReussi
+    ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${retourDevantLObstacle ? `. Par-dessus un obstacle bas : Athlétisme DD ${DD_OBSTACLE_BAS}${testDemande ? " demandé" : ""}, revient devant si raté` : ""}${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}${testDemande ? " demandé" : ""}, à terre si raté` : ""}`
+    : autrement
+      ? ` (${NOMS_D_ALLURE[autrement]})`
+      : "";
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

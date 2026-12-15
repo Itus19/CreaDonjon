@@ -144,6 +144,8 @@ export const GAME_SAVE_TABLES = [
     part: "game",
     columns: ["id", "entity_id", "campaign_id", "combat_participant_id", "label", "source_kind", "source_key", "modifiers", "payload", "duration", "applied_at_event", "expires_at_event", "created_at"],
   },
+  // V4-94 : le vrai état d'un mal pris à son insu ; après l'effet qu'il éclaire.
+  { name: "affliction_secrets", part: "game", columns: ["effect_id", "campaign_id", "label", "affliction", "updated_at"] },
   { name: "entity_discoveries", part: "game", columns: ["id", "campaign_id", "entity_id", "user_id", "detail_level", "source_event_id", "discovered_at"], userColumns: ["user_id"] },
   { name: "entity_facet_discoveries", part: "game", columns: ["id", "campaign_id", "entity_id", "user_id", "facet", "source_event_id", "discovered_at"], userColumns: ["user_id"] },
   { name: "entity_attitudes", part: "game", columns: ["id", "campaign_id", "source_entity_id", "target_entity_id", "axes", "shown_axes", "updated_at"] },

@@ -111,7 +111,7 @@ export async function seLibererDeLaZone(
       ? testAuSoleil(traits, await ligneEnPleinSoleil(supabase, { campaignId: params.campaignId, lighting: combat.lighting ?? null, lignes, pcEntityIds, ligne, callerIsGm })).avantage
       : "normal";
     const issue = combinerTous(testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage, soleil);
-    const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue);
+    const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue, ligne.conditions as readonly unknown[] | null);
     reussi = jet.reussi;
     const auSoleil = soleil === "disadvantage" ? " en plein soleil (désavantage)" : "";
     detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet}${auSoleil} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;

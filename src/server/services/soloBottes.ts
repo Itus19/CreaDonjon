@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
@@ -175,7 +176,7 @@ async function renversement(supabase: TypedClient, p: { cibleId: string; dc: num
   const [bloc] = ligne.entity_id ? await listBlocksByTypeForEntities(supabase, [ligne.entity_id], "statblock") : [];
   const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
   if (!fiche?.success) return [`Renversement : ${ligne.label} fait un jet de sauvegarde de Constitution DD ${p.dc}, ou tombe À terre.`];
-  const jet = serverRng.nextInt(20) + 1 + bonusDeFicheAllegee(fiche.data)("con");
+  const jet = serverRng.nextInt(20) + 1 + bonusDeFicheAllegee(fiche.data)("con") + malusDEpuisement(epuisementDesEtats(ligne.conditions as readonly unknown[] | null));
   const renverse = jet < p.dc;
   if (renverse) p.effects.push({ action: "apply_condition", who: `participant:${ligne.id}`, key: "prone" });
   // ADR 0118 §5 : l'issue seulement, jamais le dé ni le total d'un PNJ.

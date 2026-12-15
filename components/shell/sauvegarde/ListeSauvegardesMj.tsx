@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { attenteDeReponse, issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde } from "@/lib/ui/sauvegardes";
+import { attenteDeReponse, estUnTest, issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde } from "@/lib/ui/sauvegardes";
 import { repondreSauvegarde } from "@/lib/ui/sauvegardesApi";
 import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -77,11 +77,13 @@ export default function ListeSauvegardesMj({
     <FenetreDeplacement annonces={annonces.liste} campaignId={campaignId} combatId={annonces.combatId} onFermer={() => setAnnonces(null)} />
   );
   if (demandes.length === 0 && !verdict && !erreur) return fenetre || null;
+  const titreDeLaListe = demandes.length > 0 && demandes.every(estUnTest) ? "listeTitreTests" : "listeTitre";
 
   return (
     <>
-    <section aria-label={t("listeTitre")} className="flex flex-col gap-2 rounded-[18px] border border-accent bg-panel p-3 backdrop-blur-[var(--blur)]">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t("listeTitre")}</h2>
+    {/* V4-182 : des tests de compétence seulement (Athlétisme, Acrobaties au saut) : « Tests demandés ». */}
+    <section aria-label={t(titreDeLaListe)} className="flex flex-col gap-2 rounded-[18px] border border-accent bg-panel p-3 backdrop-blur-[var(--blur)]">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t(titreDeLaListe)}</h2>
       {demandes.length > 0 && (
         <ul className="flex flex-col gap-2">
           {demandes.map((d) => {

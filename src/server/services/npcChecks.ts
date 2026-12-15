@@ -1,4 +1,5 @@
 import "server-only";
+import { malusDEpuisement } from "@/src/core/rules/epuisement";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -67,7 +68,8 @@ export async function jouerJetDePnj(
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const soleil = jet.kind === "save" ? null : await soleilDuPnj(supabase, fiche, params.campaignId);
   const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : combinerTous(testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage, soleil?.avantage ?? "normal");
-  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng, selonEtats);
+  // V4-94 : son Épuisement (état de jeu du PNJ) retranche 2 par niveau.
+  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0), dc, serverRng, selonEtats);
   // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
   const auSoleil = soleil && soleil.avantage === "disadvantage" ? ", en plein soleil, avec désavantage" : "";
   const nom = entites[0]?.name ?? "Le PNJ";

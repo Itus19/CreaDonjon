@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { cauchemarDeLaHorde } from "@/src/server/services/rodeurEnCombat";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -210,7 +211,9 @@ async function porterLesCoups(
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
     if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
-    const jet = resoudreAttaquePnj(attaque, pj.ac, serverRng, {}, desavantage ? "disadvantage" : "normal");
+    // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+    const epuise = malusDEpuisement(epuisementDesEtats(p.conditions as readonly unknown[] | null));
+    const jet = resoudreAttaquePnj(epuise !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + epuise } : attaque, pj.ac, serverRng, {}, desavantage ? "disadvantage" : "normal");
     await depenserReaction(supabase, p, combat, base.callerId);
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = ctx.preparee

@@ -21,6 +21,7 @@ export const MJ_TOOL_KEYS = [
   "calendrier-reel",
   "livre-de-sessions",
   "table",
+  "afflictions",
 ] as const;
 export type MjToolKey = (typeof MJ_TOOL_KEYS)[number];
 
@@ -41,6 +42,7 @@ export const MJ_TOOL_LABELS: Record<MjToolKey, string> = {
   "calendrier-reel": "Calendrier réel",
   "livre-de-sessions": "Livre de sessions",
   table: "Table",
+  afflictions: "Afflictions",
 };
 
 /**

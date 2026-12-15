@@ -72,8 +72,9 @@ import {
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
-import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
-import { FACTEUR_TERRAIN_DIFFICILE } from "@/src/core/rules/deplacement";
+import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
+import { terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
@@ -129,6 +130,9 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
+import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
@@ -812,6 +816,36 @@ export async function jouerTourDesPnj(
     const maitre = sourceDeLaConduite(e);
     return maitre && maitre.id !== l.id ? maitre.is_ally : l.is_ally;
   };
+  /** V4-182 : les zones du combat, lues une fois, au premier pas d'un PNJ sur le plan. */
+  let zonesDuTerrain: ZonesDuTerrain | null | undefined;
+  /**
+   * V4-182 — le terrain du pas d'un PNJ sur le plan (`terrainPourLePas`) : le sol du lieu, les zones de terrain
+   * difficile qui le touchent, et l'espace des autres, alliés ou non selon son camp (sous Domination, celui de sa source).
+   */
+  /**
+   * V4-182 — la taille d'un occupant pour le terrain, sans lire la base : la fiche du personnage n'est relue que si
+   * un autre geste l'a déjà chargée (sinon taille moyenne, celle de presque tout personnage joueur).
+   */
+  const tailleSansLecture = (l: CombatParticipantRow): Taille =>
+    l.id === pj.id
+      ? (ficheDuPj?.sheet.size?.value ?? TAILLE_PJ_PAR_DEFAUT)
+      : (tailleDeLaLigne(etatsActuels(l), l.entity_id ? statblocks.get(l.entity_id)?.size : null) ?? TAILLE_PJ_PAR_DEFAUT);
+  const terrainDuPnj = async (pnj: CombatParticipantRow): Promise<TerrainDuPlan> => {
+    if (zonesDuTerrain === undefined) zonesDuTerrain = await lireZonesDuTerrain(supabase, { campaignId: params.campaignId, combatId: combat.id, rows: lignes });
+    const autres: AutreSurLePlan[] = [];
+    for (const l of lignes) {
+      if (l.id === pnj.id || !at[l.id]) continue;
+      autres.push({
+        point: at[l.id]!,
+        taille: tailleSansLecture(l),
+        allie: campDe(l) === campDe(pnj),
+        neutralise: (pv.get(l.id) ?? 0) <= 0 || profilDe(l).etats.includes("incapacitated"),
+      });
+    }
+    const soi = tailleSansLecture(pnj);
+    const facteurDesZones = facteurDesZonesPour(zonesDuTerrain, pnj);
+    return terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi, autres, lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
+  };
   const profilDe = (row: CombatParticipantRow) =>
     profilDEtats({
       conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
@@ -887,7 +921,7 @@ export async function jouerTourDesPnj(
     const choix = meilleurJet(
       (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil) }))
     );
-    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
     // V4-150 : il se dégage de la prise du personnage ; celui-ci peut réagir à ce test réussi (Mots cinglants).
     if (avecFenetre && jet.reussi && !jet.automatique && agrippeur?.id === pj.id && pj.entity_id) {
@@ -1150,7 +1184,8 @@ export async function jouerTourDesPnj(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
-    return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
+    // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -1313,7 +1348,9 @@ export async function jouerTourDesPnj(
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
-      const attaqueJouee = dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque;
+      // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
+      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj)));
+      const attaqueJouee = bonusEnPlus !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus } : attaque;
       const optionsDuJet = {
         attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
@@ -2105,7 +2142,7 @@ export async function jouerTourDesPnj(
       const avant = ((ventre.resources_used ?? {}) as Record<string, number>)[MARQUE_PV_ENGLOUTISSEMENT];
       if (!dedans.some((l) => l.id === pj.id) || avant === undefined || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) continue;
       const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
-      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng);
+      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng, null, etatsActuels(ventre));
       const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
       if (jet.reussi) faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
       else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
@@ -2114,6 +2151,14 @@ export async function jouerTourDesPnj(
 
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
+
+  // V4-94 : une contagion qui se propage par émanation (Fièvre rieuse) ? Une lecture pour tout le passage.
+  const emanation = plan
+    ? await emanationEnJeu(supabase, { campaignId: params.campaignId, lignes }).catch((err: unknown) => {
+        console.error("[V4-94] Contagions du passage des PNJ illisibles", err);
+        return false;
+      })
+    : false;
 
   for (const pnj of suite) {
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
@@ -2323,6 +2368,15 @@ export async function jouerTourDesPnj(
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
+    // V4-94 : au début de son tour, le PNJ dans l'émanation d'un malade de Fièvre rieuse fait son jet (positions en mémoire).
+    if (emanation && (pv.get(pnj.id) ?? 0) > 0 && at[pnj.id]) {
+      faits.push(
+        ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pnj.id, lignes, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+          console.error("[V4-94] Propagation au tour du PNJ", err);
+          return [];
+        })),
+      );
+    }
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
     {
@@ -2475,11 +2529,13 @@ export async function jouerTourDesPnj(
       continue;
     }
     const surLePlan = surLePlanPnj(pnj);
+    // V4-182 : son pas sur le plan paie le terrain : sol du lieu, zones qui le touchent, espace des autres
+    // (un ennemi de sa taille barre le passage). Debout : il s'est relevé avant de bouger.
+    const terrain = surLePlan ? await terrainDuPnj(pnj) : undefined;
     // Sur le plan, la zone se lit dans la distance au personnage.
     const zone: ZoneCombat = surLePlan && at[pj.id] ? zoneFromDistance(distance(at[pnj.id]!, at[pj.id]!)) : (zones.get(pnj.entity_id) ?? "engaged");
     // V4-119 : Ralenti par la botte du personnage, 3 m de moins (sans cumul) jusqu'au début de son prochain tour.
-    // V4-91 : sur un sol difficile partout, chaque mètre coûte double : c'est la moitié de la vitesse.
-    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1) / (lieuDifficile && surLePlan ? FACTEUR_TERRAIN_DIFFICILE : 1);
+    let vitesse = vitesseRalentie(vitesses.get(pnj.entity_id) ?? speedInMetres(""), etatsDe(pnj)) / (demiVitesse ? 2 : 1);
     // V4-114 : sous l'emprise d'une Domination, il se bat pour le camp de sa source (et les autres le savent).
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
@@ -2522,7 +2578,7 @@ export async function jouerTourDesPnj(
       } else if (g.kind === "approach") {
         faits.push(fait);
         if (source && source.id !== pnj.id) {
-          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse) : null;
+          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse, terrain) : null;
           if (m && m.metres > 0) deplacer(pnj, m.point);
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
@@ -2539,7 +2595,7 @@ export async function jouerTourDesPnj(
         // Confusion 1 : tout son mouvement dans la direction tirée, sur le plan (murs et places prises tranchés par le pas).
         // Sans plan, rien ne dit où le mène l'est ou l'ouest : il reste dans sa zone, le récit dit qu'il erre.
         const depart = at[pnj.id];
-        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse) : null;
+        const pas = surLePlan && depart ? stepToward(plan!, at, pnj.id, pointDErrance(depart, g.direction, vitesse), vitesse, terrain) : null;
         if (!pas || pas.metres <= 0) {
           faits.push(surLePlan ? `${fait.replace(/\.$/, "")}, mais aucun passage ne s'ouvre de ce côté.` : fait);
           continue;
@@ -2577,7 +2633,7 @@ export async function jouerTourDesPnj(
         solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
         faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
       } else {
-        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse);
+        const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse, terrain);
         if (pas && pas.metres > 0) deplacer(pnj, pas.point);
         if (pas?.reached) {
           vitesse = Math.max(0, vitesse - pas.metres);
@@ -2770,7 +2826,7 @@ export async function jouerTourDesPnj(
       let approche = "";
       if (geste && !contact && !immobile) {
         if (surLePlan && at[cible.id]) {
-          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
             deplacer(pnj, m.point);
@@ -2962,7 +3018,9 @@ export async function jouerTourDesPnj(
               const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
               bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
             } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
-              bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const deLaFiche = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const epuise = malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
+              bonusSauvegarde = (c) => deLaFiche(c) + epuise;
             }
             const profilCibleDuSort = profilDe(ligne);
             // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
@@ -3395,7 +3453,7 @@ export async function jouerTourDesPnj(
       }
     }
     if (action.kind === "approach") {
-      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse) : null;
+      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse, terrain) : null;
       if (m) deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
@@ -3416,7 +3474,7 @@ export async function jouerTourDesPnj(
       let bondPris: DeplacementBonus | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
-        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse);
+        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
         // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
@@ -3447,7 +3505,7 @@ export async function jouerTourDesPnj(
         }
       } else {
         // Un tireur à découvert gagne d'abord un abri.
-        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse);
+        const a = seekCover(plan!, at, pnj.id, cible.id, vitesse, terrain);
         if (a) {
           vers = a.point;
           avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
@@ -3609,6 +3667,13 @@ export async function jouerTourDesPnj(
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+    // V4-94 : il commence son tour près d'un malade de Fièvre rieuse : le jet de la règle.
+    faits.push(
+      ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pj.id, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+        console.error("Propagation d'une contagion au début du tour impossible", pj.id, err);
+        return [] as string[];
+      })),
+    );
     // V4-114 (esquisse solo A) : sous Confusion, le serveur tire son d10 au début de son tour ; le bandeau le relit.
     // La marque de son prochain tour : le round avance en fin de tour des PNJ (sauf quand ils jouaient avant lui).
     if (pjSousConduite) {

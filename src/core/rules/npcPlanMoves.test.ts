@@ -3,6 +3,7 @@ import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
 import { coverBetween } from "./planCover";
 import { moveToward, seekCover, speedInMetres, stepToward } from "./npcPlanMoves";
+import { terrainPourLePas } from "./deplacement";
 
 const glyph = { char: "=", ink: "#a0703c", ground: "#2b1d12" };
 const meuble = (id: string, x: number, y: number, w: number, d: number, more: Partial<PlanFurniture> = {}): PlanFurniture => ({
@@ -90,5 +91,22 @@ describe("les détours autour des meubles (V3.2-127)", () => {
     const m = stepToward(bar, at, "pj", { x: 3, y: 6.75 }, 30)!;
     expect(m.reached).toBe(true);
     expect(m.metres).toBeGreaterThan(20);
+  });
+});
+
+describe("V4-182 — le pas d'un PNJ lit le terrain précis", () => {
+  const nue: SpacePlan = { width: 30, depth: 10, exits: [], furniture: [], unplaced: [] };
+  it("dans une zone de terrain difficile, il parcourt la moitié de sa vitesse", () => {
+    const terrain = terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi: "medium", autres: [], lieuDifficile: false, facteurDesZones: () => 2 });
+    const m = moveToward(nue, { garde: { x: 1, y: 5 }, pj: { x: 28, y: 5 } }, "garde", "pj", 9, terrain)!;
+    expect(m.contact).toBe(false);
+    expect(distance({ x: 1, y: 5 }, m.point)).toBeLessThanOrEqual(4.5 + 1e-6);
+    expect(distance({ x: 1, y: 5 }, m.point)).toBeGreaterThan(3.5);
+  });
+  it("l'espace d'un ennemi de sa taille lui barre le passage, pas celui d'un ennemi plus grand de deux crans", () => {
+    const terrain = terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi: "medium", autres: [{ point: { x: 5, y: 5 }, taille: "medium", allie: false, neutralise: false }, { point: { x: 15, y: 5 }, taille: "huge", allie: false, neutralise: false }], lieuDifficile: false });
+    expect(terrain.bloque?.({ x: 5, y: 5 })).toBe(true);
+    expect(terrain.bloque?.({ x: 15, y: 5 })).toBe(false);
+    expect(terrain.facteur?.({ x: 15, y: 5 })).toBe(2);
   });
 });

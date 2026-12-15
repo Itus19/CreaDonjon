@@ -41,6 +41,30 @@ export type Database = {
         }
         Relationships: []
       }
+      affliction_secrets: {
+        Row: {
+          affliction: Json
+          campaign_id: string
+          effect_id: string
+          label: string
+          updated_at: string
+        }
+        Insert: {
+          affliction: Json
+          campaign_id: string
+          effect_id: string
+          label: string
+          updated_at?: string
+        }
+        Update: {
+          affliction?: Json
+          campaign_id?: string
+          effect_id?: string
+          label?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_provider_choices: {
         Row: {
           model: string
