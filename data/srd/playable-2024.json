@@ -9090,7 +9090,7 @@
     }
   },
   "devotion-holy-nimbus": {
-    "_regle": "Nimbe sacré (Dévotion 20, V4-146) : action Bonus, 10 minutes ou jusqu'à ce qu'on y mette fin ; une fois par repos long, ou regagné en dépensant un emplacement de niveau 5 (`regain` slot). Joué : l'effet qui dure et sa Lumière vive (3 m). Attendent V4-149 : les dégâts radiants au début du tour d'un ennemi dans l'aura, la lumière du soleil, le Périmètre sacré.",
+    "_regle": "Nimbe sacré (Dévotion 20, V4-146, V4-149) : action Bonus, 10 minutes ou jusqu'à ce qu'on y mette fin ; une fois par repos long, ou regagné en dépensant un emplacement de niveau 5 (`regain` slot). L'aura (3 m, 9 m avec Aura étendue, retouche `zone_size`) est une zone d'aura qui suit le paladin (V4-108, `aura` : éteinte quand il est Neutralisé, dite à la main sans plan) : un ennemi qui y débute son tour subit Charisme + maîtrise de dégâts radiants ; elle est en lumière du soleil (`sunlight`, situation `in_sunlight`) ; Périmètre sacré : l'Avantage aux sauvegardes qu'impose un Fiélon ou un Mort-vivant (`save_vs_creature_type`).",
     "resources": {
       "resources": [
         {
@@ -9161,6 +9161,17 @@
               "target": "light.bright",
               "op": "max",
               "value": 3
+            },
+            {
+              "target": "save",
+              "op": "advantage",
+              "if": {
+                "op": "save_vs_creature_type",
+                "types": [
+                  "fiend",
+                  "undead"
+                ]
+              }
             }
           ],
           "duration": {
@@ -9173,28 +9184,48 @@
               "event": "dismissed"
             }
           ],
-          "token": null
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 3,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "enemies",
+            "aura": true,
+            "hits": [
+              {
+                "when": [
+                  "turn_start"
+                ],
+                "damage": {
+                  "amount": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "ref",
+                        "name": "ability.cha"
+                      },
+                      {
+                        "op": "ref",
+                        "name": "proficiency"
+                      }
+                    ]
+                  },
+                  "damage_type": "radiant"
+                }
+              }
+            ],
+            "scene": {
+              "sunlight": true
+            }
+          }
         }
       ]
     },
     "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque fois qu’un ennemi débute son tour dans l’aura",
-          "missing": "Les dégâts radiants (Charisme + bonus de maîtrise) au début du tour d'un ennemi dans l'aura attendent une émanation qui suit son porteur et frappe à chaque tour (V4-108, puis V4-149).",
-          "brick": "area_damage"
-        },
-        {
-          "text": "L’aura est inondée d’une Lumière vive qui est la lumière du soleil",
-          "missing": "La Lumière vive est jouée (3 m) ; « la lumière du soleil » (Sensibilité au soleil des créatures dans l'aura) et le rayon de 9 m avec Aura étendue attendent V4-149.",
-          "brick": "other"
-        },
-        {
-          "text": "Vous bénéficiez de l’Avantage à tout jet de sauvegarde que vous contraint d’effectuer un Fiélon ou un Mort-vivant",
-          "missing": "Le type de la créature qui impose la sauvegarde n'est pas une situation de sauvegarde (E6) : V4-149.",
-          "brick": "target_filter"
-        }
-      ]
+      "gaps": []
     }
   },
   "druid-wild-resurgence": {

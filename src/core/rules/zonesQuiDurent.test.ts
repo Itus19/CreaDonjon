@@ -226,8 +226,8 @@ describe("V4-108 — Toile d'araignée : zone posée qui entrave", () => {
 
   it("terrain difficile et visibilité réduite ; un cube a des coins", () => {
     const zones = posees(effets, {}, { x: 0, y: 0 });
-    expect(sceneEn(zones, { x: 2.9, y: 2.9 })).toEqual({ obscured: "light", darkness: null, difficultTerrain: true, silence: false });
-    expect(sceneEn(zones, { x: 3.5, y: 0 })).toEqual({ obscured: null, darkness: null, difficultTerrain: false, silence: false });
+    expect(sceneEn(zones, { x: 2.9, y: 2.9 })).toEqual({ obscured: "light", darkness: null, difficultTerrain: true, silence: false, sunlight: false });
+    expect(sceneEn(zones, { x: 3.5, y: 0 })).toEqual({ obscured: null, darkness: null, difficultTerrain: false, silence: false, sunlight: false });
   });
 });
 

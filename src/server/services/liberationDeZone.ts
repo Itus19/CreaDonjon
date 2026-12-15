@@ -3,7 +3,9 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
-import { testSelonEtats } from "@/src/core/rules/etats";
+import { combinerTous, testSelonEtats } from "@/src/core/rules/etats";
+import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
+import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import type { Liberation } from "@/src/core/rules/zones";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -103,10 +105,16 @@ export async function seLibererDeLaZone(
       skills: Object.fromEntries((stat?.skills ?? []).map((s) => [s.name, s.bonus])),
     };
     const mod = skill ? modificateurJetPnj(fiche, { kind: "skill", key: skill, label: nomJet }) : Math.floor((fiche.abilities[liberation.ability] - 10) / 2);
-    const issue = testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage;
+    // V4-190 : la Sensibilité au soleil (désavantage), sous la pastille « Plein soleil » ou dans un Nimbe sacré.
+    const traits = modificateursDesTraits(blocs?.traits);
+    const soleil = litLeSoleil(traits, ["check"])
+      ? testAuSoleil(traits, await ligneEnPleinSoleil(supabase, { campaignId: params.campaignId, lighting: combat.lighting ?? null, lignes, pcEntityIds, ligne, callerIsGm })).avantage
+      : "normal";
+    const issue = combinerTous(testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage, soleil);
     const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue, ligne.conditions as readonly unknown[] | null);
     reussi = jet.reussi;
-    detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;
+    const auSoleil = soleil === "disadvantage" ? " en plein soleil (désavantage)" : "";
+    detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet}${auSoleil} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;
     // V4-156 : un monstre réussit son test (le geste du MJ) ; un PJ qui peut réagir (Mots cinglants) reçoit la fenêtre.
     if (callerIsGm && !estPj && jet.reussi && !jet.automatique) {
       const f = await fenetreSurTestDeMonstre(supabase, {

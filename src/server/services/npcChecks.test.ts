@@ -55,6 +55,16 @@ vi.mock("@/src/server/services/npcKnowledge", () => ({
   },
 }));
 
+// V4-190 : la scène solo en plein soleil (dehors, de jour) ; la lecture de la météo est simulée.
+let soleil = false;
+const soleilsLus: string[] = [];
+vi.mock("@/src/server/services/pleinSoleil", () => ({
+  sceneEnPleinSoleil: async (_s: unknown, p: { campaignId: string }) => {
+    soleilsLus.push(p.campaignId);
+    return soleil;
+  },
+}));
+
 const { jouerJetDePnj, ddOpposeDuPnj, NPC_CHECK_SOURCE } = await import("./npcChecks");
 const supabase = {} as SupabaseClient<Database>;
 const tonneau = { worldId: "w", sessionId: "s", npcId: "mabelle", action: "soulever" as const, tier: "moyen" as const, callerId: "u" };
@@ -67,6 +77,8 @@ beforeEach(() => {
   appris.length = 0;
   des = [];
   etatsDuPnj = [];
+  soleil = false;
+  soleilsLus.length = 0;
 });
 
 describe("jouerJetDePnj — V3.2-52", () => {
@@ -166,5 +178,36 @@ describe("ddOpposeDuPnj — V3.2-82", () => {
     expect(await ddOpposeDuPnj(supabase, { npcId: "mabelle", skill: "athletics" })).toBeNull();
     fiche = null;
     expect(await ddOpposeDuPnj(supabase, { npcId: "mabelle", skill: "stealth" })).toBeNull();
+  });
+});
+
+describe("V4-190 — la Sensibilité au soleil sur les jets du PNJ hors combat", () => {
+  const kobold = () => ({ ...statblock, abilities: { ...statblock.abilities, wis: 14 }, traits: [{ name: "Sunlight Sensitivity", text: "" }] });
+  const reperer = { ...tonneau, action: "reperer" as const, tier: "facile" as const, campaignId: "c" };
+
+  it("dehors, en plein jour, le kobold garde le pire dé à sa Perception, et le journal le dit", async () => {
+    fiche = kobold();
+    soleil = true;
+    des = [17, 4]; // 17 + 2 réussirait ; le pire dé, 4 + 2, rate le DD 10.
+    expect(await jouerJetDePnj(supabase, reperer)).toBe("Issue décidée par le moteur : Mabelle tente de repérer (DD 10, en plein soleil, avec désavantage) — échec.");
+  });
+
+  it("à l'ombre ou la nuit, le même dé réussit ; un PNJ sans la Sensibilité ne lit même pas le soleil", async () => {
+    fiche = kobold();
+    des = [17, 4];
+    expect(await jouerJetDePnj(supabase, reperer)).toContain("réussite");
+    soleil = true;
+    fiche = statblock;
+    soleilsLus.length = 0;
+    des = [17, 4];
+    expect(await jouerJetDePnj(supabase, reperer)).toContain("réussite");
+    expect(soleilsLus).toEqual([]);
+  });
+
+  it("le jet opposé : sa Perception au soleil, au pire dé, devient le DD", async () => {
+    fiche = kobold();
+    soleil = true;
+    des = [17, 4];
+    expect(await ddOpposeDuPnj(supabase, { npcId: "mabelle", skill: "stealth", campaignId: "c" })).toEqual({ dc: 6, label: "Perception", auSoleil: true });
   });
 });

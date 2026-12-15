@@ -14,6 +14,7 @@ import { npcSaveActionFromAction, resoudreSauvegardePnj } from "@/src/core/rules
 import { sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -87,6 +88,8 @@ interface FicheDeLanceur {
   budgetLegendaire: (dansLAntre: boolean) => number;
   abilities: Record<Ability, number>;
   sauvegarde: (a: Ability) => number;
+  /** V4-149 : son type en clé du SRD (`fiend`, `undead`), pour les sauvegardes qu'il impose (Nimbe sacré) ; `null` : inconnu. */
+  typeDeCreature: string | null;
 }
 
 async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale, lectureSignee = false): Promise<FicheDeLanceur | null> {
@@ -103,6 +106,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       budgetLegendaire: (dansLAntre) => budgetLegendaire({ nbActions: f.legendary_actions.length, uses: usesLegendaires(undefined, f.traits, f.legendary_actions.length), dansLAntre }),
       abilities: f.abilities,
       sauvegarde: (a) => f.saving_throws?.[a] ?? abilityModifier(f.abilities[a]),
+      typeDeCreature: typeDeCreatureSrd(f.creature_type),
     };
   }
   if (p.source_kind === "statblock" && p.rule_key) {
@@ -123,6 +127,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       },
       abilities: car.statBlock.abilities,
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
+      typeDeCreature: typeDeCreatureSrd(car.statBlock.creature_type),
     };
   }
   return null;
@@ -301,6 +306,8 @@ async function jouer(
     }
     return lu.bonus + lu.situation.bonus + ajout;
   };
+  // V4-149 : le type du monstre, pour les sauvegardes qu'il impose (le Périmètre sacré contre un Fiélon ou un Mort-vivant).
+  const typesDeLaSource: { typesDeCreature?: string[] } = fiche.typeDeCreature ? { typesDeCreature: [fiche.typeDeCreature] } : {};
   const situationDe = (c: CombatParticipantRow, a: Ability): Avantage => situations.get(`${c.id}|${a}`) ?? "normal";
   const defensesDe = async (ids: Iterable<string>, type: string | undefined): Promise<Record<string, TurnActor["defenses"]>> => {
     if (!type) return {};
@@ -374,7 +381,7 @@ async function jouer(
     const avecBonus = await Promise.all(
       cibles.filter((c) => !aux.includes(c)).map(async (c) => ({
         id: c.id,
-        sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [] }) },
+        sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [], ...typesDeLaSource }) },
         // V4-106 (E6) : l'avantage de l'Esquive et celui de ses règles contre l'état imposé ; un désavantage les annule.
         avantage: combinerTous(sauvegardesAvecAvantage(etatsDe(c)).includes(cap.ability) ? "advantage" : "normal", situationDe(c, cap.ability)) === "advantage" ? [cap.ability] : [],
       })),
@@ -396,7 +403,7 @@ async function jouer(
         effect: zSaveRequestEffect.parse({
           on_fail: { damage: r.degatsLances, ...typeDegats, conditions: cap.failCondition ? [cap.failCondition] : [] },
           on_success: { damage: surReussite, ...typeDegats, conditions: [] },
-          ...(cap.failCondition ? { source: { conditions: [cap.failCondition] } } : {}),
+          ...(cap.failCondition || typesDeLaSource.typesDeCreature ? { source: { ...(cap.failCondition ? { conditions: [cap.failCondition] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: [...typesDeLaSource.typesDeCreature] } : {}) } } : {}),
           ...(mode ? { roll_mode: mode } : {}),
         }),
       });
@@ -555,7 +562,7 @@ async function jouer(
   for (const c of cibles) {
     const caracteristique = mecanique.sauvegarde?.caracteristique;
     // V4-106 (E6) : un sort, et les états qu'il impose.
-    const bonus = caracteristique ? await bonusDe(c, caracteristique, { sort: true, etats: spellSummary(mecanique.effets).conditions }) : 0;
+    const bonus = caracteristique ? await bonusDe(c, caracteristique, { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource }) : 0;
     const profil = profilDEtats({
       conditions: etatsDe(c).map((key) => ({
         key: cleDEtat(key),
@@ -630,7 +637,7 @@ async function jouer(
         effect: zSaveRequestEffect.parse({
           on_fail: { damage: figes, ...typeDegats, conditions: [...etatsDuSort] },
           on_success: { damage: damageAfterSave(figes, true, mecanique.sauvegarde?.surReussite), ...typeDegats, conditions: [] },
-          source: { spell: true, ...(etatsDuSort.length > 0 ? { conditions: [...etatsDuSort] } : {}) },
+          source: { spell: true, ...(etatsDuSort.length > 0 ? { conditions: [...etatsDuSort] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: [...typesDeLaSource.typesDeCreature] } : {}) },
           ...(mode ? { roll_mode: mode } : {}),
           ...(tenue ? { hold: { label: tenue.label, source_key: tenue.source_key, modifiers: tenue.modifiers, duration: tenue.duration, payload: tenue.payload } } : {}),
         }),
