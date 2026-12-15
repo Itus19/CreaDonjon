@@ -3014,6 +3014,8 @@
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
     "eteindre": "Éteindre les flammes (action)",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
+    "retendre": "Retendre {piege} (action)",
+    "erreurRetendre": "Le piège n'a pas pu être retendu.",
     "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
     "actionDesengager": "Se désengager",

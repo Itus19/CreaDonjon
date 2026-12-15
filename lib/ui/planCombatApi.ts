@@ -79,19 +79,38 @@ export interface ExtinctionOfferte {
   label: string;
 }
 
-/** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes), en une lecture des zones du combat. */
-export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[] }> {
+/** V4-132 — un piège refermé que la ligne peut retendre. */
+export interface RetensionOfferte {
+  participantId: string;
+  zoneId: string;
+  label: string;
+}
+
+/** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes, retendre un piège), en une lecture des zones du combat. */
+export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
     console.error("Gestes de secours illisibles", res.status);
-    return { liberations: [], extinctions: [] };
+    return { liberations: [], extinctions: [], retensions: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown }) : {};
+  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown }) : {};
   return {
     liberations: Array.isArray(lu.liberations) ? (lu.liberations as LiberationOfferte[]) : [],
     extinctions: Array.isArray(lu.extinctions) ? (lu.extinctions as ExtinctionOfferte[]) : [],
+    retensions: Array.isArray(lu.retensions) ? (lu.retensions as RetensionOfferte[]) : [],
   };
+}
+
+/** Retendre un piège refermé : le serveur revérifie, paie l'action et réarme le piège. Un refus lève son message. */
+export async function retendre(campaignId: string, combatId: string, corps: { participantId: string; zoneId: string }, parDefaut: string): Promise<{ retendu: boolean; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reset-trap`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { retendu: boolean; phrase: string; over: boolean };
 }
 
 /** Éteindre les flammes : le serveur paie l'action, retire « En feu » et met À terre. Un refus lève son message. */

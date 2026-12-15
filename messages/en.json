@@ -3009,6 +3009,8 @@
     "erreurSeLiberer": "The attempt could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
+    "retendre": "Reset {piege} (action)",
+    "erreurRetendre": "The trap could not be reset.",
     "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
