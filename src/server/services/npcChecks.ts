@@ -1,4 +1,5 @@
 import "server-only";
+import { malusDEpuisement } from "@/src/core/rules/epuisement";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -64,7 +65,8 @@ export async function jouerJetDePnj(
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage;
-  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet), dc, serverRng, selonEtats);
+  // V4-94 : son Épuisement (état de jeu du PNJ) retranche 2 par niveau.
+  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0), dc, serverRng, selonEtats);
   const nom = entites[0]?.name ?? "Le PNJ";
   const skillSurPj = params.onPc ? PC_OBSERVATION_CHECKS[params.action] : undefined;
   // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui joue.

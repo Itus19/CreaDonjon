@@ -48,7 +48,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Voler, vol stationnaire, chuter en vol | Jouée | solo : « je m'envole (à 6 m) », « je vole vers… », « je me pose » ; à terre ou neutralisé en l'air, la chute (1d6 par 3 m) ; table : « Voler » sous la capsule du tour, hauteur ▲▼ payée en mètres de vol, badge sur le jeton, fenêtre de chute des deux côtés (dés de l'app, vrais dés ; posé sans dommage pour un vol stationnaire, par le MJ). Reste le Mur de vent qui laisse passer qui vole | V4-91, V4-182, **V4-186** |
 | Se relever, espace occupé, traverser l'espace d'une créature | Jouée | se relever et ramper (V4-68) ; traverser : un ennemi de sa taille barre le passage du personnage en solo, une créature non alliée est un terrain difficile (solo et table) ; on ne s'arrête pas sur une place occupée (`freePlaces`) ; les PNJ du solo lisent aussi les zones de terrain difficile et l'espace des autres | V4-91, V4-182 |
 | Les quinze états | En briques (V4-105) | Empoigné et À terre joués en entier (V4-68) | V4-56 |
-| Épuisement | En partie | le niveau se compte (faim, route, repos) ; son effet sur les jets est à vérifier | V4-56 |
+| Épuisement | Jouée | le niveau se compte (faim, route, repos, maladie) ; la fiche du PJ retranche 2 par niveau à chaque test d20 (attaque, sauvegarde, test, initiative, jet contre la mort) et 5 pieds par niveau à la Vitesse (`appliquerLEpuisement`) ; un PNJ porte la marque `epuisement:<n>` sur sa ligne, lue par tous ses jets d20 (`resoudreJetPnj`, sauvegardes, attaques) et sa Vitesse | V4-56, V4-94 |
 | Concentration | Jouée pour le personnage | absente pour les PNJ lanceurs | V4-60 |
 | Sorts : emplacements, composantes, rituels, zones, durée | En partie | | V4-55 |
 | Téléportation, télépathie, métamorphose, illusions, possession | Selon l'effet | ce sont des effets de fiches | V4-54, V4-55, V4-60 |
@@ -83,12 +83,12 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Allure de voyage, terrain, routes | Jouée | `src/core/voyage/terrain.ts`, `vitesse.ts` | — |
 | Créer un historique | En partie | formulaire maison | V4-58, V4-63 |
 | Malédictions, créatures et objets maudits | Rien | | **V4-95** |
-| Contagions magiques (trois exemples) | Rien | les épidémies du monde existent, pas la règle sur un personnage | **V4-94** |
+| Contagions magiques (trois exemples) | Jouée | `src/core/rules/afflictions.ts` (données `data/srd/afflictions-2024.json`) : incubation, aube, repos long, crise, onguent, remèdes, immunité ; propagation (émanation au début du tour, contact à l'empoignade), convalescence ; le MJ expose (page Afflictions, « Un jour passe », « Trois jours de repos ») ; l'épidémie d'une ville vers un personnage reste au MJ | V4-94 |
 | Froid et chaleur extrêmes, eau profonde, eau glaciale, altitude, glace, vent fort, fortes précipitations | Rien | la météo se calcule (`src/core/weather`), sans effet de règle | **V4-92** |
 | Chute, feu, suffocation | Rien | | **V4-92** |
 | Déshydratation, malnutrition | Jouée | `survival.ts` | — |
-| Peur et tension mentale | Rien | | **V4-94** |
-| Poisons : acheter, récolter, appliquer ; quatorze exemples | Rien | la table est dans `data/srd/srd-2024.json`, non lue | **V4-94** (plantes toxiques : V4-77) |
+| Peur et tension mentale | Jouée | `afflictions.ts` : `effrayer` (effets en plus), `grandStress`, effets prolongés court, long, indéfini et leur fin ; le MJ les déclenche ; en solo, rien sans une règle qui les cite | V4-94 |
+| Poisons : acheter, récolter, appliquer ; quatorze exemples | En partie | `afflictions.ts` : les quatorze poisons et le poison basique, par leur voie (DD, durée, répétition, minuit, réveil, soins bloqués), arme enduite, récolte ; solo : « j'enduis », « je bois », « je recueille le poison » ; à la table : Gestes du MJ et page Afflictions. L'achat attend le marché noir | V4-94 (achat : V4-88 ; plantes toxiques : V4-77) |
 | Pièges : détecter, désamorcer ; huit exemples | Rien | | **V4-96** |
 | Budget de rencontre | Jouée | `encounter.ts` (outil du MJ) | — |
 | Fabrication d'objets magiques | Rien | | **V4-89** |

@@ -76,6 +76,8 @@ Ce qui se charge, quand et où. Une carte à mettre à jour à chaque recâblage
 
 **Jeu à distance** (`/joueur/distance` et `/mj/distance`, ADR 0103) : le fil, les demandes de jet, les joueurs et le dernier lu arrivent avec la page (`loadRemoteTable`, deux vagues). Ensuite, rien ne sonde : un canal temps réel par écran (`session_events` et `roll_requests`, filtrés sur la session) déclenche une relecture de `/distance/fil`, regroupée sur 300 ms. Revenir sur l'onglet relit aussi le fil une fois. La fiche du joueur (`FicheJouableSolo`, `relireAuRetourOnglet={false}`) se lit une fois, puis après ses propres gestes. L'onglet « MJ, en privé » est le `ChatPanel` habituel (son propre canal).
 
+**Outil Afflictions du MJ** (page `/mj/afflictions` et fenêtre, V4-94) : la vue (porteurs, leurs afflictions, l'heure de la scène) arrive avec la page ou la route de fenêtre, en trois lectures. Rien au montage ; elle se relit une fois après chaque geste. Le formulaire « Exposer à… » lit ses listes dans les données du SRD, sans requête.
+
 **Outil Table du MJ** (page `/mj/table` et fenêtre) : tout arrive avec la page ou la route ; les PJ se résolvent ensemble (`getTableParty`). Reste la liste des règles du monde, demandée par la rangée chiffrée pour relier les états à leur règle (un appel par onglet, hors du chemin critique).
 
 **Fiche de personnage** (MJ `/m/[monde]/f/[pj]`, joueuse `/joueur` et `/joueur/fiche/[pj]`) :

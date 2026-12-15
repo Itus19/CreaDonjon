@@ -104,7 +104,7 @@ export async function seLibererDeLaZone(
     };
     const mod = skill ? modificateurJetPnj(fiche, { kind: "skill", key: skill, label: nomJet }) : Math.floor((fiche.abilities[liberation.ability] - 10) / 2);
     const issue = testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage;
-    const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue);
+    const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue, ligne.conditions as readonly unknown[] | null);
     reussi = jet.reussi;
     detail = jet.automatique ? `${nomJet} : raté d'office` : `${nomJet} : ${jet.total} (dé : ${jet.naturel}) contre DD ${liberation.dc}`;
     // V4-156 : un monstre réussit son test (le geste du MJ) ; un PJ qui peut réagir (Mots cinglants) reçoit la fenêtre.

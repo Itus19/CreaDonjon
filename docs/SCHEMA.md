@@ -1079,6 +1079,21 @@ create index active_effects_entity_idx on entity_active_effects (entity_id, camp
 
 La durée est ancrée sur des **événements de session**, pas sur des horodatages. « Trois rounds » n'a aucun sens en temps réel, et une partie qui reprend trois semaines plus tard doit retrouver ses effets intacts.
 
+
+**Afflictions prises à son insu (V4-94, choix A de l'auteur, migration `20261214120000_secrets_des_afflictions`).** Un poison ou une maladie est un effet actif dont le `payload` porte `affliction` (`zEtatDAffliction`) : aucune colonne. Quand le porteur l'ignore, la ligne d'effet n'en garde que le déguisement (`{ cle: "mal", famille, ignore: true, dormante? }`, libellé « Un mal inconnu » : `effectToRow` l'impose) ; le vrai état va dans `affliction_secrets` :
+
+```sql
+create table affliction_secrets (
+  effect_id    uuid primary key references entity_active_effects(id) on delete cascade,
+  campaign_id  uuid not null references campaigns(id) on delete cascade,
+  label        text not null,            -- le vrai nom, pour le MJ
+  affliction   jsonb not null,           -- le vrai état (zEtatDAffliction)
+  updated_at   timestamptz not null default now()
+);
+```
+
+Droits : lecture et écriture par qui mène la partie seulement (`app.is_world_admin` du monde de la partie, ou rôle `gm` de la partie) ; un secret ne se pose que sur un effet de sa partie. Le serveur rejoint le secret aux effets lus (`afflictionsSecretes.ts`, une lecture de plus seulement s'il y a un déguisement) ; un geste lancé par une joueuse ne voit que le déguisement, et le mal avance au prochain geste du MJ.
+
 ---
 
 ## 13. Découvertes — le wiki progressif

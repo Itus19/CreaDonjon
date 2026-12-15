@@ -130,6 +130,9 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
+import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, marqueDeDegats, sortDeLegendaire, type GenreLegendaire, budgetEntame, choisirActionLegendaire, depenserActionLegendaire, marquesDeDegats, periodiqueEmpeche, regenerationDesTraits, regenererAuDebutDuTour, rendreLeBudgetLegendaire, typesSubis, budgetLegendaire, type ActionLegendaire, type Regeneration } from "@/src/core/rules/legendaires";
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
@@ -913,7 +916,7 @@ export async function jouerTourDesPnj(
     const choix = meilleurJet(
       (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage }))
     );
-    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
+    const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
     // V4-150 : il se dégage de la prise du personnage ; celui-ci peut réagir à ce test réussi (Mots cinglants).
     if (avecFenetre && jet.reussi && !jet.automatique && agrippeur?.id === pj.id && pj.entity_id) {
@@ -1176,7 +1179,8 @@ export async function jouerTourDesPnj(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
-    return fiche ? bonusDeFicheAllegee(fiche)(ability) : 0;
+    // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -1332,7 +1336,9 @@ export async function jouerTourDesPnj(
         etatsCible
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
-      const attaqueJouee = dechirant.bonus > 0 ? { ...attaque, attackBonus: attaque.attackBonus + dechirant.bonus } : attaque;
+      // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
+      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj)));
+      const attaqueJouee = bonusEnPlus !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus } : attaque;
       const optionsDuJet = {
         attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
@@ -2055,7 +2061,7 @@ export async function jouerTourDesPnj(
       const avant = ((ventre.resources_used ?? {}) as Record<string, number>)[MARQUE_PV_ENGLOUTISSEMENT];
       if (!dedans.some((l) => l.id === pj.id) || avant === undefined || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) continue;
       const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
-      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng);
+      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng, null, etatsActuels(ventre));
       const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
       if (jet.reussi) faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
       else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
@@ -2064,6 +2070,14 @@ export async function jouerTourDesPnj(
 
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
+
+  // V4-94 : une contagion qui se propage par émanation (Fièvre rieuse) ? Une lecture pour tout le passage.
+  const emanation = plan
+    ? await emanationEnJeu(supabase, { campaignId: params.campaignId, lignes }).catch((err: unknown) => {
+        console.error("[V4-94] Contagions du passage des PNJ illisibles", err);
+        return false;
+      })
+    : false;
 
   for (const pnj of suite) {
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
@@ -2272,6 +2286,15 @@ export async function jouerTourDesPnj(
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
+    }
+    // V4-94 : au début de son tour, le PNJ dans l'émanation d'un malade de Fièvre rieuse fait son jet (positions en mémoire).
+    if (emanation && (pv.get(pnj.id) ?? 0) > 0 && at[pnj.id]) {
+      faits.push(
+        ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pnj.id, lignes, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+          console.error("[V4-94] Propagation au tour du PNJ", err);
+          return [];
+        })),
+      );
     }
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
@@ -2904,7 +2927,9 @@ export async function jouerTourDesPnj(
               const jets = (ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows;
               bonusSauvegarde = (c) => jets?.[c].mod ?? 0;
             } else if (ligne.entity_id && statblocks.has(ligne.entity_id)) {
-              bonusSauvegarde = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const deLaFiche = bonusDeFicheAllegee(statblocks.get(ligne.entity_id)!);
+              const epuise = malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
+              bonusSauvegarde = (c) => deLaFiche(c) + epuise;
             }
             const profilCibleDuSort = profilDe(ligne);
             // V4-106 (E6) : un sort, et les états qu'il impose (Résistance à la magie, Ascendance féerique contre un charme).
@@ -3549,6 +3574,13 @@ export async function jouerTourDesPnj(
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
+    // V4-94 : il commence son tour près d'un malade de Fièvre rieuse : le jet de la règle.
+    faits.push(
+      ...(await propagationAuDebutDuTour(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, entrantId: pj.id, positions: at, moteur: MOTEUR_DES_AFFLICTIONS }).catch((err: unknown) => {
+        console.error("Propagation d'une contagion au début du tour impossible", pj.id, err);
+        return [] as string[];
+      })),
+    );
     // V4-114 (esquisse solo A) : sous Confusion, le serveur tire son d10 au début de son tour ; le bandeau le relit.
     // La marque de son prochain tour : le round avance en fin de tour des PNJ (sauf quand ils jouaient avant lui).
     if (pjSousConduite) {

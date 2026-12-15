@@ -124,6 +124,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { afflictionsAuxDegats, ficheDesAfflictions } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
@@ -530,6 +531,31 @@ export async function applyResolvedEffects(
           }
         }
       }
+    }
+  }
+
+  // V4-94 : des dégâts réveillent le dormeur d'un poison et déclenchent la crise de la Fièvre rieuse (au MJ ou en solo).
+  if (blesses.length > 0 && !params.signedWrites) {
+    try {
+      const faitsDesAfflictions = await afflictionsAuxDegats(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        participants,
+        pcEntityIds,
+        blesses: coups.map((e) => ({ who: e.who, type: e.damage_type ?? null })),
+        round: null,
+        maintenant: 0,
+        moteur: {
+          async fiche(sb, entityId, campaignId) {
+            const ctx = await resolveCharacterActionContext(sb, entityId, campaignId, "fr");
+            return ctx ? ficheDesAfflictions(ctx) : null;
+          },
+          appliquer: (sb, params) => applyResolvedEffects(sb, params),
+        },
+      });
+      if (faitsDesAfflictions.length > 0) hintsRompues.push(...faitsDesAfflictions);
+    } catch (err) {
+      console.error("Afflictions aux dégâts impossibles", err);
     }
   }
 

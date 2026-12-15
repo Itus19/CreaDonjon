@@ -1,4 +1,5 @@
 import "server-only";
+import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -78,7 +79,7 @@ export async function contrerLeSortDUnPnj(
   if (!p.bonusDuPnj && p.pnj.entity_id) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [p.pnj.entity_id], "statblock");
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
-    if (fiche?.success) bonus = bonusDeFicheAllegee(fiche.data)(caracteristique);
+    if (fiche?.success) bonus = bonusDeFicheAllegee(fiche.data)(caracteristique) + malusDEpuisement(epuisementDesEtats(p.pnj.conditions as readonly unknown[] | null));
   }
   const d20 = serverRng.nextInt(20) + 1;
   const issue = annulationParSauvegarde(op, { dc: dd, d20, bonus });
