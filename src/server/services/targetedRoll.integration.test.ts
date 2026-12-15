@@ -275,6 +275,10 @@ describe.skipIf(!hasCreds)("cibler : le cœur commun de résolution (integration
 
     // Un gobelin n'a pas d'inspiration.
     expect(await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p["Gobelin 2"], correction: { kind: "inspiration", value: 1 }, actorUserId: gm.id })).toEqual({ ok: false, reason: "not_a_character" });
+    // V4-94 : son Épuisement, lui, se tient sur sa ligne (marque lue par ses jets).
+    expect(await corrigerALaMain(gm.client, { campaignId, combatId, participantId: p["Gobelin 2"], correction: { kind: "exhaustion", value: 2 }, actorUserId: gm.id })).toMatchObject({ ok: true });
+    const { data: gobelin } = await admin.from("combat_participants").select("conditions").eq("id", p["Gobelin 2"]).single();
+    expect(gobelin?.conditions).toContain("epuisement:2");
   }, 120_000);
 
   it("V4-160 : une joueuse ne corrige pas une ligne de combat (RLS) ; sa fiche passe par Règles actives", async () => {

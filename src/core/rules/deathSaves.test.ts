@@ -94,6 +94,13 @@ describe("jet contre la mort", () => {
     expect(rollDeathSave(down(), 19).deathSaves).toEqual({ success: 1, fail: 0 });
   });
 
+  it("V4-94 : l'Épuisement retranche au total ; le 20 et le 1 se lisent sur le dé", () => {
+    expect(rollDeathSave(down(), 11, { modificateur: -2 }).deathSaves).toEqual({ success: 0, fail: 1 });
+    expect(rollDeathSave(down(), 12, { modificateur: -2 }).deathSaves).toEqual({ success: 1, fail: 0 });
+    expect(rollDeathSave(down(), 20, { modificateur: -12 }).hp.current).toBe(1);
+    expect(deathSaveRules([{ target: "death_save", op: "add", value: -4, source: "exhaustion", label: "Épuisement 2", layer: 7 }]).bonus).toBe(-4);
+  });
+
   it("9 ou moins echoue", () => {
     expect(rollDeathSave(down(), 9).deathSaves).toEqual({ success: 0, fail: 1 });
     expect(rollDeathSave(down(), 2).deathSaves).toEqual({ success: 0, fail: 1 });
@@ -206,8 +213,8 @@ describe("Survivant (Champion 18, V4-70) : défier la mort", () => {
 
   it("les règles du jet se lisent sur les modificateurs : avantage et plage du 20", () => {
     const m = (target: string, op: "advantage" | "set", value?: number) => ({ target, op, ...(value !== undefined ? { value } : {}), source: "champion-survivor", label: "Survivant", layer: 3 as const });
-    expect(deathSaveRules([])).toEqual({ advantage: false, critFrom: 20 });
-    expect(deathSaveRules([m("death_save", "advantage"), m("death_save.crit_range", "set", 18)])).toEqual({ advantage: true, critFrom: 18 });
-    expect(deathSaveRules([m("death_save.crit_range", "set", 19), m("death_save.crit_range", "set", 18), m("attack", "advantage")])).toEqual({ advantage: false, critFrom: 18 });
+    expect(deathSaveRules([])).toEqual({ advantage: false, critFrom: 20, bonus: 0 });
+    expect(deathSaveRules([m("death_save", "advantage"), m("death_save.crit_range", "set", 18)])).toEqual({ advantage: true, critFrom: 18, bonus: 0 });
+    expect(deathSaveRules([m("death_save.crit_range", "set", 19), m("death_save.crit_range", "set", 18), m("attack", "advantage")])).toEqual({ advantage: false, critFrom: 18, bonus: 0 });
   });
 });

@@ -9,6 +9,7 @@ import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
+import { afflictionsSolo } from "@/src/server/services/afflictionsSolo";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
@@ -95,6 +96,11 @@ import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { convalescenceFaite, minuteDeJeu } from "@/src/core/rules/afflictions";
+import { premiereTournure } from "@/src/core/rules/actionsCommunes";
+import { AFFLICTIONS_FR } from "@/src/i18n/fr";
+import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -674,10 +680,16 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
+  const poison =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+      ? null
+      : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+  const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || poison ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? poisonEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -930,6 +942,7 @@ async function applyResolvedTurn(
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
   if (pageDesNoms && !pageDesNoms.geste) faitsDuPlan.push(pageDesNoms.fait);
+  if (poison && !poison.geste) faitsDuPlan.push(poison.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   faitsDuPlan.push(...faitsDeChuteEnVol);
@@ -1459,6 +1472,14 @@ async function applyResolvedTurn(
     } else if (hasSpellbook(ctx.spellcastingData)) {
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
+    if (!("error" in repos)) {
+      try {
+        const lutte = await afflictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+        if (lutte.length > 0) reposChange = `${reposChange ?? ""} ${lutte.join(" ")}`.trim();
+      } catch (e) {
+        console.error("Afflictions au Repos long impossibles", e);
+      }
+    }
   }
   // V3.2-218 — le repos court lui-même : celui du bouton de la fiche, l'heure déjà passée ci-dessus, et
   // Restauration magique d'office. Les dés de vie : ceux que le joueur nomme, sinon ce que la blessure absorbe.
@@ -1501,7 +1522,26 @@ async function applyResolvedTurn(
     console.error("Charges de l'aube non rendues", e);
     faitsDeLAube = ["Les charges de l'aube n'ont pas pu être rendues : le prochain tour réessaiera."];
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube].filter((c): c is string => c !== null);
+  // V4-94 — le temps du tour fait avancer poisons et contagions du personnage (24 heures, minuit, aube, incubation, onguent).
+  // Une lecture de ses effets quand il n'en porte aucun.
+  let faitsDesAfflictions: string[] = [];
+  if (scene && (ctx.activeEffects ?? []).some((e) => e.affliction)) {
+    try {
+      faitsDesAfflictions = await avancerLesAfflictionsEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, moment: { kind: "temps", jusqua: minuteDeJeu(scene.time) }, seulement: [params.entityId], note: "Le temps passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
+    } catch (e) {
+      console.error("Afflictions au temps du tour impossibles", e);
+    }
+    // La convalescence : trois jours de repos écrits par la personne (la durée vient de sa phrase), puis le jet de la règle.
+    const reposDit = sommeil !== null || pause !== null || premiereTournure(params.text, AFFLICTIONS_FR, ["convalescence"]) !== null;
+    if (sceneBefore && reposDit && convalescenceFaite(minuteDeJeu(scene.time) - minuteDeJeu(sceneBefore.time))) {
+      try {
+        faitsDesAfflictions.push(...(await convalescenceEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, porteurs: [params.entityId] })));
+      } catch (e) {
+        console.error("Convalescence impossible", e);
+      }
+    }
+  }
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

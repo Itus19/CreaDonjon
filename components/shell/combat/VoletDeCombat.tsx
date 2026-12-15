@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { epuisementDesEtats, etatsAvecEpuisement, sansMarqueDEpuisement } from "@/src/core/rules/epuisement";
 import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
@@ -390,7 +391,9 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const droits = droitsDuVolet({ estMj, commandes: TOUTES_LES_COMMANDES });
-  const droitsMonstre: DroitsVolet = { ...droits, epuisement: false, inspiration: false };
+  // V4-94 (esquisse A) : son Épuisement, tenu sur sa ligne, se corrige comme celui d'un personnage.
+  const droitsMonstre: DroitsVolet = { ...droits, inspiration: false };
+  const epuisement = epuisementDesEtats(ligne.conditions);
   const corr = useCorrections({ campaignId, tour, apresGeste });
   const parCorrection = estMj && tour !== null;
   const hauteur = useHauteur({ campaignId, tour, apres: () => apresGeste?.() });
@@ -433,7 +436,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           identite: ligne.identite,
           ca: ligne.ca,
           pv: { current: ligne.hpCurrent, max: ligne.hpMax, temp: ligne.tempHp },
-          epuisement: null,
+          epuisement: { valeur: epuisement, max: 6 },
           inspiration: null,
           droits: droitsMonstre,
           occupe: occupe || corr.occupe,
@@ -441,13 +444,17 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
             const valeur = valeurApresDelta(ligne.hpCurrent, delta, ligne.hpMax);
             void (parCorrection ? corr.corriger({ kind: "hp", value: valeur }) : ecrire({ hpCurrent: valeur }));
           },
-          onEpuisement: () => {},
+          onEpuisement: (delta) => {
+            const valeur = valeurApresDelta(epuisement, delta, 6);
+            void (parCorrection ? corr.corriger({ kind: "exhaustion", value: valeur }) : ecrire({ conditions: etatsAvecEpuisement(ligne.conditions, valeur) }));
+          },
           onInspiration: () => {},
           ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
           corrections: { visible: parCorrection, onOuvrir: corr.basculer },
         }}
         etats={{
-          conditions: ligne.conditions,
+          // La marque d'Épuisement se lit sur sa jauge, pas parmi les états.
+          conditions: sansMarqueDEpuisement(ligne.conditions),
           etatsDisponibles,
           permis: droits.etats,
           occupe,

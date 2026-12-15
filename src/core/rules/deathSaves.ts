@@ -89,7 +89,7 @@ export function applyDamageWithDeath(state: DeathState, amount: number, options:
  * (ni vivant, ni stabilise, ni mort). `critFrom` : le plus petit d20 qui vaut
  * un 20 (Survivant : 18).
  */
-export function rollDeathSave(state: DeathState, d20: number, options: { critFrom?: number } = {}): DeathState {
+export function rollDeathSave(state: DeathState, d20: number, options: { critFrom?: number; /** V4-94 : l'Épuisement (négatif), ajouté au dé pour le seuil de 10. */ modificateur?: number } = {}): DeathState {
   if (state.hp.current > 0 || isDead(state) || isStabilized(state)) return state;
   // V4-70 (Survivant) : « un 18 à 20 compte comme un 20 ».
   if (d20 >= Math.min(20, options.critFrom ?? 20)) {
@@ -100,7 +100,7 @@ export function rollDeathSave(state: DeathState, d20: number, options: { critFro
     };
   }
   if (d20 <= 1) return { ...state, deathSaves: addFails(state.deathSaves, 2) };
-  if (d20 >= 10) return { ...state, deathSaves: { ...state.deathSaves, success: Math.min(THRESHOLD, state.deathSaves.success + 1) } };
+  if (d20 + (options.modificateur ?? 0) >= 10) return { ...state, deathSaves: { ...state.deathSaves, success: Math.min(THRESHOLD, state.deathSaves.success + 1) } };
   return { ...state, deathSaves: addFails(state.deathSaves, 1) };
 }
 
@@ -126,10 +126,11 @@ export function applyHealing(state: DeathState, amount: number): DeathState {
  * (Survivant, Champion 18) : l'avantage (`death_save`, avantage) et la plage du
  * 20 (`death_save.crit_range`, la plus basse posée). Calculé, jamais stocké.
  */
-export function deathSaveRules(modifiers: readonly Modifier[]): { advantage: boolean; critFrom: number } {
+export function deathSaveRules(modifiers: readonly Modifier[]): { advantage: boolean; critFrom: number; /** V4-94 : ce qui s'ajoute au dé (l'Épuisement). */ bonus: number } {
   const plages = modifiers.filter((m) => m.target === "death_save.crit_range" && m.op === "set" && m.value !== undefined).map((m) => m.value!);
   return {
     advantage: modifiers.some((m) => m.target === "death_save" && m.op === "advantage"),
     critFrom: Math.min(20, ...plages),
+    bonus: modifiers.filter((m) => m.target === "death_save" && m.op === "add").reduce((t, m) => t + (m.value ?? 0), 0),
   };
 }
