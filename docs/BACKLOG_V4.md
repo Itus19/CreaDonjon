@@ -141,7 +141,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-141](backlog-v4/05-toutes-les-regles-jouables/141-le-test-actif-qui-vise-une-creature.md) | ☑ | Opus | sans | Le test actif qui vise une créature : chercher, pister (l'Avantage de la Marque du chasseur) — absorbé par V4-173 | V4-107 |
 | [V4-142](backlog-v4/05-toutes-les-regles-jouables/142-les-actions-de-monstres-a-declencheur.md) | ☑ | Opus | sans | Les actions de monstres à déclencheur : avaler, se fractionner, regards, renforts | V4-140 |
 | [V4-146](backlog-v4/05-toutes-les-regles-jouables/146-le-paladin-complet.md) | ☑ | Opus | sans | Le paladin complet, niveaux 1 à 20, Serment de dévotion compris | V4-131, V4-133 |
-| [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☐ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
+| [V4-149](backlog-v4/05-toutes-les-regles-jouables/149-le-nimbe-sacre.md) | ☑ | Opus | sans | Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré | V4-146, V4-108 |
 | [V4-152](backlog-v4/05-toutes-les-regles-jouables/152-l-abri.md) | ☑ | Opus | sans | L'abri : Abri partiel et Abri important lus à l'attaque et aux sauvegardes de Dextérité | V4-146 |
 | [V4-143](backlog-v4/05-toutes-les-regles-jouables/143-les-murs-et-le-silence.md) | ☑ | Opus | sans | Les murs, les zones en ligne et le silence (Mur de feu, Silence) | V4-108 |
 | [V4-144](backlog-v4/05-toutes-les-regles-jouables/144-le-sort-de-zone-d-un-pj-a-la-table.md) | ☑ | Opus | sans | Le sort de zone d'un PJ à la table : plusieurs cibles, un jet de dégâts | V4-120 |
@@ -175,7 +175,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-186](backlog-v4/05-toutes-les-regles-jouables/186-se-deplacer-autrement-fin.md) | ☐ | Opus | sans | Se déplacer autrement, fin : le Mur d'épines et le Mur de vent (PR 379) | V4-182 |
 | [V4-188](backlog-v4/05-toutes-les-regles-jouables/188-les-combats-particuliers.md) | ☐ | Opus | sans | Les combats particuliers : le combat monté, le feu sous l'eau, l'abri sans plan | V4-93 |
 | [V4-189](backlog-v4/05-toutes-les-regles-jouables/189-l-emploi-des-armes-suite.md) | ☐ | Opus | sans | L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral | V4-93 |
-| [V4-190](backlog-v4/05-toutes-les-regles-jouables/190-la-sensibilite-au-soleil-sur-les-tests.md) | ☐ | Opus | sans | La Sensibilité au soleil sur tous les tests d'une créature (hors combat, table) | V4-149 |
+| [V4-190](backlog-v4/05-toutes-les-regles-jouables/190-la-sensibilite-au-soleil-sur-les-tests.md) | ☑ | Opus | sans | La Sensibilité au soleil sur tous les tests d'une créature (hors combat, table) | V4-149 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

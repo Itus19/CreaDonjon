@@ -1,4 +1,4 @@
-# ☐ V4-149 — Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-149 — Le Nimbe sacré en entier : les dégâts radiants de l'aura, son soleil, le Périmètre sacré · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -12,7 +12,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Critères d'acceptation**
 - [x] Une goule qui débute son tour à 3 m d'un paladin de niveau 20 sous Nimbe sacré subit Charisme + maîtrise de dégâts radiants, en solo et à la table.
 - [x] Le paladin sous Nimbe sacré sauvegarde avec l'Avantage contre le souffle d'un fiélon.
-- [ ] Le relevé régénéré donne le Nimbe sacré jouable.
+- [x] Le relevé régénéré donne le Nimbe sacré jouable.
 - [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-146, V4-108 (PR 325), V4-131.

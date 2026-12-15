@@ -1,4 +1,4 @@
-# ☐ V4-190 — La Sensibilité au soleil sur tous les tests d'une créature · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-190 — La Sensibilité au soleil sur tous les tests d'une créature · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
