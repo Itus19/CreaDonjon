@@ -531,7 +531,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   const etapesZoneListe = zone ? etapesZone(zone.zone.spec) : [];
 
   const voile = voileLumiere(lumiere);
-  const peintes = zonesPeintes(zonesDurables, affiches);
+  const peintes = zonesPeintes(zonesDurables, affiches, lumiere);
   const dessous = peintes.filter((z) => !(z.opaque && opaquesParDessus));
   const dessus = peintes.filter((z) => z.opaque && opaquesParDessus);
   // V4-108 (esquisse A des épargnées) : les jetons qu'une zone épargne portent un anneau pointillé vert.

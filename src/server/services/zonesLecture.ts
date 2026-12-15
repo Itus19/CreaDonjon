@@ -8,6 +8,7 @@ import { brechesDuMur, couchesTombees, degatsDesCouches, murQuiDevie, coutDuPas,
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { haloDe } from "@/src/core/rules/lumieres";
 
 const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
@@ -153,6 +154,8 @@ export interface ZoneDuPlan {
   ligne?: LigneDuPlan;
   /** V4-187 (esquisse A) : le cône d'une lanterne sourde allumée, tourné d'une touche. */
   faisceau?: FaisceauDuPlan;
+  /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton (portées vive et faible, en mètres). */
+  halo?: { vive: number; faible: number };
 }
 
 /** V4-187 (esquisse A) — une lanterne sourde sur le plan : sa direction (`null` : pas encore tournée, elle éclaire en rond), sa portée. */
@@ -351,7 +354,14 @@ export function zonesDuPlan(
         : {}),
     });
   }
-  return out;
+  // V4-187 (esquisse A du halo) : la lumière en rond de chaque ligne posée, sous les autres zones ; le plan ne la peint que dans la pénombre ou le noir.
+  const halos: ZoneDuPlan[] = lignes.flatMap((l) => {
+    if (l.pos_x === null || l.pos_y === null || (visibles && !visibles.has(l.id))) return [];
+    const porteur = porteurDeLaLigne(l, pcEntityIds);
+    const halo = haloDe(l.conditions, effets.filter((e) => e.bearer === porteur && !e.zone));
+    return halo ? [{ id: `halo:${l.id}`, label: "", forme: "cercle" as const, taille: halo.vive + halo.faible, ancreId: l.id, opaque: false, halo }] : [];
+  });
+  return [...halos, ...out];
 }
 
 /**

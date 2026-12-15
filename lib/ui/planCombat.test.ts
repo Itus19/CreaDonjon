@@ -435,3 +435,22 @@ describe("coneDeLanterne (V4-187, esquisse A)", () => {
     expect(zonesPeintes([zone], [{ id: "j", pos: { x: 0, y: 0 } }])[0]?.contour).toEqual(cone);
   });
 });
+
+describe("zonesPeintes : le halo des lumières (V4-187, esquisse A du halo)", () => {
+  const halo = { id: "halo:g1", label: "", forme: "cercle" as const, taille: 12, ancreId: "g1", opaque: false, halo: { vive: 6, faible: 6 } };
+  const jetons = [{ id: "g1", pos: { x: 3, y: 4 } }];
+  it("deux cercles dorés dans la pénombre ou le noir : l'anneau faible en pointillés, le disque vif", () => {
+    const peintes = zonesPeintes([halo], jetons, "dark");
+    expect(peintes.map((z) => [z.id, z.contour])).toEqual([
+      ["halo:g1:faible", { type: "cercle", centre: { x: 3, y: 4 }, rayon: 12 }],
+      ["halo:g1:vive", { type: "cercle", centre: { x: 3, y: 4 }, rayon: 6 }],
+    ]);
+    expect(peintes[0]!.teinte).toContain("stroke-dasharray");
+    expect(zonesPeintes([halo], jetons, "dim")).toHaveLength(2);
+  });
+  it("rien en pleine lumière, ni pour un jeton qui n'est pas posé", () => {
+    expect(zonesPeintes([halo], jetons, "bright")).toEqual([]);
+    expect(zonesPeintes([halo], jetons)).toEqual([]);
+    expect(zonesPeintes([halo], [{ id: "g1", pos: null }], "dark")).toEqual([]);
+  });
+});

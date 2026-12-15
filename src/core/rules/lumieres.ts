@@ -295,3 +295,32 @@ export function lumiereAAllumer(ambiante: string, cles: readonly string[]): stri
   if (ambiante !== "dim" && ambiante !== "dark") return null;
   return LUMIERES_DES_CREATURES.find((c) => cles.includes(c)) ?? null;
 }
+
+/**
+ * V4-187 (esquisse A du halo) — la lumière en rond que porte une ligne, pour
+ * le plan de la table : sa marque de créature sans fiche, les modificateurs
+ * `light.*` de ses effets (torche, Arme sacrée du paladin) et une lanterne sourde pas
+ * encore tournée. La plus grande de chaque portée ; `null` s'il n'en porte pas.
+ * Un cône tourné se peint à part (le faisceau).
+ */
+export function haloDe(conditions: unknown, effets: readonly Pick<ActiveDurableEffect, "modifiers" | "faisceau">[]): { vive: number; faible: number } | null {
+  let vive = 0;
+  let faible = 0;
+  const marque = lumiereDesMarques(conditions);
+  if (marque && !(marque.lumiere.cone && marque.vers !== undefined)) {
+    vive = Math.max(vive, marque.lumiere.vive);
+    faible = Math.max(faible, marque.lumiere.faible);
+  }
+  for (const e of effets) {
+    for (const m of e.modifiers) {
+      if (typeof m.value !== "number") continue;
+      if (m.target === "light.bright") vive = Math.max(vive, m.value);
+      if (m.target === "light.dim") faible = Math.max(faible, m.value);
+    }
+    if (e.faisceau && e.faisceau.vers === undefined) {
+      vive = Math.max(vive, e.faisceau.bright);
+      faible = Math.max(faible, e.faisceau.dim);
+    }
+  }
+  return vive + faible > 0 ? { vive, faible } : null;
+}

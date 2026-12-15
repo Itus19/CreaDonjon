@@ -369,6 +369,11 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     const en = (x: number, y: number) => lumiereEnPlace(client(gm), { combat: sombre, rows: lignes, who: { ...torche, pos_x: x, pos_y: y }, campaignId, locale: "fr" });
     expect(await en(46, 40)).toBe("bright");
     expect(await en(80, 80)).toBe("dark");
+    // V4-187 (esquisse A du halo) : le plan reçoit le halo des deux gardes avec les zones.
+    const auPlan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    if (!auPlan.ok) throw new Error(auPlan.reason);
+    expect(auPlan.zones.find((z) => z.id === `halo:${id("Garde à la torche")}`)?.halo).toEqual({ vive: 6, faible: 6 });
+    expect(auPlan.zones.find((z) => z.id === `halo:${id("Garde à la lanterne")}`)?.halo).toEqual({ vive: 9, faible: 9 });
 
     const PLAYABLE_VENT = zActivationBlockData.parse(PLAYABLE["gust-of-wind"]?.activation);
     const plan = planActivation({ block: PLAYABLE_VENT, activationId: "gust-of-wind", actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1, slotLevel: 2, ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { spell_save_dc: 15, level: 9 } } } }, rng: { nextInt: () => 0 } });

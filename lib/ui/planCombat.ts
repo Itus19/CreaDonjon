@@ -405,6 +405,8 @@ export interface ZoneDurable {
   ligne?: LigneDurable;
   /** V4-187 (esquisse A) : le cône d'une lanterne sourde (miroir de `FaisceauDuPlan`). */
   faisceau?: FaisceauDurable;
+  /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton, peinte seulement dans la pénombre ou le noir. */
+  halo?: { vive: number; faible: number };
 }
 
 /** V4-187 (esquisse A) — une lanterne sourde : sa direction (`null` : pas encore tournée), sa portée, la fiche qui la porte. */
@@ -504,13 +506,25 @@ const TEINTES: readonly { teinte: string; texte: string }[] = [
   { teinte: "fill-players/15 stroke-players/60", texte: "fill-players" },
 ];
 const OPAQUE = { teinte: "fill-black/70 stroke-edge-strong", texte: "fill-ink-soft" };
+/** V4-187 (esquisse A du halo) : les deux cercles dorés d'une lumière. */
+export const HALO_FAIBLE = "fill-accent/10 stroke-accent/35 [stroke-dasharray:4_3]";
+export const HALO_VIVE = "fill-accent/20 stroke-none";
 
 /** Les zones à peindre : leur forme autour de leur jeton central ; une zone dont le jeton n'est pas posé n'est nulle part. */
-export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[]): ZonePeinte[] {
+export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[], lumiere?: Lumiere | string | null): ZonePeinte[] {
   const out: ZonePeinte[] = [];
+  const sombre = lumiere === "dim" || lumiere === "dark";
   zones.forEach((z, i) => {
     const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
     if (!centre) return;
+    if (z.halo) {
+      // V4-187 (esquisse A du halo) : un anneau pâle en pointillés (lumière faible), un disque doré (vive) ; rien en pleine lumière.
+      if (!sombre) return;
+      const pres = { x: centre.x, y: centre.y };
+      if (z.halo.faible > 0) out.push({ id: `${z.id}:faible`, label: "", contour: { type: "cercle", centre: pres, rayon: z.halo.vive + z.halo.faible }, teinte: HALO_FAIBLE, texte: "fill-accent", opaque: false, etiquette: pres });
+      if (z.halo.vive > 0) out.push({ id: `${z.id}:vive`, label: "", contour: { type: "cercle", centre: pres, rayon: z.halo.vive }, teinte: HALO_VIVE, texte: "fill-accent", opaque: false, etiquette: pres });
+      return;
+    }
     if (z.mur) {
       const peint = murPeint(z.mur, centre);
       const couleur = z.mur.bloqueVue ? OPAQUE : TEINTES[i % TEINTES.length];

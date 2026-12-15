@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIRECTIONS_DU_PLAN_FR, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR, TOURNER_LA_LANTERNE_FR } from "../../i18n/fr";
-import { allumer, lumiereAAllumer, lumiereARallumer, lireMarqueDeLumiere, marqueDeLumiere, sansFlammeNue, sansMarquesDeLumiere, sourcesDesMarques, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
+import { allumer, haloDe, lumiereAAllumer, lumiereARallumer, lireMarqueDeLumiere, marqueDeLumiere, sansFlammeNue, sansMarquesDeLumiere, sourcesDesMarques, lireTournerLaLanterne, sourcesPortees, tournerLeFaisceau, flasqueDHuile, ligneConsumee, lireGesteDeLumiere, baisserLeCapuchon, CLE_BOITE_D_ALLUME_FEU, flammesNuesPortees, lumiereDeLObjet, lumiereAllumee, peutAllumer } from "./lumieres";
 
 describe("V4-187 — les lumières qu'on allume (torche, bougie, lampe, lanternes)", () => {
   it("connaît les objets du SRD qui éclairent, et dit si leur flamme est nue", () => {
@@ -132,5 +132,18 @@ describe("V4-187 — le PNJ rallume sa torche soufflée", () => {
     expect(lumiereARallumer(["prone", "lumiere:soufflee:torch"], ["tinderbox"])).toEqual({ cle: "torch", conditions: ["prone", "lumiere:torch"] });
     expect(lumiereARallumer(["lumiere:soufflee:torch"], [])).toBeNull();
     expect(lumiereARallumer(["prone"], ["tinderbox"])).toBeNull();
+  });
+});
+
+describe("V4-187 (esquisse A du halo) — la lumière en rond d'une ligne, pour le plan", () => {
+  it("lit la marque, les modificateurs light.* et la lanterne sourde pas encore tournée ; garde la plus grande portée", () => {
+    const torche = allumer(lumiereDeLObjet("torch")!, { ligneId: "t1", porteur: "e1", round: 1 });
+    const sourde = allumer(lumiereDeLObjet("lantern-bullseye")!, { ligneId: "l1", porteur: "e1", round: 1 });
+    expect(haloDe(["lumiere:candle"], [])).toEqual({ vive: 1.5, faible: 1.5 });
+    expect(haloDe([], [torche])).toEqual({ vive: 6, faible: 6 });
+    expect(haloDe(["lumiere:candle"], [torche])).toEqual({ vive: 6, faible: 6 });
+    expect(haloDe([], [sourde])).toEqual({ vive: 18, faible: 18 });
+    expect(haloDe([], [tournerLeFaisceau(sourde, 90)])).toBeNull();
+    expect(haloDe(["prone", "lumiere:soufflee:torch"], [])).toBeNull();
   });
 });
