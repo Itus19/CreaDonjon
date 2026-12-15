@@ -324,6 +324,24 @@ describe.skipIf(!hasCreds)("murs et Silence (V4-143, integration, base reelle)",
     await admin.from("combat_participants").delete().eq("combat_id", combatId).eq("rule_key", "fog-cloud");
   }, 120000);
 
+  it("V4-187 — le garde qui entre de lui-même dans la Bourrasque de Mira voit sa torche soufflée", async () => {
+    await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
+    const { data: garde } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Garde", display_order: 11, ac: 10, hp_max: 20, hp_current: 20, temp_hp: 0, is_ally: false, conditions: ["lumiere:torch"], pos_x: 46, pos_y: 30 })
+      .select("id")
+      .single();
+    const vent = await lancer("gust-of-wind", 2, null);
+    const r = await dirigerLeVent(client(gm), { campaignId, combatId, userId: gm.id, zoneId: vent, vers: { x: 60, y: 40 } });
+    if (!r.ok) throw new Error(r.reason);
+    const conditions = async () => (await admin.from("combat_participants").select("conditions").eq("id", garde!.id).single()).data?.conditions;
+    expect(await conditions()).toEqual(["lumiere:torch"]);
+    await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: garde!.id, position: { x: 46, y: 40 }, locale: "fr" });
+    expect(await conditions()).toEqual(["lumiere:soufflee:torch"]);
+    await admin.from("entity_active_effects").delete().eq("id", vent);
+    await admin.from("combat_participants").delete().eq("id", garde!.id);
+  }, 120000);
+
   it("V4-187 — Mira allume sa torche (boîte d'allume-feu, action Bonus) ; la Bourrasque qui passe sur elle l'éteint", async () => {
     await admin.from("combat_participants").update({ pos_x: 40, pos_y: 40 }).eq("id", ligne.Mira);
     const { data: sac } = await admin

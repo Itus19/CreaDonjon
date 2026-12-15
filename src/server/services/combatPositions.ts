@@ -392,6 +392,18 @@ export async function moveParticipant(
     }
   }
 
+  // V4-187 : une créature qui entre d'elle-même dans la ligne d'un vent (Bourrasque d'un autre) y voit sa flamme nue soufflée.
+  if (zones && params.position && ligneBougee) {
+    const cle = porteurDeLaLigne(ligneBougee, zones.pcIds);
+    for (const vent of zones.scene.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer !== cle)) {
+      try {
+        frappes.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: [ligneBougee], vent, callerIsGm })));
+      } catch (e) {
+        console.error("Flammes du pas dans le vent non soufflées", params.participantId, e);
+      }
+    }
+  }
+
   // V4-181 : la première pose d'un objet de sort est l'apparition de sa zone (Brume mortelle : qui s'y trouve sauvegarde).
   if (zones && objetDeSort && before === null && params.position) {
     try {

@@ -50,7 +50,8 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { MARQUE_SOUFFLEE, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere } from "@/src/core/rules/lumieres";
+import { MARQUE_SOUFFLEE, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere, sansFlammeNue } from "@/src/core/rules/lumieres";
+import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
@@ -3827,6 +3828,21 @@ export async function jouerTourDesPnj(
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
+  // V4-187 : un PNJ qui entre de lui-même dans la ligne d'un vent (la Bourrasque du personnage) y voit sa flamme nue soufflée.
+  // Rien n'est lu si aucun PNJ qui a bougé ne porte de flamme (le cas courant) ; sinon ses lignes et les zones, une fois.
+  const flammesEnMarche = [...bouges].filter((id) => id !== pj.id && sansFlammeNue(etatsActuels(lignes.find((l) => l.id === id) ?? pj)) !== null);
+  if (flammesEnMarche.length > 0) {
+    try {
+      const fraiches = await listCombatParticipants(supabase, combat.id);
+      const vents = (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: fraiches, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true })).zones.filter((z) => z.zone.aimed && z.zone.wind);
+      for (const vent of vents) {
+        const dedans = fraiches.filter((l) => flammesEnMarche.includes(l.id) && vent.bearer !== `participant:${l.id}`);
+        faits.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: dedans, vent, callerIsGm: true })).map((x) => `${x}.`));
+      }
+    } catch (e) {
+      console.error("V4-187 : flammes des PNJ non soufflées après leurs pas", combat.id, e);
+    }
+  }
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
   // V4-126 : à la fin du premier tour du Voleur, le round 1 continue (son second tour vient).
   if (!avantLePjSeulement && pause === null && reflexes?.etape !== "entre") await updateCombat(supabase, combat.id, { round: combat.round + 1 });
