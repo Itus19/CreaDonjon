@@ -107,7 +107,7 @@ export function faitDeRelevee(sort: string, cible: string, v: RaiseVerdict): str
 /**
  * Le moment d'une mort (ou, pour une ligne de combat, de sa chute à 0 PV) :
  * un fait, pas un calcul (règle 16). Posé par la base, au passage (déclencheurs
- * de la migration `20261216120000_la_mort_datee`, ADR 0174) : le round du
+ * de la migration `20261216120000_la_mort_datee`, ADR 0176) : le round du
  * combat en cours, et l'heure de jeu de la scène quand la partie en a une.
  * Vide (`{}`) : la mort est sûre, son moment inconnu.
  */

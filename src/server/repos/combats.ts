@@ -135,7 +135,7 @@ export interface CombatParticipantRow {
   summoned_by: string | null;
   controlled_by: string | null;
   source_rule_key: string | null;
-  /** V4-175 (ADR 0174) : quand la ligne est tombée à 0 PV, posé par la base seule ; absent d'une lecture signée d'avant la migration du 16 décembre 2026. */
+  /** V4-175 (ADR 0176) : quand la ligne est tombée à 0 PV, posé par la base seule ; absent d'une lecture signée d'avant la migration du 16 décembre 2026. */
   zero_hp_at?: Json | null;
 }
 

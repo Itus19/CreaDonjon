@@ -1,4 +1,4 @@
-# ADR 0174 — La mort datée par la base, et le malus du retour déduit d'un nombre
+# ADR 0176 — La mort datée par la base, et le malus du retour déduit d'un nombre
 
 **Statut** : proposée · **Date** : 16 décembre 2026 · **Ticket** : V4-175
 

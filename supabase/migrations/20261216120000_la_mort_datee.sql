@@ -1,4 +1,4 @@
--- V4-175 (ADR 0174) — la mort datée.
+-- V4-175 (ADR 0176) — la mort datée.
 --
 -- Rappel à la vie (dix jours) ou Retour à la vie (une minute) demandent depuis
 -- quand une créature est morte. La base le note au passage, quel que soit le

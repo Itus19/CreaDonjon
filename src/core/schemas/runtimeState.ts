@@ -196,7 +196,7 @@ export const zRuntimeState = z.object({
    */
   ordre_des_effets: z.enum(PREFERENCES_D_ORDRE).optional(),
   /**
-   * V4-175 (ADR 0174) — quand la fiche est morte (trois échecs) : le round du combat en cours, l'heure de la
+   * V4-175 (ADR 0176) — quand la fiche est morte (trois échecs) : le round du combat en cours, l'heure de la
    * scène. Posée et effacée par la base seule (déclencheur `stamp_runtime_death`), jamais par le code : un fait,
    * pas un calcul. Facultative : les lignes d'avant n'en ont pas, et une fiche vivante non plus.
    */

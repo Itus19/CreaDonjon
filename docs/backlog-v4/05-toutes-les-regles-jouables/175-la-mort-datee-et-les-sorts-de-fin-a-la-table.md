@@ -20,7 +20,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-112.
 
-**Ce qui a été fait** (16 décembre 2026, ADR 0174, migration `20261216120000_la_mort_datee`).
+**Ce qui a été fait** (16 décembre 2026, ADR 0176, migration `20261216120000_la_mort_datee`).
 - **La date** : posée par la base (déclencheurs), `state.died_at` d'une fiche à trois échecs, `combat_participants.zero_hp_at` d'une ligne à 0 PV ; le round du combat en cours et l'heure de la scène. `minutesDepuisLaMort` (`relever.ts`) : les rounds dans le même combat, sinon l'heure ; sans repère commun, refus. Vérifié sur un Postgres local (chute, garde, valeur forgée remplacée, retour qui efface).
 - **Le malus** : effet `effetDuRetour` (nombre `malusDuRetour`, modificateurs `attack`, `save`, `check` déduits) ; un repos long le baisse (`expireEffects`, réécrit par `effectExpiry.ts`), parti à 0. `check` vaut maintenant pour tous les tests de caractéristique (compétences, initiative). Tests : `mortDatee.test.ts`, `sheetComputedValues.test.ts`.
 - **Relever** (`releverUnMort`, ex-`releverSolo`) : hors combat aussi (fiche datée), PV max lus sur la fiche ; malus posé au retour.
