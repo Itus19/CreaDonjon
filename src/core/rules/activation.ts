@@ -295,6 +295,7 @@ export function planActivation(p: {
       ...(p.locale !== undefined ? { locale: p.locale } : {}),
       ...(p.spared ? { spared: p.spared } : {}),
       ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
+      ...(p.profiles ? { profiles: p.profiles } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;

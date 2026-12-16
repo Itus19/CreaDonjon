@@ -140,6 +140,10 @@ export function playedByEngineCode(key: string): boolean {
  *   emplacement ni composante matérielle, une fois par repos long, 2d4 repos
  *   longs après un Souhait (`interventionPermise`, `castSpell`), au solo et à
  *   la table.
+ * - **Les huit options de Métamagie** héritées du SRD 2014 (`metamagic-*`), que le
+ *   tri de V4-69 a gardées : V4-134 les joue en code avec leur règle 2024, au
+ *   lancer, au solo (par la phrase) et à la table (les pastilles), payées en
+ *   points de sorcellerie (`METAMAGIES`, `ensorceleur.ts`) ; V4-191 les compte.
  */
 const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "wizard-ritual-adept",
@@ -173,6 +177,14 @@ const APTITUDES_JOUEES_EN_CODE: readonly string[] = [
   "cleric-spellcasting",
   "cleric-divine-intervention",
   "cleric-greater-divine-intervention",
+  "metamagic-careful-spell",
+  "metamagic-distant-spell",
+  "metamagic-empowered-spell",
+  "metamagic-extended-spell",
+  "metamagic-heightened-spell",
+  "metamagic-quickened-spell",
+  "metamagic-subtle-spell",
+  "metamagic-twinned-spell",
 ];
 
 const PAR_TYPE: Record<string, CoverageCategory> = {

@@ -50,6 +50,14 @@ describe("characterSheet — initiative", () => {
     expect(s.initiative.sources).toContainEqual({ label: "Vigilant", value: 2 });
   });
 
+  it("V4-191 : Vigilant écrit en formule, la maîtrise lue au niveau du personnage", () => {
+    const vigilant: Modifier = { target: "initiative", op: "add", formula: { op: "ref", name: "proficiency" }, source: "feat:alert", label: "Vigilant", layer: 5 };
+    const avecLeDon: ResolvedRuleset = { ...ruleset, features: { alert: { key: "alert", label: "Vigilant", source: "feat:alert", modifiers: [vigilant] } } };
+    // Niveau 3 : maîtrise +2 ; au niveau 9, +4.
+    expect(characterSheet({ ...build, featureKeys: ["alert"] }, avecLeDon, [], []).initiative.mod).toBe(4);
+    expect(characterSheet({ ...build, classes: [{ key: "fighter", level: 9 }], featureKeys: ["alert"] }, avecLeDon, [], []).initiative.mod).toBe(6);
+  });
+
   it("l'initiative est un test de Dextérité : l'avantage ou le désavantage de ce test compte", () => {
     const avec = characterSheet(build, ruleset, [], [effet([mod("check.dex", "advantage", "Agilité")])]);
     expect(avec.initiative.rollState).toBe("advantage");
