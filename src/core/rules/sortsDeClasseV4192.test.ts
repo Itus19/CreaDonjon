@@ -52,4 +52,11 @@ describe("V4-192 — les sorts du paladin", () => {
     expect(c.effects.some((e) => e.action === "end_effect")).toBe(true);
     expect(c.durable_effects[0]!.modifiers.map((m) => m.target)).toEqual(["resist.poison", "save"]);
   });
+
+  it("Protection contre le mal et le bien : le Désavantage des Fiélons et des Morts-vivants, concentration 10 minutes", () => {
+    const d = charge("protection-from-evil-and-good").durable_effects[0]!;
+    expect(d.concentration).toBe(true);
+    expect(d.rolls?.attacks_against?.[0]).toMatchObject({ roll: "disadvantage", range: "any" });
+    expect(d.rolls?.attacks_against?.[0]?.from_creature_types).toEqual(expect.arrayContaining(["fiend", "undead", "fey"]));
+  });
 });

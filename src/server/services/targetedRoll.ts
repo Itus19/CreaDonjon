@@ -37,7 +37,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
-import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
+import { creatureTypeOf, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
@@ -1374,6 +1374,8 @@ export async function resolveTargetedRoll(
       }),
       // Ni un PJ ni un monstre ne porte encore les modificateurs de ses états sur sa fiche : ils sont lus ici.
       jetsPropres: true,
+      // V4-192 : le type de l'assaillant, pour les protections réservées à certains types (Protection contre le mal et le bien).
+      typeDeLAssaillant: monster?.statBlock ? typeDeCreatureSrd(monster.statBlock.creature_type) : null,
     });
     // V4-106 (E7) : les faits du jet, pour les modificateurs en situation de l'assaillant (Tactique de meute) : un de ses
     // alliés debout, non Neutralisé, au contact de la cible sur le plan ; la cible qui ne le voit pas ; les états de chacun.

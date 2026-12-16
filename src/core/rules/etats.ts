@@ -435,18 +435,26 @@ export function situationDAttaque(p: {
   jetsPropres: boolean;
   /** La source d'un lien est-elle en vue de l'assaillant ? Par défaut oui (sans plan, on la voit). */
   sourceEnVue?: (sourceId: string) => boolean;
+  /** V4-192 : le type de l'assaillant, clé du SRD, pour les jets subis réservés à certains types. Inconnu : ils ne jouent pas. */
+  typeDeLAssaillant?: string | null;
 }): SituationDAttaque {
   let avantages = 0;
   let desavantages = 0;
   const raisons: string[] = [];
   const nom = (k: string) => nomDEtat(k, p.cible.definitions);
+  let parLeType = false;
   for (const a of p.cible.attaquesContre) {
     const joue = a.range === "any" || (a.range === "contact") === p.auContact;
     if (!joue) continue;
+    if (a.from_creature_types) {
+      if (!p.typeDeLAssaillant || !a.from_creature_types.includes(p.typeDeLAssaillant)) continue;
+      parLeType = true;
+    }
     if (a.roll === "advantage") avantages++;
     else desavantages++;
   }
-  if (p.cible.attaquesContre.length > 0) raisons.push(`états de la cible (${p.cible.etats.map(nom).join(", ")})`);
+  if (p.cible.attaquesContre.some((a) => !a.from_creature_types) && p.cible.etats.length > 0) raisons.push(`états de la cible (${p.cible.etats.map(nom).join(", ")})`);
+  if (parLeType) raisons.push("la cible est protégée contre les créatures de ce type");
   if (p.jetsPropres) {
     for (const m of p.assaillant.modificateurs) {
       if (m.target !== "attack" && m.target !== "attack.weapon") continue;

@@ -185,7 +185,16 @@ export type SaveOutcome = (typeof SAVE_OUTCOMES)[number];
  */
 export const zRollsBrick = z
   .object({
-    attacks_against: z.array(z.object({ roll: z.enum(["advantage", "disadvantage"]), range: z.enum(ATTACK_RANGES) })).optional(),
+    attacks_against: z
+      .array(
+        z.object({
+          roll: z.enum(["advantage", "disadvantage"]),
+          range: z.enum(ATTACK_RANGES),
+          /** V4-192 : seulement les attaques de ces types de créature, clés du SRD (Protection contre le mal et le bien). */
+          from_creature_types: z.array(z.string().min(1)).min(1).optional(),
+        }),
+      )
+      .optional(),
     critical_against: z.enum(["auto_on_contact", "never"]).optional(),
     saves: z.array(z.object({ abilities: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).min(1), outcome: z.enum(SAVE_OUTCOMES) })).optional(),
   })

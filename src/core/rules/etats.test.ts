@@ -363,3 +363,23 @@ describe("V4-105 (suite) — les états qui ont une source", () => {
     expect(CLE_ETAT_POSE("Effrayé")).toBe("etat_pose:frightened");
   });
 });
+
+describe("V4-192 — jets subis réservés à certains types de créature", () => {
+  const rien = profilDEtats({ conditions: [] });
+  const protege = profilDEtats({
+    conditions: [],
+    effets: [{ sourceId: "paladin", rolls: { attacks_against: [{ roll: "disadvantage", range: "any", from_creature_types: ["fiend", "undead"] }] } }],
+  });
+  const contre = (typeDeLAssaillant: string | null) =>
+    situationDAttaque({ assaillant: rien, cible: protege, cibleIds: ["cible"], auContact: true, jetsPropres: true, typeDeLAssaillant });
+
+  it("Protection contre le mal et le bien : un Fiélon attaque avec le désavantage, un Humanoïde non", () => {
+    expect(contre("fiend")).toMatchObject({ avantage: "disadvantage" });
+    expect(contre("fiend").raisons).toContain("la cible est protégée contre les créatures de ce type");
+    expect(contre("humanoid").avantage).toBe("normal");
+  });
+
+  it("un assaillant de type inconnu n'est pas gêné", () => {
+    expect(contre(null).avantage).toBe("normal");
+  });
+});
