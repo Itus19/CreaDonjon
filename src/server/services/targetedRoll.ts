@@ -91,6 +91,8 @@ import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { CONTACT_METRES } from "@/src/core/rules/geometry";
+import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -352,6 +354,25 @@ export async function applyResolvedEffects(
   }
   for (const [who, d] of Object.entries(params.defenses ?? {})) {
     if (actors[who] && d) actors[who] = { ...actors[who], defenses: d };
+  }
+  // V4-188 : sous l'eau, tout a la Résistance au feu : une ligne marquée (la table), et en solo le personnage plongé
+  // avec quiconque se bat au contact avec lui. Rien n'est lu de plus : les marques et la scène sont déjà là.
+  const pjsPlonges = Object.keys(params.scene?.sousLEau ?? {});
+  if (pjsPlonges.length > 0 || participants.some((p) => Array.isArray(p.conditions) && p.conditions.includes(MARQUE_SOUS_L_EAU))) {
+    const pos = (r: CombatParticipantRow) => (r.pos_x !== null && r.pos_y !== null ? { x: Number(r.pos_x), y: Number(r.pos_y) } : null);
+    const lignePj = participants.find((r) => r.entity_id !== null && pjsPlonges.includes(r.entity_id));
+    const auContactDuPj = (r: CombatParticipantRow): boolean => {
+      if (!lignePj || r === lignePj) return lignePj !== undefined;
+      const a = pos(r);
+      const b = pos(lignePj);
+      if (a && b) return Math.hypot(a.x - b.x, a.y - b.y) <= CONTACT_METRES + 0.01;
+      return r.entity_id === null || params.scene?.present.find((x) => x.entityId === r.entity_id)?.zone === "engaged";
+    };
+    const dansLEau = cleesSousLEau({
+      lignes: participants.map((r) => ({ cle: `participant:${r.id}`, entityId: r.entity_id, etats: Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : [], auContactDuPj: auContactDuPj(r) })),
+      pjsPlonges,
+    });
+    for (const who of dansLEau) if (actors[who]) actors[who] = { ...actors[who], defenses: defensesSousLEau(actors[who].defenses, true) };
   }
   // V4-130 (Rage aveugle), V4-131 (Aura de dévotion, Aura de courage) : un état posé à une créature qui en est
   // immunisée — par sa fiche de PJ, un effet qu'elle porte ou l'aura d'un PJ proche — ne prend pas.

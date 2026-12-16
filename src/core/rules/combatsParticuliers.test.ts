@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import {
+  abriSansPlan,
+  cleesSousLEau,
+  actionDeMontureControlee,
+  chuteDeSelle,
+  defensesSousLEau,
+  descendreDeSelle,
+  lireSelle,
+  monterEnSelle,
+  montureDressee,
+  marquesDeSelle,
+  MARQUE_SOUS_L_EAU,
+  sousLEauParMarque,
+} from "./combatsParticuliers";
+import { adjustDamage } from "./turn";
+
+describe("V4-188 — le feu sous l'eau", () => {
+  it("une créature sous l'eau résiste au feu : une boule de feu fait la moitié des dégâts", () => {
+    const d = defensesSousLEau(undefined, true);
+    expect(adjustDamage(28, "fire", d)).toEqual({ amount: 14, reason: "resist" });
+  });
+  it("hors de l'eau, rien ne change", () => {
+    expect(defensesSousLEau(undefined, false)).toBeUndefined();
+    const sans = { resist: [], vulnerable: ["fire"], immune: [] };
+    expect(defensesSousLEau(sans, false)).toEqual(sans);
+  });
+  it("garde les défenses de la fiche, sans doublon", () => {
+    expect(defensesSousLEau({ resist: ["fire", "cold"], vulnerable: [], immune: [] }, true)).toEqual({ resist: ["fire", "cold"], vulnerable: [], immune: [] });
+    expect(defensesSousLEau({ resist: ["cold"], vulnerable: [], immune: ["poison"] }, true)).toEqual({ resist: ["cold", "fire"], vulnerable: [], immune: ["poison"] });
+  });
+  it("une vulnérabilité au feu et la résistance de l'eau s'annulent", () => {
+    const d = defensesSousLEau({ resist: [], vulnerable: ["fire"], immune: [] }, true);
+    expect(adjustDamage(10, "fire", d)).toEqual({ amount: 10, reason: null });
+  });
+  it("en solo, le personnage plongé et qui se bat au contact avec lui sont sous l'eau ; à distance, seulement marqué", () => {
+    const lignes = [
+      { cle: "participant:pj", entityId: "e-pj", etats: [], auContactDuPj: true },
+      { cle: "participant:requin", entityId: null, etats: [], auContactDuPj: true },
+      { cle: "participant:archer", entityId: "e-archer", etats: [], auContactDuPj: false },
+      { cle: "participant:sahuagin", entityId: "e-sah", etats: [MARQUE_SOUS_L_EAU], auContactDuPj: false },
+    ];
+    expect([...cleesSousLEau({ lignes, pjsPlonges: ["e-pj"] })].sort()).toEqual(["e-pj", "participant:pj", "participant:requin", "participant:sahuagin"]);
+    expect([...cleesSousLEau({ lignes, pjsPlonges: [] })]).toEqual(["participant:sahuagin"]);
+  });
+  it("la marque sur la ligne de combat dit qui est sous l'eau", () => {
+    expect(sousLEauParMarque(["prone", MARQUE_SOUS_L_EAU])).toBe(true);
+    expect(sousLEauParMarque(["prone"])).toBe(false);
+  });
+});
+
+describe("V4-188 — l'abri sans plan", () => {
+  it("une cible derrière le comptoir d'une auberge a un abri partiel (+2)", () => {
+    expect(abriSansPlan({ noms: ["Auberge du Sanglier", "Salle commune"], elements: ["le comptoir", "la cheminée"], auContact: false })).toEqual({ level: "half", bonus: 2, source: "le comptoir" });
+  });
+  it("au contact de l'attaquant, le mobilier n'abrite pas", () => {
+    expect(abriSansPlan({ noms: ["Salle commune"], elements: ["le comptoir"], auContact: true })).toBeNull();
+  });
+  it("une pièce sans rien pour s'abriter ne donne rien", () => {
+    expect(abriSansPlan({ noms: ["Chambre"], elements: ["un lit"], auContact: false })).toBeNull();
+  });
+  it("des meurtrières donnent trois quarts d'abri, le plus fort l'emporte", () => {
+    expect(abriSansPlan({ noms: ["Tour de garde"], elements: ["des tonneaux", "des meurtrières"], auContact: false })).toEqual({ level: "three_quarters", bonus: 5, source: "des meurtrières" });
+  });
+  it("lit le mot entier, sans accents ni majuscules", () => {
+    expect(abriSansPlan({ noms: ["Entrepôt aux TONNEAUX"], elements: [], auContact: false })?.level).toBe("half");
+    expect(abriSansPlan({ noms: ["Comptoirerie"], elements: [], auContact: false })).toBeNull();
+  });
+});
+
+describe("V4-188 — le combat monté", () => {
+  const cheval = { taille: "large" as const, distanceM: 1.5 };
+  it("un personnage monte un cheval pour la moitié de sa vitesse", () => {
+    expect(monterEnSelle({ vitesseM: 9, restantM: 9, cavalier: "medium", monture: cheval })).toEqual({ cout: 4.5 });
+    // 25 pieds (7,5 m) : la moitié arrondie à l'inférieur, en pieds (12 pieds, 3,6 m).
+    expect(monterEnSelle({ vitesseM: 7.5, restantM: 7.5, cavalier: "medium", monture: cheval })).toEqual({ cout: 3.6 });
+  });
+  it("refuse une monture trop loin, trop petite, ou faute de déplacement", () => {
+    expect(monterEnSelle({ vitesseM: 9, restantM: 9, cavalier: "medium", monture: { taille: "large", distanceM: 3 } })).toEqual({ refus: "mount_too_far" });
+    expect(monterEnSelle({ vitesseM: 9, restantM: 9, cavalier: "medium", monture: { taille: "medium", distanceM: 1.5 } })).toEqual({ refus: "mount_too_small" });
+    expect(monterEnSelle({ vitesseM: 9, restantM: 4, cavalier: "medium", monture: cheval })).toEqual({ refus: "not_enough_movement" });
+  });
+  it("sans plan, la monture au contact suffit", () => {
+    expect(monterEnSelle({ vitesseM: 9, restantM: 9, cavalier: "small", monture: { taille: "medium", distanceM: null, auContact: true } })).toEqual({ cout: 4.5 });
+    expect(monterEnSelle({ vitesseM: 9, restantM: 9, cavalier: "small", monture: { taille: "medium", distanceM: null, auContact: false } })).toEqual({ refus: "mount_too_far" });
+  });
+  it("descendre coûte aussi la moitié de la vitesse", () => {
+    expect(descendreDeSelle({ vitesseM: 9, restantM: 9 })).toEqual({ cout: 4.5 });
+    expect(descendreDeSelle({ vitesseM: 9, restantM: 2 })).toEqual({ refus: "not_enough_movement" });
+  });
+  it("le cheval contrôlé ne prend que Foncer, Se désengager ou Esquiver", () => {
+    expect(actionDeMontureControlee("dash")).toBe(true);
+    expect(actionDeMontureControlee("disengage")).toBe(true);
+    expect(actionDeMontureControlee("dodge")).toBe(true);
+    expect(actionDeMontureControlee("attack")).toBe(false);
+    expect(actionDeMontureControlee("help")).toBe(false);
+  });
+  it("un cheval, une mule sont dressés ; un loup ne l'est pas", () => {
+    expect(montureDressee("Cheval de selle")).toBe(true);
+    expect(montureDressee("Riding Horse")).toBe(true);
+    expect(montureDressee("Mule")).toBe(true);
+    expect(montureDressee("Loup sanguinaire")).toBe(false);
+  });
+  it("les marques lient le cavalier et sa monture, et se relisent", () => {
+    const m = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: true });
+    expect(m).toEqual({ cavalier: "en_selle_sur:m1", monture: "monture_de:c1:controlee" });
+    expect(lireSelle([m.cavalier, "prone"])).toEqual({ role: "cavalier", autreId: "m1" });
+    expect(lireSelle([m.monture])).toEqual({ role: "monture", autreId: "c1", controlee: true });
+    expect(lireSelle([marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: false }).monture])).toEqual({ role: "monture", autreId: "c1", controlee: false });
+    expect(lireSelle(["prone"])).toBeNull();
+  });
+  it("une sauvegarde de Dextérité DD 10 quand la monture est poussée, ou que l'un des deux tombe À terre", () => {
+    expect(chuteDeSelle("monture_deplacee")).toMatchObject({ dd: 10, caracteristique: "dex" });
+    expect(chuteDeSelle("monture_a_terre")).toMatchObject({ dd: 10, caracteristique: "dex" });
+    expect(chuteDeSelle("cavalier_a_terre")).toMatchObject({ dd: 10, caracteristique: "dex" });
+  });
+});

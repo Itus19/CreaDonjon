@@ -17,7 +17,8 @@
   "improvisee": { "des": "1d4", "maitrise": false, "portee": { "normale": 20, "longue": 60 } },
   "assommer": { "pv": 1, "etat": "unconscious" },
   "sousLEau": { "corpsACorpsSansDesavantage": ["piercing"], "resistance": "fire" },
-  "monte": { "coutMonterPart": 0.5, "porteeMonterPieds": 5, "ddChute": 10, "actionsMontureControlee": ["dash", "disengage", "dodge"] },
+  "monte": { "coutMonterPart": 0.5, "porteeMonterPieds": 5, "ddChute": 10, "actionsMontureControlee": ["dash", "disengage", "dodge"], "montureDresseeMots": ["cheval", "chevaux", "jument", "etalon", "destrier", "palefroi", "poney", "mule", "mulet", "ane", "chameau", "dromadaire", "elephant", "molosse", "horse", "warhorse", "pony", "camel", "mastiff"] },
+  "abriSansPlan": { "_note": "V4-188 — sans plan, ce que la pièce contient (son nom, ses éléments, le nom du lieu) abrite une cible qui n'est pas au contact de l'attaquant. Mots sans accents, comparés mot à mot.", "half": ["comptoir", "comptoirs", "tonneau", "tonneaux", "barrique", "barriques", "fut", "futs", "caisse", "caisses", "barricade", "barricades", "muret", "murets", "charrette", "charrettes", "chariot", "chariots", "etal", "etals", "rocher", "rochers", "colonne", "colonnes", "pilier", "piliers", "palissade", "haie", "haies"], "three_quarters": ["meurtriere", "meurtrieres", "creneau", "creneaux", "archere", "archeres"] },
   "objets": {
     "ca": { "cloth": 11, "paper": 11, "rope": 11, "crystal": 13, "glass": 13, "ice": 13, "wood": 15, "stone": 17, "iron": 19, "steel": 19, "mithral": 21, "adamantine": 23 },
     "pv": {

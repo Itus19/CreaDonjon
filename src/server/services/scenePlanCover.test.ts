@@ -17,6 +17,7 @@ let participants: { id: string; entity_id: string | null; pos_x: number | null; 
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => blocs }));
 vi.mock("@/src/server/repos/combats", () => ({ listCombatParticipants: async () => participants }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "taverne", name: "Auberge du Sanglier" }] }));
 
 const { abriDeLaCible, planDepuisBlocs } = await import("./scenePlan");
 const supabase = {} as SupabaseClient<Database>;
@@ -62,6 +63,20 @@ describe("abriDeLaCible (V3.2-127)", () => {
     expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "entity:garde" })).toBeNull();
     scene = { ...base, activeCombatId: "combat-1" } as SceneState;
     participants = [{ id: "p-pj", entity_id: "pj", pos_x: null, pos_y: null }];
+    expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toBeNull();
+  });
+
+  it("V4-188 : sans plan, une cible derrière le comptoir de l'auberge, pas au contact, a un abri partiel", async () => {
+    blocs = [{ block_type: "rooms", display_order: 0, data: { __v: 1, rooms: [{ id: "salle-commune", name: "Salle commune", description: "", features: ["le comptoir"] }] } }];
+    const present = (zone: string) => [{ entityId: "garde", zone }];
+    scene = { ...base, activeCombatId: "combat-1", room: { locationId: "taverne", name: "Salle commune" }, present: present("near") } as unknown as SceneState;
+    participants = [
+      { id: "p-pj", entity_id: "pj", pos_x: null, pos_y: null },
+      { id: "p-garde", entity_id: "garde", pos_x: null, pos_y: null },
+    ];
+    expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toEqual({ level: "half", bonus: 2, source: "le comptoir" });
+    // Au contact : le comptoir n'abrite pas.
+    scene = { ...scene, present: present("engaged") } as unknown as SceneState;
     expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toBeNull();
   });
 

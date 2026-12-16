@@ -84,13 +84,14 @@ import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
 import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
-import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePlan";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
@@ -1232,6 +1233,18 @@ export async function jouerTourDesPnj(
     at[pj.id] !== undefined &&
     sortDeLAllongeSurLeTrajet({ trajet: plan ? walkPath(plan, at[pnj.id]!, vers) : [at[pnj.id]!, vers], ennemi: at[pj.id]!, allonge: CONTACT_METRES });
   /** Le bonus d'abri de sa cible sur le plan (`null` : entièrement à l'abri). Les créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran. */
+  /** V4-188 : l'abri que la pièce donne sans plan, lu une fois par tour des PNJ, au premier coup qui le demande. */
+  let abriDuLieu: Awaited<ReturnType<typeof abriDuLieuSansPlan>> | undefined;
+  const abriDuLieuLu = async () => {
+    if (abriDuLieu !== undefined) return abriDuLieu;
+    try {
+      abriDuLieu = await abriDuLieuSansPlan(supabase, scene);
+    } catch (e) {
+      console.error("Abri du lieu sans plan non lu : l'attaque se joue sans", e);
+      abriDuLieu = null;
+    }
+    return abriDuLieu;
+  };
   const abriContre = (pnj: CombatParticipantRow, cible: CombatParticipantRow): number | null => {
     const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
     return coverAcBonus(coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres));
@@ -1348,7 +1361,10 @@ export async function jouerTourDesPnj(
     let avant = avantDepart;
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
-    const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
+    // V4-188 : sans positions sur le plan, la pièce (un comptoir, des tonneaux) abrite une cible qui n'est pas au contact.
+    const duLieu = bonusAbri === 0 && !(surLePlanPnj(pnj) && at[cible.id]) && contactEntre(pnj, cible) === false ? await abriDuLieuLu() : null;
+    const abriDeBase = duLieu?.bonus ?? bonusAbri;
+    const abri = abriLePlusFort(abriDeBase, abriDAura.bonus) ?? abriDeBase;
     for (const [i, attaqueLue] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
       // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
@@ -1433,7 +1449,7 @@ export async function jouerTourDesPnj(
       const siSauvegardeReussie = (ability: Ability) =>
         resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, marques.advantage, optionsDuJet);
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-      const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : "abri"} : +${abri})` : "";
+      const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : duLieu && duLieu.bonus >= abri ? `${nomDeLAbri(abri)?.toLowerCase()}, ${duLieu.source}` : "abri"} : +${abri})` : "";
       const suites = [
         ...jet.sauvegardes.map((s) => ` Sauvegarde de ${ABILITY_LABELS[s.ability as Ability] ?? s.ability} : ${s.total} contre DD ${s.dc} — ${s.passed ? "réussie" : "ratée"}.`),
         ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),
@@ -1623,7 +1639,9 @@ export async function jouerTourDesPnj(
     // Les zones où il se tient (Sanctuaire de dame Nature) : rien n'est lu sans objet de sort sur le plan.
     const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds: new Set([pj.entity_id]), cible: pj, callerIsGm: true });
     const fiche = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr", { receivedAuras: deZones })) ?? ficheDuPj) : ficheDuPj;
-    return (defensesDuPjLues = fiche.sheet.damageDefenses ?? null);
+    // V4-188 : plongé, il résiste au feu (tout ce qui est sous l'eau).
+    const plonge = scene.sousLEau?.[pj.entity_id] !== undefined || etatsDe(pj).includes(MARQUE_SOUS_L_EAU);
+    return (defensesDuPjLues = defensesSousLEau(fiche.sheet.damageDefenses ?? undefined, plonge) ?? null);
   };
   /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
   let auteurDuCoup: CombatParticipantRow | null = null;

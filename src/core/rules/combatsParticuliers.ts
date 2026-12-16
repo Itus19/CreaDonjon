@@ -1,0 +1,187 @@
+import donnees from "../../../data/srd/armes-et-armures-2024.json";
+import { normalizeForMatching } from "../linker/normalize";
+import type { CoverLevel } from "../worldgen/spacePlan";
+import type { Ability } from "./abilities";
+import { RESISTANCE_SOUS_L_EAU } from "./armesEtArmures";
+import { coverAcBonus } from "./planCover";
+import { TAILLES, type Taille } from "./tailles";
+
+/**
+ * V4-188 — les combats particuliers du SRD 5.2.1 (« Combat sous l'eau »,
+ * « Combat monté ») et l'abri quand le combat se joue sans plan. Les chiffres
+ * viennent de `data/srd/armes-et-armures-2024.json` (`sousLEau`, `monte`,
+ * `abriSansPlan`).
+ */
+
+const M_PAR_PIED = donnees.metresParPied;
+const CONTACT_M = donnees.monte.porteeMonterPieds * M_PAR_PIED;
+
+// --- Le feu sous l'eau -------------------------------------------------------
+
+/**
+ * La marque d'une ligne de combat qui se tient sous l'eau. Le solo la pose
+ * d'après la scène (le personnage plongé, et qui se bat au contact avec lui) ;
+ * à la table, c'est le MJ.
+ */
+export const MARQUE_SOUS_L_EAU = "sous_l_eau";
+
+export function sousLEauParMarque(etats: readonly string[]): boolean {
+  return etats.includes(MARQUE_SOUS_L_EAU);
+}
+
+/** Les défenses rendues : des listes neuves, qui conviennent aux deux formes du code (`TurnActor`, la fiche). */
+interface DefensesNeuves {
+  resist: string[];
+  vulnerable: string[];
+  immune: string[];
+}
+
+/**
+ * « Tout ce qui est sous l'eau a la Résistance au feu. » Ajoutée aux défenses
+ * de la fiche (sans doublon) ; hors de l'eau, les défenses ne changent pas.
+ */
+export function defensesSousLEau(
+  defenses: { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] } | undefined,
+  sousLEau: boolean,
+): DefensesNeuves | undefined {
+  if (!defenses && !sousLEau) return undefined;
+  const base = defenses ?? { resist: [], vulnerable: [], immune: [] };
+  const resist = sousLEau && !base.resist.includes(RESISTANCE_SOUS_L_EAU) ? [...base.resist, RESISTANCE_SOUS_L_EAU] : [...base.resist];
+  return { resist, vulnerable: [...base.vulnerable], immune: [...base.immune] };
+}
+
+/**
+ * Qui est sous l'eau parmi les acteurs d'un lot d'effets. Une ligne marquée
+ * (`sous_l_eau`, la table) l'est ; en solo, le personnage plongé
+ * (`scene.sousLEau`) l'est, et quiconque se bat au contact avec lui : on ne
+ * frappe pas un nageur depuis la berge sans y être. Une créature à distance
+ * n'est sous l'eau que marquée.
+ */
+export function cleesSousLEau(p: {
+  lignes: readonly { cle: string; entityId: string | null; etats: readonly string[]; auContactDuPj: boolean }[];
+  /** Les personnages plongés : les clés de `scene.sousLEau`. */
+  pjsPlonges: readonly string[];
+}): Set<string> {
+  const plonges = new Set(p.pjsPlonges);
+  const out = new Set<string>(p.pjsPlonges);
+  for (const l of p.lignes) {
+    if (sousLEauParMarque(l.etats) || (l.entityId !== null && plonges.has(l.entityId)) || (plonges.size > 0 && l.auContactDuPj)) out.add(l.cle);
+  }
+  return out;
+}
+
+// --- L'abri sans plan --------------------------------------------------------
+
+const MOTS_ABRI: readonly { level: Exclude<CoverLevel, "none" | "total">; mots: readonly string[] }[] = [
+  { level: "three_quarters", mots: donnees.abriSansPlan.three_quarters },
+  { level: "half", mots: donnees.abriSansPlan.half },
+];
+
+const contientUnMot = (texte: string, mots: readonly string[]): boolean => {
+  const t = ` ${normalizeForMatching(texte)} `;
+  return mots.some((m) => t.includes(` ${m} `));
+};
+
+/**
+ * Sans plan, on ne sait pas qui se tient derrière quoi : le mobilier que la
+ * pièce contient (ses éléments, son nom, le nom du lieu) abrite toute cible
+ * qui n'est pas au contact de son attaquant, comme on se bat de part et
+ * d'autre d'un comptoir. Le plus fort abri l'emporte ; `source` le nomme.
+ * `null` : rien pour s'abriter, ou la cible est au contact.
+ */
+export function abriSansPlan(p: { noms: readonly string[]; elements: readonly string[]; auContact: boolean }): { level: CoverLevel; bonus: number; source: string } | null {
+  if (p.auContact) return null;
+  for (const { level, mots } of MOTS_ABRI) {
+    const source = [...p.elements, ...p.noms].find((t) => contientUnMot(t, mots));
+    if (source !== undefined) return { level, bonus: coverAcBonus(level) ?? 0, source };
+  }
+  return null;
+}
+
+// --- Le combat monté ---------------------------------------------------------
+
+export type RefusDeSelle = "mount_too_far" | "mount_too_small" | "not_enough_movement";
+
+/** La moitié de la vitesse, arrondie à l'inférieur en pieds comme le dit la règle, rendue en mètres. */
+function moitieDeLaVitesse(vitesseM: number): number {
+  const pieds = Math.round(vitesseM / M_PAR_PIED);
+  return Math.round(Math.floor(pieds * donnees.monte.coutMonterPart) * M_PAR_PIED * 10) / 10;
+}
+
+/**
+ * Monter une créature à 1,5 m, pendant son déplacement, coûte la moitié de sa
+ * vitesse. La monture fait au moins une taille de plus que le cavalier. Sans
+ * plan (`distanceM` nul), la monture doit être au contact.
+ */
+export function monterEnSelle(p: {
+  vitesseM: number;
+  restantM: number;
+  cavalier: Taille;
+  monture: { taille: Taille; distanceM: number | null; auContact?: boolean };
+}): { cout: number } | { refus: RefusDeSelle } {
+  const proche = p.monture.distanceM === null ? p.monture.auContact === true : p.monture.distanceM <= CONTACT_M + 1e-6;
+  if (!proche) return { refus: "mount_too_far" };
+  if (TAILLES.indexOf(p.monture.taille) < TAILLES.indexOf(p.cavalier) + 1) return { refus: "mount_too_small" };
+  const cout = moitieDeLaVitesse(p.vitesseM);
+  if (p.restantM + 1e-6 < cout) return { refus: "not_enough_movement" };
+  return { cout };
+}
+
+/** Descendre de selle coûte aussi la moitié de la vitesse. */
+export function descendreDeSelle(p: { vitesseM: number; restantM: number }): { cout: number } | { refus: "not_enough_movement" } {
+  const cout = moitieDeLaVitesse(p.vitesseM);
+  return p.restantM + 1e-6 < cout ? { refus: "not_enough_movement" } : { cout };
+}
+
+const ACTIONS_CONTROLEE: readonly string[] = donnees.monte.actionsMontureControlee;
+
+/** Une monture contrôlée n'a que trois actions : Foncer, Se désengager, Esquiver. */
+export function actionDeMontureControlee(action: string): boolean {
+  return ACTIONS_CONTROLEE.includes(action);
+}
+
+/**
+ * Une monture se contrôle si elle est dressée à porter un cavalier : un
+ * cheval, une mule, un chameau… Lu sur son nom ; une autre (un loup) reste
+ * libre : elle garde son tour et agit à sa guise.
+ */
+export function montureDressee(nom: string): boolean {
+  return contientUnMot(nom, donnees.monte.montureDresseeMots);
+}
+
+const PREFIXE_CAVALIER = "en_selle_sur:";
+const PREFIXE_MONTURE = "monture_de:";
+
+/** Les marques posées sur les deux lignes du combat : le cavalier nomme sa monture, la monture son cavalier et si elle est contrôlée. */
+export function marquesDeSelle(p: { cavalierId: string; montureId: string; controlee: boolean }): { cavalier: string; monture: string } {
+  return { cavalier: `${PREFIXE_CAVALIER}${p.montureId}`, monture: `${PREFIXE_MONTURE}${p.cavalierId}:${p.controlee ? "controlee" : "libre"}` };
+}
+
+/** Ce que les marques d'une ligne disent de la selle ; `null` hors selle. */
+export function lireSelle(etats: readonly string[]): { role: "cavalier"; autreId: string } | { role: "monture"; autreId: string; controlee: boolean } | null {
+  for (const e of etats) {
+    if (e.startsWith(PREFIXE_CAVALIER)) return { role: "cavalier", autreId: e.slice(PREFIXE_CAVALIER.length) };
+    if (e.startsWith(PREFIXE_MONTURE)) {
+      const [autreId, mode] = e.slice(PREFIXE_MONTURE.length).split(":");
+      if (autreId) return { role: "monture", autreId, controlee: mode === "controlee" };
+    }
+  }
+  return null;
+}
+
+export type CauseDeChute = "monture_deplacee" | "monture_a_terre" | "cavalier_a_terre";
+
+const RAISON_DE_CHUTE: Record<CauseDeChute, string> = {
+  monture_deplacee: "sa monture est déplacée contre son gré",
+  monture_a_terre: "sa monture tombe À terre",
+  cavalier_a_terre: "il est mis À terre en selle",
+};
+
+/**
+ * La monture déplacée contre son gré, le cavalier ou la monture mis À terre :
+ * le cavalier fait une sauvegarde de Dextérité DD 10, ou tombe À terre à 1,5 m
+ * de sa monture. La cause ne change pas le jet ; elle se dit dans le fait.
+ */
+export function chuteDeSelle(cause: CauseDeChute): { dd: number; caracteristique: Ability; raison: string } {
+  return { dd: donnees.monte.ddChute, caracteristique: "dex", raison: RAISON_DE_CHUTE[cause] };
+}
