@@ -65,8 +65,8 @@ export async function lireZonesDuPlan(
   if (visibles.size === 0) return { ok: true, zones: [], liberations: [], conduites: [] };
   const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
   const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
-  // Son personnage : lu seulement quand une zone laisse s'en libérer, ou qu'un mur peut être le sien (V4-143).
-  const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape) || e.zone?.wall) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
+  // Son personnage : lu seulement quand une zone laisse s'en libérer, qu'un mur peut être le sien (V4-143), ou une lanterne sourde (V4-187).
+  const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape) || e.zone?.wall || e.faisceau) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
   const miennes = mine ? lignes.filter((l) => l.entity_id === mine) : [];
   return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles, false, (e) => mine !== null && e.bearer === mine), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes), conduites: [] };
 }

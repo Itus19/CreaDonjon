@@ -1,5 +1,5 @@
 import { distance, type Point } from "./geometry";
-import type { Lighting, LightSource } from "./perception";
+import { dansLeFaisceau, type Lighting, type LightSource } from "./perception";
 import type { SpacePlan } from "../worldgen/spacePlan";
 
 /**
@@ -184,6 +184,8 @@ export function planLight(plan: SpacePlan, input: PlanLightInput): PlanLight {
 
   for (const s of sources) {
     for (const i of sightWith(plan, opaque, s.pos, s.bright + s.dim)) {
+      // V4-187 : une lanterne sourde tournée n'éclaire que son cône.
+      if (s.vers !== undefined && !dansLeFaisceau(s, cellCenter(plan, i))) continue;
       const d = distance(s.pos, cellCenter(plan, i));
       const here = d <= s.bright + EPS ? LIGHT_LEVEL.bright : LIGHT_LEVEL.dim;
       if (here > light[i]!) light[i] = here;

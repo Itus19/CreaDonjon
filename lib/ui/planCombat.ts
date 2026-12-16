@@ -401,6 +401,43 @@ export interface ZoneDurable {
   duree?: DureeDeZone;
   /** V4-143 : la zone est un mur (miroir de `MurDuPlan`, côté serveur). */
   mur?: MurDurable;
+  /** V4-187 (esquisse A) : une ligne de vent dirigée depuis son porteur (miroir de `LigneDuPlan`). */
+  ligne?: LigneDurable;
+  /** V4-187 (esquisse A) : le cône d'une lanterne sourde (miroir de `FaisceauDuPlan`). */
+  faisceau?: FaisceauDurable;
+  /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton, peinte seulement dans la pénombre ou le noir. */
+  halo?: { vive: number; faible: number };
+}
+
+/** V4-187 (esquisse A) — une lanterne sourde : sa direction (`null` : pas encore tournée), sa portée, la fiche qui la porte. */
+export interface FaisceauDurable {
+  angle: number | null;
+  vive: number;
+  faible: number;
+  entityId: string;
+  tournable: boolean;
+}
+
+/** Le cône d'une lanterne sourde depuis son porteur : vers `vers` (l'aperçu qui suit le doigt), sinon selon son angle. */
+export function coneDeLanterne(f: Pick<FaisceauDurable, "angle" | "vive" | "faible">, depuis: Point, vers?: Point): ContourZone | null {
+  const r = f.angle === null ? null : (f.angle * Math.PI) / 180;
+  const aim = vers ?? (r === null ? undefined : { x: depuis.x + Math.cos(r), y: depuis.y + Math.sin(r) });
+  return contourZone({ shape: "cone", size: f.vive + f.faible, origin: "self" }, depuis, aim);
+}
+
+/** V4-187 (esquisse A) — une ligne de vent (Bourrasque) : sa direction (`null` : elle attend la touche), sa taille. */
+export interface LigneDurable {
+  angle: number | null;
+  longueur: number;
+  largeur: number;
+  dirigeable: boolean;
+}
+
+/** Le dessin d'une ligne de vent depuis son porteur : vers `vers` (l'aperçu qui suit le doigt), sinon selon son angle. */
+export function ligneDeVent(ligne: Pick<LigneDurable, "angle" | "longueur" | "largeur">, depuis: Point, vers?: Point): ContourZone | null {
+  const r = ligne.angle === null ? null : (ligne.angle * Math.PI) / 180;
+  const aim = vers ?? (r === null ? undefined : { x: depuis.x + Math.cos(r), y: depuis.y + Math.sin(r) });
+  return contourZone({ shape: "line", size: ligne.longueur, width: ligne.largeur, origin: "self" }, depuis, aim);
 }
 
 /** V4-143 — un mur sur le plan : sa forme, son orientation, son côté actif. */
@@ -415,6 +452,24 @@ export interface MurDurable {
   bloquePassage: boolean;
   bloqueVue: boolean;
   posable: boolean;
+  /** V4-179 (esquisse A) : un mur qu'on brise, pan par pan (miroir de `PansDuPlan`). */
+  pans?: { nombre: number; longueur: number; ca: number; pv: number; degats: [number, number][]; breches: number[] };
+  /** V4-179 : les sorts qui le font tomber d'un coup. */
+  tombeSous?: string[];
+  /** V4-181 : sa première pose repousse qui est pris dedans ; le lanceur choisit le côté de chacun. */
+  repousseALaPose?: boolean;
+  /** V4-181 (esquisse A) : un mur en couches (Mur prismatique), détruites une à une (miroir de `CouchesDuPlan`). */
+  couches?: CouchesDurables;
+  /** V4-181 (esquisse A) : un mur à forme libre, posé par coudes (Mur de vent). */
+  formeLibre?: boolean;
+  /** V4-181 : son tracé à coudes, en points relatifs à son jeton. */
+  trace?: Point[];
+}
+
+/** V4-181 — les couches d'un mur, dans l'ordre (de la rouge à la violette) : tombée ou non, et ce qui la défait. */
+export interface CouchesDurables {
+  ca: number;
+  liste: { id: string; label: string; tombee: boolean; degats: number; seuil: number | null; typeDeDegats: string | null; sorts: string[] }[];
 }
 
 /** Durée d'une zone (miroir de `DureeDeLaZone`, côté serveur). */
@@ -451,17 +506,44 @@ const TEINTES: readonly { teinte: string; texte: string }[] = [
   { teinte: "fill-players/15 stroke-players/60", texte: "fill-players" },
 ];
 const OPAQUE = { teinte: "fill-black/70 stroke-edge-strong", texte: "fill-ink-soft" };
+/** V4-187 (esquisse A du halo) : les deux cercles dorés d'une lumière. */
+export const HALO_FAIBLE = "fill-accent/10 stroke-accent/35 [stroke-dasharray:4_3]";
+export const HALO_VIVE = "fill-accent/20 stroke-none";
 
 /** Les zones à peindre : leur forme autour de leur jeton central ; une zone dont le jeton n'est pas posé n'est nulle part. */
-export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[]): ZonePeinte[] {
+export function zonesPeintes(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[], lumiere?: Lumiere | string | null): ZonePeinte[] {
   const out: ZonePeinte[] = [];
+  const sombre = lumiere === "dim" || lumiere === "dark";
   zones.forEach((z, i) => {
     const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
     if (!centre) return;
+    if (z.halo) {
+      // V4-187 (esquisse A du halo) : un anneau pâle en pointillés (lumière faible), un disque doré (vive) ; rien en pleine lumière.
+      if (!sombre) return;
+      const pres = { x: centre.x, y: centre.y };
+      if (z.halo.faible > 0) out.push({ id: `${z.id}:faible`, label: "", contour: { type: "cercle", centre: pres, rayon: z.halo.vive + z.halo.faible }, teinte: HALO_FAIBLE, texte: "fill-accent", opaque: false, etiquette: pres });
+      if (z.halo.vive > 0) out.push({ id: `${z.id}:vive`, label: "", contour: { type: "cercle", centre: pres, rayon: z.halo.vive }, teinte: HALO_VIVE, texte: "fill-accent", opaque: false, etiquette: pres });
+      return;
+    }
     if (z.mur) {
       const peint = murPeint(z.mur, centre);
       const couleur = z.mur.bloqueVue ? OPAQUE : TEINTES[i % TEINTES.length];
       out.push({ id: z.id, label: z.label, ...peint, teinte: couleur.teinte, texte: couleur.texte, opaque: false });
+      return;
+    }
+    if (z.faisceau) {
+      // V4-187 : une lanterne sourde pas encore tournée n'est pas peinte (elle éclaire en rond, comme une torche).
+      const cone = coneDeLanterne(z.faisceau, centre);
+      if (!cone) return;
+      out.push({ id: z.id, label: z.label, contour: cone, teinte: "fill-accent/10 stroke-accent/40", texte: "fill-accent", opaque: false, etiquette: { x: centre.x, y: centre.y - 0.6 } });
+      return;
+    }
+    if (z.ligne) {
+      // V4-187 : une ligne de vent pas encore dirigée n'est nulle part.
+      const trace = ligneDeVent(z.ligne, centre);
+      if (!trace) return;
+      const couleur = TEINTES[i % TEINTES.length];
+      out.push({ id: z.id, label: z.label, contour: trace, teinte: couleur.teinte, texte: couleur.texte, opaque: false, etiquette: { x: centre.x, y: centre.y - 0.6 } });
       return;
     }
     const contour = contourZone({ shape: z.forme === "carre" ? "cube" : "sphere", size: z.taille, origin: "point" }, centre);
@@ -483,6 +565,51 @@ export function boutsDUnMur(mur: Pick<MurDurable, "angle" | "taille">, centre: P
   ];
 }
 
+// --- V4-181 (esquisse A) : le Mur de vent posé à coudes ---
+
+/** La longueur d'un tracé à coudes (mètres). */
+export function longueurDesCoudes(coudes: readonly Point[]): number {
+  return coudes.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - coudes[i]!.x, q.y - coudes[i]!.y), 0);
+}
+
+/** Ce qui reste à tracer (mètres, au dixième), jamais moins de 0. */
+export function longueurRestante(coudes: readonly Point[], tailleMax: number): number {
+  return Math.max(0, Math.round((tailleMax - longueurDesCoudes(coudes)) * 10) / 10);
+}
+
+/**
+ * Une touche ajoute un coude ; le dernier tronçon est coupé à la longueur qui reste (le serveur recoupe de
+ * même). Une touche sur le dernier coude, ou quand tout est tracé, ne change rien.
+ */
+export function ajouterUnCoude(coudes: readonly Point[], p: Point, tailleMax: number): Point[] {
+  const prec = coudes.at(-1);
+  if (!prec) return [p];
+  const d = Math.hypot(p.x - prec.x, p.y - prec.y);
+  const reste = tailleMax - longueurDesCoudes(coudes);
+  if (d < 0.05 || reste <= 0.05) return [...coudes];
+  const t = Math.min(1, reste / d);
+  return [...coudes, { x: Math.round((prec.x + (p.x - prec.x) * t) * 100) / 100, y: Math.round((prec.y + (p.y - prec.y) * t) * 100) / 100 }];
+}
+
+/** Une bande d'épaisseur `largeur` autour d'un tracé à coudes (un polygone : un bord à l'aller, l'autre au retour). */
+export function bandeDesCoudes(points: readonly Point[], largeur: number): Point[] {
+  const h = largeur / 2;
+  const normale = (a: Point, b: Point) => {
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
+  };
+  const normales = points.map((_, i) => {
+    const avant = i > 0 ? normale(points[i - 1]!, points[i]!) : null;
+    const apres = i < points.length - 1 ? normale(points[i]!, points[i + 1]!) : null;
+    const n = avant && apres ? { x: (avant.x + apres.x) / 2, y: (avant.y + apres.y) / 2 } : (avant ?? apres)!;
+    const l = Math.hypot(n.x, n.y) || 1;
+    return { x: n.x / l, y: n.y / l };
+  });
+  const gauche = points.map((p, i) => ({ x: p.x + normales[i]!.x * h, y: p.y + normales[i]!.y * h }));
+  const droite = points.map((p, i) => ({ x: p.x - normales[i]!.x * h, y: p.y - normales[i]!.y * h }));
+  return [...gauche, ...droite.reverse()];
+}
+
 /**
  * V4-143 — le dessin d'un mur : une bande fine le long du tracé (au moins
  * 30 cm, pour qu'on la voie), ou un anneau ; et la bande de son côté actif
@@ -494,6 +621,11 @@ export function murPeint(mur: MurDurable, centre: Point): Pick<ZonePeinte, "cont
   if (mur.forme === "anneau") {
     const bande: ContourZone | undefined = portee > 0 ? { type: "cercle", centre, rayon: mur.cote === "inside" ? Math.max(0.1, mur.taille - portee / 2) : mur.taille + portee / 2 } : undefined;
     return { contour: { type: "cercle", centre, rayon: mur.taille }, etiquette: { x: centre.x, y: centre.y - mur.taille }, traitSeul: true, ...(bande ? { bande } : {}) };
+  }
+  if (mur.trace && mur.trace.length >= 2) {
+    // V4-181 : un tracé à coudes (Mur de vent) : une bande qui suit chaque tronçon.
+    const pts = mur.trace.map((p) => ({ x: centre.x + p.x, y: centre.y + p.y }));
+    return { contour: { type: "polygone", points: bandeDesCoudes(pts, Math.max(mur.epaisseur, 0.3)) }, etiquette: { x: centre.x, y: centre.y - 0.6 } };
   }
   const [a, b] = boutsDUnMur(mur, centre);
   const contour = contourZone({ shape: "line", size: mur.taille, width: Math.max(mur.epaisseur, 0.3), origin: "point" }, a, b) ?? { type: "polygone" as const, points: [a, b] };
@@ -507,4 +639,123 @@ export function murPeint(mur: MurDurable, centre: Point): Pick<ZonePeinte, "cont
     bande = { type: "polygone", points: [a, b, { x: b.x + nx, y: b.y + ny }, { x: a.x + nx, y: a.y + ny }] };
   }
   return { contour, etiquette: { x: centre.x, y: centre.y - 0.6 }, ...(bande ? { bande } : {}) };
+}
+
+// --- V4-179 (esquisse A) : un mur qu'on brise, pan par pan ---
+
+/** Un pan de mur touché sur le plan : ce que sa petite carte montre, et de quoi le viser. */
+export interface PanDeMurTouche {
+  zoneId: string;
+  /** L'objet du sort du mur : la cible du jet. */
+  objetId: string;
+  rang: number;
+  /** « Mur de glace, pan 5 ». */
+  label: string;
+  /** `null` : un mur sans pans, qu'un sort fait tomber d'un coup (`tombeSous`). */
+  ca: number | null;
+  pv: number;
+  restants: number;
+  tombeSous?: string[];
+  /** V4-181 (esquisse A) : un pan tombé (une brèche) et ses voisins encore debout, que le MJ peut faire s'effondrer. */
+  tombe?: { voisins: number[] };
+  /** V4-181 (esquisse A) : un mur en couches ; `rang` est la couche du dessus, la première debout. */
+  couches?: CouchesDurables["liste"];
+}
+
+/** La place d'un point le long du tracé d'un mur : sa distance au tracé et son abscisse (mètres, depuis le premier bout ; l'angle × rayon pour un anneau). */
+function surLeTrace(mur: MurDurable, centre: Point, p: Point): { distance: number; abscisse: number; longueur: number } {
+  if (mur.forme === "anneau") {
+    const d = Math.hypot(p.x - centre.x, p.y - centre.y);
+    const angle = Math.atan2(p.y - centre.y, p.x - centre.x);
+    return { distance: Math.abs(d - mur.taille), abscisse: (angle < 0 ? angle + 2 * Math.PI : angle) * mur.taille, longueur: 2 * Math.PI * mur.taille };
+  }
+  const [a, b] = boutsDUnMur(mur, centre);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return { distance: Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)), abscisse: t * Math.sqrt(l2), longueur: Math.sqrt(l2) };
+}
+
+/** Un point le long du tracé, à cette abscisse. */
+function pointDuTrace(mur: MurDurable, centre: Point, abscisse: number): Point {
+  if (mur.forme === "anneau") {
+    const angle = mur.taille === 0 ? 0 : abscisse / mur.taille;
+    return { x: centre.x + Math.cos(angle) * mur.taille, y: centre.y + Math.sin(angle) * mur.taille };
+  }
+  const [a, b] = boutsDUnMur(mur, centre);
+  const t = mur.taille === 0 ? 0 : abscisse / mur.taille;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/**
+ * Le pan de mur sous le doigt : le mur qu'on brise (ou qu'un sort fait
+ * tomber) dont le tracé passe à moins d'une demi-case du point. Une brèche ne
+ * se touche plus. Mêmes conventions que le noyau (`panDuPoint`).
+ */
+export function panDeMurSous(zones: readonly ZoneDurable[], jetons: readonly Pick<JetonPlan, "id" | "pos">[], p: Point): PanDeMurTouche | null {
+  for (const z of zones) {
+    const mur = z.mur;
+    if (!mur || (!mur.pans && !mur.tombeSous && !mur.couches)) continue;
+    const centre = jetons.find((j) => j.id === z.ancreId)?.pos;
+    if (!centre) continue;
+    const trace = surLeTrace(mur, centre, p);
+    if (trace.distance > Math.max(mur.epaisseur / 2, 0.75)) continue;
+    if (mur.couches) {
+      const rang = mur.couches.liste.findIndex((c) => !c.tombee);
+      const dessus = mur.couches.liste[rang];
+      if (!dessus) continue;
+      const pv = dessus.seuil ?? 0;
+      return { zoneId: z.id, objetId: z.ancreId, rang, label: `${z.label}, couche ${dessus.label}`, ca: mur.couches.ca, pv, restants: Math.max(0, pv - dessus.degats), couches: mur.couches.liste };
+    }
+    if (!mur.pans) return { zoneId: z.id, objetId: z.ancreId, rang: 0, label: z.label, ca: null, pv: 0, restants: 0, tombeSous: mur.tombeSous ?? [] };
+    const rang = Math.min(mur.pans.nombre - 1, Math.max(0, Math.floor(trace.abscisse / mur.pans.longueur)));
+    if (mur.pans.breches.includes(rang)) {
+      return { zoneId: z.id, objetId: z.ancreId, rang, label: `${z.label}, pan ${rang + 1}`, ca: mur.pans.ca, pv: mur.pans.pv, restants: 0, tombe: { voisins: voisinsDebout(mur.pans, rang, mur.forme === "anneau") } };
+    }
+    const subis = mur.pans.degats.find(([r]) => r === rang)?.[1] ?? 0;
+    return {
+      zoneId: z.id,
+      objetId: z.ancreId,
+      rang,
+      label: `${z.label}, pan ${rang + 1}`,
+      ca: mur.pans.ca,
+      pv: mur.pans.pv,
+      restants: Math.max(0, mur.pans.pv - subis),
+      ...(mur.tombeSous ? { tombeSous: mur.tombeSous } : {}),
+    };
+  }
+  return null;
+}
+
+/** V4-181 — les pans contigus d'un pan, encore debout (un anneau se referme : le dernier touche le premier). */
+export function voisinsDebout(pans: { nombre: number; breches: number[] }, rang: number, anneau: boolean): number[] {
+  const n = pans.nombre;
+  const autour = [rang - 1, rang + 1].map((r) => (anneau ? (r + n) % n : r)).filter((r) => r >= 0 && r < n && r !== rang);
+  return [...new Set(autour)].filter((r) => !pans.breches.includes(r));
+}
+
+/** Le dessin des pans : un trait à chaque jointure, et le tracé de chaque brèche (des points le long du tracé, pour un anneau). */
+export function traitsDesPans(mur: MurDurable, centre: Point): { jointures: [Point, Point][]; breches: Point[][] } {
+  const pans = mur.pans;
+  if (!pans) return { jointures: [], breches: [] };
+  const longueur = mur.forme === "anneau" ? 2 * Math.PI * mur.taille : mur.taille;
+  const demi = Math.max(mur.epaisseur, 0.3) / 2 + 0.25;
+  const jointures: [Point, Point][] = [];
+  for (let r = 1; r < pans.nombre; r++) {
+    const p = pointDuTrace(mur, centre, r * pans.longueur);
+    // La normale au tracé en ce point.
+    const n = mur.forme === "anneau" ? { x: (p.x - centre.x) / (mur.taille || 1), y: (p.y - centre.y) / (mur.taille || 1) } : { x: -Math.sin((mur.angle * Math.PI) / 180), y: Math.cos((mur.angle * Math.PI) / 180) };
+    jointures.push([
+      { x: p.x - n.x * demi, y: p.y - n.y * demi },
+      { x: p.x + n.x * demi, y: p.y + n.y * demi },
+    ]);
+  }
+  const breches = pans.breches.map((r) => {
+    const de = r * pans.longueur;
+    const a = Math.min(longueur, (r + 1) * pans.longueur);
+    const pas = Math.max(1, Math.ceil((a - de) / 0.5));
+    return Array.from({ length: pas + 1 }, (_, i) => pointDuTrace(mur, centre, de + ((a - de) * i) / pas));
+  });
+  return { jointures, breches };
 }

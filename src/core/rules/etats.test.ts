@@ -104,6 +104,13 @@ describe("D8 — les restrictions d'actions", () => {
     expect(interditParEtats(p, "reaction", EMPTY_TURN_BUDGET)).toBe("effect");
     expect(interditParEtats(p, "action", EMPTY_TURN_BUDGET)).toBeNull();
   });
+
+  it("V4-181 — Forme gazeuse : aucune attaque, même la suivante d'une action Attaque ouverte ; l'action reste permise", () => {
+    const p = profilDEtats({ conditions: [], effets: [{ sourceId: "mage", restrictions: ["no_attack"] }] });
+    expect(interditParEtats(p, "attack", EMPTY_TURN_BUDGET)).toBe("effect");
+    expect(interditParEtats(p, "attack", { ...EMPTY_TURN_BUDGET, attacks: 1 })).toBe("effect");
+    expect(interditParEtats(p, "action", EMPTY_TURN_BUDGET)).toBeNull();
+  });
 });
 
 describe("D9 — les jets subis", () => {

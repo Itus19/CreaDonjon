@@ -13665,7 +13665,7 @@
     }
   },
   "wall-of-fire": {
-    "_regle": "Mur de feu (sort, niveau 4, concentration 1 minute) : un mur opaque droit de 18 m (ou un anneau de 6 m de diamètre), 30 cm d'épaisseur, posé sur l'objet du sort ; le côté choisi au lancement inflige 5d8 feu à qui termine son tour à 3 m ou moins de ce côté ; entrer dans le mur ou y finir son tour inflige les mêmes dégâts ; +1d8 par niveau au-delà du 4e (V4-143 : mur posé par deux touches sur le plan, côté brûlant retourné d'une touche, vue coupée).",
+    "_regle": "Mur de feu (sort, niveau 4, concentration 1 minute) : un mur opaque droit de 18 m (ou un anneau de 6 m de diamètre), 30 cm d'épaisseur, posé sur l'objet du sort ; le côté choisi au lancement inflige 5d8 feu à qui termine son tour à 3 m ou moins de ce côté ; entrer dans le mur ou y finir son tour inflige les mêmes dégâts ; +1d8 par niveau au-delà du 4e (V4-143 : mur posé par deux touches sur le plan, côté brûlant retourné d'une touche, vue coupée ; V4-179 : à son apparition, sauvegarde de Dextérité de qui est dans le mur, moitié des dégâts sur une réussite).",
     "activation": {
       "activations": [
         {
@@ -13774,6 +13774,39 @@
             "hits": [
               {
                 "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "fire"
+                }
+              },
+              {
+                "when": [
                   "enter",
                   "turn_end"
                 ],
@@ -13861,6 +13894,39 @@
             "hits": [
               {
                 "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "fire"
+                }
+              },
+              {
+                "when": [
                   "enter",
                   "turn_end"
                 ],
@@ -13920,19 +13986,10 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Quand le mur apparaît, chaque créature prise dans sa zone effectue un jet de sauvegarde de Dextérité",
-          "missing": "Les dégâts à l'apparition du mur se jouent à la main (la pose n'est pas une entrée).",
-          "brick": "other"
-        }
-      ]
     }
   },
   "wall-of-force": {
-    "_regle": "Mur de force (sort, niveau 5, concentration 10 minutes) : un mur invisible de dix pans de 3 m (une surface droite de 30 m) ou un globe de 3 m de rayon, posé sur l'objet du sort ; rien ne le franchit physiquement (V4-143 : mur qui bloque le passage, abri total derrière).",
+    "_regle": "Mur de force (sort, niveau 5, concentration 10 minutes) : un mur invisible de dix pans de 3 m (une surface droite de 30 m) ou un globe de 3 m de rayon, posé sur l'objet du sort ; rien ne le franchit physiquement (V4-143 : mur qui bloque le passage, abri total derrière ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient) ; la Désintégration le fait tomber d'un coup (V4-179).",
     "activation": {
       "activations": [
         {
@@ -14038,7 +14095,11 @@
             "affects": "all",
             "self": true,
             "wall": {
-              "blocks_movement": true
+              "blocks_movement": true,
+              "pushes_out": true,
+              "destroyed_by": [
+                "disintegrate"
+              ]
             }
           }
         },
@@ -14068,7 +14129,11 @@
             "affects": "all",
             "self": true,
             "wall": {
-              "blocks_movement": true
+              "blocks_movement": true,
+              "pushes_out": true,
+              "destroyed_by": [
+                "disintegrate"
+              ]
             }
           }
         }
@@ -14076,16 +14141,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
-          "missing": "Le MJ déplace la créature à la main ; prise dans le mur, elle peut en sortir.",
-          "brick": "other"
-        },
-        {
-          "text": "Le sort désintégration détruit en revanche le mur instantanément.",
-          "missing": "Désintégration contre le mur se joue à la main (finir l'effet).",
-          "brick": "other"
-        },
         {
           "text": "composée de dix pans de 3 m sur 3",
           "missing": "Les pans sont toujours alignés en une seule ligne droite.",
@@ -14095,7 +14150,7 @@
     }
   },
   "wall-of-stone": {
-    "_regle": "Mur de pierre (sort, niveau 5, concentration 10 minutes) : un mur de pierre de dix pans de 3 m (une ligne de 30 m), 15 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage et la vue (V4-143 : mur).",
+    "_regle": "Mur de pierre (sort, niveau 5, concentration 10 minutes) : un mur de pierre de dix pans de 3 m (une ligne de 30 m), 15 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage et la vue (V4-143 : mur ; V4-179 : à son apparition, qui est dans le mur en est repoussé du côté où il se tient ; chaque pan de 3 m a CA 15 et 180 PV (15 cm d'épaisseur), une brèche s'ouvre à 0 PV ; la Désintégration ouvre un pan).",
     "activation": {
       "activations": [
         {
@@ -14161,7 +14216,20 @@
             "self": true,
             "wall": {
               "blocks_movement": true,
-              "blocks_sight": true
+              "blocks_sight": true,
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 15,
+                "hp": 180,
+                "immune": [
+                  "poison",
+                  "psychic"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
             }
           }
         }
@@ -14169,16 +14237,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "Si le mur traverse l’espace d’une créature à son apparition, la créature est repoussée du côté du mur que vous choisissez.",
-          "missing": "Le MJ déplace la créature à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Chaque pan présente une CA de 15 et dispose de 30 points de vie par tranche de 2,5 cm d’épaisseur",
-          "missing": "Ouvrir une brèche dans le mur se joue à la main.",
-          "brick": "other"
-        },
         {
           "text": "Le mur peut prendre toute forme de votre choix",
           "missing": "Le mur est toujours une ligne droite ; pont, rampe et créneaux se jouent à la main.",
@@ -14188,12 +14246,17 @@
           "text": "Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent",
           "missing": "Le mur permanent se garde à la main sur le plan (obstacles peints).",
           "brick": "other"
+        },
+        {
+          "text": "ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ",
+          "missing": "L’effondrement des pans voisins se décide à la main.",
+          "brick": "other"
         }
       ]
     }
   },
   "silence": {
-    "_regle": "Silence (sort, niveau 2, rituel, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 36 m ; les créatures entièrement dedans sont Assourdies et ne peuvent lancer aucun sort à composante verbale (V4-143 : zone posée sur l'objet du sort, D6).",
+    "_regle": "Silence (sort, niveau 2, rituel, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 36 m ; les créatures entièrement dedans sont Assourdies, immunisées aux dégâts de tonnerre, et ne peuvent lancer aucun sort à composante verbale (V4-143 : zone posée sur l'objet du sort, D6 ; V4-179 : immunité au tonnerre par la zone).",
     "activation": {
       "activations": [
         {
@@ -14258,6 +14321,848 @@
             "self": true,
             "scene": {
               "silence": true
+            },
+            "modifiers": [
+              {
+                "target": "immune.thunder",
+                "op": "add",
+                "value": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "blade-barrier": {
+    "_regle": "Barrière de lames (sort, niveau 6, concentration 10 minutes) : un mur de lames droit de 30 m (ou un anneau de 18 m de diamètre), 1,50 m d'épaisseur, posé sur l'objet du sort ; Abri supérieur pour qui est derrière, terrain difficile dans le mur ; qui s'y trouve à son apparition, y entre ou y finit son tour fait une sauvegarde de Dextérité, 6d10 force, la moitié sur une réussite, une fois par tour (V4-179).",
+    "activation": {
+      "activations": [
+        {
+          "id": "blade-barrier",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "blade-barrier",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "blade-barrier"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Straight wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "blade-barrier",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "blade-barrier"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Anneau",
+                "en": "Ringed wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "blade-barrier",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "blade-barrier-ring"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur de lames tourbillonnantes d’énergie magique."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "blade-barrier",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 30,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 6
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "force"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "cover": "three_quarters"
+            }
+          }
+        },
+        {
+          "id": "blade-barrier-ring",
+          "label": {
+            "fr": "Barrière de lames",
+            "en": "Blade Barrier"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 9,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 6
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "force"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "cover": "three_quarters"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "wall-of-thorns": {
+    "_regle": "Mur d'épines (sort, niveau 6, concentration 10 minutes) : une haie d'épines droite de 18 m (ou un anneau de 6 m de diamètre), 1,50 m d'épaisseur, posée sur l'objet du sort ; elle bloque la vue ; à son apparition, sauvegarde de Dextérité, 7d8 perforants ; y entrer ou y finir son tour, sauvegarde de Dextérité, 7d8 tranchants, une fois par tour ; la moitié sur une réussite ; +1d8 par niveau au-delà du 6e (V4-179) ; chaque mètre parcouru dans la haie en coûte quatre (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wall-of-thorns",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wall-of-thorns",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wall-of-thorns"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Straight wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-thorns",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-thorns"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Anneau",
+                "en": "Ringed wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-thorns",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-thorns-ring"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur fait d’un enchevêtrement végétal hérissé d’épines acérées."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wall-of-thorns",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 18,
+              "width": 1.5,
+              "height": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "piercing"
+                }
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "blocks_sight": true,
+              "movement_cost": 4
+            }
+          }
+        },
+        {
+          "id": "wall-of-thorns-ring",
+          "label": {
+            "fr": "Mur d'épines",
+            "en": "Wall of Thorns"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 3,
+              "width": 1.5,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "piercing"
+                }
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ],
+            "scene": {
+              "difficult_terrain": true
+            },
+            "wall": {
+              "blocks_sight": true,
+              "movement_cost": 4
+            }
+          }
+        }
+      ]
+    }
+  },
+  "wall-of-ice": {
+    "_regle": "Mur de glace (sort, niveau 6, concentration 10 minutes) : un mur de glace plat de dix pans de 3 m (une ligne de 30 m), ou un globe de 3 m de rayon, 30 cm d'épaisseur, posé sur l'objet du sort ; il bloque le passage ; à son apparition, qui est dans le mur en est repoussé du côté où il se tient, puis fait une sauvegarde de Dextérité, 10d6 froid, la moitié sur une réussite ; +2d6 par niveau au-delà du 6e ; chaque section de 3 m a CA 12 et 30 PV, immunisée au froid, au poison et au psychique, vulnérable au feu ; une brèche s'ouvre à 0 PV (V4-179) ; traverser la nappe d'air glacial d'une brèche, une fois par tour : sauvegarde de Constitution, 5d6 froid, moitié sur une réussite, +1d6 par niveau au-delà du 6e (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wall-of-ice",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 6
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wall-of-ice",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wall-of-ice"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur plat",
+                "en": "Flat wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-ice",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-ice"
+                }
+              ]
+            },
+            {
+              "id": "ring",
+              "label": {
+                "fr": "Globe",
+                "en": "Globe"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "wall-of-ice",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "wall-of-ice-globe"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous créez un mur de glace sur une surface solide à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wall-of-ice",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 30,
+              "width": 0.3,
+              "height": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "mul",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 2
+                            },
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "where": "breach",
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_movement": true,
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 12,
+                "hp": 30,
+                "immune": [
+                  "cold",
+                  "poison",
+                  "psychic"
+                ],
+                "vulnerable": [
+                  "fire"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "wall-of-ice-globe",
+          "label": {
+            "fr": "Mur de glace",
+            "en": "Wall of Ice"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 3,
+              "width": 0.3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "mul",
+                          "args": [
+                            {
+                              "op": "num",
+                              "value": 2
+                            },
+                            {
+                              "op": "ref",
+                              "name": "slot.level"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "num",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "where": "breach",
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "op": "ref",
+                          "name": "slot.level"
+                        },
+                        {
+                          "op": "num",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_movement": true,
+              "pushes_out": true,
+              "panels": {
+                "length": 3,
+                "ac": 12,
+                "hp": 30,
+                "immune": [
+                  "cold",
+                  "poison",
+                  "psychic"
+                ],
+                "vulnerable": [
+                  "fire"
+                ],
+                "broken_by": [
+                  "disintegrate"
+                ]
+              }
             }
           }
         }
@@ -14266,9 +15171,1313 @@
     "coverage": {
       "gaps": [
         {
-          "text": "ont l’Immunité contre les dégâts de tonnerre",
-          "missing": "L'immunité au tonnerre dans la sphère se joue à la main.",
+          "text": "la créature est repoussée du côté du mur que vous choisissez",
+          "missing": "Le moteur repousse chaque créature du côté où elle se tient ; un autre côté se joue à la main.",
           "brick": "other"
+        }
+      ]
+    }
+  },
+  "wind-wall": {
+    "_regle": "Mur de vent (sort, niveau 3, concentration 1 minute) : un mur de vent droit de 15 m, 4,50 m de haut et 30 cm d'épaisseur, posé sur l'objet du sort ; à son apparition, qui est dans le mur fait une sauvegarde de Force, 4d8 contondants, la moitié sur une réussite ; une flèche, un carreau ou un autre projectile ordinaire tiré à travers le mur dévie vers le haut et rate; une créature qui vole, de taille P ou moins, ou sous Forme gazeuse, ne le traverse pas ; un gaz (brouillard, nuage) ne passe pas où il se dresse (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "wind-wall",
+          "label": {
+            "fr": "Mur de vent",
+            "en": "Wind Wall"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "wind-wall",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "wind-wall"
+            }
+          ],
+          "variants": [],
+          "passages": {
+            "effects.0": "Un mur de vent fort se dresse depuis le sol en un point que vous choisissez à portée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "wind-wall",
+          "label": {
+            "fr": "Mur de vent",
+            "en": "Wind Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 15,
+              "width": 0.3,
+              "height": 4.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 4
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "bludgeoning"
+                }
+              }
+            ],
+            "wall": {
+              "blocks_projectiles": true,
+              "free_shape": true,
+              "repels_gas": true,
+              "bars": {
+                "flying_up_to": "small",
+                "conditions": [
+                  "forme_gazeuse"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "prismatic-wall": {
+    "_regle": "Mur prismatique (sort, niveau 9, 10 minutes, sans concentration) : un mur opaque de 27 m de long, 9 m de haut et 2,5 cm d'épaisseur (ou un globe de 9 m de diamètre), posé sur l'objet du sort ; posé là où se tient une créature, le sort prend fin sans effet ; le lanceur et les créatures désignées au lancement le traversent sans risque ; une autre créature qui voit et approche à 6 m ou moins du mur, ou y commence son tour : sauvegarde de Constitution, Aveuglée 1 minute ; qui y entre traverse ses sept couches, une sauvegarde de Dextérité chacune : 12d6 feu, acide, foudre, poison, froid (moitié sur une réussite), puis Entravé (indigo : sauvegarde de Constitution à la fin de chacun de ses tours, trois réussites la libèrent, trois échecs la pétrifient), puis Aveuglé (violette : sauvegarde de Sagesse au début du tour suivant du lanceur ; réussie, l'état prend fin ; ratée, il prend fin et la créature quitte le plan pour un autre plan d'existence) ; flèches et carreaux ordinaires, sorts : rien ne le traverse (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "prismatic-wall",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 9
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "prismatic-wall",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "prismatic-wall"
+            }
+          ],
+          "variants": [
+            {
+              "id": "line",
+              "label": {
+                "fr": "Mur droit",
+                "en": "Wall"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "prismatic-wall",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "prismatic-wall"
+                }
+              ]
+            },
+            {
+              "id": "globe",
+              "label": {
+                "fr": "Globe",
+                "en": "Globe"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "prismatic-wall",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "prismatic-wall-globe"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Un plan multicolore de lueurs chatoyantes s’érige sous forme d’un mur vertical opaque centré sur un point à portée"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "prismatic-wall",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 27,
+              "width": 0.025,
+              "height": 9,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": false,
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "fire"
+                },
+                "layer": "rouge"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                },
+                "layer": "orange"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "lightning"
+                },
+                "layer": "jaune"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "poison"
+                },
+                "layer": "verte"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                },
+                "layer": "bleue"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ],
+                "hold": {
+                  "repeat_save": {
+                    "ability": "con",
+                    "dc": {
+                      "op": "ref",
+                      "name": "spell_save_dc"
+                    },
+                    "needed": 3,
+                    "on_fail_limit": [
+                      "petrified"
+                    ]
+                  }
+                },
+                "layer": "indigo"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ],
+                "hold": {
+                  "repeat_save": {
+                    "ability": "wis",
+                    "dc": {
+                      "op": "ref",
+                      "name": "spell_save_dc"
+                    },
+                    "on": "source_turn_start",
+                    "needed": 1,
+                    "leaves_plan": true
+                  }
+                },
+                "layer": "violette"
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_start"
+                ],
+                "where": "near",
+                "reach": 6,
+                "needs_sight": true,
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ],
+                "hold": {
+                  "rounds": 10
+                }
+              }
+            ],
+            "scene": {
+              "light": {
+                "bright": 30,
+                "dim": 30
+              }
+            },
+            "wall": {
+              "blocks_sight": true,
+              "blocks_projectiles": true,
+              "blocks_spells": true,
+              "fails_if_occupied": true,
+              "layers": [
+                {
+                  "id": "rouge",
+                  "label": "rouge",
+                  "damage": {
+                    "type": "cold",
+                    "amount": 25
+                  },
+                  "blocks": "projectiles"
+                },
+                {
+                  "id": "orange",
+                  "label": "orange",
+                  "spells": [
+                    "gust-of-wind"
+                  ],
+                  "blocks": "magic_ranged"
+                },
+                {
+                  "id": "jaune",
+                  "label": "jaune",
+                  "damage": {
+                    "type": "force",
+                    "amount": 60
+                  }
+                },
+                {
+                  "id": "verte",
+                  "label": "verte",
+                  "spells": [
+                    "passwall"
+                  ]
+                },
+                {
+                  "id": "bleue",
+                  "label": "bleue",
+                  "damage": {
+                    "type": "fire",
+                    "amount": 25
+                  }
+                },
+                {
+                  "id": "indigo",
+                  "label": "indigo",
+                  "spells": [
+                    "daylight"
+                  ],
+                  "blocks": "spells"
+                },
+                {
+                  "id": "violette",
+                  "label": "violette",
+                  "spells": [
+                    "dispel-magic"
+                  ]
+                }
+              ],
+              "layers_ac": 10
+            }
+          }
+        },
+        {
+          "id": "prismatic-wall-globe",
+          "label": {
+            "fr": "Mur prismatique",
+            "en": "Prismatic Wall"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 4.5,
+              "width": 0.025,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": false,
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "fire"
+                },
+                "layer": "rouge"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                },
+                "layer": "orange"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "lightning"
+                },
+                "layer": "jaune"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "poison"
+                },
+                "layer": "verte"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 12
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                },
+                "layer": "bleue"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ],
+                "hold": {
+                  "repeat_save": {
+                    "ability": "con",
+                    "dc": {
+                      "op": "ref",
+                      "name": "spell_save_dc"
+                    },
+                    "needed": 3,
+                    "on_fail_limit": [
+                      "petrified"
+                    ]
+                  }
+                },
+                "layer": "indigo"
+              },
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ],
+                "hold": {
+                  "repeat_save": {
+                    "ability": "wis",
+                    "dc": {
+                      "op": "ref",
+                      "name": "spell_save_dc"
+                    },
+                    "on": "source_turn_start",
+                    "needed": 1,
+                    "leaves_plan": true
+                  }
+                },
+                "layer": "violette"
+              },
+              {
+                "when": [
+                  "enter",
+                  "turn_start"
+                ],
+                "where": "near",
+                "reach": 6,
+                "needs_sight": true,
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "blinded"
+                ],
+                "hold": {
+                  "rounds": 10
+                }
+              }
+            ],
+            "scene": {
+              "light": {
+                "bright": 30,
+                "dim": 30
+              }
+            },
+            "wall": {
+              "blocks_sight": true,
+              "blocks_projectiles": true,
+              "blocks_spells": true,
+              "fails_if_occupied": true,
+              "layers": [
+                {
+                  "id": "rouge",
+                  "label": "rouge",
+                  "damage": {
+                    "type": "cold",
+                    "amount": 25
+                  },
+                  "blocks": "projectiles"
+                },
+                {
+                  "id": "orange",
+                  "label": "orange",
+                  "spells": [
+                    "gust-of-wind"
+                  ],
+                  "blocks": "magic_ranged"
+                },
+                {
+                  "id": "jaune",
+                  "label": "jaune",
+                  "damage": {
+                    "type": "force",
+                    "amount": 60
+                  }
+                },
+                {
+                  "id": "verte",
+                  "label": "verte",
+                  "spells": [
+                    "passwall"
+                  ]
+                },
+                {
+                  "id": "bleue",
+                  "label": "bleue",
+                  "damage": {
+                    "type": "fire",
+                    "amount": 25
+                  }
+                },
+                {
+                  "id": "indigo",
+                  "label": "indigo",
+                  "spells": [
+                    "daylight"
+                  ],
+                  "blocks": "spells"
+                },
+                {
+                  "id": "violette",
+                  "label": "violette",
+                  "spells": [
+                    "dispel-magic"
+                  ]
+                }
+              ],
+              "layers_ac": 10
+            }
+          }
+        }
+      ]
+    }
+  },
+  "fog-cloud": {
+    "_regle": "Nappe de brouillard (sort, niveau 1, concentration 1 heure) : une Sphère de brouillard de 6 m de rayon en un point à 36 m, Visibilité nulle ; un gaz, qu'un vent fort disperse et qu'un Mur de vent tient à distance (V4-181 : zone posée sur l'objet du sort, D6). V4-181 : 6 m de rayon de plus par niveau d'emplacement au-delà du 1er.",
+    "activation": {
+      "activations": [
+        {
+          "id": "fog-cloud",
+          "label": {
+            "fr": "Nappe de brouillard",
+            "en": "Fog Cloud"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "fog-cloud",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "fog-cloud"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "fog-cloud",
+          "label": {
+            "fr": "Nappe de brouillard",
+            "en": "Fog Cloud"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 60
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "obscured": "heavy",
+              "gas": true
+            },
+            "area_size": {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "num",
+                  "value": 6
+                },
+                {
+                  "op": "ref",
+                  "name": "slot.level"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "stinking-cloud": {
+    "_regle": "Nuage nauséabond (sort, niveau 3, concentration 1 minute) : une Sphère de vapeurs de 6 m de rayon en un point à 27 m, Visibilité nulle ; qui commence son tour dedans : sauvegarde de Constitution ou Empoisonné jusqu'à la fin du tour, sans action ni action Bonus ; un gaz (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "stinking-cloud",
+          "label": {
+            "fr": "Nuage nauséabond",
+            "en": "Stinking Cloud"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "stinking-cloud",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "stinking-cloud"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "stinking-cloud",
+          "label": {
+            "fr": "Nuage nauséabond",
+            "en": "Stinking Cloud"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "obscured": "heavy",
+              "gas": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "turn_start"
+                ],
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "poisoned"
+                ],
+                "hold": {
+                  "until_turn_end": true,
+                  "restrictions": [
+                    "no_action",
+                    "no_bonus_action"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "cloudkill": {
+    "_regle": "Brume mortelle (sort, niveau 5, concentration 10 minutes) : une Sphère de brume de 6 m de rayon en un point à 36 m, Visibilité nulle ; qui s'y trouve quand elle apparaît, qui y entre ou y finit son tour : sauvegarde de Constitution, 5d8 poison (moitié sur une réussite), +1d8 par niveau d'emplacement au-delà du 5e, une fois par tour ; elle s'éloigne du lanceur de 3 m au début de chacun de ses tours ; un gaz (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "cloudkill",
+          "label": {
+            "fr": "Brume mortelle",
+            "en": "Cloudkill"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 5
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "cloudkill",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "cloudkill"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "cloudkill",
+          "label": {
+            "fr": "Brume mortelle",
+            "en": "Cloudkill"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "obscured": "heavy",
+              "gas": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "con",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  },
+                  "half_on_success": true
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 8
+                  },
+                  "damage_type": "poison"
+                }
+              }
+            ],
+            "drift": {
+              "metres": 3,
+              "away_from": "source"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "gaseous-form": {
+    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact, une de plus par niveau d'emplacement au-delà du 3e, devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle, n'attaque ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "gaseous-form",
+          "label": {
+            "fr": "Forme gazeuse",
+            "en": "Gaseous Form"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 1.5,
+              "unit": "m"
+            },
+            "count": {
+              "op": "sub",
+              "args": [
+                {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                {
+                  "op": "num",
+                  "value": 2
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "gaseous-form"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Pour toute la durée, une créature consentante que vous touchez se métamorphose, ainsi que tout ce qu’elle porte, en nuage de brume."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "gaseous-form",
+          "label": {
+            "fr": "Forme gazeuse",
+            "en": "Gaseous Form"
+          },
+          "conditions": [
+            "forme_gazeuse"
+          ],
+          "modifiers": [
+            {
+              "target": "resist.bludgeoning",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "resist.piercing",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "resist.slashing",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "immune_condition.prone",
+              "op": "set",
+              "value": 1
+            },
+            {
+              "target": "save.str",
+              "op": "advantage"
+            },
+            {
+              "target": "save.dex",
+              "op": "advantage"
+            },
+            {
+              "target": "save.con",
+              "op": "advantage"
+            },
+            {
+              "target": "speed",
+              "op": "set",
+              "value": 0
+            },
+            {
+              "target": "speed.fly",
+              "op": "set",
+              "value": 10
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [
+            {
+              "event": "drops_to_zero",
+              "subject": "bearer"
+            },
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "restrictions": [
+            "no_speech",
+            "no_spellcasting",
+            "no_attack"
+          ],
+          "passage": "La cible bénéficie de la Résistance aux dégâts contondants, perforants et tranchants, et de l’Immunité contre l’état À terre ; elle a aussi l’Avantage aux jets de sauvegarde de Force, Dextérité et Constitution."
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
+          "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "gust-of-wind": {
+    "_regle": "Bourrasque (sort, niveau 2, concentration 1 minute) : une Ligne de vent de 18 m sur 3 m part du lanceur, dans la direction qu'il touche sur le plan après le lancer (esquisse A de l'auteur) ; qui s'y trouve à la pose ou y finit son tour : sauvegarde de Force, sinon repoussé de 4,50 m le long de la Ligne ; avancer vers le lanceur dans la Ligne coûte le double ; elle disperse les gaz qu'elle touche (leur sort prend fin) ; une action Bonus change sa direction (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "gust-of-wind",
+          "label": {
+            "fr": "Bourrasque",
+            "en": "Gust of Wind"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "gust-of-wind"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Une Ligne de vent fort longue de 18 m et large de 3 m souffle depuis vous dans la direction de votre choix pour toute la durée."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "gust-of-wind",
+          "label": {
+            "fr": "Bourrasque",
+            "en": "Gust of Wind"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "line",
+              "size": 18,
+              "width": 3,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "all",
+            "aimed": true,
+            "wind": {
+              "disperses_gas": true,
+              "headwind": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "push": {
+                  "metres": 4.5
+                }
+              }
+            ]
+          }
         }
       ]
     }

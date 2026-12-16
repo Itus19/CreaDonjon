@@ -11,10 +11,10 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
-import { advanceCombatTurn, orderParticipants } from "@/src/server/services/combats";
+import { advanceCombatTurn, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
 import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { zonesALaBascule } from "@/src/server/services/zonesALaTable";
+import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 
@@ -133,6 +133,24 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   const combat = await advanceCombatTurn(supabase, params);
   const [lus, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
   let participants = lus;
+  // V4-181 : au début de son tour, les zones de l'entrant qui dérivent (Brume mortelle) s'éloignent de lui, avant ses coups de début de tour.
+  // Rien n'est lu sans objet de sort posé ; une panne n'emporte pas la bascule.
+  const entrantDeDerive = orderParticipants(participants)[combat.turn_index];
+  if (avant && avant.status === "running" && entrantDeDerive && participants.some((l) => l.summoned_by === entrantDeDerive.id && l.pos_x !== null)) {
+    try {
+      const campagne = await getCampaign(supabase, combat.campaign_id);
+      const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+      const phrases = campagne
+        ? await deriveDesZones(supabase, { campaignId: combat.campaign_id, worldId: campagne.worldId, combat, lignes: participants, pcEntityIds, starting: entrantDeDerive, callerId: params.actorUserId, callerIsGm: true })
+        : [];
+      if (phrases.length > 0) {
+        await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrases.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
+    } catch (err) {
+      console.error("Dérive des zones au début du tour impossible", combat.id, err);
+    }
+  }
   // V4-108 (D5, D11) : la fin du tour du sortant et le début du tour de l'entrant dans les zones qui durent
   // (Esprits gardiens, Toile d'araignée), et leurs effets de chaque tour. Une panne n'emporte pas la bascule.
   if (avant && avant.status === "running") {
@@ -154,6 +172,9 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
           callerId: params.actorUserId,
         });
         if (phrases.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+        // V4-187 : une poussée de la Bourrasque ne bouge aucun jeton à la table ; le journal l'annonce, la table place le jeton.
+        const poussees = phrases.filter((x) => x.includes(LE_LONG_DE_LA_LIGNE));
+        if (poussees.length > 0) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: poussees.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
       }
     } catch (err) {
       console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);

@@ -91,7 +91,7 @@ export async function insertFeatureEffect(supabase: TypedClient, e: NewFeatureEf
   return data;
 }
 
-export async function updateFeatureEffect(supabase: TypedClient, id: string, patch: { duration?: Json; payload?: Json }): Promise<void> {
+export async function updateFeatureEffect(supabase: TypedClient, id: string, patch: { duration?: Json; payload?: Json; modifiers?: Json }): Promise<void> {
   const { error } = await supabase.from("entity_active_effects").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
 }

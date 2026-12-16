@@ -1,4 +1,5 @@
 import "server-only";
+import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -18,7 +19,7 @@ import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
-import { castingCost, checkSpellCast, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
+import { castingCost, checkSpellCast, ciblesAuNiveau, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
@@ -37,6 +38,7 @@ import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -56,7 +58,8 @@ import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
-import { abriDeLaCible, ciblesDeZoneDuPj } from "@/src/server/services/scenePlan";
+import { abriDeLaCible, ciblesDeZoneDuPj, murQuiArreteLeSortSolo } from "@/src/server/services/scenePlan";
+import { sortSurUnMurEnSolo } from "@/src/server/services/pansDeMur";
 import { origineDuSortSolo } from "@/src/server/services/familierALaTable";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { pousserUnPresent } from "@/src/server/services/deplacementForceSolo";
@@ -545,6 +548,14 @@ export async function castSoloSpell(
   // V3.2-127 (ADR 0132) : le mobilier entre le lanceur et chaque cible l'abrite, mesuré avant d'ouvrir le combat.
   // Un sort d'attaque : +2 ou +5 à la CA, refusé derrière un abri total. Une sauvegarde de Dextérité : +2 ou +5 au jet.
   const abris = new Map<string, number>();
+  // V4-181 (esquisse A) : un sort qui défait la couche du dessus d'un mur, ouvre un pan ou fait tomber le mur, lancé sur lui.
+  const murVise = params.campaignId && running && target ? await sortSurUnMurEnSolo(supabase, { campaignId: params.campaignId, combatId: running.id, actorEntityId: ctx.entityId, targetId: target.id, spellKey: spell.key }) : null;
+  // V4-181 : un mur que les sorts ne traversent pas (Mur prismatique, Mur de force) entre le lanceur et une cible : le sort ne part pas.
+  if (params.campaignId && running && !murVise) {
+    for (const c of cibles) {
+      if (await murQuiArreteLeSortSolo(supabase, { campaignId: params.campaignId, actorEntityId: ctx.entityId, targetId: c.id })) return { error: "total_cover" };
+    }
+  }
   // V4-138 (Perception transférée) : « … depuis Grisaille » : le sort part de l'espace de la créature liée, l'abri se lit depuis elle.
   const depuis = params.campaignId ? await origineDuSortSolo(supabase, { entityId: ctx.entityId, nom: who, campaignId: params.campaignId, text: params.text ?? "" }) : null;
   if (depuis) facts.push(depuis.fait);
@@ -663,7 +674,13 @@ export async function castSoloSpell(
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
   // V4-113 : les zones changées sans plan (poussée, téléportation), que la boucle de tour reporte dans la scène.
   const zonesForcees: Record<string, ZoneDeCombat> = {};
-  if (spell.genre === "attack") {
+  if (murVise) {
+    // V4-181 : ni jet ni dégâts, le sort agit sur le mur (Bourrasque sur la couche orange, Dissipation de la magie sur la violette).
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
+    detail.wall = { target: target?.id ?? null };
+  } else if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;
     const energie = choix && target ? chooseDamageType(choix, params.text ?? "", await knownDefensesOf(supabase, target)) : null;
@@ -1061,9 +1078,17 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     const resume = premierEffet?.summary ?? null;
     const def = resume?.buff ?? null;
-    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume?.maxTargets ?? 1) : [];
-    facts.push(`${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
-    if (def && params.campaignId) {
+    const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
+    facts.push(def?.zone?.aimed ? `${who} lance ${spell.label}.` : `${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
+    if (def?.zone?.aimed && params.campaignId) {
+      // V4-187 (esquisse A) : une ligne de vent (Bourrasque) part du lanceur ; le moteur la dirige vers la cible nommée,
+      // sinon vers l'adversaire le plus proche.
+      const effet = instantiateDurableEffect(def, { bearer: ctx.entityId, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+      const row = effectToRow({ ...effet, label: spell.label }, spell.key);
+      const pose = await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: ctx.entityId }, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      facts.push(...(await dirigerLeVentEnSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: ctx.entityId, zoneId: pose.id, cibleId: target?.id ?? null, label: spell.label })));
+      detail.buff = { effect: def.id, bearers: [`entity:${ctx.entityId}`] };
+    } else if (def && params.campaignId) {
       const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
       const poses: string[] = [];
       for (const c of porteurs) {
@@ -1094,9 +1119,12 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
+    // V4-179 (esquisse C) : un sort qui se pose en objet portant une zone (Mur de feu, Silence) est posé par le moteur sur le plan.
+    const zonePosee = await poserLaZoneEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, texte: params.text ?? "", cibleIds: [...(target ? [target.id] : []), ...(params.targets ?? []).map((t) => t.id).filter((id) => id !== target?.id)] });
+    if (zonePosee) facts.push(...zonePosee.facts);
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
     // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
-    const convocation = spell.key === APPEL_DE_FAMILIER ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    const convocation = spell.key === APPEL_DE_FAMILIER || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };
@@ -1114,7 +1142,7 @@ export async function castSoloSpell(
         });
         if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : le dragon reste 1 minute (Compagnon draconique).`);
       }
-    } else if (spell.key !== APPEL_DE_FAMILIER) {
+    } else if (spell.key !== APPEL_DE_FAMILIER && !zonePosee) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
       facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
       detail.narrative_effect = true;

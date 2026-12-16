@@ -17,6 +17,7 @@ const RESTRICTIONS: Readonly<Record<ActionRestriction, string>> = {
   no_spellcasting: "pas de sort",
   no_concentration: "pas de concentration",
   one_thing_per_turn: "une action ou une action Bonus par tour, pas les deux",
+  no_attack: "pas d'attaque",
 };
 
 const ROLL = { advantage: "avantage", disadvantage: "désavantage" } as const;

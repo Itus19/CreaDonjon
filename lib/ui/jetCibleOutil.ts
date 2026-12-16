@@ -25,6 +25,8 @@ import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
 import { creaturesAutour, RAYON_BRISEUR_M, RAYON_PROIE_M, type CreatureDuCombat } from "@/lib/ui/rodeurALaTable";
+import { cibleDuPanVise, panVise } from "@/lib/ui/panDeMurVise";
+import type { PanDeMurTouche } from "@/lib/ui/planCombat";
 import { depuisCoche, pastillesDepuis, type LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import { ErreurLancer, sortieSansDes, type CibleDeJet, type OuvertureDeJet, type PastilleDeJet, type PreReglage, type SortieJet, type SuiteDeJet } from "@/lib/ui/outilDes";
 
@@ -51,6 +53,8 @@ export interface TextesJetCible {
   refusMj: string;
   /** V3.1-107 : l'état de blessure d'un adversaire, tel que la joueuse le voit (« Blessé »). */
   blessure: (etat: WoundState) => string;
+  /** V4-179 : la ligne sous un pan de mur visé (« CA 12 · PV 6/30 ») ; absente, ce texte-là. */
+  pan?: (pan: PanDeMurTouche) => string;
 }
 
 export interface ParametresJetCible {
@@ -287,7 +291,11 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     modifier: grille.modifier,
     advantage: p.avantageInitial,
     ...(saisieTable ? { saisieTable } : {}),
-    cibles: p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes),
+    // V4-179 (esquisse A) : le pan de mur visé sur le plan, en tête des cibles d'une attaque (ou d'un sort qui le fait céder).
+    cibles: [
+      ...(p.kind === "attack" || p.kind === "damage" || p.kind === "spell_attack" || p.kind === "spell_save" ? cibleDuPanVise(p.combatId, (pan) => textes.pan?.(pan) ?? (pan.ca === null ? "" : `CA ${pan.ca} · PV ${pan.restants}/${pan.pv}`)) : []),
+      ...(p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes)),
+    ],
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(pastillesDuJet.length > 0 ? { pastilles: pastillesDuJet } : {}),
@@ -320,7 +328,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     lancer: async (cibleId, options) => {
       if (!cibleId) return null;
       const cible = participants.find((x) => x.id === cibleId);
-      const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? "";
+      const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? (cibleId === cibleDuPanVise(p.combatId, () => "")[0]?.id ? (panVise()?.label ?? "") : "");
 
       /** V4-173 (esquisse 2A) : une pastille par autre créature à 1,5 m ; un appui ouvre la même arme sur elle, `hordeBreaker` posé. */
       const ouverturesDuBriseur = (demande: DemandeJetCible, cibleInitiale: string): { ouvertures: OuvertureDeJet } | null => {

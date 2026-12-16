@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellGenre, spellNeedsTarget, spellSummary, defaultSlotLevel } from "./spellCast";
+import { castingCost, checkSpellCast, spellDurationRounds, concentrationCheck, concentrationSaveDc, slotLevelsAvailable, spellGenre, spellNeedsTarget, spellSummary, defaultSlotLevel, ciblesAuNiveau } from "./spellCast";
 import { clearedSpellSlots } from "./restEffects";
 import type { EffectNode } from "./triggers";
 import type { EffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
@@ -175,5 +175,15 @@ describe("spellDurationRounds — la durée d'un sort en rounds de combat (V3.2-
     expect(spellDurationRounds({ unit: "instantaneous" })).toBeNull();
     expect(spellDurationRounds({ unit: "until_dispelled" })).toBeNull();
     expect(spellDurationRounds({ unit: "special" })).toBeNull();
+  });
+});
+
+describe("V4-181 — le nombre de cibles qui croît avec l'emplacement", () => {
+  it("Forme gazeuse : une cible au niveau 3, une de plus par niveau au-delà ; un nombre fixe reste fixe", () => {
+    const croissant = spellSummary(payload([{ action: "apply_effect", who: "target", effect: "x" }], { targets: { kind: "creature", count: { op: "sub", args: [{ op: "ref", name: "slot.level" }, { op: "num", value: 2 }] } } }));
+    expect(ciblesAuNiveau(croissant, 3)).toBe(1);
+    expect(ciblesAuNiveau(croissant, 5)).toBe(3);
+    const fixe = spellSummary(payload([{ action: "apply_effect", who: "target", effect: "x" }], { targets: { kind: "creature", count: { op: "num", value: 10 } } }));
+    expect(ciblesAuNiveau(fixe, 7)).toBe(10);
   });
 });

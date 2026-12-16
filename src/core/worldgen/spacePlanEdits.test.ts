@@ -39,6 +39,16 @@ describe("les retouches d'un plan (V3.2-124)", () => {
     expect(plan.furniture.find((f) => f.id === cheminee.id)).toMatchObject({ broken: true, cover: "none", blocksSight: false });
   });
 
+  it("V4-187 — une flamme soufflée : le chandelier reste, sans lumière", () => {
+    const nef = { ...input, template: spaceTemplateFor({ name: "La nef" }) };
+    const chandelier = drawSpacePlan(nef).furniture.find((f) => f.landmark === "un chandelier")!;
+    expect(chandelier.light).toMatchObject({ open: true });
+    const plan = applyPlanEdits(drawSpacePlan(nef), [{ kind: "snuff", id: chandelier.id }]).plan;
+    const apres = plan.furniture.find((f) => f.id === chandelier.id)!;
+    expect(apres.light).toBeUndefined();
+    expect(apres).toMatchObject({ x: chandelier.x, y: chandelier.y });
+  });
+
   it("ignore, en le disant, une retouche qui vise un meuble absent ou sort de la pièce", () => {
     const base = tiré();
     const { plan, ignored } = applyPlanEdits(base, [

@@ -1,11 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { aggraverLEffet, effectFromRow, effectToRow, effectsDueForRepeatSave, rollRepeatSave, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { aggraverLEffet, apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, rollRepeatSave, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -34,9 +34,11 @@ export async function rollRepeatSavesAtTurnEnd(
     /** V4-115 : l'écriture journalisée de la bascule de tour (`patchCombatParticipant`, que ce service ne peut importer) ; absente, le dépôt seul. */
     ecrireUsages?: EcrireLesUsages;
     /** V4-114 : `damage_taken`, les JS refaits parce que le porteur vient de subir des dégâts (Domination) ; absent : fin de tour. */
-    quand?: "turn_end" | "damage_taken";
+    quand?: "turn_end" | "damage_taken" | "source_turn_start";
+    /** V4-181 : pour `source_turn_start`, la clé de la créature dont le tour commence (la source des effets). */
+    source?: string;
   }
-): Promise<{ label: string; roll: number; total: number; dc: number; passed: boolean }[]> {
+): Promise<{ label: string; roll: number; total: number; dc: number; passed: boolean; suite?: string }[]> {
   const campaign = await getCampaign(supabase, params.campaignId);
   if (!campaign) return [];
   const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
@@ -52,10 +54,13 @@ export async function rollRepeatSavesAtTurnEnd(
     const e = effectFromRow(row, bearer);
     return e ? [e] : [];
   });
-  const dus = effectsDueForRepeatSave(effets, bearer, params.quand ?? "turn_end");
+  const dus =
+    params.quand === "source_turn_start"
+      ? effectsDueForRepeatSave(effets, params.source ?? "", "source_turn_start").filter((e) => e.bearer === bearer)
+      : effectsDueForRepeatSave(effets, bearer, params.quand ?? "turn_end");
   if (dus.length === 0) return [];
 
-  const jets: { label: string; roll: number; total: number; dc: number; passed: boolean; legendaire?: true }[] = [];
+  const jets: { label: string; roll: number; total: number; dc: number; passed: boolean; legendaire?: true; suite?: string }[] = [];
   const reussis: string[] = [];
   const aggraves: { avant: ActiveDurableEffect; apres: ActiveDurableEffect }[] = [];
   let resistancesEmployees = 0;
@@ -66,9 +71,11 @@ export async function rollRepeatSavesAtTurnEnd(
     // V4-115 (F3) : ratée, le monstre emploie une Résistance légendaire qui lui reste (d'office, annulable).
     const legendaire = !r.passed && (save.legendaire ?? 0) > resistancesEmployees;
     if (legendaire) resistancesEmployees += 1;
-    jets.push({ label: e.label, ...r, ...(legendaire ? { passed: true, legendaire: true as const } : {}) });
-    if (r.passed || legendaire) reussis.push(e.instanceId);
-    else {
+    // V4-181 : un compte (couche indigo) ou une issue en échec (couche violette).
+    const issue = await issueDuJet(supabase, { e, passed: r.passed || legendaire, ligne: params.ending });
+    jets.push({ label: e.label, ...r, ...(legendaire ? { passed: true, legendaire: true as const } : {}), ...(issue.suite ? { suite: issue.suite } : {}) });
+    if (issue.finit) reussis.push(e.instanceId);
+    else if (!r.passed && !legendaire) {
       const pire = aggraverLEffet(e);
       if (pire) aggraves.push({ avant: e, apres: pire });
     }
@@ -96,7 +103,7 @@ export async function rollRepeatSavesAtTurnEnd(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   if (sessionId) {
     const note = jets
-      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.legendaire ? "raté, puis réussi par sa Résistance légendaire, l'effet prend fin" : j.passed ? "réussi, l'effet prend fin" : aggraves.some((a) => a.avant.instanceId === dus[i]!.instanceId) ? "raté, l'effet s'aggrave" : "raté"}`)
+      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.suite ?? (j.legendaire ? "raté, puis réussi par sa Résistance légendaire, l'effet prend fin" : j.passed ? "réussi, l'effet prend fin" : aggraves.some((a) => a.avant.instanceId === dus[i]!.instanceId) ? "raté, l'effet s'aggrave" : "raté")}`)
       .join(" ; ");
     await insertSessionEvent(supabase, {
       sessionId,
@@ -119,4 +126,69 @@ export async function rollRepeatSavesAtTurnEnd(
     });
   }
   return jets;
+}
+
+/**
+ * V4-181 — l'issue d'un JS répété : sans compte, une réussite finit l'effet (comme avant). Avec un compte (couche
+ * indigo du Mur prismatique), le compte s'écrit dans l'effet ; au bout, l'effet finit, les échecs posent leurs états
+ * (Pétrifié) et, avec `leaves_plan`, la créature quitte le plan (couche violette : exilée sur un autre plan).
+ */
+async function issueDuJet(supabase: TypedClient, p: { e: ActiveDurableEffect; passed: boolean; ligne: CombatParticipantRow }): Promise<{ finit: boolean; suite?: string }> {
+  const rs = p.e.repeatSave!;
+  const apres = apresLeJetRepete(rs, p.passed);
+  if (!rs.tally) return { finit: apres.fin === "passed" };
+  if (apres.fin === null) {
+    const row = effectToRow({ ...p.e, repeatSave: apres.repeatSave }, p.e.effectId);
+    await updateFeatureEffect(supabase, p.e.instanceId, { payload: row.payload as unknown as Json });
+    const t = apres.repeatSave.tally!;
+    return { finit: false, suite: `${p.passed ? "réussi" : "raté"} (${t.passed} réussite${t.passed > 1 ? "s" : ""}, ${t.failed} échec${t.failed > 1 ? "s" : ""} sur ${t.needed})` };
+  }
+  if (apres.fin === "passed") return { finit: true, suite: "réussi, l'effet prend fin" };
+  const etats = Array.isArray(p.ligne.conditions) ? p.ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+  const poser = apres.poser.filter((c) => !etats.includes(c));
+  if (poser.length > 0 || apres.quitteLePlan) {
+    await updateCombatParticipant(supabase, p.ligne.id, { ...(poser.length > 0 ? { conditions: [...etats, ...poser] as unknown as Json } : {}), ...(apres.quitteLePlan ? { position: null } : {}) });
+  }
+  const suites = [
+    "raté, l'effet prend fin",
+    ...(poser.length > 0 ? [`${p.ligne.label} est désormais ${poser.join(", ")}`] : []),
+    ...(apres.quitteLePlan ? [`${p.ligne.label} est emporté·e sur un autre plan d'existence (au choix du MJ) et quitte le plan`] : []),
+  ];
+  return { finit: true, suite: suites.join(" ; ") };
+}
+
+/**
+ * V4-181 — au début du tour d'une créature, les JS répétés des effets qu'ELLE a posés sur d'autres (la couche
+ * violette du Mur prismatique : « au début de votre tour suivant »). Lu seulement si la créature a un objet de sort
+ * sur le plan (le mur) ; sinon rien, aucune lecture. Les porteurs refont chacun leur JS, comme à la fin de leur tour.
+ */
+export async function rollRepeatSavesAtSourceTurnStart(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; starting: CombatParticipantRow; participants: readonly CombatParticipantRow[]; actorUserId: string },
+): Promise<number> {
+  const aUnObjet = params.participants.some((l) => l.summoned_by === params.starting.id && l.rule_key !== null && l.rule_key === l.source_rule_key);
+  if (!aUnObjet) return 0;
+  const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const cleDe = (l: CombatParticipantRow) => (l.entity_id && pcIds.has(l.entity_id) ? l.entity_id : `participant:${l.id}`);
+  const source = cleDe(params.starting);
+  const autres = params.participants.filter((l) => l.id !== params.starting.id);
+  const rows = await listFeatureEffectsForBearers(supabase, {
+    campaignId: params.campaignId,
+    entityIds: autres.flatMap((l) => (l.entity_id && pcIds.has(l.entity_id) ? [l.entity_id] : [])),
+    participantIds: autres.filter((l) => !(l.entity_id && pcIds.has(l.entity_id))).map((l) => l.id),
+  });
+  let n = 0;
+  for (const l of autres) {
+    const bearer = cleDe(l);
+    const effets = rows.flatMap((row) => {
+      const sienne = bearer.startsWith("participant:") ? row.combat_participant_id === l.id : row.entity_id === l.entity_id;
+      const e = sienne ? effectFromRow(row, bearer) : null;
+      return e ? [e] : [];
+    });
+    if (effectsDueForRepeatSave(effets, source, "source_turn_start").length === 0) continue;
+    const ligne = (await listCombatParticipants(supabase, params.combatId)).find((x) => x.id === l.id) ?? l;
+    await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: ligne, actorUserId: params.actorUserId, quand: "source_turn_start", source });
+    n += 1;
+  }
+  return n;
 }

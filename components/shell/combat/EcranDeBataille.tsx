@@ -142,6 +142,8 @@ export default function EcranDeBataille({
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
+              combatId={combat.id}
+              mj
               cleDuTour={`${combat.round}:${combat.turn_index}`}
               selectionId={selectionId}
               onSelection={onSelection}

@@ -24,6 +24,25 @@ const LEXIQUE = { interaction: INTERACTIONS_FR } as const;
  */
 export async function interactionSolo(supabase: TypedClient, params: { campaignId: string; entityId: string; text: string }): Promise<ActionCommuneJouee | null> {
   if (!premiereTournure(params.text, LEXIQUE, ["interaction"])) return null;
+  const r = await interagirEnSolo(supabase, params);
+  if (!r) return null;
+  const qui = r.qui;
+  const fait =
+    r.payee === "gratuite"
+      ? `${qui} interagit avec un objet (interaction gratuite du tour, rien n'est dépensé).`
+      : `${qui} interagit encore avec un objet : l'interaction gratuite du tour est déjà prise, celle-ci prend son action${r.geste.over ? " (déjà dépensée ce tour-ci)" : ""}.`;
+  return { geste: r.geste, fait, aide: null };
+}
+
+/**
+ * L'interaction avec un objet du personnage en solo, comptée sur son tour (la
+ * gratuite, puis l'action) : partagée par la phrase « j'ouvre la porte » et
+ * les gestes qui en sont une (V4-187 : éteindre sa torche). `null` hors combat.
+ */
+export async function interagirEnSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; entityId: string },
+): Promise<{ geste: ActionCommuneJouee["geste"]; payee: "gratuite" | "action"; qui: string } | null> {
   const lu = await lireTourDuPj(supabase, params);
   if (!lu) return null;
   const neuf = !suiteDuTour(lu.budget, lu.stamp);
@@ -31,10 +50,5 @@ export async function interactionSolo(supabase: TypedClient, params: { campaignI
   const budget = { ...r.budget, gestures: (lu.budget.gestures ?? 0) + 1 };
   const usage = { ...lu.usage, budget };
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: usage as unknown as Json });
-  const qui = lu.ligne.label;
-  const fait =
-    r.payee === "gratuite"
-      ? `${qui} interagit avec un objet (interaction gratuite du tour, rien n'est dépensé).`
-      : `${qui} interagit encore avec un objet : l'interaction gratuite du tour est déjà prise, celle-ci prend son action${r.over ? " (déjà dépensée ce tour-ci)" : ""}.`;
-  return { geste: { budget, over: r.over, neuf, lu: { ...lu, usage, budget } }, fait, aide: null };
+  return { geste: { budget, over: r.over, neuf, lu: { ...lu, usage, budget } }, payee: r.payee, qui: lu.ligne.label };
 }

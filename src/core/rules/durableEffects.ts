@@ -78,6 +78,11 @@ export interface ActiveDurableEffect {
   spellLevel?: number;
   /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
   tags?: EffectTag[];
+  /**
+   * V4-187 : une lumière en cône (la lanterne sourde) : vive puis faible au-delà, en mètres, vers `vers`
+   * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
+   */
+  faisceau?: { bright: number; dim: number; vers?: number };
   /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
   conduct?: ConductBrick;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
@@ -89,14 +94,21 @@ export interface ActiveDurableEffect {
 export interface RepeatSave {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   dc: number;
-  /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
-  on?: "damage_taken";
   /**
    * V4-184 : ratée, l'effet s'aggrave au lieu de durer (« Second Failure » des souffles de Sommeil et de Paralysie) :
    * ses états deviennent `conditions` ; `repeat` : il se secoue encore à la fin de chaque tour, sinon il dure `rounds`
    * rounds ; `endsOnDamage` : il tombe quand le porteur subit des dégâts.
    */
   escalate?: AggravationDEtat;
+  /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
+  /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
+  on?: "damage_taken" | "source_turn_start";
+  /**
+   * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
+   * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
+   * Absent : une réussite suffit, un échec ne fait rien (comme avant).
+   */
+  tally?: { needed: number; passed: number; failed: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
 /** V4-184 — ce que devient un effet quand sa sauvegarde refaite est ratée une seconde fois. */
@@ -129,6 +141,16 @@ export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | nu
  */
 export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" | "endsOn">): boolean {
   return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && f.subject === "bearer");
+}
+
+/** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
+export function apresLeJetRepete(rs: RepeatSave, passed: boolean): { fin: "passed" | "failed" | null; repeatSave: RepeatSave; poser: string[]; quitteLePlan: boolean } {
+  if (!rs.tally) return { fin: passed ? "passed" : null, repeatSave: rs, poser: [], quitteLePlan: false };
+  const t = { ...rs.tally, passed: rs.tally.passed + (passed ? 1 : 0), failed: rs.tally.failed + (passed ? 0 : 1) };
+  const suite = { ...rs, tally: t };
+  if (t.passed >= t.needed) return { fin: "passed", repeatSave: suite, poser: [], quitteLePlan: false };
+  if (t.failed >= t.needed) return { fin: "failed", repeatSave: suite, poser: [...(t.on_fail_limit ?? [])], quitteLePlan: t.leaves_plan === true };
+  return { fin: null, repeatSave: suite, poser: [], quitteLePlan: false };
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -206,6 +228,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
+    ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
     ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
@@ -314,7 +337,9 @@ export function activationUnlocked(
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
-export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" = "turn_end"): ActiveDurableEffect[] {
+export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" = "turn_end"): ActiveDurableEffect[] {
+  // V4-181 : au début du tour de la source, ce sont les effets qu'elle a posés sur d'autres.
+  if (quand === "source_turn_start") return effects.filter((e) => e.source === actor && e.repeatSave?.on === "source_turn_start");
   return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
 }
 
@@ -483,9 +508,11 @@ export const zStoredEffectPayload = z.object({
     .object({
       ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
       dc: z.number().int(),
-      on: z.literal("damage_taken").optional(),
+      on: z.enum(["damage_taken", "source_turn_start"]).optional(),
       /** V4-184 : absent des lignes antérieures. */
       escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
+      /** V4-181 : absent des lignes antérieures. */
+      tally: z.object({ needed: z.number().int().min(1), passed: z.number().int().min(0), failed: z.number().int().min(0), on_fail_limit: z.array(z.string().min(1)).optional(), leaves_plan: z.boolean().optional() }).optional(),
     })
     .optional(),
   /** V3.1-163 : absent des lignes antérieures. */
@@ -504,6 +531,8 @@ export const zStoredEffectPayload = z.object({
   /** V4-112 : absents des lignes antérieures. */
   spellLevel: z.number().int().min(0).max(9).optional(),
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
+  /** V4-187 : absent des lignes antérieures. */
+  faisceau: z.object({ bright: z.number().nonnegative(), dim: z.number().nonnegative(), vers: z.number().optional() }).optional(),
   /** V4-114 : absent des lignes antérieures. */
   conduct: zConductBrick.optional(),
   tirage: zTirageDeConduite.optional(),
@@ -549,6 +578,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.form ? { form: e.form } : {}),
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
+      ...(e.faisceau ? { faisceau: e.faisceau } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
       ...(e.tirage ? { tirage: e.tirage } : {}),
       // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.

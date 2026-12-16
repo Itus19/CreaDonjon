@@ -5,11 +5,10 @@ import { jugerDetailDeLaPiece, planPourLeRecit, type PlanDuRecit } from "@/src/c
 import type { Point } from "@/src/core/rules/geometry";
 import type { Room } from "@/src/core/schemas/blocks/rooms";
 import type { SceneState } from "@/src/core/rules/scene";
-import { MAIN_SPACE_KEY, withEdit, zSpacePlanBlockData, DEFAULT_SPACE_PLAN_BLOCK_DATA } from "@/src/core/worldgen/spacePlanEdits";
-import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { MAIN_SPACE_KEY } from "@/src/core/worldgen/spacePlanEdits";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
+import { ajouterRetouchesAuPlan } from "@/src/server/services/retouchesDuPlan";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { planDeLaPiece, positionDuPj, type PlanDuLieu } from "@/src/server/services/scenePlan";
 
@@ -103,33 +102,8 @@ export async function appliquerDetailDeLaPiece(
 
   // Le bloc est réservé au MJ du monde : en solo, la personne qui joue.
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return { ok: false, reason: "forbidden" };
-  const [bloc] = await listBlocksByTypesForEntities(supabase, [scene.locationId], ["space_plan"]);
-  if (bloc) {
-    const lu2 = zSpacePlanBlockData.safeParse(bloc.data);
-    if (!lu2.success) return { ok: false, reason: "conflict" };
-    const saved = await updateBlockContent(supabase, {
-      id: bloc.id,
-      expectedVersion: bloc.version,
-      display: bloc.display,
-      data: withEdit(lu2.data, lu.spaceKey, verdict.edit),
-      visibilityLevel: bloc.visibility_level,
-      visibilityScopeId: bloc.visibility_scope_id,
-      changedBy: params.callerId,
-      changeSource: "ai",
-    });
-    if (!saved.ok) return { ok: false, reason: saved.reason === "forbidden" ? "forbidden" : "conflict" };
-  } else {
-    const created = await createBlockWithData(supabase, {
-      entityId: scene.locationId,
-      blockType: "space_plan",
-      label: "Plans des pièces",
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      createdBy: params.callerId,
-      data: withEdit(DEFAULT_SPACE_PLAN_BLOCK_DATA, lu.spaceKey, verdict.edit),
-    });
-    if (!created.ok) return { ok: false, reason: "conflict" };
-  }
+  const ecrit = await ajouterRetouchesAuPlan(supabase, { locationId: scene.locationId, spaceKey: lu.spaceKey, edits: [verdict.edit], callerId: params.callerId, changeSource: "ai" });
+  if (!ecrit.ok) return { ok: false, reason: ecrit.reason };
   await insertAiProposal(supabase, {
     worldId: params.worldId,
     campaignId: params.campaignId,
