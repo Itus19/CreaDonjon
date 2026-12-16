@@ -53,6 +53,8 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
       "dispel-magic": "end_effect",
       "remove-curse": "end_effect",
       "greater-restoration": "end_effect",
-      "lesser-restoration": "end_effect", command: "save", suggestion: "save", confusion: "save", "dominate-beast": "save", "dominate-person": "save", "dominate-monster": "save" });
+      "lesser-restoration": "end_effect", command: "save", suggestion: "save", confusion: "save", "dominate-beast": "save", "dominate-person": "save", "dominate-monster": "save",
+      // V4-192 : les sorts de classe des niveaux 0 à 3 qui restaient.
+      bless: "buff", "shield-of-faith": "buff", "purify-food-and-drink": "described", aid: "buff", "protection-from-poison": "buff", "locate-object": "described", "create-food-and-water": "described", "zone-of-truth": "described" });
   });
 });

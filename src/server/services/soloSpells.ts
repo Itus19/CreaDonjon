@@ -1074,11 +1074,27 @@ export async function castSoloSpell(
   } else if (spell.genre === "buff") {
     // V4-110 : un effet qui dure posé sur chaque cible nommée, jusqu'au nombre du sort, soi par défaut
     // (Respiration aquatique, Feuille morte, Marche sur l'onde).
-    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
-    if ("error" in cast) return { error: spellError(cast.error) };
     const resume = premierEffet?.summary ?? null;
     const def = resume?.buff ?? null;
     const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
+    // V4-192 : ce que le sort fait en plus de l'effet qui dure (Aide : les points de vie actuels montent aussi), résolu
+    // par l'exécuteur avec les nombres du lanceur, pour chaque porteur.
+    const porteursDuJeu = nommees.length > 0 ? nommees.map((c) => c.id) : [ctx.entityId];
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: porteursDuJeu.map((id) => ({ id, etat: { conditions: [], features: [], numbers: {} } })) } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    for (const e of cast.jeu?.effects ?? []) {
+      if ((e.action === "heal" || e.action === "temp_hp") && e.amount > 0) {
+        effects.push(e);
+        facts.push(`${spell.label} : ${nommees.find((c) => c.id === e.who)?.label ?? who} ${e.action === "heal" ? `regagne ${e.amount} PV` : `reçoit ${e.amount} PV temporaires`}.`);
+      }
+      // V4-192 (Protection contre le poison) : l'état que le sort fait cesser, par le même chemin que les Restaurations.
+      if (e.action === "end_effect" && params.campaignId) {
+        const visee = nommees.find((c) => c.id === e.who) ?? null;
+        facts.push(
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng })),
+        );
+      }
+    }
     facts.push(def?.zone?.aimed ? `${who} lance ${spell.label}.` : `${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
     if (def?.zone?.aimed && params.campaignId) {
       // V4-187 (esquisse A) : une ligne de vent (Bourrasque) part du lanceur ; le moteur la dirige vers la cible nommée,

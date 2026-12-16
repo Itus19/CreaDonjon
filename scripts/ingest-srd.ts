@@ -22,6 +22,8 @@ import {
 } from "../src/core/schemas/rule-blocks";
 import { parseFormula } from "../src/core/formula";
 import { effectsV1ToV2, spellCastingV1ToV2, zEffectsV1, zSpellCastingV1 } from "../src/core/rules/spellForm";
+import { carteDuSort } from "../src/core/rules/carteDuSort";
+import { zEffectsBlockData, zSpellCastingBlockData } from "../src/core/schemas/rule-blocks/spellBlocks";
 import { FEAT_CATEGORIES, parsePrerequisiteText, type Prerequisite } from "../src/core/schemas/rule-blocks/featBlocks";
 import { ABILITIES, type Ability } from "../src/core/rules/abilities";
 import { attunementByFromSrd } from "../src/core/rules/objetQuiLance";
@@ -1585,6 +1587,23 @@ function finalizeSpellBlocks(category: string, blocks: EntryBlock[]): void {
   }
 }
 
+/**
+ * V4-192 — un sort à effet qui dure (Bénédiction) saisi dans `spell-effects-2024.json` se joue en solo par
+ * sa charge ; la table ne le montre que s'il porte un bloc `activation`. Sa carte se déduit de la charge
+ * et de l'incantation (`carteDuSort`), une seule saisie. Une activation écrite à la main l'emporte.
+ */
+function poserLaCarteDuSort(category: string, entryIndex: string, name: string, baseSystem: string, blocks: EntryBlock[]): void {
+  if (category !== "Spells" || baseSystem !== "dnd_srd_52" || !mergedSpellEffects.has(entryIndex)) return;
+  if (blocks.some((b) => b.block_type === "activation")) return;
+  const casting = zSpellCastingBlockData.safeParse(blocks.find((b) => b.block_type === "spell_casting")?.data);
+  const effets = zEffectsBlockData.safeParse(blocks.find((b) => b.block_type === "effects")?.data);
+  if (!casting.success || !effets.success) return;
+  const carte = carteDuSort({ key: entryIndex, label: { en: name }, casting: casting.data, effets: effets.data });
+  if (!carte) return;
+  const data = validateBlockData("activation", carte) as SrdRecord;
+  blocks.push({ block_type: "activation", display: { label: PLAYABLE_DISPLAY.activation.label, layout: "key_values" }, data, display_order: PLAYABLE_DISPLAY.activation.order });
+}
+
 function assertSpellEffectsMerged(baseSystem: string): void {
   if (baseSystem !== "dnd_srd_52") return;
   const missing = Object.keys(SRD_SPELL_EFFECTS).filter((key) => !key.startsWith("_") && !mergedSpellEffects.has(key));
@@ -2833,6 +2852,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         mergeSummonProfile(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellTargets(category, item, config.baseSystem, t.blocks);
         finalizeSpellBlocks(category, t.blocks);
+        poserLaCarteDuSort(category, String(item.index), String(item.name ?? item.index), config.baseSystem, t.blocks);
         transformed.push(t);
         blocksTotal += t.blocks.length;
         refsTotal += t.refs.length;

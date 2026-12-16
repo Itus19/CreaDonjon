@@ -5,6 +5,7 @@ import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type Actio
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
+import type { FormulaNode } from "../formula/ast";
 import type { TriggerEvent } from "./triggers";
 import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
 import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
@@ -125,6 +126,25 @@ export function localized(label: Readonly<Record<string, string>>, locale = "fr"
  * « jusqu'à la fin de votre PROCHAIN tour », posé pendant votre tour, doit
  * survivre à la fin du tour en cours.
  */
+/**
+ * V4-192 — un modificateur qui suit l'emplacement du lancer (Aide : 5 PV de plus par niveau au-delà du 2e,
+ * Arme magique : +1, +2 ou +3) se lit sur la fiche du PORTEUR, qui ne connaît pas l'emplacement : il est
+ * figé à la pose. Seule la référence `slot.level` est remplacée ; les autres restent lues par la fiche.
+ */
+function figerLEmplacement(n: FormulaNode, niveau: number): FormulaNode {
+  const cote = (c: number | FormulaNode): number | FormulaNode => (typeof c === "number" ? c : figerLEmplacement(c, niveau));
+  switch (n.op) {
+    case "num":
+      return n;
+    case "ref":
+      return n.name === "slot.level" ? { op: "num", value: niveau } : n;
+    case "dice":
+      return { ...n, count: cote(n.count), faces: cote(n.faces) };
+    default:
+      return { ...n, args: n.args.map((a) => figerLEmplacement(a, niveau)) } as FormulaNode;
+  }
+}
+
 export function instantiateDurableEffect(
   def: DurableEffect,
   at: {
@@ -170,7 +190,7 @@ export function instantiateDurableEffect(
     bearer: at.bearer,
     source: at.source,
     conditions: [...def.conditions],
-    modifiers: [...def.modifiers],
+    modifiers: at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : [...def.modifiers],
     concentration: def.concentration,
     endsOn: [...def.ends_on],
     remainingRounds,

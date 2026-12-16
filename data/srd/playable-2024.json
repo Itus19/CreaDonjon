@@ -16481,5 +16481,92 @@
         }
       ]
     }
+  },
+  "daylight": {
+    "_regle": "V4-192 — Lumière du jour (sort, niveau 3, 1 heure, sans concentration) : une Sphère de 18 m de Lumière vive, puis 18 m de Lumière faible, en un point à 18 m ; c'est la lumière du soleil (Sensibilité au soleil). Zone posée sur l'objet du sort (V4-108, D6), comme les Ténèbres.",
+    "activation": {
+      "activations": [
+        {
+          "id": "daylight",
+          "label": {
+            "fr": "Lumière du jour",
+            "en": "Daylight"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "daylight",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "daylight"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "daylight",
+          "label": {
+            "fr": "Lumière du jour",
+            "en": "Daylight"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 18,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "light": {
+                "bright": 18,
+                "dim": 18
+              },
+              "sunlight": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez lancer le sort sur un objet porté par personne",
+          "missing": "La Lumière du jour se pose en un point (son jeton) ; posée sur un objet, le recouvrir pour la bloquer se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur",
+          "missing": "La dissipation des Ténèbres d'un sort de niveau 3 ou moins se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }
