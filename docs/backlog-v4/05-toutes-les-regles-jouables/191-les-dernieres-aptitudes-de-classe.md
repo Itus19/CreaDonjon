@@ -23,3 +23,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Ne pas toucher.** Les déclencheurs de monstre (PR 381) et les objets lancés ou posés (PR 389).
 
 **Dépend de.** V3.1-136, V3.1-138, V4-107, V4-111, V4-112, V4-131, V4-134, V4-136.
+
+## Ce qui a été fait (16 décembre)
+
+- **Traversée des enfers** : `deal_damage.except_creature_types` (triggers.ts) ; l'exécuteur (`runEffectList`, `sansDegatsEpargnes`) retire ces dégâts, branches comprises, pour une cible dont le type connu est exclu. L'activation lit le profil des cibles quand la liste en porte (`aDesDegatsEpargnes`, featureActivation.ts). La lacune est levée.
+- **Abjuration d'ennemis** : `restrictions: ["one_thing_per_turn"]` sur l'effet Effrayé ; le moteur des PNJ s'y tient, la table le signale (`interditParEtats`, comme Hébété). En solo, « j'abjure le diable » (`paladinSolo.ts`) : action Magie, cibles nommées d'abord, au plus le modificateur de Charisme (`ciblesDAbjuration`, paladin.ts).
+- **Perception divine** : activation `divine-sense` sur `paladin-channel-divinity` (action Bonus, une utilisation, effet `reveal` à 18 m). Toute activation qui révèle dit ce qui est perçu dans son résultat, à la table comme en solo (`revelationSolo`). En solo, la détection reste dans la scène 10 minutes sans concentration (`concentration: false`), redite à chaque tour, et cesse quand le personnage est Neutralisé.
+- **Utilisation d'objets magiques** : `utilisationDObjetsMagiques.ts` (d6 du serveur, une fois par usage qui paie des charges d'objet ; « une fois par aube » n'en est pas) ; branché dans l'activation d'un objet et le sort lancé depuis un objet. La lacune est levée.
+- **Vigilant** : la maîtrise à l'Initiative (modifiers-2024.json). L'échange d'Initiative attend le choix d'esquisse (`/mnt/project-files/dernieres-aptitudes/esquisses-echange-d-initiative.html`) ; sa lacune reste déclarée d'ici là.
+- **Métamagie** : les 8 fiches `metamagic-*` comptées comme jouées en code (`APTITUDES_JOUEES_EN_CODE`, coverage.ts), ce que fait `ensorceleur.ts` depuis V4-134.
+- **Tests** : `dernieresAptitudes.test.ts` (9), `paladin.test.ts` (4), `utilisationDObjetsMagiques.test.ts` (5), `sheetInitiative.test.ts` (+1), `srdPlayableData.test.ts` (Abjuration jouable).
+
+## Limites
+
+- Perception divine : « la présence de tout lieu ou objet consacré ou profané » n'est pas lue (le monde ne marque aucun lieu ainsi).
+- Après la fusion : `ingest-srd` (Features, Feats), relevé de couverture régénéré.
