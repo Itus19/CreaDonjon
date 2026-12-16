@@ -2488,18 +2488,23 @@ export async function jouerTourDesPnj(
    * empoigne, assez petite, fait sa sauvegarde ; ratée, elle est engloutie : plus empoignée, Aveuglée et Entravée, à
    * l'abri total de ce qui vient du dehors (marque `englouti_par:<ligne>`). Le personnage d'abord, s'il est tenu.
    */
-  const engloutirApres = async (pnj: CombatParticipantRow, enAction = false): Promise<boolean> => {
+  const engloutirApres = async (pnj: CombatParticipantRow, mode: "bonus" | "action" | "multi" = "bonus"): Promise<boolean> => {
     const profil = pnj.entity_id ? engloutissements.get(pnj.entity_id) : undefined;
-    // V4-184 : la grenouille et le crapaud géants engloutissent de leur action, sans sauvegarde (`parAction`).
-    if (!profil || Boolean(profil.parAction) !== enAction || (!enAction && bonusJoues.has(pnj.id)) || (pv.get(pnj.id) ?? 0) <= 0 || engloutiesPar(pnj).length >= profil.max) return false;
-    const cout = enAction ? "action" : "action bonus";
+    // V4-184 : la grenouille et le crapaud géants engloutissent de leur action, sans sauvegarde (`parAction`) ; le
+    // kraken, par sa multiattaque, les dégâts d'abord (`parLaMultiattaque`).
+    const sonMode = profil?.parAction ? "action" : profil?.parLaMultiattaque ? "multi" : "bonus";
+    if (!profil || sonMode !== mode || (mode === "bonus" && bonusJoues.has(pnj.id)) || (pv.get(pnj.id) ?? 0) <= 0 || engloutiesPar(pnj).length >= profil.max) return false;
+    const enAction = mode === "action";
+    const cout = mode === "action" ? "action" : mode === "multi" ? "dans sa multiattaque" : "action bonus";
     const tenues = prises.filter((x) => x.sourceId === pnj.id).sort((a, b) => Number(b.cibleId === pj.id) - Number(a.cibleId === pj.id));
     for (const x of tenues) {
       const cible = lignes.find((l) => l.id === x.cibleId);
       if (!cible || (pv.get(cible.id) ?? 0) <= 0) continue;
       const taille = await tailleDeLaCible(cible);
-      if (taille && TAILLES.indexOf(taille) > TAILLES.indexOf(profil.tailleMax)) continue;
-      if (!enAction) depenserActionBonus(pnj, null);
+      const tropGrande = taille !== null && taille !== undefined && TAILLES.indexOf(taille) > TAILLES.indexOf(profil.tailleMax);
+      // Le kraken tente sa chance sur toute prise : trop grande, elle subit les dégâts sans être engloutie.
+      if (tropGrande && mode !== "multi") continue;
+      if (mode === "bonus") depenserActionBonus(pnj, null);
       const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(cible), profil.ability) ?? undefined }, etatsActuels(cible))[profil.ability] ?? null;
       const jet = enAction ? null : resoudreJetPnj(await sauvegardeDe(cible, profil.ability), profil.dd, serverRng, issue);
       const lu = jet ? `${cout} ; sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}` : `${cout}, sans sauvegarde`;
@@ -2507,17 +2512,28 @@ export async function jouerTourDesPnj(
         faits.push(`${pnj.label} tente d'engloutir ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} lui échappe.`);
         return true;
       }
+      // V4-184 : le kraken mord d'abord (dés du serveur) ; trop grande, ou morte de la morsure, la proie n'est pas engloutie.
+      if (profil.parLaMultiattaque) {
+        const parts = lancerLesDegats(profil.parLaMultiattaque.degatsALEchec, serverRng).filter((y) => y.montant > 0);
+        for (const y of parts) await toucher(cible, y.montant, [], [y.type]);
+        const morsure = parts.map((y) => `${y.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[y.type] ?? y.type}`).join(" et ");
+        if (tropGrande || (pv.get(cible.id) ?? 0) <= 0) {
+          faits.push(`${pnj.label} tente d'engloutir ${cible.label} (${abilityName(profil.nom)}, ${lu})${morsure ? ` : ${morsure}` : ""}${tropGrande ? `, mais ${cible.label} est trop grand pour être englouti` : ""}.`);
+          return true;
+        }
+        faits.push(`${pnj.label} referme sa gueule sur ${cible.label}${morsure ? ` : ${morsure}` : ""}.`);
+      }
       retirerMarque(cible, "grappled");
       if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
       prisesFinies.push(x.effetId);
       prises = prises.filter((y) => y !== x);
       const poses = prisesPosees.findIndex((y) => y.cibleId === cible.id && y.sourceId === pnj.id);
       if (poses >= 0) prisesPosees.splice(poses, 1);
-      await toucher(cible, 0, etatsDeLEngloutie(pnj.id));
+      await toucher(cible, 0, etatsDeLEngloutie(pnj.id, profil.parLaMultiattaque?.aveugle ?? true));
       if (enAction) engloutisCePassage.add(cible.id);
       const sucs = profil.parAction ? (profil.parAction.recrache ? "ses sucs le rongent à la fin de son prochain tour, puis il le recrache" : "ses sucs le rongent à la fin de chacun de ses tours") : "ses sucs le rongent au début de chacun de ses tours";
       faits.push(
-        `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} n'est plus empoigné, mais aveuglé et entravé, ` +
+        `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} n'est plus empoigné, mais ${profil.parLaMultiattaque?.aveugle === false ? "" : "aveuglé et "}entravé, ` +
           `à l'abri de tout ce qui vient du dehors ; il ne peut frapper que ${pnj.label}, et ${sucs}.`
       );
       return true;
@@ -4197,7 +4213,7 @@ export async function jouerTourDesPnj(
     moulinetsOuverts.delete(pnj.id);
     // V4-184 : la grenouille ou le crapaud géant engloutit, de son action, ce qu'il tient ; ventre plein, il ne mord plus.
     const avale = engloutissements.get(pnj.entity_id)?.parAction;
-    if (avale && (await engloutirApres(pnj, true))) continue;
+    if (avale && (await engloutirApres(pnj, "action"))) continue;
     if (avale?.sansAttaque && engloutiesPar(pnj).length > 0) {
       faits.push(`${pnj.label}, qui garde ${engloutiesPar(pnj).map((l) => l.label).join(", ")} englouti, ne peut pas utiliser ${avale.sansAttaque} : il digère.`);
       continue;
@@ -4225,7 +4241,9 @@ export async function jouerTourDesPnj(
     }
     if (ramenerParLaMulti && !rameneAvant) await ramener(pnj);
     // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).
-    if (multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
+    // V4-184 : ou l'engloutissement du kraken, s'il tient une proie (« uses Fling, Lightning Strike, or Swallow »).
+    const avaleParLaMulti = engloutissements.get(pnj.entity_id)?.parLaMultiattaque !== undefined && (await engloutirApres(pnj, "multi"));
+    if (!avaleParLaMulti && multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
     if (await actionDeFougue(cible, bonusAbri)) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).

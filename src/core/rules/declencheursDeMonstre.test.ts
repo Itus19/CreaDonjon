@@ -502,3 +502,22 @@ describe("V4-184 — engloutir en action, sans sauvegarde (grenouille et crapaud
     expect(engloutissementDe([bonus("Swallow", ENGLOUTIR_VER, "swallow")])?.parAction).toBeUndefined();
   });
 });
+
+describe("V4-184 — l'engloutissement du kraken, dans sa multiattaque", () => {
+  const MULTI = { name: "Multiattack", text: "The kraken makes two Tentacle attacks and uses Fling, Lightning Strike, or Swallow." };
+  const AVALER = { name: "Swallow", text: "Dexterity Saving Throw: DC 25, one creature Grappled by the kraken (it can have up to four creatures swallowed at a time). Failure: 23 (3d8 + 10) Piercing damage. If the target is Large or smaller, it is swallowed and no longer Grappled. A swallowed creature has the Restrained condition, has Total Cover against attacks and other effects outside the kraken, and takes 24 (7d6) Acid damage at the start of each of its turns. If the kraken takes 50 damage or more on a single turn from a creature inside it, the kraken must succeed on a DC 25 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the kraken with the Prone condition. If the kraken dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 15 feet of movement, exiting Prone." };
+
+  it("la sauvegarde, les dégâts d'abord, la taille, quatre à la fois, les sucs et la régurgitation", () => {
+    expect(engloutissementDe([MULTI, AVALER])).toEqual({
+      nom: "Swallow", ability: "dex", dd: 25, tailleMax: "large", max: 4,
+      degats: [{ count: 7, faces: 6, bonus: 0, type: "acid" }], seuil: 50, ddRegurgiter: 25,
+      parLaMultiattaque: { degatsALEchec: [{ count: 3, faces: 8, bonus: 10, type: "piercing" }], aveugle: false },
+    });
+  });
+  it("sans multiattaque qui l'utilise : rien", () => {
+    expect(engloutissementDe([AVALER])).toBeNull();
+  });
+  it("l'engloutie du kraken n'est pas aveuglée", () => {
+    expect(etatsDeLEngloutie("k", false)).toEqual(["restrained", "englouti_par:k"]);
+  });
+});

@@ -93,6 +93,12 @@ export interface ProfilDEngloutissement {
    * pas de Morsure (`sansAttaque`).
    */
   parAction?: { degatsEnFinDeTour: true; recrache: boolean; sansAttaque: string | null };
+  /**
+   * V4-184 — le kraken : l'engloutissement est l'une des capacités que sa multiattaque utilise ; la sauvegarde ratée
+   * coûte d'abord des dégâts (`degatsALEchec`), puis engloutit si la cible est assez petite. L'engloutie n'est pas
+   * Aveuglée (`aveugle` faux), seulement Entravée.
+   */
+  parLaMultiattaque?: { degatsALEchec: NpcDamage[]; aveugle: boolean };
 }
 
 const CARACS: Readonly<Record<string, Ability>> = {
@@ -151,6 +157,45 @@ export function engloutissementDe(actions: readonly ActionDeFiche[]): ProfilDEng
       ddRegurgiter: Number(regurgiter[2]),
     };
   }
+  return engloutissementParLaMultiattaqueDe(actions);
+}
+
+/**
+ * V4-184 — « Swallow. Dexterity Saving Throw: DC 25, one creature Grappled by the kraken … Failure: 23 (3d8 + 10)
+ * Piercing damage. If the target is Large or smaller, it is swallowed » : une action que la multiattaque utilise
+ * (« and uses Fling, Lightning Strike, or Swallow »), pas une action bonus.
+ */
+function engloutissementParLaMultiattaqueDe(actions: readonly ActionDeFiche[]): ProfilDEngloutissement | null {
+  const multi = actions.find((a) => /^multiattack\b/i.test(a.name.trim()));
+  if (!multi) return null;
+  for (const a of actions) {
+    if (a.play?.cost === "bonus" || a.play?.cost === "reaction" || !EST_ENGLOUTIR.test(a.name)) continue;
+    const cite = /\buses\b([^.]*)/i.exec(multi.text)?.[1]?.toLowerCase() ?? "";
+    if (!cite.includes(abilityName(a.name).toLowerCase())) continue;
+    const t = a.text.replace(/\s+/g, " ");
+    const sauvegarde = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), one creature Grappled by/i.exec(t);
+    const taille = /If the target is (\w+) or smaller, it is swallowed/i.exec(t);
+    const regurgiter = /(\d+) damage or more[^.]*?DC (\d+) Constitution/i.exec(t);
+    const ability = sauvegarde ? CARACS[sauvegarde[1]!.toLowerCase()] : undefined;
+    const tailleMax = taille ? tailleDe(taille[1]!) : null;
+    if (!sauvegarde || !ability || !tailleMax || !regurgiter) continue;
+    const echec = /Failure: ([^.]*)\./i.exec(t)?.[1] ?? "";
+    const degatsALEchec: NpcDamage[] = [...echec.matchAll(/\((\d+)d(\d+)(?:\s*\+\s*(\d+))?\)\s+([A-Za-z]+) damage/gi)].map((m) => ({ count: Number(m[1]), faces: Number(m[2]), bonus: Number(m[3] ?? 0), type: m[4]!.toLowerCase() }));
+    const phrase = t.split(/(?<=\.)\s+/).find((x) => /start of each/i.test(x)) ?? "";
+    const degats: NpcDamage[] = [...phrase.matchAll(/\((\d+)d(\d+)\)\s+([A-Za-z]+) damage/gi)].map((m) => ({ count: Number(m[1]), faces: Number(m[2]), bonus: 0, type: m[3]!.toLowerCase() }));
+    const combien = /up to (\w+) creatures/i.exec(t);
+    return {
+      nom: a.name,
+      ability,
+      dd: Number(sauvegarde[2]),
+      tailleMax,
+      max: combien ? (NOMBRES[combien[1]!.toLowerCase()] ?? 1) : 1,
+      degats,
+      seuil: Number(regurgiter[1]),
+      ddRegurgiter: Number(regurgiter[2]),
+      parLaMultiattaque: { degatsALEchec, aveugle: /Blinded/i.test(t) },
+    };
+  }
   return null;
 }
 
@@ -192,8 +237,8 @@ const PREFIXE_ENGLOUTI = "englouti_par:";
 export const MARQUE_PV_ENGLOUTISSEMENT = "engloutissement:pv";
 
 /** Les états d'une créature engloutie par la ligne `sourceId` : Aveuglée, Entravée, et la marque qui dit par qui (l'abri total). */
-export function etatsDeLEngloutie(sourceId: string): string[] {
-  return ["blinded", "restrained", `${PREFIXE_ENGLOUTI}${sourceId}`];
+export function etatsDeLEngloutie(sourceId: string, aveugle = true): string[] {
+  return [...(aveugle ? ["blinded"] : []), "restrained", `${PREFIXE_ENGLOUTI}${sourceId}`];
 }
 
 /** La ligne qui a englouti celle qui porte ces états ; `null` : elle n'est pas engloutie. */

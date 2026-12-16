@@ -225,6 +225,17 @@ FICHES.grenouille = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.kraken = {
+  __v: 1, size: "Gargantuan", creature_type: "Monstrosity", ac: { value: 18 }, hp: { value: 481 }, speed: "6 m",
+  abilities: { str: 30, dex: 11, con: 25, int: 22, wis: 18, cha: 20 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The kraken makes two Tentacle attacks and uses Fling, Lightning Strike, or Swallow." },
+    // Dégâts réduits pour le test (le dé simulé fait 10 sur chaque dé) : le personnage survit aux deux tentacules et à la morsure.
+    { name: "Tentacle", text: "Melee Attack Roll: +17, reach 30 ft. Hit: 5 (1d4 + 3) Bludgeoning damage. The target has the Grappled condition (escape DC 20) from one of ten tentacles, and it has the Restrained condition until the grapple ends." },
+    { name: "Swallow", text: "Dexterity Saving Throw: DC 25, one creature Grappled by the kraken (it can have up to four creatures swallowed at a time). Failure: 5 (1d4 + 2) Piercing damage. If the target is Large or smaller, it is swallowed and no longer Grappled. A swallowed creature has the Restrained condition, has Total Cover against attacks and other effects outside the kraken, and takes 24 (7d6) Acid damage at the start of each of its turns. If the kraken takes 50 damage or more on a single turn from a creature inside it, the kraken must succeed on a DC 25 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the kraken with the Prone condition." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -622,5 +633,17 @@ describe("V4-184 — la grenouille et le crapaud géants, ventre plein", () => {
     expect(faits).toContain("la grenouille recrache le gnome, à terre près de lui.");
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnome", key: "englouti_par:p-grenouille" });
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnome", key: "prone" });
+  });
+});
+
+describe("V4-184 — le kraken engloutit dans sa multiattaque", () => {
+  it("ses tentacules empoignent, puis il mord et engloutit sur une sauvegarde ratée ; l'engloutie n'est pas aveuglée", async () => {
+    lignes = [pj(), { id: "p-kraken", entity_id: "kraken", label: "le kraken", is_ally: false, initiative: 10, display_order: 1, hp_current: 481, hp_max: 481, ac: 18, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits.match(/avec Tentacle/g)?.length).toBe(2);
+    expect(faits).toContain("le kraken referme sa gueule sur Ysolde : 12 dégâts perforants.");
+    expect(faits).toContain("le kraken engloutit Ysolde (Swallow, dans sa multiattaque ; sauvegarde de Dextérité : 10 (dé : 10) contre DD 25) : Ysolde n'est plus empoigné, mais entravé,");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "englouti_par:p-kraken" });
+    expect(effetsAppliques).not.toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "blinded" });
   });
 });
