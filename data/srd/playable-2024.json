@@ -16806,5 +16806,406 @@
         }
       ]
     }
+  },
+  "ensnaring-strike": {
+    "_regle": "V4-192 — Frappe piégeuse (sort de rôdeur, niveau 1, concentration 1 minute) : action Bonus juste après avoir touché une créature avec une arme ; la cible fait un JS de Force, Entravée sur un échec, et subit 1d6 perforants au début de chacun de ses tours tant qu'elle l'est ; +1d6 par niveau au-delà du 1er. Proposée dans la fenêtre des dégâts (solo et table), comme le Châtiment de fournaise ; les plantes se posent sur la cible du jet (`follow_up`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "ensnaring-strike",
+          "label": {
+            "fr": "Frappe piégeuse",
+            "en": "Ensnaring Strike"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "follow_up": "ensnaring-strike-vines"
+        },
+        {
+          "id": "ensnaring-strike-vines",
+          "label": {
+            "fr": "Frappe piégeuse : les plantes",
+            "en": "Ensnaring Strike: vines"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "str",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "ensnaring-strike"
+                }
+              ]
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "ensnaring-strike",
+          "label": {
+            "fr": "Frappe piégeuse",
+            "en": "Ensnaring Strike"
+          },
+          "conditions": [
+            "restrained"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "periodic": [
+            {
+              "when": "turn_start",
+              "kind": "damage",
+              "amount": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "piercing"
+            }
+          ]
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si la créature est de taille G ou supérieure, elle a l’Avantage au jet",
+          "missing": "L'Avantage d'une grande créature à la sauvegarde se donne à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "peut entreprendre une action pour effectuer un test de Force (Athlétisme) contre votre DD de sauvegarde des sorts",
+          "missing": "Se libérer des plantes (action, Force (Athlétisme)) se joue à la main : le MJ retire l'effet.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "pass-without-trace": {
+    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167).",
+    "activation": {
+      "activations": [
+        {
+          "id": "pass-without-trace",
+          "label": {
+            "fr": "Passage sans trace",
+            "en": "Pass without Trace"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "pass-without-trace"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "pass-without-trace",
+          "label": {
+            "fr": "Passage sans trace",
+            "en": "Pass without Trace"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 9,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "allies",
+            "self": true,
+            "modifiers": [
+              {
+                "target": "skill.stealth",
+                "op": "add",
+                "value": 10
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "ne laisse pas de traces",
+          "missing": "Ne laisser aucune trace se raconte : aucun pistage n'est encore joué par le moteur.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "spike-growth": {
+    "_regle": "V4-192 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; y entrer inflige 2d4 perforants. Zone posée sur l'objet du sort (V4-108, D5, D6).",
+    "activation": {
+      "activations": [
+        {
+          "id": "spike-growth",
+          "label": {
+            "fr": "Croissance d'épines",
+            "en": "Spike Growth"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "spike-growth",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "spike-growth"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "spike-growth",
+          "label": {
+            "fr": "Croissance d'épines",
+            "en": "Spike Growth"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "difficult_terrain": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 2
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 4
+                    }
+                  },
+                  "damage_type": "piercing"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle subit 2d4 dégâts perforants par tranche de 1,50 m qu’elle y parcourt",
+          "missing": "Les 2d4 frappent à l'entrée (une fois par tour) ; chaque 1,50 m parcouru en plus se compte à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)",
+          "missing": "Reconnaître le sol piégé se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "conjure-animals": {
+    "_regle": "V4-192 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m ; une créature désignée qui entre à 3 m d'elle ou y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement.",
+    "activation": {
+      "activations": [
+        {
+          "id": "conjure-animals",
+          "label": {
+            "fr": "Invocation d'animaux",
+            "en": "Conjure Animals"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "conjure-animals",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "conjure-animals"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "conjure-animals",
+          "label": {
+            "fr": "Invocation d'animaux",
+            "en": "Conjure Animals"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "enemies",
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute",
+          "missing": "L'Avantage du lanceur près de la meute se donne à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "vous pouvez également déplacer la meute d’un maximum de 9 m",
+          "missing": "La meute se déplace à la main sur le plan (son jeton) ; passer près d'une créature en la déplaçant ne la frappe pas encore.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

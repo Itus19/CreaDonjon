@@ -59,4 +59,22 @@ describe("V4-192 — les sorts du paladin", () => {
     expect(d.rolls?.attacks_against?.[0]).toMatchObject({ roll: "disadvantage", range: "any" });
     expect(d.rolls?.attacks_against?.[0]?.from_creature_types).toEqual(expect.arrayContaining(["fiend", "undead", "fey"]));
   });
+
+  it("Grande foulée : +3 m (10 pieds) de Vitesse, une créature par niveau", () => {
+    const r = spellSummary(charge("longstrider"));
+    expect([1, 3].map((n) => ciblesAuNiveau(r, n))).toEqual([1, 3]);
+    expect(r.buff!.modifiers[0]).toMatchObject({ target: "speed", op: "add", value: 10 });
+  });
+
+  it("Peau d'écorce : une CA d'au moins 17, sans concentration", () => {
+    const d = charge("barkskin").durable_effects[0]!;
+    expect(d.modifiers[0]).toMatchObject({ target: "ac", op: "min", value: 17 });
+    expect(d.concentration).toBe(false);
+  });
+
+  it("Protection contre l'énergie : une variante par type, chacune sa Résistance", () => {
+    const c = charge("protection-from-energy");
+    expect(c.variants?.map((v) => v.id)).toEqual(["acid", "fire", "lightning", "cold", "thunder"]);
+    expect(c.durable_effects.map((d) => d.modifiers[0]!.target)).toEqual(["resist.acid", "resist.fire", "resist.lightning", "resist.cold", "resist.thunder"]);
+  });
 });
