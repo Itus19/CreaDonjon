@@ -3,9 +3,10 @@ import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import { substituteRefs } from "../formula/inspect";
-import { ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
+import { TAILLES, type Taille } from "./tailles";
 import { profilDEtats, type DefinitionsDEtats } from "./etats";
 
 /**
@@ -30,10 +31,28 @@ export interface CoupFige {
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
   escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number; /** V4-132 : les dégâts d'un test raté (Piège à mâchoires). */ fail_damage?: { amount: FormulaNode; damage_type: string } };
-  /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif. */
-  where?: "inside" | "active_side";
+  /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif ; V4-181 : ou dans une brèche. */
+  where?: "inside" | "active_side" | "breach" | "near";
+  /** V4-181 : la distance au mur d'un coup `near`. */
+  reach?: number;
+  /** V4-181 : la couche du mur qui porte ce coup. */
+  layer?: string;
+  /** V4-181 : seule une créature qui voit est prise. */
+  needs_sight?: boolean;
+  /** V4-181 : les états tiennent par un effet qui dure (durée, sauvegarde répétée au DD figé). */
+  hold?: TenueFigee;
+  /** V4-187 : sur un échec, repoussée le long de la ligne (Bourrasque). */
+  push?: { metres: number };
   /** V4-132 : le coup referme la zone (Piège à mâchoires) : touché, il ne frappe plus. */
   springs?: boolean;
+}
+
+/** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
+export interface TenueFigee {
+  rounds?: number;
+  until_turn_end?: boolean;
+  restrictions?: ActionRestriction[];
+  repeat_save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; on?: "turn_end" | "source_turn_start"; needed?: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
 /** V4-143 — un mur figé : ce qu'il bloque, son côté actif, et son orientation sur le plan (degrés, 0 : vers +x). */
@@ -41,6 +60,8 @@ export interface MurFige extends ZoneWall {
   angle: number;
   /** La longueur (ligne) ou le rayon (anneau) posé sur le plan, au plus celui de la fiche ; absent, celui de la fiche. */
   size?: number;
+  /** V4-181 : le tracé d'un mur à coudes (Mur de vent), en points relatifs à son centre. */
+  trace?: Point[];
 }
 
 export interface ZoneFigee {
@@ -60,6 +81,12 @@ export interface ZoneFigee {
   wall?: MurFige;
   /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
   sprung?: boolean;
+  /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
+  drift?: NonNullable<ZoneBrick["drift"]>;
+  /** V4-187 : une ligne dirigée depuis son porteur (Bourrasque) ; `aim`, sa direction en degrés une fois choisie. */
+  aimed?: true;
+  aim?: number;
+  wind?: NonNullable<ZoneBrick["wind"]>;
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -79,6 +106,9 @@ export interface PeriodiqueFige {
 }
 
 /** La zone figée telle qu'elle se range dans `payload` (relue par `effectFromRow`). */
+/** V4-181 : le nombre de coudes d'un mur à forme libre (Mur de vent), au plus. */
+export const MAX_COUDES = 10;
+
 export const zZoneFigee = z.object({
   area: zEffectArea,
   anchor: z.enum(["bearer", "spell_object"]),
@@ -102,7 +132,28 @@ export const zZoneFigee = z.object({
             fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
           })
           .optional(),
-        where: z.enum(["inside", "active_side"]).optional(),
+        where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
+        reach: z.number().positive().optional(),
+        layer: z.string().min(1).optional(),
+        needs_sight: z.boolean().optional(),
+        hold: z
+          .object({
+            rounds: z.number().int().positive().optional(),
+            until_turn_end: z.boolean().optional(),
+            restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
+            repeat_save: z
+              .object({
+                ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+                dc: z.number().int(),
+                on: z.enum(["turn_end", "source_turn_start"]).optional(),
+                needed: z.number().int().min(1).optional(),
+                on_fail_limit: z.array(z.string().min(1)).optional(),
+                leaves_plan: z.boolean().optional(),
+              })
+              .optional(),
+          })
+          .optional(),
+        push: z.object({ metres: z.number().positive() }).optional(),
         springs: z.boolean().optional(),
       }),
     )
@@ -112,7 +163,18 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
-  wall: zZoneWall.extend({ angle: z.number().min(-360).max(360), size: z.number().positive().max(300).optional() }).optional(),
+  drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
+  aimed: z.literal(true).optional(),
+  aim: z.number().min(-360).max(360).optional(),
+  wind: z.object({ disperses_gas: z.boolean().optional(), headwind: z.boolean().optional() }).optional(),
+  wall: zZoneWall
+    .extend({
+      angle: z.number().min(-360).max(360),
+      size: z.number().positive().max(300).optional(),
+      /** V4-181 : le tracé d'un mur à coudes, en points relatifs à son centre (l'objet du sort), dans l'ordre. */
+      trace: z.array(z.object({ x: z.number(), y: z.number() })).min(2).max(MAX_COUDES + 1).optional(),
+    })
+    .optional(),
   sprung: z.boolean().optional(),
 });
 
@@ -152,8 +214,9 @@ export function figerZone(
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
     return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
   });
+  const taille = zone.area_size ? evaluate(zone.area_size, refs, SANS_DE, "roll").value : null;
   return {
-    area: zone.area,
+    area: taille !== null && taille > 0 ? { ...zone.area, size: taille } : zone.area,
     anchor: zone.anchor,
     affects: zone.affects,
     ...(zone.self ? { self: true } : {}),
@@ -179,13 +242,55 @@ export function figerZone(
               : {}),
             ...(h.where ? { where: h.where } : {}),
             ...(h.springs ? { springs: true } : {}),
+            ...(h.reach !== undefined ? { reach: h.reach } : {}),
+            ...(h.layer ? { layer: h.layer } : {}),
+            ...(h.needs_sight ? { needs_sight: true } : {}),
+            ...(h.hold
+              ? {
+                  hold: {
+                    ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
+                    ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
+                    ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
+                    ...(h.hold.repeat_save
+                      ? {
+                          repeat_save: {
+                            ability: h.hold.repeat_save.ability,
+                            dc: evaluate(h.hold.repeat_save.dc, refs, SANS_DE, "roll").value,
+                            ...(h.hold.repeat_save.on ? { on: h.hold.repeat_save.on } : {}),
+                            ...(h.hold.repeat_save.needed !== undefined ? { needed: h.hold.repeat_save.needed } : {}),
+                            ...(h.hold.repeat_save.on_fail_limit ? { on_fail_limit: [...h.hold.repeat_save.on_fail_limit] } : {}),
+                            ...(h.hold.repeat_save.leaves_plan ? { leaves_plan: true } : {}),
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
+            ...(h.push ? { push: { metres: h.push.metres } } : {}),
           })),
         }
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
+    ...(zone.drift ? { drift: { ...zone.drift } } : {}),
+    ...(zone.aimed ? { aimed: true as const } : {}),
+    ...(zone.wind ? { wind: { ...zone.wind } } : {}),
   };
+}
+
+/**
+ * V4-181 — où va une zone qui dérive (Brume mortelle) au début du tour de sa
+ * source : `metres` plus loin d'elle, en ligne droite depuis sa place.
+ * `null` : la source est au centre même (aucune direction n'est « plus loin »).
+ */
+export function pointDeDerive(centre: Point, source: Point, metres: number): Point | null {
+  const dx = centre.x - source.x;
+  const dy = centre.y - source.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return null;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  return { x: arrondi(centre.x + (dx / d) * metres), y: arrondi(centre.y + (dy / d) * metres) };
 }
 
 /** Un angle ramené entre −180 et 180 degrés. */
@@ -240,6 +345,12 @@ export interface ZonePosee {
   centre: Point;
   zone: ZoneFigee;
   ruleKey?: string;
+  /** V4-179 : les pans brisés d'un mur (leur rang le long du tracé) : le pas et la vue y passent. */
+  breches?: number[];
+  /** V4-181 : les couches tombées d'un mur en couches (Mur prismatique) : leurs coups et ce qu'elles arrêtaient cessent. */
+  couchesTombees?: string[];
+  /** V4-181 : pour un gaz, les murs qui le tiennent à distance (Mur de vent) : là où ils se dressent, il n'est plus. */
+  chasseePar?: ZonePosee[];
 }
 
 /**
@@ -247,16 +358,38 @@ export interface ZonePosee {
  * du porteur (`bearer`) ou celle de l'objet du sort (`spell_object`) ; `null`
  * quand ce jeton n'est pas posé, et la zone n'est alors nulle part.
  */
-export function zonesPosees(effects: readonly EffetAZone[], centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null): ZonePosee[] {
+export function zonesPosees(
+  effects: readonly EffetAZone[],
+  centreDe: (e: EffetAZone & { zone: ZoneFigee }) => Point | null,
+  /** V4-179 : les pans brisés d'un mur, lus sur son objet de sort (`brechesDuMur`). */
+  brechesDe?: (e: EffetAZone & { zone: ZoneFigee }) => number[],
+  /** V4-181 : les couches tombées d'un mur en couches, lues sur son objet de sort (`couchesTombees`). */
+  couchesDe?: (e: EffetAZone & { zone: ZoneFigee }) => string[],
+): ZonePosee[] {
   const out: ZonePosee[] = [];
   for (const e of effects) {
     if (!e.zone) continue;
     const avecZone = { ...e, zone: e.zone };
     const centre = centreDe(avecZone);
     if (!centre) continue;
-    out.push({ instanceId: e.instanceId, label: e.label, source: e.source, bearer: e.bearer, centre, zone: e.zone, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}) });
+    const breches = e.zone.wall?.panels && brechesDe ? brechesDe(avecZone) : [];
+    const couchesTombees = e.zone.wall?.layers && couchesDe ? couchesDe(avecZone) : [];
+    out.push({
+      instanceId: e.instanceId,
+      label: e.label,
+      source: e.source,
+      bearer: e.bearer,
+      centre,
+      zone: e.zone,
+      ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
+      ...(breches.length > 0 ? { breches } : {}),
+      ...(couchesTombees.length > 0 ? { couchesTombees } : {}),
+    });
   }
-  return out;
+  // V4-181 : un gaz (Nappe de brouillard, Nuage nauséabond) n'est pas là où souffle un Mur de vent.
+  const vents = out.filter((z) => z.zone.wall?.repels_gas === true);
+  if (vents.length === 0) return out;
+  return out.map((z) => (z.zone.scene?.gas ? { ...z, chasseePar: vents } : z));
 }
 
 const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.size, ...(z.area.width !== undefined ? { width: z.area.width } : {}) });
@@ -264,7 +397,71 @@ const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.s
 /** Le point est-il dans la zone ? Une zone qui dure est ronde ou carrée : la direction n'y entre pas. V4-143 : dans un mur, dans son épaisseur. */
 export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
+  // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.
+  if (z.chasseePar?.some((w) => dansLeMur(w, p))) return false;
+  if (z.zone.aimed) {
+    const bout = boutDeLaLigne(z);
+    return bout !== null && inArea(forme(z.zone), z.centre, bout, p);
+  }
   return inArea(forme(z.zone), z.centre, z.centre, p);
+}
+
+// --- la ligne dirigée (V4-187 : Bourrasque) ---
+
+/** La direction d'une ligne dirigée (vecteur unitaire), `null` tant qu'elle n'est pas dirigée. */
+export function directionDeLaLigne(z: { zone: ZoneFigee }): Point | null {
+  if (!z.zone.aimed || z.zone.aim === undefined) return null;
+  const a = (z.zone.aim * Math.PI) / 180;
+  return { x: Math.cos(a), y: Math.sin(a) };
+}
+
+/** Le bout de la ligne, à sa longueur depuis son porteur ; `null` tant qu'elle n'est pas dirigée. */
+export function boutDeLaLigne(z: ZonePosee): Point | null {
+  const u = directionDeLaLigne(z);
+  return u ? { x: z.centre.x + u.x * z.zone.area.size, y: z.centre.y + u.y * z.zone.area.size } : null;
+}
+
+/** L'angle (degrés) d'une ligne dirigée du porteur vers le point touché ; `null` si l'on touche le porteur même. */
+export function angleVers(depuis: Point, vers: Point): number | null {
+  const dx = vers.x - depuis.x;
+  const dy = vers.y - depuis.y;
+  if (Math.hypot(dx, dy) < 1e-6) return null;
+  return normaliserAngle((Math.atan2(dy, dx) * 180) / Math.PI);
+}
+
+/** Où une créature repoussée le long d'une ligne dirigée arrive : `metres` plus loin dans sa direction. */
+export function repousseeLeLongDeLaLigne(z: { zone: ZoneFigee }, p: Point, metres: number): Point | null {
+  const u = directionDeLaLigne(z);
+  if (!u) return null;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  return { x: arrondi(p.x + u.x * metres), y: arrondi(p.y + u.y * metres) };
+}
+
+/**
+ * Les gaz que touche une ligne de vent qui les disperse (Bourrasque) : la
+ * ligne et le gaz ont un point commun (échantillonné tous les demi-mètres,
+ * sur l'axe et sur les deux bords de la ligne).
+ */
+export function gazDisperses(zones: readonly ZonePosee[], vent: ZonePosee): ZonePosee[] {
+  const u = directionDeLaLigne(vent);
+  if (!u || !vent.zone.wind?.disperses_gas) return [];
+  const demi = (vent.zone.area.width ?? 3) / 2 - 0.01;
+  const n = { x: -u.y, y: u.x };
+  const points: Point[] = [];
+  for (let t = 0.5; t <= vent.zone.area.size + 1e-9; t += 0.5) {
+    for (const k of [-demi, 0, demi]) points.push({ x: vent.centre.x + u.x * t + n.x * k, y: vent.centre.y + u.y * t + n.y * k });
+  }
+  return zones.filter((g) => g.instanceId !== vent.instanceId && g.zone.scene?.gas && points.some((q) => inArea(forme(g.zone), g.centre, g.centre, q)));
+}
+
+/**
+ * V4-187 — les flammes nues qu'un vent souffle (Bourrasque : « elle éteint les
+ * bougies, torches et autres flammes nues dans la zone ») : les meubles du plan
+ * dont la lumière est une flamme nue et dont le centre est dans la ligne.
+ */
+export function flammesSoufflees<F extends { id: string; x: number; y: number; w: number; d: number; light?: { open?: boolean } }>(meubles: readonly F[], vent: ZonePosee): F[] {
+  if (!vent.zone.wind || !directionDeLaLigne(vent)) return [];
+  return meubles.filter((f) => f.light?.open === true && dansLaZone(vent, { x: f.x + f.w / 2, y: f.y + f.d / 2 }));
 }
 
 // --- les murs (V4-143) ---
@@ -296,6 +493,29 @@ export function boutsDuMur(z: ZonePosee): [Point, Point] | null {
     { x: z.centre.x - ux * h, y: z.centre.y - uy * h },
     { x: z.centre.x + ux * h, y: z.centre.y + uy * h },
   ];
+}
+
+/**
+ * V4-181 — les tronçons d'un mur en ligne : ceux de son tracé à coudes (Mur de vent), ou ses deux bouts ;
+ * `null` pour un anneau.
+ */
+export function tronconsDuMur(z: ZonePosee): [Point, Point][] | null {
+  if (!estUnMur(z) || enAnneau(z)) return null;
+  const trace = z.zone.wall.trace;
+  if (!trace) return [boutsDuMur(z)!];
+  const pts = trace.map((p) => ({ x: z.centre.x + p.x, y: z.centre.y + p.y }));
+  return pts.slice(1).map((q, i) => [pts[i]!, q]);
+}
+
+/** V4-181 — la distance d'un point au tracé d'un mur en ligne (le tronçon le plus proche). */
+function distanceAuTrace(z: ZonePosee, p: Point): number {
+  return Math.min(...tronconsDuMur(z)!.map(([a, b]) => distanceAuSegment(p, a, b)));
+}
+
+/** V4-181 — le tronçon le plus proche d'un point (pour son côté). */
+function tronconProche(z: ZonePosee, p: Point): [Point, Point] {
+  const t = tronconsDuMur(z)!;
+  return t.reduce((m, s) => (distanceAuSegment(p, ...s) < distanceAuSegment(p, ...m) ? s : m), t[0]!);
 }
 
 function distanceAuSegment(p: Point, a: Point, b: Point): number {
@@ -330,13 +550,126 @@ function croiseLeCercle(p: Point, q: Point, c: Point, r: number): boolean {
   return dp > 0 && dq > 0 && distanceAuSegment(c, p, q) < r;
 }
 
-/** Le point est-il dans l'épaisseur du mur (sa case traversée par le tracé) ? */
+/** Le point est-il dans l'épaisseur du mur (sa case traversée par le tracé) ? V4-179 : pas dans une brèche. */
 export function dansLeMur(z: ZonePosee, p: Point): boolean {
   if (!estUnMur(z)) return false;
   const bande = demiBande(z) - EPS_MUR;
-  if (enAnneau(z)) return Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuTrace(z, p) < bande;
+  return dedans && !dansUneBreche(z, p);
+}
+
+// --- V4-179 (esquisse A) : les pans d'un mur qu'on brise ---
+
+/** Le nombre de pans d'un mur qu'on brise, le long de son tracé posé (0 : un mur sans pans). */
+export function nombreDePans(z: { zone: ZoneFigee }): number {
+  const pans = z.zone.wall?.panels;
+  if (!pans) return 0;
+  const long = z.zone.area.shape === "line" ? tailleDuMur(z) : 2 * Math.PI * tailleDuMur(z);
+  return Math.max(1, Math.ceil(long / pans.length - 1e-6));
+}
+
+/** Le rang du pan le plus proche d'un point (sa projection sur le tracé) ; `null` sans pans. */
+export function panDuPoint(z: ZonePosee, p: Point): number | null {
+  const n = nombreDePans(z);
+  if (n === 0) return null;
+  const long = z.zone.wall!.panels!.length;
+  let abscisse: number;
+  if (enAnneau(z)) {
+    const angle = Math.atan2(p.y - z.centre.y, p.x - z.centre.x);
+    abscisse = (angle < 0 ? angle + 2 * Math.PI : angle) * tailleDuMur(z);
+  } else {
+    const [a, b] = boutsDuMur(z)!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+    abscisse = t * Math.sqrt(l2);
+  }
+  return Math.min(n - 1, Math.max(0, Math.floor(abscisse / long)));
+}
+
+/** Le milieu d'un pan sur le tracé (pour le dessiner et viser). */
+export function milieuDuPan(z: ZonePosee, rang: number): Point {
+  const long = z.zone.wall?.panels?.length ?? tailleDuMur(z);
+  if (enAnneau(z)) {
+    const r = tailleDuMur(z);
+    const milieu = (rang * long + Math.min((rang + 1) * long, 2 * Math.PI * r)) / 2;
+    const angle = r === 0 ? 0 : milieu / r;
+    return { x: z.centre.x + r * Math.cos(angle), y: z.centre.y + r * Math.sin(angle) };
+  }
   const [a, b] = boutsDuMur(z)!;
-  return distanceAuSegment(p, a, b) < bande;
+  const total = tailleDuMur(z);
+  const t = total === 0 ? 0 : (rang * long + Math.min((rang + 1) * long, total)) / 2 / total;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** V4-179 : le pan debout le plus proche d'un point (celui que le personnage solo frappe) ; `null` sans pans ou tous brisés. */
+export function panDeboutLePlusProche(z: ZonePosee, p: Point): number | null {
+  let meilleur: { rang: number; d: number } | null = null;
+  for (let rang = 0; rang < nombreDePans(z); rang++) {
+    if (z.breches?.includes(rang)) continue;
+    const m = milieuDuPan(z, rang);
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (!meilleur || d < meilleur.d) meilleur = { rang, d };
+  }
+  return meilleur?.rang ?? null;
+}
+
+const dansUneBreche = (z: ZonePosee, p: Point): boolean => {
+  if (!z.breches || z.breches.length === 0) return false;
+  const rang = panDuPoint(z, p);
+  return rang !== null && z.breches.includes(rang);
+};
+
+/** La marque d'un pan abîmé, sur la ligne de l'objet du sort du mur : `pan:<rang>:<dégâts subis>`. */
+export const MARQUE_DE_PAN = "pan:";
+
+/** Les dégâts subis par chaque pan, lus sur les marques de l'objet du sort. */
+export function degatsDesPans(conditions: readonly string[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const c of conditions) {
+    if (!c.startsWith(MARQUE_DE_PAN)) continue;
+    const [rang, degats] = c.slice(MARQUE_DE_PAN.length).split(":").map(Number);
+    if (Number.isInteger(rang) && Number.isFinite(degats)) out.set(rang!, degats!);
+  }
+  return out;
+}
+
+/** Les pans brisés (dégâts subis au moins égaux à leurs PV). */
+export function brechesDuMur(zone: ZoneFigee, conditions: readonly string[]): number[] {
+  const hp = zone.wall?.panels?.hp;
+  if (!hp) return [];
+  return [...degatsDesPans(conditions)].filter(([, d]) => d >= hp).map(([r]) => r).sort((a, b) => a - b);
+}
+
+/** Les dégâts qu'un pan subit vraiment : immunité 0, résistance la moitié (arrondie en dessous), vulnérabilité le double. */
+export function degatsSurLePan(pans: NonNullable<ZoneWall["panels"]>, type: string | undefined, montant: number): number {
+  if (!type) return montant;
+  if (pans.immune?.includes(type)) return 0;
+  let m = montant;
+  if (pans.resist?.includes(type)) m = Math.floor(m / 2);
+  if (pans.vulnerable?.includes(type)) m *= 2;
+  return m;
+}
+
+/**
+ * Frapper un pan : ses dégâts s'ajoutent à sa marque. Rend les marques
+ * nouvelles de l'objet du sort, les PV qui restent au pan et s'il cède.
+ * `ouvrir` : le pan cède d'un coup (Désintégration).
+ */
+export function frapperUnPan(
+  zone: ZoneFigee,
+  conditions: readonly string[],
+  rang: number,
+  coup: { degats: { type?: string; montant: number }[] } | { ouvrir: true },
+): { conditions: string[]; subis: number; restants: number; cede: boolean } {
+  const pans = zone.wall?.panels;
+  if (!pans) throw new Error("un mur sans pans ne se brise pas");
+  const avant = degatsDesPans(conditions).get(rang) ?? 0;
+  const subis = "ouvrir" in coup ? Math.max(0, pans.hp - avant) : coup.degats.reduce((s, d) => s + degatsSurLePan(pans, d.type, d.montant), 0);
+  const apres = Math.min(pans.hp, avant + subis);
+  const autres = conditions.filter((c) => !c.startsWith(`${MARQUE_DE_PAN}${rang}:`));
+  return { conditions: apres > 0 ? [...autres, `${MARQUE_DE_PAN}${rang}:${apres}`] : autres, subis: apres - avant, restants: pans.hp - apres, cede: apres >= pans.hp };
 }
 
 /**
@@ -351,7 +684,7 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
     const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z);
     return cote0 === "inside" ? d < 0 && -d <= portee : cote0 === "outside" ? d > 0 && d <= portee : false;
   }
-  const [a, b] = boutsDuMur(z)!;
+  const [a, b] = tronconProche(z, p);
   if (distanceAuSegment(p, a, b) > portee) return false;
   const c = cote(p, a, b);
   return cote0 === "right" ? c > 0 : cote0 === "left" ? c < 0 : false;
@@ -359,28 +692,219 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
 
 /** Où frappe un coup : dans le mur (ou la zone), ou près du côté actif d'un mur. */
 export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): boolean {
+  if (coup.where === "breach") return dansUneBrecheDuMur(z, p);
+  if (coup.where === "near") return presDuMur(z, p, coup.reach ?? CASE_PRES);
   return coup.where === "active_side" ? presDuCoteActif(z, p) : dansLaZone(z, p);
+}
+
+/** Une case : la portée par défaut d'un coup `near`. */
+const CASE_PRES = 1.5;
+
+/**
+ * V4-181 — le point est-il à `reach` mètres ou moins du mur, d'un côté ou de l'autre, sans être dedans
+ * (l'aveuglement du Mur prismatique, « dans un rayon de 6 m de sa zone ») ?
+ */
+export function presDuMur(z: ZonePosee, p: Point, reach: number): boolean {
+  if (!estUnMur(z) || dansLeMur(z, p)) return false;
+  const d = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) : distanceAuTrace(z, p);
+  return d - demiBande(z) <= reach + EPS_MUR;
+}
+
+/** V4-181 : le point est-il dans l'épaisseur d'un pan brisé (la nappe d'air glacial qu'il laisse) ? */
+export function dansUneBrecheDuMur(z: ZonePosee, p: Point): boolean {
+  if (!estUnMur(z) || !z.breches || z.breches.length === 0) return false;
+  const bande = demiBande(z) - EPS_MUR;
+  const dedans = enAnneau(z) ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z)) < bande : distanceAuTrace(z, p) < bande;
+  return dedans && dansUneBreche(z, p);
 }
 
 /** Le trajet ou la ligne [de, vers] traverse-t-il le tracé du mur ? */
 export function traverseLeMur(z: ZonePosee, de: Point, vers: Point): boolean {
   if (!estUnMur(z)) return false;
-  if (enAnneau(z)) return croiseLeCercle(de, vers, z.centre, tailleDuMur(z));
-  const [a, b] = boutsDuMur(z)!;
-  return seCoupent(de, vers, a, b);
+  const croise = (p: Point, q: Point) => (enAnneau(z) ? croiseLeCercle(p, q, z.centre, tailleDuMur(z)) : tronconsDuMur(z)!.some(([a, b]) => seCoupent(p, q, a, b)));
+  if (!croise(de, vers)) return false;
+  if (!z.breches || z.breches.length === 0) return true;
+  // V4-179 : par une brèche, on passe. Le trajet est découpé : chaque tronçon qui croise le tracé le croise-t-il sur un pan debout ?
+  const pts = echantillons(de, vers, 0.1);
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1]!;
+    const q = pts[i]!;
+    if (!croise(p, q)) continue;
+    if (!dansUneBreche(z, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })) return true;
+  }
+  return false;
+}
+
+/** L'état que porte une créature sous Forme gazeuse : le Mur de vent l'arrête (V4-181). */
+export const MARQUE_FORME_GAZEUSE = "forme_gazeuse";
+
+/**
+ * V4-181 — ce qu'on sait de qui fait le pas, pour un mur qui n'arrête que certains (Mur de vent) :
+ * vole-t-il ce pas-ci, sa taille, ses états. Absent : seuls les murs qui arrêtent tout le monde comptent.
+ */
+export interface Passant {
+  vole?: boolean;
+  taille?: Taille;
+  etats?: readonly string[];
+}
+
+/** Ce mur arrête-t-il ce passant ? Tout le monde (`blocks_movement`), ou ceux que `bars` nomme. */
+export function arreteLePassant(mur: ZoneWall, passant?: Passant): boolean {
+  if (mur.blocks_movement) return true;
+  const b = mur.bars;
+  if (!b || !passant) return false;
+  if (b.flying_up_to && passant.vole === true && passant.taille && TAILLES.indexOf(passant.taille) <= TAILLES.indexOf(b.flying_up_to)) return true;
+  return (b.conditions ?? []).some((c) => passant.etats?.includes(c) === true);
 }
 
 /**
  * Le mur qui bloque un pas (Mur de force, Mur de pierre : rien ne le
  * traverse) : le trajet le croise, ou finit dans son épaisseur. Une créature
- * déjà prise dans le mur (posé sur elle) peut en sortir. `null` : le pas passe.
+ * déjà prise dans le mur (posé sur elle) peut en sortir. Avec `passant`, aussi
+ * le mur qui n'arrête que lui (Mur de vent : petit volant, forme gazeuse). `null` : le pas passe.
  */
-export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point): ZonePosee | null {
+export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point, passant?: Passant): ZonePosee | null {
   for (const z of zones) {
-    if (!estUnMur(z) || !z.zone.wall.blocks_movement || dansLeMur(z, avant)) continue;
+    if (!estUnMur(z) || !arreteLePassant(z.zone.wall, passant) || dansLeMur(z, avant)) continue;
     if (traverseLeMur(z, avant, apres) || dansLeMur(z, apres)) return z;
   }
   return null;
+}
+
+/**
+ * V4-179 — l'abri que les murs donnent sur la ligne de l'attaquant à la cible :
+ * total derrière un mur qui bloque le passage (`bonus` `null`), sinon le plus
+ * fort de ceux qui en donnent (Barrière de lames : supérieur, +5). `null` : aucun.
+ */
+export function abriDesMurs(zones: readonly ZonePosee[], de: Point, vers: Point, opts: { sort?: boolean; attaque?: boolean } = {}): { label: string; bonus: number | null } | null {
+  const total = murEntre(zones, de, vers) ?? (opts.sort ? murQuiArreteLesSorts(zones, de, vers, opts.attaque === true) : null);
+  if (total) return { label: total.label, bonus: null };
+  let meilleur: { label: string; bonus: number } | null = null;
+  for (const z of zones) {
+    if (!estUnMur(z) || !z.zone.wall.cover || !traverseLeMur(z, de, vers)) continue;
+    const bonus = z.zone.wall.cover === "three_quarters" ? 5 : 2;
+    if (!meilleur || bonus > meilleur.bonus) meilleur = { label: z.label, bonus };
+  }
+  return meilleur;
+}
+
+/**
+ * V4-181 (Mur de vent) — un tir ordinaire, qu'un vent fort dévie : une arme à munitions,
+ * ou une attaque dont le nom ou le texte parle d’arc, d’arbalète, de flèche ou de carreau
+ * (pas « bolt » seul : Fire Bolt est un sort).
+ * Un rocher lancé, un engin de siège, un sort ne sont pas concernés.
+ */
+export function estUnProjectile(p: { proprietes?: readonly string[]; texte?: string }): boolean {
+  if (p.proprietes?.includes("ammunition")) return true;
+  return p.texte !== undefined && /\b(arc|arbal[eè]te|fl[eè]ches?|carreaux?|(?:long|short|cross)?bows?|arrows?)\b/i.test(p.texte);
+}
+
+/**
+ * V4-181 : le mur qui arrête un tir sur la ligne du tireur à la cible. Sans couches (Mur de vent) : un
+ * projectile ordinaire (flèche, carreau non magiques). En couches (Mur prismatique) : une attaque à distance
+ * non magique tant que la rouge tient, une magique tant que l'orange tient.
+ */
+export function murQuiDevie(zones: readonly ZonePosee[], de: Point, vers: Point, tir: { projectile: boolean; magique: boolean } = { projectile: true, magique: false }): ZonePosee | null {
+  const arrete = (z: ZonePosee & { zone: ZoneFigee & { wall: MurFige } }): boolean => {
+    if (z.zone.wall.layers) return tir.magique ? arreteEncore(z, "magic_ranged") : arreteEncore(z, "projectiles");
+    return z.zone.wall.blocks_projectiles === true && tir.projectile && !tir.magique;
+  };
+  return zones.find((z) => estUnMur(z) && arrete(z) && traverseLeMur(z, de, vers)) ?? null;
+}
+
+/**
+ * V4-181 — la lumière que les zones donnent en un point (Mur prismatique : 30 m de lumière vive depuis son
+ * tracé, puis 30 m de faible) : la plus vive, ou `null` si aucune n'y éclaire.
+ */
+export function lumiereDesZones(zones: readonly ZonePosee[], p: Point): "bright" | "dim" | null {
+  let out: "bright" | "dim" | null = null;
+  for (const z of zones) {
+    const l = z.zone.scene?.light;
+    if (!l) continue;
+    const d = estUnMur(z)
+      ? enAnneau(z)
+        ? Math.abs(Math.hypot(p.x - z.centre.x, p.y - z.centre.y) - tailleDuMur(z))
+        : distanceAuTrace(z, p)
+      : Math.hypot(p.x - z.centre.x, p.y - z.centre.y);
+    if (d <= l.bright + EPS_MUR) return "bright";
+    if (d <= l.bright + l.dim + EPS_MUR) out = "dim";
+  }
+  return out;
+}
+
+/** V4-181 : un mur que les sorts et les attaques magiques à distance ne traversent pas (Mur prismatique), sur la ligne du lanceur à la cible. */
+export function murQuiArreteLesSorts(zones: readonly ZonePosee[], de: Point, vers: Point, attaque = false): ZonePosee | null {
+  return (
+    zones.find((z) => estUnMur(z) && z.zone.wall.blocks_spells === true && (arreteEncore(z, "spells") || (attaque && arreteEncore(z, "magic_ranged"))) && traverseLeMur(z, de, vers)) ?? null
+  );
+}
+
+/**
+ * V4-181 — ce que le mur arrête encore : sans couches, ce que dit sa fiche ; en couches, tant qu'une couche
+ * debout porte cet arrêt (la rouge, les projectiles ; l'orange, les attaques magiques ; l'indigo, les sorts).
+ */
+function arreteEncore(z: ZonePosee, quoi: "projectiles" | "magic_ranged" | "spells"): boolean {
+  const couches = z.zone.wall?.layers;
+  if (!couches) return true;
+  return couches.some((c) => c.blocks === quoi && !(z.couchesTombees ?? []).includes(c.id));
+}
+
+/** V4-181 — les coups du mur que ses couches debout portent encore (un coup sans couche frappe toujours). */
+export function coupsActifs(z: ZonePosee): CoupFige[] {
+  const tombees = z.couchesTombees ?? [];
+  return (z.zone.hits ?? []).filter((h) => !h.layer || !tombees.includes(h.layer));
+}
+
+export const MARQUE_DE_COUCHE = "couche:";
+
+/** V4-181 — les dégâts subis par chaque couche (`couche:<id>:<dégâts>`), ou `x` pour une couche tombée d'un coup (un sort). */
+export function degatsDesCouches(conditions: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of conditions) {
+    if (!c.startsWith(MARQUE_DE_COUCHE)) continue;
+    const [id, d] = c.slice(MARQUE_DE_COUCHE.length).split(":");
+    if (!id) continue;
+    out.set(id, d === "x" ? Number.POSITIVE_INFINITY : Number(d));
+  }
+  return out;
+}
+
+/** V4-181 — les couches tombées : assez de dégâts de leur type, ou défaites par leur sort. */
+export function couchesTombees(wall: Pick<ZoneWall, "layers">, conditions: readonly string[]): string[] {
+  const subis = degatsDesCouches(conditions);
+  return (wall.layers ?? []).filter((c) => (subis.get(c.id) ?? 0) >= (c.damage?.amount ?? Number.POSITIVE_INFINITY)).map((c) => c.id);
+}
+
+/** V4-181 — le rang de la première couche debout (celle qu'on attaque), ou `null` : toutes sont tombées. */
+export function coucheDuDessus(wall: Pick<ZoneWall, "layers">, tombees: readonly string[]): number | null {
+  const i = (wall.layers ?? []).findIndex((c) => !tombees.includes(c.id));
+  return i < 0 ? null : i;
+}
+
+/**
+ * V4-181 — frapper la couche du dessus : seuls les dégâts de son type comptent (25 de froid pour la rouge) ;
+ * `ouvrir`, elle tombe d'un coup (son sort). Rend les marques nouvelles, ce qu'il lui reste et si tout le mur tombe.
+ */
+export function frapperUneCouche(
+  wall: Pick<ZoneWall, "layers">,
+  conditions: readonly string[],
+  rang: number,
+  coup: { degats: { type?: string; montant: number }[] } | { ouvrir: true },
+): { conditions: string[]; subis: number; restants: number; cede: boolean; murTombe: boolean } {
+  const couche = wall.layers?.[rang];
+  if (!couche) throw new Error("couche inconnue");
+  const seuil = couche.damage?.amount ?? 0;
+  const avant = degatsDesCouches(conditions).get(couche.id) ?? 0;
+  const autres = conditions.filter((c) => !c.startsWith(`${MARQUE_DE_COUCHE}${couche.id}:`));
+  if ("ouvrir" in coup) {
+    const suite = [...autres, `${MARQUE_DE_COUCHE}${couche.id}:x`];
+    return { conditions: suite, subis: 0, restants: 0, cede: true, murTombe: couchesTombees(wall, suite).length === (wall.layers ?? []).length };
+  }
+  const subis = couche.damage ? coup.degats.filter((d) => d.type === couche.damage!.type).reduce((s, d) => s + d.montant, 0) : 0;
+  const apres = Math.min(seuil, avant + subis);
+  const suite = apres > 0 ? [...autres, `${MARQUE_DE_COUCHE}${couche.id}:${apres}`] : autres;
+  const cede = couche.damage !== undefined && apres >= seuil;
+  return { conditions: suite, subis: apres - avant, restants: Math.max(0, seuil - apres), cede, murTombe: cede && couchesTombees(wall, suite).length === (wall.layers ?? []).length };
 }
 
 /** Un mur qui bloque le passage sur la ligne de l'attaquant à la cible : abri total (rien ne le traverse). */
@@ -391,6 +915,13 @@ export function murEntre(zones: readonly ZonePosee[], de: Point, vers: Point): Z
 export interface CreatureEnZone {
   id: string;
   team: string;
+  /** V4-181 : ses états (un coup `needs_sight` ne prend pas une créature Aveuglée) ; absents : elle voit. */
+  etats?: readonly string[];
+}
+
+/** V4-181 — le coup prend-il cette créature ? Un coup qui demande de voir (`needs_sight`) épargne une créature Aveuglée. */
+export function prendLaCreature(coup: CoupFige, c: CreatureEnZone): boolean {
+  return !coup.needs_sight || !(c.etats ?? []).some((e) => e.toLowerCase().split(":")[0] === "blinded");
 }
 
 /**
@@ -455,7 +986,7 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes("enter") && coupArme(z, h));
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature) && coupArme(z, h));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -492,14 +1023,14 @@ export function coupsDeLaZoneQuiArrive(p: {
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {
-  const coups = (p.zone.zone.hits ?? []).filter((h) => h.when.includes("enter") && coupArme(p.zone, h));
+  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("enter") && coupArme(p.zone, h));
   if (coups.length === 0 || !p.centreAvant) return [];
   const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
   const out: CoupDue[] = [];
   for (const c of p.creatures) {
     if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
     const pos = c.pos;
-    const entres = coups.filter((coup) => dansLaRegionDuCoup(p.zone, coup, pos) && !dansLaRegionDuCoup(avant, coup, pos));
+    const entres = coups.filter((coup) => prendLaCreature(coup, c) && dansLaRegionDuCoup(p.zone, coup, pos) && !dansLaRegionDuCoup(avant, coup, pos));
     if (entres.length === 0) continue;
     const cle = cleDeZone(p.zone.instanceId, c.id);
     if (p.dejaFrappe(cle)) continue;
@@ -521,7 +1052,7 @@ export function coupsDuMoment(p: {
   const pos = p.creature.pos;
   for (const z of p.zones) {
     // V4-143 : la région de chaque coup (dans le mur, ou près de son côté actif).
-    const coups = (z.zone.hits ?? []).filter((h) => h.when.includes(p.moment) && coupArme(z, h) && dansLaRegionDuCoup(z, h, pos));
+    const coups = coupsActifs(z).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && coupArme(z, h) && dansLaRegionDuCoup(z, h, pos));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
     const cle = cleDeZone(z.instanceId, p.creature.id);
@@ -787,6 +1318,14 @@ export function enPleinSoleilDansLesZones(zones: readonly ZonePosee[], pos: Poin
  * deux. Le trajet est découpé tous les 0,5 m ; un tronçon compte double si
  * son milieu est en terrain difficile.
  */
+/** V4-187 — les lignes de vent (Bourrasque) contre lesquelles on avance en allant de `de` vers `vers` : vers leur porteur. */
+export function ventsContraires(zones: readonly ZonePosee[], de: Point, vers: Point): ZonePosee[] {
+  return zones.filter((z) => {
+    const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
+    return u !== null && (vers.x - de.x) * u.x + (vers.y - de.y) * u.y < -1e-9;
+  });
+}
+
 export function coutDuPas(
   zones: readonly ZonePosee[],
   avant: Point,
@@ -797,13 +1336,21 @@ export function coutDuPas(
   const d = Math.hypot(apres.x - avant.x, apres.y - avant.y);
   if (d === 0) return 0;
   const difficiles = zones.filter((z) => z.zone.scene?.difficult_terrain);
-  if (difficiles.length === 0 && !autreTerrain) return d;
+  // V4-181 : un mur qu'on traverse lentement (Mur d'épines : quatre mètres par mètre).
+  const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
+  // V4-187 : dans une ligne de vent, avancer vers son porteur coûte le double (Bourrasque).
+  const contraires = ventsContraires(zones, avant, apres);
+  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
   for (let i = 1; i < pts.length; i++) {
     const milieu = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
-    cout += difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) ? troncon * 2 : troncon;
+    const facteur = Math.max(
+      difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) || contraires.some((z) => dansLaZone(z, milieu)) ? 2 : 1,
+      ...lents.filter((z) => dansLaZone(z, milieu)).map((z) => z.zone.wall!.movement_cost!),
+    );
+    cout += troncon * facteur;
   }
   return Math.round(cout * 100) / 100;
 }
@@ -852,6 +1399,8 @@ export function murPoseParDeuxPoints(mur: MurFige, area: ZoneFigee["area"], a: P
   const angle = d === 0 ? mur.angle : normaliserAngle((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
   const coteOk = cote && (area.shape === "line" ? cote === "left" || cote === "right" : cote === "inside" || cote === "outside") ? cote : mur.active_side;
   const wall: MurFige = { ...mur, angle, size: taille, ...(coteOk ? { active_side: coteOk } : {}) };
+  // Deux touches font un mur droit : un tracé à coudes d'avant ne tient plus.
+  delete wall.trace;
   if (area.shape !== "line") return { centre: a, wall };
   // La ligne part de `a` vers `b`, coupée à la longueur de la fiche : son centre est au milieu de ce qui reste.
   const ux = d === 0 ? 1 : (b.x - a.x) / d;
@@ -859,7 +1408,228 @@ export function murPoseParDeuxPoints(mur: MurFige, area: ZoneFigee["area"], a: P
   return { centre: { x: Math.round((a.x + (ux * taille) / 2) * 100) / 100, y: Math.round((a.y + (uy * taille) / 2) * 100) / 100 }, wall };
 }
 
+/**
+ * V4-181 (esquisse A de l'auteur) — un mur à forme libre posé par coudes (Mur de vent) : le tracé suit les
+ * touches dans l'ordre, coupé à la longueur de la fiche. L'objet du sort va au milieu du tracé (à mi-longueur),
+ * le tracé est gardé relatif à lui. Moins de deux points distincts : `null`.
+ */
+export function murPoseParCoudes(mur: MurFige, area: ZoneFigee["area"], points: readonly Point[]): { centre: Point; wall: MurFige } | null {
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const pts: Point[] = [];
+  let reste = area.size;
+  for (const p of points.slice(0, MAX_COUDES + 1)) {
+    const prec = pts.at(-1);
+    if (!prec) {
+      pts.push(p);
+      continue;
+    }
+    const d = Math.hypot(p.x - prec.x, p.y - prec.y);
+    if (d < 0.05 || reste <= 0.05) continue;
+    const t = Math.min(1, reste / d);
+    pts.push({ x: arrondi(prec.x + (p.x - prec.x) * t), y: arrondi(prec.y + (p.y - prec.y) * t) });
+    reste -= d * t;
+  }
+  if (pts.length < 2) return null;
+  const longueur = arrondi(area.size - reste);
+  // Le milieu du tracé, à mi-longueur.
+  let avant = longueur / 2;
+  let centre = pts[0]!;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (avant <= d) {
+      centre = { x: arrondi(a.x + ((b.x - a.x) * avant) / d), y: arrondi(a.y + ((b.y - a.y) * avant) / d) };
+      break;
+    }
+    avant -= d;
+  }
+  const premier = pts[1]!;
+  const angle = normaliserAngle((Math.atan2(premier.y - pts[0]!.y, premier.x - pts[0]!.x) * 180) / Math.PI);
+  return { centre, wall: { ...mur, angle, size: Math.max(0.5, longueur), trace: pts.map((p) => ({ x: arrondi(p.x - centre.x), y: arrondi(p.y - centre.y) })) } };
+}
+
+/** La longueur d'un tracé à coudes (mètres). */
+export function longueurDuTrace(points: readonly Point[]): number {
+  return points.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - points[i]!.x, q.y - points[i]!.y), 0);
+}
+
 /** Le côté opposé (retourner la flèche du côté brûlant). */
 export function coteOppose(c: NonNullable<ZoneWall["active_side"]>): NonNullable<ZoneWall["active_side"]> {
   return c === "left" ? "right" : c === "right" ? "left" : c === "inside" ? "outside" : "inside";
+}
+
+/**
+ * V4-179 (esquisse C) — en solo, personne ne touche le plan : le moteur pose
+ * le mur lui-même, entre le lanceur et ses cibles (leur centre). Une ligne se
+ * dresse perpendiculaire, à 1,5 m devant elles (au milieu s'ils sont plus
+ * près), le côté actif tourné vers elles ; un anneau les entoure, actif
+ * dedans. Rend les deux touches de `murPoseParDeuxPoints`, ou `null` sans
+ * cible distincte du lanceur.
+ */
+export function murEntreLanceurEtCibles(
+  mur: MurFige,
+  area: ZoneFigee["area"],
+  lanceur: Point,
+  cibles: readonly Point[],
+): { a: Point; b: Point; cote?: NonNullable<ZoneWall["active_side"]> } | null {
+  if (cibles.length === 0) return null;
+  const c = { x: cibles.reduce((s, p) => s + p.x, 0) / cibles.length, y: cibles.reduce((s, p) => s + p.y, 0) / cibles.length };
+  const vx = c.x - lanceur.x;
+  const vy = c.y - lanceur.y;
+  const d = Math.hypot(vx, vy);
+  if (d === 0) return null;
+  const cote = (actif: NonNullable<ZoneWall["active_side"]>) => (mur.active_side ? { cote: actif } : {});
+  if (area.shape !== "line") return { a: c, b: { x: c.x + area.size, y: c.y }, ...cote("inside") };
+  const recul = Math.min(d / 2, 1.5);
+  const m = { x: c.x - (vx / d) * recul, y: c.y - (vy / d) * recul };
+  const ux = -vy / d;
+  const uy = vx / d;
+  const demi = area.size / 2;
+  const a = { x: m.x - ux * demi, y: m.y - uy * demi };
+  const b = { x: m.x + ux * demi, y: m.y + uy * demi };
+  // Vu sur le plan (y vers le bas), un point est à droite du tracé de a vers b quand le produit vectoriel est positif.
+  const droite = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0;
+  return { a, b, ...cote(droite ? "right" : "left") };
+}
+
+/**
+ * V4-179 — en solo, la forme d'un sort à variantes se lit dans la phrase
+ * (« un anneau de feu », « un globe de force ») : la première variante dont
+ * un mot du nom (quatre lettres ou plus) y paraît, sinon la première.
+ */
+export function varianteNommee(variantes: readonly { id: string; label: Partial<Record<string, string>> }[], texte: string): string | null {
+  if (variantes.length === 0) return null;
+  const phrase = plier(texte);
+  const nommee = variantes.find((v) => Object.values(v.label).some((l) => plier(l ?? "").split(/[^a-z0-9]+/).some((mot) => mot.length >= 4 && phrase.includes(mot))));
+  return (nommee ?? variantes[0]!).id;
+}
+
+function plier(t: string): string {
+  return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+/**
+ * V4-179 — les défenses aux dégâts qu'une zone donne à qui s'y tient (le
+ * Silence : Immunité au tonnerre), ajoutées à celles d'une créature sans
+ * fiche de personnage (monstre, PNJ). Un PJ les reçoit par sa fiche relue.
+ */
+export function defensesAvecLesZones<T extends { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] }>(
+  base: T | undefined,
+  modificateurs: readonly { target: string }[],
+): { resist: string[]; vulnerable: string[]; immune: string[] } | T | undefined {
+  const de = (prefixe: string) => modificateurs.flatMap((m) => (m.target.startsWith(prefixe) && !m.target.startsWith("immune.spell.") ? [m.target.slice(prefixe.length)] : []));
+  const ajout = { resist: de("resist."), vulnerable: de("vulnerable."), immune: de("immune.") };
+  if (ajout.resist.length + ajout.vulnerable.length + ajout.immune.length === 0) return base;
+  const union = (a: readonly string[] | undefined, b: string[]) => [...new Set([...(a ?? []), ...b])];
+  return { resist: union(base?.resist, ajout.resist), vulnerable: union(base?.vulnerable, ajout.vulnerable), immune: union(base?.immune, ajout.immune) };
+}
+
+/**
+ * V4-179 — un pas qui traverserait un mur qui bloque le passage s'arrête
+ * avant lui : le dernier point du trajet en ligne droite (par demi-mètre)
+ * qui ne le franchit pas encore. `null` : aucun mur n'arrête ce pas.
+ */
+export function arretAvantLeMur(zones: readonly ZonePosee[], de: Point, vers: Point, passant?: Passant): { point: Point; metres: number } | null {
+  if (!murQuiBloqueLePas(zones, de, vers, passant)) return null;
+  const d = Math.hypot(vers.x - de.x, vers.y - de.y);
+  let dernier = de;
+  for (let t = 0.5; t < d; t += 0.5) {
+    const p = { x: de.x + ((vers.x - de.x) * t) / d, y: de.y + ((vers.y - de.y) * t) / d };
+    if (murQuiBloqueLePas(zones, de, p, passant)) break;
+    dernier = p;
+  }
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const point = { x: arrondi(dernier.x), y: arrondi(dernier.y) };
+  return { point, metres: arrondi(Math.hypot(point.x - de.x, point.y - de.y)) };
+}
+
+/**
+ * V4-179 — un mur apparaît (sa première pose sur le plan) : les coups
+ * `appear` de chaque créature dans leur région (Mur de feu : sauvegarde de
+ * Dextérité de qui se trouve dans le mur). Pas de « une fois par tour » :
+ * l'apparition n'a lieu qu'une fois.
+ */
+export function coupsALApparition(p: { zone: ZonePosee; creatures: readonly (CreatureEnZone & { pos: Point | null })[]; campDe: (id: string) => string | null }): CoupDue[] {
+  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("appear"));
+  if (coups.length === 0) return [];
+  const out: CoupDue[] = [];
+  for (const c of p.creatures) {
+    if (!c.pos || !toucheParLaZone(p.zone, c, p.campDe)) continue;
+    const pos = c.pos;
+    for (const coup of coups.filter((h) => prendLaCreature(h, c) && dansLaRegionDuCoup(p.zone, h, pos))) out.push({ zone: p.zone, coup, cle: cleDeZone(p.zone.instanceId, c.id) });
+  }
+  return out;
+}
+
+/**
+ * V4-181 (esquisse A de l'auteur) — l'aperçu de la poussée avant de valider
+ * un mur posé par deux touches : qui est pris dedans, d'où il part et où il
+ * sera poussé (son côté, ou l'autre s'il est dans `retournes`). Le plan de
+ * l'écran n'a que la forme du mur (pas sa zone figée) : on en refait une.
+ */
+export function apercuDeLaPoussee(
+  mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number },
+  a: Point,
+  b: Point,
+  creatures: readonly { id: string; pos: Point | null }[],
+  retournes: readonly string[],
+): { id: string; de: Point; vers: Point }[] {
+  const area: ZoneFigee["area"] = { shape: mur.forme === "ligne" ? "line" : "sphere", size: mur.tailleMax, width: mur.epaisseur, origin: "point" };
+  const pose = murPoseParDeuxPoints({ angle: 0, pushes_out: true }, area, a, b);
+  const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
+  const depart = new Map(creatures.map((c) => [c.id, c.pos]));
+  return poussesHorsDuMur(z, creatures.map((c) => ({ ...c, retourne: retournes.includes(c.id) }))).map((x) => ({ id: x.id, de: depart.get(x.id)!, vers: x.point }));
+}
+
+/**
+ * V4-181 — le côté que choisit un lanceur sans geste (le solo) : ses adversaires
+ * pris dans le mur sont poussés du côté opposé au sien, ses alliés de son côté.
+ * Rend les créatures à retourner (celles qui se tiennent du mauvais côté).
+ */
+export function retournesParLeLanceur(z: ZonePosee, lanceur: Point, creatures: readonly { id: string; pos: Point | null; allie: boolean }[]): string[] {
+  if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
+  const sonCote = (p: Point): number => {
+    if (enAnneau(z)) return Math.hypot(p.x - z.centre.x, p.y - z.centre.y) < tailleDuMur(z) ? 1 : -1;
+    const [a, b] = tronconProche(z, p);
+    return cote(p, a, b) >= 0 ? 1 : -1;
+  };
+  const duLanceur = sonCote(lanceur);
+  return creatures.filter((c) => c.pos && dansLeMur(z, c.pos) && (sonCote(c.pos) === duLanceur) !== c.allie).map((c) => c.id);
+}
+
+/**
+ * V4-179 — un mur qui repousse (`pushes_out` : Mur de force, Mur de pierre)
+ * apparaît sur des créatures : chacune sort de son épaisseur, du côté où
+ * se trouve son centre (le moteur choisit pour le lanceur : le plus court),
+ * juste hors du mur. Rend leurs nouvelles places.
+ */
+export function poussesHorsDuMur(z: ZonePosee, creatures: readonly { id: string; pos: Point | null; /** V4-181 : le lanceur la pousse de l'autre côté que le sien. */ retourne?: boolean }[]): { id: string; point: Point }[] {
+  if (!estUnMur(z) || !z.zone.wall.pushes_out) return [];
+  const dehors = demiBande(z) + 0.05;
+  const arrondi = (n: number) => Math.round(n * 100) / 100;
+  const out: { id: string; point: Point }[] = [];
+  for (const c of creatures) {
+    if (!c.pos || !dansLeMur(z, c.pos)) continue;
+    const p = c.pos;
+    if (enAnneau(z)) {
+      const d = Math.hypot(p.x - z.centre.x, p.y - z.centre.y);
+      const ux = d === 0 ? 1 : (p.x - z.centre.x) / d;
+      const uy = d === 0 ? 0 : (p.y - z.centre.y) / d;
+      const dedans = (d < tailleDuMur(z)) !== (c.retourne === true);
+      const r = dedans ? tailleDuMur(z) - dehors : tailleDuMur(z) + dehors;
+      out.push({ id: c.id, point: { x: arrondi(z.centre.x + ux * r), y: arrondi(z.centre.y + uy * r) } });
+      continue;
+    }
+    const [a, b] = tronconProche(z, p);
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    // La normale « à droite » du tracé (vue du plan, y vers le bas), et le pied de la perpendiculaire.
+    const nx = -(b.y - a.y) / l;
+    const ny = (b.x - a.x) / l;
+    const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l);
+    const pied = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    const signe = (cote(p, a, b) >= 0 ? 1 : -1) * (c.retourne === true ? -1 : 1);
+    out.push({ id: c.id, point: { x: arrondi(pied.x + nx * dehors * signe), y: arrondi(pied.y + ny * dehors * signe) } });
+  }
+  return out;
 }

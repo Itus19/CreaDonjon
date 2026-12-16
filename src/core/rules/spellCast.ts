@@ -5,6 +5,7 @@ import { imposedConditions } from "../schemas/rule-blocks/spellBlocks";
 import type { BudgetKind } from "./actionBudget";
 import { appliedEffectIds, type DurableEffect, type TargetFilter } from "../schemas/rule-blocks/effectVocabulary";
 import type { ConductOrder } from "./conduite";
+import { evaluate } from "../formula/evaluate";
 
 /**
  * V3.2-96 — Lancer un sort en solo : ce que le moteur sait en jouer, et où
@@ -71,6 +72,8 @@ export interface SpellSummary {
   buff: DurableEffect | null;
   /** V4-110 : le nombre de cibles au plus, quand la fiche le chiffre (`targets.count` constant) ; 1 sinon. */
   maxTargets: number;
+  /** V4-181 : le nombre de cibles quand il croît avec l'emplacement (Forme gazeuse : une de plus par niveau au-delà du 3e) ; lu par `ciblesAuNiveau`. */
+  targetCount: FormulaNode | null;
   /** V4-151 : un soin de tous les points de vie (Mot de pouvoir guérisseur), joué par l'exécuteur avec les PV de la cible. */
   healFull: boolean;
   /** V4-112 (C16) : ce que révèle un sort de détection. */
@@ -83,6 +86,15 @@ export interface SpellSummary {
    * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
    */
   orders: { variant: string | null; order: ConductOrder }[];
+}
+
+/**
+ * V4-181 — le nombre de cibles au plus pour ce niveau d'emplacement : la formule de la fiche (`slot.level`),
+ * sinon `maxTargets`. Jamais moins d'une.
+ */
+export function ciblesAuNiveau(resume: Pick<SpellSummary, "maxTargets" | "targetCount">, slotLevel: number): number {
+  if (!resume.targetCount) return resume.maxTargets;
+  return Math.max(1, Math.floor(evaluate(resume.targetCount, { "slot.level": slotLevel }, { nextInt: () => 0 }, "average").value));
 }
 
 /** V4-114 : l'ordre fixé que pose une liste d'effets (le premier effet qui dure à brique `conduct.order`). */
@@ -121,7 +133,7 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, healFull: false, reveal: null, raise: null, endEffect: null, orders: [] };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, targetCount: null, healFull: false, reveal: null, raise: null, endEffect: null, orders: [] };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   // V4-114 : un JS refait aux dégâts (Domination) n'est pas celui de fin de tour que lisent les lanceurs.
@@ -129,7 +141,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
   const choix = effects.variants && effects.variants.length > 1 ? effects.variants.map((v) => v.id) : null;
   const compte = effects.targets.count;
   const maxTargets = compte && compte.op === "num" && compte.value >= 1 ? compte.value : 1;
-  const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix, maxTargets, orders: ordresDuSort(effects) };
+  const targetCount = compte && compte.op !== "num" ? compte : null;
+  const common = { conditions, filter: effects.targets.filter ?? null, repeatSave, damageTypeChoices: choix, maxTargets, targetCount, orders: ordresDuSort(effects) };
   switch (first.action) {
     case "attack": {
       const hit = amountOf(first.on_hit);

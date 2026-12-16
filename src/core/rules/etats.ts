@@ -359,6 +359,7 @@ export function interditParEtats(profil: ProfilDEtats, geste: GesteDuTour, budge
       return r("no_action") ?? r("no_spellcasting") ?? (budget.bonus < 1 ? r("one_thing_per_turn") : null);
     case "attack":
       // Les attaques suivantes d'une action Attaque ouverte appartiennent à la même action.
+      if (r("no_attack")) return r("no_attack");
       if (budget.attacks > 0) return null;
       return r("no_action") ?? (budget.bonus < 1 ? r("one_thing_per_turn") : null);
     case "action":

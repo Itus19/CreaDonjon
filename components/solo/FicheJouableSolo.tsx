@@ -1,5 +1,6 @@
 "use client";
 
+import { EFFETS_POSES } from "@/lib/ui/activationApi";
 import BlocMourant from "@/components/blocks/BlocMourant";
 import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
@@ -25,6 +26,8 @@ import type { AdvantageState } from "@/src/core/rules/action";
 import type { BlockItem } from "@/components/blocks/EntityBlocks";
 import { useAmorcerFicheAvecPage, type FicheAvecPage } from "@/components/blocks/useAmorcerFicheAvecPage";
 import { chargerFicheCalculee } from "@/components/blocks/ficheCalculee";
+import { lumieresAllumees } from "@/lib/ui/lumieresDuSac";
+import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { useCharacterSheetContext } from "@/components/blocks/useCharacterSheetContext";
 import { useReferenceChips, refIdentity } from "@/components/blocks/useReferenceChips";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -38,7 +41,7 @@ import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
 import { ABILITY_LABELS } from "@/components/blocks/sheetLabels";
 import FicheJouableEnTete, { CaracteristiquesEtCompetences } from "./FicheJouableEnTete";
-import FicheJouableSac from "./FicheJouableSac";
+import FicheJouableSac, { type LumieresDuSac } from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
 import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
@@ -91,6 +94,8 @@ interface SheetApiResponse {
   runtimeState: { state: RuntimeState; hpMax: number; hitDiceTotals: Record<string, number> };
   /** Les commandes que la route accorde à l'appelant (V3.1-109) ; V4-157 les relit pour le volet de combat. */
   controls?: CommandesFiche;
+  /** V4-187 : les effets qui durent du personnage (déjà rendus par la route) ; la pastille de flamme du Sac y lit les lumières allumées. */
+  effects?: ActiveDurableEffect[];
 }
 
 /**
@@ -449,6 +454,29 @@ export default function FicheJouableSolo({
     saveCharDependent("inventory", inventoryBlock, data);
   }
 
+  /** V4-187 (esquisse A) : allumer, éteindre une lumière du sac, ou baisser le capuchon ; rend le refus à afficher. */
+  async function gesteDeLumiere(ligneId: string, geste: "allumer" | "eteindre" | "capuchon"): Promise<string | null> {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/entities/${entityId}/actions/lumiere`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, ligneId, geste }) });
+      if (!res.ok) {
+        const corps = (await res.json().catch(() => null)) as { error?: string } | null;
+        return corps?.error ?? "La lumière n'a pas pu changer.";
+      }
+      apresGesteFiche();
+      // V4-187 : le plan relit ses zones (une lanterne sourde allumée ou éteinte y gagne ou perd son bouton « Tourner »).
+      window.dispatchEvent(new Event(EFFETS_POSES));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const lumieresDuSac: LumieresDuSac = {
+    allumees: lumieresAllumees(remote?.effects ?? []),
+    onGeste: gesteDeLumiere,
+    occupe: busy,
+  };
+
   async function postAction<T>(path: string, body: unknown): Promise<T | null> {
     setBusy(true);
     try {
@@ -749,7 +777,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} />
+            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} />
           )}
 
           {tab === "magie" && spellcasting && (

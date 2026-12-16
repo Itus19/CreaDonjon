@@ -3,6 +3,7 @@ import { zAura, zFormulaNode, zLocalized, zModifier } from "./primitives";
 import { EFFECT_TAGS } from "../../rules/dissiper";
 import { zConductBrick } from "../../rules/conduite";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
+import { TAILLES } from "../../rules/tailles";
 
 /**
  * V4-61 (ADR 0152) — LE vocabulaire commun de « ce que la règle fait en jeu ».
@@ -164,6 +165,8 @@ export const ACTION_RESTRICTIONS = [
   "no_spellcasting",
   "no_concentration",
   "one_thing_per_turn",
+  /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
+  "no_attack",
 ] as const;
 export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
 
@@ -210,8 +213,11 @@ export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
 
 // --- les zones qui durent et l'effet de chaque tour (V4-108 : D5, D6, D11) ---
 
-/** Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans. */
-export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end"] as const;
+/**
+ * Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans ;
+ * V4-179 : `appear`, quand un mur apparaît (sa première pose sur le plan) sur la créature (Mur de feu).
+ */
+export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end", "appear"] as const;
 
 /**
  * D5 — ce que la zone fait à une créature : une sauvegarde (DD figé à la pose,
@@ -244,7 +250,41 @@ export const zZoneHit = z
      * V4-143 — où le coup frappe, pour un mur (`wall`) : dans le mur (défaut), ou
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
      */
-    where: z.enum(["inside", "active_side"]).optional(),
+    /** V4-181 : `breach`, dans la brèche d'un pan brisé (la nappe d'air glacial du Mur de glace). */
+    where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
+    /** V4-181 : pour `where: "near"`, la distance au mur (mètres, d'un côté comme de l'autre) où le coup frappe (Mur prismatique : 6 m). */
+    reach: z.number().positive().max(60).optional(),
+    /** V4-181 : la couche du mur à qui ce coup appartient ; elle tombée, il ne frappe plus. */
+    layer: z.string().min(1).max(40).optional(),
+    /** V4-181 : seule une créature qui voit (pas Aveuglée) est prise (« une autre créature qui voit le mur »). */
+    needs_sight: z.boolean().optional(),
+    /**
+     * V4-181 — les états posés tiennent par un effet qui dure sur la créature : `rounds` (Aveuglé pendant 1 minute),
+     * et une sauvegarde répétée (`repeat_save`) : à la fin de ses tours ou au début du tour du lanceur (`on`) ;
+     * `needed` réussites la libèrent ; autant d'échecs posent `on_fail_limit` (Pétrifié) et, avec `leaves_plan`,
+     * la créature quitte le plan (exilée sur un autre plan d'existence).
+     */
+    hold: z
+      .object({
+        rounds: z.number().int().positive().max(1000).optional(),
+        /** V4-181 : l'état tient jusqu'à la fin du tour en cours de qui le subit (Nuage nauséabond). */
+        until_turn_end: z.boolean().optional(),
+        /** V4-181 : ce que l'état interdit en plus (Nuage nauséabond : ni action ni action Bonus). */
+        restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional(),
+        repeat_save: z
+          .object({
+            ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+            dc: zFormulaNode,
+            on: z.enum(["turn_end", "source_turn_start"]).optional(),
+            needed: z.number().int().min(1).max(5).optional(),
+            on_fail_limit: z.array(z.string().min(1)).max(4).optional(),
+            leaves_plan: z.boolean().optional(),
+          })
+          .optional(),
+      })
+      .optional(),
+    /** V4-181 : sur un échec, la créature est repoussée de tant de mètres le long de la ligne, loin de son départ (Bourrasque : 4,50 m). */
+    push: z.object({ metres: z.number().positive().max(30) }).optional(),
     /**
      * V4-132 (Piège à mâchoires) : le coup referme la zone. Une sauvegarde
      * ratée (ou un coup sans sauvegarde) la désarme : ce coup ne frappe plus
@@ -252,7 +292,7 @@ export const zZoneHit = z
      */
     springs: z.boolean().optional(),
   })
-  .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0, { message: "Une zone qui agit inflige des dégâts ou un état." });
+  .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0 || h.push !== undefined, { message: "Une zone qui agit inflige des dégâts, un état ou une poussée." });
 
 /** D6 — ce que la zone change à la scène : la vue (voilée ou nulle), l'obscurité (magique : la vision dans le noir n'y voit pas), le terrain, le silence. */
 export const zZoneScene = z.object({
@@ -260,6 +300,13 @@ export const zZoneScene = z.object({
   darkness: z.enum(["normal", "magical"]).optional(),
   difficult_terrain: z.boolean().optional(),
   silence: z.boolean().optional(),
+  /**
+   * V4-181 : la zone éclaire : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà,
+   * comptés depuis son tracé pour un mur (Mur prismatique : 30 et 30), depuis son centre sinon.
+   */
+  light: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
+  /** V4-181 : la zone est un gaz (brouillard, fumée, vapeurs) : un vent fort la tient à distance (Mur de vent, `wall.repels_gas`). */
+  gas: z.boolean().optional(),
   /** V4-149 (Nimbe sacré) : la zone est inondée d'une Lumière vive qui est la lumière du soleil (Sensibilité au soleil). */
   sunlight: z.boolean().optional(),
 });
@@ -279,6 +326,70 @@ export const zZoneWall = z.object({
   blocks_sight: z.boolean().optional(),
   active_side: z.enum(["left", "right", "inside", "outside"]).optional(),
   side_reach: z.number().positive().max(30).optional(),
+  /** V4-179 : à son apparition, la créature dont il traverse l'espace est repoussée hors du mur, du côté où elle se tient (Mur de force, Mur de pierre). */
+  pushes_out: z.boolean().optional(),
+  /** V4-179 : l'abri qu'il donne à qui est derrière, sans bloquer le passage (Barrière de lames : Abri supérieur). */
+  cover: z.enum(["half", "three_quarters"]).optional(),
+  /**
+   * V4-179 (esquisse A) — un mur qu'on brise : des pans de `length` mètres le
+   * long du tracé, chacun avec sa CA et ses PV (Mur de pierre, Mur de glace).
+   * Un pan à 0 PV est une brèche : le pas et la vue y passent. `broken_by` :
+   * les sorts qui ouvrent un pan d'un coup (Désintégration).
+   */
+  panels: z
+    .object({
+      length: z.number().positive().max(30),
+      ac: z.number().int().min(0).max(40),
+      hp: z.number().int().positive().max(10000),
+      immune: z.array(z.string().min(1).max(30)).max(15).optional(),
+      resist: z.array(z.string().min(1).max(30)).max(15).optional(),
+      vulnerable: z.array(z.string().min(1).max(30)).max(15).optional(),
+      broken_by: z.array(z.string().min(1).max(120)).max(10).optional(),
+    })
+    .optional(),
+  /** V4-181 : un projectile ordinaire (flèche, carreau) tiré à travers le mur rate d'office (Mur de vent). */
+  blocks_projectiles: z.boolean().optional(),
+  /** V4-181 (esquisse A de l'auteur) : une forme libre, posée par coudes jusqu'à la longueur de la zone (Mur de vent). */
+  free_shape: z.boolean().optional(),
+  /** V4-181 : son vent fort tient les gaz à distance : là où il se dresse, une zone `scene.gas` n'est plus (Mur de vent). */
+  repels_gas: z.boolean().optional(),
+  /**
+   * V4-181 : qui ne le traverse pas, alors que d'autres passent (Mur de vent) : une créature en vol de
+   * cette taille ou moins (`flying_up_to`), ou qui porte l'un de ces états (`conditions` : `forme_gazeuse`).
+   */
+  bars: z
+    .object({
+      flying_up_to: z.enum(TAILLES).optional(),
+      conditions: z.array(z.string().min(1).max(40)).min(1).max(4).optional(),
+    })
+    .optional(),
+  /** V4-181 : chaque mètre parcouru dans le mur en coûte autant (Mur d'épines : 4). */
+  movement_cost: z.number().int().min(2).max(10).optional(),
+  /** V4-181 : posé là où se tient une créature, le sort prend fin sans effet (Mur prismatique). */
+  fails_if_occupied: z.boolean().optional(),
+  /** V4-181 : les sorts et les attaques magiques à distance ne le traversent pas (couches orange et indigo du Mur prismatique). */
+  blocks_spells: z.boolean().optional(),
+  /**
+   * V4-181 (esquisse A de l'auteur) — un mur en couches qu'on détruit une à une, dans l'ordre (Mur prismatique) :
+   * chacune tombe sous assez de dégâts d'un type (`damage`) ou par un sort (`spells`) ; ses coups (`hits[].layer`)
+   * et ce qu'elle arrête (`blocks`) cessent avec elle. Toutes tombées, le mur tombe. `layers_ac` : la CA du mur.
+   */
+  layers: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z][a-z0-9_]*$/),
+        label: z.string().min(1).max(40),
+        damage: z.object({ type: z.string().min(1).max(30), amount: z.number().int().positive() }).optional(),
+        spells: z.array(z.string().min(1)).max(6).optional(),
+        blocks: z.enum(["projectiles", "magic_ranged", "spells"]).optional(),
+      }),
+    )
+    .min(1)
+    .max(10)
+    .optional(),
+  layers_ac: z.number().int().min(1).max(30).optional(),
+  /** V4-179 : les sorts qui font tomber le mur entier (Désintégration contre un Mur de force). */
+  destroyed_by: z.array(z.string().min(1).max(120)).max(10).optional(),
 });
 export type ZoneWall = z.infer<typeof zZoneWall>;
 
@@ -318,10 +429,23 @@ export const zZoneBrick = z
     modifiers: z.array(zModifier).optional(),
     /** V4-143 : la zone est un mur (en ligne ou en anneau). */
     wall: zZoneWall.optional(),
+    /** V4-181 : la taille de la zone selon la source, figée à la pose (Nappe de brouillard : 6 m de plus par niveau) ; remplace `area.size`. */
+    area_size: zFormulaNode.optional(),
+    /** V4-181 : au début de chaque tour de la source, la zone s'éloigne d'elle de tant de mètres (Brume mortelle : 3 m). */
+    drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
+    /**
+     * V4-181 : une ligne qui part du porteur, dans la direction que choisit le lanceur après le lancer (Bourrasque) ;
+     * tant qu'elle n'est pas dirigée, elle n'est nulle part. `wind` : son vent disperse les gaz qu'elle touche
+     * (`disperses_gas`), et avancer vers le porteur dedans coûte le double (`headwind`).
+     */
+    aimed: z.literal(true).optional(),
+    wind: z.object({ disperses_gas: z.boolean().optional(), headwind: z.boolean().optional() }).optional(),
   })
   .refine((z0) => z0.aura === undefined || z0.anchor === "bearer", { message: "Une zone d'aura suit son porteur." })
-  .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur." })
+  .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined || z0.aimed === true), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur ou une ligne dirigée." })
+  .refine((z0) => z0.aimed === undefined || (z0.area.shape === "line" && z0.anchor === "bearer" && z0.wall === undefined), { message: "Une ligne dirigée part de son porteur, et n'est pas un mur." })
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
+  .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
   .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
@@ -383,6 +507,11 @@ export const zDurableEffect = z.object({
   periodic: z.array(zPeriodicBrick).max(4).optional(),
   /** V4-112 (C20) : ses étiquettes, liste fermée (`curse` : une malédiction, que Délivrance des malédictions lève). */
   tags: z.array(z.enum(EFFECT_TAGS)).min(1).optional(),
+  /**
+   * V4-187 : une lumière en cône que le porteur tourne (la lanterne sourde, ou un objet maison), en mètres : vive,
+   * puis faible au-delà. Elle ne passe pas par les modificateurs `light.*` (des rayons) ; la vue la lit à part.
+   */
+  beam: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
   /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).

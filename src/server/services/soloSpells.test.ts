@@ -102,7 +102,9 @@ vi.mock("@/src/server/services/soloCombatOpening", () => ({
 vi.mock("@/src/server/services/contresortPnj", () => ({ contresortDesPnj: async () => contre }));
 /** V4-120 : ce que la zone couvre sur le plan (identifiants) ; `null` : aucun plan, la phrase décide. */
 let zoneSurLePlan: string[] | null = null;
-vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri, ciblesDeZoneDuPj: async () => zoneSurLePlan }));
+vi.mock("@/src/server/services/scenePlan", () => ({ abriDeLaCible: async () => abri, ciblesDeZoneDuPj: async () => zoneSurLePlan, murQuiArreteLeSortSolo: async () => null }));
+// V4-181 : un sort lancé sur un mur se teste contre la base (mursEtSilence) ; ici, jamais de mur visé.
+vi.mock("@/src/server/services/pansDeMur", () => ({ sortSurUnMurEnSolo: async () => null }));
 // V4-113 : la poussée et la téléportation d'un sort, simulées ; leur calcul a ses tests dans le noyau.
 let poussees: { cibleId: string; metres: number; sens: string }[] = [];
 let teleports: { porteeM: number; decrit: boolean; compagnonsMax: number }[] = [];

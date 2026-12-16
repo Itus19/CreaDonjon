@@ -4,6 +4,8 @@ import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiatt
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
+import { arretAvantLeMur, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -23,8 +25,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
-import { campDeLaLigne, effetsDesZonesPour, zonesDesLignes } from "@/src/server/services/zonesLecture";
-import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance, type ZonePosee } from "@/src/core/rules/zones";
+import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
+import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -48,6 +50,10 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { estFocalisation, tenuEnMain, verifierComposantes, type ObjetTenu } from "@/src/core/rules/composantes";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { MARQUE_SOUFFLEE, flammesNuesPortees, lumiereARallumer, lumiereDeLObjet, marqueDeLumiere, sansFlammeNue } from "@/src/core/rules/lumieres";
+import { CLE_BOURRASQUE, lancerBourrasqueDuPnj } from "@/src/server/services/bourrasqueDuPnj";
+import { PORTEE_DE_BOURRASQUE, viseeDeBourrasque } from "@/src/core/rules/bourrasqueDuPnj";
+import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
@@ -73,7 +79,7 @@ import {
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
-import { terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -113,7 +119,7 @@ import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsP
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
@@ -131,7 +137,7 @@ import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplace
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
-import { lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
@@ -233,6 +239,15 @@ export async function jouerTourDesPnj(
   // V4-154 : la fin du tour du personnage, juste avant ceux des PNJ : ses sauvegardes refaites (un sort de PNJ qui
   // l'immobilise ou l'effraie). Seulement s'il porte un état ; relu si une réussite l'en a libéré.
   const finDuTourDuPj: string[] = [];
+  // V4-179 : le personnage finit son tour dans une zone qui dure (près du côté brûlant d'un Mur de feu).
+  const pjAuDebut = lignes.find((l) => l.entity_id === params.pcEntityId);
+  if (!params.reprise && !params.avantLePjSeulement && pjAuDebut && lignes.some(estObjetDeSort)) {
+    const deZones = await zonesDeFinDeTourSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, ids: [pjAuDebut.id] });
+    if (deZones.length > 0) {
+      finDuTourDuPj.push(...deZones.map((f) => `${f}.`));
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
+  }
   const ligneDuPj = lignes.find((l) => l.entity_id === params.pcEntityId);
   if (!params.reprise && !params.avantLePjSeulement && ligneDuPj && (ligneDuPj.hp_current ?? 0) > 0 && Array.isArray(ligneDuPj.conditions) && ligneDuPj.conditions.length > 0) {
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
@@ -392,7 +407,15 @@ export async function jouerTourDesPnj(
     }
     couteuses = reglages !== "not_found" && reglages.solo_costly_components;
   }
-  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac. */
+  // V4-179 : les zones qui durent du combat (un Silence), lues une fois, seulement quand un objet de sort est posé.
+  const zonesDuCombat: ZonePosee[] =
+    lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
+      ? (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
+          console.error("V4-179 : zones du combat illisibles, ni Silence ni mur n'y sont lus", combat.id, err);
+          return { zones: [] as ZonePosee[] };
+        })).zones
+      : [];
+  /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac (V4-179 : et ceux de la zone où il se tient). */
   const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
     const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
     const nom = (i: InventoryBlockData["items"][number]) => ("label" in i ? i.label : i.ref.kind === "rule" ? i.ref.key : "");
@@ -401,7 +424,7 @@ export async function jouerTourDesPnj(
     return verifierComposantes({
       composantes: m.composantes ?? [],
       material: m.material,
-      etats: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      etats: [...(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []), ...etatsDeLaScene(zonesDuCombat, at[p.id] ?? posOf(p))],
       tenus,
       mageDeGuerre: traits.some((t) => /war caster|mage de guerre/i.test(t.name)),
       couteuses,
@@ -482,6 +505,25 @@ export async function jouerTourDesPnj(
   const depenserActionBonus = (p: CombatParticipantRow, usage: string | null) => {
     bonusJoues.add(p.id);
     if (usage) usagesApres.set(p.id, depenserUsage(usagesApres.get(p.id) ?? ((p.resources_used ?? {}) as Record<string, number>), usage));
+  };
+  /**
+   * V4-187 — le PNJ dont la Bourrasque a soufflé la torche (marque `lumiere:soufflee:`) la rallume
+   * en action Bonus, s'il a une boîte d'allume-feu dans son inventaire du wiki. Coût : une lecture
+   * de son inventaire, seulement quand sa ligne porte une flamme soufflée.
+   */
+  const rallumerSaFlamme = async (pnj: CombatParticipantRow) => {
+    const etats = etatsActuels(pnj);
+    if (!pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || !etats.some((c) => c.startsWith(MARQUE_SOUFFLEE))) return;
+    const [sac] = await listBlocksByTypeForEntities(supabase, [pnj.entity_id], "inventory");
+    const lu = sac ? zInventoryBlockData.safeParse(sac.data) : null;
+    const cles = lu?.success ? lu.data.items.flatMap((i) => ("ref" in i && i.ref.kind === "rule" ? [i.ref.key] : [])) : [];
+    const rallume = lumiereARallumer(etats, cles);
+    const lumiere = rallume ? lumiereDeLObjet(rallume.cle) : null;
+    if (!rallume || !lumiere) return;
+    depenserActionBonus(pnj, null);
+    for (const c of etats.filter((x) => x.startsWith(MARQUE_SOUFFLEE))) retirerMarque(pnj, c);
+    effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: marqueDeLumiere(rallume.cle) });
+    faits.push(`${pnj.label} rallume ${lumiere.defini} (boîte d'allume-feu, action bonus).`);
   };
   /**
    * V4-140 — se cacher en action bonus après son attaque : aucun ennemi debout à son contact, un test de
@@ -754,6 +796,27 @@ export async function jouerTourDesPnj(
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
+  /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
+  // V4-181 : le Mur de vent n'arrête que certains : ses états (Forme gazeuse), et (`passant`) le familier qui vole, de taille P ou moins.
+  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan) => {
+    const de = places[id];
+    // V4-187 : dans une ligne de vent qui souffle contre lui (Bourrasque), chaque mètre vers son porteur lui coûte le double,
+    // combiné (le plus fort l'emporte) au terrain du pas (V4-91 : zones difficiles, espace des autres).
+    const vise = places[cibleId];
+    const contraires = de && vise ? ventsContraires(zonesDuCombat, de, vise) : [];
+    const facteurDuTerrain = terrain?.facteur;
+    const terrainDuPas: TerrainDuPlan | undefined =
+      contraires.length > 0
+        ? { ...terrain, facteur: (pt) => Math.max(facteurDuTerrain ? facteurDuTerrain(pt) : 1, contraires.some((z) => dansLaZone(z, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1) }
+        : terrain;
+    const m = moveToward(plan0, places, id, cibleId, metres, terrainDuPas);
+    const ligne = lignes.find((l) => l.id === id);
+    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [] };
+    const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
+    if (!m || !arret) return m;
+    const cible = places[cibleId];
+    return { point: arret.point, metres: arret.metres, contact: cible !== undefined && distance(arret.point, cible) <= CONTACT_METRES + 1e-9 };
+  };
   /** V4-132 : les zones posées sur le plan (chausse-trappes, billes, Toile), lues au premier pas, et celles déjà frappées dans ce tour des PNJ. */
   let zonesDuPlan: { scene: ScèneDesZones; worldId: string } | null | undefined;
   const frappesDeZone = new Set<string>();
@@ -1324,6 +1387,14 @@ export async function jouerTourDesPnj(
       if ((pv.get(cible.id) ?? 0) <= 0) break;
       // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
       const attaque = await attaqueContre(pnj, cible, attaqueLue);
+      // V4-181 : un Mur de vent sur la ligne de tir dévie la flèche ou le carreau, qui rate.
+      // V4-181 : à travers un Mur prismatique, toute attaque à distance non magique (la couche rouge).
+      const devie = attaque.ranged && at[pnj.id] && at[cible.id] ? murQuiDevie(zonesDuCombat, at[pnj.id]!, at[cible.id]!, { projectile: estUnProjectile({ texte: attaque.name }), magique: false }) : null;
+      if (devie) {
+        faits.push(`${avant ? `${pnj.label}${avant.replace(/ et$/, "")}, puis` : pnj.label} tire (${attaque.name}) : ${devie.label} arrête le tir, l'attaque rate.`);
+        avant = "";
+        continue;
+      }
       const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
@@ -2094,7 +2165,7 @@ export async function jouerTourDesPnj(
         if (seq.every((x) => x.melee && !x.ranged) && !contact() && bouge) {
           if (surLePlanPnj(l)) {
             const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
-            const m = moveToward(plan!, at, l.id, cible.id, portee);
+            const m = allerVers(plan!, at, l.id, cible.id, portee);
             if (m) await deplacer(l, m.point);
           } else {
             present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "engaged" } : p));
@@ -2570,7 +2641,8 @@ export async function jouerTourDesPnj(
           if (pj.entity_id === maitre) ficheDuPj ??= await resolveCharacterActionContext(supabase, maitre, params.campaignId, params.locale ?? "fr");
           const engage = pj.entity_id === maitre && (ficheDuPj?.sheet.features.some((f) => f.key === ENGAGEMENT_DU_MAITRE) ?? false);
           const v = vitesseDuFamilier(vitessesDesFiches.get(pnj.entity_id) ?? {}, engage);
-          const m = v.metres > 0 ? moveToward(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1)) : null;
+          const taille = tailleDe(pnj.entity_id ? statblocks.get(pnj.entity_id)?.size : null);
+          const m = v.metres > 0 ? allerVers(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1), { vole: v.mode === "fly", taille: taille ?? undefined }) : null;
           const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
           if (m && m.metres > 0) await deplacer(pnj, m.point);
           if (!m?.contact) {
@@ -2640,7 +2712,7 @@ export async function jouerTourDesPnj(
       } else if (g.kind === "approach") {
         faits.push(fait);
         if (source && source.id !== pnj.id) {
-          const m = surLePlan && at[source.id] ? moveToward(plan!, at, pnj.id, source.id, vitesse, terrain) : null;
+          const m = surLePlan && at[source.id] ? allerVers(plan!, at, pnj.id, source.id, vitesse, undefined, terrain) : null;
           if (m && m.metres > 0) await deplacer(pnj, m.point);
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
@@ -2731,6 +2803,8 @@ export async function jouerTourDesPnj(
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
     } else await soinParAptitude(pnj, allies, "bonus");
+    // V4-187 : la torche que le vent a soufflée, il la rallume (boîte d'allume-feu, action Bonus).
+    if (!sansBonus) await rallumerSaFlamme(pnj);
 
     // Le test de moral, au début de son tour (ADR 0122, point 3) ; sous un ordre imposé, l'ordre décide (V4-114).
     const esprit = esprits.get(pnj.entity_id);
@@ -2913,7 +2987,7 @@ export async function jouerTourDesPnj(
       let approche = "";
       if (geste && !contact && !immobile) {
         if (surLePlan && at[cible.id]) {
-          const m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
+          const m = allerVers(plan!, at, pnj.id, cible.id, vitesse, undefined, terrain);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
             await deplacer(pnj, m.point);
@@ -3070,6 +3144,46 @@ export async function jouerTourDesPnj(
             return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
           }),
         };
+        // V4-187 — Bourrasque (`viseeDeBourrasque`) : souffler la flamme nue du personnage, chasser un gaz de l'autre camp
+        // qui le couvre, lui ou ses alliés, ou repousser le personnage collé à lui quand il ne frappe pas au corps à corps.
+        const bourrasque = incantation.sorts.find((s) => s.key === CLE_BOURRASQUE && !s.cout && (s.usages === null || (utilises[cleDUsage(s)] ?? 0) < s.usages));
+        const posPnj = at[pnj.id];
+        const posPj = at[pj.id];
+        if (bourrasque && plan && posPnj && posPj && !concentrationsApres.has(pnj.id) && !pnj.concentration) {
+          if (pj.entity_id && distance(posPnj, posPj) <= PORTEE_DE_BOURRASQUE) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+          const lesSiens = lignes.filter((l) => (l.id === pnj.id || campDe(l) === campDuPnj) && (pv.get(l.id) ?? 0) > 0 && at[l.id]);
+          const ligneDeLaSource = (source: string) => lignes.find((l) => (source.startsWith("participant:") ? l.id === source.slice("participant:".length) : l.entity_id === source));
+          const gaz = zonesDuCombat
+            .filter((z) => z.zone.scene?.gas)
+            .map((z) => {
+              const lanceurDuGaz = ligneDeLaSource(z.source);
+              return { zone: z, centre: z.centre, couvreLesSiens: lesSiens.some((l) => dansLaZone(z, at[l.id]!)), desSiens: lanceurDuGaz !== undefined && campDe(lanceurDuGaz) === campDuPnj };
+            });
+          const choix = viseeDeBourrasque({
+            lanceur: posPnj,
+            pj: posPj,
+            flammePj: ficheDuPj ? flammesNuesPortees(ficheDuPj.activeEffects).length > 0 : false,
+            armeAuContact: action.kind === "attack" && action.attack.melee,
+            gaz,
+          });
+          const phrases = choix ? await lancerBourrasqueDuPnj(supabase, { campaignId: params.campaignId, combatId: combat.id, callerId: params.callerId, pnj, vers: choix.vers, dd: incantation.dd ?? 13, round: combat.round }) : null;
+          if (choix && phrases) {
+            if (bourrasque.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(bourrasque)]: (utilises[cleDUsage(bourrasque)] ?? 0) + 1 });
+            concentrationsApres.set(pnj.id, { label: "Bourrasque" });
+            const nuage = choix.raison === "gaz" ? gaz.find((g) => g.centre === choix.vers)?.zone.label : undefined;
+            faits.push(`${pnj.label} lance Bourrasque ${nuage ? `sur ${nuage}` : `vers ${pj.label}`} (action). ${phrases.map((x) => (x.endsWith(".") ? x : `${x}.`)).join(" ")}`);
+            // Le vent a pu repousser le personnage, souffler sa torche et chasser un gaz : sa place, sa fiche et les zones se relisent.
+            const fraiches = await listCombatParticipants(supabase, combat.id);
+            const relu = fraiches.find((l) => l.id === pj.id);
+            if (relu && relu.pos_x !== null && relu.pos_y !== null) at[pj.id] = { x: Number(relu.pos_x), y: Number(relu.pos_y) };
+            ficheDuPj = undefined;
+            if (gaz.length > 0) {
+              const zonesApres = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: fraiches, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true });
+              zonesDuCombat.splice(0, zonesDuCombat.length, ...zonesApres.zones);
+            }
+            return "joue";
+          }
+        }
         const cle = sortDuTour({
           sorts: sortsJouables(permise, mecaniques, utilises, (m, niveau) => {
             const { cibles } = ciblesPour(m, niveau);
@@ -3540,7 +3654,7 @@ export async function jouerTourDesPnj(
       }
     }
     if (action.kind === "approach") {
-      const m = surLePlan ? moveToward(plan!, at, pnj.id, pj.id, vitesse, terrain) : null;
+      const m = surLePlan ? allerVers(plan!, at, pnj.id, pj.id, vitesse) : null;
       if (m) await deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
@@ -3561,12 +3675,12 @@ export async function jouerTourDesPnj(
       let bondPris: DeplacementBonus | null = null;
       if (action.attack.melee && !action.attack.ranged) {
         // Au corps à corps : il faut d'abord le contact.
-        let m = moveToward(plan!, at, pnj.id, cible.id, vitesse, terrain);
+        let m = allerVers(plan!, at, pnj.id, cible.id, vitesse, undefined, terrain);
         // V4-139 : sa Vitesse ne suffit pas ; une action bonus qui le déplace (Ruse, bond, charge, téléport, Foulée brumeuse) peut l'y mener.
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
           for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
-            const plus = moveToward(plan!, at, pnj.id, cible.id, vitesse + o.metres);
+            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain);
             if (plus?.contact) {
               m = plus;
               bond = o;
@@ -3754,7 +3868,7 @@ export async function jouerTourDesPnj(
 
   // V3.2-118 : les fins de tour des PNJ (sauvegardes refaites), puis le début du tour du personnage (la durée de ses sorts).
   // V4-126 : avant le second tour du Voleur, le round 1 n'est pas fini : les durées ne se décomptent qu'une fois par round.
-  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0), decompter: reflexes?.etape !== "entre" })));
+  if (pause === null) faits.push(...(await finDuRoundSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, pnjs: suite.filter((p) => (pv.get(p.id) ?? 0) > 0), decompter: reflexes?.etape !== "entre", zones: lignes.some(estObjetDeSort) })));
   // V4-70 : les déclencheurs du début de son tour (Héros du champ d'honneur, Ralliement héroïque de Survivant).
   if (pause === null && !fini) {
     faits.push(...(await debutDuTourDuPersonnage(supabase, { entityId: params.pcEntityId, campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, locale: params.locale ?? "fr", ...(ficheDuPj ? { ctx: ficheDuPj } : {}) })));
@@ -3847,6 +3961,21 @@ export async function jouerTourDesPnj(
   }
   // V3.2-127 : les places gagnées sur le plan, une écriture par PNJ qui a bougé.
   for (const id of bouges) await updateCombatParticipant(supabase, id, { position: at[id]! });
+  // V4-187 : un PNJ qui entre de lui-même dans la ligne d'un vent (la Bourrasque du personnage) y voit sa flamme nue soufflée.
+  // Rien n'est lu si aucun PNJ qui a bougé ne porte de flamme (le cas courant) ; sinon ses lignes et les zones, une fois.
+  const flammesEnMarche = [...bouges].filter((id) => id !== pj.id && sansFlammeNue(etatsActuels(lignes.find((l) => l.id === id) ?? pj)) !== null);
+  if (flammesEnMarche.length > 0) {
+    try {
+      const fraiches = await listCombatParticipants(supabase, combat.id);
+      const vents = (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: fraiches, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true })).zones.filter((z) => z.zone.aimed && z.zone.wind);
+      for (const vent of vents) {
+        const dedans = fraiches.filter((l) => flammesEnMarche.includes(l.id) && vent.bearer !== `participant:${l.id}`);
+        faits.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: dedans, vent, callerIsGm: true })).map((x) => `${x}.`));
+      }
+    } catch (e) {
+      console.error("V4-187 : flammes des PNJ non soufflées après leurs pas", combat.id, e);
+    }
+  }
   // V3.2-221 : en pause, le round n'est pas fini ; la reprise le finira.
   // V4-126 : à la fin du premier tour du Voleur, le round 1 continue (son second tour vient).
   if (!avantLePjSeulement && pause === null && reflexes?.etape !== "entre") await updateCombat(supabase, combat.id, { round: combat.round + 1 });
@@ -3965,16 +4094,31 @@ export async function finDuRoundSolo(
     pnjs: readonly CombatParticipantRow[];
     /** V4-126 : `false` entre les deux tours du Voleur au round 1 — les sauvegardes des PNJ, pas le décompte des durées. */
     decompter?: boolean;
+    /** V4-179 : un objet de sort est posé (un mur, un Silence) : les zones où chaque PNJ finit son tour le frappent. */
+    zones?: boolean;
   }
 ): Promise<string[]> {
+  const deZones = params.zones ? await zonesDeFinDeTourSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: params.combatId, pjEntityId: params.pjEntityId, ids: params.pnjs.map((p) => p.id) }) : [];
   // V4-130 : les effets que le personnage porte lui-même (Rage, Témérité) comptent aussi leurs rounds.
   const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pjEntityId], participantIds: params.pnjs.map((p) => p.id) });
   const payload = (r: (typeof lignes)[number]) => (r.payload ?? {}) as { repeatSave?: unknown; source?: unknown };
-  const faits: string[] = [];
+  const faits: string[] = deZones.map((f) => `${f}.`);
+  // V4-181 : le tour du personnage commence : ses zones qui dérivent (Brume mortelle) s'éloignent de lui.
+  if (params.zones) faits.push(...(await deriveEnSolo(supabase, params)).map((f) => `${f}.`));
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
-    for (const j of jets) faits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    for (const j of jets) faits.push(j.suite ? `${pnj.label} (${j.label}) : sauvegarde ${j.suite}.` : j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+  }
+  // V4-181 : le tour du personnage commence : les JS des effets qu'il a posés et qui se refont alors (couche violette du Mur prismatique).
+  for (const pnj of params.pnjs) {
+    const dus = lignes.some((r) => {
+      const rs = payload(r).repeatSave as { on?: unknown } | undefined;
+      return r.combat_participant_id === pnj.id && payload(r).source === params.pjEntityId && rs?.on === "source_turn_start";
+    });
+    if (!dus) continue;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId, quand: "source_turn_start", source: params.pjEntityId });
+    for (const j of jets) faits.push(`${pnj.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}.`);
   }
   const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
   if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
@@ -3993,3 +4137,36 @@ export async function finDuRoundSolo(
 
 /** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
 export { jetsDeConcentration };
+
+/**
+ * V4-179 — la fin du tour en solo dans les zones qui durent (Mur de feu) : les
+ * lignes relues (les PV d'après le tour), puis les coups de `zonesAuMomentEnSolo`.
+ * Coût : le combat, ses lignes et la partie, seulement quand un objet de sort est posé.
+ */
+/** V4-181 — la dérive des zones du personnage au début de son tour, en solo (`deriveDesZones`). Une panne se dit à la console. */
+async function deriveEnSolo(supabase: TypedClient, p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string }): Promise<string[]> {
+  try {
+    const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
+    const pj = lignes.find((l) => l.entity_id === p.pjEntityId);
+    if (!combat || combat.status !== "running" || !partie || !pj) return [];
+    return await deriveDesZones(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), starting: pj, callerId: p.callerId, callerIsGm: true });
+  } catch (err) {
+    console.error("V4-181 : dérive des zones en solo impossible", p.combatId, err);
+    return [];
+  }
+}
+
+async function zonesDeFinDeTourSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; ids: readonly string[] },
+): Promise<string[]> {
+  try {
+    const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
+    if (!combat || combat.status !== "running" || !partie) return [];
+    const creatures = lignes.filter((l) => p.ids.includes(l.id));
+    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId });
+  } catch (err) {
+    console.error("V4-179 : zones de fin de tour en solo impossibles", p.combatId, err);
+    return [];
+  }
+}

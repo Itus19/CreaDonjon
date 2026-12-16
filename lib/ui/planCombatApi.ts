@@ -180,9 +180,27 @@ export async function seLiberer(campaignId: string, combatId: string, corps: { p
   return lu as { reussi: boolean | null; phrase: string; over: boolean };
 }
 
+/**
+ * Le geste de mur du plan : le poser par deux touches (V4-181 : `retournes`, les créatures prises dedans que le
+ * lanceur pousse de l'autre côté), retourner son côté actif, ou (le MJ) faire s'effondrer un pan.
+ */
+export type CorpsDeMur =
+  | { zoneId: string; a: Point; b: Point; retournes?: string[] }
+  | { zoneId: string; retourner: true }
+  | { objetId: string; faireTomber: number }
+  /** V4-181 (esquisse A) : un mur à forme libre posé par coudes (Mur de vent). */
+  | { zoneId: string; points: Point[] }
+  /** V4-181 (esquisse A) : une ligne de vent (Bourrasque) dirigée d'une touche, vers où souffler (route `vent`). */
+  | { zoneId: string; vers: Point }
+  /** V4-187 (esquisse A) : tourner la lanterne sourde de cette fiche d'une touche (route de la fiche, `lanterne`). */
+  | { lanterneDe: string; vers: Point };
+
 /** V4-143 (esquisse A) — poser un mur par deux touches, ou retourner son côté actif. Lève une erreur dont le message s'affiche. */
-export async function envoyerMur(campaignId: string, combatId: string, corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }): Promise<void> {
-  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/wall`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+export async function envoyerMur(campaignId: string, combatId: string, corps: CorpsDeMur): Promise<void> {
+  const res =
+    "lanterneDe" in corps
+      ? await fetch(`/api/entities/${corps.lanterneDe}/actions/lanterne`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, vers: corps.vers }) })
+      : await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/${"vers" in corps ? "vent" : "wall"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
   if (!res.ok) {
     const lu: unknown = await res.json().catch(() => null);
     const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : "Le mur n'a pas pu être posé.";
@@ -192,7 +210,7 @@ export async function envoyerMur(campaignId: string, combatId: string, corps: { 
 
 /** V4-143 — le geste de mur du plan pour ce combat : envoie, puis fait relire les zones (une lecture, au geste). */
 export function gesteDeMur(campaignId: string, combatId: string) {
-  return async (corps: { zoneId: string; a: Point; b: Point } | { zoneId: string; retourner: true }) => {
+  return async (corps: CorpsDeMur) => {
     await envoyerMur(campaignId, combatId, corps);
     if (typeof window !== "undefined") window.dispatchEvent(new Event(EFFETS_POSES));
   };

@@ -192,6 +192,8 @@ export async function activateFeature(
     enchainee?: true;
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
+    /** V4-179 : le sort est déjà lancé (solo, `castSpell`), sa concentration posée : elle n'est pas reposée ici. */
+    concentrationTenue?: true;
     /**
      * V3.1-169 (ADR 0077) : une activation de zone posée sur le plan — le
      * point où elle est posée, et vers où vise un cône ou une ligne. Ses cibles
@@ -817,7 +819,7 @@ export async function activateFeature(
   // concentration rompt la précédente et retire ses effets chez toutes leurs
   // cibles (V3.1-24) — même quand elle porte le même nom, sinon relancer
   // « Veille sacrée » empilerait deux fois son bonus.
-  if (plan.plan.applied.some((a) => a.concentration)) {
+  if (!params.concentrationTenue && plan.plan.applied.some((a) => a.concentration)) {
     const change = await setConcentration(supabase, { entityId: params.entityId, campaignId: params.campaignId, incoming: { spell_key: null, label }, actorUserId: params.callerId });
     if (!change.broken) {
       await expireFeatureEffects(supabase, {

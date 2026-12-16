@@ -310,6 +310,11 @@ export const TYPES_FR: Record<string, string> = {
   psychic: "psychique", thunder: "tonnerre", force: "force", slashing: "tranchant", piercing: "perforant", bludgeoning: "contondant",
 };
 
+/** Le nom français d'un type de dégâts (« cold » → « froid ») ; un type inconnu reste tel quel. */
+export function typeDeDegatsFr(type: string): string {
+  return TYPES_FR[type] ?? type;
+}
+
 /** Le nom d'une marque à l'écran (« Feu subi ») ; `null` pour un autre état. */
 export function libelleDeMarqueDeDegats(condition: string): string | null {
   if (condition === MARQUE_REGENERE_A_ZERO) return "Régénère à 0 PV";
