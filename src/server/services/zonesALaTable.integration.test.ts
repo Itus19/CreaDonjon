@@ -16,6 +16,7 @@ const { lireZonesDuPlan } = await import("./zonesDuPlan");
 const { expireFeatureEffects } = await import("./effectExpiry");
 const { seLibererDeLaZone } = await import("./liberationDeZone");
 const { eteindreLesFlammes, ramasserLObjet, retendreLePiege } = await import("./secoursALaTable");
+const { pasDuPjEnCombat } = await import("./scenePlan");
 
 /**
  * V4-108 — les zones qui durent contre la vraie base : les Esprits gardiens de
@@ -291,5 +292,29 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     const { data: renard } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Renard).single();
     expect(renard?.hp_current).toBe(19);
     expect(renard?.conditions).toEqual(expect.arrayContaining(["immobilise", "pieds-blesses"]));
+  }, 60000);
+
+  it("V4-132 (SRD 5.1, solo) : le pas de Mira entre dans les chausse-trappes ; prudente, pas de jet ; pressée, elle s'y arrête", async () => {
+    const plan = { width: 100, depth: 20, exits: [], furniture: [], unplaced: [] };
+    const placer = async () => {
+      await admin.from("combat_participants").update({ pos_x: 84, pos_y: 0, turn_usage: {} as unknown as Json, conditions: [] }).eq("id", ligne.Mira);
+      await admin.from("combat_participants").update({ pos_x: 60, pos_y: 15 }).in("id", [ligne.Lièvre!, ligne.Renard!]);
+      return (await admin.from("combat_participants").select("*").eq("combat_id", combatId)).data ?? [];
+    };
+    const avant = await pv(ligne.Mira);
+    const prudente = await pasDuPjEnCombat(client(gm), { combatId, rows: await placer(), plan, dest: { x: 70, y: 0 }, vitesse: 12, pcId: mira, campaignId, prudent: true });
+    // Chaque mètre en coûte deux : 12 m de mouvement la mènent à 6 m au plus, au-delà des chausse-trappes.
+    expect(prudente!.metres).toBeLessThanOrEqual(6.05);
+    expect(prudente!.cout).toBeLessThanOrEqual(12);
+    expect(prudente!.point.x).toBeLessThan(79.25);
+    expect(prudente?.frappes?.join(" ")).toMatch(/prudemment/);
+    expect(await pv(ligne.Mira)).toBe(avant);
+
+    const pressee = await pasDuPjEnCombat(client(gm), { combatId, rows: await placer(), plan, dest: { x: 70, y: 0 }, vitesse: 9, pcId: mira, campaignId });
+    expect(pressee?.retenu).toBe(true);
+    expect(pressee?.point.x).toBeGreaterThan(80);
+    expect(pressee?.point.x).toBeLessThan(81);
+    const { data: apres } = await admin.from("combat_participants").select("pos_x").eq("id", ligne.Mira).single();
+    expect(Number(apres?.pos_x)).toBeCloseTo(pressee!.point.x, 1);
   }, 60000);
 });

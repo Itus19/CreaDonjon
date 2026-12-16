@@ -9,7 +9,7 @@ import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
 import { armesAEnduire, EN_FEU, estFeuGregeois, extinctionDe, MARQUE_PIEDS_BLESSES, objetCommun, objetPoseNomme, ramassagesPossibles, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
-import { FACTEUR_DU_PAS_PRUDENT } from "./deplacement";
+import { FACTEUR_DU_PAS_PRUDENT, vaPrudemment } from "./deplacement";
 import { coupQuiReferme, coupsALEntree, evitePrudemment, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
@@ -371,5 +371,12 @@ describe("V4-132 (SRD 5.1) — traverser à la moitié de sa Vitesse dispense du
 
   it("le pas prudent coûte double", () => {
     expect(FACTEUR_DU_PAS_PRUDENT).toBe(2);
+  });
+
+  it("un PNJ va prudemment tant que son tour tient dans la moitié de sa Vitesse", () => {
+    expect(vaPrudemment(0, 4.5, 9)).toBe(true);
+    expect(vaPrudemment(3, 1.5, 9)).toBe(true);
+    expect(vaPrudemment(3, 3, 9)).toBe(false);
+    expect(vaPrudemment(0, 1, 0)).toBe(false);
   });
 });

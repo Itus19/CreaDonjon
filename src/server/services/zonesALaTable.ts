@@ -111,7 +111,12 @@ type ParamsDesCoups = {
   ownEntityId?: string;
   /** V4-187 : déplacer les jetons repoussés (le solo) ; à la table, la poussée s'annonce au journal et la table place le jeton (V4-147). */
   deplacerLesPousses?: boolean;
+  /** V4-132 : une créature retenue par un coup de ce lot (Vitesse 0), avec les coups qui la retiennent. */
+  surRetenue?: (ligneId: string, coups: readonly CoupDue[]) => void;
 };
+
+/** V4-132 (règles 2014) : la phrase d'une zone traversée prudemment, sans jet. */
+const traverseePrudente = (qui: string, zone: string) => `${qui} traverse ${zone} prudemment, à la moitié de sa Vitesse : pas de jet.`;
 
 /** Ce que des coups de zone ont donné : les effets à écrire, et les suites (usages, zones refermées). */
 interface CoupsResolus {
@@ -218,6 +223,7 @@ async function jouerLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<
   if (p.coups.length === 0) return [];
   const r = await resoudreLesCoups(supabase, p);
   const { phrases, effets, defenses, surDesPj } = r;
+  if (p.surRetenue) for (const [id, suite] of r.parLigne) if (suite.retenuPar.length > 0) p.surRetenue(id, suite.retenuPar);
   if (r.pousses.length > 0 && p.deplacerLesPousses) {
     if (p.callerIsGm) for (const x of r.pousses) await updateCombatParticipant(supabase, x.ligne.id, { position: x.point });
     else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: r.pousses.map((x) => ({ kind: "position" as const, id: x.ligne.id, position: x.point })) });
@@ -364,6 +370,8 @@ export async function zonesAuPas(
     ownEntityId?: string;
     /** V4-132 (règles 2014) : le pas prudent, à la moitié de sa Vitesse : les coups `half_speed_safe` ne frappent pas. */
     prudent?: boolean;
+    /** V4-132 : la créature qui bouge est retenue (chausse-trappes ratées, piège) : le premier point où elle est entrée dans la zone. */
+    retenu?: (arret: Point) => void;
   },
 ): Promise<string[]> {
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
@@ -398,8 +406,29 @@ export async function zonesAuPas(
     }
   }
   const phrases = [
-    ...evitees.map((nom) => `${mover.label} traverse ${nom} prudemment, à la moitié de sa Vitesse : pas de jet.`),
-    ...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })),
+    ...evitees.map((nom) => traverseePrudente(mover.label, nom)),
+    ...(await jouerLesCoups(supabase, {
+      campaignId: p.campaignId,
+      worldId: p.worldId,
+      combat: p.combat,
+      lignes: p.lignes,
+      pcEntityIds: p.pcEntityIds,
+      scene: p.scene,
+      coups,
+      stamp,
+      callerId: p.callerId,
+      callerIsGm: p.callerIsGm,
+      ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}),
+      ...(p.retenu && p.avant
+        ? {
+            surRetenue: (id: string, retenants: readonly CoupDue[]) => {
+              if (id !== mover.id) return;
+              const arret = retenants.map((du) => pointDEntree(du.zone, du.coup, p.avant!, p.apres)).find((pt): pt is Point => pt !== null);
+              if (arret) p.retenu!(arret);
+            },
+          }
+        : {}),
+    })),
   ];
   // 3. Sortir d'une zone dont les états ne durent que dedans (Toile d'araignée) : ceux que la créature porte tombent.
   if (p.avant && !estObjetDeSort(mover)) {
@@ -537,6 +566,8 @@ export async function coupsDuPasEnMemoire(
     callerId: string;
     /** Les zones déjà frappées pendant ce tour des PNJ (`<ligne>|<clé>`), tenues par l'appelant ; complété ici. */
     frappes: Set<string>;
+    /** V4-132 (règles 2014) : il traverse à la moitié de sa Vitesse : les coups `half_speed_safe` ne le frappent pas. */
+    prudent?: boolean;
   },
 ): Promise<{ phrases: string[]; degats: { amount: number; damage_type: string }[]; conditions: string[]; arret: Point | null }> {
   const rien = { phrases: [], degats: [], conditions: [], arret: null };
@@ -544,14 +575,16 @@ export async function coupsDuPasEnMemoire(
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   const cle = porteurDeLaLigne(p.mover, p.pcEntityIds);
   const deja = dejaFrappeSur(p.mover, stamp);
-  const dus = coupsALEntree({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds), etats: etatsBruts(p.mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: (c) => deja(c) || p.frappes.has(`${p.mover.id}|${c}`) });
-  if (dus.length === 0) return rien;
+  const entres = coupsALEntree({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds), etats: etatsBruts(p.mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: (c) => deja(c) || p.frappes.has(`${p.mover.id}|${c}`) });
+  const dus = entres.filter((du) => !evitePrudemment(du.coup, p.prudent === true));
+  const evitees = [...new Set(entres.filter((du) => evitePrudemment(du.coup, p.prudent === true)).map((du) => du.zone.label))].map((nom) => traverseePrudente(p.mover.label, nom));
+  if (dus.length === 0) return { ...rien, phrases: evitees };
   const params: ParamsDesCoups = { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups: dus.map((du) => ({ ligne: p.mover, du })), stamp, callerId: p.callerId, callerIsGm: true };
   const r = await resoudreLesCoups(supabase, params);
   for (const du of dus) p.frappes.add(`${p.mover.id}|${du.cle}`);
   // La zone datée s'ajoute à celles du tour : la ligne en mémoire n'a pas les dates écrites plus tôt dans ce tour.
   const datees = new Map([...r.datees].map(([id, cles]) => [id, new Set([...cles, ...[...p.frappes].filter((f) => f.startsWith(`${id}|`)).map((f) => f.slice(id.length + 1))])]));
-  const phrases = [...r.phrases, ...(await ecrireLesSuites(supabase, params, { ...r, datees }))];
+  const phrases = [...evitees, ...r.phrases, ...(await ecrireLesSuites(supabase, params, { ...r, datees }))];
   const suite = r.parLigne.get(p.mover.id) ?? { degats: [], conditions: [], retenuPar: [] };
   let arret: Point | null = null;
   for (const du of suite.retenuPar) {

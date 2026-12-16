@@ -79,7 +79,7 @@ import {
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
-import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, vaPrudemment, type AutreSurLePlan } from "@/src/core/rules/deplacement";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -820,10 +820,17 @@ export async function jouerTourDesPnj(
   /** V4-132 : les zones posées sur le plan (chausse-trappes, billes, Toile), lues au premier pas, et celles déjà frappées dans ce tour des PNJ. */
   let zonesDuPlan: { scene: ScèneDesZones; worldId: string } | null | undefined;
   const frappesDeZone = new Set<string>();
+  /** V4-132 : les mètres que chaque PNJ a parcourus pendant ce tour (pour la traversée prudente, à mi-vitesse). */
+  const parcourus = new Map<string, number>();
   const deplacer = async (pnj: CombatParticipantRow, point: Point) => {
     const avant = at[pnj.id];
     at[pnj.id] = point;
     bouges.add(pnj.id);
+    // V4-132 (règles 2014) : tant que ce pas tient dans la moitié de sa Vitesse, il traverse prudemment (rien ne le presse).
+    const longueur = avant ? distance(avant, point) : 0;
+    const dejaParcouru = parcourus.get(pnj.id) ?? 0;
+    parcourus.set(pnj.id, dejaParcouru + longueur);
+    const prudent = avant !== undefined && vaPrudemment(dejaParcouru, longueur, vitesseRalentie(pnj.entity_id ? (vitesses.get(pnj.entity_id) ?? speedInMetres("")) : speedInMetres(""), etatsDe(pnj)));
     // V4-132 : un PNJ qui entre dans une zone posée en subit le coup PENDANT son pas (dégâts et états tenus en mémoire,
     // comme les siens) ; retenu (chausse-trappes ratées, piège), il s'arrête là où il est entré.
     if (avant && plan && pnj.id !== pj.id && pj.entity_id) {
@@ -838,7 +845,7 @@ export async function jouerTourDesPnj(
         }
       }
       if (zonesDuPlan) {
-        const r = await coupsDuPasEnMemoire(supabase, { campaignId: params.campaignId, worldId: zonesDuPlan.worldId, combat, lignes, pcEntityIds: new Set([pj.entity_id]), scene: zonesDuPlan.scene, mover: pnj, avant, apres: point, callerId: params.callerId, frappes: frappesDeZone });
+        const r = await coupsDuPasEnMemoire(supabase, { campaignId: params.campaignId, worldId: zonesDuPlan.worldId, combat, lignes, pcEntityIds: new Set([pj.entity_id]), scene: zonesDuPlan.scene, mover: pnj, avant, apres: point, callerId: params.callerId, frappes: frappesDeZone, ...(prudent ? { prudent: true } : {}) });
         faits.push(...r.phrases);
         if (r.arret) {
           at[pnj.id] = r.arret;

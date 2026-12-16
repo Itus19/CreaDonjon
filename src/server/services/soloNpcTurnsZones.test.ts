@@ -104,7 +104,7 @@ vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } })
 
 /** Les chausse-trappes posées à 18 m : un garde qui y entre est retenu là (Vitesse 0) et prend 1 dégât. */
 let zones: unknown[] = [];
-const pas: { avant: unknown; apres: unknown }[] = [];
+const pas: { avant: unknown; apres: unknown; prudent?: boolean }[] = [];
 vi.mock("@/src/server/services/zonesLecture", async (orig) => ({
   ...(await orig<object>()),
   lireLesZones: async () => ({ zones, effets: [], campDe: () => null, ligneDe: () => null }),
@@ -116,8 +116,8 @@ vi.mock("@/src/server/services/zonesALaTable", () => ({
     finDeTour += 1;
     return [];
   },
-  coupsDuPasEnMemoire: async (_s: unknown, p: { avant: unknown; apres: { x: number; y: number }; mover: { label: string } }) => {
-    pas.push({ avant: p.avant, apres: p.apres });
+  coupsDuPasEnMemoire: async (_s: unknown, p: { avant: unknown; apres: { x: number; y: number }; mover: { label: string }; prudent?: boolean }) => {
+    pas.push({ avant: p.avant, apres: p.apres, prudent: p.prudent });
     return p.apres.x <= 18
       ? { phrases: [`${p.mover.label} dans Chausse-trappes : raté`], degats: [{ amount: 1, damage_type: "piercing" }], conditions: ["immobilise"], arret: { x: 18, y: 8 } }
       : { phrases: [], degats: [], conditions: [], arret: null };
@@ -150,12 +150,23 @@ describe("V4-132 — la zone posée touche le PNJ pendant son pas", () => {
     actions = { garde: [epee] };
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(pas).toHaveLength(1);
+    // V4-132 (2014) : 12,5 m, plus que la moitié de sa Vitesse : il ne va pas prudemment.
+    expect(pas[0]!.prudent).toBeUndefined();
     // Le relevé de fin de tour joue encore ce qui reste (sortir d'une Toile), sans refrapper une zone datée.
     expect(finDeTour).toBe(1);
     expect(faits.join(" ")).toContain("garde dans Chausse-trappes : raté");
     expect(faits.join(" ")).not.toMatch(/garde attaque|touche Ysolde/);
     expect(positionsEcrites.find((x) => x.id === "p-garde")?.position).toEqual({ x: 18, y: 8 });
     expect(effetsAppliques).toEqual(expect.arrayContaining([expect.objectContaining({ action: "deal_damage", who: "participant:p-garde", amount: 1 }), { action: "apply_condition", who: "participant:p-garde", key: "immobilise" }]));
+  });
+
+  it("V4-132 (2014) : un pas qui tient dans la moitié de sa Vitesse est prudent", async () => {
+    zones = [{ instanceId: "z1", label: "Chausse-trappes" }];
+    lignes = [pj(10, 8), pnj("garde", 14, 8)];
+    actions = { garde: [epee] };
+    pas.length = 0;
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(pas[0]?.prudent).toBe(true);
   });
 
   it("sans zone posée, rien n'est lancé au pas", async () => {
