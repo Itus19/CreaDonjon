@@ -1,4 +1,5 @@
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
+import { libelleDuRetour, malusApresReposLong, modificateursDuRetour } from "./relever";
 import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
 import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
@@ -78,6 +79,11 @@ export interface ActiveDurableEffect {
   spellLevel?: number;
   /** V4-112 (C20) : ses étiquettes (`curse` : Délivrance des malédictions). */
   tags?: EffectTag[];
+  /**
+   * V4-175 : le malus du retour d'entre les morts (Rappel à la vie, Résurrection), sa valeur du moment. Ses
+   * modificateurs s'en déduisent à la lecture (`modificateursDuRetour`) ; chaque repos long le baisse d'un point.
+   */
+  malusDuRetour?: number;
   /**
    * V4-187 : une lumière en cône (la lanterne sourde) : vive puis faible au-delà, en mètres, vers `vers`
    * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
@@ -206,6 +212,34 @@ export function briquesDeLEffet(e: ActiveDurableEffect) {
   };
 }
 
+/**
+ * V4-175 — l'effet du retour d'entre les morts (Rappel à la vie, Résurrection) : aucun état, aucune durée chiffrée,
+ * aucune fin que les repos longs, qui baissent son malus d'un point jusqu'à 0. Pas un sort qu'on dissipe : il ne
+ * porte ni niveau ni étiquette (Dissipation de la magie, Restauration supérieure ne le lèvent pas).
+ */
+export function effetDuRetour(p: { bearer: string; source: string; ruleKey: string; malus: number; round: number | null }): ActiveDurableEffect {
+  return {
+    instanceId: `${p.ruleKey}:retour:${p.bearer}`,
+    effectId: "retour",
+    activationId: p.ruleKey,
+    label: libelleDuRetour(p.malus),
+    bearer: p.bearer,
+    source: p.source,
+    conditions: [],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: p.round,
+    ruleKey: p.ruleKey,
+    malusDuRetour: p.malus,
+  };
+}
+
 /** Ce qui peut faire tomber un effet. `game_event` : un événement du vocabulaire fermé (dégâts subis, mort…). */
 export type ExpiryEvent =
   | { kind: "turn_start"; actor: string }
@@ -252,6 +286,11 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
     case "time":
     case "rest": {
       if (ev.kind === "rest" && e.untilRest && (e.untilRest !== "long" || ev.rest === "long")) return { reason: "rest" };
+      // V4-175 : « chaque fois qu'elle termine un Repos long, ce malus diminue de 1 », puis l'effet part à 0.
+      if (ev.kind === "rest" && ev.rest === "long" && e.malusDuRetour !== undefined) {
+        const reste = malusApresReposLong(e.malusDuRetour);
+        return reste === 0 ? { reason: "rest" } : { next: { ...e, malusDuRetour: reste, label: libelleDuRetour(reste) } };
+      }
       const minutes = ev.kind === "time" ? ev.minutes : MINUTES_DE_REPOS[ev.rest];
       if (e.remainingRounds === null) return { next: e };
       const n = decompte(e, minutes * ROUNDS_PAR_MINUTE);
@@ -415,7 +454,7 @@ export function activeEffectsForSheet(effects: readonly ActiveDurableEffect[], b
       key: e.instanceId,
       label: e.label,
       // V4-146 : un modificateur « avec cet objet » d'un effet lié à un objet (Arme sacrée) a pour source l'objet.
-      modifiers: resolveDeclaredModifiers(e.modifiers, `effect:${e.instanceId}`, e.label, 7).map((m) => (e.item && m.when?.this_item ? { ...m, source: e.item } : m)),
+      modifiers: resolveDeclaredModifiers(e.malusDuRetour !== undefined ? [...e.modifiers, ...modificateursDuRetour(e.malusDuRetour)] : e.modifiers, `effect:${e.instanceId}`, e.label, 7).map((m) => (e.item && m.when?.this_item ? { ...m, source: e.item } : m)),
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
     }));
 }
@@ -498,6 +537,8 @@ export const zStoredEffectPayload = z.object({
   tirage: zTirageDeConduite.optional(),
   /** V4-94 : absent des lignes antérieures. */
   affliction: zEtatDAffliction.optional(),
+  /** V4-175 : absent des lignes antérieures. */
+  malusDuRetour: z.number().int().min(1).max(20).optional(),
 });
 
 export interface StoredEffectRow {
@@ -543,6 +584,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.tirage ? { tirage: e.tirage } : {}),
       // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.
       ...(e.affliction ? { affliction: afflictionEnBase(e.affliction) } : {}),
+      ...(e.malusDuRetour !== undefined ? { malusDuRetour: e.malusDuRetour } : {}),
     },
   };
 }

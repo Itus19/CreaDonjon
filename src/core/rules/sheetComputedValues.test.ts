@@ -1,3 +1,4 @@
+import { activeEffectsForSheet, effetDuRetour } from "./durableEffects";
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type DeclaredModifier, type EquippedItem, type ResolvedRuleset } from "./sheet";
 import { zModifier } from "../schemas/rule-blocks/primitives";
@@ -199,5 +200,19 @@ describe("V3.1-158 : un effet posé par une règle du personnage", () => {
   it("une réponse de choix en liste se lit aussi", () => {
     const rs = ruleset({ aff: { source: "class:paladin", modifiers: [{ target: "damage.spell.{choice:k}", op: "add", value: 2 }] } });
     expect(rollBonus(characterSheet(build("paladin", 6, {}, ["aff"], { k: ["fire"] }), rs, [], []), { roll: "damage", kind: "spell", damageType: "fire" }).value).toBe(2);
+  });
+});
+
+describe("V4-175 — le malus du retour d'entre les morts", () => {
+  it("–4 aux attaques, aux sauvegardes, aux tests de caractéristique, aux compétences et à l'initiative", () => {
+    const rs = ruleset({});
+    const avant = characterSheet(build("monk", 5, { dex: 14 }, []), rs, [], []);
+    const effet = effetDuRetour({ bearer: "ysolde", source: "brede", ruleKey: "raise-dead", malus: 4, round: null });
+    const apres = characterSheet(build("monk", 5, { dex: 14 }, []), rs, [], activeEffectsForSheet([effet], "ysolde"));
+    expect(apres.savingThrows.wis.mod).toBe(avant.savingThrows.wis.mod - 4);
+    expect(apres.abilityChecks.str.mod).toBe(avant.abilityChecks.str.mod - 4);
+    expect(apres.skills.acrobatics.mod).toBe(avant.skills.acrobatics.mod - 4);
+    expect(apres.initiative.mod).toBe(avant.initiative.mod - 4);
+    expect(rollBonus(apres, { roll: "attack", kind: "weapon", ability: "dex" }).value).toBe(rollBonus(avant, { roll: "attack", kind: "weapon", ability: "dex" }).value - 4);
   });
 });

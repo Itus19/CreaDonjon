@@ -3,8 +3,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
-import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineRaiseDead, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
+import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -125,6 +125,21 @@ export async function setParticipantUsageForEngine(
   });
   const { payload, signature } = signBody(body, key);
   await setParticipantUsageSigned(supabase, payload, signature);
+}
+
+/** V4-175 — relever une fiche ou une ligne au nom d'une joueuse : PV rendus, jets contre la mort remis à zéro, Inconscient levé. */
+export async function raiseDeadForEngine(supabase: TypedClient, params: { campaignId: string; target: { entityId: string } | { participantId: string }; hp: number }): Promise<void> {
+  const key = engineSigningKeyFromEnv();
+  const body = zEngineRaiseDead.parse({
+    key_id: key.id,
+    nonce: randomUUID(),
+    issued_at: new Date().toISOString(),
+    campaign_id: params.campaignId,
+    ...("entityId" in params.target ? { entity_id: params.target.entityId } : { participant_id: params.target.participantId }),
+    hp: params.hp,
+  });
+  const { payload, signature } = signBody(body, key);
+  await raiseDeadSigned(supabase, payload, signature);
 }
 
 export async function readCombatParticipantsSigned(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<CombatParticipantRow[]> {

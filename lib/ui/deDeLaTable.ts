@@ -29,8 +29,10 @@ const MAX_DES = 40;
  * Ce que le jet laisse saisir, ou `null` (sort à sauvegarde, formule inconnue : rien à saisir).
  * Une touche : un d20. Des dégâts ou des soins : les dés de la formule principale, doublés au critique.
  */
-export function saisieDeLaTable(p: { touche: boolean; kind: string; formule: string | null; critique?: boolean }): SaisieDeLaTable | null {
+export function saisieDeLaTable(p: { touche: boolean; kind: string; formule: string | null; critique?: boolean; testDIncantation?: boolean }): SaisieDeLaTable | null {
   if (p.touche && (p.kind === "attack" || p.kind === "spell_attack")) return { faces: 20, nombre: 1, d20: true };
+  // V4-175 (esquisse 2A) : le test d'incantation de Dissipation de la magie, au vrai dé ; un sort de plus, le serveur lance.
+  if (p.testDIncantation && p.kind === "spell_effect") return { faces: 20, nombre: 1, d20: false };
   if (p.kind !== "damage" && p.kind !== "heal") return null;
   const m = p.formule ? /(\d+)\s*d\s*(\d+)/i.exec(p.formule) : null;
   if (!m) return null;

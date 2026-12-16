@@ -1,13 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { Rng } from "@/src/core/dice/rng";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { reveler, revealFact, type ChoseADeceler, type RevealSpec } from "@/src/core/rules/reveler";
-import { faitDeRelevee, releverEtat, verdictDeRelevee, delaiEnMinutes, type Defunt } from "@/src/core/rules/relever";
+import { faitDeRelevee, releverEtat, verdictDeRelevee, delaiEnMinutes, minutesDepuisLaMort, zDateDeMort, type DateDeMort, type Defunt, type Maintenant } from "@/src/core/rules/relever";
 import { choixNommeDansLaPhrase, dissiper, faitsDeDissipation, type EffetEnCours } from "@/src/core/rules/dissiper";
-import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, effetDuRetour } from "@/src/core/rules/durableEffects";
 import { nomDEtat } from "@/src/core/rules/etats";
 import { creatureTypeOf } from "@/src/core/rules/targetRestriction";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -17,8 +17,8 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -26,6 +26,8 @@ import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { applySignedEngineChange, raiseDeadForEngine, readCombatEffectsForEngine, readCombatParticipantsSigned, readCombatStatblocksForEngine } from "@/src/server/services/engineSigning";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -51,16 +53,38 @@ const etatsDe = (l: Pick<CombatParticipantRow, "conditions">): string[] => (Arra
  */
 export async function revelationSolo(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; locale: Locale; casterEntityId: string; casterName: string; spellLabel: string; reveal: RevealSpec; scene?: SceneState | null }
+  p: {
+    campaignId: string;
+    worldId: string;
+    locale: Locale;
+    casterEntityId: string;
+    casterName: string;
+    spellLabel: string;
+    reveal: RevealSpec;
+    scene?: SceneState | null;
+    /** V4-175 (la table) : l'appelant est une joueuse ; les lignes du combat se lisent par une demande signée. */
+    joueuse?: boolean;
+    /** V4-175 (la table) : les fiches du combat comptent comme présentes (la table n'a pas de pièces). */
+    table?: boolean;
+  }
 ): Promise<string> {
   const scene = p.scene !== undefined ? p.scene : await getSceneState(supabase, p.campaignId);
-  const presents = scene ? presentsIci(scene).filter((x) => x.zone !== "far" && x.entityId !== p.casterEntityId).map((x) => x.entityId) : [];
   const running = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null;
-  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const lignes = running ? (p.joueuse ? await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: running.id }) : await listCombatParticipants(supabase, running.id)) : [];
+  // V4-175 : à la table, les fiches du combat (PJ, PNJ) sont aussi les présents.
+  const presents = [
+    ...new Set([
+      ...(scene ? presentsIci(scene).filter((x) => x.zone !== "far").map((x) => x.entityId) : []),
+      ...(p.table ? lignes.filter((l) => l.entity_id !== null && (l.hp_current ?? 1) > 0).map((l) => l.entity_id!) : []),
+    ]),
+  ].filter((id) => id !== p.casterEntityId);
   const moi = lignes.find((l) => l.entity_id === p.casterEntityId);
   const [entites, fiches, sacs] = await Promise.all([
     listEntitiesByIds(supabase, presents),
-    listBlocksByTypeForEntities(supabase, presents, "statblock"),
+    // V4-175 : une joueuse ne lit pas la fiche d'un PNJ réservée au MJ ; le moteur la lit par une demande signée.
+    p.joueuse && running
+      ? readCombatStatblocksForEngine(supabase, { campaignId: p.campaignId, combatId: running.id }).then((r) => r.filter((b) => presents.includes(b.entity_id)))
+      : listBlocksByTypeForEntities(supabase, presents, "statblock"),
     p.reveal.what === "poison_disease" ? listBlocksByTypeForEntities(supabase, presents, "inventory") : Promise.resolve([]),
   ]);
   const typeDe = new Map(fiches.flatMap((b) => {
@@ -112,34 +136,94 @@ export async function revelationSolo(
 
 // --- C17, relever un mort -----------------------------------------------------
 
+/** V4-175 : le repère du moment (combat en cours et son round, heure de la scène), pour lire une date de mort. */
+export async function maintenantDeLaPartie(supabase: TypedClient, campaignId: string, running?: CombatRow | null): Promise<Maintenant> {
+  const combat = running !== undefined ? running : ((await listCombatsForCampaign(supabase, campaignId)).find((c) => c.status === "running") ?? null);
+  const scene = await getSceneState(supabase, campaignId);
+  return { combat: combat ? { id: combat.id, round: combat.round } : null, time: scene?.time ?? null };
+}
+
+const dateLue = (v: unknown): DateDeMort | null => {
+  const d = zDateDeMort.safeParse(v);
+  return d.success ? d.data : null;
+};
+
 /**
- * Relever une créature morte pendant le combat en cours. Qui est mort : une
- * créature sans fiche du monde à 0 PV (un monstre meurt à 0 PV) ; une fiche
- * qui tient des jets contre la mort, à trois échecs. Un PNJ à 0 PV est à terre
- * (un soin le relève, `soloDowned.ts`), pas mort. Depuis quand : la mort a eu
- * lieu pendant ce combat, donc au plus `round` rounds plus tôt ; au-delà du
- * délai du sort, le moteur ne le sait pas et ne relève pas au hasard.
+ * Relever un mort (V4-112, daté par V4-175). Qui est mort : une fiche qui
+ * tient des jets contre la mort, à trois échecs ; une créature sans fiche du
+ * monde à 0 PV (un monstre meurt à 0 PV). Un PNJ à 0 PV est à terre (un soin
+ * le relève, `soloDowned.ts`), pas mort. Depuis quand : la date que la base a
+ * posée à la mort (`died_at` de la fiche, `zero_hp_at` de la ligne) ; une
+ * ligne tombée avant la migration du 16 décembre 2026 garde l'ancienne borne
+ * (morte pendant ce combat, donc au plus `round` rounds plus tôt). Hors
+ * combat aussi : le corps d'un compagnon, un PNJ tué la veille.
+ *
+ * Au retour, le malus (Rappel à la vie, Résurrection) se pose en effet qui
+ * dure sur la fiche (ou la ligne d'une créature sans fiche), et baisse à
+ * chaque repos long. Écritures directes : l'appelant mène la partie (le solo,
+ * le MJ d'une table).
  */
-export async function releverSolo(
+export async function releverUnMort(
   supabase: TypedClient,
-  p: { campaignId: string; spellLabel: string; targetId: string; targetLabel: string; resolu: Extract<ResolvedEffect, { action: "raise_dead" }> }
-): Promise<string[]> {
+  p: {
+    campaignId: string;
+    spellKey: string;
+    spellLabel: string;
+    casterId: string;
+    targetId: string;
+    targetLabel: string;
+    resolu: Extract<ResolvedEffect, { action: "raise_dead" }>;
+    actor?: "system" | "gm" | "player";
+    actorUserId?: string | null;
+    /**
+     * V4-175 (la table) : l'appelant est une joueuse. Elle ne lit pas les lignes du combat ni n'écrit la fiche d'une
+     * autre : lecture signée, retour à la vie par `engine_raise_dead`, malus par `effect_add` (ADR 0041).
+     */
+    joueuse?: boolean;
+  }
+): Promise<{ facts: string[]; ok: true; hp: number } | { facts: string[]; ok: false }> {
   const running = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null;
-  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const lignes = running ? (p.joueuse ? await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: running.id }) : await listCombatParticipants(supabase, running.id)) : [];
   const ligne = lignes.find((l) => `participant:${l.id}` === p.targetId || (l.entity_id !== null && (p.targetId === `entity:${l.entity_id}` || p.targetId === l.entity_id)));
-  const entityId = ligne?.entity_id ?? (p.targetId.startsWith("entity:") ? p.targetId.slice("entity:".length) : null);
+  const entityId = ligne?.entity_id ?? (p.targetId.startsWith("entity:") ? p.targetId.slice("entity:".length) : p.targetId.startsWith("participant:") ? null : p.targetId);
   const etat = entityId ? await getEntityRuntimeState(supabase, entityId, p.campaignId) : null;
   // Une fiche qui tient des jets contre la mort (un PJ, un compagnon) est morte à trois échecs ; une créature sans fiche, à 0 PV.
   const mortParLesJets = etat !== null && etat.death_saves.fail >= 3;
-  const dead = mortParLesJets || (ligne !== undefined && ligne.entity_id === null && ligne.hp_current === 0);
-  const borne = running && ligne ? running.round / 10 : null;
-  const defunt: Defunt = {
-    dead,
-    diedMinutesAgo: borne !== null && borne <= delaiEnMinutes(p.resolu.within) ? borne : null,
-    hpMax: ligne?.hp_max ?? 1,
-  };
+  const mortALaLigne = ligne !== undefined && ligne.entity_id === null && ligne.hp_current === 0;
+  const maintenant = await maintenantDeLaPartie(supabase, p.campaignId, running);
+  const date = mortParLesJets ? dateLue(etat!.died_at) : mortALaLigne ? dateLue(ligne!.zero_hp_at) : null;
+  let diedMinutesAgo = minutesDepuisLaMort(date, maintenant);
+  if (diedMinutesAgo === null && mortALaLigne && running && !date) {
+    // Une ligne tombée avant la date posée par la base : morte pendant ce combat, au plus `round` rounds plus tôt.
+    const borne = running.round / 10;
+    if (borne <= delaiEnMinutes(p.resolu.within)) diedMinutesAgo = borne;
+  }
+  const hpMax = ligne?.hp_max ?? (entityId ? await hpMaxDeLaFiche(supabase, entityId, p.campaignId) : null) ?? 1;
+  const defunt: Defunt = { dead: mortParLesJets || mortALaLigne, diedMinutesAgo, hpMax };
   const verdict = verdictDeRelevee({ ...p.resolu }, defunt);
-  if (!verdict.ok) return [faitDeRelevee(p.spellLabel, p.targetLabel, verdict)];
+  if (!verdict.ok) return { facts: [faitDeRelevee(p.spellLabel, p.targetLabel, verdict)], ok: false };
+
+  const effetDuMalus =
+    verdict.penalty > 0
+      ? effectToRow(effetDuRetour({ bearer: entityId ?? `participant:${ligne!.id}`, source: p.casterId, ruleKey: p.spellKey, malus: verdict.penalty, round: running?.round ?? null }), p.spellKey)
+      : null;
+  if (p.joueuse) {
+    await raiseDeadForEngine(supabase, { campaignId: p.campaignId, target: mortParLesJets && entityId ? { entityId } : { participantId: ligne!.id }, hp: verdict.hp });
+    if (effetDuMalus) {
+      await applySignedEngineChange(supabase, {
+        campaignId: p.campaignId,
+        changes: [
+          {
+            kind: "effect_add",
+            id: entityId ?? ligne!.id,
+            bearer: entityId ? "entity" : "participant",
+            effect: { label: effetDuMalus.label, source_key: effetDuMalus.source_key, modifiers: effetDuMalus.modifiers, duration: effetDuMalus.duration, payload: effetDuMalus.payload },
+          },
+        ],
+      });
+    }
+    return { facts: [faitDeRelevee(p.spellLabel, p.targetLabel, verdict)], ok: true, hp: verdict.hp };
+  }
 
   if (mortParLesJets && entityId) {
     const apres = releverEtat({ hp: { current: etat!.hp.current, max: defunt.hpMax, temp: etat!.hp.temp }, conditions: etat!.conditions, deathSaves: etat!.death_saves }, verdict.hp);
@@ -150,12 +234,44 @@ export async function releverSolo(
       patch: { hp: { current: apres.hp.current, temp: 0 }, death_saves: apres.deathSaves, conditions: apres.conditions },
       note: `${p.spellLabel} : revient à la vie`,
       sessionId,
-      actor: "system",
-      actorUserId: null,
+      actor: p.actor ?? "system",
+      actorUserId: p.actorUserId ?? null,
     });
   }
   if (ligne) await updateCombatParticipant(supabase, ligne.id, { hpCurrent: verdict.hp, tempHp: 0, conditions: etatsDe(ligne).filter((c) => c !== UNCONSCIOUS && c !== "dead") });
-  return [faitDeRelevee(p.spellLabel, p.targetLabel, verdict)];
+  if (effetDuMalus) {
+    await insertFeatureEffect(supabase, {
+      campaignId: p.campaignId,
+      bearer: entityId ? { entityId } : { participantId: ligne!.id },
+      label: effetDuMalus.label,
+      sourceKey: effetDuMalus.source_key,
+      modifiers: effetDuMalus.modifiers as unknown as Json,
+      duration: effetDuMalus.duration as unknown as Json,
+      payload: effetDuMalus.payload as unknown as Json,
+    });
+  }
+  return { facts: [faitDeRelevee(p.spellLabel, p.targetLabel, verdict)], ok: true, hp: verdict.hp };
+}
+
+/** Les PV max d'une fiche hors combat : la fiche calculée d'un personnage, ou la fiche de stats d'un PNJ. `null` : inconnus. */
+async function hpMaxDeLaFiche(supabase: TypedClient, entityId: string, campaignId: string): Promise<number | null> {
+  try {
+    const ctx = await resolveCharacterActionContext(supabase, entityId, campaignId, "fr");
+    if (ctx) return ctx.sheet.hitPoints.max;
+  } catch (err) {
+    console.error("Fiche du défunt non lue", entityId, err);
+  }
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [entityId], "statblock");
+  const f = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  return f?.success ? f.data.hp.value : null;
+}
+
+/** Le solo (V4-112) : les phrases seules. */
+export async function releverSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; spellKey: string; spellLabel: string; casterId: string; targetId: string; targetLabel: string; resolu: Extract<ResolvedEffect, { action: "raise_dead" }> }
+): Promise<string[]> {
+  return (await releverUnMort(supabase, p)).facts;
 }
 
 // --- C20, mettre fin à un effet qui dure ---------------------------------------
@@ -181,14 +297,20 @@ export async function finDEffetsSolo(
     text: string;
     resolu: Extract<ResolvedEffect, { action: "end_effect" }>;
     rng: Rng;
+    /** V4-175 (la table) : l'appelant est une joueuse ; lectures et écritures signées (ADR 0041). */
+    joueuse?: boolean;
   }
 ): Promise<string[]> {
   const running = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null;
-  const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+  const lignes = running ? (p.joueuse ? await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: running.id }) : await listCombatParticipants(supabase, running.id)) : [];
   const vise = p.targetId ?? p.casterEntityId;
   const ligne = lignes.find((l) => `participant:${l.id}` === vise || (l.entity_id !== null && (vise === `entity:${l.entity_id}` || vise === l.entity_id)));
   const entityId = ligne?.entity_id ?? (vise.startsWith("entity:") ? vise.slice("entity:".length) : vise.startsWith("participant:") ? null : vise);
-  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: entityId ? [entityId] : [], participantIds: ligne ? [ligne.id] : [] });
+  const rows = (
+    p.joueuse && running
+      ? await readCombatEffectsForEngine(supabase, { campaignId: p.campaignId, combatId: running.id })
+      : await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: entityId ? [entityId] : [], participantIds: ligne ? [ligne.id] : [] })
+  ).filter((r) => (ligne && r.combat_participant_id === ligne.id) || (entityId !== null && r.entity_id === entityId));
   const actifs = rows.flatMap((r) => {
     const e = effectFromRow(r, r.combat_participant_id ? `participant:${r.combat_participant_id}` : (r.entity_id ?? ""));
     return e ? [e] : [];
@@ -225,7 +347,17 @@ export async function finDEffetsSolo(
   // Les états posés seuls (aucun effet ne les tenait) : retirés ici ; les autres sont partis avec leur effet.
   const tenus = new Set(effets.flatMap((e) => e.conditions));
   const seuls = r.conditionsRemoved.filter((k) => !tenus.has(k));
-  if (seuls.length > 0) {
+  if (seuls.length > 0 && p.joueuse && ligne) {
+    // Une joueuse : la ligne par un changement signé ; le déclencheur de la base recopie la fiche d'un PJ.
+    const fiche = ligne.entity_id ? await getEntityRuntimeState(supabase, ligne.entity_id, p.campaignId) : null;
+    await applySignedEngineChange(supabase, {
+      campaignId: p.campaignId,
+      changes: [
+        { kind: "participant", id: ligne.id, conditions: etats.filter((c) => !seuls.includes(c)) },
+        ...(fiche && ligne.entity_id ? [{ kind: "runtime" as const, id: ligne.entity_id, conditions: fiche.conditions.filter((c) => !seuls.includes(c)) }] : []),
+      ],
+    });
+  } else if (seuls.length > 0) {
     if (ligne) await updateCombatParticipant(supabase, ligne.id, { conditions: etats.filter((c) => !seuls.includes(c)) });
     else if (entityId && etatHors) {
       const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);

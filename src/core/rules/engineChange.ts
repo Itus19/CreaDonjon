@@ -198,6 +198,23 @@ export const zEngineUsageChange = z
   .strict();
 
 /**
+ * V4-175 — relever au nom d'une joueuse (`public.engine_raise_dead`) : une fiche (`entity_id`) ou une ligne de
+ * combat (`participant_id`), exactement l'une des deux, et les PV rendus que le serveur a tranchés.
+ */
+export const zEngineRaiseDead = z
+  .object({
+    key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    nonce: z.string().uuid(),
+    issued_at: z.string().datetime(),
+    campaign_id: z.string().uuid(),
+    entity_id: z.string().uuid().optional(),
+    participant_id: z.string().uuid().optional(),
+    hp: z.number().int().min(1).max(10000),
+  })
+  .strict()
+  .refine((b) => (b.entity_id === undefined) !== (b.participant_id === undefined), { message: "Une fiche ou une ligne, exactement l'une des deux." });
+
+/**
  * La forme canonique d'une valeur JSON : clés d'objet triées à tous les
  * niveaux, aucun espace. Le serveur signe CE texte, et l'envoie tel quel à la
  * base, qui calcule l'HMAC sur les mêmes octets : la signature ne dépend

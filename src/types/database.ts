@@ -1067,6 +1067,7 @@ export type Database = {
           hp_current: number | null
           hidden_from_players: boolean
           in_aura_of: string[]
+          zero_hp_at: Json | null
           hp_max: number | null
           id: string
           initiative: number | null
@@ -1096,6 +1097,7 @@ export type Database = {
           hp_current?: number | null
           hidden_from_players?: boolean
           in_aura_of?: string[]
+          zero_hp_at?: Json | null
           hp_max?: number | null
           id?: string
           initiative?: number | null
@@ -1125,6 +1127,7 @@ export type Database = {
           hp_current?: number | null
           hidden_from_players?: boolean
           in_aura_of?: string[]
+          zero_hp_at?: Json | null
           hp_max?: number | null
           id?: string
           initiative?: number | null
@@ -3779,6 +3782,10 @@ export type Database = {
         Returns: { entity_id: string; data: Json }[]
       }
       engine_set_participant_usage: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: undefined
+      }
+      engine_raise_dead: {
         Args: { p_payload: string; p_signature: string }
         Returns: undefined
       }

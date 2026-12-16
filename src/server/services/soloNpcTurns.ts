@@ -100,6 +100,9 @@ import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/react
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
+import { releveeDuSort } from "@/src/core/rules/relever";
+import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -448,6 +451,8 @@ export async function jouerTourDesPnj(
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
   const etatPj = (pj.hp_current ?? 0) <= 0 && pj.entity_id ? await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId) : null;
   let pjMourant = etatPj !== null && isDying({ hp: etatPj.hp, deathSaves: etatPj.death_saves });
+  /** V4-175 : mort (trois échecs), un allié peut le relever dans le délai d'un sort. */
+  let pjMort = etatPj !== null && etatPj.death_saves.fail >= 3;
 
   const pv = new Map(lignes.map((p) => [p.id, p.hp_current ?? 0]));
   const zones = new Map(scene.present.map((p) => [p.entityId, p.zone as ZoneCombat]));
@@ -853,6 +858,8 @@ export async function jouerTourDesPnj(
         })
     : [];
   const briquesDuPj = effetsDuPj.map(briquesDeLEffet);
+  /** V4-175 : les effets du personnage qu'un allié a déjà tenté de lever ce passage (un seul essai chacun). */
+  const finsDuPj = new Set<string>();
   /** V4-114 : le personnage suit déjà un ordre imposé ; un PNJ ne lui en redonne pas un. */
   let pjSousConduite = effetsDuPj.some((e) => e.conduct);
   // V4-114 (C18) : les conduites imposées (Injonction, Suggestion, Confusion) portées par les PNJ, lues une fois par tour des PNJ.
@@ -2827,6 +2834,82 @@ export async function jouerTourDesPnj(
         faits.push(`${pnj.label}${zone === "near" ? " accourt et" : ""} tente de stabiliser ${pj.label} (${lu}) — raté.`);
       }
       continue;
+    }
+
+    // V4-175 : le personnage est mort (trois échecs) ; un allié qui sait le relever (Retour à la vie) le fait, à son
+    // contact, dans le délai du sort que la date de la mort permet de lire. Hors délai, il ne le tente pas : le moteur
+    // le sait avant lui. La partie solo ne finit alors pas (ADR 0124).
+    if (pjMort && pj.entity_id && campDuPnj === campDe(pj) && esprit?.but !== "survivre") {
+      const incantation = incantations.get(pnj.entity_id);
+      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const sortRelever = incantation?.sorts.find((x) => {
+        const m = mecaniques.get(x.key);
+        return !x.cout && m?.genre === "raise" && composantesDuPnj(pnj, m, incantation).ok && (x.usages === null || (utilises[cleDUsage(x)] ?? 0) < x.usages);
+      });
+      const m = sortRelever ? mecaniques.get(sortRelever.key) : undefined;
+      const noeud = m ? spellSummary(m.effets).raise : null;
+      if (sortRelever && m && noeud && (contactEntre(pnj, pj) ?? true)) {
+        const r = await releverUnMort(supabase, {
+          campaignId: params.campaignId,
+          spellKey: m.key,
+          spellLabel: m.nom,
+          casterId: pnj.entity_id,
+          targetId: `participant:${pj.id}`,
+          targetLabel: pj.label,
+          resolu: releveeDuSort(noeud, serverRng),
+        });
+        if (r.ok) {
+          if (sortRelever.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sortRelever)]: (utilises[cleDUsage(sortRelever)] ?? 0) + 1 });
+          pv.set(pj.id, r.hp);
+          pjMort = false;
+          faits.push(`${pnj.label} lance ${m.nom} sur ${pj.label}.`, ...r.facts);
+          continue;
+        }
+      }
+    }
+
+    // V4-175 : un sort hostile tient le personnage (posé par un adversaire, un état ou une malédiction) ; un allié qui
+    // sait le lever (Dissipation de la magie, une Restauration, Délivrance des malédictions) le fait, à son contact
+    // pour un sort au contact. Le noyau tranche ce qui tombe (`dissiper`), test d'incantation compris (règle 8).
+    if (pj.entity_id && campDuPnj === campDe(pj) && (pv.get(pj.id) ?? 0) > 0 && esprit?.but !== "survivre") {
+      const sources = new Set(adversaires.flatMap((l) => [`participant:${l.id}`, ...(l.entity_id ? [l.entity_id] : [])]));
+      const hostiles = effetsDuPj.filter((e) => sources.has(e.source) && !finsDuPj.has(e.instanceId));
+      const incantation = incantations.get(pnj.entity_id);
+      const fiche = statblocks.get(pnj.entity_id);
+      const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+      const leveur =
+        hostiles.length > 0 && incantation && fiche
+          ? incantation.sorts.find((x) => {
+              const m = mecaniques.get(x.key);
+              const noeud = m?.genre === "end_effect" ? spellSummary(m.effets).endEffect : null;
+              if (!m || !noeud || x.cout || !composantesDuPnj(pnj, m, incantation).ok || (x.usages !== null && (utilises[cleDUsage(x)] ?? 0) >= x.usages)) return false;
+              return hostiles.some((e) => (noeud.spells && e.spellLevel !== undefined) || (noeud.tags ?? []).some((t) => (e.tags ?? []).includes(t as never)) || (noeud.conditions ?? []).some((c) => e.conditions.includes(c)));
+            })
+          : undefined;
+      const m = leveur ? mecaniques.get(leveur.key) : undefined;
+      const noeud = m ? spellSummary(m.effets).endEffect : null;
+      // Dissipation de la magie porte à 36 m ; Délivrance des malédictions et les Restaurations, au contact (SRD 5.2.1).
+      const partie = leveur ? await getCampaignById(supabase, params.campaignId) : null;
+      if (leveur && m && noeud && incantation && fiche && partie && (noeud.spells !== undefined || (contactEntre(pnj, pj) ?? true))) {
+        const niveau = leveur.niveauLance ?? m.niveau;
+        const resolu = finDuSortDUnPnj(noeud, niveau, abilityModifier(fiche.abilities[incantation.caracteristique]));
+        const r = await finDEffetsSolo(supabase, {
+          campaignId: params.campaignId,
+          rulesetId: partie.ruleset_id,
+          callerId: params.callerId,
+          casterEntityId: pnj.entity_id,
+          spellLabel: m.nom,
+          targetId: `entity:${pj.entity_id}`,
+          targetLabel: pj.label,
+          text: "",
+          resolu,
+          rng: serverRng,
+        });
+        if (leveur.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(leveur)]: (utilises[cleDUsage(leveur)] ?? 0) + 1 });
+        for (const e of hostiles) finsDuPj.add(e.instanceId);
+        faits.push(`${pnj.label} lance ${m.nom} sur ${pj.label}.`, ...r);
+        continue;
+      }
     }
 
     // Celui qui menace ce qu'il défend : l'agresseur pour la défense, la cible pour l'attaque.

@@ -106,6 +106,8 @@ interface OuvrirJet {
   zone?: ZoneDeSort | null;
   /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */
   ciblesMax?: number;
+  /** V4-175 : le test d'incantation de Dissipation de la magie, au vrai dé. */
+  testDIncantation?: boolean;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -152,6 +154,7 @@ function useOuvrirJet(params: {
         ...(jet.relanceCiblee ? { relanceCiblee: jet.relanceCiblee } : {}),
         ...(jet.zone ? { zone: jet.zone } : {}),
         ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
+        ...(jet.testDIncantation ? { testDIncantation: true } : {}),
       })
     );
   };
@@ -498,7 +501,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
       {groupes && sortsPrepares.length > 0 && <TitreGroupe>{t("groupeSorts")}</TitreGroupe>}
       {sortsPrepares.map((s) => {
         const nom = nomDe(s.ref);
-        const { genre, niveau } = classerSort(blocsDeRegle[s.cle]);
+        const { genre, niveau, geste } = classerSort(blocsDeRegle[s.cle]);
         const gratuit = gratuits.get(s.cle);
         // Le bouton ordinaire dépense l'emplacement ; « Sans emplacement » ne part que s'il reste un lancer gratuit.
         const action = { kind: "spell" as const, spellKey: s.cle, slotLevel: niveau, ...(gratuit ? { freeCast: "never" as const } : {}) };
@@ -547,9 +550,16 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
                 {t("soin")} ▸
               </button>
             )}
+            {/* V4-175 (esquisse A) : Relever, Dissiper, Déceler, comme Prononcer ; la fenêtre de dés propose les cibles. */}
             {genre === "spell_effect" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax })} className={BOUTON_JET}>
-                {t("prononcer")} ▸
+              <button
+                type="button"
+                disabled={!contexte.enCours}
+                title={indice}
+                onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}) })}
+                className={BOUTON_JET}
+              >
+                {t(geste ?? "prononcer")} ▸
               </button>
             )}
           </Rangee>

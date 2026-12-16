@@ -118,6 +118,8 @@ export interface ParametresJetCible {
    * sur deux cibles au plus ; le serveur vérifie le nombre et les 3 m.
    */
   ciblesMax?: number;
+  /** V4-175 (esquisse 2A) : Dissipation de la magie, son test d'incantation saisi au vrai dé (facultatif). */
+  testDIncantation?: boolean;
   /**
    * V4-161 : les cases peintes du plan, quand le MJ attaque. Données, l'outil montre l'abri qu'elles donnent à la
    * cible choisie (`abriLuSurLePlan`), sans lecture de plus : les jetons sont ceux de `participants`.
@@ -279,7 +281,7 @@ export function ciblesDuCombatJoueur(
 export function preReglageCible(p: ParametresJetCible): PreReglage {
   const { participants, textes } = p;
   const grille = p.touche ? { dice: { d20: 1 }, modifier: p.modifier ?? 0 } : desDeLaFormule(p.formule);
-  const saisieTable = saisieDeLaTable({ touche: p.touche, kind: p.kind, formule: p.formule, critique: p.critique });
+  const saisieTable = saisieDeLaTable({ touche: p.touche, kind: p.kind, formule: p.formule, critique: p.critique, ...(p.testDIncantation ? { testDIncantation: true } : {}) });
   const zoneDuSort = p.kind === "spell_save" ? (p.zone ?? null) : null;
   // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
   const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
