@@ -4,10 +4,15 @@ import { effetDEtatsDuSort } from "./npcSpells";
 import { reveilleParUneAction } from "./durableEffects";
 import { rollBonus } from "./sheet";
 import { objetDeMetal } from "./armesEtArmures";
+import { vitesseDeVol } from "./npcPlanMoves";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
   amulettesPortees,
+  MARQUE_ETHEREE,
+  piqueDe,
+  sautEthere,
+  sautEthereDe,
   antennesDe,
   antennesReflexesDe,
   corrosionApres,
@@ -603,5 +608,38 @@ describe("V4-184 — la Protection du gardien protecteur", () => {
     expect(protectionTenue(etats)).toEqual({ gardienId: "g1", bonus: 5 });
     expect(protectionsDuGardien(etats, "g2")).toEqual(["protege_par:g2:3"]);
     expect(protectionTenue(["prone"])).toBeNull();
+  });
+});
+
+describe("V4-184 — le Piqué du rukh", () => {
+  const PIQUE = { name: "Swoop (Recharge 5-6)", text: "If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature.", play: { cost: "bonus" as const } };
+  it("la moitié de son vol (36 m) : la proie tombe de 18 m ; la recharge est sa borne", () => {
+    expect(piqueDe([PIQUE], 36)).toEqual({ nom: "Swoop (Recharge 5-6)", usage: "swoop", metres: 18 });
+    expect(piqueDe([PIQUE], null)).toBeNull();
+    expect(actionADeclencheur(PIQUE)).toBe(true);
+  });
+  it("le vol d'une fiche allégée", () => {
+    expect(vitesseDeVol("6 m, vol 36 m")).toBe(36);
+    expect(vitesseDeVol("20 ft., Fly 120 ft.")).toBe(36);
+    expect(vitesseDeVol("9 m")).toBeNull();
+  });
+});
+
+describe("V4-184 — le Saut éthéré de l'araignée de phase", () => {
+  const SAUT = { name: "Ethereal Jaunt", text: "The spider teleports from the Material Plane to the Ethereal Plane or vice versa." };
+  it("lu, et compté joué", () => {
+    expect(sautEthereDe([SAUT])).toEqual({ nom: "Ethereal Jaunt" });
+    expect(actionADeclencheur(SAUT)).toBe(true);
+  });
+  it("elle revient au début de son tour pour mordre, et repart après si son action bonus est libre", () => {
+    expect(sautEthere("debut", { etheree: true, bonusLibre: true, ennemiDebout: true })).toBe("revenir");
+    expect(sautEthere("debut", { etheree: false, bonusLibre: true, ennemiDebout: true })).toBeNull();
+    expect(sautEthere("apres", { etheree: false, bonusLibre: true, ennemiDebout: true })).toBe("partir");
+    expect(sautEthere("apres", { etheree: false, bonusLibre: false, ennemiDebout: true })).toBeNull();
+  });
+  it("sur le plan éthéré, ni elle ni ceux du plan matériel ne s'atteignent", () => {
+    expect(abriTotalDEngloutissement({ id: "a", conditions: [MARQUE_ETHEREE] }, { id: "pj", conditions: [] })).toBe(true);
+    expect(abriTotalDEngloutissement({ id: "pj", conditions: [] }, { id: "a", conditions: [MARQUE_ETHEREE] })).toBe(true);
+    expect(abriTotalDEngloutissement({ id: "pj", conditions: [] }, { id: "a", conditions: [] })).toBe(false);
   });
 });

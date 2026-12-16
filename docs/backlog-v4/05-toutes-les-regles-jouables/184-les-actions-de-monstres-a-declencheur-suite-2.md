@@ -111,3 +111,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Les Antennes ne visent que le personnage (le moteur ne tient pas l'équipement des PNJ). Détruire le métal n'est pas joué.
   - La Protection ne joue pas contre les coups d'un compagnon du personnage. Le personnage ne porte jamais l'amulette.
   - Le partage des dégâts de l'amulette (trait « Lié ») n'est pas joué.
+
+**Ce qui a été fait, suite (16 décembre 2026, 20e tour de la PR 381).**
+- **Piqué du rukh** (`piqueDe`, `vitesseDeVol`) : en solo, ses attaques faites, quand sa recharge est prête et qu'il empoigne une proie (le personnage d'abord), il s'élève avec elle en action bonus et la lâche. La prise prend fin. La proie tombe de la moitié de son vol, soit 18 m : il monte droit, choix d'auteur. Elle subit 1d6 par 3 m et tombe à terre (`degatsDeChute`). Le personnage qui tombe lentement (Feuille morte) n'a rien.
+- **Saut éthéré de l'araignée de phase** (`sautEthereDe`, `sautEthere`, marque `sur_le_plan_ethere`) : une tactique fixe, choix d'auteur. Sur le plan matériel, elle mord puis s'efface dans le plan éthéré avec son action bonus encore libre. Au début de son tour suivant, elle reparaît pour mordre. Là-bas, ni elle ni ceux du plan matériel ne s'atteignent : l'abri total de l'engloutissement lit la marque, sur le plan du PNJ comme pour l'attaque du personnage. Monstres jouables : 117 sur 334.
+- **Limites** :
+  - Le rukh ne redescend pas (sa hauteur n'est pas tenue en solo).
+  - La Chute ralentie du moine ne joue pas contre le Piqué.
+  - L'araignée revient là où elle est partie, puis marche ; elle ne se déplace pas dans l'éther.

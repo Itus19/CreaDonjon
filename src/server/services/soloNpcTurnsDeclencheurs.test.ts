@@ -253,6 +253,25 @@ FICHES.oxydeur = {
     { name: "Antennae", text: "The rust monster targets one nonmagical metal object--armor or a weapon--worn or carried by a creature within 5 feet of itself. Dexterity Saving Throw: DC 11, the creature with the object. Failure: The object takes a -1 penalty to the AC it offers (armor) or to its attack rolls (weapon). Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches -5." },
   ],
 };
+FICHES.rukh = {
+  __v: 1, size: "Gargantuan", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 248 }, speed: "6 m, vol 36 m",
+  abilities: { str: 28, dex: 10, con: 20, int: 3, wis: 10, cha: 9 }, traits: [],
+  actions: [
+    // Dégâts réduits pour le test : le personnage survit aux serres et à la chute.
+    { name: "Talons", text: "Melee Attack Roll: +13, reach 5 ft. Hit: 3 (1d4) Slashing damage. If the target is a Huge or smaller creature, it has the Grappled condition (escape DC 19) from both talons, and it has the Restrained condition until the grapple ends." },
+    { name: "Swoop (Recharge 5-6)", text: "If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature.", play: { cost: "bonus", usage: { kind: "recharge", min: 5, max: 6 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.araignee = {
+  __v: 1, size: "Large", creature_type: "Monstrosity", ac: { value: 14 }, hp: { value: 45 }, speed: "9 m",
+  abilities: { str: 15, dex: 15, con: 12, int: 6, wis: 10, cha: 6 }, traits: [],
+  actions: [
+    { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 3 (1d4) Piercing damage." },
+    { name: "Ethereal Jaunt", text: "The spider teleports from the Material Plane to the Ethereal Plane or vice versa.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
 const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
 vi.mock("@/src/server/services/rouilleSolo", () => ({
@@ -701,5 +720,34 @@ describe("V4-184 — les Antennes de l'oxydeur, dans sa multiattaque", () => {
     lignes = [pj(), { id: "p-oxydeur", entity_id: "oxydeur", label: "l'oxydeur", is_ally: false, initiative: 10, display_order: 1, hp_current: 33, hp_max: 33, ac: 14, conditions: [], pos_x: null, pos_y: null }];
     await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(antennesJouees).toEqual([]);
+  });
+});
+
+describe("V4-184 — le Piqué du rukh (action bonus)", () => {
+  it("ses serres empoignent, puis il s'élève avec sa proie et la lâche de 18 m : la prise prend fin, chute et à terre", async () => {
+    lignes = [{ ...pj(), hp_current: 200, hp_max: 200 }, { id: "p-rukh", entity_id: "rukh", label: "le rukh", is_ally: false, initiative: 10, display_order: 1, hp_current: 248, hp_max: 248, ac: 15, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("avec Talons");
+    expect(faits).toContain("le rukh s'élève avec Ysolde (Swoop, action bonus) et l'y lâche, à 18 m : 60 dégâts contondants et à terre.");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "grappled" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
+  });
+});
+
+describe("V4-184 — le Saut éthéré de l'araignée de phase (action bonus)", () => {
+  const araignee = (conditions: string[] = []): Ligne => ({ id: "p-araignee", entity_id: "araignee", label: "l'araignée", is_ally: false, initiative: 10, display_order: 1, hp_current: 45, hp_max: 45, ac: 14, conditions, pos_x: null, pos_y: null });
+  it("sur le plan matériel : elle mord, puis s'efface dans le plan éthéré", async () => {
+    lignes = [pj(), araignee()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("avec Bite");
+    expect(faits).toContain("l'araignée s'efface dans le plan éthéré (Ethereal Jaunt, action bonus)");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-araignee", key: "sur_le_plan_ethere" });
+  });
+  it("sur le plan éthéré : elle reparaît pour mordre, et reste (son action bonus prise)", async () => {
+    lignes = [pj(), araignee(["sur_le_plan_ethere"])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'araignée reparaît sur le plan matériel (Ethereal Jaunt, action bonus).");
+    expect(faits).toContain("avec Bite");
+    expect(faits).not.toContain("s'efface");
   });
 });

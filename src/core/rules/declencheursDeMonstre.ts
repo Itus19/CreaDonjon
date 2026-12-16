@@ -300,6 +300,8 @@ export function etatsLevesParLaRegurgitation(conditions: readonly string[]): str
  * engloutie, et ne vise qu'elle. `true` : l'attaque ou l'effet ne passe pas.
  */
 export function abriTotalDEngloutissement(attaquant: { id: string; conditions: readonly string[] }, cible: { id: string; conditions: readonly string[] }): boolean {
+  // V4-184 : le plan éthéré (Saut éthéré de l'araignée de phase) sépare de même ceux qui n'y sont pas.
+  if (attaquant.conditions.includes(MARQUE_ETHEREE) !== cible.conditions.includes(MARQUE_ETHEREE)) return true;
   const dedansA = engloutiPar(attaquant.conditions);
   const dedansC = engloutiPar(cible.conditions);
   if (dedansA !== null && dedansA !== cible.id) return true;
@@ -1086,6 +1088,51 @@ export function protectionsDuGardien(conditions: readonly unknown[], gardienId: 
 }
 
 // ---------------------------------------------------------------------------
+// Le Piqué du rukh et le Saut éthéré de l'araignée de phase (V4-184)
+// ---------------------------------------------------------------------------
+
+/** V4-184 — Piqué (rukh) : en action bonus, il s'élève avec la proie qu'il empoigne et la lâche. */
+export interface ProfilDePique {
+  nom: string;
+  /** La clé de sa recharge (« Recharge 5-6 »), ou `null` sans borne. */
+  usage: string | null;
+  /** La moitié de sa Vitesse de vol, en mètres : la hauteur d'où la proie tombe (choix d'auteur : il monte droit). */
+  metres: number;
+}
+
+/** « If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature. » */
+export function piqueDe(actions: readonly ActionDeFiche[], vol: number | null): ProfilDePique | null {
+  if (!vol || vol <= 0) return null;
+  for (const a of actions) {
+    if (!/has a creature Grappled, the [\w' -]+? flies up to half its Fly Speed[^.]*drops that creature/i.test(a.text.replace(/\s+/g, " "))) continue;
+    return { nom: a.name, usage: abilityName(a.name) !== a.name.trim() ? abilityKey(a.name) : null, metres: Math.round((vol / 2) * 10) / 10 };
+  }
+  return null;
+}
+
+/** V4-184 — la marque d'une créature passée sur le plan éthéré (Saut éthéré) : ni elle ni ceux du plan matériel ne s'atteignent. */
+export const MARQUE_ETHEREE = "sur_le_plan_ethere";
+
+/** « The spider teleports from the Material Plane to the Ethereal Plane or vice versa. » Une action bonus. */
+export function sautEthereDe(actions: readonly ActionDeFiche[]): { nom: string } | null {
+  for (const a of actions) {
+    if (/teleports from the Material Plane to the Ethereal Plane or vice versa/i.test(a.text)) return { nom: a.name };
+  }
+  return null;
+}
+
+/**
+ * Ce que fait l'araignée de son action bonus (choix d'auteur, une tactique fixe) : au début de son tour, sur le plan
+ * éthéré, elle revient (« revenir ») pour mordre ; après ses morsures, son action bonus encore libre, elle y repart
+ * (« partir ») pour échapper aux coups. `null` : rien.
+ */
+export function sautEthere(moment: "debut" | "apres", p: { etheree: boolean; bonusLibre: boolean; ennemiDebout: boolean }): "revenir" | "partir" | null {
+  if (!p.bonusLibre) return null;
+  if (moment === "debut") return p.etheree && p.ennemiDebout ? "revenir" : null;
+  return !p.etheree && p.ennemiDebout ? "partir" : null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -1108,6 +1155,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     antennesDe([a]) !== null ||
     /An attack roll hits the [\w' -]+?\.\s*Response:\s*The [\w' -]+? uses Antennae\./i.test(a.text.replace(/\s+/g, " ")) ||
     protectionDe([a]) !== null ||
+    piqueDe([a], 1) !== null ||
+    sautEthereDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

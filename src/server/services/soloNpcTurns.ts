@@ -106,6 +106,11 @@ import {
   type ProfilDEngloutissement,
   projectionDe,
   antennesDe,
+  piqueDe,
+  sautEthere,
+  sautEthereDe,
+  MARQUE_ETHEREE,
+  type ProfilDePique,
   protectionsDuGardien,
   type ProfilDAntennes,
   type ProfilDeProjection,
@@ -121,7 +126,9 @@ import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/roll
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
-import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage } from "@/src/core/rules/npcPlanMoves";
+import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage, vitesseDeVol } from "@/src/core/rules/npcPlanMoves";
+import { degatsDeChute } from "@/src/core/rules/survival";
+import { rollDice } from "@/src/core/dice/roll";
 import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -370,6 +377,9 @@ export async function jouerTourDesPnj(
   const projections = new Map<string, ProfilDeProjection>();
   /** V4-184 : les Antennes de l'oxydeur que sa multiattaque utilise, par fiche. */
   const antennes = new Map<string, ProfilDAntennes>();
+  /** V4-184 : le Piqué du rukh et le Saut éthéré de l'araignée de phase, par fiche. */
+  const piques = new Map<string, ProfilDePique>();
+  const sautsEtheres = new Map<string, { nom: string }>();
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
@@ -388,6 +398,10 @@ export async function jouerTourDesPnj(
     if (projection && multiDeLaFiche.includes(abilityName(projection.nom).toLowerCase())) projections.set(b.entity_id, projection);
     const antennesDeLaFiche = antennesDe(parsed.data.actions);
     if (antennesDeLaFiche && antennesDeLaFiche.parLaMultiattaque > 0) antennes.set(b.entity_id, antennesDeLaFiche);
+    const pique = piqueDe(parsed.data.actions.filter((a) => a.play?.cost === "bonus"), vitesseDeVol(parsed.data.speed));
+    if (pique) piques.set(b.entity_id, pique);
+    const saut = sautEthereDe(parsed.data.actions.filter((a) => a.play?.cost === "bonus"));
+    if (saut) sautsEtheres.set(b.entity_id, saut);
     const moulinet = moulinetDe(parsed.data.actions);
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
@@ -2694,6 +2708,56 @@ export async function jouerTourDesPnj(
       if (r.ac !== undefined) pj.ac = r.ac;
     }
   };
+  /**
+   * V4-184 — le Piqué du rukh (action bonus, Recharge 5-6) : il s'élève avec une proie qu'il empoigne (le personnage
+   * d'abord), sans attaque d'opportunité, et la lâche ; la prise prend fin. Elle tombe de la moitié de son vol (il monte
+   * droit, choix d'auteur) : 1d6 par 3 m, À terre ; le personnage qui tombe lentement (Feuille morte) n'a rien. Dés du serveur.
+   */
+  const piqueApres = async (pnj: CombatParticipantRow) => {
+    const profil = pnj.entity_id ? piques.get(pnj.entity_id) : undefined;
+    if (!profil || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
+    if (profil.usage && !usageDisponible(pnj)(profil.usage)) return;
+    const tenues = prises.filter((x) => x.sourceId === pnj.id).sort((a, b) => Number(b.cibleId === pj.id) - Number(a.cibleId === pj.id));
+    for (const x of tenues) {
+      const cible = lignes.find((l) => l.id === x.cibleId);
+      if (!cible || (pv.get(cible.id) ?? 0) <= 0) continue;
+      if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      depenserActionBonus(pnj, profil.usage);
+      lacherLaPrise(x, cible, pnj);
+      const chute = degatsDeChute({ metres: profil.metres, ...(cible.id === pj.id && ficheDuPj ? { capacites: ficheDuPj.sheet.worldCapabilities } : {}) });
+      const montant = chute.des > 0 ? rollDice(chute.des, 6, serverRng).total : 0;
+      const etats = chute.aTerre && !etatsActuels(cible).includes("prone") ? ["prone"] : [];
+      if (montant > 0 || etats.length > 0) await toucher(cible, montant, etats, montant > 0 ? ["bludgeoning"] : []);
+      const haut = `${String(profil.metres).replace(".", ",")} m`;
+      faits.push(
+        `${pnj.label} s'élève avec ${cible.label} (${abilityName(profil.nom)}, action bonus) et l'y lâche, à ${haut} : ` +
+          (chute.lente ? `${cible.label} descend lentement, sans dégâts.` : `${montant} dégâts contondants${etats.length > 0 ? " et à terre" : ""}.`)
+      );
+      return;
+    }
+  };
+  /**
+   * V4-184 — le Saut éthéré de l'araignée de phase (action bonus) : au début de son tour, sur le plan éthéré, elle
+   * revient pour mordre ; ses morsures faites, son action bonus encore libre, elle y repart (`sautEthere`). Là-bas,
+   * ni elle ni ceux du plan matériel ne s'atteignent (marque `sur_le_plan_ethere`, lue par l'abri total).
+   */
+  const sauterDansLEther = (pnj: CombatParticipantRow, moment: "debut" | "apres", sansBonus: boolean) => {
+    const saut = pnj.entity_id ? sautsEtheres.get(pnj.entity_id) : undefined;
+    if (!saut || sansBonus || (pv.get(pnj.id) ?? 0) <= 0) return;
+    const etheree = etatsActuels(pnj).includes(MARQUE_ETHEREE);
+    const geste = sautEthere(moment, { etheree, bonusLibre: !bonusJoues.has(pnj.id), ennemiDebout: lignes.some((l) => campDe(l) !== campDe(pnj) && auCombat(l)) });
+    if (!geste) return;
+    depenserActionBonus(pnj, null);
+    if (geste === "revenir") {
+      retirerMarque(pnj, MARQUE_ETHEREE);
+      faits.push(`${pnj.label} reparaît sur le plan matériel (${abilityName(saut.nom)}, action bonus).`);
+    } else {
+      effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: MARQUE_ETHEREE });
+      // Lue aussitôt par l'abri total dans ce passage (les autres ne la visent plus).
+      pnj.conditions = [...etatsDe(pnj), MARQUE_ETHEREE];
+      faits.push(`${pnj.label} s'efface dans le plan éthéré (${abilityName(saut.nom)}, action bonus) : on ne peut plus l'atteindre.`);
+    }
+  };
   /** V4-184 : ceux qu'une grenouille ou un crapaud a engloutis dans ce passage (la grenouille ne les ronge qu'au tour d'après). */
   const engloutisCePassage = new Set<string>();
   /**
@@ -3537,6 +3601,8 @@ export async function jouerTourDesPnj(
     const utilisesForme = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
     // V4-114 : Confusion lui ôte l'action Bonus.
     const sansBonus = (imposee?.restrictions ?? []).includes("no_bonus_action");
+    // V4-184 : sur le plan éthéré, l'araignée de phase revient pour mordre (Saut éthéré, action bonus).
+    sauterDansLEther(pnj, "debut", sansBonus);
     if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });
@@ -4455,6 +4521,9 @@ export async function jouerTourDesPnj(
     if (await moulinetApres(pnj, cible, vitesse)) break;
     // V4-142 : son attaque faite, il engloutit en action bonus ce qu'il tient (ver pourpre).
     await engloutirApres(pnj);
+    // V4-184 : le Piqué du rukh (sa proie lâchée de haut) ; le Saut éthéré de l'araignée de phase, qui repart après ses morsures.
+    await piqueApres(pnj);
+    sauterDansLEther(pnj, "apres", (imposee?.restrictions ?? []).includes("no_bonus_action"));
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.
     await seCacherApres(pnj);
   }

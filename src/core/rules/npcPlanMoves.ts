@@ -152,6 +152,14 @@ export function vitesseDeNage(speed: string): number | null {
   return m[2]!.toLowerCase() === "m" ? n : feetToPlanMetres(n);
 }
 
+/** V4-184 — la vitesse de vol d'une fiche allégée (« 20 ft., Fly 120 ft. », « 6 m, vol 36 m ») ; `null` : elle ne vole pas. */
+export function vitesseDeVol(speed: string): number | null {
+  const m = /(?:fly|vol)\s*(\d+(?:[.,]\d+)?)\s*(m|ft|pi)/i.exec(speed);
+  if (!m) return null;
+  const n = Number(m[1]!.replace(",", "."));
+  return m[2]!.toLowerCase() === "m" ? n : feetToPlanMetres(n);
+}
+
 /**
  * V4-184 — s'éloigner d'une menace (la pieuvre qui lâche son encre) : la place libre à portée de pied la plus
  * loin de `threatId`, à vol d'oiseau. `null` : aucune place n'éloigne.
