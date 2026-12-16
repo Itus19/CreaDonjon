@@ -1,4 +1,9 @@
 import "server-only";
+import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
+import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { murQuiBloqueLePas } from "@/src/core/rules/zones";
+import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -44,6 +49,7 @@ import { drawSpacePlan, type CoverLevel, type SpacePlan } from "@/src/core/world
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getCampaignById } from "@/src/server/repos/campaigns";
 import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -299,7 +305,7 @@ export async function placerDansLePlan(
   }
   const lu = params.lu ?? (await planDeLaPiece(supabase, scene));
   if (!lu) return { scene, faits: [], remarques: [] };
-  const placed = await deplacer(supabase, scene, lu, params);
+  const placed = await deplacer(supabase, scene, lu, { ...params, campaignId: params.remarquer?.campaignId ?? params.opportunite?.campaignId });
   if (!params.remarquer) return { ...placed, remarques: [] };
 
   // V3.2-126 — la Perception passive, sur ce que le personnage voit de la pièce depuis sa place.
@@ -366,7 +372,7 @@ async function deplacer(
   supabase: TypedClient,
   scene: SceneState,
   lu: PlanDuLieu,
-  params: { pcId: string; text: string },
+  params: { pcId: string; text: string; /** V4-187 : la partie, pour que la lanterne sourde suive le pas. */ campaignId?: string },
 ): Promise<{ scene: SceneState; faits: string[] }> {
   const { plan } = lu;
   const tenu = positionsAJour(scene, lu, params.pcId);
@@ -386,7 +392,16 @@ async function deplacer(
   if (!target) return { scene: next, faits: [] };
   const moved = approach(plan, next.positions.at, params.pcId, target);
   if (!moved) return { scene: next, faits: [] };
+  const avant = next.positions.at[params.pcId];
   next = poserLePj(next, lu, { pcId: params.pcId, entry, point: moved.point });
+  // V4-187 (esquisse A) : sa lanterne sourde regarde dans le sens de son pas.
+  if (params.campaignId && avant) {
+    try {
+      await lanterneSuitLePas(supabase, { campaignId: params.campaignId, entityId: params.pcId, de: avant, a: moved.point });
+    } catch (e) {
+      console.error("V4-187 : lanterne sourde non tournée après le pas", params.pcId, e);
+    }
+  }
   const vers = "landmark" in target ? target.landmark : (people.find((p) => p.id === target.person)?.name ?? "");
   return { scene: next, faits: [`Le personnage se déplace près ${deLandmark(vers)} (${String(moved.metres).replace(".", ",")} m).`] };
 }
@@ -484,6 +499,7 @@ async function deplacerEnCombat(
     lieuDifficile,
   });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
+  if (pas?.mur) return { scene, faits: [`${pas.mur} bloque le passage : le personnage reste où il est.`] };
   if (!pas || pas.metres === 0) {
     return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : [] };
   }
@@ -508,6 +524,7 @@ async function deplacerEnCombat(
       pas.reached
         ? `Le personnage ${comment} près ${deLandmark(vers)}${trainant} (${m} m${cout}).`
         : `Le personnage ${comment} vers ${vers}${trainant} (${m} m${cout}) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+      ...(pas.disperses ?? []).map((x) => `${x}.`),
       ...opportunites,
       ...prets.faits,
     ],
@@ -665,6 +682,7 @@ async function reculerEnCombat(
     }
     const pas = await pasDuPjEnCombat(supabase, { combatId: params.combatId, rows, plan: lu.plan, dest, vitesse, taille: params.taille, pcId: params.pcId, campaignId: params.opportunite.campaignId, lieuDifficile });
     if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas reculer (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
+    if (pas?.mur) return { scene, faits: [`${pas.mur} bloque le passage : le personnage ne peut pas reculer par là.`] };
     if (!pas || pas.metres === 0) return { scene, faits: pas && pas.reste <= 0 ? ["Le personnage a déjà fait tout son mouvement ce tour-ci."] : ["Le personnage ne trouve pas où reculer."] };
     const next = zonesDepuis(scene, rows, { ...at, ...pas.suivent, [pj.id]: pas.point }, pas.point);
     return { scene: next, faits: [`Le personnage recule${pas.traines ? ` en traînant ${pas.traines.join(", ")}` : ""} (${String(pas.metres).replace(".", ",")} m).`, ...(await opportunites({ kind: "plan", avant: at[pj.id]!, apres: pas.point, at: { ...at, ...pas.suivent }, trajet: walkPath(lu.plan, at[pj.id]!, pas.point) }, next))] };
@@ -734,7 +752,7 @@ export async function pasDuPjEnCombat(
     /** V4-91 : le sol du lieu est difficile (`solDifficileDuLieu`). */
     lieuDifficile?: boolean;
   },
-): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point> } | null> {
+): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point>; /** V4-187 : les gaz que sa Bourrasque disperse à sa nouvelle place. */ disperses?: string[] } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
@@ -773,14 +791,66 @@ export async function pasDuPjEnCombat(
   const allure: Allure = { mode, aTerre: etatsPj.includes("prone"), traine: ralentit, vitesses: vitessesSpeciales };
   const vole = mode === "vol" && (vitessesSpeciales.fly ?? 0) > 0;
   const terrain = params.campaignId
-    ? await terrainDuPjEnCombat(supabase, { campaignId: params.campaignId, combatId: params.combatId, rows: params.rows, pj, at, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, allure, lieuDifficile: !vole && (params.lieuDifficile ?? false) })
+    ? await terrainDuPjEnCombat(supabase, { campaignId: params.campaignId, combatId: params.combatId, rows: params.rows, pj, at, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, allure, lieuDifficile: !vole && (params.lieuDifficile ?? false), vers: params.dest })
     : { surcout: surcoutDeLAllure(allure) };
   // En vol, il passe au-dessus des meubles.
   const planDuPas = vole ? { ...params.plan, furniture: [] } : params.plan;
   const pas = stepToward(planDuPas, at, pj.id, params.dest, reste, terrain);
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, cout: 0, reached: pas?.reached ?? false, reste };
+  // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas ; rien n'est lu sans objet de sort posé.
+  // V4-181 : le Mur de vent n'arrête que le personnage qui vole ce pas-ci en étant de taille P ou moins, ou sous Forme gazeuse.
+  let scene: Awaited<ReturnType<typeof lireLesZones>> | null = null;
+  if (params.rows.some((r) => estObjetDeSort(r) && r.pos_x !== null && r.pos_y !== null)) {
+    scene = await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true });
+    const mur = murQuiBloqueLePas(scene.zones, at[pj.id]!, pas.point, { vole, taille: params.taille ?? TAILLE_PJ_PAR_DEFAUT, etats: etatsPj });
+    if (mur) return { point: at[pj.id]!, metres: 0, cout: 0, reached: false, reste, mur: mur.label };
+  }
   const depense = spendMovement(budget, pas.metres, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  // V4-187 : la Bourrasque suit le personnage : à sa nouvelle place, elle disperse les gaz qu'elle touche (un gaz a un objet de sort posé).
+  const disperses: string[] = [];
+  const vents = scene ? scene.zones.filter((z) => z.zone.aimed && z.zone.wind?.disperses_gas && z.bearer === params.pcId) : [];
+  if (scene && vents.length > 0) {
+    for (const vent of vents) {
+      try {
+        disperses.push(...(await disperserLesGaz(supabase, { campaignId: combat.campaign_id, combat, lignes: params.rows, scene, vent: { ...vent, centre: pas.point }, callerIsGm: true })));
+      } catch (e) {
+        console.error("V4-187 : dispersion des gaz impossible après le pas du personnage", combat.id, e);
+      }
+    }
+  }
+  // V4-187 : à sa nouvelle place, sa Bourrasque éteint aussi les flammes nues : celles du plan (chandelles, chandeliers),
+  // et celles que portent les créatures de fiche dans sa ligne (torche, bougie, lampe). Rien n'est lu sans l'une ni l'autre.
+  const flammesAuPlan = params.plan.furniture.some((f) => f.light?.open === true);
+  const porteurs = params.rows.some((r) => r.entity_id !== null && r.entity_id !== params.pcId);
+  // Le vent d'un autre (Bourrasque d'un PNJ, sous concentration) souffle aussi la flamme du personnage qui y entre.
+  const ventsDAutrui = params.rows.some((r) => r.id !== pj.id && r.concentration);
+  if (params.campaignId && (flammesAuPlan || porteurs || ventsDAutrui)) {
+    try {
+      const zones = scene ?? (await lireLesZones(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: params.rows, pcEntityIds: new Set([params.pcId]), callerIsGm: true }));
+      const siens = zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer === params.pcId).map((z) => ({ ...z, centre: pas.point }));
+      for (const vent of siens) disperses.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: combat.campaign_id, lignes: params.rows, vent, callerIsGm: true })));
+      const ligneAuPas = { ...pj, pos_x: pas.point.x, pos_y: pas.point.y };
+      for (const vent of zones.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer !== params.pcId)) {
+        disperses.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: combat.campaign_id, lignes: [ligneAuPas], vent, callerIsGm: true })));
+      }
+      const sceneDuJeu = flammesAuPlan && siens.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
+      const lu = sceneDuJeu ? await planDeLaPiece(supabase, sceneDuJeu) : null;
+      const partie = lu ? await getCampaignById(supabase, params.campaignId) : null;
+      const callerId = partie?.gm_user_id ?? null;
+      if (sceneDuJeu && lu && callerId) {
+        for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent, callerId })));
+      }
+    } catch (e) {
+      console.error("V4-187 : flammes non soufflées après le pas du personnage", combat.id, e);
+    }
+  }
+  // V4-187 (esquisse A) : sa lanterne sourde regarde dans le sens de son pas.
+  try {
+    await lanterneSuitLePas(supabase, { campaignId: combat.campaign_id, entityId: params.pcId, de: at[pj.id]!, a: pas.point });
+  } catch (e) {
+    console.error("V4-187 : lanterne sourde non tournée après le pas du personnage", combat.id, e);
+  }
   // Sa prise le suit, à son contact : la place libre la plus proche de là où elle était par rapport à lui.
   const ici = { ...at, [pj.id]: pas.point };
   const suivis: string[] = [];
@@ -796,7 +866,7 @@ export async function pasDuPjEnCombat(
     await updateCombatParticipant(supabase, r.id, { position: place });
     suivis.push(r.label);
   }
-  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}) };
+  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}), ...(disperses.length > 0 ? { disperses } : {}) };
 }
 
 /**
@@ -891,4 +961,61 @@ export async function ciblesDeZoneDuPj(
     return pos ? [{ id: p.id, pos, ennemi: true, zone: "engaged" as const }] : [];
   });
   return areaTargetsInScene({ zone: params.zone, lanceur: { id: params.casterEntityId, pos: lanceur }, cible: { id: params.aimId, pos: vise }, autres, lanceurDedans: true });
+}
+
+/**
+ * V4-181 — en solo, un mur que les sorts ne traversent pas (Mur prismatique), ou qui bloque tout (Mur de force),
+ * entre le lanceur et la cible du sort : son nom, ou `null`. Coût : les lignes du combat en cours ; les effets
+ * seulement si un objet de sort est posé.
+ */
+export async function murQuiArreteLeSortSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string },
+): Promise<string | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+  const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
+  const cible = params.targetId.startsWith("participant:") ? rows.find((r) => r.id === params.targetId.slice("participant:".length)) : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+  if (!tireur || !cible || tireur.pos_x === null || tireur.pos_y === null || cible.pos_x === null || cible.pos_y === null) return null;
+  const { murEntreLesLignes } = await import("@/src/server/services/zonesLecture");
+  const mur = await murEntreLesLignes(supabase, {
+    campaignId: params.campaignId,
+    combatId: scene.activeCombatId,
+    lignes: rows,
+    pcEntityIds: new Set([params.actorEntityId]),
+    callerIsGm: true,
+    de: { x: Number(tireur.pos_x), y: Number(tireur.pos_y) },
+    vers: { x: Number(cible.pos_x), y: Number(cible.pos_y) },
+    sort: true,
+  });
+  return mur && mur.bonus === null ? mur.label : null;
+}
+
+/**
+ * V4-181 — en solo, un mur qui arrête le tir du personnage vers la cible (Mur de vent : une flèche ordinaire ;
+ * Mur prismatique : un tir non magique tant que la rouge tient, magique tant que l'orange tient) : son nom, ou
+ * `null`. Coût : les lignes du combat en cours ; les effets seulement si un objet de sort est posé.
+ */
+export async function murQuiArreteLeTirSolo(
+  supabase: TypedClient,
+  params: { campaignId: string; actorEntityId: string; targetId: string; tir: { projectile: boolean; magique: boolean } },
+): Promise<string | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const rows = await listCombatParticipants(supabase, scene.activeCombatId);
+  const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
+  const cible = params.targetId.startsWith("participant:") ? rows.find((r) => r.id === params.targetId.slice("participant:".length)) : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+  if (!tireur || !cible || tireur.pos_x === null || tireur.pos_y === null || cible.pos_x === null || cible.pos_y === null) return null;
+  const { murQuiDevieEntreLesLignes } = await import("@/src/server/services/zonesLecture");
+  return murQuiDevieEntreLesLignes(supabase, {
+    campaignId: params.campaignId,
+    combatId: scene.activeCombatId,
+    lignes: rows,
+    pcEntityIds: new Set([params.actorEntityId]),
+    callerIsGm: true,
+    de: { x: Number(tireur.pos_x), y: Number(tireur.pos_y) },
+    vers: { x: Number(cible.pos_x), y: Number(cible.pos_y) },
+    tir: params.tir,
+  });
 }

@@ -25,6 +25,15 @@ describe("lightAt : la lumière en un point", () => {
     expect(lightAt({ x: 50, y: 0 }, { ...jour, sources: [{ pos: { x: 0, y: 0 }, bright: 3, dim: 3 }] })).toBe("bright");
     expect(lightAt(null, { ...nuit, sources: [{ pos: { x: 0, y: 0 }, bright: 3, dim: 3 }] })).toBe("dark");
   });
+
+  it("V4-187 — la lanterne sourde tournée éclaire son cône (vif sur 18 m, faible 18 m de plus), pas derrière", () => {
+    const monde = { ...nuit, sources: [{ pos: { x: 0, y: 0 }, bright: 18, dim: 18, vers: 0 }] };
+    expect(lightAt({ x: 10, y: 3 }, monde)).toBe("bright");
+    expect(lightAt({ x: 30, y: 0 }, monde)).toBe("dim");
+    expect(lightAt({ x: -5, y: 0 }, monde)).toBe("dark");
+    expect(lightAt({ x: 4, y: 6 }, monde)).toBe("dark");
+    expect(lightAt({ x: 0, y: 0 }, monde)).toBe("bright");
+  });
 });
 
 describe("canSee : qui voit qui", () => {

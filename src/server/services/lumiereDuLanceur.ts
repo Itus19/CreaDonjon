@@ -17,9 +17,10 @@ type TypedClient = SupabaseClient<Database>;
  * campagne ni scène : la condition ne se lit pas.
  * Coût : la liste des combats, sinon la scène.
  */
-export async function lumiereDuLanceur(supabase: TypedClient, p: { campaignId: string | null; ctx: Pick<CharacterActionContext, "sheet"> }): Promise<Lighting | null> {
+export async function lumiereDuLanceur(supabase: TypedClient, p: { campaignId: string | null; ctx: Pick<CharacterActionContext, "sheet" | "activeEffects"> }): Promise<Lighting | null> {
   if (!p.campaignId) return null;
-  if (p.ctx.sheet.light && p.ctx.sheet.light.bright > 0) return "bright";
+  // V4-187 : la lanterne sourde (un faisceau, hors de la fiche) éclaire aussi qui la tient.
+  if ((p.ctx.sheet.light && p.ctx.sheet.light.bright > 0) || p.ctx.activeEffects.some((e) => (e.faisceau?.bright ?? 0) > 0)) return "bright";
   const combat = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running");
   if (combat) return combat.lighting === "dim" || combat.lighting === "dark" ? combat.lighting : "bright";
   return (await getSceneState(supabase, p.campaignId))?.lighting ?? null;

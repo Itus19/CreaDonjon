@@ -7,7 +7,7 @@ import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, ty
 import type { Point } from "@/src/core/rules/geometry";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
-import { sceneEn, toucheParLaZone } from "@/src/core/rules/zones";
+import { dansLaZone, MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone, ventsContraires } from "@/src/core/rules/zones";
 import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
@@ -78,12 +78,18 @@ export async function lireZonesDuTerrain(
  * D6 : le clerc ne se ralentit pas dans ses Esprits gardiens) ; `undefined`
  * quand aucune n'en pose.
  */
-export function facteurDesZonesPour(z: ZonesDuTerrain | null, ligne: CombatParticipantRow): ((pt: Point) => number) | undefined {
+export function facteurDesZonesPour(
+  z: ZonesDuTerrain | null,
+  ligne: CombatParticipantRow,
+  trajet?: { de: Point; vers: Point },
+): ((pt: Point) => number) | undefined {
   if (!z) return undefined;
   const creature = { id: porteurDeLaLigne(ligne, z.pcIds), team: campDeLaLigne(ligne, z.pcIds) };
   const touchent = z.scene.zones.filter((zone) => zone.zone.scene?.difficult_terrain && toucheParLaZone(zone, creature, z.scene.campDe));
-  if (touchent.length === 0) return undefined;
-  return (pt) => (sceneEn(touchent, pt).difficultTerrain ? FACTEUR_TERRAIN_DIFFICILE : 1);
+  // V4-187 : marcher contre une Bourrasque coûte double, comme un terrain difficile.
+  const contraires = trajet ? ventsContraires(z.scene.zones, trajet.de, trajet.vers) : [];
+  if (touchent.length === 0 && contraires.length === 0) return undefined;
+  return (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((zone) => dansLaZone(zone, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
 }
 
 /**
@@ -105,6 +111,8 @@ export async function terrainDuPjEnCombat(
     taille: Taille;
     allure: Allure;
     lieuDifficile: boolean;
+    /** V4-187 : où il va ; dans une ligne de vent, aller vers son porteur coûte le double (Bourrasque). */
+    vers?: Point;
   },
 ): Promise<TerrainDuPlan> {
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, p.campaignId);
@@ -121,6 +129,9 @@ export async function terrainDuPjEnCombat(
     allie: r.is_ally === p.pj.is_ally,
     neutralise: (r.hp_current ?? 1) <= 0 || etatsDeLaLigne(r, undefined, definitions).etats.includes("incapacitated"),
   }));
-  const facteurDesZones = facteurDesZonesPour(await lireZonesDuTerrain(supabase, p), p.pj);
-  return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
+  const ici = p.at[p.pj.id];
+  const facteurDesZones = facteurDesZonesPour(await lireZonesDuTerrain(supabase, p), p.pj, ici && p.vers ? { de: ici, vers: p.vers } : undefined);
+  // V4-181 : sous Forme gazeuse, il entre dans l'espace des autres et l'occupe.
+  const penetre = Array.isArray(p.pj.conditions) && p.pj.conditions.some((c) => typeof c === "string" && c === MARQUE_FORME_GAZEUSE);
+  return terrainPourLePas({ allure: p.allure, soi: p.taille, autres, lieuDifficile: p.lieuDifficile, penetre, ...(facteurDesZones ? { facteurDesZones } : {}) });
 }

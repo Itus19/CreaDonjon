@@ -292,6 +292,46 @@ export const ACTIONS_COMMUNES_FR = {
   help: ["j'aide", "j aide", "je prends l'action aider", "je viens en aide a", "je prete main forte a"],
 } as const;
 
+/** V4-187 — allumer, éteindre une lumière du sac, baisser le capuchon d'une lanterne, lus sans modèle en solo (`lireGesteDeLumiere`). */
+export const GESTES_DE_LUMIERE_FR = {
+  allumer: ["j'allume", "j allume", "je rallume", "je mets le feu a ma", "je fais bruler"],
+  eteindre: ["j'eteins", "j eteins", "je souffle", "je mouche", "j'etouffe", "j etouffe"],
+  capuchon: ["je baisse le capuchon", "je releve le capuchon", "je rabats le capuchon", "je remonte le capuchon"],
+} as const;
+
+/** V4-187 — les mots qui nomment chaque lumière du sac, par clé de règle (la plus précise d'abord). */
+export const MOTS_DES_LUMIERES_FR: Readonly<Record<string, readonly string[]>> = {
+  "lantern-bullseye": ["lanterne sourde"],
+  "lantern-hooded": ["lanterne a capuchon", "lanterne", "capuchon"],
+  torch: ["torche", "flambeau"],
+  candle: ["bougie", "chandelle"],
+  lamp: ["lampe"],
+};
+
+/** V4-187 (esquisse A) — « je tourne ma lanterne vers… » (lanterne sourde), lu sans modèle en solo. Normalisées sans accents. */
+export const TOURNER_LA_LANTERNE_FR = {
+  tourner: [
+    "je tourne ma lanterne", "je tourne la lanterne", "je braque ma lanterne", "je braque la lanterne", "je pointe ma lanterne", "je pointe la lanterne",
+    "j'oriente ma lanterne", "j oriente ma lanterne", "j'oriente la lanterne", "j oriente la lanterne", "je dirige ma lanterne", "je dirige la lanterne",
+    "j'eclaire vers", "j eclaire vers", "je braque le faisceau", "je tourne le faisceau",
+  ],
+} as const;
+
+/** V4-187 — les directions du plan en mots (0 = l'est, +y vers le sud), la plus précise d'abord. */
+export const DIRECTIONS_DU_PLAN_FR: readonly (readonly [string, number])[] = [
+  ["nord-est", -45], ["nord est", -45], ["nord-ouest", -135], ["nord ouest", -135], ["sud-est", 45], ["sud est", 45], ["sud-ouest", 135], ["sud ouest", 135],
+  ["nord", -90], ["sud", 90], ["est", 0], ["ouest", 180], ["derriere moi", NaN], ["derriere", NaN],
+];
+
+/** V4-187 — « je tourne le vent » (Bourrasque), lu sans modèle en solo (`lireTournerLeVent`). Normalisées sans accents. */
+export const TOURNER_LE_VENT_FR = {
+  tourner: [
+    "je tourne le vent", "je tourne la bourrasque", "je dirige le vent", "je dirige la bourrasque", "je redirige le vent", "je redirige la bourrasque",
+    "j'oriente le vent", "j oriente le vent", "j'oriente la bourrasque", "j oriente la bourrasque", "je fais tourner le vent", "je fais tourner la bourrasque",
+    "je fais souffler le vent", "je fais souffler la bourrasque",
+  ],
+} as const;
+
 /**
  * V4-90 — L'interaction gratuite avec un objet, reconnue sans modèle en
  * combat (`interactionSolo.ts`) : une par tour sans rien payer, la suivante

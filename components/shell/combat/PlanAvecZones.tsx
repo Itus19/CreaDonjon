@@ -13,5 +13,5 @@ import { gesteDeMur } from "@/lib/ui/planCombatApi";
 export default function PlanAvecZones({ campaignId, combatId, cle, ...plan }: Omit<PlanCombatProps, "zonesDurables"> & { campaignId: string; combatId: string; cle: string }) {
   const zonesDurables = useZonesDurables(campaignId, combatId, cle);
   // V4-143 : poser un mur (deux touches) ou retourner son côté actif.
-  return <PlanCombat {...plan} zonesDurables={zonesDurables} onMur={gesteDeMur(campaignId, combatId)} />;
+  return <PlanCombat {...plan} zonesDurables={zonesDurables} onMur={gesteDeMur(campaignId, combatId)} combatId={combatId} />;
 }

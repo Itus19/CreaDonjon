@@ -24,6 +24,9 @@ import {
   type SaveRequestRow,
 } from "@/src/server/repos/saveRequests";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { defensesAvecLesZones } from "@/src/core/rules/zones";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
@@ -433,7 +436,15 @@ export async function answerSaveRequest(
       effects: effetsPj,
       // V3.1-169 (ADR 0077) : ses défenses aux dégâts, d'office sur un dégât typé.
       // V4-133 (Forme ombreuse) : avec ses défenses en situation, lues à la lumière du combat.
-      defenses: { [request.target_entity_id]: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }) },
+      // V4-181 : et ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre), seulement sur un dégât typé.
+      defenses: {
+        [request.target_entity_id]: await avecLesZonesDuPj(supabase, ctx, {
+          campaignId: request.campaign_id,
+          combatId: request.combat_id,
+          base: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }),
+          typee: effetsPj.some((e) => e.action === "deal_damage" && e.damage_type),
+        }),
+      },
       note,
       fromEventId: saveEvent.id,
       combatId: null,
@@ -495,7 +506,20 @@ export async function answerSaveRequest(
   );
   const defensesCible =
     cibleParticipant && effetsMj.some((e) => e.action === "deal_damage" && e.damage_type)
-      ? await targetDamageDefenses(supabase, { target: cibleParticipant, isPc: request.target_user_id !== null, campaignId: request.campaign_id, worldId: campaign.worldId, locale: params.locale })
+      ? await targetDamageDefenses(supabase, {
+          target: cibleParticipant,
+          isPc: request.target_user_id !== null,
+          campaignId: request.campaign_id,
+          worldId: campaign.worldId,
+          locale: params.locale,
+          // V4-181 : les zones où se tient la cible (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
+          ...(request.combat_id
+            ? {
+                lireLignes: async () => listCombatParticipants(supabase, request.combat_id!),
+                zones: { pcEntityIds: new Set((await listCampaignCharacters(supabase, request.campaign_id)).filter((c) => c.is_pc).map((c) => c.entity_id)), callerIsGm: true },
+              }
+            : {}),
+        })
       : undefined;
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: request.campaign_id,
@@ -529,6 +553,21 @@ async function vitaliteApresReponse(
   if (!p.effets.some((e) => e.action === "deal_damage" && e.amount > 0)) return [];
   const date = await daterVitaliteDuLanceur(supabase, { campaignId: p.campaignId, casterEntityId: p.effect.potent_caster, callerIsGm: p.callerIsGm });
   return date ? ["Incantation puissante : le clerc peut donner ses PV temporaires (carte de l'aptitude)."] : [];
+}
+
+/**
+ * V4-181 — les défenses d'un PJ avec ce que donnent les zones où il se tient
+ * (le Silence : Immunité au tonnerre). Coût : rien sans dégât typé ni combat ;
+ * sinon les lignes lues par une demande signée, et les effets du combat
+ * seulement si un objet de sort est posé.
+ */
+async function avecLesZonesDuPj(supabase: TypedClient, ctx: CharacterActionContext, p: { campaignId: string; combatId: string | null; base: DamageDefenses; typee: boolean }): Promise<DamageDefenses> {
+  if (!p.typee || !p.combatId) return p.base;
+  const rows = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combatId });
+  const ligne = rows.find((r) => r.entity_id === ctx.entityId);
+  if (!ligne) return p.base;
+  const deZones = await effetsDesZonesPour(supabase, { campaignId: p.campaignId, lignes: rows, pcEntityIds: new Set([ctx.entityId]), cible: ligne, callerIsGm: false });
+  return deZones.length > 0 ? (defensesAvecLesZones(p.base, deZones.flatMap((z) => z.modifiers)) ?? p.base) : p.base;
 }
 
 /** V4-133 : les défenses d'un PJ, et celles en situation (Forme ombreuse) selon la lumière du combat ; le combat n'est lu que si la fiche en porte une. */

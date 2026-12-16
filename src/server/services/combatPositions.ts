@@ -1,10 +1,11 @@
 import "server-only";
+import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
 import { z } from "zod";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { coutDuPas, murQuiBloqueLePas } from "@/src/core/rules/zones";
+import { coutDuPas, murQuiBloqueLePas, type Passant } from "@/src/core/rules/zones";
 import { lireObstacles, terrainDifficilePeint } from "@/src/server/services/obstaclesDuCombat";
 import { auDessusDuVide, metresSurLesCases, obstaclesSousLeSaut, traceDElan, traverseLeVide, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -27,7 +28,9 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
-import { zonesAuPas } from "@/src/server/services/zonesALaTable";
+import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
+import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
@@ -36,6 +39,14 @@ import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-181 — ce qu'un mur qui n'arrête que certains (Mur de vent) sait du pas posé à la main : ses états
+ * (Forme gazeuse). Le vol ne se lit pas encore sur un pas posé à la table (l'allure en vol arrive avec V4-182).
+ */
+function passantDe(etats: unknown): Passant {
+  return { etats: (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat) };
+}
 
 export type MoveResult =
   | {
@@ -47,7 +58,7 @@ export type MoveResult =
     }
   | {
       ok: false;
-      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up";
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up" | /** V4-179 : le pas d'une joueuse traverse un mur qui bloque le passage. */ "wall";
       /** V4-182 : la portée du saut refusé, en mètres. */
       portee?: number;
     };
@@ -220,6 +231,14 @@ export async function moveParticipant(
       if (pas?.over) return { ok: false, reason: "too_far" };
       objetCompte = pas;
     }
+    // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas d'une joueuse, lu AVANT d'écrire.
+    // Rien n'est lu sans objet de sort posé (le cas courant) ; le MJ, lui, déplace librement (le journal le signale).
+    if (!objetDeSort && before && combat.status === "running" && (rows ?? []).some((r) => r.spell_object === true && r.pos_x != null && r.pos_y != null)) {
+      const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+      const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: false });
+      if (murQuiBloqueLePas(scene.zones, before, params.position, passantDe(etats))) return { ok: false, reason: "wall" };
+    }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
     written = r;
@@ -239,6 +258,16 @@ export async function moveParticipant(
     }
   }
   const ligneBougee = zones?.lignes.find((l) => l.id === params.participantId);
+
+  // V4-187 (esquisse A) : la lanterne sourde d'un personnage regarde dans le sens de son glissé, comme en solo
+  // (une lecture de ses effets par pas ; une écriture seulement s'il en porte une allumée).
+  if (before && params.position && entityId && combat.status === "running" && !objetDeSort) {
+    try {
+      await lanterneSuitLePas(supabase, { campaignId: params.campaignId, entityId, de: before, a: params.position });
+    } catch (e) {
+      console.error("V4-187 : lanterne sourde non tournée après le glissé", params.participantId, e);
+    }
+  }
 
   // Le mouvement : seulement pour un PJ (fiche de personnage), seulement si le jeton était déjà posé.
   let movement: { moved: number; speed: number; over: boolean } | null = null;
@@ -323,9 +352,9 @@ export async function moveParticipant(
     }
   }
 
-  // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet : signalé au journal, comme la peur ;
-  // le MJ arbitre (le jeton est déjà posé, et le MJ seul peut le reprendre). L'objet de sort qui porte le mur le déplace, lui.
-  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position) : null;
+  // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet du MJ : signalé au journal, comme la peur ;
+  // le MJ arbitre (V4-179 : le pas d'une joueuse est refusé plus haut). L'objet de sort qui porte le mur le déplace, lui.
+  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, passantDe(etats)) : null;
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];
@@ -347,6 +376,42 @@ export async function moveParticipant(
       });
     } catch (e) {
       console.error("Zones au pas impossibles", params.participantId, e);
+    }
+  }
+
+  // V4-187 : le vent qui suit son porteur (Bourrasque) disperse les gaz qu'il touche à sa nouvelle place.
+  if (zones && before && params.position && ligneBougee) {
+    const cle = porteurDeLaLigne(ligneBougee, zones.pcIds);
+    for (const vent of zones.scene.zones.filter((z) => z.zone.aimed && z.zone.wind?.disperses_gas && z.bearer === cle)) {
+      try {
+        frappes.push(...(await disperserLesGaz(supabase, { campaignId: params.campaignId, combat, lignes: zones.lignes, scene: zones.scene, vent, callerIsGm })));
+        frappes.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: zones.lignes, vent, callerIsGm })));
+      } catch (e) {
+        console.error("Dispersion des gaz impossible après un pas", params.participantId, e);
+      }
+    }
+  }
+
+  // V4-187 : une créature qui entre d'elle-même dans la ligne d'un vent (Bourrasque d'un autre) y voit sa flamme nue soufflée.
+  if (zones && params.position && ligneBougee) {
+    const cle = porteurDeLaLigne(ligneBougee, zones.pcIds);
+    for (const vent of zones.scene.zones.filter((z) => z.zone.aimed && z.zone.wind && z.bearer !== cle)) {
+      try {
+        frappes.push(...(await eteindreLesFlammesPortees(supabase, { campaignId: params.campaignId, lignes: [ligneBougee], vent, callerIsGm })));
+      } catch (e) {
+        console.error("Flammes du pas dans le vent non soufflées", params.participantId, e);
+      }
+    }
+  }
+
+  // V4-181 : la première pose d'un objet de sort est l'apparition de sa zone (Brume mortelle : qui s'y trouve sauvegarde).
+  if (zones && objetDeSort && before === null && params.position) {
+    try {
+      frappes.push(
+        ...(await apparitionDesZonesDeLObjet(supabase, { campaignId: params.campaignId, worldId: zones.worldId, combat, lignes: zones.lignes, pcEntityIds: zones.pcIds, objetId: params.participantId, callerId: params.userId, callerIsGm, ...(mine ? { ownEntityId: mine } : {}) })),
+      );
+    } catch (e) {
+      console.error("Apparition de la zone impossible à la pose de son objet", params.participantId, e);
     }
   }
 

@@ -11,6 +11,8 @@ import {
   arrondiPose,
   ciblesAEnvoyer,
   contourZone,
+  ligneDeVent,
+  coneDeLanterne,
   deplacerVue,
   distanceAffichee,
   echelleBarre,
@@ -394,5 +396,61 @@ describe("V4-143 — les murs peints sur le plan", () => {
   it("la zone d'un mur se peint par son jeton central", () => {
     const peintes = zonesPeintes([{ id: "z", label: "Mur de feu", forme: "cercle", taille: 18, ancreId: "o", opaque: false, mur }], [{ id: "o", pos: { x: 10, y: 10 } }]);
     expect(peintes[0]?.bande).toBeDefined();
+  });
+});
+
+describe("ligneDeVent (V4-187, esquisse A)", () => {
+  const ligne = { longueur: 18, largeur: 3 };
+  it("attend la touche tant qu'elle n'a pas de direction", () => {
+    expect(ligneDeVent({ ...ligne, angle: null }, { x: 0, y: 0 })).toBeNull();
+  });
+  it("suit le doigt pendant la visée, puis son angle figé", () => {
+    const apercu = ligneDeVent({ ...ligne, angle: null }, { x: 0, y: 0 }, { x: 5, y: 0 });
+    const figee = ligneDeVent({ ...ligne, angle: 0 }, { x: 0, y: 0 });
+    expect(apercu).not.toBeNull();
+    expect(figee).toEqual(apercu);
+    if (figee?.type !== "polygone") throw new Error("ligne attendue en polygone");
+    expect(Math.max(...figee.points.map((p) => p.x))).toBeCloseTo(18);
+  });
+});
+
+describe("coneDeLanterne (V4-187, esquisse A)", () => {
+  const f = { vive: 18, faible: 18 };
+  it("pas encore tournée : ni cône, ni zone peinte", () => {
+    expect(coneDeLanterne({ ...f, angle: null }, { x: 0, y: 0 })).toBeNull();
+    const zone = { id: "l", label: "Lanterne sourde allumée", forme: "cercle" as const, taille: 36, ancreId: "j", opaque: false, faisceau: { ...f, angle: null, entityId: "e", tournable: true } };
+    expect(zonesPeintes([zone], [{ id: "j", pos: { x: 0, y: 0 } }])).toEqual([]);
+  });
+  it("tournée : un cône de 36 m vers son angle, peint depuis son porteur", () => {
+    const cone = coneDeLanterne({ ...f, angle: 90 }, { x: 0, y: 0 });
+    if (cone?.type !== "polygone") throw new Error("cône attendu en polygone");
+    expect(Math.max(...cone.points.map((p) => p.y))).toBeCloseTo(36);
+    const apercu = coneDeLanterne({ ...f, angle: null }, { x: 0, y: 0 }, { x: 0, y: 5 });
+    if (apercu?.type !== "polygone") throw new Error("aperçu attendu en polygone");
+    apercu.points.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(cone.points[i]!.x);
+      expect(p.y).toBeCloseTo(cone.points[i]!.y);
+    });
+    const zone = { id: "l", label: "Lanterne sourde allumée", forme: "cercle" as const, taille: 36, ancreId: "j", opaque: false, faisceau: { ...f, angle: 90, entityId: "e", tournable: false } };
+    expect(zonesPeintes([zone], [{ id: "j", pos: { x: 0, y: 0 } }])[0]?.contour).toEqual(cone);
+  });
+});
+
+describe("zonesPeintes : le halo des lumières (V4-187, esquisse A du halo)", () => {
+  const halo = { id: "halo:g1", label: "", forme: "cercle" as const, taille: 12, ancreId: "g1", opaque: false, halo: { vive: 6, faible: 6 } };
+  const jetons = [{ id: "g1", pos: { x: 3, y: 4 } }];
+  it("deux cercles dorés dans la pénombre ou le noir : l'anneau faible en pointillés, le disque vif", () => {
+    const peintes = zonesPeintes([halo], jetons, "dark");
+    expect(peintes.map((z) => [z.id, z.contour])).toEqual([
+      ["halo:g1:faible", { type: "cercle", centre: { x: 3, y: 4 }, rayon: 12 }],
+      ["halo:g1:vive", { type: "cercle", centre: { x: 3, y: 4 }, rayon: 6 }],
+    ]);
+    expect(peintes[0]!.teinte).toContain("stroke-dasharray");
+    expect(zonesPeintes([halo], jetons, "dim")).toHaveLength(2);
+  });
+  it("rien en pleine lumière, ni pour un jeton qui n'est pas posé", () => {
+    expect(zonesPeintes([halo], jetons, "bright")).toEqual([]);
+    expect(zonesPeintes([halo], jetons)).toEqual([]);
+    expect(zonesPeintes([halo], [{ id: "g1", pos: null }], "dark")).toEqual([]);
   });
 });

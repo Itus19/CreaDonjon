@@ -386,6 +386,7 @@ export interface DemandeJetCible {
   kind: GenreJetCible;
   acteur: TargetedRollInput["actor"];
   action: TargetedRollInput["action"];
+  /** Une ligne du combat ; V4-179 : ou un pan de mur, `<objet>:pan:<rang>` (`idDuPan`). */
   cibleId: string;
   /** V4-144 : les autres cibles cochées d'un sort de zone à sauvegarde. */
   autresCibleIds?: readonly string[];
@@ -398,12 +399,21 @@ export interface DemandeJetCible {
  * Le jet d'un monstre reste caché aux joueuses (le serveur le consigne en
  * secret) ; celui d'une fiche reste public.
  */
+/** V4-179 (esquisse A) — l'identifiant d'un pan de mur visé dans la liste des cibles : l'objet du sort du mur et le rang du pan. */
+export const idDuPan = (objetId: string, rang: number) => `${objetId}:pan:${rang}`;
+
+/** La cible d'une demande : la ligne du combat, et le pan de mur si c'en est un. */
+export function cibleEtPan(cibleId: string): { targetId: string; pan?: number } {
+  const m = /^(.+):pan:(\d+)$/.exec(cibleId);
+  return m ? { targetId: m[1]!, pan: Number(m[2]) } : { targetId: cibleId };
+}
+
 export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: AdvantageState; critique?: boolean; sournoise?: boolean; vingt?: boolean; tableDice?: readonly DeSaisiUi[]; cover?: "none" | "half" | "three_quarters" } = {}): TargetedRollInput {
   return {
     kind: demande.kind,
     actor: demande.acteur,
     action: demande.action,
-    targetId: demande.cibleId,
+    ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",
@@ -428,7 +438,7 @@ export interface ReponseJetCible {
   ignored: string[];
   targetOutOfFight: boolean;
   /** Après une touche : les dégâts à lancer sur la même cible (`ChainedDamage`, côté serveur). */
-  chained: { kind: "damage"; actor: TargetedRollInput["actor"]; action: TargetedRollInput["action"]; targetId: string; critical: boolean; edge?: boolean; natural20?: boolean; token?: string } | null;
+  chained: { kind: "damage"; actor: TargetedRollInput["actor"]; action: TargetedRollInput["action"]; targetId: string; critical: boolean; edge?: boolean; natural20?: boolean; token?: string; pan?: number } | null;
   /** `null` : le jet attend des réactions (`rollWindowId`), rien n'est encore journalisé ni appliqué. */
   rollEventId: string | null;
   /** V3.1-161 (ADR 0075) : la fenêtre de réaction ouverte sur ce jet ; absente des anciennes réponses. */
@@ -445,7 +455,7 @@ export function demandeDegatsApres(reponse: ReponseJetCible): { demande: Demande
   const suite = reponse.chained;
   if (!suite || suite.kind !== "damage") return null;
   return {
-    demande: { kind: "damage", acteur: suite.actor, action: suite.action, cibleId: suite.targetId },
+    demande: { kind: "damage", acteur: suite.actor, action: suite.action, cibleId: suite.pan !== undefined ? idDuPan(suite.targetId, suite.pan) : suite.targetId },
     critique: suite.critical,
     jeton: suite.token ?? null,
     // V4-125 : la condition de l'Attaque sournoise, rendue telle quelle au serveur (le jeton signé la porte pour une joueuse).
@@ -471,7 +481,7 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     kind,
     actor: acteur.kind === "character" ? { kind: "character", entityId: acteur.entityId } : { kind: "participant", participantId: acteur.participantId },
     action,
-    targetId: demande.cibleId,
+    ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     ...(demande.depuis ? { depuis: demande.depuis } : {}),
     advantage: options.avantage ?? "normal",

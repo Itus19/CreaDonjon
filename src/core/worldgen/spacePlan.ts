@@ -69,6 +69,8 @@ export interface FurnitureGlyph {
 export interface FurnitureLight {
   bright: number;
   dim: number;
+  /** V4-187 : une flamme nue (chandelle, chandelier), qu'un vent fort souffle ; une lanterne ou un âtre, non. */
+  open?: boolean;
 }
 
 export interface SpaceTemplate {

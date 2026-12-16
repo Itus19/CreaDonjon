@@ -14,6 +14,56 @@ import type { CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import Checkbox from "@/components/shared/Checkbox";
 import { JaugeCirculaire } from "./FicheJouableEnTete";
+import { flasqueDHuile, lumiereDeLObjet, peutAllumer, type LumiereDObjet } from "@/src/core/rules/lumieres";
+
+/** V4-187 (esquisse A) : les lumières allumées du sac, par ligne, et le geste qui les change. */
+export interface LumieresDuSac {
+  allumees: Readonly<Record<string, { minutes: number | null; capuchonBaisse: boolean }>>;
+  /** Rend le message d'un refus, ou `null`. */
+  onGeste: (ligneId: string, geste: "allumer" | "eteindre" | "capuchon") => Promise<string | null>;
+  occupe?: boolean;
+}
+
+/** La clé de règle d'une ligne du sac, pour savoir si elle s'allume. */
+function cleDeRegle(item: InventoryItem): string | null {
+  const ref = itemRef(item);
+  return ref?.kind === "rule" ? ref.key : null;
+}
+
+/** V4-187 (esquisse A) : la pastille de flamme d'une lumière du sac. */
+function PastilleDeFlamme({ lumiere, allumee, manque, occupe, onGeste }: { lumiere: LumiereDObjet; allumee: { minutes: number | null; capuchonBaisse: boolean } | undefined; /** Ce qui manque pour l'allumer (boîte d'allume-feu, huile) ; `null` : rien. */ manque: string | null; occupe: boolean; onGeste: (geste: "allumer" | "eteindre" | "capuchon") => void }) {
+  if (!allumee) {
+    return (
+      <button
+        type="button"
+        disabled={manque !== null || occupe}
+        title={manque ?? (lumiere.huile ? "Allumer (action Bonus en combat, une flasque d'huile)" : "Allumer (action Bonus en combat)")}
+        onClick={() => onGeste("allumer")}
+        className="rounded-full border border-accent/60 px-2 py-0.5 text-xs text-accent disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Allumer
+      </button>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      {lumiere.capuchon && (
+        <button type="button" disabled={occupe} onClick={() => onGeste("capuchon")} className="rounded-full border border-edge px-2 py-0.5 text-xs text-ink-soft disabled:opacity-40" title="Action Bonus en combat">
+          {allumee.capuchonBaisse ? "Relever le capuchon" : "Baisser le capuchon"}
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={occupe}
+        title="Éteindre"
+        onClick={() => onGeste("eteindre")}
+        className="rounded-full border border-accent bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent disabled:opacity-40"
+      >
+        Allumée{allumee.minutes !== null ? ` · ${allumee.minutes} min` : ""} <span aria-hidden="true">✕</span>
+      </button>
+    </span>
+  );
+}
 
 /**
  * V3-D5 — L'onglet Sac de la fiche jouable étroite.
@@ -45,6 +95,7 @@ export default function FicheJouableSac({
   itemChips,
   encumbrance,
   currencySystem,
+  lumieres,
 }: {
   worldSlug: string;
   /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort ». */
@@ -55,12 +106,17 @@ export default function FicheJouableSac({
   encumbrance: EncumbranceResult;
   /** V3.1-219 (ADR 0102) : le système monétaire du monde. */
   currencySystem: CurrencySystem;
+  /** V4-187 (esquisse A) : la pastille de flamme ; absente, aucune (fiche sans partie). */
+  lumieres?: LumieresDuSac;
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
   const pieces = piecesAffichees(inventory?.currency ?? { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, currencySystem, useLocale());
 
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
+  const [refusDeLumiere, setRefusDeLumiere] = useState<string | null>(null);
+  const allumeFeu = useMemo(() => peutAllumer(items.map((i) => ({ ref: cleDeRegle(i) }))), [items]);
+  const huile = useMemo(() => items.map((i) => ({ id: i.id, ref: cleDeRegle(i), qty: i.qty })), [items]);
   // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment entre parenthèses.
   const precisions = useMemo(() => items.flatMap((it) => [it.spell, it.magic]).filter((r): r is BlockReference => r !== undefined), [items]);
   const chipsPrecision = useReferenceChips(worldSlug, precisions);
@@ -140,6 +196,22 @@ export default function FicheJouableSac({
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {(() => {
+                  const lumiere = lumieres ? lumiereDeLObjet(cleDeRegle(item)) : null;
+                  if (!lumiere || !lumieres) return null;
+                  return (
+                    <PastilleDeFlamme
+                      lumiere={lumiere}
+                      allumee={lumieres.allumees[item.id]}
+                      manque={!allumeFeu ? "Il faut une boîte d'allume-feu" : flasqueDHuile(lumiere, huile) === undefined ? "Il faut une flasque d'huile" : null}
+                      occupe={lumieres.occupe ?? false}
+                      onGeste={(geste) => {
+                        setRefusDeLumiere(null);
+                        void lumieres.onGeste(item.id, geste).then(setRefusDeLumiere);
+                      }}
+                    />
+                  );
+                })()}
                 {recu && <PuceChoixRecu recoit={recu} ouvert={choixOuvert === item.id} onBasculer={() => setChoixOuvert((o) => (o === item.id ? null : item.id))} />}
                 <Checkbox aria-label={`Équiper ${displayName(item, itemChips)}`} checked={item.equipped ?? false} onChange={() => toggleEquipped(item.id)} />
               </div>
@@ -157,6 +229,11 @@ export default function FicheJouableSac({
           </div>
         );
       })}
+      {refusDeLumiere && (
+        <p role="alert" className="text-xs text-danger">
+          {refusDeLumiere}
+        </p>
+      )}
       {items.length > 0 && <p className="text-xs text-ink-muted">La case équipe l&apos;objet — une arme équipée entre dans Actions.</p>}
     </div>
   );

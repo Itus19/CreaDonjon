@@ -4,10 +4,13 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, pointADistance, zonesAllumees, zonesDAuraDites, tailleDuMur, liberationsPossibles, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { haloDe } from "@/src/core/rules/lumieres";
+
+const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -55,14 +58,32 @@ export function zonesDitesPour(scene: Pick<ScèneDesZones, "effets" | "ligneDe">
 /** Les zones posées, d'après les effets du combat déjà lus et les lignes (positions). */
 export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>): ScèneDesZones {
   const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
-  const zones = zonesPosees(effets, (e) => {
-    const porteur = ligneDe(e.bearer);
-    if (e.zone.anchor === "bearer") return porteur ? posOf(porteur) : null;
-    // L'objet du sort : la ligne invoquée par le lanceur sous la clé du sort (la Toile, les Ténèbres).
-    const lanceur = ligneDe(e.source) ?? porteur;
-    const objet = lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
-    return objet ? posOf(objet) : null;
-  });
+  // L'objet du sort : la ligne invoquée par le lanceur sous la clé du sort (la Toile, les Ténèbres).
+  const objetDe = (e: { source: string; bearer: string; ruleKey?: string }) => {
+    const lanceur = ligneDe(e.source) ?? ligneDe(e.bearer);
+    return lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
+  };
+  const zones = zonesPosees(
+    effets,
+    (e) => {
+      if (e.zone.anchor === "bearer") {
+        const porteur = ligneDe(e.bearer);
+        return porteur ? posOf(porteur) : null;
+      }
+      const objet = objetDe(e);
+      return objet ? posOf(objet) : null;
+    },
+    // V4-179 : les pans brisés d'un mur sont marqués sur son objet de sort.
+    (e) => {
+      const objet = objetDe(e);
+      return objet ? brechesDuMur(e.zone, etatsDeLaLigne(objet)) : [];
+    },
+    // V4-181 : les couches tombées d'un mur en couches, marquées de même.
+    (e) => {
+      const objet = objetDe(e);
+      return objet && e.zone.wall ? couchesTombees(e.zone.wall, etatsDeLaLigne(objet)) : [];
+    },
+  );
   return { effets: [...effets], zones: zonesAllumees(zones, etatsDuPorteurDesLignes(ligneDe)), campDe: (cle) => {
       const l = ligneDe(cle);
       return l ? campDeLaLigne(l, pcEntityIds) : null;
@@ -89,7 +110,7 @@ export async function zonesDeLaVue(
 ): Promise<ZonePosee[]> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const { zones } = await lireLesZones(supabase, p);
-  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness || z.zone.wall?.blocks_sight);
+  return zones.filter((z) => z.zone.scene?.obscured || z.zone.scene?.darkness || z.zone.scene?.light || z.zone.wall?.blocks_sight);
 }
 
 /** Les libérations offertes à une ligne (Toile : entravée dedans), d'après les zones déjà lues. */
@@ -151,6 +172,32 @@ export interface ZoneDuPlan {
   duree?: DureeDeLaZone;
   /** V4-143 : la zone est un mur, centré sur son jeton. */
   mur?: MurDuPlan;
+  /** V4-187 (esquisse A) : une ligne dirigée depuis son porteur (Bourrasque). */
+  ligne?: LigneDuPlan;
+  /** V4-187 (esquisse A) : le cône d'une lanterne sourde allumée, tourné d'une touche. */
+  faisceau?: FaisceauDuPlan;
+  /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton (portées vive et faible, en mètres). */
+  halo?: { vive: number; faible: number };
+}
+
+/** V4-187 (esquisse A) — une lanterne sourde sur le plan : sa direction (`null` : pas encore tournée, elle éclaire en rond), sa portée. */
+export interface FaisceauDuPlan {
+  angle: number | null;
+  vive: number;
+  faible: number;
+  /** La fiche qui la porte : la route du geste est la sienne. */
+  entityId: string;
+  /** Celle ou celui qui regarde peut la tourner (le MJ ; la joueuse qui la porte). */
+  tournable: boolean;
+}
+
+/** V4-187 (esquisse A) — une ligne de vent sur le plan : sa direction (`null` tant qu'elle attend la touche), sa taille. */
+export interface LigneDuPlan {
+  angle: number | null;
+  longueur: number;
+  largeur: number;
+  /** Celle ou celui qui regarde peut la diriger (le MJ ; la joueuse dont le personnage l'a lancée). */
+  dirigeable: boolean;
 }
 
 /** V4-143 (esquisse A) — un mur tel que le plan le peint, et ce qu'on peut en faire. */
@@ -170,6 +217,32 @@ export interface MurDuPlan {
   bloqueVue: boolean;
   /** Celle ou celui qui regarde peut le poser ou retourner son côté (le MJ ; la joueuse dont le personnage l'a lancé). */
   posable: boolean;
+  /** V4-179 (esquisse A) : un mur qu'on brise, pan par pan ; `degats` : [rang, dégâts subis] des pans abîmés. */
+  pans?: PansDuPlan;
+  /** V4-179 : un sort le fait tomber d'un coup (Désintégration contre un Mur de force) : son jeton se vise, rang 0. */
+  tombeSous?: string[];
+  /** V4-181 : sa première pose repousse qui est pris dedans, du côté que le lanceur choisit (Mur de pierre, de glace, de force). */
+  repousseALaPose?: boolean;
+  /** V4-181 (esquisse A) : un mur à forme libre, posé par coudes (Mur de vent). */
+  formeLibre?: boolean;
+  /** V4-181 : son tracé à coudes, en points relatifs à son jeton. */
+  trace?: { x: number; y: number }[];
+  /** V4-181 (esquisse A) : un mur en couches (Mur prismatique) : sa CA, et chaque couche dans l'ordre, tombée ou non. */
+  couches?: CouchesDuPlan;
+}
+
+export interface CouchesDuPlan {
+  ca: number;
+  liste: { id: string; label: string; tombee: boolean; degats: number; seuil: number | null; typeDeDegats: string | null; sorts: string[] }[];
+}
+
+export interface PansDuPlan {
+  nombre: number;
+  longueur: number;
+  ca: number;
+  pv: number;
+  degats: [number, number][];
+  breches: number[];
 }
 
 /** La durée d'une zone telle que l'écran du MJ l'affiche ; tout `null`/`false` : durée non chiffrée. */
@@ -209,7 +282,22 @@ export function zonesDuPlan(
 ): ZoneDuPlan[] {
   const out: ZoneDuPlan[] = [];
   for (const e of effets) {
-    if (!e.zone) continue;
+    if (!e.zone) {
+      // V4-187 : la lanterne sourde de qui la porte, posé sur le plan.
+      const l = e.faisceau ? lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === e.bearer && x.entity_id !== null) : undefined;
+      if (e.faisceau && l && l.entity_id && (!visibles || visibles.has(l.id))) {
+        out.push({
+          id: e.instanceId,
+          label: e.label,
+          forme: "cercle",
+          taille: e.faisceau.bright + e.faisceau.dim,
+          ancreId: l.id,
+          opaque: false,
+          faisceau: { angle: e.faisceau.vers ?? null, vive: e.faisceau.bright, faible: e.faisceau.dim, entityId: l.entity_id, tournable: peutPoser ? peutPoser(e) : false },
+        });
+      }
+      continue;
+    }
     const ancreId = ancreDeLaZone({ ...e, zone: e.zone }, lignes, pcEntityIds);
     if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
     const carre = e.zone.area.shape === "cube";
@@ -225,6 +313,7 @@ export function zonesDuPlan(
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
       ...(epargnes.length > 0 ? { epargnes } : {}),
+      ...(e.zone.aimed ? { ligne: { angle: e.zone.aim ?? null, longueur: e.zone.area.size, largeur: e.zone.area.width ?? 3, dirigeable: peutPoser ? peutPoser(e) : false } } : {}),
       ...(e.zone.wall
         ? {
             mur: {
@@ -238,6 +327,40 @@ export function zonesDuPlan(
               bloquePassage: e.zone.wall.blocks_movement === true,
               bloqueVue: e.zone.wall.blocks_sight === true,
               posable: peutPoser ? peutPoser(e) : false,
+              ...(e.zone.wall.free_shape && e.zone.area.shape === "line" ? { formeLibre: true } : {}),
+              ...(e.zone.wall.trace ? { trace: e.zone.wall.trace.map((p) => ({ x: p.x, y: p.y })) } : {}),
+              ...(() => {
+                const pans = e.zone.wall.panels;
+                const objet = lignes.find((l) => l.id === ancreId);
+                const etats = objet ? etatsDeLaLigne(objet) : [];
+                return {
+                  ...(pans
+                    ? { pans: { nombre: nombreDePans({ zone: e.zone }), longueur: pans.length, ca: pans.ac, pv: pans.hp, degats: [...degatsDesPans(etats)], breches: brechesDuMur(e.zone, etats) } }
+                    : {}),
+                  ...(e.zone.wall.destroyed_by ? { tombeSous: [...e.zone.wall.destroyed_by] } : {}),
+                  ...(e.zone.wall.pushes_out && e.zone.wall.size === undefined ? { repousseALaPose: true } : {}),
+                  ...(e.zone.wall.layers
+                    ? (() => {
+                        const tombees = couchesTombees(e.zone.wall, etats);
+                        const subis = degatsDesCouches(etats);
+                        return {
+                          couches: {
+                            ca: e.zone.wall.layers_ac ?? 10,
+                            liste: e.zone.wall.layers.map((c) => ({
+                              id: c.id,
+                              label: c.label,
+                              tombee: tombees.includes(c.id),
+                              degats: Number.isFinite(subis.get(c.id) ?? 0) ? (subis.get(c.id) ?? 0) : (c.damage?.amount ?? 0),
+                              seuil: c.damage?.amount ?? null,
+                              typeDeDegats: c.damage?.type ?? null,
+                              sorts: [...(c.spells ?? [])],
+                            })),
+                          },
+                        };
+                      })()
+                    : {}),
+                };
+              })(),
             },
           }
         : {}),
@@ -253,7 +376,14 @@ export function zonesDuPlan(
         : {}),
     });
   }
-  return out;
+  // V4-187 (esquisse A du halo) : la lumière en rond de chaque ligne posée, sous les autres zones ; le plan ne la peint que dans la pénombre ou le noir.
+  const halos: ZoneDuPlan[] = lignes.flatMap((l) => {
+    if (l.pos_x === null || l.pos_y === null || (visibles && !visibles.has(l.id))) return [];
+    const porteur = porteurDeLaLigne(l, pcEntityIds);
+    const halo = haloDe(l.conditions, effets.filter((e) => e.bearer === porteur && !e.zone));
+    return halo ? [{ id: `halo:${l.id}`, label: "", forme: "cercle" as const, taille: halo.vive + halo.faible, ancreId: l.id, opaque: false, halo }] : [];
+  });
+  return [...halos, ...out];
 }
 
 /**
@@ -301,16 +431,26 @@ export async function enPleinSoleilParUneZone(
 /**
  * V4-143 — un mur qui bloque le passage (Mur de force, Mur de pierre) entre
  * deux points : son nom, ou `null`. L'attaque n'atteint pas ce qui est derrière
- * (abri total). Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ;
+ * (abri total, `bonus` `null`) ; V4-179 : ou l'abri qu'un mur donne (Barrière de lames, +5). Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ;
  * sinon une lecture des effets du combat.
  */
 export async function murEntreLesLignes(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point },
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; /** V4-181 : un sort (le Mur prismatique l'arrête) ; `attaque` : une attaque de sort (la couche orange l'arrête aussi). */ sort?: boolean; attaque?: boolean },
+): Promise<{ label: string; bonus: number | null } | null> {
+  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
+  const { zones } = await lireLesZones(supabase, p);
+  return abriDesMurs(zones, p.de, p.vers, { sort: p.sort === true, attaque: p.attaque === true });
+}
+
+/** V4-181 — le mur qui dévie un projectile tiré de `de` vers `vers` (Mur de vent) : son nom, ou `null`. Même coût que `murEntreLesLignes`. */
+export async function murQuiDevieEntreLesLignes(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; de: Point; vers: Point; tir?: { projectile: boolean; magique: boolean } },
 ): Promise<string | null> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return null;
   const { zones } = await lireLesZones(supabase, p);
-  return murEntre(zones, p.de, p.vers)?.label ?? null;
+  return murQuiDevie(zones, p.de, p.vers, p.tir)?.label ?? null;
 }
 
 /**

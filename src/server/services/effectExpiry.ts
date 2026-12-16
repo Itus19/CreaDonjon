@@ -10,6 +10,9 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { etatsQuiTombentALaFin } from "@/src/core/rules/zones";
+import { ligneConsumee } from "@/src/core/rules/lumieres";
+import { retirerUneMunition } from "@/src/core/rules/armesEtArmures";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
 import { posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -192,7 +195,17 @@ export async function expireFeatureEffects(
     }
   }
 
-  const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: effect.label, reason }));
+  // V4-187 : une torche ou une bougie au bout de son temps est consumée ; sa ligne du sac en perd une (la lampe ne perd que son huile).
+  const consumees = new Set<string>();
+  for (const { effect, reason } of partis) {
+    const ligne = ligneConsumee(effect, reason);
+    if (!ligne || effect.bearer.startsWith("participant:") || !aMoi(effect)) continue;
+    const ecrit = await modifierLeSac(supabase, { entityId: effect.bearer, actorUserId: params.callerId, changer: (inv) => retirerUneMunition(inv, ligne) ?? inv });
+    if (ecrit && "error" in ecrit) console.error("V4-187 : lumière consumée restée au sac", effect.bearer, ligne, ecrit.error);
+    else consumees.add(effect.instanceId);
+  }
+
+  const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: consumees.has(effect.instanceId) ? `${effect.label} (consumée)` : effect.label, reason }));
   const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 

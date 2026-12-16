@@ -4,6 +4,8 @@ import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/cor
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
+import { tournerLeVentSolo } from "@/src/server/services/dirigerLeVent";
+import { lumiereSolo } from "@/src/server/services/lumieresPortees";
 import { sourceDeMagieSolo } from "@/src/server/services/sourceDeMagie";
 import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
@@ -106,6 +108,9 @@ import { estUneFouille } from "@/src/server/services/checkClues";
 import { readSearchScope, searchMinutes } from "@/src/core/rules/searchReach";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { posOf } from "@/src/server/services/zonesLecture";
+import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
@@ -679,16 +684,28 @@ async function applyResolvedTurn(
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
+  // V4-187 : « je tourne le vent vers l'ogre » (Bourrasque) ; action Bonus en combat.
+  const vent =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+      ? null
+      : await tournerLeVentSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
+  const ventEnCombat = vent?.geste ? { geste: vent.geste, fait: vent.fait, aide: null } : null;
+  // V4-187 : « j'allume ma torche », « je souffle la bougie », « je baisse le capuchon » ; action Bonus en combat, le fait seul hors combat.
+  const lumiere =
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || params.choiceKind !== "free"
+      ? null
+      : await lumiereSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
+  const lumiereEnCombat = lumiere?.geste ? { geste: lumiere.geste, fait: lumiere.fait, aide: null } : null;
   // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
   const poison =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || lumiere || params.choiceKind !== "free"
       ? null
       : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || poison ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? poisonEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? lumiereEnCombat ?? poisonEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -779,6 +796,22 @@ async function applyResolvedTurn(
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
   effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
+  // V4-179 (esquisse A) : un pan de mur visé (la barre l'a nommé « Mur de pierre, pan 3 ») : les dégâts vont au pan
+  // (immunités et vulnérabilités du mur), jamais aux PV de l'objet du sort. Lu seulement pour une telle cible.
+  let phraseDuPan: string | null = null;
+  const libelleCible = (record.detail.intent as { target_label?: string | null } | undefined)?.target_label ?? null;
+  if (combatDuTour && cleCible?.startsWith("participant:") && libelleCible && /, (?:pan \d+|couche [^,]+)$/.test(libelleCible)) {
+    const lignes = lignesDuCombat.length > 0 ? lignesDuCombat : await listCombatParticipants(supabase, combatDuTour);
+    const objet = lignes.find((l) => `participant:${l.id}` === cleCible);
+    const moi = lignes.find((l) => l.entity_id === params.entityId);
+    const depuis = moi ? posOf(moi) : null;
+    const pan = objet && depuis && estObjetDeSort(objet) ? await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combatDuTour, lignes, pcEntityIds: new Set([params.entityId]), callerIsGm: true, objet, rang: { depuis } }) : null;
+    if (pan) {
+      const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === cleCible ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
+      if (coups.length > 0) phraseDuPan = await frapperLePanVise(supabase, { campaignId: params.campaignId, pan, coup: { degats: coups }, callerIsGm: true, tomber: { combatId: combatDuTour, lignes, pcEntityIds: new Set([params.entityId]) } });
+      effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== cleCible));
+    }
+  }
   // V4-133 : la Faveur d'attaque irrésistible : les dégâts physiques du personnage sur sa cible ignorent la Résistance.
   if (cleCible && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, cleCible));
 
@@ -872,7 +905,7 @@ async function applyResolvedTurn(
 
   // V4-109 (A10) : le personnage vient de faire tomber un ennemi à 0 PV : ses règles « reduces_to_zero »
   // (Bénédiction du ténébreux) partent, et ce qu'elles rendent s'applique par le même cœur. Lu seulement si quelqu'un tombe.
-  const changes = [...changesDuCoup];
+  const changes = [...changesDuCoup, ...(phraseDuPan ? [phraseDuPan] : [])];
   const ennemisTombes = combatId && tombes.some((k) => k.startsWith("participant:"))
     ? (await listCombatParticipants(supabase, combatId)).filter((p) => !p.is_ally && p.entity_id !== params.entityId && tombes.includes(`participant:${p.id}`))
     : [];
@@ -939,6 +972,8 @@ async function applyResolvedTurn(
   if (pageDesNoms && !pageDesNoms.geste) faitsDuPlan.push(pageDesNoms.fait);
   if (poison && !poison.geste) faitsDuPlan.push(poison.fait);
   if (perception && !perception.geste) faitsDuPlan.push(perception.fait);
+  if (vent && !vent.geste) faitsDuPlan.push(vent.fait);
+  if (lumiere && !lumiere.geste) faitsDuPlan.push(lumiere.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
   faitsDuPlan.push(...faitsDeChuteEnVol);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.

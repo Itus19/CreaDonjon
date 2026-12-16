@@ -6,7 +6,7 @@ import { COVER_LEVELS, MAX_SPACE_METRES, defaultGlyph, type PlanFurniture, type 
  *
  * Le plan d'un espace se tire à chaque visite et n'est jamais stocké. Seules
  * les retouches le sont : un meuble déplacé, retiré ou brisé, un objet posé.
- * Elles vivent dans le bloc `space_plan` de la page du lieu, réservé au MJ,
+ * V4-187 : ou une flamme soufflée. Elles vivent dans le bloc `space_plan` de la page du lieu, réservé au MJ,
  * rangées par espace et appliquées dans l'ordre au plan tiré. Le plan affiché
  * se recalcule ainsi à chaque lecture (règle 16).
  */
@@ -23,6 +23,8 @@ export const zPlanEdit = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move"), id: zId, x: zMetres, y: zMetres }),
   z.object({ kind: z.literal("remove"), id: zId }),
   z.object({ kind: z.literal("break"), id: zId }),
+  /** V4-187 : sa flamme soufflée (Bourrasque) : le meuble reste, sans lumière. */
+  z.object({ kind: z.literal("snuff"), id: zId }),
   z.object({
     kind: z.literal("add"),
     id: zId,
@@ -99,6 +101,16 @@ export function applyPlanEdits(drawn: SpacePlan, edits: readonly PlanEdit[]): { 
       case "break":
         if (at === -1) ignored.push(edit);
         else furniture = furniture.map((g, i) => (i === at ? { ...g, broken: true, cover: "none", blocksSight: false } : g));
+        break;
+      case "snuff":
+        if (at === -1) ignored.push(edit);
+        else
+          furniture = furniture.map((g, i) => {
+            if (i !== at) return g;
+            const eteint = { ...g };
+            delete eteint.light;
+            return eteint;
+          });
         break;
     }
   }

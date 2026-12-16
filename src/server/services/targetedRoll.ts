@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -16,7 +17,7 @@ import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauve
 import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
-import { clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
+import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -45,9 +46,10 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
-import { murEntreLesLignes } from "@/src/server/services/zonesLecture";
+import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -770,6 +772,8 @@ export interface ChainedDamage {
   natural20?: boolean;
   /** V3.1-107 : au nom d'un joueur, le jeton signé à présenter avec la demande de dégâts. */
   token?: string;
+  /** V4-179 : le pan de mur visé, rendu avec la demande de dégâts. */
+  pan?: number;
 }
 
 export type TargetedRollResult =
@@ -957,6 +961,14 @@ export async function targetDamageDefenses(
     }
     return ctx.sheet.damageDefenses;
   }
+  const base = await defensesDeLaFiche(supabase, params);
+  // V4-179 : ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
+  if (!params.zones || !params.lireLignes) return base;
+  const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm });
+  return defensesAvecLesZones(base, deZones.flatMap((z) => z.modifiers));
+}
+
+async function defensesDeLaFiche(supabase: TypedClient, params: { target: CombatParticipantRow; worldId: string; locale: Locale }): Promise<TurnActor["defenses"]> {
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     return monster?.statBlock ? defensesFromStatBlock(monster.statBlock) : undefined;
@@ -1048,9 +1060,20 @@ export async function resolveTargetedRoll(
   // V3.1-107 (ADR 0069) : un joueur ne lit pas les participants ; le moteur les lit par une demande signée.
   const joueur = params.callerIsGm === false;
   const participantsSignes = joueur ? await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id }) : null;
-  const target = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
-  if (!target || target.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
-  if (estObjetDeSort(target)) return { ok: false, reason: "untargetable" };
+  const cibleLue = participantsSignes ? (participantsSignes.find((p) => p.id === input.targetId) ?? null) : await getCombatParticipantById(supabase, input.targetId);
+  if (!cibleLue || cibleLue.combat_id !== combat.id) return { ok: false, reason: "target_not_found" };
+  // V4-179 (esquisse A) : un objet de sort ne se vise que s'il est un mur qu'on brise, pan par pan (ou qu'un sort fait tomber).
+  let panVise: PanVise | null = null;
+  if (estObjetDeSort(cibleLue)) {
+    if (input.pan === undefined || (input.extraTargetIds ?? []).length > 0 || !["attack", "damage", "spell_attack", "spell_save"].includes(input.kind)) return { ok: false, reason: "untargetable" };
+    const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    panVise = await lirePanVise(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds: pcs, callerIsGm: !joueur, objet: cibleLue, rang: input.pan });
+    if (!panVise) return { ok: false, reason: "untargetable" };
+    // Un sort à sauvegarde n'agit que s'il ouvre le pan ou fait tomber le mur (Désintégration) ; un mur sans pans ne se frappe pas,
+    // ni une couche que seul un sort défait (V4-181 : l'orange, la verte, l'indigo, la violette du Mur prismatique).
+    if (input.kind === "spell_save" ? input.action.kind !== "spell" || effetDuSortSurLeMur(panVise, input.action.spellKey) === null : panVise.ac === null || panVise.couche?.typeDeDegats === null) return { ok: false, reason: "untargetable" };
+  }
+  const target: CombatParticipantRow = panVise ? { ...cibleLue, label: panVise.label, ac: panVise.ac, hp_current: panVise.restants, hp_max: panVise.hp } : cibleLue;
   // V3.1-183 (ADR 0078) : un joueur agit avec son PJ, ou avec une créature qu'il pilote (invoquée par son PJ).
   if (joueur && input.actor.kind !== "character") {
     const acteurId = input.actor.participantId;
@@ -1065,6 +1088,8 @@ export async function resolveTargetedRoll(
       jetonDegats !== null &&
       jetonDegats.actor === (input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId) &&
       jetonDegats.target === target.id &&
+      // V4-179 : les dégâts d'une touche sur un pan ne vont qu'à ce pan.
+      jetonDegats.pan === input.pan &&
       // V4-130 : l'effet du Coup brutal se choisit aux dégâts, après la touche : il n'est pas dans l'action signée.
       jetonDegats.action === canonicalJson(sansChoixDesDegats(input.action));
     if (!memeAttaque) return { ok: false, reason: "invalid_action" };
@@ -1101,7 +1126,9 @@ export async function resolveTargetedRoll(
    */
   /** V4-138 : la ligne d'où part le sort (Perception transférée) ; `null` : du lanceur. */
   let origineDuSort: CombatParticipantRow | null = null;
-  const caAvecAbri = async (lus?: readonly CombatParticipantRow[]): Promise<number | null | "total"> => {
+  const caAvecAbri = async (lus?: readonly CombatParticipantRow[], sort = false): Promise<number | null | "total"> => {
+    // V4-179 : un pan de mur n'a que sa CA.
+    if (panVise) return target.ac;
     const choix = !joueur ? (input.cover ?? "auto") : "auto";
     if (choix !== "auto") {
       const bonus = choix === "none" ? 0 : choix === "half" ? ABRI_PARTIEL : ABRI_IMPORTANT;
@@ -1118,20 +1145,32 @@ export async function resolveTargetedRoll(
     const poses = attaquantRow && attaquantRow.pos_x !== null && target.pos_x !== null;
     const plan = poses ? abriDuPlan(await lireObstacles(supabase, combat.id), lignes, attaquantRow, target) : null;
     if (plan && plan.bonus === null) return "total";
-    // V4-143 : un Mur de force ou de pierre entre les deux.
-    if (poses && attaquantRow) {
-      const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) } });
-      if (mur) {
-        fait(`${mur} entre ${attaquantRow.label} et ${target.label} : abri total.`);
-        return "total";
-      }
+    // V4-143 : un Mur de force ou de pierre entre les deux ; V4-179 : ou l'abri d'un mur (Barrière de lames).
+    const mur =
+      poses && attaquantRow
+        ? await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquantRow.pos_x), y: Number(attaquantRow.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort, attaque: sort })
+        : null;
+    if (mur && mur.bonus === null && attaquantRow) {
+      fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
+      return "total";
     }
-    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus) ?? 0;
+    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
     if (bonus > 0) {
-      const source = aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
+      const source = mur && mur.bonus === bonus ? mur.label : aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
       fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
     }
     return target.ac === null ? null : target.ac + bonus;
+  };
+
+  /** V4-181 — le mur qui arrête un sort (Mur prismatique) entre le lanceur et la cible, ou `null`. Rien n'est lu sans objet de sort posé. */
+  const murQuiArreteLeSort = async (): Promise<string | null> => {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const lanceur = input.actor.kind === "participant" ? lignes.find((p) => p.id === actorParticipant?.id) : lignes.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    if (!lanceur || lanceur.pos_x === null || target.pos_x === null) return null;
+    const mur = await murEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm: !joueur, de: { x: Number(lanceur.pos_x), y: Number(lanceur.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, sort: true });
+    if (mur?.bonus !== null || !mur) return null;
+    fait(`${mur.label} entre ${lanceur.label} et ${target.label} : le sort ne le traverse pas.`);
+    return mur.label;
   };
 
   // L'acteur : un personnage (sa fiche), ou un participant du combat (un monstre et son bloc de stats).
@@ -1554,6 +1593,18 @@ export async function resolveTargetedRoll(
     }
     if (params.preset?.attack?.forcedMiss) attaqueRatee = true;
     if (params.preset?.attack?.forcedHit) toucheForcee = true;
+    // V4-181 : une flèche, un carreau (arme à munitions, ou attaque de monstre à l'arc ou à l'arbalète) tirés à travers un Mur de vent ratent d'office ;
+    // à travers un Mur prismatique, toute attaque à distance (non magique : la couche rouge ; magique, Arme +1 : l'orange).
+    const projectile = estUnProjectile({ proprietes: armeDuJet?.properties, texte: monsterAction ? `${monsterAction.name} ${monsterAction.description ?? ""}` : undefined });
+    const aDistance = armeDuJet ? armeDuJet.properties.includes("ranged") : projectile || (monsterAction !== null && /ranged attack|attaque à distance/i.test(monsterAction.description ?? ""));
+    const magique = action.kind === "weapon" && ctx !== null && armeMagique(ctx.sheet, action.itemId);
+    if (!attaqueRatee && aDistance && attaquant && attaquant.pos_x !== null && target.pos_x !== null) {
+      const devie = await murQuiDevieEntreLesLignes(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: tousParticipants, pcEntityIds, callerIsGm: !joueur, de: { x: Number(attaquant.pos_x), y: Number(attaquant.pos_y) }, vers: { x: Number(target.pos_x), y: Number(target.pos_y) }, tir: { projectile, magique } });
+      if (devie) {
+        attaqueRatee = true;
+        fait(`${devie} arrête le tir : l'attaque rate.`);
+      }
+    }
     // V4-130 : Coup déchirant — +5 à ce jet si un autre que l'attaquant a déchiré la garde de la cible ; la marque est consommée.
     const dechirant = bonusDechirant(etats(target), attaquant?.id ?? "");
     if (dechirant.marque) {
@@ -1701,10 +1752,11 @@ export async function resolveTargetedRoll(
         critical: attack.isCritical,
         ...(edge !== undefined ? { edge } : {}),
         ...(vingtNaturel(attack) ? { natural20: true } : {}),
+        ...(panVise ? { pan: panVise.rang } : {}),
         ...(joueur
           ? {
               token: signDamageToken(
-                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}) },
+                { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}), ...(panVise ? { pan: panVise.rang } : {}) },
                 engineSigningKeyFromEnv()
               ),
             }
@@ -1928,7 +1980,7 @@ export async function resolveTargetedRoll(
     // V3.1-110 : la cible est vérifiée AVANT de lancer — un refus ne dépense pas d'emplacement.
     const mechanics = await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: action.spellKey });
     sortLance = mechanics;
-    if (mechanics?.target) {
+    if (mechanics?.target && !panVise) {
       const profile = await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       if (mechanics.target.max_size && targetIsPc) profile.size = await tailleDeLaCible(supabase, { target, isPc: true, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
       const check = isValidTarget({ target: mechanics.target }, profile);
@@ -2047,7 +2099,7 @@ export async function resolveTargetedRoll(
 
     if (input.kind === "spell_attack") {
       // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
-      const caDuSort = await caAvecAbri();
+      const caDuSort = await caAvecAbri(undefined, true);
       if (caDuSort === "total") return { ok: false, reason: "total_cover" };
       // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
       const faitsAttaqueDeSort = await faitsDesMarques();
@@ -2154,6 +2206,19 @@ export async function resolveTargetedRoll(
         effects.push({ action: "deal_damage", who: targetKey, amount: moitie });
       }
       if (target.ac !== null) events = eventsForAttack({ attacker: ctx.entityId, target: targetKey, result: rolled.attack, ac: target.ac, damage: amount ?? undefined });
+    } else if (input.kind === "spell_save" && panVise) {
+      // V4-179 : un sort qui ouvre un pan d'un coup ou fait tomber le mur (Désintégration) : ni sauvegarde ni dégâts, le mur cède.
+      const cast = await castSpell(supabase, { ...castBase, critical: false });
+      if ("error" in cast) return { ok: false, reason: cast.error };
+      await surcharge(cast);
+      metamagieJouee(cast);
+      amount = 0;
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      fait(
+        effetDuSortSurLeMur(panVise, action.spellKey) === "tombe"
+          ? await faireTomberLeMur(supabase, { campaignId: params.campaignId, combatId: combat.id, pan: panVise, lignes, pcEntityIds, callerIsGm: !joueur })
+          : await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { ouvrir: true }, callerIsGm: !joueur, tomber: { combatId: combat.id, lignes, pcEntityIds } }),
+      );
     } else if (input.kind === "spell_save" && (input.extraTargetIds ?? []).some((id) => id !== target.id)) {
       // V4-144 (esquisse A) : plusieurs cibles cochées — les dégâts une fois, chaque sauvegarde lancée par le serveur (exécuteur unique).
       const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
@@ -2212,6 +2277,9 @@ export async function resolveTargetedRoll(
       tenues.push(...joue.tenues);
       annonces.push(...joue.annonces);
       amount = joue.cast.damage?.total ?? null;
+    } else if (input.kind === "spell_save" && !panVise && (await murQuiArreteLeSort()) !== null) {
+      // V4-181 : un mur que les sorts ne traversent pas (Mur prismatique) entre le lanceur et sa cible : le sort ne part pas.
+      return { ok: false, reason: "total_cover" };
     } else if (input.kind === "spell_save") {
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au
@@ -2518,6 +2586,13 @@ export async function resolveTargetedRoll(
     effects.push(...(await fireActorTriggers(supabase, { ctx, actorEntityId: actorTriggerKey, campaignId: params.campaignId, events, scene: null })));
   }
 
+  // V4-179 : les dégâts sur un pan de mur s'écrivent sur son objet de sort (immunités et vulnérabilités du mur) ; rien d'autre ne le touche.
+  if (panVise) {
+    const coups = effects.flatMap((e) => (e.action === "deal_damage" && e.who === targetKey ? [{ montant: e.amount, ...(e.damage_type ? { type: e.damage_type } : {}) }] : []));
+    const tomber = { combatId: combat.id, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds };
+    if (coups.length > 0) fait(await frapperLePanVise(supabase, { campaignId: params.campaignId, pan: panVise, coup: { degats: coups }, callerIsGm: !joueur, tomber }));
+    effects.splice(0, effects.length, ...effects.filter((e) => !("who" in e) || e.who !== targetKey));
+  }
   // V4-133 : la Faveur d'attaque irrésistible : les dégâts contondants, perforants et tranchants du personnage ignorent la Résistance.
   if (ctx && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, targetKey));
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
