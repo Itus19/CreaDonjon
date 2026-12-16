@@ -55,7 +55,7 @@ import { CLE_BOURRASQUE, lancerBourrasqueDuPnj } from "@/src/server/services/bou
 import { PORTEE_DE_BOURRASQUE, viseeDeBourrasque } from "@/src/core/rules/bourrasqueDuPnj";
 import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getActiveCombatForCampaign, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
@@ -84,7 +84,8 @@ import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
-import { defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
+import { defensesSousLEau, lireSelle, MARQUE_SOUS_L_EAU, montureControlee } from "@/src/core/rules/combatsParticuliers";
+import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
@@ -191,7 +192,43 @@ function repeteDuMot(lance: { motDePouvoir?: { tenus: readonly { repeatSave?: { 
   return lance.motDePouvoir?.tenus.find((t) => t.repeatSave)?.repeatSave ?? null;
 }
 
-export async function jouerTourDesPnj(
+/**
+ * V4-188 — le tour des PNJ, puis les chutes de selle qu'il a causées (monture
+ * poussée ou mise À terre, cavalier À terre) : tranchées après, quand toutes
+ * les lignes sont écrites. Rien n'est relu sans cavalier au combat.
+ */
+export async function jouerTourDesPnj(supabase: TypedClient, params: ParametresDuTourDesPnj): Promise<string[]> {
+  const faits = await jouerTourDesPnjSansSelles(supabase, params);
+  try {
+    const selles = await chutesDeSelleApres(supabase, params);
+    return selles.length > 0 ? [...faits, ...selles] : faits;
+  } catch (e) {
+    console.error("V4-188 : chutes de selle non tranchées après le tour des PNJ", e);
+    return faits;
+  }
+}
+
+async function chutesDeSelleApres(supabase: TypedClient, params: ParametresDuTourDesPnj): Promise<string[]> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return [];
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  if (!lignes.some((l) => Array.isArray(l.conditions) && l.conditions.some((c) => typeof c === "string" && c.startsWith("en_selle_sur:")))) return [];
+  let fiche: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  return trancherLesSelles(supabase, {
+    campaignId: params.campaignId,
+    callerId: params.callerId,
+    lignes,
+    bonusDex: async (ligne) => {
+      if (ligne.entity_id !== params.pcEntityId) return 0;
+      fiche ??= await resolveCharacterActionContext(supabase, params.pcEntityId, params.campaignId, params.locale ?? "fr");
+      return fiche?.sheet.savingThrows.dex.mod ?? 0;
+    },
+  });
+}
+
+type ParametresDuTourDesPnj = Parameters<typeof jouerTourDesPnjSansSelles>[1];
+
+async function jouerTourDesPnjSansSelles(
   supabase: TypedClient,
   params: {
     campaignId: string;
@@ -281,11 +318,14 @@ export async function jouerTourDesPnj(
   }
   const partage = reflexes ? partagerAutourDuSecondTour(ordre.slice(rangPj + 1), reflexes.rang) : null;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = avantLePjSeulement
-    ? ordre.slice(0, rangPj)
-    : reflexes?.etape === "entre"
-      ? partage!.avant
-      : [...(partage ? partage.ensuite : ordre.slice(rangPj + 1)), ...ordre.slice(0, rangPj)];
+  // V4-188 : une monture contrôlée n'a plus de tour à elle : elle agit à celui de son cavalier.
+  const suite = (
+    avantLePjSeulement
+      ? ordre.slice(0, rangPj)
+      : reflexes?.etape === "entre"
+        ? partage!.avant
+        : [...(partage ? partage.ensuite : ordre.slice(rangPj + 1)), ...ordre.slice(0, rangPj)]
+  ).filter((p) => !montureControlee(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []));
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -3733,7 +3773,9 @@ export async function jouerTourDesPnj(
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
   // V4-70 : le tour du personnage commence, ses Sapes posées au round d'avant tombent (« jusqu'au début de votre prochain tour »).
   // V4-66 : son esquive aussi (la marque sur sa ligne, `bearer`).
-  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: l.id })) retirerMarque(l, key);
+  // V4-188 : l'esquive d'une monture contrôlée tombe au début du tour de son cavalier (elle agit à son tour).
+  const porteur = (l: CombatParticipantRow) => (montureControlee(etatsDe(l)) && lireSelle(etatsDe(l))?.autreId === pj.id ? pj.id : l.id);
+  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: porteur(l) })) retirerMarque(l, key);
   // V4-66 : l'aide du personnage à un allié dure jusqu'au début de son prochain tour ; celle qu'il reçoit (du familier) reste pour son tour.
   if (pause === null && aideRecue.some((id) => id !== pj.entity_id)) {
     aideRecue = aideRecue.filter((id) => id === pj.entity_id);

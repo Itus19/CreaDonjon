@@ -18,7 +18,7 @@ import { opportunitesContreLePj, pretsContreLePj, type DepartDuPj } from "@/src/
 import { retirerPreparation } from "@/src/core/rules/actionPreparee";
 import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
-import { abriSansPlan } from "@/src/core/rules/combatsParticuliers";
+import { abriSansPlan, lireSelle, mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
@@ -772,7 +772,8 @@ export async function pasDuPjEnCombat(
   const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === pj.id)));
   const lu = zTurnUsage.safeParse(pj.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  const budget = budgetForTurn(usage.budget, stamp);
+  // V4-188 : au tour neuf, en selle d'une monture contrôlée, il va à la vitesse de sa monture.
+  const budget = mouvementEnSelle(budgetForTurn(usage.budget, stamp), etatsPj, usage.budget?.at !== stamp);
   const reste = Math.max(0, vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
   // V4-68 : à terre, il rampe ; s'il traîne sa prise (empoignée par lui), elle le ralentit : chaque mètre en coûte un de plus, pour chacun.
   const prises = (await empoignadesTenues(supabase, { campaignId: combat.campaign_id, lignes: params.rows })).filter((x) => x.sourceId === pj.id);
@@ -856,7 +857,10 @@ export async function pasDuPjEnCombat(
   const ici = { ...at, [pj.id]: pas.point };
   const suivis: string[] = [];
   const suivent: Record<string, Point> = {};
-  for (const r of traines) {
+  // V4-188 : sa monture le porte : elle le suit, à son contact, comme sa prise.
+  const selle = lireSelle(etatsPj);
+  const monture = selle?.role === "cavalier" ? params.rows.find((l) => l.id === selle.autreId && at[l.id]) : undefined;
+  for (const r of monture ? [...traines, monture] : traines) {
     const vise = { x: pas.point.x + (at[r.id]!.x - at[pj.id]!.x), y: pas.point.y + (at[r.id]!.y - at[pj.id]!.y) };
     const place = freePlaces(params.plan, ici, r.id)
       .filter((q) => distance(q, pas.point) <= CONTACT_METRES + 1e-6)

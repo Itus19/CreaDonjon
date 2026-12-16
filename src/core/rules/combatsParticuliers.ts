@@ -2,6 +2,7 @@ import donnees from "../../../data/srd/armes-et-armures-2024.json";
 import { normalizeForMatching } from "../linker/normalize";
 import type { CoverLevel } from "../worldgen/spacePlan";
 import type { Ability } from "./abilities";
+import { premiereTournure } from "./actionsCommunes";
 import { RESISTANCE_SOUS_L_EAU } from "./armesEtArmures";
 import { coverAcBonus } from "./planCover";
 import { TAILLES, type Taille } from "./tailles";
@@ -152,22 +153,51 @@ export function montureDressee(nom: string): boolean {
 const PREFIXE_CAVALIER = "en_selle_sur:";
 const PREFIXE_MONTURE = "monture_de:";
 
-/** Les marques posées sur les deux lignes du combat : le cavalier nomme sa monture, la monture son cavalier et si elle est contrôlée. */
-export function marquesDeSelle(p: { cavalierId: string; montureId: string; controlee: boolean }): { cavalier: string; monture: string } {
-  return { cavalier: `${PREFIXE_CAVALIER}${p.montureId}`, monture: `${PREFIXE_MONTURE}${p.cavalierId}:${p.controlee ? "controlee" : "libre"}` };
+/**
+ * Les marques posées sur les deux lignes du combat : le cavalier nomme sa
+ * monture et, contrôlée, les mètres que sa vitesse ajoute à la sienne à
+ * chaque tour (`bonusM`) ; la monture nomme son cavalier et si elle est
+ * contrôlée.
+ */
+export function marquesDeSelle(p: { cavalierId: string; montureId: string; controlee: boolean; bonusM?: number }): { cavalier: string; monture: string } {
+  const bonus = p.controlee && p.bonusM && p.bonusM > 0 ? `:${p.bonusM}` : "";
+  return { cavalier: `${PREFIXE_CAVALIER}${p.montureId}${bonus}`, monture: `${PREFIXE_MONTURE}${p.cavalierId}:${p.controlee ? "controlee" : "libre"}` };
 }
 
+export type SelleLue = { role: "cavalier"; autreId: string; bonusM: number; marque: string } | { role: "monture"; autreId: string; controlee: boolean; marque: string };
+
 /** Ce que les marques d'une ligne disent de la selle ; `null` hors selle. */
-export function lireSelle(etats: readonly string[]): { role: "cavalier"; autreId: string } | { role: "monture"; autreId: string; controlee: boolean } | null {
+export function lireSelle(etats: readonly string[]): SelleLue | null {
   for (const e of etats) {
-    if (e.startsWith(PREFIXE_CAVALIER)) return { role: "cavalier", autreId: e.slice(PREFIXE_CAVALIER.length) };
+    if (e.startsWith(PREFIXE_CAVALIER)) {
+      const [autreId, bonus] = e.slice(PREFIXE_CAVALIER.length).split(":");
+      const b = Number(bonus);
+      if (autreId) return { role: "cavalier", autreId, bonusM: Number.isFinite(b) && b > 0 ? b : 0, marque: e };
+    }
     if (e.startsWith(PREFIXE_MONTURE)) {
       const [autreId, mode] = e.slice(PREFIXE_MONTURE.length).split(":");
-      if (autreId) return { role: "monture", autreId, controlee: mode === "controlee" };
+      if (autreId) return { role: "monture", autreId, controlee: mode === "controlee", marque: e };
     }
   }
   return null;
 }
+
+/** Une monture contrôlée n'a plus de tour à elle : elle agit à celui de son cavalier. */
+export function montureControlee(etats: readonly string[]): boolean {
+  const s = lireSelle(etats);
+  return s?.role === "monture" && s.controlee;
+}
+
+/** Le déplacement d'un tour neuf du cavalier d'une monture contrôlée : la vitesse de sa monture (le bonus sur la sienne). */
+export function mouvementEnSelle<B extends { extraMovement?: number }>(budget: B, etats: readonly string[], neuf: boolean): B {
+  if (!neuf) return budget;
+  const s = lireSelle(etats);
+  if (s?.role !== "cavalier" || s.bonusM <= 0) return budget;
+  return { ...budget, extraMovement: (budget.extraMovement ?? 0) + s.bonusM };
+}
+
+/** La marque d'une chute de selle à trancher (la monture vient d'être déplacée de force) : le tour la tranche ensuite. */
+export const MARQUE_SELLE_SECOUEE = "selle_secouee";
 
 export type CauseDeChute = "monture_deplacee" | "monture_a_terre" | "cavalier_a_terre";
 
@@ -184,4 +214,17 @@ const RAISON_DE_CHUTE: Record<CauseDeChute, string> = {
  */
 export function chuteDeSelle(cause: CauseDeChute): { dd: number; caracteristique: Ability; raison: string } {
   return { dd: donnees.monte.ddChute, caracteristique: "dex", raison: RAISON_DE_CHUTE[cause] };
+}
+
+export const GESTES_DE_SELLE = ["monter", "descendre", "dash", "disengage", "dodge", "autre"] as const;
+export type GesteDeSelle = (typeof GESTES_DE_SELLE)[number];
+
+/**
+ * Le geste de selle de la phrase (lexique fermé, ADR 0145) : monter,
+ * descendre, ou un ordre à la monture. `reste` : ce qui suit (le nom de la
+ * monture visée). `null` : rien de tel (« je monte l'escalier »).
+ */
+export function lireGesteDeSelle(texte: string, lexique: Readonly<Record<GesteDeSelle, readonly string[]>>): { geste: GesteDeSelle; reste: string } | null {
+  const lue = premiereTournure(texte, lexique, GESTES_DE_SELLE);
+  return lue ? { geste: lue.cle, reste: lue.reste } : null;
 }

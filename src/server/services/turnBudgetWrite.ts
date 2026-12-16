@@ -1,3 +1,4 @@
+import { mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import "server-only";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -396,7 +397,10 @@ export async function lireTourDuPj(
   const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
   const lu = zTurnUsage.safeParse(ligne.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  return { combatId: combat.id, ligne, lignes, usage, budget: budgetForTurn(usage.budget, stamp), stamp };
+  // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture.
+  const neuf = usage.budget?.at !== stamp;
+  const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp };
 }
 
 /**

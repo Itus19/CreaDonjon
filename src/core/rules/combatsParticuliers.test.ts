@@ -10,10 +10,14 @@ import {
   monterEnSelle,
   montureDressee,
   marquesDeSelle,
+  montureControlee,
+  mouvementEnSelle,
+  lireGesteDeSelle,
   MARQUE_SOUS_L_EAU,
   sousLEauParMarque,
 } from "./combatsParticuliers";
 import { adjustDamage } from "./turn";
+import { GESTES_DE_SELLE_FR } from "../../i18n/fr";
 
 describe("V4-188 — le feu sous l'eau", () => {
   it("une créature sous l'eau résiste au feu : une boule de feu fait la moitié des dégâts", () => {
@@ -104,10 +108,34 @@ describe("V4-188 — le combat monté", () => {
   it("les marques lient le cavalier et sa monture, et se relisent", () => {
     const m = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: true });
     expect(m).toEqual({ cavalier: "en_selle_sur:m1", monture: "monture_de:c1:controlee" });
-    expect(lireSelle([m.cavalier, "prone"])).toEqual({ role: "cavalier", autreId: "m1" });
-    expect(lireSelle([m.monture])).toEqual({ role: "monture", autreId: "c1", controlee: true });
-    expect(lireSelle([marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: false }).monture])).toEqual({ role: "monture", autreId: "c1", controlee: false });
+    expect(lireSelle([m.cavalier, "prone"])).toMatchObject({ role: "cavalier", autreId: "m1", bonusM: 0 });
+    expect(lireSelle([m.monture])).toMatchObject({ role: "monture", autreId: "c1", controlee: true });
+    expect(montureControlee([m.monture])).toBe(true);
+    const libre = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: false, bonusM: 9 });
+    expect(lireSelle([libre.monture])).toMatchObject({ role: "monture", autreId: "c1", controlee: false });
+    expect(montureControlee([libre.monture])).toBe(false);
+    expect(libre.cavalier).toBe("en_selle_sur:m1");
     expect(lireSelle(["prone"])).toBeNull();
+  });
+  it("à chaque tour neuf, le cavalier d'un cheval contrôlé se déplace à la vitesse du cheval", () => {
+    const { cavalier } = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: true, bonusM: 9 });
+    expect(lireSelle([cavalier])).toMatchObject({ bonusM: 9 });
+    const neuf: { moved: number; extraMovement?: number } = { moved: 0 };
+    const entame: { moved: number; extraMovement?: number } = { moved: 3, extraMovement: 9 };
+    expect(mouvementEnSelle(neuf, [cavalier], true)).toEqual({ moved: 0, extraMovement: 9 });
+    expect(mouvementEnSelle(entame, [cavalier], false)).toEqual(entame);
+    expect(mouvementEnSelle(neuf, [], true)).toEqual(neuf);
+  });
+  it("lit les gestes de selle de la phrase, et les ordres à la monture", () => {
+    expect(lireGesteDeSelle("Je saute en selle sur mon cheval", GESTES_DE_SELLE_FR)?.geste).toBe("monter");
+    expect(lireGesteDeSelle("J'enfourche le cheval de selle", GESTES_DE_SELLE_FR)?.geste).toBe("monter");
+    expect(lireGesteDeSelle("je mets pied à terre", GESTES_DE_SELLE_FR)?.geste).toBe("descendre");
+    expect(lireGesteDeSelle("Je lance mon cheval au galop vers le pont", GESTES_DE_SELLE_FR)?.geste).toBe("dash");
+    expect(lireGesteDeSelle("ma monture esquive", GESTES_DE_SELLE_FR)?.geste).toBe("dodge");
+    expect(lireGesteDeSelle("mon cheval se désengage", GESTES_DE_SELLE_FR)?.geste).toBe("disengage");
+    expect(lireGesteDeSelle("mon cheval rue contre le bandit", GESTES_DE_SELLE_FR)?.geste).toBe("autre");
+    expect(lireGesteDeSelle("je monte l'escalier", GESTES_DE_SELLE_FR)).toBeNull();
+    expect(lireGesteDeSelle("je fonce sur le bandit", GESTES_DE_SELLE_FR)).toBeNull();
   });
   it("une sauvegarde de Dextérité DD 10 quand la monture est poussée, ou que l'un des deux tombe À terre", () => {
     expect(chuteDeSelle("monture_deplacee")).toMatchObject({ dd: 10, caracteristique: "dex" });

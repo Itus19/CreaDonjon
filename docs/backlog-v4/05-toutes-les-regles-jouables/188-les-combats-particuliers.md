@@ -18,4 +18,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-93.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (16 décembre 2026, en cours).
+- Noyau `src/core/rules/combatsParticuliers.ts` (tests d'abord) : `defensesSousLEau`, `cleesSousLEau`, `abriSansPlan`, `monterEnSelle`, `descendreDeSelle`, `actionDeMontureControlee`, `montureDressee`, marques `en_selle_sur` / `monture_de`, `mouvementEnSelle`, `chuteDeSelle`, `lireGesteDeSelle` (lexique `GESTES_DE_SELLE_FR`). Chiffres et mots dans `data/srd/armes-et-armures-2024.json`. ADR 0175.
+- Sous l'eau : `applyResolvedEffects` (table et solo) et le tour des PNJ (dégâts sur le personnage) ajoutent la Résistance au feu.
+- Abri sans plan : `abriDeLaCible` (attaque et sort du personnage) et le tour des PNJ lisent les éléments de la pièce (`abriDuLieuSansPlan`).
+- Combat monté en solo, esquisse A recommandée (par la phrase) : `selleSolo.ts`, branché dans la route du tour, `turnLoop`, `lireTourDuPj`, le pas sur le plan (la monture suit), `deplacerDeForce` (selle secouée) et `jouerTourDesPnj` (monture contrôlée sautée, chutes tranchées après).
+- Attend le choix des esquisses : la table (monter, marque « Sous l'eau »).
