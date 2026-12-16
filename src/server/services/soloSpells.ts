@@ -1,4 +1,5 @@
 import "server-only";
+import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
@@ -246,6 +247,8 @@ export type SpellRefusal =
   | RefusIntervention
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
+  /** V4-192 (Arme magique) : un effet « avec cette arme » et aucune arme en main. */
+  | "weapon_not_held"
   | ItemCastRefusal;
 
 
@@ -1076,6 +1079,9 @@ export async function castSoloSpell(
     // (Respiration aquatique, Feuille morte, Marche sur l'onde).
     const resume = premierEffet?.summary ?? null;
     const def = resume?.buff ?? null;
+    // V4-192 (Arme magique) : un effet « avec cette arme » se lie à l'arme que le lanceur tient en main ; sans arme, rien n'est dépensé.
+    const armeLiee = def && lieAUneArme(def.modifiers) ? armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey))) : undefined;
+    if (armeLiee === null) return { error: "weapon_not_held" };
     const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
     // V4-192 : ce que le sort fait en plus de l'effet qui dure (Aide : les points de vie actuels montent aussi), résolu
     // par l'exécuteur avec les nombres du lanceur, pour chaque porteur.
@@ -1112,7 +1118,13 @@ export async function castSoloSpell(
           ? { participantId: c.id.slice("participant:".length) }
           : { entityId: c.id.startsWith("entity:") ? c.id.slice("entity:".length) : ctx.entityId };
         const cle = "entityId" in porteur ? porteur.entityId : c.id;
-        const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        // V4-192 : l'effet tel que l'exécuteur l'a posé, figé avec les nombres du lanceur (l'effet de chaque tour,
+        // le DD de la sauvegarde refaite) ; sinon instancié ici.
+        const fige = cast.jeu?.applied.find((a) => a.effectId === def.id && (a.bearer === c.id || (c.id === `entity:${ctx.entityId}` && a.bearer === ctx.entityId)));
+        const effet = fige
+          ? { ...fige, bearer: cle, activationId: `cast:${spell.key}`, instanceId: `cast:${spell.key}:${def.id}:${cle}` }
+          : instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        if (armeLiee && cle === ctx.entityId) effet.item = `item:${armeLiee}`;
         const row = effectToRow({ ...effet, label: spell.label }, spell.key);
         await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
         poses.push(c.label);

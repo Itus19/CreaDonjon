@@ -436,10 +436,13 @@ export const zZoneBrick = z
   .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
-/** D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure. */
+/**
+ * D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure.
+ * V4-192 : ou des points de vie temporaires (Héroïsme : le modificateur d'incantation du lanceur au début de chaque tour).
+ */
 export const zPeriodicBrick = z.object({
   when: z.enum(["turn_start", "turn_end"]),
-  kind: z.enum(["damage", "heal"]),
+  kind: z.enum(["damage", "heal", "temp_hp"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).max(30).optional(),
   /**
@@ -476,7 +479,8 @@ export const zDurableEffect = z.object({
     .nullable(),
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
   /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.literal("damage_taken").optional() }).optional(),
+  /** V4-192 : `on: turn_start`, au début de chacun de ses tours, après l'effet de chaque tour (Châtiment de fournaise). */
+  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.enum(["damage_taken", "turn_start"]).optional() }).optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */

@@ -20,7 +20,7 @@ import {
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
-  lancerPeriodique,
+  effetDuPeriodique,
   periodiquesDuMoment,
   pointDeDerive,
   poussesHorsDuMur,
@@ -367,10 +367,10 @@ export async function zonesALaBascule(
           dites.push(`${ligne.label} (${per.label}) : sans effet ce tour, il a subi des dégâts (${empeche})`);
           continue;
         }
-        const n = lancerPeriodique(per.effet, serverRng);
-        if (per.effet.kind === "heal") effets.push({ action: "heal", who, amount: n });
-        else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });
-        dites.push(`${ligne.label} (${per.label}) : ${per.effet.kind === "heal" ? `regagne ${n} PV` : `${n} dégâts${per.effet.damage_type ? ` (${per.effet.damage_type})` : ""}`}`);
+        // V4-192 : des PV temporaires aussi (Héroïsme).
+        const lu = effetDuPeriodique(per, who, serverRng);
+        effets.push(lu.effet);
+        dites.push(`${ligne.label} (${per.label}) : ${lu.phrase}`);
       }
       // V4-173 : un PJ qui subit l'effet de chaque tour peut y réagir (Défense du chasseur supérieure) ; la fenêtre
       // s'ouvre d'abord, sa concentration attend la reprise.
@@ -379,6 +379,16 @@ export async function zonesALaBascule(
       await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true, ...(fenetres.length > 0 ? { concentrationPlusTard: new Set([ligne.id]) } : {}) });
       phrases.push(...dites);
       if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
+    }
+    // V4-192 (Châtiment de fournaise) : la sauvegarde refaite au début du tour, après l'effet de chaque tour.
+    if (m.moment === "turn_start" && scene.effets.some((e) => e.bearer === cle && e.repeatSave?.on === "turn_start")) {
+      // Import différé : `repeatSaves` passe par la fiche du personnage, qui revient ici.
+      const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
+      const apres = (await listCombatParticipants(supabase, p.combat.id)).find((l) => l.id === ligne.id) ?? ligne;
+      if ((apres.hp_current ?? 1) > 0) {
+        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combat.id, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
+        for (const j of jets) phrases.push(`${ligne.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}`);
+      }
     }
     // D5 : les zones où la créature commence ou finit son tour.
     const creature = { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), etats: etatsBruts(ligne) };

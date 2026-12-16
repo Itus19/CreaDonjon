@@ -16568,5 +16568,118 @@
         }
       ]
     }
+  },
+  "searing-smite": {
+    "_regle": "V4-192 — Châtiment de fournaise (sort de paladin, niveau 1, 1 minute, sans concentration) : action Bonus juste après avoir touché avec une arme de corps à corps ou à mains nues ; 1d6 de feu en plus, puis la cible brûle : 1d6 de feu au début de chacun de ses tours, suivi d'une sauvegarde de Constitution qui, réussie, met fin au sort. Tous les dégâts +1d6 par niveau d'emplacement au-delà du 1er. Proposé dans la fenêtre des dégâts (solo et table), comme le Châtiment divin ; la brûlure se pose sur la cible du jet (`follow_up`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "searing-smite",
+          "label": {
+            "fr": "Châtiment de fournaise",
+            "en": "Searing Smite"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "fire"
+            }
+          ],
+          "follow_up": "searing-smite-burn"
+        },
+        {
+          "id": "searing-smite-burn",
+          "label": {
+            "fr": "Châtiment de fournaise : la cible brûle",
+            "en": "Searing Smite: burning"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "searing-smite"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "searing-smite",
+          "label": {
+            "fr": "Châtiment de fournaise",
+            "en": "Searing Smite"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "periodic": [
+            {
+              "when": "turn_start",
+              "kind": "damage",
+              "amount": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "fire"
+            }
+          ],
+          "repeat_save": {
+            "ability": "con",
+            "dc": {
+              "op": "ref",
+              "name": "spell_save_dc"
+            },
+            "on": "turn_start"
+          }
+        }
+      ]
+    }
   }
 }

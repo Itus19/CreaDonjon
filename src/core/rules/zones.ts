@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
+import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
 import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
@@ -167,7 +168,7 @@ export const zZoneFigee = z.object({
 
 export const zPeriodiqueFige = z.object({
   when: z.enum(["turn_start", "turn_end"]),
-  kind: z.enum(["damage", "heal"]),
+  kind: z.enum(["damage", "heal", "temp_hp"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).optional(),
   unless_damaged_by: z.array(z.string().min(1)).optional(),
@@ -1172,6 +1173,19 @@ export function periodiquesDuMoment(effects: readonly EffetPeriodique[], bearer:
 /** Lance un effet de chaque tour : le nombre de dégâts ou de soins (jamais négatif). */
 export function lancerPeriodique(p: PeriodiqueFige, rng: Rng): number {
   return Math.max(0, evaluate(p.amount, {}, rng, "roll").value);
+}
+
+/**
+ * V4-192 — ce qu'un effet de chaque tour fait à son porteur `who` (sa clé : `participant:<id>` ou l'entité),
+ * dés du serveur : l'effet résolu à appliquer, son montant et la phrase du journal (sans le nom du porteur).
+ * Partagé par la bascule de la table et le round solo.
+ */
+export function effetDuPeriodique(du: PeriodiqueDue, who: string, rng: Rng): { effet: ResolvedEffect; montant: number; phrase: string } {
+  const n = lancerPeriodique(du.effet, rng);
+  if (du.effet.kind === "heal") return { effet: { action: "heal", who, amount: n }, montant: n, phrase: `regagne ${n} PV` };
+  if (du.effet.kind === "temp_hp") return { effet: { action: "temp_hp", who, amount: n }, montant: n, phrase: `reçoit ${n} PV temporaires` };
+  const type = du.effet.damage_type;
+  return { effet: { action: "deal_damage", who, amount: n, ...(type ? { damage_type: type } : {}) }, montant: n, phrase: `${n} dégâts${type ? ` (${type})` : ""}` };
 }
 
 // --- la scène ---

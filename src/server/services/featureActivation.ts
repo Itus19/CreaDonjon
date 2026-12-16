@@ -38,6 +38,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
+import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
@@ -550,6 +551,11 @@ export async function activateFeature(
     const arme = objet?.ref?.kind === "rule" && objet.ref.key ? ctx.weaponByKey[objet.ref.key] : undefined;
     if (!objet || objet.equipped !== true || !arme || arme.isRanged) return { ok: false, reason: "weapon_not_held", detail: params.armeLiee };
     for (const effet of plan.plan.applied) if (effet.bearer === params.entityId) effet.item = `item:${params.armeLiee}`;
+  } else if (plan.plan.applied.some((e) => e.bearer === params.entityId && lieAUneArme(e.modifiers))) {
+    // V4-192 (Arme magique) : un effet « avec cette arme » sans arme désignée se lie à celle que le lanceur tient en main.
+    const arme = armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey)));
+    if (!arme) return { ok: false, reason: "weapon_not_held" };
+    for (const effet of plan.plan.applied) if (effet.bearer === params.entityId && lieAUneArme(effet.modifiers)) effet.item = `item:${arme}`;
   }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).

@@ -26,7 +26,7 @@ import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
-import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
+import { coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -1725,6 +1725,32 @@ export async function jouerTourDesPnj(
     return testAuSoleil(traits, (await enPleinSoleil()) || (await auSoleilDUneZone(pnj))).avantage;
   };
   /**
+   * V4-192 (D11) — au début du tour d'un PNJ en solo, ce que ses effets lui font à chaque tour (dégâts, soins, PV
+   * temporaires, dés du serveur), puis ses sauvegardes refaites à ce moment (`repeat_save.on: turn_start`).
+   * Coût (QUOTAS) : les effets du combat, lus une fois pour tout le tour des PNJ (`effetsDuCombatLus`) ; une
+   * lecture de plus seulement pour une sauvegarde à refaire.
+   */
+  const periodiquesAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+    const cle = porteurDeLaLigne(pnj, pcIdsDesZones);
+    const dits: string[] = [];
+    for (const du of periodiquesDuMoment(effetsDuCombatLus, cle, "turn_start")) {
+      if ((pv.get(pnj.id) ?? 0) <= 0) break;
+      const lu = effetDuPeriodique(du, `participant:${pnj.id}`, serverRng);
+      if (lu.effet.action === "deal_damage") await toucher(pnj, lu.montant, [], lu.effet.damage_type ? [lu.effet.damage_type] : []);
+      else if (lu.effet.action === "heal") {
+        pv.set(pnj.id, Math.min(pnj.hp_max ?? Number.MAX_SAFE_INTEGER, (pv.get(pnj.id) ?? 0) + lu.montant));
+        effets.push(lu.effet);
+      } else effets.push(lu.effet);
+      dits.push(`${pnj.label} (${du.label}) : ${lu.phrase}.`);
+    }
+    if ((pv.get(pnj.id) ?? 0) > 0 && effetsDuCombatLus.some((e) => e.bearer === cle && e.repeatSave?.on === "turn_start")) {
+      const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: pnj, actorUserId: params.callerId, quand: "turn_start" });
+      for (const j of jets) dits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    }
+    return dits;
+  };
+  /**
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
    * de dégâts radiants), dés et sauvegardes du serveur (règle 8). Rend les phrases du journal.
    */
@@ -2477,6 +2503,15 @@ export async function jouerTourDesPnj(
         for (const x of parts) await toucher(dedans, x.montant, [], [x.type]);
         const lu = parts.map((x) => `${x.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[x.type] ?? x.type}`).join(" et ");
         if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
+      }
+    }
+    // V4-192 (D11) : l'effet de chaque tour qu'il porte (Châtiment de fournaise : 1d6 de feu), puis la sauvegarde
+    // refaite au début du tour ; une réussite finit l'effet. Une panne n'emporte pas le tour.
+    if (auCombat(pnj) && (pv.get(pnj.id) ?? 0) > 0) {
+      try {
+        faits.push(...(await periodiquesAuDebutDuTour(pnj)));
+      } catch (err) {
+        console.error("Effets de chaque tour au début du tour d'un PNJ impossibles", pnj.id, err);
       }
     }
     // V4-149 (D5) : les zones où il débute son tour (le Nimbe sacré d'un paladin). Une panne n'emporte pas le tour.
@@ -4029,6 +4064,9 @@ export async function finDuRoundSolo(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId, quand: "source_turn_start", source: params.pjEntityId });
     for (const j of jets) faits.push(`${pnj.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}.`);
   }
+  // V4-192 (D11) : le tour du personnage commence : ce que ses effets lui font à chaque tour (Héroïsme : des PV
+  // temporaires), puis ses sauvegardes refaites à ce moment. Rien n'est lu s'il ne porte aucun de ces effets.
+  if (params.decompter !== false) faits.push(...(await periodiquesDuPjEnSolo(supabase, { ...params, rows: lignes.filter((r) => r.entity_id === params.pjEntityId) })));
   const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
   if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
     const partis = await expireFeatureEffects(supabase, {
@@ -4043,6 +4081,43 @@ export async function finDuRoundSolo(
   return faits;
 }
 
+
+/**
+ * V4-192 (D11) — au début du tour du personnage en solo, l'effet de chaque tour qu'il porte (Héroïsme : des PV
+ * temporaires ; un Châtiment de fournaise d'un PNJ : du feu), dés du serveur, puis ses sauvegardes refaites au
+ * début du tour. Coût (QUOTAS) : rien sans effet de chaque tour ni sauvegarde de début de tour ; sinon les lignes
+ * du combat, une écriture des effets résolus, et la sauvegarde.
+ */
+async function periodiquesDuPjEnSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; rows: Awaited<ReturnType<typeof listFeatureEffectsForBearers>> },
+): Promise<string[]> {
+  const effets = p.rows.flatMap((r) => {
+    const e = effectFromRow(r, p.pjEntityId);
+    return e ? [e] : [];
+  });
+  const dus = periodiquesDuMoment(effets, p.pjEntityId, "turn_start");
+  const aRefaire = effets.some((e) => e.repeatSave?.on === "turn_start");
+  if (dus.length === 0 && !aRefaire) return [];
+  const lignesDuCombat = await listCombatParticipants(supabase, p.combatId);
+  const pj = lignesDuCombat.find((l) => l.entity_id === p.pjEntityId);
+  if (!pj || (pj.hp_current ?? 1) <= 0) return [];
+  const faits: string[] = [];
+  if (dus.length > 0) {
+    const resolus = dus.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
+    const dites = resolus.map(({ du, lu }) => `${pj.label} (${du.label}) : ${lu.phrase}`);
+    await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: resolus.map((r) => r.lu.effet), note: dites.join(" ; "), fromEventId: null, combatId: p.combatId, participants: lignesDuCombat });
+    faits.push(...dites.map((d) => `${d}.`));
+  }
+  if (aRefaire) {
+    const apres = (await listCombatParticipants(supabase, p.combatId)).find((l) => l.id === pj.id) ?? pj;
+    if ((apres.hp_current ?? 1) > 0) {
+      const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combatId, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
+      for (const j of jets) faits.push(j.passed ? `${pj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    }
+  }
+  return faits;
+}
 
 /** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
 export { jetsDeConcentration };
