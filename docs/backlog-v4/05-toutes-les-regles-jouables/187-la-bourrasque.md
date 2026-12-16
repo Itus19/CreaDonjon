@@ -42,4 +42,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Huitième « Compléter d'abord »** (15 décembre). En solo, un PNJ qui connaît Bourrasque (son incantation) la lance de son action vers le personnage quand celui-ci porte une flamme nue allumée, à 18 m au plus, s'il ne se concentre pas déjà (`lancerBourrasqueDuPnj` : l'effet du sort sur sa ligne, puis `dirigerLeVent` en solo : sauvegarde, poussée, gaz dispersés, torche soufflée ; usage et concentration comptés comme ses autres sorts). Le personnage qui entre de lui-même dans le vent d'un autre y voit aussi sa flamme soufflée (`pasDuPjEnCombat`). Avant l'ingestion des sorts, la fiche de Bourrasque n'a pas son activation en base : le PNJ ne la lance qu'après l'ingestion qui suit la fusion.
 
-**Reste à la main.** Rien pour les lumières. Le PNJ ne lance Bourrasque que contre une flamme ; pour repousser seulement, il ne la choisit pas.
+**Neuvième « Compléter d'abord »** (16 décembre). Le PNJ lance aussi Bourrasque sans flamme à souffler (`viseeDeBourrasque`, dans le noyau) : vers un gaz posé par l'autre camp qui le couvre, lui ou un allié debout (le gaz se disperse, les zones du tour se relisent), ou vers le personnage collé à lui (diagonale comprise) quand son action n'est pas une attaque de corps à corps. La flamme passe avant le gaz, le gaz avant le contact.
+
+**Reste à la main.** Rien.

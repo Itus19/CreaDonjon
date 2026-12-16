@@ -13,6 +13,11 @@ vi.mock("server-only", () => ({}));
  * sorts, qu'on ne lance jamais depuis une branche : le test la lit dans
  * `playable-2024.json`, comme l'ingestion l'écrira.
  */
+/** Le plan de la pièce : une salle de 20 m, sans meuble (le tour des PNJ ne lit Bourrasque que sur un plan). */
+vi.mock("./scenePlan", async (importOriginal) => {
+  const reel = await importOriginal<typeof import("./scenePlan")>();
+  return { ...reel, planDeLaPiece: async () => ({ plan: { width: 20, depth: 20, exits: [], furniture: [], unplaced: [] }, exposure: "indoor", spaceKey: "salle" }) };
+});
 vi.mock("./rules", async (importOriginal) => {
   const reel = await importOriginal<typeof import("./rules")>();
   const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
@@ -26,6 +31,9 @@ const { getOrOpenSessionForCampaign } = await import("./sessions");
 const { lancerBourrasqueDuPnj } = await import("./bourrasqueDuPnj");
 const { listCombatParticipants } = await import("@/src/server/repos/combats");
 const { pasDuPjEnCombat } = await import("./scenePlan");
+const { jouerTourDesPnj } = await import("./soloNpcTurns");
+const { putSceneState } = await import("../repos/sceneStates");
+const { emptyScene, enterScene } = await import("@/src/core/rules/scene");
 
 /**
  * V4-187 — en solo, le mage ennemi lance Bourrasque vers Mira, qui porte une
@@ -114,4 +122,49 @@ describe.skipIf(!hasCreds)("Bourrasque d'un PNJ en solo (V4-187, integration, ba
     expect(pas?.disperses?.join(" ")).toContain("éteint la torche de Mira");
     expect((await admin.from("entity_active_effects").select("id").eq("id", torche!.id)).data).toEqual([]);
   }, 90000);
+
+  it("au contact de Mira et sans arme de corps à corps, le mage de l'incantation lance Bourrasque pour la repousser", async () => {
+    const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).single();
+    const { data: monde } = await admin.from("worlds").insert({ name: "Monde du mage", slug: `integration-test-mage-${Date.now()}`, owner_id: gm.id, default_ruleset_id: official!.id }).select("id").single();
+    try {
+      const { data: partie } = await admin.from("campaigns").insert({ world_id: monde!.id, name: "Partie du mage", ruleset_id: official!.id, mode: "solo", gm_user_id: gm.id }).select("id").single();
+      await admin.from("campaign_members").insert([{ campaign_id: partie!.id, user_id: gm.id, role: "gm" }]);
+      const entite = async (name: string, kind: "character" | "location") => (await admin.from("entities").insert({ world_id: monde!.id, slug: `${name.toLowerCase()}-${Date.now()}`, name, entity_kind: kind, created_by: gm.id }).select("id").single()).data!.id;
+      const [nox, mage, lieu] = [await entite("Nox", "character"), await entite("Mage", "character"), await entite("Tour", "location")];
+      const { error: be } = await admin.from("blocks").insert([
+        {
+          entity_id: nox, block_type: "character", display: { label: "Personnage", layout: "character" }, visibility_level: "players", created_by: gm.id,
+          data: { __v: 1, species: { kind: "rule", key: "human" }, background: null, classes: [{ class: { kind: "rule", key: "fighter" }, level: 1, subclass: null }], abilities: { method: "manual", base: { str: 10, dex: 10, con: 12, int: 10, wis: 10, cha: 10 } }, choices: {}, hp_method: "fixed", portrait_asset_id: null },
+        },
+        {
+          entity_id: mage, block_type: "statblock", display: { label: "Profil", layout: "statblock" }, visibility_level: "players", created_by: gm.id,
+          data: {
+            __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 40 }, speed: "9 m",
+            abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], reactions: [], legendary_actions: [],
+            actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day each: Gust of Wind" }],
+          },
+        },
+      ]);
+      if (be) throw new Error(be.message);
+      await admin.from("campaign_characters").insert({ campaign_id: partie!.id, entity_id: nox, user_id: gm.id, is_pc: true });
+      const sessionId = await getOrOpenSessionForCampaign(client(), partie!.id);
+      const { data: combat } = await admin.from("combats").insert({ campaign_id: partie!.id, session_id: sessionId, name: "Tour", status: "running", round: 1, turn_index: 0 }).select("id").single();
+      const { data: rows } = await admin
+        .from("combat_participants")
+        .insert([
+          { combat_id: combat!.id, source_kind: "entity", entity_id: nox, label: "Nox", initiative: 15, display_order: 1, ac: 10, hp_max: 50, hp_current: 50, temp_hp: 0, is_ally: true, conditions: [], pos_x: 8.5, pos_y: 10 },
+          { combat_id: combat!.id, source_kind: "entity", entity_id: mage, label: "Mage", initiative: 10, display_order: 2, ac: 12, hp_max: 40, hp_current: 40, temp_hp: 0, is_ally: false, conditions: [], pos_x: 10, pos_y: 10 },
+        ])
+        .select("id, label");
+      const scene = enterScene(enterScene(emptyScene(lieu), { entityId: nox, zone: "engaged" }), { entityId: mage, zone: "engaged" });
+      await putSceneState(client(), { campaignId: partie!.id, state: { ...scene, activeCombatId: combat!.id }, updatedBy: gm.id });
+      const tour = await jouerTourDesPnj(client(), { campaignId: partie!.id, callerId: gm.id, pcEntityId: nox, locale: "fr" });
+      expect(JSON.stringify(tour)).toContain("Mage lance Bourrasque vers Nox (action).");
+      const idMage = rows!.find((r) => r.label === "Mage")!.id;
+      const sort = (await admin.from("entity_active_effects").select("payload").eq("combat_participant_id", idMage)).data ?? [];
+      expect(sort.length).toBe(1);
+    } finally {
+      await admin.from("worlds").delete().eq("id", monde!.id);
+    }
+  }, 120000);
 });
