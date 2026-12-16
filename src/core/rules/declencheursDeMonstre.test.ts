@@ -14,6 +14,7 @@ import {
   doitRegurgiter,
   engloutiPar,
   engloutissementDe,
+  projectionDe,
   etatsDeLEngloutie,
   etatsLevesParLaRegurgitation,
   lancerLesDegats,
@@ -519,5 +520,13 @@ describe("V4-184 — l'engloutissement du kraken, dans sa multiattaque", () => {
   });
   it("l'engloutie du kraken n'est pas aveuglée", () => {
     expect(etatsDeLEngloutie("k", false)).toEqual(["restrained", "englouti_par:k"]);
+  });
+});
+
+describe("V4-184 — la Projection du kraken", () => {
+  it("une créature G ou moins qu'il empoigne, lancée à 18 m ; DEX DD 25, 4d8 et À terre, moitié sur une réussite", () => {
+    expect(projectionDe([{ name: "Fling", text: "The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of itself that isn't in the air. Dexterity Saving Throw: DC 25, the creature thrown and each creature in the destination space. Failure: 18 (4d8) Bludgeoning damage, and the target has the Prone condition. Success: Half damage only." }])).toEqual({
+      nom: "Fling", tailleMax: "large", metres: 18, ability: "dex", dd: 25, degats: [{ count: 4, faces: 8, bonus: 0, type: "bludgeoning" }], etat: "prone", moitieSiReussie: true,
+    });
   });
 });

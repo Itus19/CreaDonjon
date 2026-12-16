@@ -199,6 +199,49 @@ function engloutissementParLaMultiattaqueDe(actions: readonly ActionDeFiche[]): 
   return null;
 }
 
+/** V4-184 — la Projection du kraken : qui il lance, jusqu'où, la sauvegarde et les dégâts de la chute. */
+export interface ProfilDeProjection {
+  nom: string;
+  tailleMax: Taille;
+  /** La distance du lancer, en mètres. */
+  metres: number;
+  ability: Ability;
+  dd: number;
+  degats: NpcDamage[];
+  /** Ratée : À terre. */
+  etat: string | null;
+  moitieSiReussie: boolean;
+}
+
+/**
+ * V4-184 — « Fling. The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of
+ * itself … Dexterity Saving Throw: DC 25, the creature thrown … Failure: 18 (4d8) Bludgeoning damage, and the target has
+ * the Prone condition. Success: Half damage only. » Une capacité que la multiattaque utilise.
+ */
+export function projectionDe(actions: readonly ActionDeFiche[]): ProfilDeProjection | null {
+  for (const a of actions) {
+    const t = a.text.replace(/\s+/g, " ");
+    const lance = /throws a (\w+) or smaller creature Grappled by it to a space[^.]*?within (\d+) feet/i.exec(t);
+    const sauvegarde = /(Strength|Dexterity|Constitution) Saving Throw: DC (\d+)/i.exec(t);
+    const tailleMax = lance ? tailleDe(lance[1]!) : null;
+    const ability = sauvegarde ? CARACS[sauvegarde[1]!.toLowerCase()] : undefined;
+    if (!lance || !tailleMax || !sauvegarde || !ability) continue;
+    const echec = /Failure: ([^.]*)\./i.exec(t)?.[1] ?? "";
+    const degats: NpcDamage[] = [...echec.matchAll(/\((\d+)d(\d+)(?:\s*\+\s*(\d+))?\)\s+([A-Za-z]+) damage/gi)].map((m) => ({ count: Number(m[1]), faces: Number(m[2]), bonus: Number(m[3] ?? 0), type: m[4]!.toLowerCase() }));
+    return {
+      nom: a.name,
+      tailleMax,
+      metres: pieds(Number(lance[2])),
+      ability,
+      dd: Number(sauvegarde[2]),
+      degats,
+      etat: /has the Prone condition/i.test(echec) ? "prone" : null,
+      moitieSiReussie: /Success: Half damage/i.test(t),
+    };
+  }
+  return null;
+}
+
 /**
  * V4-184 — « The frog swallows a Small or smaller target it is grappling » : l'engloutissement en action, sans
  * sauvegarde (grenouille et crapaud géants). Les sucs : « at the end of each of the toad's turns », ou « At the end of

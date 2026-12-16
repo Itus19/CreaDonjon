@@ -98,6 +98,8 @@ import {
   priseALaTouche,
   tailleDeLaLigne,
   type ProfilDEngloutissement,
+  projectionDe,
+  type ProfilDeProjection,
   type ProfilDeDivision,
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
@@ -345,6 +347,8 @@ export async function jouerTourDesPnj(
   const regenerations = new Map<string, Regeneration>();
   /** V4-142 : engloutir (action bonus) et se fractionner (réaction), par fiche. */
   const engloutissements = new Map<string, ProfilDEngloutissement>();
+  /** V4-184 : la Projection du kraken, par fiche. */
+  const projections = new Map<string, ProfilDeProjection>();
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
@@ -357,6 +361,10 @@ export async function jouerTourDesPnj(
     const regen = regenerationDesTraits(parsed.data.traits);
     const englouti = engloutissementDe(parsed.data.actions);
     if (englouti) engloutissements.set(b.entity_id, englouti);
+    // V4-184 : la Projection du kraken, quand sa multiattaque l'utilise.
+    const projection = projectionDe(parsed.data.actions);
+    const multiDeLaFiche = parsed.data.actions.find((a) => /^multiattack\b/i.test(a.name.trim()))?.text.toLowerCase() ?? "";
+    if (projection && multiDeLaFiche.includes(abilityName(projection.nom).toLowerCase())) projections.set(b.entity_id, projection);
     const moulinet = moulinetDe(parsed.data.actions);
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
@@ -2523,18 +2531,56 @@ export async function jouerTourDesPnj(
         }
         faits.push(`${pnj.label} referme sa gueule sur ${cible.label}${morsure ? ` : ${morsure}` : ""}.`);
       }
-      retirerMarque(cible, "grappled");
-      if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
-      prisesFinies.push(x.effetId);
-      prises = prises.filter((y) => y !== x);
-      const poses = prisesPosees.findIndex((y) => y.cibleId === cible.id && y.sourceId === pnj.id);
-      if (poses >= 0) prisesPosees.splice(poses, 1);
+      lacherLaPrise(x, cible, pnj);
       await toucher(cible, 0, etatsDeLEngloutie(pnj.id, profil.parLaMultiattaque?.aveugle ?? true));
       if (enAction) engloutisCePassage.add(cible.id);
       const sucs = profil.parAction ? (profil.parAction.recrache ? "ses sucs le rongent à la fin de son prochain tour, puis il le recrache" : "ses sucs le rongent à la fin de chacun de ses tours") : "ses sucs le rongent au début de chacun de ses tours";
       faits.push(
         `${pnj.label} engloutit ${cible.label} (${abilityName(profil.nom)}, ${lu}) : ${cible.label} n'est plus empoigné, mais ${profil.parLaMultiattaque?.aveugle === false ? "" : "aveuglé et "}entravé, ` +
           `à l'abri de tout ce qui vient du dehors ; il ne peut frapper que ${pnj.label}, et ${sucs}.`
+      );
+      return true;
+    }
+    return false;
+  };
+  /** La prise que `pnj` tenait sur `cible` prend fin (engloutie, lancée) : plus empoignée, ni entravée par elle. */
+  const lacherLaPrise = (x: (typeof prises)[number], cible: CombatParticipantRow, pnj: CombatParticipantRow) => {
+    retirerMarque(cible, "grappled");
+    if (clesDEtats(cible).includes(MARQUE_ENTRAVE_PAR_PRISE)) retirerMarque(cible, MARQUE_ENTRAVE_PAR_PRISE);
+    prisesFinies.push(x.effetId);
+    prises = prises.filter((y) => y !== x);
+    const poses = prisesPosees.findIndex((y) => y.cibleId === cible.id && y.sourceId === pnj.id);
+    if (poses >= 0) prisesPosees.splice(poses, 1);
+  };
+  /**
+   * V4-184 — la Projection du kraken (une capacité de sa multiattaque) : il lance une proie qu'il empoigne, assez petite,
+   * le personnage d'abord. La prise prend fin ; elle vole droit loin de lui (`pousseeDuPnj`), puis fait sa sauvegarde :
+   * ratée, les dégâts de la chute et À terre ; réussie, la moitié. Dés du serveur. Rend `true` s'il a lancé quelqu'un.
+   */
+  const projeter = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const profil = pnj.entity_id ? projections.get(pnj.entity_id) : undefined;
+    if (!profil || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    const tenues = prises.filter((x) => x.sourceId === pnj.id).sort((a, b) => Number(b.cibleId === pj.id) - Number(a.cibleId === pj.id));
+    for (const x of tenues) {
+      const cible = lignes.find((l) => l.id === x.cibleId);
+      if (!cible || (pv.get(cible.id) ?? 0) <= 0) continue;
+      const taille = await tailleDeLaCible(cible);
+      if (taille && TAILLES.indexOf(taille) > TAILLES.indexOf(profil.tailleMax)) continue;
+      lacherLaPrise(x, cible, pnj);
+      const vol = await pousseeDuPnj(pnj, cible, profil.metres, { quoi: abilityName(profil.nom), sansLimiteDeTaille: true });
+      const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(cible), profil.ability) ?? undefined }, etatsActuels(cible))[profil.ability] ?? null;
+      const jet = resoudreJetPnj(await sauvegardeDe(cible, profil.ability), profil.dd, serverRng, issueEnForceAffaiblie(issue, profil.ability, etatsActuels(cible)));
+      const parts = lancerLesDegats(profil.degats, serverRng)
+        .map((y) => ({ ...y, montant: jet.reussi ? (profil.moitieSiReussie ? Math.floor(y.montant / 2) : 0) : y.montant }))
+        .filter((y) => y.montant > 0);
+      const etats = !jet.reussi && profil.etat ? [profil.etat] : [];
+      if (parts.length === 0 && etats.length > 0) await toucher(cible, 0, etats);
+      for (const [i, y] of parts.entries()) await toucher(cible, y.montant, i === 0 ? etats : [], [y.type]);
+      const lu = `sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}`;
+      const degats = parts.map((y) => `${y.montant} dégâts ${DAMAGE_TYPE_LABELS_FR[y.type] ?? y.type}`).join(" et ");
+      faits.push(
+        `${pnj.label} lance ${cible.label} (${abilityName(profil.nom)}) : ${vol} ${cible.label} ${jet.reussi ? "réussit" : "rate"} sa ${lu}` +
+          `${degats ? ` : ${degats}` : ""}${etats.length > 0 ? `${degats ? " et" : " :"} ${etats.map(etatFr).join(", ")}` : ""}.`
       );
       return true;
     }
@@ -4243,7 +4289,9 @@ export async function jouerTourDesPnj(
     // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).
     // V4-184 : ou l'engloutissement du kraken, s'il tient une proie (« uses Fling, Lightning Strike, or Swallow »).
     const avaleParLaMulti = engloutissements.get(pnj.entity_id)?.parLaMultiattaque !== undefined && (await engloutirApres(pnj, "multi"));
-    if (!avaleParLaMulti && multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
+    // Sinon, la Projection d'une proie qu'il tient encore (son ventre plein, ou elle seule à sa portée).
+    const projete = !avaleParLaMulti && projections.has(pnj.entity_id) && (await projeter(pnj));
+    if (!avaleParLaMulti && !projete && multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
     if (await actionDeFougue(cible, bonusAbri)) break;
     // V4-67 : il vient d'attaquer ; le personnage peut lâcher ce qu'il tenait prêt (« s'il attaque »).

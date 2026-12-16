@@ -236,6 +236,14 @@ FICHES.kraken = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.krakenSansGueule = {
+  ...(FICHES.kraken as Record<string, unknown>),
+  actions: [
+    { name: "Multiattack", text: "The kraken makes two Tentacle attacks and uses Fling or Lightning Strike." },
+    { name: "Tentacle", text: "Melee Attack Roll: +17, reach 30 ft. Hit: 5 (1d4 + 3) Bludgeoning damage. The target has the Grappled condition (escape DC 20) from one of ten tentacles, and it has the Restrained condition until the grapple ends." },
+    { name: "Fling", text: "The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of itself that isn't in the air. Dexterity Saving Throw: DC 25, the creature thrown and each creature in the destination space. Failure: 3 (1d4) Bludgeoning damage, and the target has the Prone condition. Success: Half damage only." },
+  ],
+};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -645,5 +653,17 @@ describe("V4-184 — le kraken engloutit dans sa multiattaque", () => {
     expect(faits).toContain("le kraken engloutit Ysolde (Swallow, dans sa multiattaque ; sauvegarde de Dextérité : 10 (dé : 10) contre DD 25) : Ysolde n'est plus empoigné, mais entravé,");
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "englouti_par:p-kraken" });
     expect(effetsAppliques).not.toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "blinded" });
+  });
+});
+
+describe("V4-184 — la Projection du kraken", () => {
+  it("ses tentacules empoignent, puis il lance sa proie : la prise prend fin, la chute la blesse et la jette à terre", async () => {
+    lignes = [pj(), { id: "p-kraken", entity_id: "krakenSansGueule", label: "le kraken", is_ally: false, initiative: 10, display_order: 1, hp_current: 481, hp_max: 481, ac: 18, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits.match(/avec Tentacle/g)?.length).toBe(2);
+    expect(faits).toContain("le kraken lance Ysolde (Fling) : Fling : Ysolde recule de");
+    expect(faits).toContain("Ysolde rate sa sauvegarde de Dextérité : 10 (dé : 10) contre DD 25 : 10 dégâts contondants et à terre.");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "grappled" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
   });
 });
