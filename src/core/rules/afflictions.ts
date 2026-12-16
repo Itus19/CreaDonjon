@@ -335,6 +335,14 @@ export interface Exposition extends Pose {
 export function exposerAuPoison(poison: Poison, x: Exposition, jets: Jets): Consequence {
   const c = consequenceVide();
   if (poison.basique) {
+    // V4-132 (SRD 5.1) : la fiole de 2014 laisse un jet de sauvegarde (Constitution DD 10) ; réussi, rien.
+    if (poison.sauvegarde) {
+      const total = jets.sauvegarde(poison.sauvegarde.caracteristique, "normal");
+      if (total >= poison.sauvegarde.dd) {
+        c.faits.push(`${x.qui} résiste au ${poison.nom.toLowerCase()} (sauvegarde ${total} contre DD ${poison.sauvegarde.dd}).`);
+        return c;
+      }
+    }
     c.degats.push({ porteur: x.porteur, montant: lancer(poison.basique.degats, jets), type: poison.basique.degats.type });
     c.faits.push(`${x.qui} subit le ${poison.nom.toLowerCase()} : ${c.degats[0]!.montant} dégâts de poison.`);
     return c;

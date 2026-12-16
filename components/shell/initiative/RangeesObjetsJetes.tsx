@@ -54,7 +54,11 @@ export default function RangeesObjetsJetes({
         return;
       }
       const r = await activerRegle(entityId!, { campaignId: contexte.campaignId, ruleKey: o.cle, activationId: o.activationId, variantId: null, targetParticipantIds: cible ? [cible] : [] }, t("erreurObjet"));
-      const verdicts = r.targets.filter((c) => c.saved !== null).map((c) => (c.saved ? t("esquive", { nom: c.label }) : t("subit", { nom: c.label })));
+      const verdicts = r.targets.flatMap((c) => [
+        // V4-132 (SRD 5.1) : la fiole de 2014 se lance par un jet d'attaque.
+        ...(c.hit === undefined ? [] : [c.hit === null ? t("sansCa", { nom: c.label }) : c.hit ? t("touche", { nom: c.label }) : t("manque", { nom: c.label })]),
+        ...(c.saved === null ? [] : [c.saved ? t("esquive", { nom: c.label }) : t("subit", { nom: c.label })]),
+      ]);
       setResultat({ id: o.inventoryId, texte: [...verdicts, ...r.changes].join(" "), erreur: false });
       setOuvert(null);
       contexte.apresJet();

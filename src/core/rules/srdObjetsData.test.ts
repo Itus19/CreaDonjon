@@ -51,3 +51,26 @@ describe("data/srd/objets-2024.json", () => {
     expect(nombresFixes(l!, 3)).toEqual({ dc: 15 });
   });
 });
+
+/** V4-132 — `data/srd/objets-2014.json` : les objets jetés ou posés du SRD 5.1, selon leurs règles de 2014. */
+describe("data/srd/objets-2014.json", () => {
+  const RAW_2014 = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2014.json"), "utf-8")) as Record<string, Entree>;
+  const SRD_2014 = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/srd-2014.json"), "utf-8")) as Record<string, { index?: string }[]>;
+  const equipement = new Set((SRD_2014.Equipment ?? []).map((m) => m.index));
+  const entrees2014 = Object.entries(RAW_2014).filter(([k]) => !k.startsWith("_"));
+
+  it.each(entrees2014)("%s : un objet du SRD 5.1, à l'activation valide qui le consomme", (cle, e) => {
+    expect(equipement.has(cle)).toBe(true);
+    const block = zActivationBlockData.parse(e.activation);
+    expect(block.activations[0]!.cost.consume_item?.key).toBe(cle);
+    // 2014 : une action, jamais le remplacement d'une attaque.
+    expect(block.activations[0]!.cost.action).toBe("action");
+  });
+
+  it("les fioles se lancent par un jet d'attaque d'arme improvisée (Dextérité, sans maîtrise)", () => {
+    for (const cle of ["acid-vial", "alchemists-fire-flask", "holy-water-flask"]) {
+      const effet = zActivationBlockData.parse(RAW_2014[cle]!.activation).activations[0]!.effects[0]!;
+      expect(effet).toMatchObject({ action: "attack", reach: "ranged", source: "weapon", bonus: { op: "ref", name: "ability.dex" } });
+    }
+  });
+});

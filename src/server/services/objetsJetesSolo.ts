@@ -2,10 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { EN_FEU, gesteDObjet, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, objetPoseNomme, secoursDemande } from "@/src/core/rules/objetsJetes";
+import { EN_FEU, estFeuGregeois, extinctionDe, gesteDObjet, objetCommun, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, objetPoseNomme, secoursDemande } from "@/src/core/rules/objetsJetes";
 import { lireLesZones, liberationsDeLaLigne, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
 import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
-import { ramasserLObjet, retendreLePiege } from "@/src/server/services/secoursALaTable";
+import { eteindreLesFlammes, ramasserLObjet, retendreLePiege } from "@/src/server/services/secoursALaTable";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -74,7 +74,9 @@ export async function objetJeteSolo(
     cibles = [cible.id];
   }
 
-  const paye = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: COUT[geste.activationId] ?? { kind: "action" }, attacksPerAction: p.ctx.sheet.attacksPerAction, callerId: p.callerId });
+  // V4-132 (SRD 5.1) : une fiole de 2014 se lance par une action, pas en remplaçant une attaque.
+  const deLEdition2014 = objetCommun(geste.key) !== geste.key;
+  const paye = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: deLEdition2014 ? { kind: "action" } : (COUT[geste.activationId] ?? { kind: "action" }), attacksPerAction: p.ctx.sheet.attacksPerAction, callerId: p.callerId });
   if (paye && "interdit" in paye && paye.interdit) return { geste: paye, fait: `${nom} ne peut pas se servir de ${objet.toLowerCase()} : ${paye.interdit}.` };
   const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
   const r = await activateFeature(supabase, {
@@ -102,7 +104,20 @@ export async function objetJeteSolo(
   }
 
   const issue = r.targets
-    .map((t) => (t.saved === null ? null : t.saved ? `${t.label} esquive` : `${t.label} est touché${t.applied.length > 0 ? ` (${t.applied.join(", ")})` : ""}`))
+    .map((t) =>
+      // V4-132 (SRD 5.1) : la fiole de 2014 se lance par un jet d'attaque, contre la CA de la cible.
+      t.hit !== undefined
+        ? t.hit === null
+          ? `${t.label} : CA inconnue`
+          : t.hit
+            ? `${t.label} est touché${t.applied.length > 0 ? ` (${t.applied.join(", ")})` : ""}`
+            : `${t.label} est manqué`
+        : t.saved === null
+          ? null
+          : t.saved
+            ? `${t.label} esquive`
+            : `${t.label} est touché${t.applied.length > 0 ? ` (${t.applied.join(", ")})` : ""}`,
+    )
     .filter((x): x is string => x !== null);
   const fait =
     geste.activationId === "throw"
@@ -125,7 +140,17 @@ async function secoursSolo(
 ): Promise<ObjetJeteJoue | null> {
   const nom = p.ctx.entityName;
   if (secours === "extinguish") {
-    if (!p.ctx.activeEffects.some((e) => e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU)) return null;
+    const feu = p.ctx.activeEffects.find((e) => estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU);
+    if (!feu) return null;
+    // V4-132 (SRD 5.1) : la flasque de 2014 s'éteint par un test de Dextérité DD 10 : le même service que la table.
+    if (extinctionDe(feu.ruleKey ?? "").kind === "check") {
+      const lu = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+      if (!lu) return null;
+      const r = await eteindreLesFlammes(supabase, { campaignId: p.campaignId, combatId: lu.ligne.combat_id, participantId: lu.ligne.id, userId: p.callerId });
+      const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+      const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
+      return { geste, fait: r.ok ? r.phrase : `${nom} n'arrive pas à éteindre les flammes (${r.reason}).` };
+    }
     const paye = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId, cout: { kind: "action" }, attacksPerAction: p.ctx.sheet.attacksPerAction, callerId: p.callerId });
     if (!paye) return null;
     if ("interdit" in paye && paye.interdit) return { geste: paye, fait: `${nom} ne peut pas éteindre les flammes : ${paye.interdit}.` };

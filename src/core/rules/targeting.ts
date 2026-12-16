@@ -120,6 +120,8 @@ export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement
   caltrops: { placement: 1.5, parTour: 0 },
   "ball-bearings": { placement: 3, parTour: 0 },
   "hunting-trap": { placement: 1.5, parTour: 0 },
+  // SRD 5.1 : le sac de billes a sa propre clé.
+  "ball-bearings-bag-of-1000": { placement: 3, parTour: 0 },
 };
 
 /** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */

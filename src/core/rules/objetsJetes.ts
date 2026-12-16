@@ -12,8 +12,46 @@ import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { aPorteeDeMain, zoneQuiRetient, type ZonePosee } from "./zones";
 import type { Point } from "./geometry";
 
-/** Les six fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose. */
-export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "caltrops", "ball-bearings", "hunting-trap"] as const;
+/**
+ * Les six fiches du SRD 5.2.1 qui agissent quand on les jette ou qu'on les pose,
+ * puis les clés du SRD 5.1 (2014) qui en diffèrent (`data/srd/objets-2014.json` ;
+ * chausse-trappes et piège y ont la même clé).
+ */
+export const OBJETS_JETES_OU_POSES = ["acid", "alchemists-fire", "holy-water", "caltrops", "ball-bearings", "hunting-trap", "acid-vial", "alchemists-fire-flask", "holy-water-flask", "ball-bearings-bag-of-1000"] as const;
+export type CleDObjetJete = (typeof OBJETS_JETES_OU_POSES)[number];
+
+/** V4-132 — la fiche du SRD 5.1 et celle du SRD 5.2.1 du même objet : la clé de 2024. */
+const MEME_OBJET_2014: Partial<Record<CleDObjetJete, CleDObjetJete>> = {
+  "acid-vial": "acid",
+  "alchemists-fire-flask": "alchemists-fire",
+  "holy-water-flask": "holy-water",
+  "ball-bearings-bag-of-1000": "ball-bearings",
+};
+/** La clé commune d'un objet jeté ou posé (celle du SRD 5.2.1), quelle que soit l'édition de sa fiche ; `null` : un autre objet. */
+export function objetCommun(cle: string): CleDObjetJete | null {
+  if (!(OBJETS_JETES_OU_POSES as readonly string[]).includes(cle)) return null;
+  return MEME_OBJET_2014[cle as CleDObjetJete] ?? (cle as CleDObjetJete);
+}
+
+/** Le feu grégeois, dans l'une ou l'autre édition. */
+export const estFeuGregeois = (ruleKey: string | undefined | null): boolean => ruleKey !== undefined && ruleKey !== null && objetCommun(ruleKey) === "alchemists-fire";
+
+/**
+ * S'éteindre, selon l'édition de la fiche : en 2024, une action, À terre, et
+ * les flammes s'éteignent ; en 2014 (`alchemists-fire-flask`), une action et un
+ * test de Dextérité DD 10, qui seul les éteint.
+ */
+export type Extinction = { kind: "prone" } | { kind: "check"; ability: "dex"; dc: number };
+export function extinctionDe(ruleKey: string): Extinction {
+  return ruleKey === "alchemists-fire-flask" ? { kind: "check", ability: "dex", dc: 10 } : { kind: "prone" };
+}
+
+/**
+ * V4-132 (SRD 5.1) — les chausse-trappes de 2014 : le dégât qu'elles font
+ * retire 3 m à la Vitesse jusqu'à ce que la créature regagne au moins 1 PV.
+ */
+export const MARQUE_PIEDS_BLESSES = "pieds-blesses";
+export const PIEDS_BLESSES_METRES = 3;
 
 /**
  * « Vitesse 0 jusqu'au début de son prochain tour » (chausse-trappes, piège à
@@ -45,13 +83,17 @@ const LANCER = /\b(je (lance|jette|balance|projette|envoie|fracasse|brise)|j'(as
 const POSER = /\b(je (pose|repands|seme|eparpille|disperse|tends|installe|place|deverse)|j'(eparpille|installe)|poser|repandre|semer|eparpiller|tendre)\b/;
 
 /** Ce qui nomme chaque objet dans une phrase, et le geste qu'il demande. */
-const LEXIQUE: Record<(typeof OBJETS_JETES_OU_POSES)[number], { mots: RegExp; verbe: RegExp; activationId: string }> = {
+const LEXIQUE: Record<CleDObjetJete, { mots: RegExp; verbe: RegExp; activationId: string }> = {
   acid: { mots: /\b(fiole d'acide|acide)\b|\bacid\b/, verbe: LANCER, activationId: "throw" },
   "alchemists-fire": { mots: /\bfeu gregeois\b|\balchemist/, verbe: LANCER, activationId: "throw" },
   "holy-water": { mots: /\beau benite\b|\bholy water\b/, verbe: LANCER, activationId: "throw" },
   caltrops: { mots: /\bchausse-?trap+es?\b|\bcaltrops\b/, verbe: POSER, activationId: "spread" },
   "ball-bearings": { mots: /\bbilles\b|\bball bearings\b/, verbe: POSER, activationId: "spill" },
   "hunting-trap": { mots: /\bpiege( a machoires)?\b|\bhunting trap\b/, verbe: POSER, activationId: "set" },
+  "acid-vial": { mots: /\b(fiole d'acide|acide)\b|\bacid\b/, verbe: LANCER, activationId: "throw" },
+  "alchemists-fire-flask": { mots: /\bfeu gregeois\b|\balchemist/, verbe: LANCER, activationId: "throw" },
+  "holy-water-flask": { mots: /\beau benite\b|\bholy water\b/, verbe: LANCER, activationId: "throw" },
+  "ball-bearings-bag-of-1000": { mots: /\bbilles\b|\bball bearings\b/, verbe: POSER, activationId: "spill" },
 };
 
 /**
@@ -104,7 +146,7 @@ export function armesAEnduire(sac: readonly ArmeDuSac[]): ArmeDuSac[] {
 }
 
 /** V4-132 — les objets qu'on pose et qu'on peut ramasser : leur zone disparaît, l'objet revient au sac. */
-export const OBJETS_POSES = ["caltrops", "ball-bearings", "hunting-trap"] as const;
+export const OBJETS_POSES = ["caltrops", "ball-bearings", "hunting-trap", "ball-bearings-bag-of-1000"] as const;
 
 export interface Ramassage {
   zoneId: string;
@@ -135,9 +177,9 @@ export function ramassagesPossibles(
   return out;
 }
 
-/** V4-132 — l'objet posé qu'une phrase nomme (« je ramasse les billes ») ; `null` : aucun, ou plusieurs. */
-export function objetPoseNomme(texte: string): (typeof OBJETS_POSES)[number] | null {
+/** V4-132 — l'objet posé qu'une phrase nomme (« je ramasse les billes »), en clé commune (`objetCommun`) ; `null` : aucun, ou plusieurs. */
+export function objetPoseNomme(texte: string): CleDObjetJete | null {
   const t = plat(texte);
-  const nommes = OBJETS_POSES.filter((k) => LEXIQUE[k].mots.test(t));
+  const nommes = [...new Set(OBJETS_POSES.filter((k) => LEXIQUE[k].mots.test(t)).map((k) => objetCommun(k)!))];
   return nommes.length === 1 ? nommes[0]! : null;
 }

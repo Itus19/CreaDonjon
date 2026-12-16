@@ -239,4 +239,21 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     // Plus en feu : rien à éteindre.
     expect(await eteindreLesFlammes(client(gm), { campaignId, combatId, participantId: ligne.Ours, userId: gm.id })).toEqual({ ok: false, reason: "not_burning" });
   }, 60000);
+  it("V4-132 (SRD 5.1) : la flasque de 2014 s'éteint par un test de Dextérité DD 10, sans tomber À terre", async () => {
+    await admin.from("combat_participants").update({ conditions: [] }).eq("id", ligne.Ours);
+    const payload = { effectId: "burning", activationId: "throw", source: mira, conditions: [], endsOn: [], concentration: false, tokenGrants: "extinguish", tokenUsesLeft: 1, startedRound: 1, periodic: [{ when: "turn_start", kind: "damage", amount: { op: "dice", count: 1, faces: 4 }, damage_type: "fire" }] };
+    const { error: ee } = await admin.from("entity_active_effects").insert({ campaign_id: campaignId, combat_participant_id: ligne.Ours, source_kind: "feature", source_key: "alchemists-fire-flask", label: "En feu", modifiers: [] as unknown as Json, duration: { remainingRounds: null, untilTurnEnd: null, untilRest: false } as unknown as Json, payload: payload as unknown as Json });
+    if (ee) throw new Error(ee.message);
+    const plan = await lireZonesDuPlan(client(gm), { campaignId, combatId, userId: gm.id });
+    expect(plan.ok && plan.extinctions.some((x) => x.participantId === ligne.Ours)).toBe(true);
+    const r = await eteindreLesFlammes(client(gm), { campaignId, combatId, participantId: ligne.Ours, userId: gm.id });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.phrase).toMatch(/Dextérité/);
+    const { data: ours } = await admin.from("combat_participants").select("conditions").eq("id", ligne.Ours).single();
+    expect(ours?.conditions).not.toContain("prone");
+    const { count } = await admin.from("entity_active_effects").select("id", { count: "exact", head: true }).eq("combat_participant_id", ligne.Ours).eq("source_key", "alchemists-fire-flask");
+    expect(count).toBe(r.eteint ? 0 : 1);
+    await admin.from("entity_active_effects").delete().eq("combat_participant_id", ligne.Ours).eq("source_key", "alchemists-fire-flask");
+  }, 60000);
 });

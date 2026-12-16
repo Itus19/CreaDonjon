@@ -5,7 +5,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
+import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
 import { coutDuPas, enPleinSoleilDansLesZones, etatsDeLaScene, pointADistance, zonesAllumees, zonesDAuraDites, tailleDuMur, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murEntre, toucheParLaZone, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -182,9 +182,9 @@ export function extinctionsDesLignes(effets: readonly ActiveDurableEffect[], pcE
   });
 }
 
-/** V4-132 — l'effet « En feu » du feu grégeois. */
+/** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */
 export function estEnFeu(e: Pick<ActiveDurableEffect, "ruleKey" | "effectId">): boolean {
-  return e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU;
+  return estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU;
 }
 
 /**

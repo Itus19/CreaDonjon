@@ -13,6 +13,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
 import { serverRng } from "@/src/server/services/rng";
+import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import type { Locale } from "@/src/i18n/request";
 
@@ -90,11 +91,13 @@ export async function poisonAuCoupDeLaTable(
   for (const e of coup.consequence.remplacer) await updateFeatureEffect(supabase, e.instanceId, { payload: effectToRow(e, e.ruleKey ?? "affliction").payload as unknown as Json });
 
   if (coup.poison.basique) {
+    // V4-132 (SRD 5.1) : la fiole de 2014 laisse une sauvegarde à la cible, lue sur sa ligne (dés du serveur, règle 8).
+    const bonus = coup.poison.sauvegarde
+      ? (await targetSaveBonus(supabase, { target: p.cible, isPc: !p.cleCible.startsWith("participant:"), ability: coup.poison.sauvegarde.caracteristique, campaignId: p.campaignId, worldId: p.ctx.worldId, locale: "fr" })).bonus
+      : 0;
     const jets: Jets = {
       de: (faces) => serverRng.nextInt(faces) + 1,
-      sauvegarde: () => {
-        throw new Error("le poison basique ne demande pas de sauvegarde");
-      },
+      sauvegarde: () => serverRng.nextInt(20) + 1 + bonus,
     };
     const c = exposerAuPoison(coup.poison, { porteur: p.cleCible, source: p.ctx.entityId, qui: p.cible.label, round: null, maintenant: 0 }, jets);
     return { effects: c.degats.map((d) => ({ action: "deal_damage" as const, who: p.cleCible, amount: d.montant, damage_type: d.type })), faits: c.faits };

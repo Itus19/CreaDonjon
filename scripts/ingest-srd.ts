@@ -1599,8 +1599,11 @@ const SRD_OBJETS: Record<string, { receives?: string; resources?: unknown[]; act
   readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")
 );
 
-function objetBlocks(index: string): EntryBlock[] {
-  const authored = index.startsWith("_") ? undefined : SRD_OBJETS[index];
+/** V4-132 — les objets jetés ou posés du SRD 5.1 (2014), selon leurs règles de 2014 (`data/srd/objets-2014.json`). */
+const SRD_OBJETS_2014: typeof SRD_OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2014.json"), "utf-8"));
+
+function objetBlocks(index: string, edition: "2014" | "2024" = "2024"): EntryBlock[] {
+  const authored = index.startsWith("_") ? undefined : (edition === "2014" ? SRD_OBJETS_2014 : SRD_OBJETS)[index];
   if (!authored) return [];
   const blocks: EntryBlock[] = [];
   if (authored.resources) {
@@ -2517,6 +2520,8 @@ function transformEntry(
   // V4-59 (ADR 0157) : ce que fait l'objet magique, en briques (`data/srd/objets-2024.json`).
   // V4-132 : aussi les objets ordinaires jetés ou posés (Acide, Chausse-trappes…), écrits dans le même fichier.
   if ((entryType === "magic_item" || entryType === "item") && sourceAttribution === "SRD 5.2.1") blocks.push(...objetBlocks(String(entry.index)));
+  // V4-132 : les mêmes objets du SRD 5.1, avec leurs règles de 2014.
+  if (entryType === "item" && sourceAttribution === "SRD 5.1") blocks.push(...objetBlocks(String(entry.index), "2014"));
 
   if (entryType === "monster") {
     const statBlock = statBlockBlock(entry);

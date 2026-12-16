@@ -12,7 +12,7 @@ import { getCombatById, getCombatParticipantById, listCombatParticipants, listPl
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
-import { rollSkillCheck } from "@/src/server/services/checkRolls";
+import { rollAbilityCheck, rollSkillCheck } from "@/src/server/services/checkRolls";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { evaluate } from "@/src/core/formula/evaluate";
@@ -91,7 +91,13 @@ export async function seLibererDeLaZone(
   const skill = liberation.skill && liberation.skill in SKILL_ABILITIES ? (liberation.skill as Skill) : null;
   let reussi: boolean | null;
   let detail: string;
-  if (estPj && skill) {
+  if (estPj && !skill) {
+    // V4-132 (SRD 5.1) : un test de caractéristique seul (le piège de 2014 : Force DD 13), lancé sur la fiche du PJ.
+    const t = await testDeCaracteristique(supabase, { campaignId: params.campaignId, ligne, estPj, ability: liberation.ability, dc: liberation.dc, userId: params.userId, locale: params.locale });
+    if (!t) return { ok: false, reason: "not_found" };
+    reussi = t.reussi;
+    detail = t.detail;
+  } else if (estPj && skill) {
     // Un PJ : le jet de sa fiche, inscrit au volet des dés ; une fenêtre de réaction ouverte laisse le verdict en suspens.
     const jet = await rollSkillCheck(supabase, { entityId: ligne.entity_id!, campaignId: params.campaignId, callerId: params.userId, advantage: "normal", dc: liberation.dc, hidden: false, locale: params.locale, skill });
     if (!jet.ok) return { ok: false, reason: "not_found" };
@@ -183,4 +189,29 @@ export async function seLibererDeLaZone(
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   }
   return { ok: true, reussi, phrase, over, interdit: null };
+}
+
+/**
+ * V4-132 — un test de caractéristique contre un DD, en combat : un PJ le lance
+ * sur sa fiche (inscrit au volet des dés ; une fenêtre de réaction ouverte laisse
+ * le verdict en suspens, `null`), un PNJ par son bloc de stats (10 faute de
+ * bloc), avec les états de sa ligne. Dés du serveur (règle 8). `null` : la
+ * fiche du PJ est introuvable.
+ */
+export async function testDeCaracteristique(
+  supabase: TypedClient,
+  p: { campaignId: string; ligne: CombatParticipantRow; estPj: boolean; ability: Liberation["ability"]; dc: number; userId: string; locale: Locale },
+): Promise<{ reussi: boolean | null; detail: string } | null> {
+  const nom = NOMS_DE_CARAC[p.ability];
+  if (p.estPj && p.ligne.entity_id) {
+    const jet = await rollAbilityCheck(supabase, { entityId: p.ligne.entity_id, campaignId: p.campaignId, callerId: p.userId, advantage: "normal", dc: p.dc, hidden: false, locale: p.locale, ability: p.ability });
+    if (!jet.ok) return null;
+    return jet.roll.rollWindowId ? { reussi: null, detail: `${nom} en attente d'une réaction` } : { reussi: jet.roll.verdict === "success", detail: `${nom} : ${jet.roll.total} contre DD ${p.dc}` };
+  }
+  const blocs = p.ligne.rule_key ? await loadMonsterBlocks(supabase, { worldId: (await getCampaign(supabase, p.campaignId))?.worldId ?? "", ruleKey: p.ligne.rule_key, locale: p.locale }) : null;
+  const caracs = blocs?.statBlock?.abilities ?? { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  const mod = Math.floor((caracs[p.ability] - 10) / 2);
+  const issue = testSelonEtats(etatsDeLaLigne(p.ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId)), { ability: p.ability }).avantage;
+  const jet = resoudreJetPnj(mod, p.dc, serverRng, issue, p.ligne.conditions as readonly unknown[] | null);
+  return { reussi: jet.reussi, detail: jet.automatique ? `${nom} : raté d'office` : `${nom} : ${jet.total} (dé : ${jet.naturel}) contre DD ${p.dc}` };
 }

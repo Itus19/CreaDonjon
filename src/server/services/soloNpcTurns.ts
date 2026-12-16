@@ -132,7 +132,8 @@ import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/botte
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
 import { lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { EN_FEU, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
@@ -2530,7 +2531,15 @@ export async function jouerTourDesPnj(
       continue;
     }
     // V4-132 : en feu, il prend son action pour s'éteindre (il se jette À terre et se roule au sol), comme le dit la règle.
-    const flammes = (pv.get(pnj.id) ?? 0) > 0 ? effetsDuCombatLus?.find((e) => e.bearer === `participant:${pnj.id}` && e.ruleKey === "alchemists-fire" && e.effectId === EN_FEU) : undefined;
+    const flammes = (pv.get(pnj.id) ?? 0) > 0 ? effetsDuCombatLus?.find((e) => e.bearer === `participant:${pnj.id}` && estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) : undefined;
+    const extinction = flammes ? extinctionDe(flammes.ruleKey ?? "") : null;
+    if (flammes && extinction?.kind === "check") {
+      // V4-132 (SRD 5.1) : la flasque de 2014 s'éteint par un test de Dextérité DD 10 (dés du serveur, règle 8).
+      const t = await testDeCaracteristique(supabase, { campaignId: params.campaignId, ligne: pnj, estPj: false, ability: extinction.ability, dc: extinction.dc, userId: params.callerId, locale: params.locale ?? "fr" });
+      if (t?.reussi) await deleteFeatureEffect(supabase, flammes.instanceId);
+      faits.push(t?.reussi ? `${pnj.label} éteint ses flammes (${t.detail}).` : `${pnj.label} n'arrive pas à éteindre ses flammes${t ? ` (${t.detail})` : ""}.`);
+      continue;
+    }
     if (flammes) {
       await deleteFeatureEffect(supabase, flammes.instanceId);
       if (!clesDEtats(pnj).includes("prone")) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "prone" });

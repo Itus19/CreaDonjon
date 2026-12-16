@@ -136,12 +136,18 @@ export interface ActivateFeatureSuccess {
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
    * restent au MJ) ; `save` n'est rempli que pour le MJ.
    */
-  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number } }[];
+  /** V4-132 (SRD 5.1) : `hit`, le verdict d'un jet d'attaque de l'activation (`null` : CA inconnue). */
+  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
+/** V4-132 (SRD 5.1) : la liste fait-elle un jet d'attaque (la fiole lancée de 2014) ? La CA des cibles est alors lue. */
+function faitUneAttaque(effects: readonly EffectNode[]): boolean {
+  return effects.some((e) => e.action === "attack" || effectBranches(e).some((b) => faitUneAttaque(b)));
+}
+
 function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
@@ -478,11 +484,14 @@ export async function activateFeature(
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
   const abilities = savedAbilities(effectNodes);
+  const attaque = faitUneAttaque(effectNodes);
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
     // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
     const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
+    // V4-132 (SRD 5.1) : un jet d'attaque se tranche contre la CA de la ligne ; inconnue, il reste sans verdict.
+    if (attaque && p.ac !== null) numbers["ac"] = p.ac;
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -945,11 +954,13 @@ export async function activateFeature(
   const targets = cibles.map((id) => {
     const key = `participant:${id}`;
     const sauvegarde = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === key);
+    const attaque = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack" && e.who === key);
     return {
       participantId: id,
       label: participants.find((p) => p.id === id)?.label ?? id,
       saved: sauvegarde ? sauvegarde.passed : null,
       applied: plan.plan.applied.filter((a) => a.bearer === key).map((a) => a.label),
+      ...(attaque ? { hit: attaque.hit } : {}),
       ...(params.callerIsGm && sauvegarde ? { save: { roll: sauvegarde.roll, total: sauvegarde.total, dc: sauvegarde.dc } } : {}),
     };
   });

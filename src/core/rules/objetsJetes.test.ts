@@ -7,12 +7,14 @@ import { planActivation } from "./activation";
 import { SeededRng } from "../dice/rng";
 import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
-import { armesAEnduire, EN_FEU, objetPoseNomme, ramassagesPossibles, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
+import { armesAEnduire, EN_FEU, estFeuGregeois, extinctionDe, MARQUE_PIEDS_BLESSES, objetCommun, objetPoseNomme, ramassagesPossibles, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
-const bloc = (cle: string) => zActivationBlockData.parse(OBJETS[cle]?.activation);
+/** V4-132 : les clés propres au SRD 5.1 (fiole, flasque, sac de 1000 billes) se lisent dans `objets-2014.json`. */
+const OBJETS_2014 = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2014.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+const bloc = (cle: string) => zActivationBlockData.parse((OBJETS[cle] ?? OBJETS_2014[cle])?.activation);
 
 const acteur = (numbers: Record<string, number> = {}) => ({ hp: 10, maxHp: 10, conditions: [], features: [], numbers, effects: [] });
 function ctx(): TriggerContext {
@@ -291,5 +293,58 @@ describe("V4-132 — ramasser un objet posé", () => {
   it("une zone d'une autre règle (la Toile) ne se ramasse pas", () => {
     const toile = { ...posee("caltrops"), ruleKey: "web" } as ZonePosee;
     expect(ramassagesPossibles([toile], a(0), [])).toEqual([]);
+  });
+});
+
+describe("V4-132 — les fiches du SRD 5.1 (2014)", () => {
+  const sac2014 = [{ key: "acid-vial" }, { key: "ball-bearings-bag-of-1000" }, { key: "alchemists-fire-flask" }];
+
+  it("la phrase vise la fiole de 2014 comme celle de 2024", () => {
+    expect(gesteDObjet("je lance une fiole d'acide sur le gobelin", sac2014)).toEqual({ key: "acid-vial", activationId: "throw" });
+    expect(gesteDObjet("je répands mes billes", sac2014)).toEqual({ key: "ball-bearings-bag-of-1000", activationId: "spill" });
+  });
+
+  it("clé commune, feu grégeois et extinction selon l'édition", () => {
+    expect(objetCommun("ball-bearings-bag-of-1000")).toBe("ball-bearings");
+    expect(objetCommun("caltrops")).toBe("caltrops");
+    expect(objetCommun("rope")).toBeNull();
+    expect(estFeuGregeois("alchemists-fire-flask")).toBe(true);
+    expect(estFeuGregeois("acid")).toBe(false);
+    expect(extinctionDe("alchemists-fire")).toEqual({ kind: "prone" });
+    expect(extinctionDe("alchemists-fire-flask")).toEqual({ kind: "check", ability: "dex", dc: 10 });
+  });
+
+  it("les billes de 2014 se ramassent et se nomment comme celles de 2024", () => {
+    const z = { instanceId: "z", label: "Billes", ruleKey: "ball-bearings-bag-of-1000", source: "pj", bearer: "pj", zone: figerZone(bloc("ball-bearings").durable_effects[0]!.zone!, {}), centre: { x: 0, y: 0 } } as unknown as ZonePosee;
+    expect(ramassagesPossibles([z], { pos: { x: 1, y: 0 }, conditions: [] }, [])).toHaveLength(1);
+    expect(objetPoseNomme("je ramasse les billes")).toBe("ball-bearings");
+  });
+
+  it("les pieds blessés retirent 3 m à la Vitesse", () => {
+    expect(vitesseRalentie(9, [MARQUE_PIEDS_BLESSES])).toBe(6);
+    expect(conditionLabel(MARQUE_PIEDS_BLESSES)).toMatch(/Pieds blessés/);
+  });
+});
+
+describe("V4-132 — la fiole du SRD 5.1 se lance par un jet d'attaque", () => {
+  const avecCa = (ca: number | null): TriggerContext =>
+    ({ actors: { pj: acteur({ "ability.dex": 3, proficiency: 2 }), gob: acteur(ca === null ? {} : { ac: ca }) } }) as unknown as TriggerContext;
+  const lancer = (ca: number | null, graine: number) =>
+    planActivation({ block: bloc("acid-vial"), activationId: "throw", actorId: "pj", targetIds: ["gob"], ctx: avecCa(ca), resources: [], used: {}, budget: null, currentTurn: null, round: null, rng: new SeededRng(graine) });
+
+  it("contre la CA : touché, 2d6 d'acide ; manqué, rien ; sans CA, aucun verdict", () => {
+    const touche = lancer(1, 1);
+    const manque = lancer(40, 1);
+    const inconnue = lancer(null, 1);
+    if (!touche.ok || !manque.ok || !inconnue.ok) throw new Error("plan");
+    const att = (p: typeof touche) => (p.ok ? p.plan.effects.find((e) => e.action === "attack") : undefined);
+    // Le d20 + Dextérité (3), sans maîtrise : une arme improvisée.
+    expect(att(touche)).toMatchObject({ action: "attack", who: "gob", reach: "ranged" });
+    const a = att(touche) as { natural: number; total: number; hit: boolean | null };
+    expect(a.total).toBe(a.natural + 3);
+    if (a.natural !== 1) expect(touche.plan.effects).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "gob", damage_type: "acid" }));
+    if ((att(manque) as { natural: number }).natural !== 20) expect(manque.plan.effects.some((e) => e.action === "deal_damage")).toBe(false);
+    expect((att(inconnue) as { hit: boolean | null }).hit).toBeNull();
+    expect(touche.plan.consume).toEqual({ key: "acid-vial", count: 1 });
   });
 });

@@ -301,6 +301,9 @@
       "surQui": "At whom?",
       "quelleArme": "Which weapon?",
       "aucuneArmeAEnduire": "No piercing or slashing weapon in hand.",
+      "touche": "Hit: {nom}.",
+      "manque": "Missed: {nom}.",
+      "sansCa": "{nom}: unknown AC, the table decides the attack roll.",
       "esquive": "{nom} succeeds on the save.",
       "subit": "{nom} fails the save.",
       "erreurObjet": "The item could not be used."

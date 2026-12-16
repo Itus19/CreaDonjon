@@ -522,3 +522,14 @@ describe("un Repos long pris par la personne qui joue sur un mal caché (le MJ l
     expect(rejouerLesReposEnAttente([noterUnReposEnAttente(effet, 1000)], "pj", jets([]), ctx)).toEqual(consequenceVide());
   });
 });
+
+describe("V4-132 — le poison basique du SRD 5.1 (fiole de 2014)", () => {
+  it("une sauvegarde de Constitution DD 10 : réussie, rien ; ratée, 1d4 de poison", () => {
+    const fiole = P("poison-basic-vial");
+    expect(fiole.basique?.munitions).toBe(3);
+    expect(exposerAuPoison(fiole, pose, jets([10])).degats).toEqual([]);
+    expect(exposerAuPoison(fiole, pose, jets([9], [3])).degats).toEqual([{ porteur: "pj", montant: 3, type: "poison" }]);
+    // Celui de 2024 n'en laisse aucune.
+    expect(exposerAuPoison(P("poison-basic"), pose, jets([], [2])).degats).toEqual([{ porteur: "pj", montant: 2, type: "poison" }]);
+  });
+});

@@ -11,6 +11,8 @@ import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { estEnFeu, lireLesZones, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { extinctionDe } from "@/src/core/rules/objetsJetes";
+import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
 import { ecrireLesZonesRefermees } from "@/src/server/services/zonesALaTable";
@@ -29,7 +31,8 @@ export type ExtinctionResult =
 /**
  * V4-132 (esquisse A) — « Éteindre les flammes » à la table : une créature en
  * feu (feu grégeois) prend une action pour se rouler par terre ; elle tombe À
- * terre et l'effet « En feu » prend fin. Le MJ fait agir tout le monde ; une
+ * terre et l'effet « En feu » prend fin. Avec la flasque du SRD 5.1, l'action
+ * est un test de Dextérité DD 10, qui seul éteint les flammes. Le MJ fait agir tout le monde ; une
  * joueuse, son seul PJ (revérifié ici, comme pour se libérer d'une zone). Un
  * état qui interdit l'action (Neutralisé) ne paie rien et n'éteint rien.
  *
@@ -94,6 +97,23 @@ export async function eteindreLesFlammes(
 
   const { over, refus } = await payerLAction(supabase, a, { campaignId: params.campaignId, userId: params.userId, refus: (pourquoi) => `${ligne.label} ne peut pas éteindre ses flammes (${pourquoi}).` });
   if (refus) return { ok: true, eteint: false, phrase: refus, over };
+
+  // V4-132 (SRD 5.1) : la flasque de 2014 s'éteint par un test de Dextérité DD 10, sans tomber À terre.
+  const extinction = extinctionDe(feux[0]!.ruleKey ?? "");
+  if (extinction.kind === "check") {
+    const t = await testDeCaracteristique(supabase, { campaignId: params.campaignId, ligne, estPj: ligne.entity_id !== null && pcEntityIds.has(ligne.entity_id), ability: extinction.ability, dc: extinction.dc, userId: params.userId, locale: "fr" });
+    const reussi = t?.reussi === true;
+    if (reussi) for (const f of feux) await deleteFeatureEffect(supabase, f.instanceId);
+    const phrase = !t
+      ? `${ligne.label} tente d'éteindre ses flammes : jet introuvable.`
+      : t.reussi === null
+        ? `${ligne.label} tente d'éteindre ses flammes (${t.detail}).`
+        : reussi
+          ? `${ligne.label} éteint ses flammes (${t.detail}).`
+          : `${ligne.label} n'arrive pas à éteindre ses flammes (${t.detail}).`;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+    return { ok: true, eteint: reussi, phrase, over };
+  }
 
   // L'effet tombe : le MJ le retire, ou la joueuse, qui n'agit que pour son PJ, porteur de l'effet (RLS `can_edit_entity`).
   for (const f of feux) await deleteFeatureEffect(supabase, f.instanceId);

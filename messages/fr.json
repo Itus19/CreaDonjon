@@ -302,6 +302,9 @@
       "surQui": "Sur qui ?",
       "quelleArme": "Quelle arme ?",
       "aucuneArmeAEnduire": "Aucune arme perforante ou tranchante en main.",
+      "touche": "Touché : {nom}.",
+      "manque": "Manqué : {nom}.",
+      "sansCa": "{nom} : CA inconnue, à la table de trancher le jet d'attaque.",
       "esquive": "{nom} réussit sa sauvegarde.",
       "subit": "{nom} rate sa sauvegarde.",
       "erreurObjet": "L'objet n'a pas pu servir."

@@ -4,7 +4,7 @@ import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
-import { MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "./objetsJetes";
+import { MARQUE_IMMOBILISE, MARQUE_PIEDS_BLESSES, MARQUE_PRIS_AU_PIEGE, PIEDS_BLESSES_METRES } from "./objetsJetes";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
@@ -82,7 +82,9 @@ export function vitesseRalentie(vitesseMetres: number, conditions: readonly stri
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
   // V4-130 : Coup au jarret retire aussi 4,5 m (il s'ajoute au Ralentissement : deux effets différents).
   // V4-94 : l'Épuisement d'un PNJ (marque de sa ligne) retire 1,5 m par niveau.
-  const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions));
+  // V4-132 (SRD 5.1) : les pieds blessés par des chausse-trappes retirent 3 m, jusqu'à regagner un PV.
+  const blesse = conditions.includes(MARQUE_PIEDS_BLESSES) ? PIEDS_BLESSES_METRES : 0;
+  const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions) - blesse);
   return vitesseAuJarret(ralenti ? Math.max(0, epuise - RALENTISSEMENT_METRES) : epuise, conditions);
 }
 
@@ -221,6 +223,7 @@ export function conditionLabel(condition: string): string {
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
   if (condition === MARQUE_IMMOBILISE) return "Vitesse 0";
   if (condition === MARQUE_PRIS_AU_PIEGE) return "Pris au piège";
+  if (condition === MARQUE_PIEDS_BLESSES) return "Pieds blessés (−3 m)";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).
   const epuise = epuisementDesEtats([condition]);
