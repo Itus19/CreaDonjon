@@ -30,6 +30,7 @@ const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY && ANON_KEY);
 
 const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+const OBJETS_2014 = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2014.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 
 describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)", () => {
   let admin: SupabaseClient<Database>;
@@ -255,5 +256,40 @@ describe.skipIf(!hasCreds)("zones qui durent (V4-108, integration, base reelle)"
     const { count } = await admin.from("entity_active_effects").select("id", { count: "exact", head: true }).eq("combat_participant_id", ligne.Ours).eq("source_key", "alchemists-fire-flask");
     expect(count).toBe(r.eteint ? 0 : 1);
     await admin.from("entity_active_effects").delete().eq("combat_participant_id", ligne.Ours).eq("source_key", "alchemists-fire-flask");
+  }, 60000);
+
+  it("V4-132 (SRD 5.1) : le lièvre qui traverse les chausse-trappes prudemment n'a pas de jet ; le renard, pressé, en a un", async () => {
+    const { data: rows, error: re } = await admin
+      .from("combat_participants")
+      .insert([
+        { combat_id: combatId, source_kind: "custom", label: "Chausse-trappes", display_order: 20, is_ally: false, conditions: [], temp_hp: 0, pos_x: 80, pos_y: 0, rule_key: "caltrops", source_rule_key: "caltrops", summoned_by: ligne.Mira },
+        { combat_id: combatId, source_kind: "custom", label: "Lièvre", initiative: 1, display_order: 21, ac: 12, hp_max: 20, hp_current: 20, temp_hp: 0, is_ally: false, conditions: [], pos_x: 84, pos_y: 0 },
+        { combat_id: combatId, source_kind: "custom", label: "Renard", initiative: 1, display_order: 22, ac: 12, hp_max: 20, hp_current: 20, temp_hp: 0, is_ally: false, conditions: [], pos_x: 84, pos_y: 0.4 },
+      ])
+      .select("id, label");
+    if (re || !rows) throw new Error(re?.message ?? "participants");
+    for (const r of rows) ligne[r.label] = r.id;
+    const bloc = zActivationBlockData.parse(OBJETS_2014.caltrops?.activation);
+    const r = planActivation({
+      block: bloc, activationId: bloc.activations[0]!.id, actorId: mira, targetIds: [mira], resources: [], used: {}, budget: null, currentTurn: mira, round: 1,
+      ctx: { actors: { [mira]: { conditions: [], features: [], numbers: { level: 5 } } } },
+      rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const effet = r.plan.applied.find((e) => e.zone)!;
+    // DD 30 : qui fait le jet le rate toujours.
+    const zone = { ...effet, zone: { ...effet.zone!, hits: effet.zone!.hits!.map((h) => ({ ...h, save: { ...h.save!, dc: 30 } })) } };
+    const row = effectToRow(zone, "caltrops");
+    const { error: pe } = await admin.from("entity_active_effects").insert({ campaign_id: campaignId, entity_id: mira, source_kind: "feature", source_key: row.source_key, label: row.label, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    if (pe) throw new Error(pe.message);
+
+    await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Lièvre, position: { x: 79, y: 0 }, locale: "fr", prudent: true });
+    const { data: lievre } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Lièvre).single();
+    expect(lievre).toMatchObject({ conditions: [], hp_current: 20 });
+
+    await moveParticipant(client(gm), { campaignId, combatId, userId: gm.id, participantId: ligne.Renard, position: { x: 79, y: 0.4 }, locale: "fr" });
+    const { data: renard } = await admin.from("combat_participants").select("conditions, hp_current").eq("id", ligne.Renard).single();
+    expect(renard?.hp_current).toBe(19);
+    expect(renard?.conditions).toEqual(expect.arrayContaining(["immobilise", "pieds-blesses"]));
   }, 60000);
 });

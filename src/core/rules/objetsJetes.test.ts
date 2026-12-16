@@ -9,7 +9,8 @@ import type { TriggerContext } from "./triggers";
 import { conditionLabel, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
 import { armesAEnduire, EN_FEU, estFeuGregeois, extinctionDe, MARQUE_PIEDS_BLESSES, objetCommun, objetPoseNomme, ramassagesPossibles, estObjetJete, gesteDObjet, secoursDemande, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES } from "./objetsJetes";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
-import { coupQuiReferme, coupsALEntree, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
+import { FACTEUR_DU_PAS_PRUDENT } from "./deplacement";
+import { coupQuiReferme, coupsALEntree, evitePrudemment, figerZone, liberationsPossibles, retensionsPossibles, zZoneFigee, type ZonePosee } from "./zones";
 
 const OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
 /** V4-132 : les clés propres au SRD 5.1 (fiole, flasque, sac de 1000 billes) se lisent dans `objets-2014.json`. */
@@ -346,5 +347,29 @@ describe("V4-132 — la fiole du SRD 5.1 se lance par un jet d'attaque", () => {
     if ((att(manque) as { natural: number }).natural !== 20) expect(manque.plan.effects.some((e) => e.action === "deal_damage")).toBe(false);
     expect((att(inconnue) as { hit: boolean | null }).hit).toBeNull();
     expect(touche.plan.consume).toEqual({ key: "acid-vial", count: 1 });
+  });
+});
+
+describe("V4-132 (SRD 5.1) — traverser à la moitié de sa Vitesse dispense du jet", () => {
+  const bloc2014 = (cle: string) => zActivationBlockData.parse(OBJETS_2014[cle]?.activation);
+  const coupDe = (b: ReturnType<typeof bloc2014>) => figerZone(b.durable_effects[0]!.zone!, {}).hits![0]!;
+
+  it("les chausse-trappes et les billes de 2014 le disent ; le pas prudent les évite", () => {
+    for (const cle of ["caltrops", "ball-bearings-bag-of-1000"]) {
+      const coup = coupDe(bloc2014(cle));
+      expect(coup.half_speed_safe).toBe(true);
+      expect(evitePrudemment(coup, true)).toBe(true);
+      expect(evitePrudemment(coup, false)).toBe(false);
+    }
+  });
+
+  it("en 2024, plus d'exception ; le piège à mâchoires de 2014 non plus", () => {
+    expect(evitePrudemment(coupDe(bloc("caltrops")), true)).toBe(false);
+    expect(evitePrudemment(coupDe(bloc("ball-bearings")), true)).toBe(false);
+    expect(evitePrudemment(coupDe(bloc2014("hunting-trap")), true)).toBe(false);
+  });
+
+  it("le pas prudent coûte double", () => {
+    expect(FACTEUR_DU_PAS_PRUDENT).toBe(2);
   });
 });

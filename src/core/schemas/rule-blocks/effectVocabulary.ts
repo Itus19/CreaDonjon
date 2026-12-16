@@ -291,6 +291,11 @@ export const zZoneHit = z
      * personne ; la libération de la créature prise reste offerte.
      */
     springs: z.boolean().optional(),
+    /**
+     * V4-132 (règles 2014 : chausse-trappes, billes) : qui traverse la zone à
+     * la moitié de sa Vitesse n'a pas de jet. Le pas prudent coûte double.
+     */
+    half_speed_safe: z.boolean().optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0 || h.push !== undefined, { message: "Une zone qui agit inflige des dégâts, un état ou une poussée." });
 

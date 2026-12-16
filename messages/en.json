@@ -2933,6 +2933,8 @@
   "voletCombat": {
     "allure": {
       "aria": "How the token moves",
+      "prudent": "Carefully",
+      "prudentAide": "At half speed: each metre costs two. Under 2014 rules, no saving throw when crossing caltrops or ball bearings.",
       "marche": "Walk",
       "escalade": "Climb",
       "nage": "Swim",

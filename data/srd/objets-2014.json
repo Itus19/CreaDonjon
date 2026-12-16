@@ -222,7 +222,7 @@
     }
   },
   "caltrops": {
-    "_regle": "Une action : un carré de 1,5 m ; qui y entre fait un JS de Dextérité DD 15, ou s'arrête, subit 1 dégât perforant, et sa Vitesse baisse de 3 m jusqu'à ce qu'il regagne au moins 1 PV. Traverser à la moitié de sa Vitesse dispense du jet (non joué : à la table de le dire).",
+    "_regle": "Une action : un carré de 1,5 m ; qui y entre fait un JS de Dextérité DD 15, ou s'arrête, subit 1 dégât perforant, et sa Vitesse baisse de 3 m jusqu'à ce qu'il regagne au moins 1 PV. Traverser à la moitié de sa Vitesse (pas prudent, qui coûte double) dispense du jet.",
     "activation": {
       "activations": [
         {
@@ -304,7 +304,8 @@
                 "conditions": [
                   "immobilise",
                   "pieds-blesses"
-                ]
+                ],
+                "half_speed_safe": true
               }
             ]
           }
@@ -313,7 +314,7 @@
     }
   },
   "ball-bearings-bag-of-1000": {
-    "_regle": "Une action : un carré de 3 m ; qui le traverse fait un JS de Dextérité DD 10, ou tombe À terre. Traverser à la moitié de sa Vitesse dispense du jet (non joué : à la table de le dire).",
+    "_regle": "Une action : un carré de 3 m ; qui le traverse fait un JS de Dextérité DD 10, ou tombe À terre. Traverser à la moitié de sa Vitesse (pas prudent, qui coûte double) dispense du jet.",
     "activation": {
       "activations": [
         {
@@ -387,7 +388,8 @@
                 },
                 "conditions": [
                   "prone"
-                ]
+                ],
+                "half_speed_safe": true
               }
             ]
           }

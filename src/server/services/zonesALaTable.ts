@@ -19,6 +19,7 @@ import {
   coupQuiReferme,
   coupsALApparition,
   coupsALEntree,
+  evitePrudemment,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
@@ -361,16 +362,24 @@ export async function zonesAuPas(
     callerId: string;
     callerIsGm: boolean;
     ownEntityId?: string;
+    /** V4-132 (règles 2014) : le pas prudent, à la moitié de sa Vitesse : les coups `half_speed_safe` ne frappent pas. */
+    prudent?: boolean;
   },
 ): Promise<string[]> {
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   const mover = p.lignes.find((l) => l.id === p.moverId);
+  /** V4-132 : les zones traversées prudemment, sans jet. */
+  const evitees: string[] = [];
   if (!mover) return [];
   const coups: Coup[] = [];
   const cleMover = porteurDeLaLigne(mover, p.pcEntityIds);
   // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
   if (p.avant && !estObjetDeSort(mover)) {
-    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
+    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) {
+      if (evitePrudemment(du.coup, p.prudent === true)) {
+        if (!evitees.includes(du.zone.label)) evitees.push(du.zone.label);
+      } else coups.push({ ligne: mover, du });
+    }
   }
   // 2. Les zones qui ont bougé avec lui (il les porte, ou il est leur objet de sort).
   if (p.avant) {
@@ -388,7 +397,10 @@ export async function zonesAuPas(
       }
     }
   }
-  const phrases = await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) });
+  const phrases = [
+    ...evitees.map((nom) => `${mover.label} traverse ${nom} prudemment, à la moitié de sa Vitesse : pas de jet.`),
+    ...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })),
+  ];
   // 3. Sortir d'une zone dont les états ne durent que dedans (Toile d'araignée) : ceux que la créature porte tombent.
   if (p.avant && !estObjetDeSort(mover)) {
     const porte = Array.isArray(mover.conditions) ? mover.conditions.filter((c): c is string => typeof c === "string") : [];

@@ -45,6 +45,8 @@ export interface CoupFige {
   push?: { metres: number };
   /** V4-132 : le coup referme la zone (Piège à mâchoires) : touché, il ne frappe plus. */
   springs?: boolean;
+  /** V4-132 (règles 2014) : qui traverse à la moitié de sa Vitesse n'a pas de jet (chausse-trappes, billes). */
+  half_speed_safe?: boolean;
 }
 
 /** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
@@ -155,6 +157,7 @@ export const zZoneFigee = z.object({
           .optional(),
         push: z.object({ metres: z.number().positive() }).optional(),
         springs: z.boolean().optional(),
+        half_speed_safe: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -242,6 +245,7 @@ export function figerZone(
               : {}),
             ...(h.where ? { where: h.where } : {}),
             ...(h.springs ? { springs: true } : {}),
+            ...(h.half_speed_safe ? { half_speed_safe: true } : {}),
             ...(h.reach !== undefined ? { reach: h.reach } : {}),
             ...(h.layer ? { layer: h.layer } : {}),
             ...(h.needs_sight ? { needs_sight: true } : {}),
@@ -996,6 +1000,16 @@ export function coupsALEntree(p: {
     for (const coup of entres) out.push({ zone: z, coup, cle });
   }
   return out;
+}
+
+/**
+ * V4-132 (règles 2014) — le coup est-il évité par une créature qui traverse
+ * prudemment, à la moitié de sa Vitesse ? (« A creature moving through the area
+ * at half speed doesn't need to make the saving throw. ») Seulement les coups
+ * qui le disent (`half_speed_safe`) : en 2024, plus d'exception.
+ */
+export function evitePrudemment(coup: CoupFige, prudent: boolean): boolean {
+  return prudent && coup.half_speed_safe === true;
 }
 
 /**

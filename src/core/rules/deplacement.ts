@@ -52,6 +52,13 @@ export interface Allure {
   vitesses: { climb?: number; swim?: number; fly?: number };
 }
 
+/**
+ * V4-132 (règles 2014) — le pas prudent : traverser à la moitié de sa Vitesse,
+ * chaque mètre en coûte deux (terrain et allure compris). Les chausse-trappes et
+ * les billes 2014 ne demandent alors pas de jet (`evitePrudemment`).
+ */
+export const FACTEUR_DU_PAS_PRUDENT = 2;
+
 const aLaVitesse = (v: number | undefined) => (v ?? 0) > 0;
 
 /** Les mètres de plus par mètre, hors terrain : grimper, nager, ramper, traîner. */
