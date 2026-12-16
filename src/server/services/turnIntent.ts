@@ -119,6 +119,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
 import { detournerLAttaque, devierLeProjectile, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
+import { antennesReflexes, protectionDuGardien } from "@/src/server/services/protectionEtAntennes";
 import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { assommeDemande } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
@@ -2115,8 +2116,29 @@ async function finishResolution(
           })
         : null;
     if (parade) hit = false;
+    // V4-184 : le porteur de l'amulette d'un gardien protecteur (Protection : +5 à la CA, si elle fait rater le coup).
+    const protection =
+      hit === true && pending.dc !== null && pending.target_id
+        ? await protectionDuGardien(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: pending.target_id, total, naturel: natural, critRange: ctx ? soloCritRange(ctx, pending) : 20, ca: pending.dc })
+        : null;
+    if (protection) hit = false;
     // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
     if (pending.auto_miss) hit = false;
+    // V4-184 : l'oxydeur touché ronge l'arme qui l'a frappé (Antennes réflexes) ; le coup porte quand même.
+    const reflexe =
+      hit === true && pending.target_id && ctx
+        ? await antennesReflexes(supabase, {
+            campaignId: params.campaignId,
+            callerId: params.callerId,
+            locale: params.locale,
+            targetId: pending.target_id,
+            pcEntityId: params.entityId,
+            rulesetId: ctx.rulesetId,
+            itemId: pending.action_id ?? null,
+            saveMod: ctx.sheet.savingThrows.dex.mod,
+            corpsACorps: attaqueAuCorpsACorps(ctx, pending),
+          })
+        : null;
     // V4-105 (D9) : le critique selon les états de la cible, lus à la pose ; le verdict reste celui du dé.
     const isCritical = critiqueSelonEtats(hit === true, critiqueDuDe, { critiqueAuContact: pending.etats_critique === "contact", critiqueJamais: pending.etats_critique === "jamais" });
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
@@ -2129,9 +2151,11 @@ async function finishResolution(
       ...(detour ? [detour.fait] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
-        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
+        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade || protection ? "touché" : hit ? "touché" : "raté"}`) +
         `${crit}.`,
       ...(parade ? [parade.fait] : []),
+      ...(protection ? [protection.fait] : []),
+      ...(reflexe ? [reflexe] : []),
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;

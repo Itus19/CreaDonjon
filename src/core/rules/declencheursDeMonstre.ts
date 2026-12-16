@@ -952,6 +952,140 @@ export function souffleQuiGeneDe(actions: readonly ActionDeFiche[]): { cap: NpcS
 }
 
 // ---------------------------------------------------------------------------
+// Les Antennes de l'oxydeur et la Protection du gardien protecteur (V4-184)
+// ---------------------------------------------------------------------------
+
+/** V4-184 — Antennes (oxydeur) : la sauvegarde du porteur de l'objet, et combien de fois la multiattaque les utilise. */
+export interface ProfilDAntennes {
+  nom: string;
+  ability: Ability;
+  dd: number;
+  /** « uses Antennae twice » : 2 ; sans multiattaque qui les cite, 0 (seulement en réaction). */
+  parLaMultiattaque: number;
+}
+
+const FOIS: Record<string, number> = { once: 1, twice: 2, "three times": 3 };
+
+/**
+ * « The rust monster targets one nonmagical metal object--armor or a weapon--worn or carried by a creature within 5 feet
+ * of itself. Dexterity Saving Throw: DC 11, the creature with the object. Failure: The object takes a -1 penalty … »
+ */
+export function antennesDe(actions: readonly ActionDeFiche[]): ProfilDAntennes | null {
+  for (const a of actions) {
+    const t = a.text.replace(/\s+/g, " ");
+    if (!/targets one nonmagical metal object/i.test(t) || !/takes a -1 penalty/i.test(t)) continue;
+    const sauvegarde = /(Strength|Dexterity|Constitution) Saving Throw: DC (\d+)/i.exec(t);
+    const ability = sauvegarde ? CARACS[sauvegarde[1]!.toLowerCase()] : undefined;
+    if (!sauvegarde || !ability) continue;
+    const nom = a.name.trim();
+    const multi = actions.find((x) => /^multiattack/i.test(x.name.trim()))?.text ?? "";
+    const fois = new RegExp(`uses ${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: (once|twice|three times))?`, "i").exec(multi);
+    return { nom, ability, dd: Number(sauvegarde[2]), parLaMultiattaque: fois ? (FOIS[(fois[1] ?? "once").toLowerCase()] ?? 1) : 0 };
+  }
+  return null;
+}
+
+/** « Reflexive Antennae. Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae. » */
+export function antennesReflexesDe(reactions: readonly ActionDeFiche[], actions: readonly ActionDeFiche[]): { nom: string; antennes: ProfilDAntennes } | null {
+  const antennes = antennesDe(actions);
+  if (!antennes) return null;
+  for (const r of reactions) {
+    const m = /An attack roll hits the [\w' -]+?\.\s*Response:\s*The [\w' -]+? uses ([\w' -]+?)\./i.exec(r.text.replace(/\s+/g, " "));
+    if (m && m[1]!.trim().toLowerCase() === antennes.nom.toLowerCase()) return { nom: r.name.trim(), antennes };
+  }
+  return null;
+}
+
+/** Un objet de métal non magique du porteur, que les Antennes peuvent viser. */
+export interface ObjetRongeable {
+  id: string;
+  label: string;
+  genre: "armure" | "arme";
+  /** L'armure : sa CA de base (elle est détruite quand la pénalité la ramène à 10). */
+  base?: number;
+  /** La pénalité déjà prise (0 : intact). */
+  corrosion: number;
+}
+
+/**
+ * Ce que visent les Antennes : l'arme qui vient de frapper l'oxydeur (sa réaction), sinon l'armure portée, sinon une
+ * arme tenue (choix d'auteur : ce qui protège le plus d'abord, puis ce qui le blesse).
+ */
+export function objetVisParLesAntennes(objets: readonly ObjetRongeable[], prefere?: string | null): ObjetRongeable | null {
+  return objets.find((o) => o.id === prefere) ?? objets.find((o) => o.genre === "armure") ?? objets.find((o) => o.genre === "arme") ?? null;
+}
+
+/** −1 de plus ; l'armure est détruite quand sa CA tombe à 10, l'arme quand la pénalité atteint −5. */
+export function corrosionApres(o: Pick<ObjetRongeable, "genre" | "base" | "corrosion">): { corrosion: number; detruit: boolean } {
+  const corrosion = o.corrosion + 1;
+  return { corrosion, detruit: o.genre === "armure" ? (o.base ?? 10) - corrosion <= 10 : corrosion >= 5 };
+}
+
+/** V4-184 — Protection (gardien protecteur) : le bonus à la CA du porteur de l'amulette, à quelle distance du gardien. */
+export interface ProfilDeProtection {
+  nom: string;
+  bonus: number;
+  metres: number;
+}
+
+/**
+ * « Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian.
+ * Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss,
+ * until the start of the guardian's next turn. »
+ */
+export function protectionDe(reactions: readonly ActionDeFiche[]): ProfilDeProtection | null {
+  for (const r of reactions) {
+    const t = r.text.replace(/\s+/g, " ");
+    const m = /hits the wearer of the [\w' -]+?amulet while the wearer is within (\d+) feet of the [\w' -]+?\.\s*Response:\s*The wearer gains a \+(\d+) bonus to AC/i.exec(t);
+    if (m) return { nom: r.name.trim(), bonus: Number(m[2]), metres: pieds(Number(m[1])) };
+  }
+  return null;
+}
+
+/** Le gardien est lié à une amulette (trait « Bound ») : sa Protection et la part des dégâts suivent son porteur. */
+const PREFIXE_AMULETTE = "amulette:";
+/** La marque du porteur de l'amulette du gardien `gardienId` (ligne du combat). */
+export function marqueDAmulette(gardienId: string): string {
+  return `${PREFIXE_AMULETTE}${gardienId}`;
+}
+/** Les gardiens (lignes) dont cette créature porte l'amulette. */
+export function amulettesPortees(conditions: readonly unknown[]): string[] {
+  return conditions.flatMap((c) => (typeof c === "string" && c.startsWith(PREFIXE_AMULETTE) ? [c.slice(PREFIXE_AMULETTE.length)] : []));
+}
+
+/**
+ * Qui porte l'amulette, à l'entrée en combat : l'allié que le wiki dit la posséder (lien « possède » vers le gardien),
+ * sinon l'allié du plus haut indice de dangerosité qui n'est pas une créature artificielle (choix d'auteur : le maître
+ * est d'ordinaire le plus fort de la troupe). `null` : seul, il n'a pas de porteur.
+ */
+export function porteurDeLAmulette<T extends { id: string; possedeLeGardien: boolean; fp: number; artificiel: boolean }>(allies: readonly T[]): T | null {
+  const lie = allies.find((a) => a.possedeLeGardien);
+  if (lie) return lie;
+  return [...allies].filter((a) => !a.artificiel).sort((a, b) => b.fp - a.fp)[0] ?? null;
+}
+
+const PREFIXE_PROTEGE = "protege_par:";
+/** La marque de la Protection, sur le porteur : jusqu'au début du prochain tour du gardien. */
+export function marqueDeProtection(gardienId: string, bonus: number): string {
+  return `${PREFIXE_PROTEGE}${gardienId}:${bonus}`;
+}
+/** La Protection qui tient encore sur cette créature (le plus fort bonus), ou `null`. */
+export function protectionTenue(conditions: readonly unknown[]): { gardienId: string; bonus: number } | null {
+  let mieux: { gardienId: string; bonus: number } | null = null;
+  for (const c of conditions) {
+    if (typeof c !== "string" || !c.startsWith(PREFIXE_PROTEGE)) continue;
+    const [gardienId, bonus] = c.slice(PREFIXE_PROTEGE.length).split(":");
+    const b = Number(bonus);
+    if (gardienId && Number.isFinite(b) && (!mieux || b > mieux.bonus)) mieux = { gardienId, bonus: b };
+  }
+  return mieux;
+}
+/** Les marques de Protection posées par ce gardien, qui tombent au début de son tour. */
+export function protectionsDuGardien(conditions: readonly unknown[], gardienId: string): string[] {
+  return conditions.filter((c): c is string => typeof c === "string" && c.startsWith(`${PREFIXE_PROTEGE}${gardienId}:`));
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -971,6 +1105,9 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     souffleRepulsifDe([a]) !== null ||
     souffleEnDeuxTempsDe([a]) !== null ||
     souffleQuiGeneDe([a]) !== null ||
+    antennesDe([a]) !== null ||
+    /An attack roll hits the [\w' -]+?\.\s*Response:\s*The [\w' -]+? uses Antennae\./i.test(a.text.replace(/\s+/g, " ")) ||
+    protectionDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

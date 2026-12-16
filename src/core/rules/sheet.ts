@@ -830,7 +830,8 @@ export type RollQuery = (
  * arrête son tir ; la rouge et le Mur de vent, non.
  */
 export function armeMagique(sheet: Pick<DerivedSheet, "rollModifiers">, itemId: string): boolean {
-  return sheet.rollModifiers.some((m) => m.when?.this_item === true && m.source === `item:${itemId}`);
+  // V4-184 : la pénalité de rouille (Antennes de l'oxydeur) porte sur l'arme sans la rendre magique.
+  return sheet.rollModifiers.some((m) => m.when?.this_item === true && m.source === `item:${itemId}` && !(m.op === "add" && (m.value ?? 0) < 0));
 }
 
 export interface RollBonusResult {

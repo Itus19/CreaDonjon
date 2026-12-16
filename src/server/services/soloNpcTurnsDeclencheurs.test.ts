@@ -244,6 +244,23 @@ FICHES.krakenSansGueule = {
     { name: "Fling", text: "The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of itself that isn't in the air. Dexterity Saving Throw: DC 25, the creature thrown and each creature in the destination space. Failure: 3 (1d4) Bludgeoning damage, and the target has the Prone condition. Success: Half damage only." },
   ],
 };
+FICHES.oxydeur = {
+  ...(FICHES.kraken as Record<string, unknown>),
+  name: "Rust Monster", size: "Medium", creature_type: "Monstrosity",
+  actions: [
+    { name: "Multiattack", text: "The rust monster makes one Bite attack and uses Antennae twice." },
+    { name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Piercing damage." },
+    { name: "Antennae", text: "The rust monster targets one nonmagical metal object--armor or a weapon--worn or carried by a creature within 5 feet of itself. Dexterity Saving Throw: DC 11, the creature with the object. Failure: The object takes a -1 penalty to the AC it offers (armor) or to its attack rolls (weapon). Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches -5." },
+  ],
+};
+/** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
+const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
+vi.mock("@/src/server/services/rouilleSolo", () => ({
+  antennesSurLePj: async (_s: unknown, p: { dd: number; saveMod: number; nom: string; qui: string }) => {
+    antennesJouees.push({ dd: p.dd, saveMod: p.saveMod, nom: p.nom });
+    return { phrase: `${p.qui} : ${p.nom} sur Cotte de mailles, sauvegarde de Dextérité ratée : Cotte de mailles rouille.`, ac: 15 };
+  },
+}));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => (type === "statblock" ? ids.filter((id) => FICHES[id]).map((id) => ({ entity_id: id, data: FICHES[id] })) : []),
   updateBlockWithVersionCheck: async () => true,
@@ -324,6 +341,7 @@ beforeEach(() => {
   inseres.length = 0;
   ecrits.length = 0;
   expirations.length = 0;
+  antennesJouees.length = 0;
 });
 
 describe("V4-142 — le ver pourpre avale sa proie empoignée", () => {
@@ -665,5 +683,23 @@ describe("V4-184 — la Projection du kraken", () => {
     expect(faits).toContain("Ysolde rate sa sauvegarde de Dextérité : 10 (dé : 10) contre DD 25 : 10 dégâts contondants et à terre.");
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "grappled" });
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
+  });
+});
+
+describe("V4-184 — les Antennes de l'oxydeur, dans sa multiattaque", () => {
+  it("après sa Morsure, deux fois sur le métal du personnage à son contact ; sa CA suit la rouille", async () => {
+    const lui = pj();
+    lignes = [lui, { id: "p-oxydeur", entity_id: "oxydeur", label: "l'oxydeur", is_ally: false, initiative: 10, display_order: 1, hp_current: 33, hp_max: 33, ac: 14, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("avec Bite");
+    expect(antennesJouees).toEqual([{ dd: 11, saveMod: 0, nom: "Antennae" }, { dd: 11, saveMod: 0, nom: "Antennae" }]);
+    expect(faits).toContain("l'oxydeur : Antennae sur Cotte de mailles");
+    expect(lui.ac).toBe(15);
+  });
+  it("loin du personnage : pas d'Antennes", async () => {
+    zone = "near";
+    lignes = [pj(), { id: "p-oxydeur", entity_id: "oxydeur", label: "l'oxydeur", is_ally: false, initiative: 10, display_order: 1, hp_current: 33, hp_max: 33, ac: 14, conditions: [], pos_x: null, pos_y: null }];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(antennesJouees).toEqual([]);
   });
 });

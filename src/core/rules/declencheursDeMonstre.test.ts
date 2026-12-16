@@ -3,9 +3,21 @@ import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 import { effetDEtatsDuSort } from "./npcSpells";
 import { reveilleParUneAction } from "./durableEffects";
 import { rollBonus } from "./sheet";
+import { objetDeMetal } from "./armesEtArmures";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
+  amulettesPortees,
+  antennesDe,
+  antennesReflexesDe,
+  corrosionApres,
+  marqueDAmulette,
+  marqueDeProtection,
+  objetVisParLesAntennes,
+  porteurDeLAmulette,
+  protectionDe,
+  protectionTenue,
+  protectionsDuGardien,
   abriTotalDEngloutissement,
   ddDEvasion,
   diviser,
@@ -528,5 +540,68 @@ describe("V4-184 — la Projection du kraken", () => {
     expect(projectionDe([{ name: "Fling", text: "The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of itself that isn't in the air. Dexterity Saving Throw: DC 25, the creature thrown and each creature in the destination space. Failure: 18 (4d8) Bludgeoning damage, and the target has the Prone condition. Success: Half damage only." }])).toEqual({
       nom: "Fling", tailleMax: "large", metres: 18, ability: "dex", dd: 25, degats: [{ count: 4, faces: 8, bonus: 0, type: "bludgeoning" }], etat: "prone", moitieSiReussie: true,
     });
+  });
+});
+
+describe("V4-184 — les Antennes de l'oxydeur", () => {
+  const MULTI = { name: "Multiattack", text: "The rust monster makes one Bite attack and uses Antennae twice." };
+  const ANTENNES = { name: "Antennae", text: "The rust monster targets one nonmagical metal object--armor or a weapon--worn or carried by a creature within 5 feet of itself. Dexterity Saving Throw: DC 11, the creature with the object. Failure: The object takes a -1 penalty to the AC it offers (armor) or to its attack rolls (weapon). Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches -5. The penalty can be removed by casting the Mending spell on the armor or weapon." };
+  const REFLEXE = { name: "Reflexive Antennae", text: "Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae." };
+
+  it("une sauvegarde de Dextérité DD 11, deux fois dans la multiattaque", () => {
+    expect(antennesDe([MULTI, ANTENNES])).toEqual({ nom: "Antennae", ability: "dex", dd: 11, parLaMultiattaque: 2 });
+    expect(antennesDe([ANTENNES])?.parLaMultiattaque).toBe(0);
+  });
+  it("la réaction qui les utilise quand une attaque le touche", () => {
+    expect(antennesReflexesDe([REFLEXE], [MULTI, ANTENNES])).toMatchObject({ nom: "Reflexive Antennae", antennes: { dd: 11 } });
+    expect(antennesReflexesDe([REFLEXE], [MULTI])).toBeNull();
+  });
+  it("visent l'arme qui a frappé, sinon l'armure, sinon une arme", () => {
+    const epee = { id: "e", label: "Épée longue", genre: "arme" as const, corrosion: 0 };
+    const maille = { id: "m", label: "Cotte de mailles", genre: "armure" as const, base: 16, corrosion: 0 };
+    expect(objetVisParLesAntennes([epee, maille], "e")).toBe(epee);
+    expect(objetVisParLesAntennes([epee, maille])).toBe(maille);
+    expect(objetVisParLesAntennes([epee])).toBe(epee);
+    expect(objetVisParLesAntennes([])).toBeNull();
+  });
+  it("l'armure tombe quand sa CA atteint 10, l'arme à −5", () => {
+    expect(corrosionApres({ genre: "armure", base: 13, corrosion: 1 })).toEqual({ corrosion: 2, detruit: false });
+    expect(corrosionApres({ genre: "armure", base: 13, corrosion: 2 })).toEqual({ corrosion: 3, detruit: true });
+    expect(corrosionApres({ genre: "arme", corrosion: 3 })).toEqual({ corrosion: 4, detruit: false });
+    expect(corrosionApres({ genre: "arme", corrosion: 4 })).toEqual({ corrosion: 5, detruit: true });
+  });
+  it("le relevé les compte jouées, réaction comprise", () => {
+    expect(actionADeclencheur(ANTENNES)).toBe(true);
+    expect(actionADeclencheur(REFLEXE)).toBe(true);
+  });
+  it("le métal : la cotte de mailles et l'épée longue, pas le cuir ni le bâton", () => {
+    expect(objetDeMetal("chain-mail")).toEqual({ genre: "armure", base: 16 });
+    expect(objetDeMetal("longsword")).toEqual({ genre: "arme" });
+    expect(objetDeMetal("leather-armor")).toBeNull();
+    expect(objetDeMetal("quarterstaff")).toBeNull();
+  });
+});
+
+describe("V4-184 — la Protection du gardien protecteur", () => {
+  const PROTECTION = { name: "Protection", text: "Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian. Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the guardian's next turn." };
+
+  it("+5 à la CA du porteur à 1,5 m", () => {
+    expect(protectionDe([PROTECTION])).toEqual({ nom: "Protection", bonus: 5, metres: 1.5 });
+    expect(actionADeclencheur(PROTECTION)).toBe(true);
+  });
+  it("le porteur : l'allié que le wiki lie au gardien, sinon le plus fort qui n'est pas artificiel", () => {
+    const mage = { id: "mage", possedeLeGardien: false, fp: 6, artificiel: false };
+    const golem = { id: "golem", possedeLeGardien: false, fp: 9, artificiel: true };
+    const apprenti = { id: "apprenti", possedeLeGardien: true, fp: 1, artificiel: false };
+    expect(porteurDeLAmulette([mage, golem, apprenti])).toBe(apprenti);
+    expect(porteurDeLAmulette([mage, golem])).toBe(mage);
+    expect(porteurDeLAmulette([golem])).toBeNull();
+  });
+  it("les marques : l'amulette, la Protection tenue, et celles qui tombent au début du tour du gardien", () => {
+    const etats = ["prone", marqueDAmulette("g1"), marqueDeProtection("g1", 5), marqueDeProtection("g2", 3)];
+    expect(amulettesPortees(etats)).toEqual(["g1"]);
+    expect(protectionTenue(etats)).toEqual({ gardienId: "g1", bonus: 5 });
+    expect(protectionsDuGardien(etats, "g2")).toEqual(["protege_par:g2:3"]);
+    expect(protectionTenue(["prone"])).toBeNull();
   });
 });

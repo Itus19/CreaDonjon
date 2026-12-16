@@ -28,5 +28,10 @@
     },
     "immunites": ["poison", "psychic"],
     "vulnerabilites": { "cloth": ["fire"], "paper": ["fire"] }
+  },
+  "enMetal": {
+    "_note": "V4-184 (Antennes de l'oxydeur) : choix d'auteur d'après les descriptions du SRD 5.2.1. Armures de métal et leur CA de base ; le bouclier (bois ou métal) est laissé de côté. Armes dont la frappe est de métal : ni le bois (gourdin, massue, bâton, arcs), ni le cuir (fouet, fronde), ni la sarbacane.",
+    "armures": { "chain-shirt": 13, "scale-mail": 14, "breastplate": 14, "half-plate-armor": 15, "ring-mail": 14, "chain-mail": 16, "splint-armor": 17, "plate-armor": 18 },
+    "armes": ["battleaxe", "dagger", "dart", "flail", "glaive", "greataxe", "greatsword", "halberd", "hand-crossbow", "handaxe", "heavy-crossbow", "javelin", "lance", "light-crossbow", "light-hammer", "longsword", "mace", "maul", "morningstar", "musket", "pike", "pistol", "rapier", "scimitar", "shortsword", "sickle", "spear", "trident", "warhammer", "war-pick"]
   }
 }

@@ -105,6 +105,9 @@ import {
   tailleDeLaLigne,
   type ProfilDEngloutissement,
   projectionDe,
+  antennesDe,
+  protectionsDuGardien,
+  type ProfilDAntennes,
   type ProfilDeProjection,
   type ProfilDeDivision,
 } from "@/src/core/rules/declencheursDeMonstre";
@@ -132,6 +135,7 @@ import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/react
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { antennesSurLePj } from "@/src/server/services/rouilleSolo";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -364,6 +368,8 @@ export async function jouerTourDesPnj(
   const engloutissements = new Map<string, ProfilDEngloutissement>();
   /** V4-184 : la Projection du kraken, par fiche. */
   const projections = new Map<string, ProfilDeProjection>();
+  /** V4-184 : les Antennes de l'oxydeur que sa multiattaque utilise, par fiche. */
+  const antennes = new Map<string, ProfilDAntennes>();
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
@@ -380,6 +386,8 @@ export async function jouerTourDesPnj(
     const projection = projectionDe(parsed.data.actions);
     const multiDeLaFiche = parsed.data.actions.find((a) => /^multiattack\b/i.test(a.name.trim()))?.text.toLowerCase() ?? "";
     if (projection && multiDeLaFiche.includes(abilityName(projection.nom).toLowerCase())) projections.set(b.entity_id, projection);
+    const antennesDeLaFiche = antennesDe(parsed.data.actions);
+    if (antennesDeLaFiche && antennesDeLaFiche.parLaMultiattaque > 0) antennes.set(b.entity_id, antennesDeLaFiche);
     const moulinet = moulinetDe(parsed.data.actions);
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
@@ -2657,6 +2665,35 @@ export async function jouerTourDesPnj(
     }
     return false;
   };
+  /**
+   * V4-184 — les Antennes de l'oxydeur, autant de fois que sa multiattaque le dit : sur un objet de métal non magique
+   * que le personnage porte ou tient, à son contact (les objets des autres ne sont pas tenus par le moteur). Sa
+   * sauvegarde de Dextérité ratée, l'objet rouille (−1), ou tombe en morceaux (`rouilleSolo.ts`).
+   */
+  const antennesDuPnj = async (pnj: CombatParticipantRow, cible: CombatParticipantRow) => {
+    const profil = pnj.entity_id ? antennes.get(pnj.entity_id) : undefined;
+    if (!profil || cible.id !== pj.id || !pj.entity_id || (pv.get(pnj.id) ?? 0) <= 0 || (pv.get(pj.id) ?? 0) <= 0 || contactEntre(pnj, pj) === false) return;
+    ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    for (let i = 0; i < profil.parLaMultiattaque; i++) {
+      const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(pj), profil.ability) ?? undefined }, etatsActuels(pj))[profil.ability] ?? null;
+      const r = await antennesSurLePj(supabase, {
+        entityId: pj.entity_id,
+        campaignId: params.campaignId,
+        ligneId: pj.id,
+        rulesetId: ficheDuPj?.rulesetId ?? null,
+        locale: params.locale ?? "fr",
+        callerId: params.callerId,
+        qui: pnj.label,
+        nom: abilityName(profil.nom),
+        dd: profil.dd,
+        saveMod: await sauvegardeDe(pj, profil.ability),
+        issue,
+      });
+      if (!r) return;
+      faits.push(r.phrase);
+      if (r.ac !== undefined) pj.ac = r.ac;
+    }
+  };
   /** V4-184 : ceux qu'une grenouille ou un crapaud a engloutis dans ce passage (la grenouille ne les ronge qu'au tour d'après). */
   const engloutisCePassage = new Set<string>();
   /**
@@ -3260,6 +3297,8 @@ export async function jouerTourDesPnj(
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {
       if (l.id === pnj.id) continue;
+      // V4-184 : la Protection qu'il a donnée au porteur de son amulette tombe au début de son tour.
+      for (const key of protectionsDuGardien(etatsDe(l), pnj.id)) retirerMarque(l, key);
       for (const key of etatsDe(l)) {
         const m = parseMasteryMarker(key);
         if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
@@ -4405,6 +4444,8 @@ export async function jouerTourDesPnj(
     const avaleParLaMulti = engloutissements.get(pnj.entity_id)?.parLaMultiattaque !== undefined && (await engloutirApres(pnj, "multi"));
     // Sinon, la Projection d'une proie qu'il tient encore (son ventre plein, ou elle seule à sa portée).
     const projete = !avaleParLaMulti && projections.has(pnj.entity_id) && (await projeter(pnj));
+    // V4-184 : les Antennes de l'oxydeur, après sa Morsure.
+    if (antennes.has(pnj.entity_id)) await antennesDuPnj(pnj, cible);
     if (!avaleParLaMulti && !projete && multiattaques.has(pnj.entity_id) && (await capacitesCiteesApres(pnj, cible))) break;
     // V4-177 : Fougue, une seconde action (un sort ou ses attaques).
     if (await actionDeFougue(cible, bonusAbri)) break;

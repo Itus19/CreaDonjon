@@ -20,12 +20,13 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRelationsOfTypesFromSources } from "@/src/server/repos/relations";
-import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { ambientIn } from "@/src/core/rules/searchReach";
 import type { SceneState } from "@/src/core/rules/scene";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { lumiereAAllumer, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
+import { marqueDAmulette, porteurDeLAmulette, protectionDe } from "@/src/core/rules/declencheursDeMonstre";
 import { creaturesDansLeurAntre, lieuEtParents, MARQUE_ANTRE, profilLegendaire, type ProfilLegendaire } from "@/src/core/rules/legendaires";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
@@ -187,6 +188,9 @@ export async function ouvrirCombatSolo(
     entres: entres.filter((e) => e.id !== params.actorEntityId),
   });
 
+  // V4-184 : le gardien protecteur entre avec le porteur de son amulette (la Protection le suit).
+  const amulettes = await poserLesAmulettes(supabase, { worldId: params.worldId, camps, entres: entres.filter((e) => e.id !== params.actorEntityId) });
+
   // ADR 0122 : le but et le moral de chaque PNJ entré, fixés une fois pour tout le combat.
   const esprits: Record<string, EspritDeCombat> = {};
   for (const e of entres) {
@@ -222,7 +226,8 @@ export async function ouvrirCombatSolo(
     (camps.horsCombat.length > 0 ? ` Restent à l'écart : ${liste(camps.horsCombat.map((h) => h.id))}.` : "") +
     (auJet.length > 0 ? ` ${auJet.join(" ")}` : "") +
     allumees.map((l) => ` ${l.label} allume ${l.nom}.`).join("") +
-    antres.map((a) => ` ${a.label} se bat dans son antre : ${a.budget} actions légendaires par round.`).join("");
+    antres.map((a) => ` ${a.label} se bat dans son antre : ${a.budget} actions légendaires par round.`).join("") +
+    amulettes.map((a) => ` ${a.porteur} porte l'amulette de ${a.gardien}.`).join("");
   return { combatId: combat.id, cibleAc, fait, ...(initiativePj ? { initiativePj } : {}) };
 }
 
@@ -310,6 +315,55 @@ async function poserLesAntres(
     const etats = Array.isArray(e.conditions) ? e.conditions.filter((c): c is string => typeof c === "string") : [];
     await updateCombatParticipant(supabase, e.participantId, { conditions: [...etats.filter((c) => c !== MARQUE_ANTRE), MARQUE_ANTRE] });
     out.push({ label: e.label, budget: antre.budget });
+  }
+  return out;
+}
+
+/**
+ * V4-184 — le porteur de l'amulette de chaque gardien protecteur entré (une fiche qui a la Protection) : l'allié que le
+ * wiki dit la posséder (« possède » vers le gardien), sinon l'allié le plus dangereux qui n'est pas une créature
+ * artificielle (`porteurDeLAmulette`). Sa ligne reçoit la marque `amulette:<ligne du gardien>`. Le personnage n'en est
+ * jamais porteur ici (sa Protection contre les coups des PNJ n'est pas jouée).
+ *
+ * Coût : une lecture des fiches des PNJ entrés ; seulement s'il y a un gardien, une lecture des liens « possède » de
+ * ses alliés et une écriture par porteur. Une fois par combat.
+ */
+async function poserLesAmulettes(
+  supabase: TypedClient,
+  p: { worldId: string; camps: { agresseurs: readonly string[]; defenseurs: readonly string[] }; entres: { id: string; participantId: string; label: string; conditions: unknown }[] }
+): Promise<{ gardien: string; porteur: string }[]> {
+  if (p.entres.length < 2) return [];
+  const fiches = new Map<string, StatblockBlockData>();
+  for (const b of await listBlocksByTypeForEntities(supabase, p.entres.map((e) => e.id), "statblock")) {
+    const f = zStatblockBlockData.safeParse(b.data);
+    if (f.success) fiches.set(b.entity_id, f.data);
+  }
+  const gardiens = p.entres.filter((e) => protectionDe(fiches.get(e.id)?.reactions ?? []) !== null);
+  if (gardiens.length === 0) return [];
+  const campDe = (id: string) => (p.camps.agresseurs.includes(id) ? "a" : p.camps.defenseurs.includes(id) ? "d" : null);
+  const liens = await listRelationsOfTypesFromSources(supabase, { worldId: p.worldId, relationTypes: ["owns"], sourceIds: p.entres.map((e) => e.id) });
+  const fp = (cr: string | undefined) => {
+    const [a, b] = (cr ?? "0").split("/").map(Number);
+    return b ? a! / b : (a ?? 0);
+  };
+  const out: { gardien: string; porteur: string }[] = [];
+  for (const g of gardiens) {
+    const allies = p.entres
+      .filter((e) => e.id !== g.id && campDe(e.id) !== null && campDe(e.id) === campDe(g.id))
+      .map((e) => ({
+        e,
+        id: e.id,
+        possedeLeGardien: liens.some((l) => l.source_entity_id === e.id && l.target_entity_id === g.id),
+        fp: fp(fiches.get(e.id)?.challenge_rating),
+        artificiel: /construct|artificiel/i.test(fiches.get(e.id)?.creature_type ?? ""),
+      }));
+    const porteur = porteurDeLAmulette(allies);
+    if (!porteur) continue;
+    const etats = Array.isArray(porteur.e.conditions) ? porteur.e.conditions.filter((c): c is string => typeof c === "string") : [];
+    const avec = [...etats, marqueDAmulette(g.participantId)];
+    await updateCombatParticipant(supabase, porteur.e.participantId, { conditions: avec });
+    porteur.e.conditions = avec;
+    out.push({ gardien: g.label, porteur: porteur.e.label });
   }
   return out;
 }
