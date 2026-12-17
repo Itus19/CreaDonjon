@@ -1,4 +1,4 @@
-# ☐ V4-192 — Les sorts de classe des niveaux 0 à 3 qui restent · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-192 — Les sorts de classe des niveaux 0 à 3 qui restent · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -37,3 +37,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Protection contre le mal et le bien et Cercle magique donnent l'Avantage contre Charmé et Effrayé au lieu de l'immunité.
 - Lumière du jour sur un objet porté, dissipation des Ténèbres : à la main.
 
+*Clôture (17 décembre, PR 395).* Paladin et rôdeur faits ; les autres listes et les cinq sorts encore partiels continuent dans V4-194.

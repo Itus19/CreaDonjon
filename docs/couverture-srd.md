@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 118 | 7 | 214 | 339 | 35 % |
+| Sorts | 145 | 12 | 182 | 339 | 43 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 627 | 278 | 585 | 1490 | 42 % |
+| **Ensemble** | 654 | 283 | 553 | 1490 | 44 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 20 |
+| `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
 
@@ -503,17 +503,23 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 20
+### `other` (Autre) — 26
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
+- Invocation d’animaux (`conjure-animals`) : Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
+- Lumière du jour (`daylight`) : vous pouvez lancer le sort sur un objet porté par personne
+- Lumière du jour (`daylight`) : Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
+- Cercle magique (`magic-circle`) : La durée augmente de 1 heure par niveau d’emplacement au-delà
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
+- Passage sans trace (`pass-without-trace`) : ne laisse pas de traces
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
@@ -531,21 +537,16 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 117
+### Sorts non jouables, niveaux 0 à 3 — 90
 
-- niveau 2 : Aide (`aid`), non évaluée
-- niveau 1 : Alarme (`alarm`), non évaluée
 - niveau 2 : Métamorphose (`alter-self`), non évaluée
-- niveau 2 : Messager animal (`animal-messenger`), non évaluée
 - niveau 3 : Animation des morts (`animate-dead`), non évaluée
 - niveau 2 : Verrou magique (`arcane-lock`), non évaluée
 - niveau 2 : Aura magique de l’arcaniste (`arcanists-magic-aura`), non évaluée
 - niveau 2 : Augure (`augury`), non évaluée
 - niveau 1 : Imprécation (`bane`), non évaluée
-- niveau 2 : Peau d’écorce (`barkskin`), non évaluée
 - niveau 3 : Lueur d’espoir (`beacon-of-hope`), non évaluée
 - niveau 3 : Malédiction (`bestow-curse`), non évaluée
-- niveau 1 : Bénédiction (`bless`), non évaluée
 - niveau 2 : Cécité/surdité (`blindness-deafness`), non évaluée
 - niveau 3 : Clignotement (`blink`), non évaluée
 - niveau 2 : Flou (`blur`), non évaluée
@@ -553,14 +554,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Clairvoyance (`clairvoyance`), non évaluée
 - niveau 1 : Couleurs dansantes (`color-spray`), non évaluée
 - niveau 1 : Compréhension des langues (`comprehend-languages`), non évaluée
-- niveau 3 : Invocation d’animaux (`conjure-animals`), non évaluée
+- niveau 3 : Invocation d’animaux (`conjure-animals`), partielle
 - niveau 2 : Flamme éternelle (`continual-flame`), non évaluée
-- niveau 3 : Création de nourriture et d’eau (`create-food-and-water`), non évaluée
 - niveau 1 : Création ou destruction d’eau (`create-or-destroy-water`), non évaluée
 - niveau 0 : Lumières dansantes (`dancing-lights`), non évaluée
 - niveau 2 : Ténèbres (`darkness`), partielle
-- niveau 2 : Vision dans le noir (`darkvision`), non évaluée
-- niveau 3 : Lumière du jour (`daylight`), non évaluée
+- niveau 3 : Lumière du jour (`daylight`), partielle
 - niveau 2 : Détection des pensées (`detect-thoughts`), non évaluée
 - niveau 1 : Déguisement (`disguise-self`), non évaluée
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), non évaluée
@@ -568,23 +567,19 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Druidisme (`druidcraft`), non évaluée
 - niveau 2 : Amélioration de caractéristique (`enhance-ability`), non évaluée
 - niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), non évaluée
-- niveau 1 : Frappe piégeuse (`ensnaring-strike`), non évaluée
 - niveau 1 : Enchevêtrement (`entangle`), non évaluée
 - niveau 2 : Discours captivant (`enthrall`), non évaluée
 - niveau 1 : Repli expéditif (`expeditious-retreat`), non évaluée
 - niveau 1 : Lueurs féeriques (`faerie-fire`), non évaluée
 - niveau 3 : Terreur (`fear`), non évaluée
-- niveau 2 : Détection des pièges (`find-traps`), non évaluée
 - niveau 1 : Disque flottant (`floating-disk`), non évaluée
 - niveau 3 : Vol (`fly`), non évaluée
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 2 : Doux repos (`gentle-repose`), non évaluée
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), non évaluée
-- niveau 1 : Baies nourricières (`goodberry`), non évaluée
 - niveau 1 : Graisse (`grease`), non évaluée
 - niveau 0 : Assistance (`guidance`), non évaluée
 - niveau 3 : Hâte (`haste`), non évaluée
-- niveau 1 : Héroïsme (`heroism`), non évaluée
 - niveau 1 : Maléfice (`hex`), non évaluée
 - niveau 1 : Fou rire (`hideous-laughter`), non évaluée
 - niveau 3 : Motif hypnotique (`hypnotic-pattern`), non évaluée
@@ -592,54 +587,39 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Identification (`identify`), non évaluée
 - niveau 1 : Texte illusoire (`illusory-script`), non évaluée
 - niveau 2 : Invisibilité (`invisibility`), non évaluée
-- niveau 1 : Saut (`jump`), non évaluée
 - niveau 2 : Déblocage (`knock`), non évaluée
 - niveau 2 : Lévitation (`levitate`), non évaluée
 - niveau 0 : Lumière (`light`), non évaluée
-- niveau 2 : Localisation d’animaux ou de plantes (`locate-animals-or-plants`), non évaluée
-- niveau 2 : Localisation d’objet (`locate-object`), non évaluée
-- niveau 1 : Grande foulée (`longstrider`), non évaluée
 - niveau 1 : Armure du mage (`mage-armor`), non évaluée
 - niveau 0 : Main du mage (`mage-hand`), non évaluée
-- niveau 3 : Cercle magique (`magic-circle`), non évaluée
+- niveau 3 : Cercle magique (`magic-circle`), partielle
 - niveau 2 : Bouche magique (`magic-mouth`), non évaluée
-- niveau 2 : Arme magique (`magic-weapon`), non évaluée
 - niveau 3 : Image majeure (`major-image`), non évaluée
 - niveau 3 : Fusion dans la pierre (`meld-into-stone`), non évaluée
 - niveau 0 : Message (`message`), non évaluée
 - niveau 2 : Épine mentale (`mind-spike`), non évaluée
 - niveau 0 : Illusion mineure (`minor-illusion`), non évaluée
 - niveau 2 : Image miroir (`mirror-image`), non évaluée
-- niveau 3 : Antidétection (`nondetection`), non évaluée
-- niveau 2 : Passage sans trace (`pass-without-trace`), non évaluée
+- niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), non évaluée
 - niveau 3 : Monture fantôme (`phantom-steed`), non évaluée
-- niveau 3 : Croissance végétale (`plant-growth`), non évaluée
 - niveau 0 : Prestidigitation (`prestidigitation`), non évaluée
-- niveau 3 : Protection contre l’énergie (`protection-from-energy`), non évaluée
-- niveau 1 : Protection contre le mal et le bien (`protection-from-evil-and-good`), non évaluée
-- niveau 2 : Protection contre le poison (`protection-from-poison`), non évaluée
-- niveau 1 : Purification de la nourriture et de l’eau (`purify-food-and-drink`), non évaluée
 - niveau 2 : Rayon affaiblissant (`ray-of-enfeeblement`), non évaluée
 - niveau 1 : Rayon empoisonné (`ray-of-sickness`), non évaluée
 - niveau 0 : Résistance (`resistance`), non évaluée
 - niveau 2 : Corde enchantée (`rope-trick`), non évaluée
 - niveau 1 : Sanctuaire (`sanctuary`), non évaluée
-- niveau 1 : Châtiment de fournaise (`searing-smite`), non évaluée
 - niveau 2 : Détection de l’invisibilité (`see-invisibility`), non évaluée
 - niveau 3 : Communication à distance (`sending`), non évaluée
-- niveau 1 : Bouclier de la foi (`shield-of-faith`), non évaluée
 - niveau 0 : Crosse des druides (`shillelagh`), non évaluée
 - niveau 1 : Image silencieuse (`silent-image`), non évaluée
 - niveau 3 : Tempête de neige (`sleet-storm`), non évaluée
 - niveau 3 : Lenteur (`slow`), non évaluée
 - niveau 0 : Éruption ensorcelée (`sorcerous-burst`), non évaluée
 - niveau 0 : Stabilisation (`spare-the-dying`), non évaluée
-- niveau 1 : Communication avec les animaux (`speak-with-animals`), non évaluée
 - niveau 3 : Communication avec les morts (`speak-with-dead`), non évaluée
-- niveau 3 : Communication avec les plantes (`speak-with-plants`), non évaluée
 - niveau 2 : Pattes d’araignée (`spider-climb`), non évaluée
-- niveau 2 : Croissance d’épines (`spike-growth`), non évaluée
+- niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
 - niveau 0 : Poussière d’étoile (`starry-wisp`), non évaluée
 - niveau 0 : Thaumaturgie (`thaumaturgy`), non évaluée
@@ -649,7 +629,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Serviteur invisible (`unseen-servant`), non évaluée
 - niveau 2 : Lien de protection (`warding-bond`), non évaluée
 - niveau 2 : Toile d’araignée (`web`), partielle
-- niveau 2 : Zone de vérité (`zone-of-truth`), non évaluée
 
 ## Par classe et par niveau
 
@@ -681,7 +660,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 35 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 45 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -701,9 +680,9 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 35 jouable(s) sur 116
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 2 | 10 | 20 % |
-| 1 | 8 | 20 | 40 % |
-| 2 | 6 | 20 | 30 % |
-| 3 | 2 | 15 | 13 % |
+| 1 | 11 | 20 | 55 % |
+| 2 | 10 | 20 | 50 % |
+| 3 | 5 | 15 | 33 % |
 | 4 | 3 | 9 | 33 % |
 | 5 | 6 | 16 | 38 % |
 | 6 | 0 | 7 | 0 % |
@@ -713,7 +692,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 35 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 36 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 47 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -733,9 +712,9 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 36 jouable(s) sur 107
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 2 | 7 | 29 % |
-| 1 | 8 | 15 | 53 % |
-| 2 | 5 | 17 | 29 % |
-| 3 | 5 | 19 | 26 % |
+| 1 | 12 | 15 | 80 % |
+| 2 | 10 | 17 | 59 % |
+| 3 | 7 | 19 | 37 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
 | 6 | 3 | 10 | 30 % |
@@ -745,7 +724,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 36 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 43 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 59 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -766,9 +745,9 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 43 jouable(s) sur 111
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 4 | 9 | 44 % |
-| 1 | 8 | 17 | 47 % |
-| 2 | 7 | 17 | 41 % |
-| 3 | 5 | 12 | 42 % |
+| 1 | 13 | 17 | 76 % |
+| 2 | 14 | 17 | 82 % |
+| 3 | 9 | 12 | 75 % |
 | 4 | 7 | 17 | 41 % |
 | 5 | 3 | 14 | 21 % |
 | 6 | 3 | 9 | 33 % |
@@ -823,7 +802,7 @@ aptitudes : 26 jouable(s) sur 26
 
 ### Paladin
 
-aptitudes : 22 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
+aptitudes : 22 jouable(s) sur 22 ; sorts : 26 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -845,15 +824,15 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 7 | 13 | 54 % |
-| 2 | 3 | 8 | 38 % |
-| 3 | 3 | 6 | 50 % |
+| 1 | 13 | 13 | 100 % |
+| 2 | 8 | 8 | 100 % |
+| 3 | 4 | 6 | 67 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 1 | 3 | 33 % |
 
 ### Rôdeur
 
-aptitudes : 22 jouable(s) sur 22 ; sorts : 11 jouable(s) sur 38
+aptitudes : 22 jouable(s) sur 22 ; sorts : 28 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -877,9 +856,9 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 11 jouable(s) sur 38
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 6 | 12 | 50 % |
-| 2 | 2 | 11 | 18 % |
-| 3 | 3 | 9 | 33 % |
+| 1 | 12 | 12 | 100 % |
+| 2 | 9 | 11 | 82 % |
+| 3 | 7 | 9 | 78 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 0 | 2 | 0 % |
 
@@ -907,7 +886,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 58 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 61 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -928,9 +907,9 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 16 | 50 % |
-| 1 | 11 | 20 | 55 % |
-| 2 | 6 | 24 | 25 % |
-| 3 | 7 | 20 | 35 % |
+| 1 | 12 | 20 | 60 % |
+| 2 | 7 | 24 | 29 % |
+| 3 | 8 | 20 | 40 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
@@ -940,7 +919,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 25 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -959,7 +938,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 3 | 7 | 43 % |
-| 1 | 2 | 8 | 25 % |
+| 1 | 3 | 8 | 38 % |
 | 2 | 4 | 11 | 36 % |
 | 3 | 4 | 11 | 36 % |
 | 4 | 3 | 5 | 60 % |
@@ -971,7 +950,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 70 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 79 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -990,9 +969,9 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 70 jouable(s) sur 214
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 15 | 53 % |
-| 1 | 12 | 30 | 40 % |
-| 2 | 8 | 34 | 24 % |
-| 3 | 8 | 28 | 29 % |
+| 1 | 16 | 30 | 53 % |
+| 2 | 11 | 34 | 32 % |
+| 3 | 10 | 28 | 36 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 5 | 19 | 26 % |
