@@ -68,3 +68,17 @@ export function lireBourse(corps: unknown): Currency | null {
   if (!estObjet(corps) || !estObjet(corps.data) || !estObjet(corps.data.currency)) return null;
   return corps.data.currency as unknown as Currency;
 }
+
+/**
+ * V4-175 — la nuit passe aussi pour les PNJ (« Repos long » de toute la table, une fois après les PJ) : le nombre
+ * de malus du retour d'entre les morts qui ont baissé d'un point.
+ */
+export async function reposLongDesPnj(campaignId: string): Promise<Resultat<{ baisses: number }>> {
+  try {
+    const res = await posterJet(`/api/campaigns/${campaignId}/repos-des-pnj`, {});
+    return await lireReponse(res, (c) => (estObjet(c) && typeof c.baisses === "number" ? { baisses: c.baisses } : null));
+  } catch (erreur) {
+    console.error("Repos long des PNJ impossible", erreur);
+    return { ok: false, erreur: null };
+  }
+}

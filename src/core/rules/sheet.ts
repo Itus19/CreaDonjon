@@ -1094,13 +1094,20 @@ export function characterSheet(
   const halfProficiencyLabel = (ability: Ability) =>
     allModifiers.find((m) => m.op === "half_proficiency" && (m.target === "check" || m.target === `check.${ability}`))?.label ?? "Moitie de la maitrise";
 
+  // V4-175 : un nombre ajouté à `check` (tous les tests de caractéristique) ou à `check.<car>` (le malus du retour
+  // d'entre les morts) vaut pour le test nu comme pour les compétences de cette caractéristique.
+  const nombresDeTest = (ability: Ability, cible: string) =>
+    allModifiers.filter((m) => m.op === "add" && (m.target === "check" || m.target === `check.${ability}`)).map((m) => ({ ...m, target: cible }));
+
   const abilityChecks = {} as Record<Ability, AbilityCheckResult>;
   for (const ability of ABILITIES) {
     const half = halfProficiencyApplies(ability);
-    const sources: Source[] = [{ label: ABILITY_LABELS[ability], value: abilities[ability].mod }];
-    if (half) sources.push({ label: halfProficiencyLabel(ability), value: halfProficiency });
+    const baseSources: Source[] = [{ label: ABILITY_LABELS[ability], value: abilities[ability].mod }];
+    if (half) baseSources.push({ label: halfProficiencyLabel(ability), value: halfProficiency });
+    const cible = `check.${ability}`;
+    const { value: mod, sources } = stackOnto(cible, nombresDeTest(ability, cible), abilities[ability].mod + (half ? halfProficiency : 0), baseSources);
     abilityChecks[ability] = {
-      mod: abilities[ability].mod + (half ? halfProficiency : 0),
+      mod,
       halfProficiency: half,
       rollState: resolveRollState(`check.${ability}`, allModifiers),
       sources,
@@ -1120,7 +1127,7 @@ export function characterSheet(
     const baseSources: Source[] = [{ label: ABILITY_LABELS[governing], value: abilities[governing].mod }];
     if (proficient) baseSources.push({ label: expertise ? "Expertise" : "Maitrise", value: proficiencyBonus * multiplier });
     if (half) baseSources.push({ label: halfProficiencyLabel(governing), value: halfProficiency });
-    const { value: mod, sources } = stackOnto(target, allModifiers, base, baseSources);
+    const { value: mod, sources } = stackOnto(target, [...allModifiers, ...nombresDeTest(governing, target)], base, baseSources);
     skills[skill] = {
       mod,
       proficiency: expertise ? "expertise" : proficient ? "proficient" : half ? "half" : "none",

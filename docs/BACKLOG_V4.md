@@ -164,7 +164,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-165](backlog-v4/05-toutes-les-regles-jouables/165-la-vue-bataille-du-jeu-a-distance.md) | ☑ | Sonnet | sans | La vue Bataille dans le jeu à distance | V4-158, V4-163 |
 | [V4-170](backlog-v4/05-toutes-les-regles-jouables/170-finir-son-tour-a-la-table.md) | ☐ | Opus | sans | Finir son tour depuis son téléphone, à la table | V4-163 |
 | [V4-174](backlog-v4/05-toutes-les-regles-jouables/174-montrer-le-plan-aux-joueuses-a-distance.md) | ☑ | Sonnet | sans | Montrer le plan aux joueuses à distance : un interrupteur du MJ, repliable par chaque joueuse | V4-165 |
-| [V4-175](backlog-v4/05-toutes-les-regles-jouables/175-la-mort-datee-et-les-sorts-de-fin-a-la-table.md) | ☐ | Opus | sans | La mort datée, le malus du retour, et révéler, relever, dissiper à la table | V4-112 |
+| [V4-175](backlog-v4/05-toutes-les-regles-jouables/175-la-mort-datee-et-les-sorts-de-fin-a-la-table.md) | ☑ | Opus | sans | La mort datée, le malus du retour, et révéler, relever, dissiper à la table | V4-112 |
 | [V4-176](backlog-v4/05-toutes-les-regles-jouables/176-les-actions-de-monstres-a-declencheur-suite.md) | ☑ | Opus | sans | Les actions de monstres à déclencheur, suite : regards, réactions et actions bonus particulières, renforts | V4-142 |
 | [V4-184](backlog-v4/05-toutes-les-regles-jouables/184-les-actions-de-monstres-a-declencheur-suite-2.md) | ☐ | Opus | sans | Les actions de monstres à déclencheur, suite 2 : regards, réactions et actions bonus particulières, renforts | V4-176 |
 | [V4-178](backlog-v4/05-toutes-les-regles-jouables/178-la-conduite-imposee-au-personnage-et-a-la-table.md) | ☑ | Opus | sans | La conduite imposée au personnage, à la table et par les PNJ lanceurs | V4-114 |

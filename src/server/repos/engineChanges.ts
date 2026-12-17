@@ -61,3 +61,9 @@ export async function resumeRollWindowSigned(supabase: TypedClient, payload: str
   if (error) throw new Error(`Reprise de la fenêtre refusée : ${error.message}`);
   return data;
 }
+
+/** V4-175 — relever une fiche ou une ligne au nom d'une joueuse (demande signée). */
+export async function raiseDeadSigned(supabase: TypedClient, payload: string, signature: string): Promise<void> {
+  const { error } = await supabase.rpc("engine_raise_dead", { p_payload: payload, p_signature: signature });
+  if (error) throw new Error(`Retour à la vie refusé : ${error.message}`);
+}

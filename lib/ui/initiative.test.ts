@@ -282,6 +282,14 @@ describe("classer les fiches de règle d'un personnage", () => {
     expect(classerSort(effet({ damage_type: "force", formula: { op: "num", value: 3 } }))).toEqual({ genre: null, niveau: 2 });
     expect(classerSort(undefined)).toEqual({ genre: null, niveau: 0 });
   });
+  it("V4-175 : un sort qui relève dit son délai en minutes (Retour à la vie : 1, Rappel à la vie : 14 400)", () => {
+    const sort = (within: object) => [
+      { blockType: "spell_casting", data: { level: 3 } },
+      { blockType: "effects", data: { targets: { kind: "creature" }, effects: [{ action: "raise_dead", who: "target", within, hp: { op: "num", value: 1 } }], durable_effects: [], variants: null } },
+    ];
+    expect(classerSort(sort({ amount: 1, unit: "minute" }))).toEqual({ genre: "spell_effect", niveau: 3, geste: "relever", delaiMinutes: 1 });
+    expect(classerSort(sort({ amount: 10, unit: "day" })).delaiMinutes).toBe(14400);
+  });
 });
 
 describe("corpsJetCible", () => {

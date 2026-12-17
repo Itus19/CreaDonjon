@@ -135,10 +135,17 @@ export interface CombatParticipantRow {
   summoned_by: string | null;
   controlled_by: string | null;
   source_rule_key: string | null;
+  /** V4-175 (ADR 0176) : quand la ligne est tombée à 0 PV, posé par la base seule ; absent d'une lecture signée d'avant la migration du 16 décembre 2026. */
+  zero_hp_at?: Json | null;
+  /**
+   * V4-175 (esquisse A) : pas une colonne. Le détail du combat du MJ (`getCombatDetail`) l'ajoute à une ligne morte :
+   * depuis combien de minutes de jeu (`null` : moment inconnu). Un aperçu pour « dans le délai » ; le serveur tranche.
+   */
+  mort?: { minutes: number | null };
 }
 
 const PARTICIPANT_COLUMNS =
-  "id, combat_id, source_kind, entity_id, rule_key, label, initiative, ac, hp_max, hp_current, temp_hp, conditions, concentration, resources_used, turn_usage, is_ally, display_order, created_at, pos_x, pos_y, hidden_from_players, stealth_total, form, summoned_by, controlled_by, source_rule_key, in_aura_of";
+  "id, combat_id, source_kind, entity_id, rule_key, label, initiative, ac, hp_max, hp_current, temp_hp, conditions, concentration, resources_used, turn_usage, is_ally, display_order, created_at, pos_x, pos_y, hidden_from_players, stealth_total, form, summoned_by, controlled_by, source_rule_key, in_aura_of, zero_hp_at";
 
 export async function listCombatParticipants(supabase: TypedClient, combatId: string): Promise<CombatParticipantRow[]> {
   const { data, error } = await supabase
@@ -336,6 +343,10 @@ export interface PlayerCombatViewRow {
   /** V4-126 : le décalage du second tour d'un allié (Réflexes de voleur) et sa marque ouverte ; absentes avant la migration du 12 décembre 2026 (16 h). */
   second_turn_offset?: string | null;
   second_turn?: string | null;
+  /** V4-175 : la ligne est morte (migration `20261217160000`) ; absent avant elle. */
+  dead?: boolean | null;
+  /** V4-175 : depuis combien de minutes de jeu ; `null` : moment inconnu. */
+  died_minutes_ago?: number | null;
 }
 
 /**

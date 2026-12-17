@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PREFERENCES_D_ORDRE } from "../rules/effetsSimultanes";
+import { zDateDeMort } from "../rules/relever";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
 import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "./techniquesDuMoine";
@@ -196,6 +197,12 @@ export const zRuntimeState = z.object({
    * Absent : soins d'abord. Facultatif : aucune migration SQL.
    */
   ordre_des_effets: z.enum(PREFERENCES_D_ORDRE).optional(),
+  /**
+   * V4-175 (ADR 0176) — quand la fiche est morte (trois échecs) : le round du combat en cours, l'heure de la
+   * scène. Posée et effacée par la base seule (déclencheur `stamp_runtime_death`), jamais par le code : un fait,
+   * pas un calcul. Facultative : les lignes d'avant n'en ont pas, et une fiche vivante non plus.
+   */
+  died_at: zDateDeMort.nullable().optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 

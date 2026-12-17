@@ -151,12 +151,15 @@ function PreparedSpellCard({
   const available = !isCantrip ? Math.max(0, (spellSlots[String(castLevel)] ?? 0) - (spellSlotsUsed[String(castLevel)] ?? 0)) : Infinity;
 
   /** V3.1-106 : ce que l'outil de dés doit savoir du sort pour s'ouvrir pré-rempli. */
+  const classe = classerSort(blocks);
   const sortFiche = (spellKey: string): SortFiche => ({
     spellKey,
     nom: label,
     niveauLance: castLevel,
     formuleDegats: resolvedDamage,
-    genre: classerSort(blocks).genre,
+    genre: classe.genre,
+    ...(classe.geste ? { geste: classe.geste } : {}),
+    ...(classe.delaiMinutes !== undefined ? { delaiMinutes: classe.delaiMinutes } : {}),
     modificateurAttaque: spellAttackBonus,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
     zone: zoneDuSort(blocks),

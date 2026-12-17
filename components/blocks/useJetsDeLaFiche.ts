@@ -100,7 +100,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -118,7 +118,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -341,6 +341,9 @@ export function useJetsDeLaFiche(params: {
               ...metamagie,
               ...(sort.zone ? { zone: sort.zone } : {}),
               ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
+              ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
+              ...(sort.geste === "deceler" ? { soiSeul: true } : {}),
+              ...(sort.delaiMinutes !== undefined ? { delaiMinutes: sort.delaiMinutes } : {}),
             }),
       // V3.1-200 (ADR 0099) : la joueuse cible aussi un sort à sauvegarde ; sa demande s'écrit par un changement signé.
       genre !== null
@@ -355,6 +358,9 @@ export function useJetsDeLaFiche(params: {
               ...metamagie,
               ...(sort.zone ? { zone: sort.zone } : {}),
               ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
+              ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
+              ...(sort.geste === "deceler" ? { soiSeul: true } : {}),
+              ...(sort.delaiMinutes !== undefined ? { delaiMinutes: sort.delaiMinutes } : {}),
             })
         : null
     );
