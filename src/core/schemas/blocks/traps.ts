@@ -8,8 +8,9 @@ import { z } from "zod";
  * RLS sur `visibility_level`) ; ce que la personne qui joue en sait se lit
  * dans ses facettes découvertes (`trap:<id>--<détection>`), jamais dans ce bloc.
  *
- * `piece` : l'identifiant d'une pièce du bloc « Pièces » (`null` : l'espace
- * principal du lieu). `objet` : sur quoi est le piège quand ce n'est pas le
+ * `piece` : le nom d'une pièce du lieu (bloc « Pièces », la pièce de la scène
+ * solo : `pieceCourante`), comparé sans accents ni casse ; `null` : l'espace
+ * principal du lieu. `objet` : sur quoi est le piège quand ce n'est pas le
  * sol (« coffre », « porte »), en mots que la phrase du joueur nomme.
  * `etat` : `arme`, `neutralise` (désarmé, calé), `inerte` (il a joué et ne se
  * réarme plus). `declenchements` : combien de fois il a joué.

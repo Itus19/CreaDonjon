@@ -6,6 +6,7 @@ import type { TrapInstance, TrapsBlockData } from "../schemas/blocks/traps";
 import type { EffectNode } from "./triggers";
 import { moitie } from "./actionsDeSauvegarde";
 import { TAILLES, type Taille } from "./tailles";
+import { normalizeForMatching } from "../linker/normalize";
 import { piegeSrd, type NeutralisationDePiege, type PalierDePiege, type PiegeSrd } from "./piegesSrd";
 
 /**
@@ -237,10 +238,12 @@ export function piegesConnus(bloc: TrapsBlockData, facettes: ReadonlySet<string>
   });
 }
 
-/** Les pièges d'un lieu dans une pièce (`null` : l'espace principal), avec leur fiche. Une fiche inconnue est écartée. */
+const memePiece = (a: string | null, b: string | null) => (a === null || b === null ? a === b : normalizeForMatching(a).trim() === normalizeForMatching(b).trim());
+
+/** Les pièges d'un lieu dans une pièce (son nom ; `null` : l'espace principal), avec leur fiche. Une fiche inconnue est écartée. */
 export function piegesDeLaPiece(bloc: TrapsBlockData, piece: string | null): { instance: TrapInstance; piege: PiegeSrd }[] {
   return bloc.traps.flatMap((instance) => {
     const piege = piegeSrd(instance.cle);
-    return piege && instance.piece === piece ? [{ instance, piege }] : [];
+    return piege && memePiece(instance.piece, piece) ? [{ instance, piege }] : [];
   });
 }

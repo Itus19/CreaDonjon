@@ -19,6 +19,9 @@ import { isFacetKey } from "./facets";
 import type { TrapInstance, TrapsBlockData } from "../schemas/blocks/traps";
 import { zTrapsBlockData } from "../schemas/blocks/traps";
 import { evaluate } from "../formula/evaluate";
+import { imposedVisibility } from "../schemas/blocks/registry";
+import { canSee } from "../visibility/canSee";
+import { asSoloPlayer } from "../visibility/soloPlayer";
 import type { Rng } from "../dice/rng";
 import type { FormulaNode } from "../formula/ast";
 
@@ -213,6 +216,16 @@ describe("ce que sait la personne qui joue", () => {
   it("les facettes sont valides", () => {
     expect(isFacetKey(facetteDuPiege("fosse-couloir", "fosse"))).toBe(true);
     expect(connuDuPiege("fosse-couloir", new Set([facetteDuPiege("fosse-couloir", "fosse"), "ac"]))).toEqual(new Set(["fosse"]));
+  });
+
+  it("le bloc « Pièges » est toujours réservé au MJ : ni la joueuse d'une table, ni la personne qui joue en solo ne le reçoivent", () => {
+    const v = imposedVisibility("traps", { visibilityLevel: "public", visibilityScopeId: null });
+    expect(v).toEqual({ visibilityLevel: "gm", visibilityScopeId: null });
+    const moi = "11111111-1111-1111-1111-111111111111";
+    const partie = "22222222-2222-2222-2222-222222222222";
+    const bloc = { level: v.visibilityLevel as "gm", scopeId: null, createdBy: moi };
+    expect(canSee(bloc, asSoloPlayer({ kind: "user", userId: moi, worldRole: "owner", campaignRoles: {} }, partie), { campaignId: partie })).toBe(false);
+    expect(canSee(bloc, { kind: "user", userId: moi, worldRole: "viewer", campaignRoles: { [partie]: "player" } }, { campaignId: partie })).toBe(false);
   });
 
   it("un piège non remarqué n'apparaît nulle part dans sa vue", () => {

@@ -177,6 +177,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   intrigue: "Intrigue",
   space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
+  traps: "Pièges",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -618,6 +619,8 @@ export function BarreAjoutBloc({
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
               type !== "map_geometry" &&
+              // V4-96 : la saisie d'un piège attend le choix d'esquisse de l'auteur.
+              type !== "traps" &&
               (!restrictAddableTypes || restrictAddableTypes.includes(type)) &&
               !(
                 (type === "personality" || type === "worldview") &&
