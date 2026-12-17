@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { npcSaveActionFromAction, npcSaveActionFromText, petrificationALaTouche } from "./actionsDeSauvegarde";
+import { effetsDeSauvegarde, issueDeSauvegardeRefaite, npcSaveActionFromAction, npcSaveActionFromText, petrificationALaTouche } from "./actionsDeSauvegarde";
 
 /**
  * V4-176 — les actions à sauvegarde qui effraient avec une sauvegarde répétée
@@ -109,5 +109,16 @@ describe("V4-184 — la pétrification en deux temps (basilic, méduse, gorgone)
       aggrave: { conditions: ["petrified"], repeat: false, rounds: 14400, endsOnDamage: false },
     });
     expect(petrificationALaTouche({ name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Piercing damage." })).toBeNull();
+  });
+});
+
+describe("V4-184 — les Tentacules paralysants du chtuul", () => {
+  const TENTACULES =
+    "Constitution Saving Throw: DC 13, one creature Grappled by the chuul. Failure: The target has the Poisoned condition and repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically. While Poisoned, the target has the Paralyzed condition.";
+  it("Empoisonné et Paralysé, une minute au plus, sur sa proie seulement", () => {
+    const cap = npcSaveActionFromText({ name: "Paralyzing Tentacles", text: TENTACULES }, { repetee: true, tours: true })!;
+    expect(cap).toMatchObject({ ability: "con", dc: 13, zone: null, failCondition: "poisoned", repetee: true, etatsLies: ["paralyzed"], rounds: 10, surSaProie: true });
+    expect(effetsDeSauvegarde(cap, 0)[0]).toMatchObject({ on_fail: [{ key: "poisoned" }, { key: "paralyzed" }] });
+    expect(issueDeSauvegardeRefaite(cap, 0, false).etats).toEqual(["poisoned", "paralyzed"]);
   });
 });

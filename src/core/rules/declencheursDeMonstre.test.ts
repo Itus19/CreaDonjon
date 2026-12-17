@@ -11,6 +11,9 @@ import {
   amulettesPortees,
   arbresDuPlan,
   miroirsDuPlan,
+  chantEnvoutantDe,
+  estAttirePar,
+  marqueDAttirance,
   criDe,
   hurleEncore,
   marcheDesArbresDe,
@@ -709,5 +712,21 @@ describe("V4-184 — les miroirs du plan (reflet du basilic, de la méduse)", ()
   it("un miroir ou une glace en anglais, pas brisé", () => {
     const m = { id: "m", landmark: "un grand miroir", x: 0, y: 0, w: 1, d: 0.3 };
     expect(miroirsDuPlan([m, { id: "e", landmark: "an old mirror", x: 2, y: 0, w: 1, d: 1, broken: true }, { id: "t", landmark: "une table", x: 3, y: 3, w: 1, d: 1 }])).toEqual([m]);
+  });
+});
+
+describe("V4-184 — le Chant envoûtant de la harpie", () => {
+  const CHANT = {
+    name: "Luring Song",
+    text: "The harpy sings a magical melody, which lasts until the harpy's Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn't avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy's Luring Song for 24 hours.",
+  };
+  it("Charmé et Neutralisé tant qu'elle se concentre, 90 m, Humanoïdes et Géants, immunité sur une réussite", () => {
+    expect(chantEnvoutantDe([CHANT])).toEqual({
+      cap: { name: "Luring Song", ability: "wis", dc: 11, zone: { shape: "emanation", size: 90, origin: "self" }, failDamage: null, failCondition: "charmed", halfOnSuccess: false, repetee: true, etatsLies: ["incapacitated"], immunite: true, concentration: true },
+      types: ["humanoid", "giant"],
+    });
+    expect(actionADeclencheur(CHANT)).toBe(true);
+    expect(estAttirePar([marqueDAttirance("p-h")], "p-h")).toBe(true);
+    expect(chantEnvoutantDe([{ name: "Claw", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 6 (2d4 + 1) Slashing damage." }])).toBeNull();
   });
 });

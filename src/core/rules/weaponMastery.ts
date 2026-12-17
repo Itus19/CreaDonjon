@@ -228,6 +228,8 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   // V4-184 : l'amulette du gardien protecteur et sa Protection (`declencheursDeMonstre.ts`, préfixes lus ici sans cycle).
   if (condition.startsWith("amulette:")) return "Porte l'amulette du gardien";
+  // V4-184 : envoûté par le Chant d'une harpie (`declencheursDeMonstre.ts`, MARQUE_D_ATTIRANCE).
+  if (condition.startsWith("attire_par:")) return "Envoûté par un chant";
   const protege = /^protege_par:[^:]+:(\d+)$/.exec(condition);
   if (protege) return `Protégé (+${protege[1]} à la CA)`;
   // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).

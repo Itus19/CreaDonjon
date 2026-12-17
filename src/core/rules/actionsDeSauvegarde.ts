@@ -56,6 +56,14 @@ export interface NpcSaveAction {
   aggrave?: AggravationDEtat;
   /** V4-184 : la créature qui voit son reflet dans sa zone fait aussi la sauvegarde (Regard pétrifiant du basilic, de la méduse). */
   reflet?: true;
+  /** V4-184 : les états posés avec `failCondition` (« While Poisoned, the target has the Paralyzed condition » : Tentacules du chtuul). */
+  etatsLies?: string[];
+  /** V4-184 : la sauvegarde refaite réussit d'office au bout de ces rounds (« After 1 minute, it succeeds automatically »). */
+  rounds?: number;
+  /** V4-184 : la seule cible possible est une créature que la créature empoigne (« one creature Grappled by the chuul »). */
+  surSaProie?: true;
+  /** V4-184 : l'état tient tant que dure la concentration de la créature (Chant envoûtant de la harpie). */
+  concentration?: true;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
@@ -237,6 +245,10 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   if (!failDamage && !failCondition) return null;
   // V4-176 : seulement un état seul ; des dégâts avec l'état répété ne se lisent pas encore.
   if (repetee && (failDamage || !failCondition)) return null;
+  // V4-184 : l'état lié (« While Poisoned, the target has the Paralyzed condition »), la minute, la proie empoignée.
+  const lie = repetee && failCondition ? new RegExp(`While ${failCondition},? the target has the (\\w+) condition`, "i").exec(echec) : null;
+  const uneMinute = repetee && /After 1 minute, it succeeds automatically/i.test(echec);
+  const surSaProie = repetee && /^one creature Grappled by the [\w' -]+$/i.test(m[3]!.trim());
   return {
     name: action.name,
     ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
@@ -246,6 +258,9 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     failCondition,
     halfOnSuccess: /^half damage/i.test((m[5] ?? "").trim()),
     ...(repetee ? { repetee: true as const } : {}),
+    ...(lie ? { etatsLies: [lie[1]!.toLowerCase()] } : {}),
+    ...(uneMinute ? { rounds: 10 } : {}),
+    ...(surSaProie ? { surSaProie: true as const } : {}),
     ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
     ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
     ...(pousse ? { pousse: feetToMeters(Number(pousse[1])) } : {}),
@@ -267,7 +282,7 @@ export function effetsDeSauvegarde(a: NpcSaveAction, degats: number): EffectNode
       who: "target",
       ability: a.ability,
       dc: { op: "num", value: a.dc },
-      on_fail: [...dommage(degats), ...(a.failCondition ? [{ action: "apply_condition" as const, who: "target", key: a.failCondition }] : [])],
+      on_fail: [...dommage(degats), ...(a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])].map((key) => ({ action: "apply_condition" as const, who: "target", key })) : [])],
       on_pass: a.halfOnSuccess ? dommage(Math.floor(degats / 2)) : [],
     },
   ];
@@ -364,5 +379,5 @@ export function issueDeSauvegardeRefaite(
   const degats = a.failDamage
     ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, dex: a.ability === "dex", evasion: derobade !== undefined, conditions: derobade?.conditions ?? [] })
     : 0;
-  return { degats, etats: !passed && a.failCondition ? [a.failCondition] : [] };
+  return { degats, etats: !passed && a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])] : [] };
 }

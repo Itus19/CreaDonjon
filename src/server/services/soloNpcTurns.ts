@@ -112,6 +112,11 @@ import {
   marcheDesArbresDe,
   marcheVersLaCible,
   miroirsDuPlan,
+  chantEnvoutantDe,
+  estAttirePar,
+  marqueDAttirance,
+  MARQUE_D_ATTIRANCE,
+  type ProfilDeChant,
   marqueDeCri,
   marquesDeCri,
   type ProfilDeCri,
@@ -421,6 +426,8 @@ async function jouerTourDesPnjSansSelles(
   const capacitesDeMultiattaque = new Map<string, NpcSaveAction[]>();
   /** V4-184 : ses capacités à sauvegarde en action bonus, sans borne, jusqu'à son prochain tour (Gémissement), par fiche. */
   const capacitesBonus = new Map<string, NpcSaveAction[]>();
+  /** V4-184 : le Chant envoûtant (harpie), par fiche. */
+  const chants = new Map<string, ProfilDeChant>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
   const regards = new Map<string, ProfilDeRegard>();
   /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
@@ -487,6 +494,8 @@ async function jouerTourDesPnjSansSelles(
     if (foulee) fouleesEtherees.set(b.entity_id, foulee);
     const criDeCriard = criDe(parsed.data.reactions);
     if (criDeCriard) crisDeCriard.set(b.entity_id, criDeCriard);
+    const chant = chantEnvoutantDe(parsed.data.actions);
+    if (chant) chants.set(b.entity_id, chant);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
     if (marche) marchesDesArbres.set(b.entity_id, marche);
     const moulinet = moulinetDe(parsed.data.actions);
@@ -2301,6 +2310,9 @@ async function jouerTourDesPnjSansSelles(
               ...(derobade ? { derobade } : {}),
               ...(cap.repetee ? { repetee: true as const } : {}),
               ...(cap.aggrave ? { aggrave: cap.aggrave } : {}),
+              ...(cap.etatsLies ? { etatsLies: cap.etatsLies } : {}),
+              ...(cap.rounds ? { rounds: cap.rounds } : {}),
+              ...(cap.concentration ? { concentration: true as const } : {}),
               ...(cap.jusquAuProchainTour ? { prochainTour: true as const } : {}),
               ...(cap.immunite ? { immunite: true as const } : {}),
             },
@@ -2340,7 +2352,7 @@ async function jouerTourDesPnjSansSelles(
     return "suite";
   };
   /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
-  const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour" | "aggrave">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
+  const tenirSiRepetee = async (cap: Pick<NpcSaveAction, "name" | "ability" | "dc" | "repetee" | "jusquAuProchainTour" | "aggrave" | "rounds" | "concentration">, ligne: CombatParticipantRow, etats: readonly string[], source: CombatParticipantRow) => {
     // V4-184 : le souffle qui gêne (Lenteur, Affaiblissement) : sa marque, ses modificateurs et restrictions, sa durée.
     const gene = repulsifs.get(source.entity_id ?? "")?.effet;
     if (gene && etats.includes(gene.marque)) {
@@ -2365,7 +2377,7 @@ async function jouerTourDesPnjSansSelles(
       await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: null, lanceurId: source.id, jusquAuProchainTourDe: source.id });
       return;
     }
-    await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id, ...(cap.aggrave ? { aggrave: cap.aggrave } : {}) });
+    await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: cap.concentration === true, repete: { ability: cap.ability, dc: cap.dc }, lanceurId: source.id, ...(cap.aggrave ? { aggrave: cap.aggrave } : {}), ...(cap.rounds ? { rounds: cap.rounds } : {}) });
   };
   /** V4-184 : une créature secoue un allié endormi (Souffle de sommeil) : l'effet prend fin, Inconscient avec lui. */
   const reveiller = async (qui: CombatParticipantRow, dormeur: CombatParticipantRow) => {
@@ -2398,7 +2410,9 @@ async function jouerTourDesPnjSansSelles(
     const manque = (l: CombatParticipantRow) =>
       !cap.failCondition || cap.failDamage !== null || ![cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => clesDEtats(l).includes(c));
     if (!cap.zone) {
-      const candidates = sansImmunises(cap, pnj, ennemisDebout.filter((l) => (loin(l) ?? 0) <= 18.01 && manque(l)).map((l) => l.id));
+      // V4-184 : les Tentacules du chtuul ne visent que la créature qu'il empoigne.
+      const aPortee = (l: CombatParticipantRow) => (cap.surSaProie ? prises.some((x) => x.cibleId === l.id && x.sourceId === pnj.id) : (loin(l) ?? 0) <= 18.01);
+      const candidates = sansImmunises(cap, pnj, ennemisDebout.filter((l) => aPortee(l) && manque(l)).map((l) => l.id));
       const choisie = (cible && candidates.includes(cible.id) ? cible.id : null) ?? [...candidates].sort((a, b) => (loin(lignes.find((l) => l.id === a)!) ?? 0) - (loin(lignes.find((l) => l.id === b)!) ?? 0))[0];
       return choisie ? [choisie] : [];
     }
@@ -2437,6 +2451,46 @@ async function jouerTourDesPnjSansSelles(
       if (sac?.data.items.some((i) => i.equipped === true && "ref" in i && i.ref.kind === "rule" && i.ref.key === "mirror")) return `le miroir que tient ${pj.label}`;
     }
     return null;
+  };
+  /**
+   * V4-184 — le Chant envoûtant de la harpie, son action, quand elle ne chante pas déjà (sa concentration) : les ennemis
+   * des types qu'il prend (le personnage compte pour un Humanoïde : toutes les espèces du SRD 2024 le sont), dans
+   * l'émanation, ni immunisés, ni déjà envoûtés par une harpie. Ratée, Charmé, Neutralisé et la marque d'attirance,
+   * tenus par sa concentration. `null` : elle ne chante pas.
+   */
+  const chanter = async (pnj: CombatParticipantRow): Promise<"pause" | "fini" | "suite" | null> => {
+    const chant = pnj.entity_id ? chants.get(pnj.entity_id) : undefined;
+    if (!chant || (pnj.concentration ?? null) !== null || concentrationsApres.has(pnj.id)) return null;
+    const camp = campDe(pnj);
+    // Une fiche saisie en français dit « humanoïde », « géant ».
+    const typeDe = (l: CombatParticipantRow) =>
+      (l.id === pj.id ? "humanoid" : ((l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined) ?? "").toLowerCase()).replace(/^humanoïde/, "humanoid").replace(/^géant/, "giant");
+    const portee = chant.cap.zone?.size ?? 0;
+    const ids = lignes
+      .filter((l) => l.id !== pnj.id && campDe(l) !== camp && auCombat(l) && !estObjetDeSort(l))
+      .filter((l) => chant.types.some((t) => typeDe(l).startsWith(t)))
+      .filter((l) => !clesDEtats(l).some((c) => c.startsWith(MARQUE_D_ATTIRANCE)))
+      .filter((l) => !(at[pnj.id] && at[l.id]) || distance(at[pnj.id]!, at[l.id]!) <= portee + 0.01)
+      .map((l) => l.id);
+    const visees = sansImmunises(chant.cap, pnj, ids);
+    if (visees.length === 0) return null;
+    concentrationsApres.set(pnj.id, { label: abilityName(chant.cap.name) });
+    faits.push(`${pnj.label} entonne une mélodie envoûtante (${abilityName(chant.cap.name)}, concentration).`);
+    return jouerCapacite(pnj, { ...chant.cap, etatsLies: [...(chant.cap.etatsLies ?? []), marqueDAttirance(pnj.id)] }, visees);
+  };
+  /**
+   * V4-184 — qui est envoûté par son chant marche vers elle au plus direct, de toute sa Vitesse, jusqu'à son contact.
+   * Choix d'auteur : joué au début du tour de la harpie (le personnage envoûté, Neutralisé, ne joue pas son tour).
+   */
+  const attirerParLeChant = async (pnj: CombatParticipantRow) => {
+    const chant = pnj.entity_id ? chants.get(pnj.entity_id) : undefined;
+    if (!chant || (pv.get(pnj.id) ?? 0) <= 0) return;
+    for (const l of lignes) {
+      if (l.id === pnj.id || !estAttirePar(clesDEtats(l), pnj.id) || (pv.get(l.id) ?? 0) <= 0 || contactEntre(pnj, l) === true) continue;
+      if (l.id === pj.id) ficheDuPj ??= pj.entity_id ? await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr") : undefined;
+      const vitesse = l.id === pj.id ? feetToPlanMetres(ficheDuPj?.sheet.speed.value ?? 30) : vitesseDuMilieu(l);
+      faits.push(await pousseeDuPnj(pnj, l, vitesse, { quoi: `${abilityName(chant.cap.name)} (envoûtement)`, sens: "attirer", sansLimiteDeTaille: true }));
+    }
   };
   /** V4-184 — après ses attaques, la capacité que sa multiattaque utilise en plus (Regard effroyable de la momie). Rend `true` si le tour s'arrête. */
   const capacitesCiteesApres = async (pnj: CombatParticipantRow, cible: CombatParticipantRow): Promise<boolean> => {
@@ -3528,7 +3582,7 @@ async function jouerTourDesPnjSansSelles(
         const sv = enAttente.sauvegardeDuPj;
         const reussi = params.reprise!.reussi ?? false;
         const refaite = issueDeSauvegardeRefaite(
-          { name: sv.nom, ability: sv.ability, dc: sv.dc, zone: null, failDamage: sv.typeDegats ? { count: 0, faces: 0, bonus: 0, type: sv.typeDegats } : null, failCondition: sv.etat, halfOnSuccess: sv.moitie },
+          { name: sv.nom, ability: sv.ability, dc: sv.dc, zone: null, failDamage: sv.typeDegats ? { count: 0, faces: 0, bonus: 0, type: sv.typeDegats } : null, failCondition: sv.etat, halfOnSuccess: sv.moitie, ...(sv.etatsLies ? { etatsLies: sv.etatsLies } : {}) },
           sv.degatsLances,
           reussi,
           sv.derobade,
@@ -3538,7 +3592,7 @@ async function jouerTourDesPnjSansSelles(
         // V4-173 : les dégâts, ensuite, peuvent encore appeler une réaction aux dégâts subis (Défense du chasseur supérieure).
         await toucher(pj, 0, refaite.etats);
         // V4-176 : l'état qu'elle secoue par une sauvegarde refaite à la fin de ses tours, tenu par un effet qui dure.
-        if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: false, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id, ...(sv.aggrave ? { aggrave: sv.aggrave } : {}) });
+        if (sv.repetee && refaite.etats.length > 0) await tenirLEtatDuSort(pj, { sortKey: abilityKey(sv.nom), nom: sv.nom, etats: refaite.etats, concentration: sv.concentration === true, repete: { ability: sv.ability, dc: sv.dc }, lanceurId: pnj.id, ...(sv.aggrave ? { aggrave: sv.aggrave } : {}), ...(sv.rounds ? { rounds: sv.rounds } : {}) });
         // V4-184 : jusqu'à la fin de son prochain tour ; réussie, l'immunité de 24 heures.
         await tenirSiRepetee({ name: sv.nom, ability: sv.ability, dc: sv.dc, ...(sv.prochainTour ? { jusquAuProchainTour: true as const } : {}) }, pj, refaite.etats, pnj);
         await immuniserSiReussie({ name: sv.nom, ...(sv.immunite ? { immunite: true as const } : {}) }, pj, reussi, pnj);
@@ -3961,6 +4015,8 @@ async function jouerTourDesPnjSansSelles(
     if (!sansBonus) await consumerLaVie(pnj);
     // V4-184 : la dryade passe d'un arbre à l'autre pour approcher le personnage (Marche des arbres, action bonus).
     marcherDArbreEnArbre(pnj, campDe(pj) !== campDe(pnj) && auCombat(pj) ? pj : undefined, sansBonus);
+    // V4-184 : ceux qu'envoûte son Chant marchent vers la harpie.
+    await attirerParLeChant(pnj);
     if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });
@@ -4680,6 +4736,14 @@ async function jouerTourDesPnjSansSelles(
       continue;
     }
 
+    // V4-184 : le Chant envoûtant de la harpie, son action, tant qu'elle ne chante pas déjà.
+    if (esprit?.but !== "survivre") {
+      const chante = await chanter(pnj);
+      if (chante !== null) {
+        if (chante !== "suite") break;
+        continue;
+      }
+    }
     // V4-104 (A6) : une capacité bornée par ses usages (souffle, toile), quand elle vaut mieux que ses attaques.
     const sesCapacites = capacites.get(pnj.entity_id) ?? [];
     if (sesCapacites.length > 0 && ennemis.length > 0 && esprit?.but !== "survivre") {

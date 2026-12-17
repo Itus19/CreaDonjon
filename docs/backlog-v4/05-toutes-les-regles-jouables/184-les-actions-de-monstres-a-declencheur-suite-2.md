@@ -149,3 +149,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - Un PNJ allié qui porte un miroir ne le renvoie pas : seul le sac du personnage est lu.
   - Le personnage ne peut pas détourner le regard pour l'éviter (le SRD 2024 n'a pas cette règle).
+
+**Ce qui a été fait, suite (17 décembre 2026, 25e tour de la PR 381).**
+- **Tentacules paralysants du chtuul** : dans sa multiattaque, après ses Pinces, il vise seulement la créature qu'il empoigne (`surSaProie`). Sur une sauvegarde de Constitution ratée, elle est Empoisonnée et Paralysée (`etatsLies`, « While Poisoned, the target has the Paralyzed condition »). L'effet refait la sauvegarde à la fin de chacun de ses tours et tombe au plus tard après une minute (`rounds` : 10, lu dans « After 1 minute, it succeeds automatically »). L'Effroi du quasit gagne aussi cette minute.
+- **Chant envoûtant de la harpie** (`chantEnvoutantDe`, marque `attire_par:<harpie>`) : c'est son action tant qu'elle ne se concentre pas déjà dessus. Il prend les Humanoïdes et les Géants ennemis dans 90 m ; le personnage compte pour un Humanoïde, comme toutes les espèces du SRD 2024. Le Chant ne prend ni les immunisés ni ceux qu'une autre harpie envoûte déjà. Ratée, la cible est Charmée et Neutralisée ; l'effet tient par la concentration de la harpie et refait la sauvegarde à la fin de chacun de ses tours. Réussie, la cible est immunisée pour 24 heures.
+- **L'envoûté marche vers elle**, de toute sa Vitesse, jusqu'à son contact. Choix d'auteur : ce pas est joué au début du tour de la harpie, puisque le personnage Neutralisé ne joue pas son tour.
+- **Limites** :
+  - L'envoûté ne refait pas la sauvegarde quand une autre source le blesse, ni avant d'entrer dans un terrain qui blesse.
+  - Le pas vers la harpie ne provoque pas d'attaques d'opportunité.

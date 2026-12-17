@@ -97,9 +97,11 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
 }));
 /** V4-104 : la fiche du personnage, pour ses sauvegardes (toutes à +0). */
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { concentrationKept: [], features: [], situationalModifiers: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
+  resolveCharacterActionContext: async () => ({ sheet: { speed: { value: 30 }, concentrationKept: [], features: [], situationalModifiers: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+// V4-184 : le personnage envoûté porte des états ; ses sauvegardes refaites ne sont pas jouées ici.
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
@@ -323,5 +325,22 @@ describe("V4-184 — la Marche des arbres de la dryade (action bonus)", () => {
     actions = { dryade };
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("Tree Stride");
+  });
+});
+
+describe("V4-184 — le Chant envoûtant de la harpie : l'envoûté marche vers elle", () => {
+  const harpie = [
+    { name: "Claw", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 6 (2d4 + 1) Slashing damage." },
+    {
+      name: "Luring Song",
+      text: "The harpy sings a magical melody, which lasts until the harpy's Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn't avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy's Luring Song for 24 hours.",
+    },
+  ] as unknown as { name: string; text: string }[];
+  it("le personnage envoûté, loin d'elle : il marche de toute sa Vitesse vers la harpie", async () => {
+    plan = { ...cour, furniture: [] };
+    lignes = [{ ...pj(5, 8.5), conditions: ["charmed", "incapacitated", "attire_par:p-harpie"] }, { ...pnj("harpie", 28.5, 8.5), concentration: { label: "Luring Song" } } as Ligne];
+    actions = { harpie };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toMatch(/Luring Song \(envoûtement\) : harpie attire Ysolde de 8,8 m\./);
   });
 });

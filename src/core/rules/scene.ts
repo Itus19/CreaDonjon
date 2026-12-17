@@ -304,6 +304,11 @@ export interface SceneState {
       immunite?: true;
       /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
       aggrave?: { conditions: string[]; repeat: boolean; rounds: number | null; endsOnDamage: boolean };
+      /** V4-184 : les états posés avec le sien (Paralysé des Tentacules du chtuul), et la minute au bout de laquelle il tombe. */
+      etatsLies?: string[];
+      rounds?: number;
+      /** V4-184 : l'état tient par la concentration de la créature (Chant envoûtant). */
+      concentration?: true;
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -612,6 +617,9 @@ export const zSceneState = z.object({
           prochainTour: z.literal(true).optional(),
           immunite: z.literal(true).optional(),
           aggrave: z.object({ conditions: z.array(z.string().min(1).max(40)).min(1).max(4), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
+          etatsLies: z.array(z.string().min(1).max(40)).max(4).optional(),
+          rounds: z.number().int().positive().max(14400).optional(),
+          concentration: z.literal(true).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),

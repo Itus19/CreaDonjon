@@ -1317,7 +1317,61 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     criDe([a]) !== null ||
     marcheDesArbresDe([a]) !== null ||
     petrificationALaTouche(a) !== null ||
+    chantEnvoutantDe([a]) !== null ||
+    // V4-184 : l'action d'une multiattaque qui ne vise que la proie empoignée (Tentacules paralysants du chtuul).
+    npcSaveActionFromText(a, { repetee: true })?.surSaProie === true ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );
+}
+
+// ---------------------------------------------------------------------------
+// Le Chant envoûtant (harpie)
+// ---------------------------------------------------------------------------
+
+/** V4-184 : la marque de qui est envoûté par le chant de la harpie `id` (tenue par l'effet de concentration, tombe avec lui). */
+export const MARQUE_D_ATTIRANCE = "attire_par:";
+export const marqueDAttirance = (id: string): string => `${MARQUE_D_ATTIRANCE}${id}`;
+/** Les créatures qu'attire le chant de `id`, d'après leurs états. */
+export const estAttirePar = (etats: readonly string[], id: string): boolean => etats.includes(marqueDAttirance(id));
+
+export interface ProfilDeChant {
+  /** La sauvegarde, sa zone (émanation), l'état et l'état lié, l'immunité d'une réussite, la concentration. */
+  cap: NpcSaveAction;
+  /** Les types de créatures prises (« each Humanoid and Giant »), en minuscules. */
+  types: string[];
+}
+
+const CHANT_EN =
+  /^The [\w' -]+? sings a magical melody, which lasts until the [\w' -]+?'s Concentration ends on it\. (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), each ([A-Za-z ,]+?) in a (\d+)-foot Emanation originating from the [\w' -]+? when the song starts\. Failure: The target has the (\w+) condition until the song ends and repeats the save at the end of each of its turns\. While \w+, the target has the (\w+) condition[\s\S]*?moves on its turn toward the [\w' -]+?[\s\S]*?Success: The target is immune to this [\w' -]+?'s [\w' ]+? for 24 hours\.?$/i;
+
+/**
+ * V4-184 — le Chant envoûtant de la harpie : une sauvegarde de Sagesse pour chaque Humanoïde et Géant dans une
+ * émanation de 90 m ; ratée, Charmé (et Neutralisé) tant que dure sa concentration, sauvegarde refaite à la fin de
+ * chacun de ses tours ; l'envoûté marche vers elle à son tour ; réussie, l'immunité pour 24 heures. `null` : pas de chant.
+ */
+export function chantEnvoutantDe(actions: readonly ActionDeFiche[]): ProfilDeChant | null {
+  for (const a of actions) {
+    const m = CHANT_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (!m) continue;
+    const ability = CARACS[m[1]!.toLowerCase()];
+    if (!ability) continue;
+    return {
+      cap: {
+        name: a.name,
+        ability,
+        dc: Number(m[2]),
+        zone: { shape: "emanation", size: pieds(Number(m[4])), origin: "self" },
+        failDamage: null,
+        failCondition: m[5]!.toLowerCase(),
+        halfOnSuccess: false,
+        repetee: true,
+        etatsLies: [m[6]!.toLowerCase()],
+        immunite: true,
+        concentration: true,
+      },
+      types: m[3]!.split(/,|\band\b/).map((t) => t.trim().toLowerCase()).filter((t) => t.length > 0),
+    };
+  }
+  return null;
 }

@@ -334,6 +334,28 @@ FICHES.cocatrice = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.chtuul = {
+  __v: 1, size: "Large", creature_type: "Aberration", ac: { value: 16 }, hp: { value: 76 }, speed: "9 m",
+  abilities: { str: 19, dex: 10, con: 16, int: 5, wis: 11, cha: 5 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The chuul makes two Pincer attacks and uses Paralyzing Tentacles." },
+    { name: "Pincer", text: "Melee Attack Roll: +6, reach 10 ft. Hit: 9 (1d10 + 4) Bludgeoning damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14) from one of two pincers." },
+    { name: "Paralyzing Tentacles", text: "Constitution Saving Throw: DC 13, one creature Grappled by the chuul. Failure: The target has the Poisoned condition and repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically. While Poisoned, the target has the Paralyzed condition." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.harpie = {
+  __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 11 }, hp: { value: 38 }, speed: "6 m",
+  abilities: { str: 12, dex: 13, con: 12, int: 7, wis: 10, cha: 13 }, traits: [],
+  actions: [
+    { name: "Claw", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 6 (2d4 + 1) Slashing damage." },
+    {
+      name: "Luring Song",
+      text: "The harpy sings a magical melody, which lasts until the harpy's Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn't avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy's Luring Song for 24 hours.",
+    },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
 let sacDuPj: { data: { items: unknown[] } } | null = null;
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
@@ -933,5 +955,51 @@ describe("V4-184 — la pétrification en deux temps (basilic, gorgone)", () => 
     lignes = [pj(["petrified"]), ligne("gorgone", "la gorgone", { hp_current: 114, hp_max: 114 })];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("Petrifying Breath");
+  });
+});
+
+describe("V4-184 — les Tentacules paralysants du chtuul, dans sa multiattaque", () => {
+  const chtuul = (): Ligne => ({ id: "p-chtuul", entity_id: "chtuul", label: "le chtuul", is_ally: false, initiative: 10, display_order: 1, hp_current: 76, hp_max: 76, ac: 16, conditions: [], pos_x: null, pos_y: null });
+  it("ses pinces empoignent, puis ses tentacules : empoisonné et paralysé, une minute au plus, sauvegarde refaite", async () => {
+    lignes = [pj(), chtuul()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("est empoigné par le chtuul");
+    expect(faits).toContain("le chtuul utilise Paralyzing Tentacles.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "paralyzed" });
+    const tenu = effetsPoses.find((e) => JSON.stringify(e.payload).includes("paralyzed"));
+    expect(tenu!.payload).toMatchObject({ conditions: ["poisoned", "paralyzed"], repeatSave: { ability: "con", dc: 13 } });
+    expect(JSON.stringify(tenu)).toContain('"remainingRounds":10');
+  });
+  it("personne dans ses pinces : pas de tentacules", async () => {
+    lignes = [pj(), chtuul()];
+    const avant = FICHES.chtuul;
+    FICHES.chtuul = { ...(FICHES.chtuul as object), actions: (FICHES.chtuul as { actions: { name: string; text: string }[] }).actions.map((a) => (a.name === "Pincer" ? { ...a, text: a.text.replace(/ If the target[\s\S]*$/, "") } : a)) };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    FICHES.chtuul = avant;
+    expect(faits).not.toContain("Paralyzing Tentacles");
+  });
+});
+
+describe("V4-184 — le Chant envoûtant de la harpie", () => {
+  const harpie = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-harpie", entity_id: "harpie", label: "la harpie", is_ally: false, initiative: 10, display_order: 1, hp_current: 38, hp_max: 38, ac: 11, conditions: [], pos_x: null, pos_y: null, ...p });
+  it("elle chante : le personnage rate sa sauvegarde, charmé, neutralisé, tenu par sa concentration", async () => {
+    lignes = [pj(), harpie()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la harpie entonne une mélodie envoûtante (Luring Song, concentration).");
+    expect(faits).not.toContain("avec Claw");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "incapacitated" });
+    expect(effetsPoses[0]!.payload).toMatchObject({ concentration: true, conditions: ["charmed", "incapacitated", "attire_par:p-harpie"], repeatSave: { ability: "wis", dc: 11 } });
+    expect(ecrits).toContainEqual({ id: "p-harpie", patch: expect.objectContaining({ concentration: { label: "Luring Song" } }) });
+  });
+  it("elle chante déjà : elle griffe", async () => {
+    lignes = [pj(["charmed", "incapacitated", "attire_par:p-harpie"]), harpie({ concentration: { label: "Luring Song" } } as Partial<Ligne>)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("entonne");
+    expect(faits).toContain("la harpie attaque Ysolde avec Claw");
+  });
+  it("le personnage immunisé (sauvegarde réussie avant) : elle griffe", async () => {
+    lignes = [pj(["immunise:luring-song:p-harpie"]), harpie()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("entonne");
   });
 });

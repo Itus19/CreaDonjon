@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
-| Monstres | 121 | 213 | 0 | 334 | 36 % |
+| Monstres | 122 | 212 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 651 | 254 | 585 | 1490 | 44 % |
+| **Ensemble** | 652 | 253 | 585 | 1490 | 44 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 31 |
+| `monster_action` (Action de monstre) | 29 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 20 |
 
@@ -60,16 +60,14 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 31
+### `monster_action` (Action de monstre) — 29
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
 - Sphinx valeureux (`androsphinx`) : Second Roar
-- Chtuul (`chuul`) : Paralyzing Tentacles
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
-- Harpie (`harpy`) : Luring Song
 - Hydre (`hydra`) : Multiattack
 - Diablotin (`imp`) : Shape-Shift
 - Incube (`incubus`) : Nightmare (Recharge 6)
