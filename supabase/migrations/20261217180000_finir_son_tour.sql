@@ -60,11 +60,13 @@ begin
     return false;
   end if;
   -- Sa ligne : son PJ dans cette campagne, ou une créature qu'elle contrôle (même règle que le journal, V3.1-183).
-  if not (
+  -- `coalesce` : un `null` (ligne sans fiche ni pilote) ne doit jamais passer pour « pas refusé ».
+  if not coalesce(
     (v_ligne.entity_id is not null and exists (
       select 1 from campaign_characters cc
        where cc.campaign_id = v_combat.campaign_id and cc.entity_id = v_ligne.entity_id and cc.user_id = v_uid and cc.is_pc))
-    or v_ligne.controlled_by = v_uid
+    or v_ligne.controlled_by = v_uid,
+    false
   ) then
     return false;
   end if;
