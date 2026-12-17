@@ -10,7 +10,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
@@ -37,7 +37,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
-import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
+import { creatureTypeOf, etiquettesDeCreature, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
@@ -938,6 +938,22 @@ export function reactionSelonLeType(candidates: readonly { activation: { roll_op
   return candidates.some((c) => (c.activation.roll_operations ?? []).some((o) => o.op === "add_damage" && o.extra_vs !== undefined));
 }
 
+/**
+ * V4-95 (Armure démoniaque) — le type et les sous-types d'une cible (« Fiélon (démon) » : `fiend`, `demon`), pour
+ * un modificateur qui vise un type de cible. Un PJ est humanoïde. Une lecture (son bloc de stats).
+ */
+export async function etiquettesDeLaCible(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; worldId: string; locale: Locale }): Promise<string[]> {
+  if (params.isPc) return ["humanoid"];
+  if (params.target.rule_key) {
+    const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
+    return monster?.statBlock ? etiquettesDeCreature(monster.statBlock.creature_type) : [];
+  }
+  if (!params.target.entity_id) return [];
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [params.target.entity_id], "statblock");
+  const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  return lu?.success ? etiquettesDeCreature(lu.data.creature_type) : [];
+}
+
 export async function targetProfileFor(supabase: TypedClient, params: { target: CombatParticipantRow; isPc: boolean; campaignId: string; worldId: string; locale: Locale }): Promise<TargetProfile> {
   const t = params.target;
   const ligne = {
@@ -1431,6 +1447,10 @@ export async function resolveTargetedRoll(
       porteur: etats(attaquant),
       cible: etats(target),
       definitions,
+      // V4-95 : le type de la cible, lu seulement si une règle du personnage le vise (l'Armure démoniaque).
+      ...(action.kind === "weapon" && ctx && lisLeTypeDeLaCible(ctx.sheet.situationalModifiers)
+        ? { typesDeCible: await etiquettesDeLaCible(supabase, { target, isPc: targetIsPc, worldId: campaign.worldId, locale: params.locale }) }
+        : {}),
     };
     // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
     const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;

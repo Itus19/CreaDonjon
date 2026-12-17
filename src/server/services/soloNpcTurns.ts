@@ -42,7 +42,7 @@ import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
-import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -1473,8 +1473,9 @@ async function jouerTourDesPnjSansSelles(
   /** V4-149 : le type d'une ligne en clé du SRD, pour les sauvegardes qu'elle impose (le Périmètre sacré contre un Fiélon ou un Mort-vivant). */
   const typesDeLaSource = (l: CombatParticipantRow): Pick<SourceDeSauvegarde, "typesDeCreature"> => {
     const brut = l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
-    const cle = brut ? typeDeCreatureSrd(brut) : null;
-    return cle ? { typesDeCreature: [cle] } : {};
+    // V4-95 : le type et ses sous-types (« Fiélon (démon) » : `fiend`, `demon`, pour l'Armure démoniaque).
+    const cles = brut ? etiquettesDeCreature(brut) : [];
+    return cles.length > 0 ? { typesDeCreature: cles } : {};
   };
   /** V4-149 : l'avantage en situation d'une cible contre le souffle ou la capacité d'une créature (son type seul compte ici). */
   const avantageContreLaCreature = (cible: CombatParticipantRow, ability: Ability, source: CombatParticipantRow): Ability[] =>

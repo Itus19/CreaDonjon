@@ -6,6 +6,7 @@ import { zEffectDuration } from "../schemas/rule-blocks/effectVocabulary";
 import { cleMagique } from "./identification";
 import type { ActiveDurableEffect } from "./durableEffects";
 import type { EffetEnCours } from "./dissiper";
+import { distance, type Point } from "./geometry";
 
 /**
  * V4-95 — les malédictions (SRD 5.2.1, « Curses », « Cursed Items »), en
@@ -39,6 +40,10 @@ const zObjetMaudit = z.object({
   variantes: z.record(z.string(), z.object({ nom: z.string().min(1), modifiers: z.array(zModifier) })).optional(),
   garde_l_objet: z.literal(true).optional(),
   ne_s_ote_pas: z.literal(true).optional(),
+  /** Hache du berserker : le JS à faire quand une autre créature blesse le porteur, sinon la fureur. */
+  fureur: zJet.extend({ nom: z.string().min(1) }).optional(),
+  /** Bouclier d'attraction des projectiles : un tir à distance sur une créature à ce rayon du porteur le vise à sa place. */
+  attire_les_tirs: z.object({ rayon_m: z.number().positive().max(30) }).optional(),
   fait: z.string().min(1),
 });
 export type ObjetMaudit = z.infer<typeof zObjetMaudit>;
@@ -197,4 +202,76 @@ export function enEffetEnCours(e: ActiveDurableEffect): EffetEnCours {
 export function faitDeMalediction(qui: string, e: ActiveDurableEffect): string {
   const fin = e.tags?.includes("curse") ? "jusqu'à Délivrance des malédictions" : "jusqu'à ce que sa faute soit réparée";
   return `${qui} porte la ${e.label.charAt(0).toLowerCase()}${e.label.slice(1)}, ${fin}.`;
+}
+
+// ---------------------------------------------------------------------------
+// « Compléter d'abord » (17 décembre) : la fureur de la Hache du berserker et
+// les tirs qu'attire le Bouclier d'attraction des projectiles.
+// ---------------------------------------------------------------------------
+
+/**
+ * Une autre créature vient de blesser le porteur : faut-il un JS contre la fureur ? Oui si une malédiction d'objet
+ * qui la porte tient, que l'objet est encore dans le sac et que la fureur ne tient pas déjà. Rend le JS et son nom.
+ */
+export function fureurAuxDegats(p: {
+  maledictions: readonly Pick<ActiveDurableEffect, "malediction">[];
+  objetsDuSac: readonly string[];
+  dejaEnFureur: boolean;
+}): { ability: Carac; dc: number; nom: string } | null {
+  if (p.dejaEnFureur) return null;
+  for (const e of p.maledictions) {
+    const m = maledictionDeLObjet(e.malediction?.cle ?? null);
+    if (m?.fureur && e.malediction?.objet && p.objetsDuSac.includes(e.malediction.objet)) return m.fureur;
+  }
+  return null;
+}
+
+/** L'effet de la fureur : une conduite tirée à chaque tour (la créature la plus proche), sans fin de temps. */
+export function effetDeFureur(p: { porteur: string; nom: string; id: string }): ActiveDurableEffect {
+  return {
+    instanceId: `fureur:${p.id}:${p.porteur}`,
+    effectId: "fureur",
+    activationId: `fureur:${p.id}`,
+    label: p.nom,
+    bearer: p.porteur,
+    source: p.porteur,
+    conditions: [],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: null,
+    conduct: { order: "berserk" },
+  };
+}
+
+/**
+ * Un tir à distance vise `cible` : un porteur du Bouclier d'attraction des projectiles (malédiction qui tient) à
+ * son rayon de la cible devient la cible à sa place ; le plus proche s'il y en a plusieurs. Le tireur lui-même et
+ * la cible ne sont jamais attirés. Positions inconnues : rien ne change (on ne détourne pas sans savoir).
+ */
+export function cibleAttireeParUnBouclier(p: {
+  cible: { id: string; pos: Point | null };
+  tireurId: string;
+  porteurs: readonly { id: string; pos: Point | null; maledictions: readonly Pick<ActiveDurableEffect, "malediction">[] }[];
+}): string | null {
+  if (!p.cible.pos) return null;
+  let meilleur: { id: string; d: number } | null = null;
+  for (const porteur of p.porteurs) {
+    if (porteur.id === p.cible.id || porteur.id === p.tireurId || !porteur.pos) continue;
+    const rayon = Math.max(0, ...porteur.maledictions.map((e) => maledictionDeLObjet(e.malediction?.cle ?? null)?.attire_les_tirs?.rayon_m ?? 0));
+    if (rayon === 0) continue;
+    const d = distance(porteur.pos, p.cible.pos);
+    if (d <= rayon + 0.01 && (!meilleur || d < meilleur.d)) meilleur = { id: porteur.id, d };
+  }
+  return meilleur?.id ?? null;
+}
+
+/** La malédiction attire-t-elle les tirs ? (Pour ne lire les positions que s'il le faut.) */
+export function attireLesTirs(e: Pick<ActiveDurableEffect, "malediction">): boolean {
+  return maledictionDeLObjet(e.malediction?.cle ?? null)?.attire_les_tirs !== undefined;
 }

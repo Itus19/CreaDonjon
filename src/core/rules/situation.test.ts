@@ -1,7 +1,8 @@
+import { etiquettesDeCreature } from "./targetRestriction";
 import { describe, expect, it } from "vitest";
 import { zModifier, type ModifierCondition } from "../schemas/rule-blocks/primitives";
 import { characterSheet, resolveDeclaredModifiers, rollBonus, type CharacterBuild, type DeclaredModifier, type ResolvedRuleset } from "./sheet";
-import { allieAuContact, conditionVaut, defensesEnSituation, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type ModificateurEnSituation } from "./situation";
+import { allieAuContact, conditionVaut, defensesEnSituation, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLeTypeDeLaCible, modificateursDesTraits, sauvegardeEnSituation, type ModificateurEnSituation } from "./situation";
 
 // V4-106 — briques E6 (la sauvegarde contre une source) et E7 (l'avantage selon la situation),
 // sur des règles du SRD 5.2.1.
@@ -175,5 +176,15 @@ describe("V4-133 — les défenses selon la situation (Faveur de l'esprit noctur
   it("un modificateur en situation qui n'est pas une défense ne s'y mêle pas", () => {
     const autre = { ...fiche, situationalModifiers: [{ ...forme("fire"), target: "attack" }] };
     expect(defensesEnSituation(autre, { situations: ["in_shadow"] }).resist).toEqual(["poison"]);
+  });
+});
+
+describe("V4-95 : la cible de l'attaque est un démon (Armure démoniaque)", () => {
+  it("vraie quand le type ou un sous-type de la cible est visé ; fausse si inconnu", () => {
+    const c = { op: "target_creature_type" as const, types: ["demon"] };
+    expect(conditionVaut(c, { situations: [], typesDeCible: etiquettesDeCreature("Fiélon (démon)") })).toBe(true);
+    expect(conditionVaut(c, { situations: [], typesDeCible: etiquettesDeCreature("Fiend (Devil)") })).toBe(false);
+    expect(conditionVaut(c, { situations: [] })).toBe(false);
+    expect(lisLeTypeDeLaCible([{ if: c }])).toBe(true);
   });
 });

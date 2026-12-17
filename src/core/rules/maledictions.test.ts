@@ -3,6 +3,9 @@ import type { InventoryItem } from "../schemas/blocks/inventory";
 import { activeEffectsForSheet, expireEffects, type ActiveDurableEffect } from "./durableEffects";
 import { dissiper } from "./dissiper";
 import {
+  cibleAttireeParUnBouclier,
+  effetDeFureur,
+  fureurAuxDegats,
   apresUnReposLong,
   declencherLaMalediction,
   enEffetEnCours,
@@ -125,3 +128,31 @@ describe("malédiction posée par le MJ sur une créature", () => {
 });
 
 void ({} as ActiveDurableEffect);
+
+describe("la fureur de la Hache du berserker", () => {
+  const hache = { malediction: { cle: "berserker-axe", objet: "axe1" } };
+  it("blessé avec la hache dans le sac : JS de Sagesse DD 15", () => {
+    expect(fureurAuxDegats({ maledictions: [hache], objetsDuSac: ["axe1"], dejaEnFureur: false })).toEqual({ ability: "wis", dc: 15, nom: "Fureur du berserker" });
+  });
+  it("sans la hache, ou déjà en fureur : rien", () => {
+    expect(fureurAuxDegats({ maledictions: [hache], objetsDuSac: [], dejaEnFureur: false })).toBeNull();
+    expect(fureurAuxDegats({ maledictions: [hache], objetsDuSac: ["axe1"], dejaEnFureur: true })).toBeNull();
+  });
+  it("la fureur est une conduite « berserk » sans fin de temps", () => {
+    const e = effetDeFureur({ porteur: "pj", nom: "Fureur du berserker", id: "x" });
+    expect(e.conduct).toEqual({ order: "berserk" });
+    expect(e.remainingRounds).toBeNull();
+  });
+});
+
+describe("le Bouclier d'attraction des projectiles", () => {
+  const bouclier = { malediction: { cle: "shield-of-missile-attraction", objet: "s1" } };
+  it("un tir sur une créature à 3 m du porteur le vise à sa place", () => {
+    expect(cibleAttireeParUnBouclier({ cible: { id: "allie", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 3, y: 0 }, maledictions: [bouclier] }] })).toBe("pj");
+  });
+  it("trop loin, sans malédiction, ou le porteur visé lui-même : rien ne change", () => {
+    expect(cibleAttireeParUnBouclier({ cible: { id: "allie", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 4.5, y: 0 }, maledictions: [bouclier] }] })).toBeNull();
+    expect(cibleAttireeParUnBouclier({ cible: { id: "allie", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 1.5, y: 0 }, maledictions: [] }] })).toBeNull();
+    expect(cibleAttireeParUnBouclier({ cible: { id: "pj", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 0, y: 0 }, maledictions: [bouclier] }] })).toBeNull();
+  });
+});
