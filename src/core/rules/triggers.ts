@@ -201,7 +201,11 @@ export type EffectNode =
   | { action: "apply_condition"; who: string; key: string }
   /** V4-151 : `reaction` — la cible n'en sort qu'en dépensant sa Réaction (Mot de pouvoir guérisseur et À terre), si elle l'a encore. */
   | { action: "remove_condition"; who: string; key: string; reaction?: true }
-  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string }
+  /**
+   * V4-191 : `except_creature_types` — ces dégâts épargnent les créatures de ces types (Traversée des
+   * enfers : « si elle n'est pas un Fiélon ») ; retirés par l'exécuteur quand le type de la cible est connu.
+   */
+  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[] }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
       action: "heal";
@@ -526,6 +530,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       who: z.string().min(1),
       amount: zFormulaNode,
       damage_type: z.string().min(1).optional(),
+      except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
     }),
     z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({

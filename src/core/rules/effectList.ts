@@ -5,7 +5,8 @@ import { doubleDiceCounts } from "../formula/doubleDice";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { instantiateDurableEffect, type ActiveDurableEffect } from "./durableEffects";
 import { figerPeriodiques, figerZone } from "./zones";
-import { resolveEffectList, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
+import { effectBranches, resolveEffectList, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
+import { filtreDeCible, type TargetProfile } from "./targetRestriction";
 
 /**
  * V4-61 (ADR 0152 §2) — LA fonction qui exécute une liste d'effets du
@@ -67,6 +68,30 @@ export function bindActors<T>(value: T, roles: Readonly<Record<string, string>>)
   return swap(value) as T;
 }
 
+/**
+ * V4-191 — les dégâts qui épargnent un type de créature (`except_creature_types`, Traversée
+ * des enfers : « 8d10 dégâts psychiques si elle n'est pas un Fiélon ») sont retirés pour une
+ * cible dont le type est connu et exclu, branches comprises ; le reste de la liste joue.
+ * Un type inconnu ne retire rien : la table tranche (V4-107).
+ */
+export function sansDegatsEpargnes(effects: readonly EffectNode[], profil: TargetProfile | undefined): EffectNode[] {
+  if (!profil || profil.creatureType === null) return [...effects];
+  const garde = (liste: readonly EffectNode[]): EffectNode[] =>
+    liste.flatMap((e): EffectNode[] => {
+      if (e.action === "deal_damage") return e.except_creature_types && !filtreDeCible({ exclude_creature_types: e.except_creature_types }, profil).ok ? [] : [e];
+      if (e.action === "saving_throw") return [{ ...e, ...(e.on_fail ? { on_fail: garde(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: garde(e.on_pass) } : {}) }];
+      if (e.action === "attack") return [{ ...e, ...(e.on_hit ? { on_hit: garde(e.on_hit) } : {}), ...(e.on_miss ? { on_miss: garde(e.on_miss) } : {}) }];
+      if (e.action === "hp_threshold") return [{ ...e, ...(e.on_under ? { on_under: garde(e.on_under) } : {}), ...(e.on_over ? { on_over: garde(e.on_over) } : {}) }];
+      return [e];
+    });
+  return garde(effects);
+}
+
+/** V4-191 — la liste porte-t-elle des dégâts qui épargnent un type ? L'appelant lit alors le profil des cibles. */
+export function aDesDegatsEpargnes(effects: readonly EffectNode[]): boolean {
+  return effects.some((e) => (e.action === "deal_damage" && e.except_creature_types !== undefined) || effectBranches(e).some(aDesDegatsEpargnes));
+}
+
 class Refus extends Error {
   constructor(
     readonly reason: EffectListRefusal,
@@ -116,6 +141,8 @@ export function runEffectList(p: {
   spared?: readonly string[];
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur (Sanctuaire de dame Nature). */
   resoudreCible?: (target: string) => string | null;
+  /** V4-191 : ce que l'appelant sait de chaque cible (son type), pour les dégâts qui épargnent un type. Absent : rien n'est retiré. */
+  profiles?: Readonly<Record<string, TargetProfile>>;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -132,7 +159,7 @@ export function runEffectList(p: {
     });
     for (const cible of p.targetIds) {
       const puisee = reserves.size === 0 ? liste : liste.map((e, i): EffectNode => (reserves.has(i) && e.action === "heal" ? { ...e, amount: { op: "num", value: reserves.get(i)! } } : e));
-      const lies = bindActors(puisee, { self: p.actorId, target: cible });
+      const lies = bindActors(sansDegatsEpargnes(puisee, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {
         effects.push(...resolveEffectList(lies, p.ctx, fired, p.rng));

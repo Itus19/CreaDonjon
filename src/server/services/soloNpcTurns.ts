@@ -55,7 +55,7 @@ import { CLE_BOURRASQUE, lancerBourrasqueDuPnj } from "@/src/server/services/bou
 import { PORTEE_DE_BOURRASQUE, viseeDeBourrasque } from "@/src/core/rules/bourrasqueDuPnj";
 import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { deleteCombatParticipant, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getActiveCombatForCampaign, getCombatById, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
@@ -84,13 +84,15 @@ import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
+import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
+import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepToward } from "@/src/core/rules/npcPlanMoves";
 import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
-import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePlan";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
@@ -197,7 +199,43 @@ function repeteDuMot(lance: { motDePouvoir?: { tenus: readonly { repeatSave?: { 
   return lance.motDePouvoir?.tenus.find((t) => t.repeatSave)?.repeatSave ?? null;
 }
 
-export async function jouerTourDesPnj(
+/**
+ * V4-188 — le tour des PNJ, puis les chutes de selle qu'il a causées (monture
+ * poussée ou mise À terre, cavalier À terre) : tranchées après, quand toutes
+ * les lignes sont écrites. Rien n'est relu sans cavalier au combat.
+ */
+export async function jouerTourDesPnj(supabase: TypedClient, params: ParametresDuTourDesPnj): Promise<string[]> {
+  const faits = await jouerTourDesPnjSansSelles(supabase, params);
+  try {
+    const selles = await chutesDeSelleApres(supabase, params);
+    return selles.length > 0 ? [...faits, ...selles] : faits;
+  } catch (e) {
+    console.error("V4-188 : chutes de selle non tranchées après le tour des PNJ", e);
+    return faits;
+  }
+}
+
+async function chutesDeSelleApres(supabase: TypedClient, params: ParametresDuTourDesPnj): Promise<string[]> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return [];
+  const lignes = await listCombatParticipants(supabase, combat.id);
+  if (!lignes.some((l) => Array.isArray(l.conditions) && l.conditions.some((c) => typeof c === "string" && c.startsWith("en_selle_sur:")))) return [];
+  let fiche: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
+  return trancherLesSelles(supabase, {
+    campaignId: params.campaignId,
+    callerId: params.callerId,
+    lignes,
+    bonusDex: async (ligne) => {
+      if (ligne.entity_id !== params.pcEntityId) return 0;
+      fiche ??= await resolveCharacterActionContext(supabase, params.pcEntityId, params.campaignId, params.locale ?? "fr");
+      return fiche?.sheet.savingThrows.dex.mod ?? 0;
+    },
+  });
+}
+
+type ParametresDuTourDesPnj = Parameters<typeof jouerTourDesPnjSansSelles>[1];
+
+async function jouerTourDesPnjSansSelles(
   supabase: TypedClient,
   params: {
     campaignId: string;
@@ -287,11 +325,14 @@ export async function jouerTourDesPnj(
   }
   const partage = reflexes ? partagerAutourDuSecondTour(ordre.slice(rangPj + 1), reflexes.rang) : null;
   // Ceux qui suivent le personnage dans l'ordre, puis ceux d'avant : un tour de table, jusqu'à lui.
-  const suite = avantLePjSeulement
-    ? ordre.slice(0, rangPj)
-    : reflexes?.etape === "entre"
-      ? partage!.avant
-      : [...(partage ? partage.ensuite : ordre.slice(rangPj + 1)), ...ordre.slice(0, rangPj)];
+  // V4-188 : une monture contrôlée n'a plus de tour à elle : elle agit à celui de son cavalier.
+  const suite = (
+    avantLePjSeulement
+      ? ordre.slice(0, rangPj)
+      : reflexes?.etape === "entre"
+        ? partage!.avant
+        : [...(partage ? partage.ensuite : ordre.slice(rangPj + 1)), ...ordre.slice(0, rangPj)]
+  ).filter((p) => !montureControlee(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []));
 
   const entites = suite.map((p) => p.entity_id).filter((id): id is string => id !== null);
   const fiches = new Map<string, ReturnType<typeof npcAttacks>>();
@@ -318,7 +359,13 @@ export async function jouerTourDesPnj(
   /** V4-142 : engloutir (action bonus) et se fractionner (réaction), par fiche. */
   const engloutissements = new Map<string, ProfilDEngloutissement>();
   const divisions = new Map<string, ProfilDeDivision>();
-  for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
+  // V4-188 : la fiche de la monture d'un PNJ en selle (sa vitesse porte son cavalier), sautée de la suite.
+  const monturesMontees = suite.flatMap((p) => {
+    const s = lireSelle(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
+    const m = s?.role === "cavalier" ? lignes.find((l) => l.id === s.autreId) : undefined;
+    return m?.entity_id && !entites.includes(m.entity_id) ? [m.entity_id] : [];
+  });
+  for (const b of await listBlocksByTypeForEntities(supabase, [...entites, ...monturesMontees], "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     if (parsed.data.legendary_actions.length > 0) legendairesDe.set(b.entity_id, parsed.data.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })));
@@ -874,6 +921,19 @@ export async function jouerTourDesPnj(
     }
     const pjPos = at[pj.id];
     if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
+    // V4-188 : sa monture le porte : elle le suit, à son contact (la place libre la plus proche de la sienne).
+    const selleDuPas = lireSelle(clesDEtats(pnj));
+    const portee = selleDuPas?.role === "cavalier" && plan ? lignes.find((l) => l.id === selleDuPas.autreId && at[l.id]) : undefined;
+    if (portee && plan) {
+      const d = at[portee.id]!;
+      const place = freePlaces(plan, at, portee.id)
+        .filter((q) => distance(q, point) <= CONTACT_METRES + 1e-6)
+        .sort((a, b) => distance(a, d) - distance(b, d))[0];
+      if (place) {
+        at[portee.id] = place;
+        bouges.add(portee.id);
+      }
+    }
   };
 
   // V4-105 (D8, D9, D10) : les états de chacun, ceux posés pendant ce tour compris (un coup qui renverse compte pour le suivant),
@@ -1314,6 +1374,18 @@ export async function jouerTourDesPnj(
     at[pj.id] !== undefined &&
     sortDeLAllongeSurLeTrajet({ trajet: plan ? walkPath(plan, at[pnj.id]!, vers) : [at[pnj.id]!, vers], ennemi: at[pj.id]!, allonge: CONTACT_METRES });
   /** Le bonus d'abri de sa cible sur le plan (`null` : entièrement à l'abri). Les créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran. */
+  /** V4-188 : l'abri que la pièce donne sans plan, lu une fois par tour des PNJ, au premier coup qui le demande. */
+  let abriDuLieu: Awaited<ReturnType<typeof abriDuLieuSansPlan>> | undefined;
+  const abriDuLieuLu = async () => {
+    if (abriDuLieu !== undefined) return abriDuLieu;
+    try {
+      abriDuLieu = await abriDuLieuSansPlan(supabase, scene);
+    } catch (e) {
+      console.error("Abri du lieu sans plan non lu : l'attaque se joue sans", e);
+      abriDuLieu = null;
+    }
+    return abriDuLieu;
+  };
   const abriContre = (pnj: CombatParticipantRow, cible: CombatParticipantRow): number | null => {
     const autres = Object.entries(at).filter(([id]) => id !== pnj.id && id !== cible.id && (pv.get(id) ?? 0) > 0).map(([, p]) => p);
     return coverAcBonus(coverBetween(plan!, at[pnj.id]!, at[cible.id]!, autres));
@@ -1433,7 +1505,10 @@ export async function jouerTourDesPnj(
     let avant = avantDepart;
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
-    const abri = abriLePlusFort(bonusAbri, abriDAura.bonus) ?? bonusAbri;
+    // V4-188 : sans positions sur le plan, la pièce (un comptoir, des tonneaux) abrite une cible qui n'est pas au contact.
+    const duLieu = bonusAbri === 0 && !(surLePlanPnj(pnj) && at[cible.id]) && contactEntre(pnj, cible) === false ? await abriDuLieuLu() : null;
+    const abriDeBase = duLieu?.bonus ?? bonusAbri;
+    const abri = abriLePlusFort(abriDeBase, abriDAura.bonus) ?? abriDeBase;
     for (const [i, attaqueLue] of attaques.entries()) {
       if ((pv.get(cible.id) ?? 0) <= 0) break;
       // V4-177 : un compagnon à fiche refait son attaque contre une cible qu'il a marquée (Marque du chasseur).
@@ -1526,7 +1601,7 @@ export async function jouerTourDesPnj(
       const siSauvegardeReussie = (ability: Ability) =>
         resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, marques.advantage, optionsDuJet);
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
-      const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : "abri"} : +${abri})` : "";
+      const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : duLieu && duLieu.bonus >= abri ? `${nomDeLAbri(abri)?.toLowerCase()}, ${duLieu.source}` : "abri"} : +${abri})` : "";
       const suites = [
         ...jet.sauvegardes.map((s) => ` Sauvegarde de ${ABILITY_LABELS[s.ability as Ability] ?? s.ability} : ${s.total} contre DD ${s.dc} — ${s.passed ? "réussie" : "ratée"}.`),
         ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),
@@ -1716,7 +1791,9 @@ export async function jouerTourDesPnj(
     // Les zones où il se tient (Sanctuaire de dame Nature) : rien n'est lu sans objet de sort sur le plan.
     const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds: new Set([pj.entity_id]), cible: pj, callerIsGm: true });
     const fiche = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr", { receivedAuras: deZones })) ?? ficheDuPj) : ficheDuPj;
-    return (defensesDuPjLues = fiche.sheet.damageDefenses ?? null);
+    // V4-188 : plongé, il résiste au feu (tout ce qui est sous l'eau).
+    const plonge = scene.sousLEau?.[pj.entity_id] !== undefined || etatsDe(pj).includes(MARQUE_SOUS_L_EAU);
+    return (defensesDuPjLues = defensesSousLEau(fiche.sheet.damageDefenses ?? undefined, plonge) ?? null);
   };
   /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
   let auteurDuCoup: CombatParticipantRow | null = null;
@@ -2376,6 +2453,8 @@ export async function jouerTourDesPnj(
     : false;
 
   for (const pnj of suite) {
+    // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
+    if (montureControlee(clesDEtats(pnj))) continue;
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
     if (!(aSauter && enAttente)) {
       if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, pnj.id);
@@ -2781,6 +2860,31 @@ export async function jouerTourDesPnj(
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
     const adversaires = lignes.filter((p) => p.id !== pnj.id && campDe(p) !== campDuPnj);
+    // V4-188 : à pied, sans ennemi au contact, à côté d'une monture dressée de son camp, libre et plus grande que lui :
+    // il monte (la moitié de sa Vitesse) ; contrôlée, elle le porte dès ce tour, à sa vitesse.
+    if (!lireSelle(clesDEtats(pnj)) && !conduites.get(pnj.id)?.conduct && !adversaires.some((a) => auCombat(a) && contactEntre(pnj, a) === true)) {
+      const tailleDuPnj = tailleDe(statblocks.get(pnj.entity_id)?.size) ?? TAILLE_PJ_PAR_DEFAUT;
+      const monture = allies.find((m) => {
+        // Sans plan, deux créatures du même camp dans la même zone vis-à-vis du personnage sont tenues pour voisines.
+        const voisine = contactEntre(pnj, m) ?? (pnj.entity_id !== null && m.entity_id !== null && zones.get(pnj.entity_id) !== undefined && zones.get(pnj.entity_id) === zones.get(m.entity_id));
+        if (!auCombat(m) || !m.entity_id || lireSelle(clesDEtats(m)) || !montureDressee(m.label) || !voisine) return false;
+        const tailleM = tailleDe(statblocks.get(m.entity_id)?.size);
+        return tailleM !== null && !("refus" in monterEnSelle({ vitesseM: vitesse, restantM: vitesse, cavalier: tailleDuPnj, monture: { taille: tailleM, distanceM: null, auContact: true } }));
+      });
+      if (monture?.entity_id) {
+        const marques = marquesDeSelle({ cavalierId: pnj.id, montureId: monture.id, controlee: true });
+        for (const [ligne, marque] of [[pnj, marques.cavalier], [monture, marques.monture]] as const) {
+          effets.push({ action: "apply_condition", who: `participant:${ligne.id}`, key: marque });
+          etatsPoses.set(ligne.id, [...(etatsPoses.get(ligne.id) ?? []), marque]);
+        }
+        faits.push(`${pnj.label} saute en selle sur ${monture.label}.`);
+      }
+    }
+    // V4-188 : en selle sur une monture contrôlée, il va à la vitesse de sa monture.
+    const selleDuPnj = lireSelle(clesDEtats(pnj));
+    const montureDuPnj = selleDuPnj?.role === "cavalier" ? lignes.find((l) => l.id === selleDuPnj.autreId) : undefined;
+    const vitesseMontee = montureDuPnj?.entity_id && montureControlee(clesDEtats(montureDuPnj)) ? vitesses.get(montureDuPnj.entity_id) : undefined;
+    if (vitesseMontee !== undefined) vitesse = vitesseRalentie(vitesseMontee, etatsDe(pnj)) / (demiVitesse ? 2 : 1);
 
     // V4-114 (C18) : une conduite imposée passe avant son but de combat et son moral (ADR 0122) : Injonction,
     // Suggestion, Confusion (tirée au d10 par le serveur au début de son tour). Le moteur tranche le geste (règle 8).
@@ -3940,7 +4044,9 @@ export async function jouerTourDesPnj(
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est à terre, et personne ne se bat plus de son côté.`);
   // V4-70 : le tour du personnage commence, ses Sapes posées au round d'avant tombent (« jusqu'au début de votre prochain tour »).
   // V4-66 : son esquive aussi (la marque sur sa ligne, `bearer`).
-  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: l.id })) retirerMarque(l, key);
+  // V4-188 : l'esquive d'une monture contrôlée tombe au début du tour de son cavalier (elle agit à son tour).
+  const porteur = (l: CombatParticipantRow) => (montureControlee(etatsDe(l)) && lireSelle(etatsDe(l))?.autreId === pj.id ? pj.id : l.id);
+  if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: porteur(l) })) retirerMarque(l, key);
   // V4-66 : l'aide du personnage à un allié dure jusqu'au début de son prochain tour ; celle qu'il reçoit (du familier) reste pour son tour.
   if (pause === null && aideRecue.some((id) => id !== pj.entity_id)) {
     aideRecue = aideRecue.filter((id) => id === pj.entity_id);

@@ -1,3 +1,4 @@
+import { mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import "server-only";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -18,6 +19,7 @@ import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/ser
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
 type TypedClient = SupabaseClient<Database>;
+const etatsDe = (row: { conditions: unknown }): string[] => (Array.isArray(row.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
 
 /** V4-130 : dater des usages du tour de la date de SON tour (`ownTurnStamp`) : la fin du tour les relit à cette date. */
 export function daterDuTour(once: TurnUsage["once"], cles: readonly string[], stampDeSonTour: string): TurnUsage["once"] {
@@ -327,7 +329,7 @@ export async function spendSpellObjectMovement(
 }
 
 /** Lire le compte de tour d'un participant, le transformer (`null` : ne rien écrire), le réécrire. */
-async function updateTurnBudgetFor(
+export async function updateTurnBudgetFor(
   supabase: TypedClient,
   params: {
     campaignId: string;
@@ -361,7 +363,8 @@ async function updateTurnBudgetFor(
   const lu = zTurnUsage.safeParse(row.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   const ownStamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex);
-  const budget = budgetForTurn(usage.budget, ownStamp);
+  // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture (la table comme le solo).
+  const budget = mouvementEnSelle(budgetForTurn(usage.budget, ownStamp), etatsDe(row), usage.budget?.at !== ownStamp);
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp });
   if (!spent) return null;
@@ -396,7 +399,10 @@ export async function lireTourDuPj(
   const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
   const lu = zTurnUsage.safeParse(ligne.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  return { combatId: combat.id, ligne, lignes, usage, budget: budgetForTurn(usage.budget, stamp), stamp };
+  // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture.
+  const neuf = usage.budget?.at !== stamp;
+  const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp };
 }
 
 /**

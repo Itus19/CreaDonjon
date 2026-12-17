@@ -1683,7 +1683,7 @@ export async function proposeIntentRequest(
       const tir = { projectile: estUnProjectile({ proprietes: tenue.weapon.properties }), magique: armeMagique(ctx.sheet, choice.actionId) };
       if (await murQuiArreteLeTirSolo(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, targetId: target.id, tir })) return { error: "total_cover" };
     }
-    if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}, +${abri.bonus} à la CA)`;
+    if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}${abri.source ? `, ${abri.source}` : ""}, +${abri.bonus} à la CA)`;
   }
   const bonusAbri = abri?.bonus ?? 0;
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
+import { lePartenaireSuit, selleApresUnePoussee } from "@/src/server/services/selleALaTable";
 import { z } from "zod";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
@@ -455,6 +456,16 @@ export async function moveParticipant(
     }
   }
 
+  // V4-188 (esquisse 1A) : le cavalier et sa monture ne font qu'un jeton ; celui qui bouge emmène l'autre.
+  let enSelle: string | null = null;
+  if (params.position && before && combat.status === "running") {
+    try {
+      enSelle = await lePartenaireSuit(supabase, { combat, campaignId: params.campaignId, userId: params.userId, callerIsGm, ligne: { id: params.participantId, conditions: etats }, vers: params.position, ...(zones ? { lignes: zones.lignes } : {}) });
+    } catch (e) {
+      console.error("V4-188 : la monture ou le cavalier n'a pas suivi le pas", params.participantId, e);
+    }
+  }
+
   const sautReussi = sautCompte;
   // V4-182 (esquisse A) : un PJ qui retombe sur un sol difficile reçoit la fenêtre « Acrobaties DD 10 » (celle des
   // sauvegardes, effet `skill`) ; raté, À terre. Le MJ écrit la demande, une joueuse par un changement signé.
@@ -501,7 +512,7 @@ export async function moveParticipant(
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}`;
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,
@@ -591,5 +602,13 @@ export async function placerUnJetonSigne(
   if (!ligne || ligne.combat_id !== combat.id) return { ok: false, reason: "not_found" };
   const position = { x: lu.x, y: lu.y };
   const ecrit = await teleporterSurLePlan(supabase, { campaignId: params.campaignId, combat, ligne, vers: position, callerIsGm, userId: params.userId, locale: params.locale, verbe: "bouge (déplacement forcé)" });
+  // V4-188 (esquisse 1A) : une monture poussée emmène son cavalier, qui doit tenir en selle (DD 10) ; un cavalier poussé quitte la selle.
+  if (ecrit) {
+    try {
+      await selleApresUnePoussee(supabase, { combat, campaignId: params.campaignId, userId: params.userId, callerIsGm, ligne, vers: position, locale: params.locale });
+    } catch (e) {
+      console.error("V4-188 : selle non tranchée après la poussée", ligne.id, e);
+    }
+  }
   return ecrit ? { ok: true, participantId: ligne.id, position } : { ok: false, reason: "refused" };
 }

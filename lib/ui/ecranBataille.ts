@@ -1,4 +1,5 @@
 import type { FilItem } from "@/lib/solo/types";
+import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { etatsDe, fractionsAnneau, libellePv, type FractionsAnneau } from "./initiative";
@@ -41,6 +42,8 @@ export interface LigneCompacte {
   savoir?: string;
   /** V4-126 : la ligne « 2e tour » d'un Voleur (même `id` que sa ligne ; à rendre en pointillés avec l'étiquette). */
   second?: boolean;
+  /** V4-188 (esquisse 1A) : une monture contrôlée, en retrait sous son cavalier. */
+  enRetrait?: boolean;
 }
 
 /**
@@ -162,4 +165,10 @@ export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: 
     for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }
   return out;
+}
+
+/** V4-188 (esquisse 1A) : chaque monture contrôlée passe sous son cavalier, en retrait (elle n'a plus de tour à elle). */
+export function monturesEnRetrait(lignes: readonly LigneCompacte[], participants: readonly CombatParticipantRow[]): LigneCompacte[] {
+  const etats = new Map(participants.map((p) => [p.id, p.conditions]));
+  return montureSousSonCavalier(lignes.map((l) => ({ ligne: l, participant: { id: l.id, conditions: etats.get(l.id) ?? [] }, second: l.second === true }))).map((e) => ({ ...e.ligne, ...(e.enRetrait ? { enRetrait: true } : {}) }));
 }

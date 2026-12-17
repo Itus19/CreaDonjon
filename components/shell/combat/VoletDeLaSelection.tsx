@@ -10,6 +10,8 @@ import { concentrationDe, etatsDe } from "@/lib/ui/initiative";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
 import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/initiative/ActionsParticipant";
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
+import { selleDuVolet } from "@/lib/ui/selleDuVolet";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 
 /**
@@ -119,6 +121,7 @@ export default function VoletDeLaSelection({
           tour={tour}
           allies={allies}
           apresGeste={apresGeste}
+          selle={enCours ? selleDuVolet(participants.map((x) => ({ id: x.id, label: x.label, conditions: x.conditions, hpCurrent: x.hp_current, objetDeSort: estObjetDeSort(x) })), p.id) : null}
         >
           {!estPj && (
             <ActionsParticipant details={details} contexte={{ acteur: p, participants, worldSlug, campaignId, combatId: combat.id, enCours, apresJet: apresGeste, sonTour: actif, obstacles: lireObstacles(combat.obstacles) }} />

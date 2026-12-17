@@ -10,10 +10,11 @@ import type { Database } from "@/src/types/database";
 
 vi.mock("server-only", () => ({}));
 let decalage = 10;
+let dons: { key: string }[] = [];
 const ecrits: { id: string; turnUsage: unknown }[] = [];
 vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ id: "nyx", name: "Nyx" }) }));
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { ac: { value: 15 }, hitPoints: { max: 40 }, secondTurnOffset: decalage } }),
+  resolveCharacterActionContext: async () => ({ sheet: { ac: { value: 15 }, hitPoints: { max: 40 }, secondTurnOffset: decalage, features: dons } }),
   getOrInitializeRuntimeState: async () => ({ state: { hp: { current: 40 } } }),
 }));
 vi.mock("@/src/server/repos/combats", async (importOriginal) => ({
@@ -31,6 +32,7 @@ const ajouter = () => addEntityParticipant(supabase, { combatId: "c", entityId: 
 
 beforeEach(() => {
   decalage = 10;
+  dons = [];
   ecrits.length = 0;
 });
 
@@ -46,5 +48,13 @@ describe("V4-126 — Voleur ajouté en cours de combat", () => {
     decalage = 0;
     await ajouter();
     expect(ecrits).toEqual([]);
+  });
+
+  it("V4-191 : Vigilant reçoit l'offre d'échange dans la même écriture", async () => {
+    decalage = 0;
+    dons = [{ key: "alert" }];
+    await ajouter();
+    expect(ecrits).toHaveLength(1);
+    expect((ecrits[0]!.turnUsage as { once: Record<string, string> }).once["vigilant:offre"]).toBeTruthy();
   });
 });

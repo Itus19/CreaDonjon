@@ -68,6 +68,7 @@ export default function PastilleJet({
   actions,
   onEncaisse,
   onRejoue,
+  bloquee = false,
 }: {
   demande: PendingRequest;
   montrerIssue: boolean;
@@ -80,6 +81,8 @@ export default function PastilleJet({
   actions: IntentAction[];
   /** V3.2-24 : « Sans jet » a joué le tour, ou « Changer » a posé une autre demande. */
   onRejoue: (reponse: TurnOutcome | PendingTurnResponse, recit: Promise<NarrationTourResponse | null>) => void;
+  /** V4-191 : la question de Vigilant attend sa réponse ; le jet suivant ne se lance pas avant. */
+  bloquee?: boolean;
 }) {
   const t = useTranslations("solo.jet");
   // V4-119 : un dé déjà tombé qui attend sa décision (lancé depuis la fiche ou l'outil de dés, ou page rechargée).
@@ -230,7 +233,7 @@ export default function PastilleJet({
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button type="button" onClick={() => void lancer()} disabled={etat.kind !== "pret" || rejoue} aria-busy={etat.kind === "roule"} className={`${PASTILLE} border-accent transition-colors hover:bg-panel disabled:cursor-default`}>
+      <button type="button" onClick={() => void lancer()} disabled={etat.kind !== "pret" || rejoue || bloquee} aria-busy={etat.kind === "roule"} className={`${PASTILLE} border-accent transition-colors hover:bg-panel disabled:cursor-default`}>
         {etat.kind === "pret" ? (
           <span className="grid h-7 w-7 place-items-center text-accent">
             <DieIcon sides={forme} className="h-5 w-5" />
@@ -245,7 +248,7 @@ export default function PastilleJet({
       </button>
       {test && etat.kind === "pret" && (
         <div className="flex flex-wrap items-center gap-2 pl-1 text-xs">
-          <button type="button" onClick={() => void rejouer({ kind: "free", sansJet: true })} disabled={rejoue} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
+          <button type="button" onClick={() => void rejouer({ kind: "free", sansJet: true })} disabled={rejoue || bloquee} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
             {t("sansJet")}
           </button>
           <Dropdown aria-label={t("changer")} forme="pastille" className="min-w-0 max-w-[14rem]" value={`${demande.kind}:${demande.action_id}`} options={optionsTest} onChange={changer} />

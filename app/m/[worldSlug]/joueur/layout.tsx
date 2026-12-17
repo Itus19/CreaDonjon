@@ -59,7 +59,7 @@ export default async function JoueurLayout({
     // V3.2-205 : une partie solo a sa propre coquille hors du jeu. `listCampaigns` est mis en cache par requête (les pages la relisent).
     listCampaigns(supabase, world.id),
     campaignId ? getClaimedCharacterEntityId(supabase, { campaignId, userId: user.id }) : Promise.resolve(null),
-    campaignId ? getPlayerCombatView(supabase, campaignId) : Promise.resolve(null),
+    campaignId ? getPlayerCombatView(supabase, campaignId, user.id) : Promise.resolve(null),
   ]);
   const solo = campagnes.find((c) => c.id === campaignId)?.mode === "solo";
   const prochaineSession = campaignId ? { date: nextSession?.scheduled_date ?? null, demandesEnAttente } : null;

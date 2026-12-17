@@ -16,6 +16,7 @@ import { estFinDeTour } from "@/src/core/rules/tourSolo";
 import { actionCommuneEnCombat } from "@/src/server/services/actionsCommunesSolo";
 import { seTenirPretEnCombat } from "@/src/server/services/seTenirPretSolo";
 import { lutteEnCombat } from "@/src/server/services/lutteSolo";
+import { selleEnCombat } from "@/src/server/services/selleSolo";
 import { ordreAuxConvoquesEnCombat } from "@/src/server/services/soloConvocations";
 import { attaqueDuFamilierEnCombat } from "@/src/server/services/familierDuPacte";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
@@ -307,12 +308,14 @@ export async function POST(request: NextRequest) {
     ((await ordreAuxConvoquesEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await attaqueDuFamilierEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
+      (await selleEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
       (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
   ) {
     // V4-123 : un ordre à une créature convoquée (« le dragon attaque le garde ») — aucune action, rien à classer.
     // V4-138 : l'attaque du familier (Pacte de la chaîne) — la boucle du tour la paie et la joue.
     // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
+    // V4-188 : monter en selle, mettre pied à terre, l'ordre à une monture contrôlée.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
     // V4-67 : Se tenir prêt aussi (son déclencheur est lu par le lexique, jamais par un modèle).
     choice = { kind: "free" };

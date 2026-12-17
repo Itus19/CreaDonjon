@@ -18,6 +18,7 @@ import { opportunitesContreLePj, pretsContreLePj, type DepartDuPj } from "@/src/
 import { retirerPreparation } from "@/src/core/rules/actionPreparee";
 import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
+import { abriSansPlan, lireSelle, mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import { zRoomsBlockData, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks, markFacet } from "@/src/core/rules/concealedMarks";
@@ -777,7 +778,8 @@ export async function pasDuPjEnCombat(
   const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === pj.id)));
   const lu = zTurnUsage.safeParse(pj.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  const budget = budgetForTurn(usage.budget, stamp);
+  // V4-188 : au tour neuf, en selle d'une monture contrôlée, il va à la vitesse de sa monture.
+  const budget = mouvementEnSelle(budgetForTurn(usage.budget, stamp), etatsPj, usage.budget?.at !== stamp);
   const reste = Math.max(0, vitesse + (budget.extraMovement ?? 0) - (budget.moved ?? 0));
   // V4-68 : à terre, il rampe ; s'il traîne sa prise (empoignée par lui), elle le ralentit : chaque mètre en coûte un de plus, pour chacun.
   const prises = (await empoignadesTenues(supabase, { campaignId: combat.campaign_id, lignes: params.rows })).filter((x) => x.sourceId === pj.id);
@@ -903,7 +905,10 @@ export async function pasDuPjEnCombat(
   const ici = { ...at, [pj.id]: pas.point };
   const suivis: string[] = [];
   const suivent: Record<string, Point> = {};
-  for (const r of traines) {
+  // V4-188 : sa monture le porte : elle le suit, à son contact, comme sa prise.
+  const selle = lireSelle(etatsPj);
+  const monture = selle?.role === "cavalier" ? params.rows.find((l) => l.id === selle.autreId && at[l.id]) : undefined;
+  for (const r of monture ? [...traines, monture] : traines) {
     const vise = { x: pas.point.x + (at[r.id]!.x - at[pj.id]!.x), y: pas.point.y + (at[r.id]!.y - at[pj.id]!.y) };
     const place = freePlaces(params.plan, ici, r.id)
       .filter((q) => distance(q, pas.point) <= CONTACT_METRES + 1e-6)
@@ -930,9 +935,13 @@ export async function pasDuPjEnCombat(
 export async function abriDeLaCible(
   supabase: TypedClient,
   params: { campaignId: string; actorEntityId: string; targetId: string },
-): Promise<{ level: CoverLevel; bonus: number | null } | null> {
+): Promise<{ level: CoverLevel; bonus: number | null; source?: string } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return null;
+  /** V4-188 : la zone d'une ligne vue du personnage (une ligne sans entité est au contact, comme au tour des PNJ). */
+  const zoneDeLEntite = (entityId: string | null | undefined): string | undefined =>
+    entityId === null ? "engaged" : entityId === undefined ? undefined : (scene.present ?? []).find((p) => p.entityId === entityId)?.zone;
+  let auContact = true;
   let from: Point | null = null;
   let to: Point | null = null;
   // Les autres créatures posées : sur la ligne, elles donnent un demi-abri.
@@ -950,9 +959,11 @@ export async function abriDeLaCible(
     if (tireur && cible && abriTotalDEngloutissement({ id: tireur.id, conditions: etatsDe(tireur) }, { id: cible.id, conditions: etatsDe(cible) })) return { level: "total", bonus: null };
     from = posOf(tireur);
     to = posOf(cible);
+    auContact = (zoneDeLEntite(cible?.entity_id) ?? zoneDeLEntite(tireur?.entity_id) ?? "engaged") === "engaged";
     // Une créature à terre (0 PV) ne fait pas écran.
     autres = rows.filter((r) => r !== tireur && r !== cible && r.hp_current !== 0).flatMap((r) => posOf(r) ?? []);
   } else if (params.targetId.startsWith("entity:")) {
+    auContact = (zoneDeLEntite(params.targetId.slice("entity:".length)) ?? "engaged") === "engaged";
     const pos = scene.positions;
     if (pos && pos.locationId === scene.locationId && pos.room === pieceCourante(scene)) {
       const cibleId = params.targetId.slice("entity:".length);
@@ -961,11 +972,30 @@ export async function abriDeLaCible(
       autres = Object.entries(pos.at).filter(([id]) => id !== params.actorEntityId && id !== cibleId).map(([, p]) => p);
     }
   }
-  if (!from || !to) return null;
+  if (!from || !to) {
+    // V4-188 : sans positions sur le plan, le combat se joue par zones : le mobilier que la pièce contient
+    // (un comptoir, des tonneaux) abrite une cible qui n'est pas au contact. Rien n'est lu au contact.
+    return auContact ? null : abriDuLieuSansPlan(supabase, scene);
+  }
   const lu = await planDeLaPiece(supabase, scene);
   if (!lu) return null;
   const level = coverBetween(lu.plan, from, to, autres);
   return { level, bonus: coverAcBonus(level) };
+}
+
+/**
+ * V4-188 — l'abri que la pièce donne, sans positions sur le plan, à une cible
+ * qui n'est pas au contact de son attaquant : son mobilier (`features`), son
+ * nom, le nom du lieu (`abriSansPlan`). `null` : rien pour s'abriter.
+ *
+ * Coût : l'entité du lieu et ses blocs du plan. Une fois par attaque (une fois par tour des PNJ).
+ */
+export async function abriDuLieuSansPlan(supabase: TypedClient, scene: SceneState): Promise<{ level: CoverLevel; bonus: number; source: string } | null> {
+  const [lieu] = await listEntitiesByIds(supabase, [scene.locationId]);
+  const lu = await planDeLaPiece(supabase, scene);
+  const piece = pieceCourante(scene);
+  const room = piece && lu ? trouverPiece(piece, lu.rooms) : null;
+  return abriSansPlan({ noms: [lieu?.name ?? "", piece ?? ""], elements: room?.features ?? [], auContact: false });
 }
 
 /**

@@ -258,6 +258,15 @@ export function jouerActionCommune(campaignId: string, combatId: string, corps: 
   return post<ReponseActionCommune>(`${base(campaignId)}/${combatId}/common-action`, corps, parDefaut);
 }
 
+// ---- V4-188 : le combat monté (esquisse 1A) ---------------------------------------------
+
+export type GesteDeSelle = "monter" | "descendre" | "dash" | "disengage" | "dodge" | "controlee" | "libre";
+
+/** Monter (sur `montureId`), descendre, un ordre à la monture contrôlée, ou la bascule du MJ. `fait` : la phrase du résultat. */
+export function jouerGesteDeSelle(campaignId: string, combatId: string, corps: { participantId: string; geste: GesteDeSelle; montureId?: string }, parDefaut: string): Promise<{ ok: true; fait: string }> {
+  return post<{ ok: true; fait: string }>(`${base(campaignId)}/${combatId}/selle`, corps, parDefaut);
+}
+
 // ---- V4-90 : les actions qui restent (esquisse A) ---------------------------------------
 
 export type ActionRestanteCorps = RemainingActionInput["action"];

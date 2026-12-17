@@ -21,7 +21,10 @@ import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
 import LumiereDeLaCreature from "./LumiereDeLaCreature";
 import { sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
+import { MARQUE_SOUS_L_EAU, sansMarquesDeSelle } from "@/src/core/rules/combatsParticuliers";
 import OrdreDesEffets from "./OrdreDesEffets";
+import LigneDeSelle from "./LigneDeSelle";
+import type { SelleDuVolet } from "@/lib/ui/selleDuVolet";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 
@@ -96,6 +99,8 @@ export interface VoletDeCombatProps {
   allies?: { id: string; label: string }[];
   /** Relire la vue du combat après un geste (le budget et les états viennent du serveur). */
   apresGeste?: () => void;
+  /** V4-188 (esquisse 1A) : la ligne du combat monté (« Monter… », « Descendre », les ordres) ; absente hors combat. */
+  selle?: SelleDuVolet | null;
   /** Monstre : ses attaques et capacités, posées sous les actions de base par l'écran qui monte le volet. */
   children?: ReactNode;
 }
@@ -326,6 +331,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
   const commandes = estMj ? TOUTES_LES_COMMANDES : commandesDeLaFiche(contexte.controls);
   const droits: DroitsVolet = droitsDuVolet({ estMj, commandes });
   const { jauges } = contexte;
+  const t = useTranslations("voletCombat");
   const corr = useCorrections({ campaignId, tour, apresGeste, relire: contexte.relire });
   // Le MJ en combat écrit par la route de correction (valeur absolue, « À la main » au journal) ; sinon, les routes de la fiche.
   const parCorrection = estMj && tour !== null;
@@ -376,8 +382,10 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
         corrections: { visible: parCorrection, onOuvrir: corr.basculer },
       }}
       etats={{
-        conditions: contexte.conditions,
+        // V4-188 : les marques de selle ont leur ligne (« Monter… ») ; le MJ pose « Sous l'eau » comme un état (esquisse 3A).
+        conditions: sansMarquesDeSelle(contexte.conditions),
         etatsDisponibles,
+        ...(estMj ? { marques: [{ cle: MARQUE_SOUS_L_EAU, libelle: t("sousLEau") }] } : {}),
         permis: droits.etats,
         occupe: contexte.busy,
         onRetirer: (nom) => void contexte.ecrire("conditions", { remove: nom }),
@@ -460,8 +468,9 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
         }}
         etats={{
           // V4-187 : la marque de lumière a sa propre ligne ; celle d'Épuisement se lit sur sa jauge : ni l'une ni l'autre parmi les états.
-          conditions: sansMarquesDeLumiere(sansMarqueDEpuisement(ligne.conditions)),
+          conditions: sansMarquesDeSelle(sansMarquesDeLumiere(sansMarqueDEpuisement(ligne.conditions))),
           etatsDisponibles,
+          ...(estMj ? { marques: [{ cle: MARQUE_SOUS_L_EAU, libelle: t("sousLEau") }] } : {}),
           permis: droits.etats,
           occupe,
           onRetirer: (nom) => void ecrire({ conditions: ligne.conditions.filter((c) => c !== nom) }),
@@ -655,6 +664,9 @@ function ActionsDeBase(props: VoletDeCombatProps) {
             )}
           </LigneActionDeBase>
         ))}
+        {tour && props.selle && (
+          <LigneDeSelle campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} selle={props.selle} estMj={props.estMj} classeBouton={BOUTON_ACTION} {...(apresGeste ? { apresGeste } : {})} />
+        )}
       </ul>
       {retour && (
         <p role={retour.erreur ? "alert" : "status"} className={`text-xs ${retour.erreur ? "text-danger" : "text-ink-muted"}`}>
