@@ -76,6 +76,8 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo } from "@/src/server/services/vigilantSolo";
+import type { RefusVigilant } from "@/src/core/rules/vigilant";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -448,9 +450,10 @@ export async function playEncashedTurn(
     origin: "volet" | "a_la_main";
   }
 ): Promise<EncashedTurn> {
+  const avant = await vigilantSansReponse(supabase, params);
   const outcome = await resolveIntentRequest(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, []);
+  return finishEncashedTurn(supabase, params, outcome, [], avant);
 }
 
 /**
@@ -466,9 +469,10 @@ export async function playEncashedTurnFromRoll(
   /** V4-119 : `offrirInspiration`, la pastille du jet propose la relance par l'Inspiration héroïque (esquisse B). */
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale; offrirInspiration?: boolean }
 ): Promise<EncashedTurn | InspirationOffer> {
+  const avant = await vigilantSansReponse(supabase, params);
   const outcome = params.offrirInspiration ? await resolveIntentRequestFromRollOrOffer(supabase, params) : await resolveIntentRequestFromRoll(supabase, params);
   if ("error" in outcome || "window" in outcome || "inspiration" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, []);
+  return finishEncashedTurn(supabase, params, outcome, [], avant);
 }
 
 /**
@@ -542,6 +546,9 @@ async function finishEncashedTurn(
   const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
+    // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
+    const vigilant = await ouvrirQuestionVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+    if (vigilant) return { ...joue, vigilant, chained: outcome.chained };
     // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
     const avant = await jouerTourDesPnj(supabase, { ...pnjParams, avantLePjSeulement: true });
     const chained = outcome.chained ? await attaqueEncorePossible(supabase, params, outcome.chained) : null;
@@ -559,6 +566,36 @@ async function finishEncashedTurn(
   // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
   const pnj = await jouerTourDesPnj(supabase, pnjParams);
   return { ...joue, changes: [...joue.changes, ...pnj], chained: null };
+}
+
+/**
+ * V4-191 — la question de Vigilant laissée sans réponse quand le jet suivant
+ * se lance : le personnage garde son rang, et les plus rapides jouent avant le
+ * jet, comme sans le don. Une lecture (la scène) quand rien n'attend.
+ */
+async function vigilantSansReponse(supabase: TypedClient, params: { entityId: string; campaignId: string; callerId: string; locale: Locale }): Promise<string[]> {
+  if (!(await vigilantEnAttenteSolo(supabase, params.campaignId))) return [];
+  const garde = await trancherVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, allieId: null });
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, avantLePjSeulement: true });
+  return [...(garde.ok ? garde.faits : []), ...pnj];
+}
+
+/**
+ * V4-191 (esquisse S-B) — la réponse à la question de Vigilant : échanger avec
+ * `allieId`, ou garder (`null`). Puis les plus rapides jouent (l'ordre relu après
+ * l'échange), et l'attaque annoncée reste à lancer si elle est encore possible.
+ */
+export async function repondreVigilantSolo(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; allieId: string | null }
+): Promise<{ ok: true; faits: string[]; chained: PendingRequest | null } | { ok: false; reason: "plus_en_attente" | RefusVigilant }> {
+  if (!(await vigilantEnAttenteSolo(supabase, params.campaignId))) return { ok: false, reason: "plus_en_attente" };
+  const r = await trancherVigilantSolo(supabase, params);
+  if (!r.ok) return r;
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, avantLePjSeulement: true });
+  const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  const chained = etat.pending_request ? await attaqueEncorePossible(supabase, params, etat.pending_request) : null;
+  return { ok: true, faits: [...r.faits, ...pnj], chained };
 }
 
 /** V4-64 — le compte du tour du personnage relu (après des dégâts chaînés), seulement si un geste y a été joué. */

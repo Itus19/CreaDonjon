@@ -8,11 +8,9 @@ import {
   demandeVigilant,
   echangeVigilant,
   fenetreVigilantOuverte,
-  offreVigilant,
   partenairesVigilant,
   phraseVigilant,
   sansVigilant,
-  VIGILANT,
   type LigneVigilant,
   type PartenaireVigilant,
 } from "@/src/core/rules/vigilant";

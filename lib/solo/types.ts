@@ -4,6 +4,7 @@ import type { TradeCatalog } from "@/src/core/rules/tradeIntent";
 import type { PerceptionPercue } from "@/src/core/psyche/perception";
 import type { EnversToi } from "@/src/core/psyche/enversToi";
 import type { EtatVisible } from "@/src/core/rules/etatVisible";
+import type { PartenaireVigilant } from "@/src/core/rules/vigilant";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 
 export type { RaisonSansNarration };
@@ -262,6 +263,8 @@ export interface TurnOutcome {
   time: { day: number; hour: number; minute: number } | null;
   /** V3.2-19 — la scène après un déplacement proposé par la narration et appliqué par le moteur ; absente sinon. */
   scene?: SceneView;
+  /** V4-191 — la question de Vigilant, après le jet d'Initiative ; absente sinon. */
+  vigilant?: QuestionVigilantSolo;
   /** V3.2-227 — la route a ouvert un combat ce tour (une embuscade) : au premier round, seuls ceux plus rapides que le personnage jouent avant lui. */
   embuscade?: true;
   /** V3.2-100 — les PV max du personnage, déjà calculés par le tour : la narration dit son état sans recalculer la fiche. */
@@ -299,6 +302,22 @@ export interface PendingTurnResponse {
  * repasser par une phrase a interpreter.
  */
 export interface EncashedTurnOutcome extends TurnOutcome {
+  chained: PendingRequest | null;
+}
+
+/**
+ * V4-191 (esquisse S-B) — la question de Vigilant, posée avec le jet
+ * d'Initiative : échanger son rang avec un allié, ou le garder. Les plus
+ * rapides attendent la réponse (`POST /api/solo/vigilant`).
+ */
+export interface QuestionVigilantSolo {
+  monInitiative: number | null;
+  partenaires: PartenaireVigilant[];
+}
+
+/** Ce que rend la réponse à la question de Vigilant : la phrase, les plus rapides joués, l'attaque encore à lancer. */
+export interface ReponseVigilantSolo {
+  faits: string[];
   chained: PendingRequest | null;
 }
 
