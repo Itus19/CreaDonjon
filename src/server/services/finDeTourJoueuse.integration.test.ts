@@ -85,6 +85,12 @@ describe.skipIf(!hasCreds)("finir son tour depuis son téléphone (integration, 
       .select("id")
       .single();
     ligne.loup = loup!.id;
+    const { data: gobelin } = await admin
+      .from("combat_participants")
+      .insert({ combat_id: combatId, source_kind: "custom", label: "Gobelin", initiative: 1, ac: 15, hp_max: 7, hp_current: 7, display_order: 2, turn_usage: {} })
+      .select("id")
+      .single();
+    ligne.gobelin = gobelin!.id;
   });
 
   afterAll(async () => {
@@ -103,6 +109,8 @@ describe.skipIf(!hasCreds)("finir son tour depuis son téléphone (integration, 
     await placer(1, 0);
     expect((await finir("b", ligne.a!, 1, 0)).data).toBe(false);
     expect((await finir("b", ligne.loup!, 1, 0)).data).toBe(false);
+    // Une ligne sans fiche ni pilote (un gobelin du MJ) : jamais.
+    expect((await finir("a", ligne.gobelin!, 1, 0)).data).toBe(false);
     expect((await finir("a", ligne.a!, 1, 1)).data).toBe(false);
     expect((await finir("a", ligne.a!, 2, 0)).data).toBe(false);
   });
