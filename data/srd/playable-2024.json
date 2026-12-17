@@ -17033,15 +17033,6 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ou une créature à portée d’allonge de celle-ci peut entreprendre une action",
-          "missing": "À la table, le bouton « Se libérer » ne sert qu'à la créature prise : une autre qui la libère se joue à la main. En solo, le personnage libère un allié par sa phrase.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "pass-without-trace": {
