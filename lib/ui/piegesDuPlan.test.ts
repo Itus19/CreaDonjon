@@ -8,14 +8,14 @@ const ligne = (x: number | null, entity_id: string | null = "brann") => ({ id: "
 describe("V4-96 — un jeton entre sur un piège du plan (écran du MJ)", () => {
   it("le glissé qui traverse la fosse armée la signale au serveur", () => {
     const avant = positionsDesLignes([ligne(0.75)]);
-    expect(passagesSurLesPieges(avant, [ligne(6.75)], [fosse])).toEqual([{ participantId: "l1", entityId: "brann", trapId: "fosse-1", locationId: "lieu" }]);
+    expect(passagesSurLesPieges(avant, [ligne(6.75)], [fosse])).toEqual([{ participantId: "l1", trapId: "fosse-1", locationId: "lieu" }]);
   });
 
-  it("rien au premier affichage, ni sans bouger, ni sur un piège neutralisé, ni pour une ligne sans fiche", () => {
+  it("rien au premier affichage, ni sans bouger, ni sur un piège neutralisé ; une créature du MJ sans fiche entre aussi", () => {
     expect(passagesSurLesPieges(new Map(), [ligne(3.75)], [fosse])).toEqual([]);
     expect(passagesSurLesPieges(positionsDesLignes([ligne(3.75)]), [ligne(3.75)], [fosse])).toEqual([]);
     expect(passagesSurLesPieges(positionsDesLignes([ligne(0.75)]), [ligne(6.75)], [{ ...fosse, etat: "neutralise" }])).toEqual([]);
-    expect(passagesSurLesPieges(positionsDesLignes([ligne(0.75, null)]), [ligne(6.75, null)], [fosse])).toEqual([]);
+    expect(passagesSurLesPieges(positionsDesLignes([ligne(0.75, null)]), [ligne(6.75, null)], [fosse])).toHaveLength(1);
   });
 
   it("un jeton posé d'un coup sur la case y entre", () => {

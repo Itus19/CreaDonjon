@@ -101,6 +101,14 @@ const zPiege = z.object({
   evitement: z.array(z.string().min(1)),
   /** Ce qui reste après (les débris, le couvercle ouvert), en mots, pour la narration. */
   apres: z.string().min(1).nullable(),
+  /**
+   * Un piège qui continue après s'être déclenché (la pierre qui roule) : il avance de `metresParTour`
+   * à chaque round jusqu'à un mur, et frappe chaque créature sur son chemin (le MJ les désigne).
+   * `ralentir` : le test qui le freine d'autant de mètres. Facultatif.
+   */
+  course: z
+    .object({ metresParTour: z.number().positive(), ralentir: z.object({ competence: zSkill, dd: z.number().int().min(1).max(40), metres: z.number().positive() }).nullable() })
+    .optional(),
   paliers: z.array(zPalier).min(1),
 });
 

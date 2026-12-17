@@ -1,5 +1,5 @@
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
-import type { NeutralisationDePiege, PalierDePiege, DetectionDePiege } from "@/src/core/rules/piegesSrd";
+import type { NeutralisationDePiege, PalierDePiege, DetectionDePiege, PiegeSrd } from "@/src/core/rules/piegesSrd";
 import { CONDITION_LABELS_FR, DAMAGE_TYPE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 
 /**
@@ -25,4 +25,12 @@ export function texteDEffet(p: PalierDePiege): string {
   const touche = [coups, etats].filter((x) => x.length > 0).join(", ");
   if (!p.sauvegarde) return touche || "aucun effet chiffré";
   return `Sauvegarde de ${ABILITY_LABELS[p.sauvegarde.carac]} DD ${p.sauvegarde.dd} ; échec : ${touche}${p.moitieSurReussite ? " ; réussite : moitié des dégâts" : ""}`;
+}
+
+const metres = (m: number) => String(m).replace(".", ",");
+
+/** La pierre qui roule : jusqu'où elle va à chaque round, et le test qui la freine. */
+export function texteDeCourse(course: NonNullable<PiegeSrd["course"]>): string {
+  const frein = course.ralentir ? ` ; réussir ${SKILL_LABELS_FR[course.ralentir.competence]} DD ${course.ralentir.dd} la ralentit de ${metres(course.ralentir.metres)} m` : "";
+  return `Elle roule ${metres(course.metresParTour)} m par round jusqu'à un mur${frein}.`;
 }

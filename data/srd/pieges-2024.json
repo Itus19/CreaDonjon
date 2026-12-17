@@ -154,6 +154,7 @@
       "neutralisation": [{ "id": "caler", "facon": "objet", "requiert": "dalle", "objet": "spikes-iron", "texte": "caler une pointe de fer sous la dalle" }],
       "evitement": [],
       "apres": "Le rocher roule 18 m par tour jusqu'à heurter un mur ; un test de Force (Athlétisme) DD 20 le ralentit de 4,50 m.",
+      "course": { "metresParTour": 18, "ralentir": { "competence": "athletics", "dd": 20, "metres": 4.5 } },
       "paliers": [
         { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": false, "degats": [{ "formule": "10d10", "type": "bludgeoning" }], "etats": [{ "cle": "prone" }] },
         { "niveaux": [17, 20], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": false, "degats": [{ "formule": "10d10", "type": "bludgeoning" }], "etats": [{ "cle": "prone" }] }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import EmptyState from "@/components/shell/EmptyState";
 import { BoutonPetit } from "@/components/rules/briques/ContexteBriques";
 import { jouerUnGesteDePiege, lireLesPieges, type GesteDePiegeUi, type IssueDuGeste, type PiegeDuMj, type VueDesPieges } from "@/lib/ui/piegesApi";
-import { texteDEffet, texteDeDetection, texteDeNeutralisation } from "@/lib/ui/piegesTexte";
+import { texteDeCourse, texteDEffet, texteDeDetection, texteDeNeutralisation } from "@/lib/ui/piegesTexte";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 
 /**
@@ -182,7 +182,7 @@ function LigneDePiege({
           {[p.piece ?? "espace principal", p.objet ? `sur ${p.objet}` : "le sol", palier ? `niveaux ${palier.niveaux[0]} à ${palier.niveaux[1]}` : null].filter(Boolean).join(" · ")}
         </span>
         <span className="ml-auto flex flex-wrap gap-1">
-          <Pastille ton={p.etat === "arme" ? "danger" : "neutre"}>{ETATS[p.etat]}</Pastille>
+          <Pastille ton={p.etat === "arme" || p.roule ? "danger" : "neutre"}>{p.roule ? "Roule" : ETATS[p.etat]}</Pastille>
           {repereParLaTable && <Pastille ton="accent">Repéré par la table</Pastille>}
           {p.plan && <Pastille>Sur le plan · {p.plan.cases.length} case{p.plan.cases.length > 1 ? "s" : ""}</Pastille>}
           <span aria-hidden="true" className="text-xs text-ink-muted">
@@ -236,10 +236,10 @@ function LigneDePiege({
             )}
           </div>
 
-          {vue && vue.personnages.length > 0 && (
+          {vue && vue.personnages.length + vue.creatures.length > 0 && (
             <fieldset className="flex flex-wrap items-center gap-2">
-              <legend className="mb-1 text-xs text-ink-soft">Déclencher sur</legend>
-              {vue.personnages.map((c) => (
+              <legend className="mb-1 text-xs text-ink-soft">{p.roule ? "Sur son chemin ce round" : "Déclencher sur"}</legend>
+              {[...vue.personnages, ...vue.creatures].map((c) => (
                 <label key={c.id} className="flex items-center gap-1 text-xs text-ink">
                   <input type="checkbox" checked={cibles.includes(c.id)} onChange={(e) => setCibles(e.target.checked ? [...cibles, c.id] : cibles.filter((x) => x !== c.id))} />
                   {c.nom}
@@ -249,12 +249,22 @@ function LigneDePiege({
                 danger
                 disabled={occupe || cibles.length === 0}
                 onClick={async () => {
-                  if ((await jouer({ kind: "declencher", trapId: p.id, cibles })) !== null) setCibles([]);
+                  if ((await jouer(p.roule ? { kind: "rouler", trapId: p.id, cibles } : { kind: "declencher", trapId: p.id, cibles })) !== null) setCibles([]);
                 }}
               >
-                Déclencher
+                {p.roule ? "Le rocher les frappe" : "Déclencher"}
               </BoutonPetit>
+              {p.roule && (
+                <BoutonPetit disabled={occupe} onClick={() => void jouer({ kind: "arreter", trapId: p.id })}>
+                  Le rocher s&apos;arrête
+                </BoutonPetit>
+              )}
             </fieldset>
+          )}
+          {p.roule && p.course && (
+            <p className="text-xs text-ink-soft" data-testid="piege-roule">
+              {texteDeCourse(p.course)}
+            </p>
           )}
 
           <div className="flex flex-wrap items-center gap-2">

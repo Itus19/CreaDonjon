@@ -49,7 +49,7 @@ export function usePiegesDuPlan(campaignId: string, combatId: string, cle: strin
       const cleDuPassage = `${p.participantId}:${p.trapId}:${lignes.find((l) => l.id === p.participantId)?.pos_x}:${lignes.find((l) => l.id === p.participantId)?.pos_y}`;
       if (signales.current.has(cleDuPassage)) continue;
       signales.current.add(cleDuPassage);
-      jouerUnGesteDePiege(campaignId, p.locationId, { kind: "passage", trapId: p.trapId, entityId: p.entityId }).then(
+      jouerUnGesteDePiege(campaignId, p.locationId, { kind: "passage", trapId: p.trapId, participantId: p.participantId }).then(
         (r) => {
           if (r.faits.length > 0) setFaits((f) => [...f, ...r.faits].slice(-6));
           setLecture((n) => n + 1);

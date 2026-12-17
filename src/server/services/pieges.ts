@@ -16,6 +16,9 @@ import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
+import { loadMonsterBlocks, targetSaveBonus } from "@/src/server/services/participantSave";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { tailleDe, type Taille } from "@/src/core/rules/tailles";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -88,34 +91,67 @@ function faitsDuPiege(qui: string, piege: PiegeSrd, effets: readonly ResolvedEff
   return [`${qui} subit le piège (${piege.nom.toLowerCase()}, ${piege.declencheurTexte}) : ${morceaux.join(" ; ")}.`, ...(piege.apres ? [piege.apres] : [])];
 }
 
+/** Ce que le piège frappe : un personnage joueur (sa fiche) ou une ligne du combat (une créature du MJ, son bloc de stats). */
+export type VictimeDuPiege =
+  | { kind: "pj"; ctx: CharacterActionContext }
+  | { kind: "ligne"; ligne: CombatParticipantRow; worldId: string };
+
 /**
- * Le personnage subit le piège : le palier de l'instance, la sauvegarde
- * lancée par le serveur avec les bonus de sa fiche, les mêmes dés pour la
- * moitié ; dégâts et effets qui durent écrits (le chemin des afflictions,
- * PJ au combat ou non), l'état À terre posé tel quel. Le piège passe à son
- * état d'après et la personne apprend qu'il a joué. Rend les faits du tour.
+ * Le piège joue sur une personne : il passe à son état d'après, la personne
+ * apprend qu'il a joué, puis sa sauvegarde est lancée par le serveur (règle 8)
+ * et ses dégâts et états s'écrivent par le chemin des afflictions. Rend les faits.
  */
 export async function subirUnPiege(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; locationId: string; ctx: CharacterActionContext; bloc: BlocDesPieges; instance: TrapInstance; piege: PiegeSrd; eventId: string | null },
 ): Promise<string[]> {
-  const palier = palierDuPiege(p.piege, p.instance.palier) ?? p.piege.paliers[0]!;
-  const nom = p.ctx.entityName;
-  const faits: string[] = [];
   await ecrireLePiege(supabase, { bloc: p.bloc, instance: apresLeDeclenchement(p.piege, p.instance), callerId: p.callerId });
   await apprendreDuPiege(supabase, { campaignId: p.campaignId, locationId: p.locationId, trapId: p.instance.id, quoi: ["declenche"], callerId: p.callerId, eventId: p.eventId });
+  return frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: p.instance, piege: p.piege, victime: { kind: "pj", ctx: p.ctx } });
+}
 
-  if (reussitParSaTaille(palier, p.ctx.sheet.size.value)) return [`${p.piege.nom} se déclenche sur ${nom}, trop grand pour en être gêné.`];
+/**
+ * L'effet du piège sur une victime, sans toucher à son état (le rocher qui
+ * roule encore, plusieurs victimes d'un même déclenchement) : taille, sauvegarde
+ * du serveur, dégâts et états. Pour une créature du MJ, seule la sauvegarde de
+ * la fiche se lit (une lecture de son bloc de stats).
+ */
+export async function frapperAvecLePiege(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; instance: TrapInstance; piege: PiegeSrd; victime: VictimeDuPiege },
+): Promise<string[]> {
+  const palier = palierDuPiege(p.piege, p.instance.palier) ?? p.piege.paliers[0]!;
+  const v = p.victime;
+  const carac = palier.sauvegarde?.carac ?? null;
+  let nom: string;
+  let taille: Taille | null;
+  let save: { mod: number; dice: readonly { count: number; faces: number }[] } | null = null;
+  if (v.kind === "pj") {
+    nom = v.ctx.entityName;
+    taille = v.ctx.sheet.size.value;
+    if (carac) save = { mod: v.ctx.sheet.savingThrows[carac].mod, dice: v.ctx.sheet.savingThrows[carac].dice };
+  } else {
+    nom = v.ligne.label;
+    const monstre = v.ligne.rule_key ? await loadMonsterBlocks(supabase, { worldId: v.worldId, ruleKey: v.ligne.rule_key, locale: "fr" }) : null;
+    taille = tailleDe(monstre?.statBlock?.size);
+    if (carac) {
+      const lu = await targetSaveBonus(supabase, { target: v.ligne, isPc: false, ability: carac, campaignId: p.campaignId, worldId: v.worldId, locale: "fr" });
+      save = { mod: lu.bonus, dice: lu.dice };
+    }
+  }
+  const faits: string[] = [];
+  if (reussitParSaTaille(palier, taille)) return [`${p.piege.nom} se déclenche sur ${nom}, trop grand pour en être gêné.`];
 
   const { effects, durableEffects } = effetsDuPiege(p.piege, palier);
   const numbers: Record<string, number> = {};
   const saveDice: NonNullable<TriggerActorState["saveDice"]> = {};
-  for (const a of ABILITIES) {
-    numbers[`save.${a}`] = p.ctx.sheet.savingThrows[a].mod;
-    const des = p.ctx.sheet.savingThrows[a].dice;
-    if (des.length > 0) (saveDice as Record<string, readonly { count: number; faces: number }[]>)[a] = des;
+  if (carac && save) {
+    numbers[`save.${carac}`] = save.mod;
+    if (save.dice.length > 0) (saveDice as Record<string, readonly { count: number; faces: number }[]>)[carac] = save.dice;
   }
-  const cle = p.ctx.entityId;
+  const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
+  const cle = v.kind === "pj" ? v.ctx.entityId : `participant:${v.ligne.id}`;
+  const porteur = porteurs.find((x) => x.cle === cle) ?? (v.kind === "pj" ? { cle, nom, entityId: cle, participant: null, estPj: true } : { cle, nom, entityId: v.ligne.entity_id, participant: v.ligne, estPj: false });
   const joue = runEffectList({
     effects,
     durableEffects,
@@ -133,18 +169,16 @@ export async function subirUnPiege(
     return [`${p.piege.nom} se déclenche, mais le moteur n'a pas pu en jouer l'effet : le MJ tranche.`];
   }
 
-  const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
-  const pj = porteurs.find((x) => x.cle === cle) ?? { cle, nom, entityId: cle, participant: null, estPj: true };
   const consequence = {
     ...consequenceVide(),
     degats: joue.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 ? [{ porteur: cle, montant: e.amount, type: e.damage_type ?? "" }] : [])),
     poser: joue.applied.map((e) => ({ ...e, ruleKey: `piege-${p.piege.cle}` })),
   };
-  await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [pj], consequence, avant: [], note: p.piege.nom, moteur: MOTEUR_DES_AFFLICTIONS });
+  await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [porteur], consequence, avant: [], note: p.piege.nom, moteur: MOTEUR_DES_AFFLICTIONS });
   // Un état sans durée (À terre) : posé tel quel, comme un geste.
-  const etatsSimples = joue.effects.flatMap((e): ResolvedEffect[] => (e.action === "apply_condition" ? [{ ...e, who: pj.participant ? `participant:${pj.participant.id}` : cle }] : []));
+  const etatsSimples = joue.effects.flatMap((e): ResolvedEffect[] => (e.action === "apply_condition" ? [{ ...e, who: porteur.participant ? `participant:${porteur.participant.id}` : cle }] : []));
   if (etatsSimples.length > 0) {
-    const fiche = pj.participant ? null : await MOTEUR_DES_AFFLICTIONS.fiche(supabase, cle, p.campaignId);
+    const fiche = porteur.participant ? null : await MOTEUR_DES_AFFLICTIONS.fiche(supabase, cle, p.campaignId);
     await MOTEUR_DES_AFFLICTIONS.appliquer(supabase, {
       campaignId: p.campaignId,
       callerId: p.callerId,
@@ -154,7 +188,7 @@ export async function subirUnPiege(
       effects: etatsSimples,
       note: p.piege.nom,
       fromEventId: null,
-      combatId: pj.participant ? combatId : null,
+      combatId: porteur.participant ? combatId : null,
     });
   }
   faits.push(...faitsDuPiege(nom, p.piege, joue.effects, joue.applied.flatMap((e) => e.conditions)));

@@ -5,7 +5,8 @@ import type { PiegeDuPlan } from "./piegesApi";
 /**
  * V4-96 (esquisse C) — sur l'écran de bataille du MJ, les jetons qui viennent
  * d'entrer sur un piège armé : on compare les positions reçues (glissé du MJ ou
- * pas d'une joueuse, au temps réel) aux précédentes. Le serveur reste seul juge
+ * pas d'une joueuse, au temps réel) aux précédentes, pour toute ligne : personnage
+ * joueur ou créature du MJ. Le serveur reste seul juge
  * (repéré ou non, personnage joueur ou non, dés) : ceci ne fait que le prévenir.
  */
 
@@ -18,7 +19,6 @@ export interface LigneSurLePlan {
 
 export interface Passage {
   participantId: string;
-  entityId: string;
   trapId: string;
   locationId: string;
 }
@@ -40,13 +40,13 @@ export function passagesSurLesPieges(avant: ReadonlyMap<string, Point | null>, l
   if (armes.length === 0) return [];
   const passages: Passage[] = [];
   for (const l of lignes) {
-    if (!l.entity_id || !avant.has(l.id)) continue;
+    if (!avant.has(l.id)) continue;
     const de = avant.get(l.id) ?? null;
     const vers = pos(l);
     if (!vers || (de && de.x === vers.x && de.y === vers.y)) continue;
     for (const trapId of piegesAuPassage(armes, de, vers)) {
       const p = armes.find((x) => x.id === trapId)!;
-      passages.push({ participantId: l.id, entityId: l.entity_id, trapId, locationId: p.locationId });
+      passages.push({ participantId: l.id, trapId, locationId: p.locationId });
     }
   }
   return passages;

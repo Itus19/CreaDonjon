@@ -12,6 +12,7 @@ import {
   piegesConnus,
   remarquer,
   reussitParSaTaille,
+  roulEncore,
   tenterDeNeutraliser,
 } from "./pieges";
 import { runEffectList } from "./effectList";
@@ -239,5 +240,18 @@ describe("ce que sait la personne qui joue", () => {
     // Aucun chiffre de règle (DD, dés) ne part.
     expect(texte).not.toMatch(/\bDD\b|1d10|\b15\b/);
     expect(piegesConnus(bloc, new Set())).toEqual([]);
+  });
+});
+
+describe("V4-96 — la pierre qui roule continue", () => {
+  it("déclenchée, elle roule encore jusqu'à ce qu'on l'arrête ; les autres pièges non", () => {
+    const pierre = piegeSrd("rolling-stone")!;
+    expect(pierre.course).toEqual({ metresParTour: 18, ralentir: { competence: "athletics", dd: 20, metres: 4.5 } });
+    const posee = { id: "p", cle: "rolling-stone", palier: 11, piece: null, objet: null, etat: "arme" as const, declenchements: 0 };
+    expect(roulEncore(pierre, posee)).toBe(false);
+    const partie = apresLeDeclenchement(pierre, posee);
+    expect(roulEncore(pierre, partie)).toBe(true);
+    expect(roulEncore(pierre, { ...partie, arrete: true })).toBe(false);
+    expect(roulEncore(piegeSrd("hidden-pit")!, { ...partie, cle: "hidden-pit" })).toBe(false);
   });
 });

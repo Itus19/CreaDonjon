@@ -38,6 +38,8 @@ export const zTrapInstance = z.object({
   etat: z.enum(["arme", "neutralise", "inerte"]),
   declenchements: z.number().int().min(0).max(999),
   plan: zPiegeSurLePlan.optional(),
+  /** Un piège qui continue après s'être déclenché (la pierre qui roule) : `true` quand il s'est arrêté (contre un mur, ou freiné). Facultatif. */
+  arrete: z.boolean().optional(),
 });
 export type TrapInstance = z.infer<typeof zTrapInstance>;
 

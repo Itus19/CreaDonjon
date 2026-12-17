@@ -1,4 +1,4 @@
-import type { DetectionDePiege, NeutralisationDePiege, PalierDePiege } from "@/src/core/rules/piegesSrd";
+import type { DetectionDePiege, NeutralisationDePiege, PalierDePiege, PiegeSrd } from "@/src/core/rules/piegesSrd";
 import type { CaseDePiege, TrapInstance, TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 
 /**
@@ -12,6 +12,9 @@ export interface PiegeDuMj extends TrapInstance {
   palierDeLaFiche: PalierDePiege | null;
   detection: DetectionDePiege[];
   neutralisation: NeutralisationDePiege[];
+  course: PiegeSrd["course"] | null;
+  /** La pierre qui roule, déclenchée et pas arrêtée. */
+  roule: boolean;
 }
 
 export interface VueDesPieges {
@@ -20,6 +23,7 @@ export interface VueDesPieges {
   reperesParLaTable: string[];
   combatEnCours: { id: string; nom: string | null } | null;
   personnages: { id: string; nom: string }[];
+  creatures: { id: string; nom: string }[];
   bloc: { id: string; version: number } | null;
 }
 
@@ -31,7 +35,9 @@ export type GesteDePiegeUi =
   | { kind: "declencher"; trapId: string; cibles: string[] }
   | { kind: "plan"; trapId: string; combatId: string | null }
   | { kind: "cases"; trapId: string; cases: CaseDePiege[] }
-  | { kind: "passage"; trapId: string; entityId: string };
+  | { kind: "rouler"; trapId: string; cibles: string[] }
+  | { kind: "arreter"; trapId: string }
+  | { kind: "passage"; trapId: string; participantId: string };
 
 export interface IssueDuGeste {
   faits: string[];
