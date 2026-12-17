@@ -468,7 +468,14 @@ export async function jouerTourDesPnj(
         const lue = npcSaveActionFromAction(a, { tours: true });
         return lue?.jusquAuProchainTour ? [lue] : [];
       });
-    if (enBonus.length > 0) capacitesBonus.set(b.entity_id, enBonus);
+    // V4-184 : une action bonus bornée qui tient son état (Regard pétrifiant du basilic, de la méduse : Recharge).
+    const enBonusBornees = parsed.data.actions
+      .filter((a) => a.play?.cost === "bonus" && usagesDeLaFiche.some((r) => r.key === abilityKey(a.name)))
+      .flatMap((a) => {
+        const lue = npcSaveActionFromAction(a, { repetee: true, tours: true });
+        return lue && (lue.repetee || lue.jusquAuProchainTour) && !lue.failDamage ? [lue] : [];
+      });
+    if (enBonus.length + enBonusBornees.length > 0) capacitesBonus.set(b.entity_id, [...enBonus, ...enBonusBornees]);
     const regard = regardDeDebutDeTourDe(parsed.data.reactions);
     if (regard) regards.set(b.entity_id, regard);
     const cri = criDeGuerreDe(parsed.data.actions);
@@ -484,7 +491,8 @@ export async function jouerTourDesPnj(
     if (usages.length > 0) {
       ressources.set(b.entity_id, usages);
       const bornees = parsed.data.actions.flatMap((a) => {
-        const lue = usages.some((r) => r.key === abilityKey(a.name)) ? npcSaveActionFromAction(a, { repetee: true, tours: true }) : null;
+        // Une action bonus bornée se joue en action bonus (`capaciteBonus`), pas à la place de ses attaques.
+        const lue = usages.some((r) => r.key === abilityKey(a.name)) && a.play?.cost !== "bonus" ? npcSaveActionFromAction(a, { repetee: true, tours: true }) : null;
         return lue ? [lue] : [];
       });
       if (bornees.length > 0) capacites.set(b.entity_id, bornees);
@@ -2301,7 +2309,9 @@ export async function jouerTourDesPnj(
     const camp = campDe(pnj);
     const ennemisDebout = lignes.filter((l) => l.id !== pnj.id && campDe(l) !== camp && auCombat(l) && !estObjetDeSort(l));
     const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
-    const manque = (l: CombatParticipantRow) => !cap.failCondition || !clesDEtats(l).includes(cap.failCondition) || cap.failDamage !== null;
+    // V4-184 : déjà pétrifiée (l'état aggravé), elle ne manque plus rien non plus.
+    const manque = (l: CombatParticipantRow) =>
+      !cap.failCondition || cap.failDamage !== null || ![cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => clesDEtats(l).includes(c));
     if (!cap.zone) {
       const candidates = sansImmunises(cap, pnj, ennemisDebout.filter((l) => (loin(l) ?? 0) <= 18.01 && manque(l)).map((l) => l.id));
       const choisie = (cible && candidates.includes(cible.id) ? cible.id : null) ?? [...candidates].sort((a, b) => (loin(lignes.find((l) => l.id === a)!) ?? 0) - (loin(lignes.find((l) => l.id === b)!) ?? 0))[0];
@@ -2423,9 +2433,13 @@ export async function jouerTourDesPnj(
     const caps = pnj.entity_id ? capacitesBonus.get(pnj.entity_id) : undefined;
     if (!caps || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return false;
     for (const cap of caps) {
+      // V4-184 : bornée (Recharge 4-6 du basilic), seulement quand l'usage reste ; il est dépensé.
+      const cle = abilityKey(cap.name);
+      const bornee = ressources.get(pnj.entity_id!)?.some((r) => r.key === cle) === true;
+      if (bornee && !usageDisponible(pnj)(cle)) continue;
       const ids = ciblesDeCapacite(pnj, cap, null);
       if (ids.length === 0) continue;
-      depenserActionBonus(pnj, null);
+      depenserActionBonus(pnj, bornee ? cle : null);
       return (await jouerCapacite(pnj, cap, ids)) !== "suite";
     }
     return false;
@@ -4551,7 +4565,9 @@ export async function jouerTourDesPnj(
         const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
         const prisAllies = cibles.length - prisEnnemis;
         // Un état seul (la Toile) : d'abord, tant que la cible ne le porte pas.
-        const valeur = cap.failDamage ? moyenneSauvegarde(cap) * (prisEnnemis - prisAllies) : cap.failCondition && !etatsDe(visee).includes(cap.failCondition) ? Number.POSITIVE_INFINITY : 0;
+        // V4-184 : ni sur qui porte déjà l'état aggravé (Pétrifié par le Souffle de la gorgone).
+        const dejaPris = [cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => c !== null && etatsDe(visee).includes(c));
+        const valeur = cap.failDamage ? moyenneSauvegarde(cap) * (prisEnnemis - prisAllies) : cap.failCondition && !dejaPris ? Number.POSITIVE_INFINITY : 0;
         if (valeur > valeurArmes && (!choix || valeur > choix.valeur)) choix = { cap, cle: res.key, cibles, valeur };
       }
       if (choix) {

@@ -303,6 +303,26 @@ FICHES.criard = {
   reactions: [{ name: "Shriek", text: "Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies." }],
   legendary_actions: [],
 };
+const PETRIFIE = (qui: string, dd: number) =>
+  `Constitution Saving Throw: DC ${dd}, each creature in a 30-foot Cone. If the ${qui} sees its reflection in the Cone, the ${qui} must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.`;
+FICHES.basilic = {
+  __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 52 }, speed: "6 m",
+  abilities: { str: 16, dex: 8, con: 15, int: 2, wis: 8, cha: 7 }, traits: [],
+  actions: [
+    { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Piercing damage plus 7 (2d6) Poison damage." },
+    { name: "Petrifying Gaze (Recharge 4-6)", text: PETRIFIE("basilisk", 12), play: { cost: "bonus", usage: { kind: "recharge", min: 4, max: 6 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.gorgone = {
+  __v: 1, size: "Large", creature_type: "Construct", ac: { value: 19 }, hp: { value: 114 }, speed: "12 m",
+  abilities: { str: 20, dex: 11, con: 18, int: 2, wis: 12, cha: 7 }, traits: [],
+  actions: [
+    { name: "Gore", text: "Melee Attack Roll: +8, reach 5 ft. Hit: 18 (2d12 + 5) Piercing damage." },
+    { name: "Petrifying Breath (Recharge 5-6)", text: PETRIFIE("gorgon", 15).replace(" If the gorgon sees its reflection in the Cone, the gorgon must make this save.", ""), play: { cost: "action", usage: { kind: "recharge", min: 5, max: 6 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
 const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
 vi.mock("@/src/server/services/rouilleSolo", () => ({
@@ -840,5 +860,35 @@ describe("V4-184 — le Cri du criard (réaction)", () => {
     lignes = [pj(), criard(["hurle:1"])];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("cri strident");
+  });
+});
+
+describe("V4-184 — la pétrification en deux temps (basilic, gorgone)", () => {
+  const ligne = (id: string, label: string, p: Partial<Ligne> = {}): Ligne => ({ id: `p-${id}`, entity_id: id, label, is_ally: false, initiative: 10, display_order: 1, hp_current: 52, hp_max: 52, ac: 15, conditions: [], pos_x: null, pos_y: null, ...p });
+  it("le Regard du basilic (action bonus, Recharge) : entravé, tenu par un effet qui pétrifie si la sauvegarde refaite rate ; puis il mord", async () => {
+    lignes = [pj(), ligne("basilic", "le basilic")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le basilic utilise Petrifying Gaze.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "restrained" });
+    expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "con", dc: 12, escalate: { conditions: ["petrified"], repeat: false } }, conditions: ["restrained"] });
+    expect(faits).toContain("le basilic attaque Ysolde avec Bite");
+    expect(ecrits).toContainEqual({ id: "p-basilic", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ "petrifying-gaze": 1 }) }) });
+  });
+  it("son Regard pas rechargé : il mord seulement", async () => {
+    lignes = [pj(), ligne("basilic", "le basilic", { resources_used: { "petrifying-gaze": 1 } } as Partial<Ligne>)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Petrifying Gaze");
+  });
+  it("le Souffle de la gorgone (action) : à la place de ses attaques ; pas sur qui est déjà pétrifié", async () => {
+    lignes = [pj(), ligne("gorgone", "la gorgone", { hp_current: 114, hp_max: 114 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la gorgone utilise Petrifying Breath.");
+    expect(faits).not.toContain("avec Gore");
+    expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "con", dc: 15, escalate: { conditions: ["petrified"] } } });
+  });
+  it("le personnage déjà pétrifié : la gorgone garde son Souffle", async () => {
+    lignes = [pj(["petrified"]), ligne("gorgone", "la gorgone", { hp_current: 114, hp_max: 114 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Petrifying Breath");
   });
 });

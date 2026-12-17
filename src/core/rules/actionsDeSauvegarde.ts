@@ -136,8 +136,42 @@ function npcSaveActionFromFrench(action: { name: string; text: string }): NpcSav
   };
 }
 
+/**
+ * V4-184 — la pétrification en deux temps (Regard pétrifiant du basilic et de la méduse, Souffle pétrifiant de la
+ * gorgone) : « First Failure: The target has the Restrained condition and repeats the save at the end of its next turn
+ * if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified
+ * condition instead of the Restrained condition. » La phrase du reflet (le basilic qui se voit) n'est pas jouée.
+ */
+const PETRIFICATION =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+),\s*([^.]+?)\.\s+(?:[\s\S]*?\s)?First Failure: The target has the (\w+) condition and repeats the save at the end of its next turn if it is still \w+, ending the effect on itself on a success\.\s*Second Failure: The target has the (\w+) condition instead of the \w+ condition\.?$/i;
+
+function petrificationDuTexte(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = PETRIFICATION.exec(action.text.replace(/\s+/g, " ").trim());
+  if (!m) return null;
+  const z = ZONE.exec(m[3]!);
+  const shape = z ? (z[2]!.toLowerCase() as ZoneDeSort["shape"]) : null;
+  const zone: ZoneDeSort | null =
+    z && shape ? { shape, size: feetToMeters(Number(z[1])), origin: shape === "cone" || shape === "line" || shape === "emanation" ? "self" : "point", ...(shape === "line" ? { width: 1.5 } : {}) } : null;
+  return {
+    name: action.name,
+    ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone,
+    failDamage: null,
+    failCondition: m[4]!.toLowerCase(),
+    halfOnSuccess: false,
+    repetee: true,
+    aggrave: { conditions: [m[5]!.toLowerCase()], repeat: false, rounds: null, endsOnDamage: false },
+  };
+}
+
 /** L'action à sauvegarde lue dans son texte : la forme anglaise du SRD 2024, sinon sa traduction officielle. */
 export function npcSaveActionFromText(action: { name: string; text: string }, options: OptionsDeLecture = {}): NpcSaveAction | null {
+  // V4-184 : l'échec en deux temps qui pétrifie, quand l'appelant tient l'état par un effet qui dure (sauvegarde refaite).
+  if (options.repetee === true) {
+    const petrifie = petrificationDuTexte(action);
+    if (petrifie) return petrifie;
+  }
   const m = TETE.exec(action.text.trim());
   if (!m) return npcSaveActionFromFrench(action);
   const echec = m[4]!;

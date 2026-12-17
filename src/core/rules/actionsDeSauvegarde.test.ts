@@ -33,7 +33,6 @@ describe("V4-176 — la sauvegarde répétée, sur demande", () => {
   });
   it("une durée en tours ou un échec en deux temps restent refusés", () => {
     expect(npcSaveActionFromText({ name: "Moan", text: GEMISSEMENT }, { repetee: true })).toBeNull();
-    expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { repetee: true })).toBeNull();
   });
 });
 
@@ -59,7 +58,7 @@ describe("V4-184 — l'état jusqu'au prochain tour de la créature, sur demande
   });
   it("une chaîne qui tire la cible, un échec en deux temps : toujours refusés", () => {
     expect(npcSaveActionFromText({ name: "Conjure Infernal Chain", text: CHAINE }, { tours: true })).toBeNull();
-    expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { tours: true, repetee: true })).toBeNull();
+    expect(npcSaveActionFromText({ name: "Petrifying Gaze", text: BASILIC }, { tours: true })).toBeNull();
   });
 });
 
@@ -68,5 +67,27 @@ describe("V4-184 — « until the end of its next turn » (Nuage fétide du dret
     const nuage = "Constitution Saving Throw: DC 11, each creature in a 10-foot Emanation originating from the dretch. Failure: The target has the Poisoned condition until the end of its next turn. While Poisoned, the creature can take either an action or a Bonus Action on its turn, not both, and it can't take Reactions.";
     expect(npcSaveActionFromText({ name: "Fetid Cloud (1/Day)", text: nuage }, { repetee: true, tours: true })).toMatchObject({ failCondition: "poisoned", jusquAuProchainTour: true, zone: { shape: "emanation", size: 3 } });
     expect(npcSaveActionFromText({ name: "Fetid Cloud (1/Day)", text: nuage })).toBeNull();
+  });
+});
+
+describe("V4-184 — la pétrification en deux temps (basilic, méduse, gorgone)", () => {
+  const GORGONE =
+    "Constitution Saving Throw: DC 15, each creature in a 30-foot Cone. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.";
+  it("Entravé d'abord, Pétrifié si la sauvegarde refaite rate", () => {
+    expect(npcSaveActionFromText({ name: "Petrifying Gaze (Recharge 4-6)", text: BASILIC }, { repetee: true })).toEqual({
+      name: "Petrifying Gaze (Recharge 4-6)",
+      ability: "con",
+      dc: 12,
+      zone: { shape: "cone", size: 9, origin: "self" },
+      failDamage: null,
+      failCondition: "restrained",
+      halfOnSuccess: false,
+      repetee: true,
+      aggrave: { conditions: ["petrified"], repeat: false, rounds: null, endsOnDamage: false },
+    });
+    expect(npcSaveActionFromText({ name: "Petrifying Breath (Recharge 5-6)", text: GORGONE }, { repetee: true })).toMatchObject({ dc: 15, failCondition: "restrained", aggrave: { conditions: ["petrified"] } });
+  });
+  it("sans l'option, toujours refusée (l'appelant ne tient pas l'état)", () => {
+    expect(npcSaveActionFromText({ name: "Petrifying Breath", text: GORGONE })).toBeNull();
   });
 });

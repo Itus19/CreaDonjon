@@ -135,3 +135,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - Le cri ne fait venir personne ; seul le récit l'entend. Le criard ne réagit pas à une source de lumière vive, seulement au personnage.
   - Sans plan, la dryade ne marche pas d'arbre en arbre.
+
+**Ce qui a été fait, suite (17 décembre 2026, 23e tour de la PR 381).**
+- **La pétrification en deux temps** (`npcSaveActionFromText` avec l'option `repetee`) : le Regard pétrifiant du basilic et de la méduse, le Souffle pétrifiant de la gorgone. Au premier échec, la cible est Entravée ; un effet qui dure refait la sauvegarde à la fin de son prochain tour. Réussie, l'effet tombe ; ratée, la cible est Pétrifiée à la place, sans plus de sauvegarde (`escalate`, comme les souffles de Sommeil et de Paralysie).
+- **Le Regard en action bonus bornée** : une action bonus à Recharge qui tient un état entre dans les capacités d'action bonus (`capacitesBonus`). Elle n'est jouée que si sa recharge est prête, et son usage est dépensé. Elle ne remplace plus les attaques. Le basilic regarde, puis mord.
+- **Le Souffle de la gorgone** passe par les capacités bornées, à la place de ses attaques. Ni le Souffle ni le Regard ne visent une créature déjà Entravée ou Pétrifiée par eux.
+- **Limites** :
+  - Le reflet n'est pas joué : le basilic ou la méduse qui se voit dans un miroir ne fait pas la sauvegarde.
+  - La Morsure pétrifiante de la cocatrice (sur un coup, 24 heures) n'est pas lue.
+  - La méduse n'a pas de regard passif : seul son Regard en action bonus joue.
