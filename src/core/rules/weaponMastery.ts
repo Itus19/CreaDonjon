@@ -230,6 +230,8 @@ export function conditionLabel(condition: string): string {
   if (condition.startsWith("amulette:")) return "Porte l'amulette du gardien";
   // V4-184 : envoûté par le Chant d'une harpie (`declencheursDeMonstre.ts`, MARQUE_D_ATTIRANCE).
   if (condition.startsWith("attire_par:")) return "Envoûté par un chant";
+  // V4-184 : la Vue du cœur d'un esprit follet (`marqueDeCoeurLu`).
+  if (condition.startsWith("coeur_lu:")) return "Cœur sondé";
   const protege = /^protege_par:[^:]+:(\d+)$/.exec(condition);
   if (protege) return `Protégé (+${protege[1]} à la CA)`;
   // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).

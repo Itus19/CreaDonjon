@@ -15,6 +15,10 @@ import {
   auraDeTenebresDe,
   zoneDAuraDeTenebres,
   rugissementsDe,
+  typeDOrigineDraconique,
+  avecOrigineDraconique,
+  vueDuCoeurDe,
+  marqueDeCoeurLu,
   estAttirePar,
   marqueDAttirance,
   criDe,
@@ -761,5 +765,27 @@ describe("V4-184 — les Rugissements du sphinx valeureux", () => {
     expect(r.rugissements[2]).toMatchObject({ failDamage: { count: 8, faces: 10, type: "thunder" }, halfOnSuccess: true });
     expect(RUGIR.every((a) => actionADeclencheur(a))).toBe(true);
     expect(rugissementsDe(RUGIR.slice(0, 2))).toBeNull();
+  });
+});
+
+describe("V4-184 — l'Origine draconique du demi-dragon", () => {
+  const traits = [{ name: "Draconic Origin", text: "The half-dragon is related to a type of dragon associated with one of the following damage types (GM's choice): Acid, Cold, Fire, Lightning, or Poison." }];
+  const SOUFFLE = { name: "Dragon's Breath (Recharge 5-6)", text: "Dexterity Saving Throw: DC 14, each creature in a 30-foot Cone. Failure: 28 (8d6) damage of the type chosen for the Draconic Origin trait. Success: Half damage." };
+  it("le type nommé dans ses résistances, sinon le feu ; le texte relu en dégâts de ce type", () => {
+    expect(typeDOrigineDraconique({ traits, defenses: { damage_resistances: ["Froid"] } })).toBe("cold");
+    expect(typeDOrigineDraconique({ traits, defenses: { damage_resistances: ["Damage type chosen for the Draconic Origin"] } })).toBe("fire");
+    expect(typeDOrigineDraconique({ traits: [], defenses: { damage_resistances: ["fire"] } })).toBeNull();
+    const [souffle] = avecOrigineDraconique([SOUFFLE], "cold");
+    expect(npcSaveActionFromText(souffle!)).toMatchObject({ failDamage: { count: 8, faces: 6, type: "cold" }, halfOnSuccess: true, zone: { shape: "cone", size: 9 } });
+    expect(actionADeclencheur(SOUFFLE)).toBe(true);
+  });
+});
+
+describe("V4-184 — la Vue du cœur de l'esprit follet", () => {
+  const VUE = { name: "Heart Sight", text: "Charisma Saving Throw: DC 10, one creature within 5 feet the sprite can see (Celestials, Fiends, and Undead automatically fail the save). Failure: The sprite knows the target's emotions and alignment." };
+  it("Charisme DD 10 au contact ; célestes, fiélons et morts-vivants ratent d'office", () => {
+    expect(vueDuCoeurDe([VUE])).toEqual({ nom: "Heart Sight", ability: "cha", dc: 10, ratentDOffice: ["celestial", "fiend", "undead"] });
+    expect(actionADeclencheur(VUE)).toBe(true);
+    expect(marqueDeCoeurLu("p-s")).toBe("coeur_lu:p-s");
   });
 });

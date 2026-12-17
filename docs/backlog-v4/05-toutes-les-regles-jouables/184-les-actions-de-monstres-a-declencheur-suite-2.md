@@ -168,3 +168,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - Sans plan, l'émanation de 150 m ne prend que la cible et les ennemis au contact, comme toute zone sans positions.
   - La mante obscure ne se laisse pas tomber du plafond (Faux-semblant) avant son aura.
+
+**Ce qui a été fait, suite (17 décembre 2026, 27e tour de la PR 381).**
+- **Origine draconique du demi-dragon** (`typeDOrigineDraconique`, `avecOrigineDraconique`) : le type de dégâts est celui que ses résistances nomment sur la fiche du wiki (acide, froid, feu, foudre ou poison). À défaut, c'est le feu (choix d'auteur). En solo, « damage of the type chosen for the Draconic Origin trait » se relit en dégâts de ce type : sa Griffe porte ses dégâts en plus, et son Souffle (Recharge 5-6) passe par les capacités bornées.
+- **Vue du cœur de l'esprit follet** (`vueDuCoeurDe`, marque `coeur_lu:<esprit>`) : c'est son action, une fois par cœur, sur un ennemi debout à son contact (le personnage d'abord). La cible fait une sauvegarde de Charisme ; les Célestes, Fiélons et Morts-vivants la ratent d'office. Ratée, le journal dit que l'esprit follet connaît désormais ses émotions et son alignement.
+- **Limites** :
+  - À la table, le texte « du type choisi » reste au MJ.
+  - Ce que l'esprit follet apprend n'entre pas dans ce que les PNJ savent du personnage ; seul le récit le porte.

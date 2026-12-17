@@ -116,6 +116,11 @@ import {
   auraDeTenebresDe,
   zoneDAuraDeTenebres,
   rugissementsDe,
+  typeDOrigineDraconique,
+  avecOrigineDraconique,
+  vueDuCoeurDe,
+  marqueDeCoeurLu,
+  type ProfilDeVueDuCoeur,
   type ProfilDAuraDeTenebres,
   type ProfilDeRugissements,
   estAttirePar,
@@ -439,6 +444,8 @@ async function jouerTourDesPnjSansSelles(
   /** V4-184 : l'Aura de ténèbres (mante obscure) et les Rugissements (sphinx valeureux), par fiche. */
   const aurasDeTenebres = new Map<string, ProfilDAuraDeTenebres>();
   const rugissements = new Map<string, ProfilDeRugissements>();
+  /** V4-184 : la Vue du cœur (esprit follet), par fiche. */
+  const vuesDuCoeur = new Map<string, ProfilDeVueDuCoeur>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
   const regards = new Map<string, ProfilDeRegard>();
   /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
@@ -482,6 +489,9 @@ async function jouerTourDesPnjSansSelles(
   for (const b of await listBlocksByTypeForEntities(supabase, [...entites, ...monturesMontees], "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
+    // V4-184 : l'Origine draconique du demi-dragon : ses dégâts « du type choisi » deviennent ce type (Griffe, Souffle).
+    const origine = typeDOrigineDraconique(parsed.data);
+    if (origine) parsed.data.actions = avecOrigineDraconique(parsed.data.actions, origine);
     if (parsed.data.legendary_actions.length > 0) legendairesDe.set(b.entity_id, parsed.data.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })));
     const regen = regenerationDesTraits(parsed.data.traits);
     const englouti = engloutissementDe(parsed.data.actions);
@@ -511,6 +521,8 @@ async function jouerTourDesPnjSansSelles(
     if (tenebres) aurasDeTenebres.set(b.entity_id, tenebres);
     const rugir = rugissementsDe(parsed.data.actions);
     if (rugir) rugissements.set(b.entity_id, rugir);
+    const vue = vueDuCoeurDe(parsed.data.actions);
+    if (vue) vuesDuCoeur.set(b.entity_id, vue);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
     if (marche) marchesDesArbres.set(b.entity_id, marche);
     const moulinet = moulinetDe(parsed.data.actions);
@@ -2585,6 +2597,32 @@ async function jouerTourDesPnjSansSelles(
     usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
     concentrationsApres.set(pnj.id, { label: abilityName(p.nom) });
     faits.push(`${pnj.label} s'entoure de ténèbres magiques (${abilityName(p.nom)}, ${metresFr(p.metres)} à la ronde, concentration) : aucune lumière ni vision dans le noir n'y perce.`);
+    return true;
+  };
+  /**
+   * V4-184 — la Vue du cœur de l'esprit follet, son action, une fois par cœur : un ennemi debout à son contact (le
+   * personnage d'abord) fait une sauvegarde de Charisme (célestes, fiélons, morts-vivants la ratent d'office) ;
+   * ratée, il connaît ses émotions et son alignement (le récit le dit). Choix d'auteur : il ne sonde un cœur qu'une
+   * fois (marque `coeur_lu:<esprit>`), réussie ou ratée. Vrai s'il l'a fait.
+   */
+  const lireLeCoeur = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const v = pnj.entity_id ? vuesDuCoeur.get(pnj.entity_id) : undefined;
+    if (!v) return false;
+    const marque = marqueDeCoeurLu(pnj.id);
+    const cible = lignes
+      .filter((l) => l.id !== pnj.id && campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l) && contactEntre(pnj, l) === true && !clesDEtats(l).includes(marque))
+      .sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id))[0];
+    if (!cible) return false;
+    const type = cible.id === pj.id ? "humanoid" : ((cible.entity_id ? statblocks.get(cible.entity_id)?.creature_type : undefined) ?? "").toLowerCase();
+    const dOffice = v.ratentDOffice.some((t) => type.startsWith(t));
+    const jet = resoudreJetPnj(await sauvegardeDe(cible, v.ability), v.dc, serverRng, dOffice ? "fail" : null);
+    const lu = jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${v.dc}`;
+    await toucher(cible, 0, [marque]);
+    faits.push(
+      jet.reussi
+        ? `${pnj.label} sonde le cœur de ${cible.label} (${abilityName(v.nom)} ; sauvegarde de ${ABILITY_LABELS[v.ability]} : ${lu}), en vain.`
+        : `${pnj.label} sonde le cœur de ${cible.label} (${abilityName(v.nom)} ; sauvegarde de ${ABILITY_LABELS[v.ability]} : ${lu}) et connaît désormais ses émotions et son alignement.`
+    );
     return true;
   };
   /**
@@ -4961,6 +4999,7 @@ async function jouerTourDesPnjSansSelles(
     // de la mante obscure ; les Rugissements du sphinx valeureux.
     if (esprit?.but !== "survivre") {
       if (await auraDeTenebres(pnj)) continue;
+      if (await lireLeCoeur(pnj)) continue;
       const rugi = await rugir(pnj);
       if (rugi !== null) {
         if (rugi !== "suite") break;

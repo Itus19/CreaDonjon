@@ -1319,6 +1319,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     petrificationALaTouche(a) !== null ||
     chantEnvoutantDe([a]) !== null ||
     auraDeTenebresDe([a]) !== null ||
+    vueDuCoeurDe([a]) !== null ||
+    /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
     /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text) ||
     /^(First|Second|Third) Roar$/i.test(a.name.trim()) ||
     // V4-184 : l'action d'une multiattaque qui ne vise que la proie empoignée (Tentacules paralysants du chtuul).
@@ -1438,3 +1440,53 @@ export function rugissementsDe(actions: readonly ActionDeFiche[]): ProfilDeRugis
   }
   return { cle: abilityKey(tete.name), nom: abilityName(tete.name), rugissements };
 }
+
+// ---------------------------------------------------------------------------
+// L'Origine draconique (demi-dragon) et la Vue du cœur (esprit follet)
+// ---------------------------------------------------------------------------
+
+const TYPES_DRACONIQUES: Readonly<Record<string, string>> = { acid: "acid", acide: "acid", cold: "cold", froid: "cold", fire: "fire", feu: "fire", lightning: "lightning", foudre: "lightning", poison: "poison" };
+const PHRASE_D_ORIGINE = /damage of the type chosen for the Draconic Origin trait/i;
+
+/**
+ * V4-184 — le type de dégâts de l'Origine draconique du demi-dragon (« GM's choice ») : celui de ses résistances que la
+ * fiche du wiki nomme (acide, froid, feu, foudre, poison) ; à défaut, le feu (choix d'auteur). `null` : pas d'origine.
+ */
+export function typeDOrigineDraconique(fiche: { traits: readonly { name: string; text: string }[]; defenses?: { damage_resistances?: readonly string[] | undefined } | undefined }): string | null {
+  if (!fiche.traits.some((t) => /^Draconic Origin\b|^Origine draconique\b/i.test(t.name.trim()))) return null;
+  const nommes = (fiche.defenses?.damage_resistances ?? []).flatMap((r) => r.toLowerCase().split(/[^a-zà-ÿ]+/)).flatMap((m) => (TYPES_DRACONIQUES[m] ? [TYPES_DRACONIQUES[m]] : []));
+  const uniques = [...new Set(nommes)];
+  return uniques.length === 1 ? uniques[0]! : "fire";
+}
+
+/** V4-184 — les actions où « damage of the type chosen for the Draconic Origin trait » devient « Fire damage » (lu par les attaques et les sauvegardes). */
+export function avecOrigineDraconique<T extends { text: string }>(actions: readonly T[], type: string): T[] {
+  const mot = type.charAt(0).toUpperCase() + type.slice(1);
+  return actions.map((a) => (PHRASE_D_ORIGINE.test(a.text) ? { ...a, text: a.text.replace(new RegExp(PHRASE_D_ORIGINE.source, "gi"), `${mot} damage`) } : a));
+}
+
+export interface ProfilDeVueDuCoeur {
+  nom: string;
+  ability: Ability;
+  dc: number;
+  /** Les types qui ratent d'office (« Celestials, Fiends, and Undead automatically fail the save »), en minuscules, au singulier. */
+  ratentDOffice: string[];
+}
+
+const VUE_DU_COEUR_EN =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), one creature within 5 feet the [\w' -]+? can see \(([A-Za-z, ]+?) automatically fail the save\)\. Failure: The [\w' -]+? knows the target's emotions and alignment\.?$/i;
+
+/** V4-184 — la Vue du cœur de l'esprit follet : une sauvegarde au contact ; ratée, il connaît les émotions et l'alignement de la cible. */
+export function vueDuCoeurDe(actions: readonly ActionDeFiche[]): ProfilDeVueDuCoeur | null {
+  for (const a of actions) {
+    const m = VUE_DU_COEUR_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    const ability = m ? CARACS[m[1]!.toLowerCase()] : undefined;
+    if (!m || !ability) continue;
+    const ratentDOffice = m[3]!.split(/,|\band\b/).map((t) => t.trim().toLowerCase().replace(/s$/, "")).filter((t) => t.length > 0);
+    return { nom: a.name, ability, dc: Number(m[2]), ratentDOffice };
+  }
+  return null;
+}
+
+/** V4-184 : la marque posée sur qui l'esprit follet `id` a lu (il ne relit pas le même cœur). */
+export const marqueDeCoeurLu = (id: string): string => `coeur_lu:${id}`;

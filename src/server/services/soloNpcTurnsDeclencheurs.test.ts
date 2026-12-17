@@ -377,6 +377,26 @@ FICHES.sphinx = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.demidragon = {
+  __v: 1, size: "Medium", creature_type: "Dragon", ac: { value: 18 }, hp: { value: 105 }, speed: "12 m",
+  abilities: { str: 19, dex: 14, con: 16, int: 10, wis: 15, cha: 14 }, defenses: { damage_resistances: ["Froid"] },
+  traits: [{ name: "Draconic Origin", text: "The half-dragon is related to a type of dragon associated with one of the following damage types (GM's choice): Acid, Cold, Fire, Lightning, or Poison. This choice affects other aspects of the stat block." }],
+  actions: [
+    { name: "Multiattack", text: "The half-dragon makes two Claw attacks." },
+    { name: "Claw", text: "Melee Attack Roll: +7, reach 10 ft. Hit: 6 (1d4 + 4) Slashing damage plus 7 (2d6) damage of the type chosen for the Draconic Origin trait." },
+    { name: "Dragon's Breath (Recharge 5-6)", text: "Dexterity Saving Throw: DC 14, each creature in a 30-foot Cone. Failure: 28 (8d6) damage of the type chosen for the Draconic Origin trait. Success: Half damage.", play: { cost: "action", usage: { kind: "recharge", min: 5, max: 6 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.sprite = {
+  __v: 1, size: "Tiny", creature_type: "Fey", ac: { value: 15 }, hp: { value: 10 }, speed: "3 m, vol 12 m",
+  abilities: { str: 3, dex: 18, con: 10, int: 14, wis: 13, cha: 11 }, traits: [],
+  actions: [
+    { name: "Needle Sword", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 6 (1d4 + 4) Piercing damage." },
+    { name: "Heart Sight", text: "Charisma Saving Throw: DC 10, one creature within 5 feet the sprite can see (Celestials, Fiends, and Undead automatically fail the save). Failure: The sprite knows the target's emotions and alignment." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
 let sacDuPj: { data: { items: unknown[] } } | null = null;
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
@@ -1065,5 +1085,30 @@ describe("V4-184 — les Rugissements du sphinx valeureux", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("rugit");
     expect(faits).toContain("le sphinx attaque Ysolde avec Claw");
+  });
+});
+
+describe("V4-184 — le Souffle du demi-dragon, de son Origine draconique", () => {
+  it("résistant au froid : son souffle est de froid", async () => {
+    lignes = [pj(), { id: "p-dd", entity_id: "demidragon", label: "le demi-dragon", is_ally: false, initiative: 10, display_order: 1, hp_current: 105, hp_max: 105, ac: 18, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toMatch(/le demi-dragon utilise Dragon's Breath \(dégâts : \d+ de froid\)/);
+  });
+});
+
+describe("V4-184 — la Vue du cœur de l'esprit follet", () => {
+  const follet = (): Ligne => ({ id: "p-sprite", entity_id: "sprite", label: "l'esprit follet", is_ally: false, initiative: 10, display_order: 1, hp_current: 10, hp_max: 10, ac: 15, conditions: [], pos_x: null, pos_y: null });
+  it("au contact : il sonde le cœur du personnage, une fois", async () => {
+    lignes = [pj(), follet()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'esprit follet sonde le cœur de Ysolde (Heart Sight ; sauvegarde de Charisme : 10 (dé : 10) contre DD 10), en vain.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "coeur_lu:p-sprite" });
+    expect(faits).not.toContain("avec Needle Sword");
+  });
+  it("le cœur déjà sondé : il frappe", async () => {
+    lignes = [pj(["coeur_lu:p-sprite"]), follet()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("sonde le cœur");
+    expect(faits).toContain("l'esprit follet attaque Ysolde avec Needle Sword");
   });
 });
