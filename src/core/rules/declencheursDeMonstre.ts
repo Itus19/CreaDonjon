@@ -4,7 +4,7 @@ import { rollDice } from "../dice/roll";
 import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
-import { npcSaveActionFromText, type NpcSaveAction } from "./actionsDeSauvegarde";
+import { npcSaveActionFromText, petrificationALaTouche, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
 import type { Modifier } from "../schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "../schemas/rule-blocks/effectVocabulary";
@@ -1252,6 +1252,11 @@ export function arbresDuPlan<T extends Rect>(meubles: readonly T[]): T[] {
   return meubles.filter((f) => !f.broken && /\b(arbres?|tree)\b/i.test(f.landmark));
 }
 
+/** V4-184 — les miroirs posés sur le plan (Regard pétrifiant : la créature qui s'y voit fait aussi la sauvegarde) ; un miroir brisé ne compte pas. */
+export function miroirsDuPlan<T extends Rect>(meubles: readonly T[]): T[] {
+  return meubles.filter((f) => !f.broken && /\b(miroirs?|mirrors?)\b/i.test(f.landmark));
+}
+
 /**
  * La place d'arrivée de la Marche des arbres, pour s'approcher de sa cible : depuis un arbre à son contact, une place
  * libre au contact d'un autre arbre à portée, la plus proche de la cible. `null` : pas d'arbre au départ, ou aucune
@@ -1311,6 +1316,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     fouleeEthereeDe([a]) !== null ||
     criDe([a]) !== null ||
     marcheDesArbresDe([a]) !== null ||
+    petrificationALaTouche(a) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

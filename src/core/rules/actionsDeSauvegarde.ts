@@ -54,6 +54,8 @@ export interface NpcSaveAction {
   pousse?: number;
   /** V4-184 : la sauvegarde refaite ratée aggrave l'état (« Second Failure »), au lieu qu'il dure. */
   aggrave?: AggravationDEtat;
+  /** V4-184 : la créature qui voit son reflet dans sa zone fait aussi la sauvegarde (Regard pétrifiant du basilic, de la méduse). */
+  reflet?: true;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
@@ -162,6 +164,34 @@ function petrificationDuTexte(action: { name: string; text: string }): NpcSaveAc
     halfOnSuccess: false,
     repetee: true,
     aggrave: { conditions: [m[5]!.toLowerCase()], repeat: false, rounds: null, endsOnDamage: false },
+    ...(/sees its reflection in the/i.test(m[0]) ? { reflet: true as const } : {}),
+  };
+}
+
+/** 24 heures, en rounds de 6 secondes. */
+const ROUNDS_PAR_JOUR = 14400;
+const PETRIFICATION_A_LA_TOUCHE =
+  /If the target is a creature, it is subjected to the following effect\.\s*(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+)\.\s*First Failure: The target has the (\w+) condition\.\s*The target repeats the save at the end of its next turn if it is still \w+, ending the effect on itself on a success\.\s*Second Failure: The target has the (\w+) condition, instead of the \w+ condition, for 24 hours\.?/i;
+
+/**
+ * V4-184 — la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : « If the target is a creature,
+ * it is subjected to the following effect. Constitution Saving Throw: DC 11. First Failure: … Restrained … Second
+ * Failure: … Petrified …, for 24 hours. » Une sauvegarde sur une seule cible, tenue comme celle d'un regard ; l'état
+ * aggravé dure 24 heures. `null` : l'attaque ne le dit pas.
+ */
+export function petrificationALaTouche(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = PETRIFICATION_A_LA_TOUCHE.exec(action.text.replace(/\s+/g, " "));
+  if (!m) return null;
+  return {
+    name: action.name,
+    ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone: null,
+    failDamage: null,
+    failCondition: m[3]!.toLowerCase(),
+    halfOnSuccess: false,
+    repetee: true,
+    aggrave: { conditions: [m[4]!.toLowerCase()], repeat: false, rounds: ROUNDS_PAR_JOUR, endsOnDamage: false },
   };
 }
 

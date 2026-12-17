@@ -10,6 +10,7 @@ import {
   actionADeclencheur,
   amulettesPortees,
   arbresDuPlan,
+  miroirsDuPlan,
   criDe,
   hurleEncore,
   marcheDesArbresDe,
@@ -701,5 +702,12 @@ describe("V4-184 — la Marche des arbres de la dryade", () => {
     const arbres = [arbre("a", 0, 0), arbre("b", 10, 0)];
     expect(marcheVersLaCible(profil, arbres, { x: 5, y: 5 }, { x: 14, y: 0.5 }, [{ x: 11.5, y: 0.5 }])).toBeNull();
     expect(marcheVersLaCible(profil, arbres, { x: 1.5, y: 0.5 }, { x: 2, y: 0.5 }, [{ x: 11.5, y: 0.5 }])).toBeNull();
+  });
+});
+
+describe("V4-184 — les miroirs du plan (reflet du basilic, de la méduse)", () => {
+  it("un miroir ou une glace en anglais, pas brisé", () => {
+    const m = { id: "m", landmark: "un grand miroir", x: 0, y: 0, w: 1, d: 0.3 };
+    expect(miroirsDuPlan([m, { id: "e", landmark: "an old mirror", x: 2, y: 0, w: 1, d: 1, broken: true }, { id: "t", landmark: "une table", x: 3, y: 3, w: 1, d: 1 }])).toEqual([m]);
   });
 });

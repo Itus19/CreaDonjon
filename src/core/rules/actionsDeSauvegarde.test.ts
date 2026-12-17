@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { npcSaveActionFromAction, npcSaveActionFromText } from "./actionsDeSauvegarde";
+import { npcSaveActionFromAction, npcSaveActionFromText, petrificationALaTouche } from "./actionsDeSauvegarde";
 
 /**
  * V4-176 — les actions à sauvegarde qui effraient avec une sauvegarde répétée
@@ -84,10 +84,30 @@ describe("V4-184 — la pétrification en deux temps (basilic, méduse, gorgone)
       halfOnSuccess: false,
       repetee: true,
       aggrave: { conditions: ["petrified"], repeat: false, rounds: null, endsOnDamage: false },
+      reflet: true,
     });
     expect(npcSaveActionFromText({ name: "Petrifying Breath (Recharge 5-6)", text: GORGONE }, { repetee: true })).toMatchObject({ dc: 15, failCondition: "restrained", aggrave: { conditions: ["petrified"] } });
   });
   it("sans l'option, toujours refusée (l'appelant ne tient pas l'état)", () => {
     expect(npcSaveActionFromText({ name: "Petrifying Breath", text: GORGONE })).toBeNull();
+  });
+  it("la gorgone ne se voit pas : pas de reflet", () => {
+    expect(npcSaveActionFromText({ name: "Petrifying Breath", text: GORGONE }, { repetee: true })?.reflet).toBeUndefined();
+  });
+  it("la Morsure pétrifiante de la cocatrice : à la touche, une cible, Pétrifiée 24 heures au second échec", () => {
+    const morsure =
+      "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Piercing damage. If the target is a creature, it is subjected to the following effect. Constitution Saving Throw: DC 11. First Failure: The target has the Restrained condition. The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition, instead of the Restrained condition, for 24 hours.";
+    expect(petrificationALaTouche({ name: "Petrifying Bite", text: morsure })).toEqual({
+      name: "Petrifying Bite",
+      ability: "con",
+      dc: 11,
+      zone: null,
+      failDamage: null,
+      failCondition: "restrained",
+      halfOnSuccess: false,
+      repetee: true,
+      aggrave: { conditions: ["petrified"], repeat: false, rounds: 14400, endsOnDamage: false },
+    });
+    expect(petrificationALaTouche({ name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Piercing damage." })).toBeNull();
   });
 });

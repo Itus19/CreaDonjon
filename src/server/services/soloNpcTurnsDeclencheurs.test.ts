@@ -307,7 +307,7 @@ const PETRIFIE = (qui: string, dd: number) =>
   `Constitution Saving Throw: DC ${dd}, each creature in a 30-foot Cone. If the ${qui} sees its reflection in the Cone, the ${qui} must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.`;
 FICHES.basilic = {
   __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 52 }, speed: "6 m",
-  abilities: { str: 16, dex: 8, con: 15, int: 2, wis: 8, cha: 7 }, traits: [],
+  abilities: { str: 16, dex: 8, con: 12, int: 2, wis: 8, cha: 7 }, traits: [],
   actions: [
     { name: "Bite", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Piercing damage plus 7 (2d6) Poison damage." },
     { name: "Petrifying Gaze (Recharge 4-6)", text: PETRIFIE("basilisk", 12), play: { cost: "bonus", usage: { kind: "recharge", min: 4, max: 6 } } },
@@ -323,6 +323,20 @@ FICHES.gorgone = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.cocatrice = {
+  __v: 1, size: "Small", creature_type: "Monstrosity", ac: { value: 11 }, hp: { value: 22 }, speed: "6 m",
+  abilities: { str: 6, dex: 12, con: 12, int: 2, wis: 13, cha: 5 }, traits: [],
+  actions: [
+    {
+      name: "Petrifying Bite",
+      text: "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Piercing damage. If the target is a creature, it is subjected to the following effect. Constitution Saving Throw: DC 11. First Failure: The target has the Restrained condition. The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition, instead of the Restrained condition, for 24 hours.",
+    },
+  ],
+  reactions: [], legendary_actions: [],
+};
+/** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
+let sacDuPj: { data: { items: unknown[] } } | null = null;
+vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
 /** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
 const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
 vi.mock("@/src/server/services/rouilleSolo", () => ({
@@ -873,6 +887,35 @@ describe("V4-184 — la pétrification en deux temps (basilic, gorgone)", () => 
     expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "con", dc: 12, escalate: { conditions: ["petrified"], repeat: false } }, conditions: ["restrained"] });
     expect(faits).toContain("le basilic attaque Ysolde avec Bite");
     expect(ecrits).toContainEqual({ id: "p-basilic", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ "petrifying-gaze": 1 }) }) });
+  });
+  it("le personnage tient un miroir : le basilic s'y voit, fait aussi la sauvegarde et la rate", async () => {
+    sacDuPj = { data: { items: [{ id: "i1", ref: { kind: "rule", key: "mirror" }, qty: 1, equipped: true }] } };
+    lignes = [pj(), ligne("basilic", "le basilic")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    sacDuPj = null;
+    expect(faits).toContain("le basilic voit son reflet dans le miroir que tient Ysolde et fait aussi la sauvegarde.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-basilic", key: "restrained" });
+    expect(effetsPoses.map((e) => e.bearer)).toEqual([{ entityId: "pj" }, { participantId: "p-basilic" }]);
+  });
+  it("un miroir rangé dans le sac ne renvoie rien", async () => {
+    sacDuPj = { data: { items: [{ id: "i1", ref: { kind: "rule", key: "mirror" }, qty: 1 }] } };
+    lignes = [pj(), ligne("basilic", "le basilic")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    sacDuPj = null;
+    expect(faits).not.toContain("reflet");
+  });
+  it("la Morsure de la cocatrice touche : sauvegarde ratée, entravé, pétrifié 24 heures si la suivante rate", async () => {
+    lignes = [pj(), ligne("cocatrice", "la cocatrice", { hp_current: 22, hp_max: 22, ac: 11 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la cocatrice attaque Ysolde avec Petrifying Bite");
+    expect(faits).toContain("la cocatrice utilise Petrifying Bite.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "restrained" });
+    expect(effetsPoses[0]!.payload).toMatchObject({ repeatSave: { ability: "con", dc: 11, escalate: { conditions: ["petrified"], rounds: 14400 } } });
+  });
+  it("la cocatrice mord qui est déjà entravé : pas de nouvelle sauvegarde", async () => {
+    lignes = [pj(["restrained"]), ligne("cocatrice", "la cocatrice", { hp_current: 22, hp_max: 22, ac: 11 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("utilise Petrifying Bite");
   });
   it("son Regard pas rechargé : il mord seulement", async () => {
     lignes = [pj(), ligne("basilic", "le basilic", { resources_used: { "petrifying-gaze": 1 } } as Partial<Ligne>)];

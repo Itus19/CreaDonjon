@@ -10,7 +10,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 288 | 6 | 97 | 391 | 74 % |
+| Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
 | Sorts | 118 | 7 | 214 | 339 | 35 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 121 | 213 | 0 | 334 | 36 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 643 | 254 | 593 | 1490 | 43 % |
+| **Ensemble** | 651 | 254 | 585 | 1490 | 44 % |
 
 ## Lacunes par brique
 
@@ -461,16 +461,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 8
+### Aptitudes non jouables, niveaux 1 à 5 — 0
 
-- niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
-- niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
-- niveau 3 : Sort renforcé (`metamagic-empowered-spell`), non évaluée
-- niveau 3 : Sort étendu (`metamagic-extended-spell`), non évaluée
-- niveau 3 : Sort intensifié (`metamagic-heightened-spell`), non évaluée
-- niveau 3 : Sort accéléré (`metamagic-quickened-spell`), non évaluée
-- niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
-- niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
 
 ### Sorts non jouables, niveaux 0 à 3 — 117
 

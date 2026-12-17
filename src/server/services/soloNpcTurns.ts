@@ -32,7 +32,7 @@ import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacemen
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
-import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
+import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { CONDITION_LABELS_FR, COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -111,6 +111,7 @@ import {
   hurleEncore,
   marcheDesArbresDe,
   marcheVersLaCible,
+  miroirsDuPlan,
   marqueDeCri,
   marquesDeCri,
   type ProfilDeCri,
@@ -157,6 +158,7 @@ import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEv
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
 import { antennesSurLePj } from "@/src/server/services/rouilleSolo";
+import { loadInventory } from "@/src/server/services/sacEcriture";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -1835,6 +1837,8 @@ export async function jouerTourDesPnj(
       if (jet.touche && pnj.entity_id && moulinets.has(pnj.entity_id) && moulinetDeclenche({ pvAvant: pvAvantLeCoup, pvMax: cible.hp_max ?? 0, degats })) moulinetsOuverts.add(pnj.id);
       // V4-142 : la touche qui empoigne sous condition de taille (Morsure du ver pourpre), avec sa source et son entrave.
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
+      // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
+      if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
@@ -2150,7 +2154,11 @@ export async function jouerTourDesPnj(
    * prochain tour) et l'immunité d'une réussite (V4-184). Rend `pause` (le tour attend le personnage), `fini` (une
    * réaction aux dégâts subis l'arrête) ou `suite`.
    */
-  const jouerCapacite = async (pnj: CombatParticipantRow, cap: NpcSaveAction, ids: readonly string[]): Promise<"pause" | "fini" | "suite"> => {
+  const jouerCapacite = async (pnj: CombatParticipantRow, cap: NpcSaveAction, idsVises: readonly string[]): Promise<"pause" | "fini" | "suite"> => {
+    // V4-184 : le basilic, la méduse qui se voit dans un miroir de sa zone fait aussi la sauvegarde.
+    const reflet = cap.reflet && !idsVises.includes(pnj.id) ? await refletDansLaZone(pnj, cap, idsVises) : null;
+    if (reflet) faits.push(`${pnj.label} voit son reflet dans ${reflet} et fait aussi la sauvegarde.`);
+    const ids = reflet ? [...idsVises, pnj.id] : idsVises;
     const prises = ids.map((id) => lignes.find((p) => p.id === id)!);
     const avecBonus = await Promise.all(
       prises.map(async (p) => ({
@@ -2332,6 +2340,26 @@ export async function jouerTourDesPnj(
     const ennemisPris = ids.filter((id) => autres.some((o) => o.id === id && o.ennemi));
     if (ennemisPris.length * 2 <= ids.length || !ennemisPris.some((id) => manque(lignes.find((l) => l.id === id)!))) return [];
     return ids;
+  };
+  /**
+   * V4-184 — le miroir où la créature se voit, dans la zone de son regard : un miroir posé sur le plan (son centre dans
+   * le cône), ou celui que tient le personnage pris dans la zone (un miroir équipé de son sac ; choix d'auteur : le
+   * tenir, c'est le brandir). `null` : aucun. Coût : une lecture du sac du personnage, seulement pour un regard qui le prend.
+   */
+  const refletDansLaZone = async (pnj: CombatParticipantRow, cap: NpcSaveAction, ids: readonly string[]): Promise<string | null> => {
+    const premier = ids[0];
+    if (plan && cap.zone && premier && at[pnj.id] && at[premier]) {
+      const miroirs = miroirsDuPlan(plan.furniture).map((m) => ({ id: `miroir:${m.id}`, pos: { x: m.x + m.w / 2, y: m.y + m.d / 2 }, ennemi: false, zone: "near" as const }));
+      if (miroirs.length > 0) {
+        const pris = areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: at[pnj.id]! }, cible: { id: premier, pos: at[premier]! }, autres: miroirs });
+        if (pris.some((id) => id.startsWith("miroir:"))) return "un miroir";
+      }
+    }
+    if (ids.includes(pj.id) && pj.entity_id) {
+      const sac = await loadInventory(supabase, pj.entity_id);
+      if (sac?.data.items.some((i) => i.equipped === true && "ref" in i && i.ref.kind === "rule" && i.ref.key === "mirror")) return `le miroir que tient ${pj.label}`;
+    }
+    return null;
   };
   /** V4-184 — après ses attaques, la capacité que sa multiattaque utilise en plus (Regard effroyable de la momie). Rend `true` si le tour s'arrête. */
   const capacitesCiteesApres = async (pnj: CombatParticipantRow, cible: CombatParticipantRow): Promise<boolean> => {
@@ -2522,6 +2550,15 @@ export async function jouerTourDesPnj(
    * (escape DC 19), and it has the Restrained condition until the grapple ends ») : la prise garde sa source (pour
    * s'en dégager et pour être engloutie), et l'entrave tombe avec elle (marque `entrave_par_prise`).
    */
+  /** V4-184 — la sauvegarde de la touche qui pétrifie, sur une cible debout pas encore entravée ni pétrifiée. Rend `true` si le tour s'arrête. */
+  const petrificationApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<boolean> => {
+    const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
+    const cap = action ? petrificationALaTouche(action) : null;
+    if (!cap || (pv.get(cible.id) ?? 0) <= 0) return false;
+    if ([cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => c !== null && clesDEtats(cible).includes(c))) return false;
+    if (sansImmunises(cap, pnj, [cible.id]).length === 0) return false;
+    return (await jouerCapacite(pnj, cap, [cible.id])) !== "suite";
+  };
   const priseALaTouchePourDe = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string, dejaPoses: readonly string[]) => {
     const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
     const prise = action ? priseALaTouche(action.text) : null;

@@ -141,6 +141,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Le Regard en action bonus bornée** : une action bonus à Recharge qui tient un état entre dans les capacités d'action bonus (`capacitesBonus`). Elle n'est jouée que si sa recharge est prête, et son usage est dépensé. Elle ne remplace plus les attaques. Le basilic regarde, puis mord.
 - **Le Souffle de la gorgone** passe par les capacités bornées, à la place de ses attaques. Ni le Souffle ni le Regard ne visent une créature déjà Entravée ou Pétrifiée par eux.
 - **Limites** :
-  - Le reflet n'est pas joué : le basilic ou la méduse qui se voit dans un miroir ne fait pas la sauvegarde.
-  - La Morsure pétrifiante de la cocatrice (sur un coup, 24 heures) n'est pas lue.
   - La méduse n'a pas de regard passif : seul son Regard en action bonus joue.
+
+**Ce qui a été fait, suite (17 décembre 2026, 24e tour de la PR 381).**
+- **Morsure pétrifiante de la cocatrice** (`petrificationALaTouche`) : quand la morsure touche une créature, la cible fait la sauvegarde de Constitution. Ratée, elle est Entravée ; l'effet refait la sauvegarde à la fin de son prochain tour. Ratée encore, elle est Pétrifiée pour 24 heures (14 400 rounds). Une cible déjà Entravée ou Pétrifiée, ou immunisée, ne refait pas de sauvegarde.
+- **Le reflet** (champ `reflet` lu dans le Regard pétrifiant) : le basilic ou la méduse qui se voit dans un miroir de sa zone fait aussi la sauvegarde. Le miroir est soit posé sur le plan (meuble « miroir », pas brisé, son centre dans le cône ; `miroirsDuPlan`), soit tenu par le personnage pris dans le cône (un miroir équipé de son sac). Choix d'auteur : tenir le miroir, c'est le brandir.
+- **Limites** :
+  - Un PNJ allié qui porte un miroir ne le renvoie pas : seul le sac du personnage est lu.
+  - Le personnage ne peut pas détourner le regard pour l'éviter (le SRD 2024 n'a pas cette règle).
