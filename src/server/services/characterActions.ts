@@ -215,6 +215,9 @@ export interface CharacterActionContext {
   ruleNameByKey: Record<string, string>;
   /** V3.2-10 : le prix unitaire des objets de règle du sac, déjà lu avec l'équipement (aucune lecture de plus) — pour la revente. */
   costByKey: Record<string, ItemCost | null>;
+  /** V4-116 (G1, contenir) : le poids unitaire (lb) des objets de règle du sac, et la contenance (lb) des objets qui contiennent sans que leur contenu pèse (Sac sans fond), par identifiant d'objet. */
+  poidsParCle?: Record<string, number | null>;
+  contenances?: Record<string, number>;
   /** Total de des de vie par de ("d10" -> 5), pour l'initialisation et les repos longs. */
   hitDiceTotals: Record<string, number>;
   /** Choix non resolus (competences/langues/maitrise d'armes) du personnage — V2-G1, necessaire au repos long pour retrouver les cles de maitrise d'armes a effacer. */
@@ -479,6 +482,8 @@ export async function resolveCharacterActionContext(
     weaponByKey,
     objetsMagiques: magicByKey,
     ruleNameByKey,
+    poidsParCle: weightByKey,
+    contenances,
     costByKey,
     hitDiceTotals,
     openChoices: grantedChoices.open,

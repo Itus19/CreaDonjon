@@ -57,6 +57,7 @@ import { objetsTenus } from "@/src/core/rules/composantes";
 import { poserAuSol } from "@/src/core/rules/auSol";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { mondeDuTour } from "@/src/server/services/mondeRepondAuxSortsSolo";
+import { rangerDansLeSacSolo } from "@/src/server/services/sacSansFondSolo";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
@@ -1392,6 +1393,16 @@ async function applyResolvedTurn(
     } catch (e) {
       // Le tour passe d'abord : la détection se redira au prochain.
       console.error("Détection de la magie non relue", e);
+    }
+    // V4-116 (G1, contenir) — « je range la corde dans le sac sans fond » : le sac change, le poids porté aussi.
+    if (params.choiceKind === "free") {
+      try {
+        const range = await rangerDansLeSacSolo(supabase, { ctx, text: params.text, callerId: params.callerId });
+        if (range) faitsDuPlan = [...faitsDuPlan, range.fait];
+      } catch (e) {
+        // Le tour passe d'abord : l'objet reste où il était.
+        console.error("Objet non rangé dans le sac", e);
+      }
     }
     // V4-116 (G1, G2, G3) — le monde répond aux sorts : objets et illusions dans la scène, voyage lointain ; ce que voit le personnage des illusions.
     try {

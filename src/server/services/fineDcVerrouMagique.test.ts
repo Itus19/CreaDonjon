@@ -23,8 +23,8 @@ const ctx = { entityId: "pj", sheet: { senses: {} }, inventoryData: { items: [] 
 
 function avecPorte(objet: Record<string, unknown>): void {
   const s = emptyScene("lieu");
-  const cle = cleDObjet({ locationId: "lieu", piece: undefined, nom: "porte" });
-  scene = { ...s, lighting: "bright", objetsDuMonde: { [cle]: { locationId: "lieu", nom: "porte", fermetures: [], ...objet } } } as SceneState;
+  const cle = cleDObjet({ locationId: "lieu", piece: null, nom: "porte" });
+  scene = { ...s, lighting: "bright", objetsDuMonde: { [cle]: { locationId: "lieu", piece: null, nom: "porte", fermetures: [], ...objet } } } as unknown as SceneState;
 }
 
 const appel = (text: string) =>
