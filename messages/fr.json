@@ -2743,6 +2743,9 @@
     }
   },
   "bataille": {
+    "pieges": {
+      "lu": "Vu"
+    },
     "obstaclesErreur": "Les obstacles n'ont pas pu être enregistrés.",
     "demandes": {
       "aria": "Réponses attendues",
@@ -2896,6 +2899,12 @@
     "garderUneCible": "Garde au moins une cible, ou annule.",
     "validerZone": "Valider la zone",
     "annulerZone": "Annuler",
+    "pieges": {
+      "ouvrir": "Pièges",
+      "barre": "Peindre les cases d'un piège",
+      "consigne": "Clique des cases pour poser ou enlever",
+      "lequel": "Le piège à peindre"
+    },
     "obstacles": {
       "ouvrir": "Obstacles et abris",
       "barre": "Peindre des obstacles",

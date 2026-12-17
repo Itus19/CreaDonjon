@@ -20,14 +20,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Les huit pièges du SRD se lisent depuis les données, avec les bons chiffres aux niveaux 1 à 4 et 11 à 16 (tests).
-- [ ] Un piège non remarqué n'apparaît nulle part dans ce que reçoit le navigateur de la personne qui joue (test).
-- [ ] La fosse cachée se remarque par un test d'Investigation DD 15 et se neutralise comme sa fiche le dit ; un désamorçage raté déclenche le piège quand sa fiche le dit (tests).
-- [ ] En solo, ouvrir un coffre piégé sans l'avoir fouillé déclenche l'aiguille : sauvegarde lancée par le serveur, dégâts et poison appliqués.
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Les huit pièges du SRD se lisent depuis les données, avec les bons chiffres aux niveaux 1 à 4 et 11 à 16 (tests).
+- [x] Un piège non remarqué n'apparaît nulle part dans ce que reçoit le navigateur de la personne qui joue (test).
+- [x] La fosse cachée se remarque par un test d'Investigation DD 15 et se neutralise comme sa fiche le dit ; un désamorçage raté déclenche le piège quand sa fiche le dit (tests).
+- [x] En solo, ouvrir un coffre piégé sans l'avoir fouillé déclenche l'aiguille : sauvegarde lancée par le serveur, dégâts et poison appliqués.
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61. V4-92 et V4-94 pour la fosse et les pièges à poison, s'ils sont faits ; sinon ces deux effets attendent.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (PR 397, sans migration).
+- Données : `data/srd/pieges-2024.json` (huit fiches, quatre tranches de niveaux), validées par `src/core/rules/piegesSrd.ts`. Noyau : `src/core/rules/pieges.ts` (palier, effet dans le vocabulaire commun, remarquer, neutraliser, déclencher, réarmer, vue de la personne qui joue) et `piegesDuPlan.ts` (cases du plan, passage d'un jeton, cases repérées).
+- Bloc `traps` réservé au MJ (`GM_ONLY_BLOCK_TYPES`, hors partage public) ; ce que la personne qui joue a remarqué vit dans ses facettes `trap:<id>--<chose>`.
+- Solo : `piegesSolo.ts` après le tour (entrer, ouvrir, désarmer, caler, couper, boucher, effacer, se libérer) ; la fouille (`checkClues.ts`) remarque les pièges. Un échec de fouille et l'absence de piège répondent pareil.
+- Table, esquisse C choisie par l'auteur le 17 décembre 2026 : bloc « Pièges » sur la page du lieu (`TrapsBlockEditor.tsx`, route `/api/campaigns/[id]/pieges`) ; outil « Pièges » de l'écran de bataille (`usePiegesDuPlan.ts`, route `…/combats/[id]/pieges`) : peindre les cases, un personnage joueur qui y entre le déclenche, les cases d'un piège repéré ou qui a joué deviennent des obstacles `trap` vus de toute la table.
+- Limites : la compétence de fouille n'est pas encore choisie par le moteur (les deux comptent) ; la pierre qui roule joue en un passage ; une créature du MJ ne déclenche rien seule sur le plan ; le passage suppose l'écran de bataille du MJ ouvert.
