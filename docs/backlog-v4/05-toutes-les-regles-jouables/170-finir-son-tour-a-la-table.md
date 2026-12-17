@@ -1,4 +1,4 @@
-# ☐ V4-170 — Finir son tour depuis son téléphone, à la table · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-170 — Finir son tour depuis son téléphone, à la table · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,12 +15,18 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : planche du catalogue, libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] À son tour, une joueuse finit son tour ; hors de son tour, la route refuse (test).
-- [ ] Elle ne peut pas faire reculer le tour ni finir celui d'une autre créature.
-- [ ] Le MJ peut couper le droit ; le bouton disparaît sans décaler la capsule.
-- [ ] Les déclencheurs de début de tour du suivant se jouent comme quand le MJ clique.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] À son tour, une joueuse finit son tour ; hors de son tour, la route refuse (test).
+- [x] Elle ne peut pas faire reculer le tour ni finir celui d'une autre créature.
+- [x] Le MJ peut couper le droit ; le bouton disparaît sans décaler la capsule.
+- [x] Les déclencheurs de début de tour du suivant se jouent comme quand le MJ clique.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-163.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (17 décembre 2026, ADR 0177, migration `20261217180000_finir_son_tour`).
+- Décision (ADR 0177) : `public.end_own_turn` ne fait que **déposer une demande** sur `combats.turn_end_request` (sa ligne — son PJ ou une créature qu'elle contrôle —, combat en cours au round et au tour vus, réglage non coupé) ; l'écran de bataille du MJ la voit par le temps réel et la passe par `POST …/turn/demande`, qui juge avec `orderParticipants`, la prend d'une écriture conditionnelle (un seul onglet) et appelle `advanceCombatTurnWithPcStart` : déclencheurs, zones, poisons et journal comme au clic du MJ. Rien n'est recopié en SQL. Un déclencheur efface la demande à toute bascule (Annuler compris).
+- Une créature qu'elle pilote : « Finir le tour de <nom> » à côté de « Faire agir », à son tour.
+- Réglage `player_can_end_turn` (défaut permis) dans Règles actives ; « Par défaut » le remet.
+- Écran (esquisse A) : « Finir mon tour » à côté du nom dans le bandeau du volet, même fenêtre de confirmation qu'au MJ s'il reste quelque chose, puis « Fin demandée… » à la même place ; absent hors de son tour ou droit coupé.
+- Tests : `finDeTour.test.ts` (cœur), `finDeTourJoueuse.test.ts` (service, base simulée), `finDeTourJoueuse.integration.test.ts` (RLS et fonction sur la vraie base, à lancer une fois la migration appliquée).
+- Limites : l'écran de bataille du MJ doit être ouvert pour que le tour passe (sinon la demande attend et passe à l'ouverture) ; la planche du catalogue (`OutilsMJ.dc.html`, sections `ecran-de-bataille` et `regles-actives`) reste à mettre à jour après la PR 395, qui touche ce fichier.

@@ -23,6 +23,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       source_world_id: null,
       save_base: null,
       remote_plan_shown: false,
+      player_can_end_turn: true,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -286,5 +287,16 @@ describe("le plan montré aux joueuses (V4-174)", () => {
     expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "remote", remote_plan_shown: true }))).toBe(true);
     expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "table" }))).toBe(true);
     expect(planVisibleAuxJoueuses(parseTableSettings({ play_style: "both" }))).toBe(true);
+  });
+});
+
+describe("finir son tour depuis son écran (V4-170)", () => {
+  it("est permis par défaut ; seul un « false » écrit le coupe", () => {
+    expect(parseTableSettings({}).player_can_end_turn).toBe(true);
+    expect(parseTableSettings({ player_can_end_turn: "non" }).player_can_end_turn).toBe(true);
+    expect(parseTableSettings({ player_can_end_turn: false }).player_can_end_turn).toBe(false);
+    expect(zCampaignTableSettings.safeParse({ player_can_end_turn: false }).success).toBe(true);
+    expect(mergeTableSettings(parseTableSettings({}), { player_can_end_turn: false }).player_can_end_turn).toBe(false);
+    expect(mergeTableSettings(parseTableSettings({ player_can_end_turn: false }), { players_level: false }).player_can_end_turn).toBe(false);
   });
 });

@@ -18,6 +18,12 @@ export interface CombatRow {
   lighting: string;
   /** V4-161 (ADR 0167) : les cases peintes du plan (`{ c, r, k }`), lues avec le combat ; validées côté client par `zObstacles`. */
   obstacles: Json;
+  /**
+   * V4-170 (ADR 0177) : la demande de fin de tour d'une joueuse. Hors de
+   * `COMBAT_COLUMNS` (lue à part, `getTurnEndRequest`) ; présente seulement
+   * dans la ligne que porte le signal temps réel de `combats`.
+   */
+  turn_end_request?: Json | null;
 }
 
 const COMBAT_COLUMNS = "id, campaign_id, session_id, name, round, turn_index, status, created_at, updated_at, lighting, obstacles";
@@ -421,4 +427,46 @@ export async function insertSummonedParticipant(
     .single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+/**
+ * V4-170 (ADR 0177) — la demande de fin de tour d'une joueuse, lue à part
+ * (hors de `COMBAT_COLUMNS` : seuls l'écran du MJ et la vue des joueuses s'en
+ * servent). Rendue telle quelle ; le cœur la lit (`lireDemandeDeFinDeTour`).
+ */
+export async function getTurnEndRequest(supabase: TypedClient, combatId: string): Promise<Json | null> {
+  const { data, error } = await supabase.from("combats").select("turn_end_request").eq("id", combatId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.turn_end_request ?? null;
+}
+
+/**
+ * V4-170 — efface la demande si le combat est toujours au round et au tour
+ * qu'elle visait, en une seule écriture conditionnelle : deux onglets du MJ
+ * qui la voient en même temps ne la prennent qu'une fois. MJ seulement (RLS).
+ */
+export async function claimTurnEndRequest(supabase: TypedClient, combatId: string, at: { round: number; turnIndex: number }): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("combats")
+    .update({ turn_end_request: null })
+    .eq("id", combatId)
+    .eq("round", at.round)
+    .eq("turn_index", at.turnIndex)
+    .not("turn_end_request", "is", null)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length === 1;
+}
+
+/** V4-170 — efface une demande périmée, quelle qu'elle soit. MJ seulement (RLS). */
+export async function dropTurnEndRequest(supabase: TypedClient, combatId: string): Promise<void> {
+  const { error } = await supabase.from("combats").update({ turn_end_request: null }).eq("id", combatId).not("turn_end_request", "is", null);
+  if (error) throw new Error(error.message);
+}
+
+/** V4-170 — la barrière d'une joueuse : `public.end_own_turn` (sa ligne, son tour vu, le droit de la table). */
+export async function requestOwnTurnEnd(supabase: TypedClient, p: { participantId: string; round: number; turnIndex: number }): Promise<boolean> {
+  const { data, error } = await supabase.rpc("end_own_turn", { p_participant: p.participantId, p_round: p.round, p_turn_index: p.turnIndex });
+  if (error) throw new Error(error.message);
+  return data === true;
 }
