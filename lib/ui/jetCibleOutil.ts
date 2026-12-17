@@ -121,6 +121,11 @@ export interface ParametresJetCible {
   /** V4-175 (esquisse 2A) : Dissipation de la magie, son test d'incantation saisi au vrai dé (facultatif). */
   testDIncantation?: boolean;
   /**
+   * V4-175 (limite comblée) : un sort de détection (Détection du mal et du bien, du poison et de la maladie) part de
+   * la personne qui le lance : la cible est elle-même, posée d'office, et « Lancer » n'attend aucun choix.
+   */
+  soiSeul?: boolean;
+  /**
    * V4-161 : les cases peintes du plan, quand le MJ attaque. Données, l'outil montre l'abri qu'elles donnent à la
    * cible choisie (`abriLuSurLePlan`), sans lecture de plus : les jetons sont ceux de `participants`.
    */
@@ -286,6 +291,9 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
   // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
   const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
   const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : [])];
+  const toutesLesCibles = p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes);
+  // V4-175 : un sort de détection vise la personne qui le lance, sans choix.
+  const soi = p.soiSeul ? (p.joueur ? (p.acteur.kind === "character" ? (() => { const e = p.acteur.entityId; return p.joueur.find((x) => x.entityId === e)?.id ?? null; })() : null) : ligneDeLActeur(p)) : null;
 
   return {
     label: p.titre,
@@ -294,10 +302,13 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
     advantage: p.avantageInitial,
     ...(saisieTable ? { saisieTable } : {}),
     // V4-179 (esquisse A) : le pan de mur visé sur le plan, en tête des cibles d'une attaque (ou d'un sort qui le fait céder).
-    cibles: [
-      ...(p.kind === "attack" || p.kind === "damage" || p.kind === "spell_attack" || p.kind === "spell_save" ? cibleDuPanVise(p.combatId, (pan) => textes.pan?.(pan) ?? (pan.ca === null ? "" : `CA ${pan.ca} · PV ${pan.restants}/${pan.pv}`)) : []),
-      ...(p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes)),
-    ],
+    cibles: soi
+      ? toutesLesCibles.filter((c) => c.id === soi)
+      : [
+          ...(p.kind === "attack" || p.kind === "damage" || p.kind === "spell_attack" || p.kind === "spell_save" ? cibleDuPanVise(p.combatId, (pan) => textes.pan?.(pan) ?? (pan.ca === null ? "" : `CA ${pan.ca} · PV ${pan.restants}/${pan.pv}`)) : []),
+          ...toutesLesCibles,
+        ],
+    ...(soi ? { cibleImposee: soi } : {}),
     // Un jet d'attaque garde l'avantage au choix dans l'outil.
     avantageLibre: p.kind === "attack" || p.kind === "spell_attack",
     ...(pastillesDuJet.length > 0 ? { pastilles: pastillesDuJet } : {}),

@@ -205,7 +205,7 @@ export async function releverUnMort(
 
   const effetDuMalus =
     verdict.penalty > 0
-      ? effectToRow(effetDuRetour({ bearer: entityId ?? `participant:${ligne!.id}`, source: p.casterId, ruleKey: p.spellKey, malus: verdict.penalty, round: running?.round ?? null }), p.spellKey)
+      ? effectToRow(effetDuRetour({ bearer: entityId ?? `participant:${ligne!.id}`, source: p.casterId, ruleKey: p.spellKey, malus: verdict.penalty, round: running?.round ?? null, revenuA: maintenant.time }), p.spellKey)
       : null;
   if (p.joueuse) {
     await raiseDeadForEngine(supabase, { campaignId: p.campaignId, target: mortParLesJets && entityId ? { entityId } : { participantId: ligne!.id }, hp: verdict.hp });

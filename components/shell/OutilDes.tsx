@@ -212,7 +212,7 @@ export default function OutilDes({
   const [ciblesZone, setCiblesZone] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const multiple = actif?.ciblesMultiples;
   const cocheesZone = ciblesZone.pour === actif ? ciblesZone.ids : [];
-  const cibleEff = multiple ? (cocheesZone[0] ?? null) : cibleId;
+  const cibleEff = multiple ? (cocheesZone[0] ?? null) : (cibleId ?? actif?.cibleImposee ?? null);
   /** V4-161 : l'abri corrigé par le MJ, pour CE préréglage et CETTE cible ; changer de cible ou de jet reprend ce que lit le plan. */
   const [reglageAbri, setReglageAbri] = useState<{ pour: PreReglage | null; cible: string | null; choix: ChoixDAbri }>({ pour: null, cible: null, choix: "auto" });
   const choixAbri: ChoixDAbri = reglageAbri.pour === actif && reglageAbri.cible === cibleEff ? reglageAbri.choix : "auto";

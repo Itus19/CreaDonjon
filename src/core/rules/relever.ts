@@ -152,6 +152,17 @@ export function modificateursDuRetour(malus: number): { target: string; op: "add
   return ["attack", "save", "check"].map((target) => ({ target, op: "add" as const, value: -malus }));
 }
 
+/**
+ * V4-175 (limite comblée) — le malus du retour que porte un PNJ, au moment du jet. Un PNJ ne prend pas de repos
+ * long qu'on joue : on lui en compte un par jour de jeu entier écoulé depuis son retour (`revenuA`, l'heure de la
+ * scène quand il est revenu). Sans l'une des deux heures, le malus posé reste (le moteur ne devine pas le temps).
+ */
+export function malusDuRetourDUnPnj(malus: number, revenuA: GameTime | null | undefined, maintenant: GameTime | null | undefined): number {
+  if (!revenuA || !maintenant) return Math.max(0, malus);
+  const jours = Math.floor(Math.max(0, enMinutes(maintenant) - enMinutes(revenuA)) / 1440);
+  return Math.max(0, malus - jours);
+}
+
 /** Le libellé de l'effet, avec sa valeur du moment. */
 export function libelleDuRetour(malus: number): string {
   return `Revenu·e d'entre les morts (–${malus})`;

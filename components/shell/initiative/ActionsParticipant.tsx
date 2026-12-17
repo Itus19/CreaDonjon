@@ -108,6 +108,8 @@ interface OuvrirJet {
   ciblesMax?: number;
   /** V4-175 : le test d'incantation de Dissipation de la magie, au vrai dé. */
   testDIncantation?: boolean;
+  /** V4-175 : un sort de détection vise qui le lance, sans choix de cible. */
+  soiSeul?: boolean;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -155,6 +157,7 @@ function useOuvrirJet(params: {
         ...(jet.zone ? { zone: jet.zone } : {}),
         ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
         ...(jet.testDIncantation ? { testDIncantation: true } : {}),
+        ...(jet.soiSeul ? { soiSeul: true } : {}),
       })
     );
   };
@@ -550,13 +553,13 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
                 {t("soin")} ▸
               </button>
             )}
-            {/* V4-175 (esquisse A) : Relever, Dissiper, Déceler, comme Prononcer ; la fenêtre de dés propose les cibles. */}
+            {/* V4-175 (esquisse A) : Relever, Dissiper, Déceler, comme Prononcer ; la fenêtre de dés propose les cibles (Déceler : soi, d'office). */}
             {genre === "spell_effect" && (
               <button
                 type="button"
                 disabled={!contexte.enCours}
                 title={indice}
-                onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}) })}
+                onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}), ...(geste === "deceler" ? { soiSeul: true } : {}) })}
                 className={BOUTON_JET}
               >
                 {t(geste ?? "prononcer")} ▸

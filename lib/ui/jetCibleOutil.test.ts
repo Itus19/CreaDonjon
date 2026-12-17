@@ -403,3 +403,24 @@ describe("preReglageCible — l'abri en aperçu chez la joueuse (V4-161)", () =>
     expect(preReglageCible(joueuse({ obstacles: [], kind: "damage", touche: false })).abri).toBeUndefined();
   });
 });
+
+describe("preReglageCible · Déceler vise qui lance (V4-175)", () => {
+  const sort = { kind: "spell", spellKey: "detect-evil-and-good", slotLevel: 1 } as const;
+  it("le MJ : la seule cible est la ligne du lanceur, posée d'office", () => {
+    const pre = preReglageCible(parametres({ kind: "spell_effect", action: sort, acteur: { kind: "participant", participantId: "leonie" }, touche: false, formule: null, soiSeul: true }));
+    expect(pre.cibles?.map((c) => c.id)).toEqual(["leonie"]);
+    expect(pre.cibleImposee).toBe("leonie");
+  });
+  it("la joueuse : sa propre ligne, lue dans sa vue du combat", () => {
+    const vue = [
+      { id: "worg", label: "Worg", side: "enemy", wound: "bloodied", hp: null },
+      { id: "p-leonie", entityId: "e", label: "Léonie", side: "ally", wound: null, hp: { current: 15, max: 20, temp: 0 } },
+    ] as unknown as PlayerCombatParticipant[];
+    const pre = preReglageCible(parametres({ kind: "spell_effect", action: sort, acteur: { kind: "character", entityId: "e" }, participants: [], joueur: vue, touche: false, formule: null, soiSeul: true }));
+    expect(pre.cibleImposee).toBe("p-leonie");
+    expect(pre.cibles?.map((c) => c.id)).toEqual(["p-leonie"]);
+  });
+  it("sans soiSeul, rien n'est imposé", () => {
+    expect(preReglageCible(parametres({})).cibleImposee).toBeUndefined();
+  });
+});

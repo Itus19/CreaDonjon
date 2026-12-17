@@ -243,6 +243,8 @@ export interface PreReglage {
    * liste et « Lancer » attend une cible : `lancer` reçoit son identifiant.
    */
   cibles?: CibleDeJet[];
+  /** V4-175 : la cible posée d'office (un sort de détection vise qui le lance) ; « Lancer » n'attend aucun choix. */
+  cibleImposee?: string;
   /**
    * V4-144 (esquisse A) : un sort de zone — « Cibler » liste des cases à cocher. La première cochée appelle
    * cette fonction, qui rend celles que la zone couvre sur le plan (elle comprise) ; ensuite, à la main.

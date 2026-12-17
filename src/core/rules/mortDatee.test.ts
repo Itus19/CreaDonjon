@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { finDuSortDUnPnj } from "./dissiper";
-import { minutesDepuisLaMort, modificateursDuRetour, releveeDuSort, verdictDeRelevee, zDateDeMort, type RaiseSpec } from "./relever";
+import { malusDuRetourDUnPnj, minutesDepuisLaMort, modificateursDuRetour, releveeDuSort, verdictDeRelevee, zDateDeMort, type RaiseSpec } from "./relever";
 import { activeEffectsForSheet, effectFromRow, effectToRow, effetDuRetour, expireEffects } from "./durableEffects";
 
 /**
@@ -80,5 +80,25 @@ describe("un PNJ qui relève ou dissipe", () => {
   it("Dissipation de la magie : le niveau de l'emplacement et le bonus d'incantation du PNJ", () => {
     expect(finDuSortDUnPnj({ action: "end_effect", who: "target", spells: { max_level: {}, check_bonus: {} }, which: "all" }, 3, 4)).toEqual({ action: "end_effect", who: "target", spells: { max_level: 3, check_bonus: 4 }, which: "all" });
     expect(finDuSortDUnPnj({ action: "end_effect", who: "target", conditions: ["paralyzed"], which: "one" }, 2, 4)).toEqual({ action: "end_effect", who: "target", conditions: ["paralyzed"], which: "one" });
+  });
+});
+
+describe("le malus du retour d'un PNJ (limite comblée)", () => {
+  it("un point de moins par jour de jeu entier depuis son retour", () => {
+    const revenu = { day: 3, hour: 20, minute: 0 };
+    expect(malusDuRetourDUnPnj(4, revenu, { day: 4, hour: 19, minute: 59 })).toBe(4);
+    expect(malusDuRetourDUnPnj(4, revenu, { day: 4, hour: 20, minute: 0 })).toBe(3);
+    expect(malusDuRetourDUnPnj(4, revenu, { day: 9, hour: 0, minute: 0 })).toBe(0);
+  });
+  it("sans l'une des deux heures, le malus posé reste", () => {
+    expect(malusDuRetourDUnPnj(4, undefined, { day: 9, hour: 0, minute: 0 })).toBe(4);
+    expect(malusDuRetourDUnPnj(4, { day: 1, hour: 0, minute: 0 }, null)).toBe(4);
+  });
+  it("l'heure du retour se garde dans la ligne et se relit", () => {
+    const e = effetDuRetour({ bearer: "participant:p1", source: "pretre", ruleKey: "raise-dead", malus: 4, round: null, revenuA: { day: 2, hour: 8, minute: 30 } });
+    const row = effectToRow(e, "raise-dead");
+    const relu = effectFromRow({ id: "x", ...row }, "participant:p1");
+    expect(relu?.revenuA).toEqual({ day: 2, hour: 8, minute: 30 });
+    expect(relu?.malusDuRetour).toBe(4);
   });
 });

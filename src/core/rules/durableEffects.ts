@@ -7,6 +7,7 @@ import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
 import type { TriggerEvent } from "./triggers";
+import type { GameTime } from "./scene";
 import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
 import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
 
@@ -84,6 +85,8 @@ export interface ActiveDurableEffect {
    * modificateurs s'en déduisent à la lecture (`modificateursDuRetour`) ; chaque repos long le baisse d'un point.
    */
   malusDuRetour?: number;
+  /** V4-175 : l'heure de jeu du retour (celle de la scène), pour compter les jours d'un PNJ (`malusDuRetourDUnPnj`). */
+  revenuA?: GameTime;
   /**
    * V4-187 : une lumière en cône (la lanterne sourde) : vive puis faible au-delà, en mètres, vers `vers`
    * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
@@ -217,7 +220,7 @@ export function briquesDeLEffet(e: ActiveDurableEffect) {
  * aucune fin que les repos longs, qui baissent son malus d'un point jusqu'à 0. Pas un sort qu'on dissipe : il ne
  * porte ni niveau ni étiquette (Dissipation de la magie, Restauration supérieure ne le lèvent pas).
  */
-export function effetDuRetour(p: { bearer: string; source: string; ruleKey: string; malus: number; round: number | null }): ActiveDurableEffect {
+export function effetDuRetour(p: { bearer: string; source: string; ruleKey: string; malus: number; round: number | null; revenuA?: GameTime | null }): ActiveDurableEffect {
   return {
     instanceId: `${p.ruleKey}:retour:${p.bearer}`,
     effectId: "retour",
@@ -237,6 +240,7 @@ export function effetDuRetour(p: { bearer: string; source: string; ruleKey: stri
     startedRound: p.round,
     ruleKey: p.ruleKey,
     malusDuRetour: p.malus,
+    ...(p.revenuA ? { revenuA: p.revenuA } : {}),
   };
 }
 
@@ -539,6 +543,7 @@ export const zStoredEffectPayload = z.object({
   affliction: zEtatDAffliction.optional(),
   /** V4-175 : absent des lignes antérieures. */
   malusDuRetour: z.number().int().min(1).max(20).optional(),
+  revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
 });
 
 export interface StoredEffectRow {
@@ -585,6 +590,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.
       ...(e.affliction ? { affliction: afflictionEnBase(e.affliction) } : {}),
       ...(e.malusDuRetour !== undefined ? { malusDuRetour: e.malusDuRetour } : {}),
+      ...(e.revenuA ? { revenuA: e.revenuA } : {}),
     },
   };
 }

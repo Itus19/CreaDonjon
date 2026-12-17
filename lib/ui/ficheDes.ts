@@ -4,7 +4,7 @@ import { weaponAttackAbilityMod } from "@/src/core/rules/action";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import type { WeaponData } from "@/src/core/rules/srdMapping";
 import { sortieSansDes, type SortieJet } from "@/lib/ui/outilDes";
-import type { GenreSort } from "@/lib/ui/initiative";
+import type { GenreSort, GesteDuSort } from "@/lib/ui/initiative";
 
 /**
  * Logique pure des boutons d'attaque, de dégâts et de sort de la fiche
@@ -63,6 +63,8 @@ export interface SortFiche {
   formuleDegats: string | null;
   /** Ce que le sort sait faire contre une cible (`classerSort`) ; `null` : rien de ciblable. */
   genre: GenreSort | null;
+  /** V4-175 : le geste d'un sort sans attaque ni sauvegarde (relever, dissiper, déceler) ; absent, prononcer. */
+  geste?: GesteDuSort;
   /** Bonus du d20 d'attaque de sort affiché dans la grille. */
   modificateurAttaque: number;
   /** V3.1-205 : l'école (`spell_casting.school`), pour proposer ce qu'un sort lancé déclenche ; `null` si inconnue. */
