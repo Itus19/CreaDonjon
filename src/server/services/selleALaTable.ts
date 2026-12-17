@@ -13,6 +13,7 @@ import {
   MARQUE_SELLE_SECOUEE,
   monterEnSelle,
   montureDressee,
+  placeDeChute,
   type CauseDeChute,
 } from "@/src/core/rules/combatsParticuliers";
 import { DODGE_MARKER } from "@/src/core/rules/actionsCommunes";
@@ -405,6 +406,7 @@ export async function chutesDeSelleALaTable(
     if (!monture || (monture.hp_current ?? 1) <= 0) {
       await ecrireEtats(supabase, e, cavalier, [...sans(etatsDe(cavalier), selle.marque, MARQUE_CHUTE_DEMANDEE, "prone"), "prone"], "Monture tombée");
       if (monture) await ecrireEtats(supabase, e, monture, sans(etatsDe(monture), lireSelle(etatsDe(monture))?.marque, MARQUE_SELLE_SECOUEE), "Plus de cavalier");
+      await poserACote(supabase, e, cavalier, monture, lignes);
       faits.push(`${cavalier.label} est jeté à bas de sa monture et tombe À terre.`);
       continue;
     }
@@ -430,17 +432,25 @@ export async function chutesDeSelleALaTable(
     const campagne = await getCampaign(supabase, p.campaignId);
     const bonus = (await targetSaveBonus(supabase, { target: cavalier, isPc: false, ability: "dex", campaignId: p.campaignId, worldId: campagne?.worldId ?? "", locale: p.locale })).bonus;
     const jet = resoudreJetPnj(bonus, regle.dd, serverRng);
-    const fin = await trancherLaSelle(supabase, e, { cavalier, monture, cause, reussie: jet.reussi });
+    const fin = await trancherLaSelle(supabase, e, { cavalier, monture, cause, reussie: jet.reussi, lignes });
     faits.push(`${cavalier.label} : ${regle.raison} ; sauvegarde de Dextérité ${jet.total} (dé : ${jet.naturel}) contre DD ${regle.dd}, ${jet.reussi ? "réussie" : "ratée"} : ${fin}.`);
   }
   return faits;
+}
+
+/** Le cavalier qui quitte sa selle retombe à 1,5 m de sa monture, sur une case libre (rien sans jeton posé). */
+async function poserACote(supabase: TypedClient, e: Ecrivain, cavalier: CombatParticipantRow, monture: CombatParticipantRow | null, lignes: readonly CombatParticipantRow[]): Promise<void> {
+  const ici = monture ? pos(monture) : null;
+  if (!ici) return;
+  const occupees = lignes.filter((l) => l.id !== cavalier.id && l.id !== monture!.id).flatMap((l) => pos(l) ?? []);
+  await ecrirePlace(supabase, e, cavalier, placeDeChute(ici, occupees), `${cavalier.label} retombe à côté de ${monture!.label}`);
 }
 
 /** La selle tranchée sur les deux lignes ; rend ce qui arrive au cavalier. */
 async function trancherLaSelle(
   supabase: TypedClient,
   e: Ecrivain,
-  p: { cavalier: CombatParticipantRow; monture: CombatParticipantRow | null; cause: CauseDeChute; reussie: boolean },
+  p: { cavalier: CombatParticipantRow; monture: CombatParticipantRow | null; cause: CauseDeChute; reussie: boolean; lignes: readonly CombatParticipantRow[] },
 ): Promise<string> {
   const fin = apresLaSauvegardeDeSelle(p.cause, p.reussie);
   const selle = lireSelle(etatsDe(p.cavalier));
@@ -454,6 +464,7 @@ async function trancherLaSelle(
     const etatsM = sans(etatsDe(p.monture), MARQUE_SELLE_SECOUEE, fin.quitte ? sienne?.marque : undefined);
     if (etatsM.length !== etatsDe(p.monture).length) await ecrireEtats(supabase, e, p.monture, etatsM, fin.quitte ? "Plus de cavalier" : "Selle tenue");
   }
+  if (fin.quitte) await poserACote(supabase, e, p.cavalier, p.monture, p.lignes);
   return fin.quitte ? (fin.aTerre ? `il tombe de selle, À terre` : `il saute à terre et retombe sur ses pieds`) : "il reste en selle";
 }
 
@@ -473,7 +484,7 @@ export async function selleApresLaSauvegarde(
   const selle = cavalier ? lireSelle(etatsDe(cavalier)) : null;
   if (!cavalier || selle?.role !== "cavalier") return null;
   const monture = lignes.find((l) => l.id === selle.autreId) ?? null;
-  const fin = await trancherLaSelle(supabase, { combat, campaignId: p.campaignId, userId: p.userId, callerIsGm: p.callerIsGm, mine: p.mine }, { cavalier, monture, cause: p.cause, reussie: p.reussie });
+  const fin = await trancherLaSelle(supabase, { combat, campaignId: p.campaignId, userId: p.userId, callerIsGm: p.callerIsGm, mine: p.mine }, { cavalier, monture, cause: p.cause, reussie: p.reussie, lignes });
   return `${cavalier.label} : ${fin}.`;
 }
 

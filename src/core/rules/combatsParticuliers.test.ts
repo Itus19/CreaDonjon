@@ -22,6 +22,7 @@ import {
   MARQUE_CHUTE_DEMANDEE,
   libelleDeCombatParticulier,
   sansMarquesDeSelle,
+  placeDeChute,
 } from "./combatsParticuliers";
 import { adjustDamage } from "./turn";
 import { GESTES_DE_SELLE_FR } from "../../i18n/fr";
@@ -177,5 +178,10 @@ describe("V4-188 — le combat monté", () => {
   });
   it("les marques de selle ne sont pas des états à montrer ; Sous l'eau, si", () => {
     expect(sansMarquesDeSelle(["en_selle_sur:m1", "selle_en_peril", "prone", "sous_l_eau"])).toEqual(["prone", "sous_l_eau"]);
+  });
+  it("le cavalier qui quitte la selle retombe à 1,5 m de sa monture, sur une case libre", () => {
+    expect(placeDeChute({ x: 3, y: 3 }, [])).toEqual({ x: 4.5, y: 3 });
+    expect(placeDeChute({ x: 3, y: 3 }, [{ x: 4.5, y: 3 }])).toEqual({ x: 3, y: 4.5 });
+    expect(placeDeChute({ x: 0, y: 0 }, [{ x: 1.5, y: 0 }])).toEqual({ x: 0, y: 1.5 });
   });
 });

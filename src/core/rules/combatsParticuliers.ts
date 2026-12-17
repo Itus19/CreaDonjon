@@ -279,3 +279,19 @@ export function libelleDeCombatParticulier(condition: string): string | null {
 export function sansMarquesDeSelle(conditions: readonly string[]): string[] {
   return conditions.filter((c) => c !== MARQUE_SELLE_SECOUEE && c !== MARQUE_CHUTE_DEMANDEE && !lireSelle([c]));
 }
+
+const HUIT_DIRECTIONS: readonly (readonly [number, number])[] = [
+  [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1],
+];
+
+/**
+ * La place où retombe le cavalier qui quitte sa selle (chute, ou saut quand
+ * sa monture tombe) : à 1,5 m de sa monture, la première des huit cases
+ * voisines qu'aucune autre créature n'occupe (et dans le plan, coordonnées
+ * positives) ; toutes prises, la première.
+ */
+export function placeDeChute(monture: { x: number; y: number }, occupees: readonly { x: number; y: number }[]): { x: number; y: number } {
+  const places = HUIT_DIRECTIONS.map(([dx, dy]) => ({ x: Math.round((monture.x + dx * CONTACT_M) * 100) / 100, y: Math.round((monture.y + dy * CONTACT_M) * 100) / 100 })).filter((p) => p.x >= 0 && p.y >= 0);
+  const libre = places.find((p) => occupees.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > CONTACT_M / 2));
+  return libre ?? places[0] ?? { x: monture.x + CONTACT_M, y: monture.y };
+}

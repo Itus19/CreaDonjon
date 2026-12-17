@@ -84,7 +84,7 @@ import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
-import { defensesSousLEau, lireSelle, MARQUE_SOUS_L_EAU, montureControlee } from "@/src/core/rules/combatsParticuliers";
+import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
 import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
@@ -358,7 +358,13 @@ async function jouerTourDesPnjSansSelles(
   /** V4-142 : engloutir (action bonus) et se fractionner (réaction), par fiche. */
   const engloutissements = new Map<string, ProfilDEngloutissement>();
   const divisions = new Map<string, ProfilDeDivision>();
-  for (const b of await listBlocksByTypeForEntities(supabase, entites, "statblock")) {
+  // V4-188 : la fiche de la monture d'un PNJ en selle (sa vitesse porte son cavalier), sautée de la suite.
+  const monturesMontees = suite.flatMap((p) => {
+    const s = lireSelle(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []);
+    const m = s?.role === "cavalier" ? lignes.find((l) => l.id === s.autreId) : undefined;
+    return m?.entity_id && !entites.includes(m.entity_id) ? [m.entity_id] : [];
+  });
+  for (const b of await listBlocksByTypeForEntities(supabase, [...entites, ...monturesMontees], "statblock")) {
     const parsed = zStatblockBlockData.safeParse(b.data);
     if (!parsed.success) continue;
     if (parsed.data.legendary_actions.length > 0) legendairesDe.set(b.entity_id, parsed.data.legendary_actions.map((a) => ({ ...a, id: a.id ?? idDeCreature(a.name) })));
@@ -898,6 +904,19 @@ async function jouerTourDesPnjSansSelles(
     }
     const pjPos = at[pj.id];
     if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
+    // V4-188 : sa monture le porte : elle le suit, à son contact (la place libre la plus proche de la sienne).
+    const selleDuPas = lireSelle(clesDEtats(pnj));
+    const portee = selleDuPas?.role === "cavalier" && plan ? lignes.find((l) => l.id === selleDuPas.autreId && at[l.id]) : undefined;
+    if (portee && plan) {
+      const d = at[portee.id]!;
+      const place = freePlaces(plan, at, portee.id)
+        .filter((q) => distance(q, point) <= CONTACT_METRES + 1e-6)
+        .sort((a, b) => distance(a, d) - distance(b, d))[0];
+      if (place) {
+        at[portee.id] = place;
+        bouges.add(portee.id);
+      }
+    }
   };
 
   // V4-105 (D8, D9, D10) : les états de chacun, ceux posés pendant ce tour compris (un coup qui renverse compte pour le suivant),
@@ -2331,6 +2350,8 @@ async function jouerTourDesPnjSansSelles(
     : false;
 
   for (const pnj of suite) {
+    // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
+    if (montureControlee(clesDEtats(pnj))) continue;
     // V4-115 (F3) : les actions légendaires après le tour de la créature d'avant (jamais pendant qu'on saute ceux qui ont joué).
     if (!(aSauter && enAttente)) {
       if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, pnj.id);
@@ -2739,6 +2760,31 @@ async function jouerTourDesPnjSansSelles(
     const campDuPnj = campDe(pnj);
     const allies = lignes.filter((p) => p.id !== pnj.id && campDe(p) === campDuPnj);
     const adversaires = lignes.filter((p) => p.id !== pnj.id && campDe(p) !== campDuPnj);
+    // V4-188 : à pied, sans ennemi au contact, à côté d'une monture dressée de son camp, libre et plus grande que lui :
+    // il monte (la moitié de sa Vitesse) ; contrôlée, elle le porte dès ce tour, à sa vitesse.
+    if (!lireSelle(clesDEtats(pnj)) && !conduites.get(pnj.id)?.conduct && !adversaires.some((a) => auCombat(a) && contactEntre(pnj, a) === true)) {
+      const tailleDuPnj = tailleDe(statblocks.get(pnj.entity_id)?.size) ?? TAILLE_PJ_PAR_DEFAUT;
+      const monture = allies.find((m) => {
+        // Sans plan, deux créatures du même camp dans la même zone vis-à-vis du personnage sont tenues pour voisines.
+        const voisine = contactEntre(pnj, m) ?? (pnj.entity_id !== null && m.entity_id !== null && zones.get(pnj.entity_id) !== undefined && zones.get(pnj.entity_id) === zones.get(m.entity_id));
+        if (!auCombat(m) || !m.entity_id || lireSelle(clesDEtats(m)) || !montureDressee(m.label) || !voisine) return false;
+        const tailleM = tailleDe(statblocks.get(m.entity_id)?.size);
+        return tailleM !== null && !("refus" in monterEnSelle({ vitesseM: vitesse, restantM: vitesse, cavalier: tailleDuPnj, monture: { taille: tailleM, distanceM: null, auContact: true } }));
+      });
+      if (monture?.entity_id) {
+        const marques = marquesDeSelle({ cavalierId: pnj.id, montureId: monture.id, controlee: true });
+        for (const [ligne, marque] of [[pnj, marques.cavalier], [monture, marques.monture]] as const) {
+          effets.push({ action: "apply_condition", who: `participant:${ligne.id}`, key: marque });
+          etatsPoses.set(ligne.id, [...(etatsPoses.get(ligne.id) ?? []), marque]);
+        }
+        faits.push(`${pnj.label} saute en selle sur ${monture.label}.`);
+      }
+    }
+    // V4-188 : en selle sur une monture contrôlée, il va à la vitesse de sa monture.
+    const selleDuPnj = lireSelle(clesDEtats(pnj));
+    const montureDuPnj = selleDuPnj?.role === "cavalier" ? lignes.find((l) => l.id === selleDuPnj.autreId) : undefined;
+    const vitesseMontee = montureDuPnj?.entity_id && montureControlee(clesDEtats(montureDuPnj)) ? vitesses.get(montureDuPnj.entity_id) : undefined;
+    if (vitesseMontee !== undefined) vitesse = vitesseRalentie(vitesseMontee, etatsDe(pnj)) / (demiVitesse ? 2 : 1);
 
     // V4-114 (C18) : une conduite imposée passe avant son but de combat et son moral (ADR 0122) : Injonction,
     // Suggestion, Confusion (tirée au d10 par le serveur au début de son tour). Le moteur tranche le geste (règle 8).

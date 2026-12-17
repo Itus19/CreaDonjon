@@ -203,6 +203,8 @@ describe("la monture contrôlée et la chute (V4-188, esquisse 1A)", () => {
     await selleApresLaSauvegarde(supabase, { campaignId: "camp", combatId: "c1", cavalierId: "p-pj", cause: "monture_a_terre", reussie: false, userId: "u", callerIsGm: true, mine: null });
     expect(de_("p-pj").conditions).toEqual(["prone"]);
     expect(lireSelle(de_("p-cheval").conditions)).toBeNull();
+    // Il retombe à 1,5 m de sa monture, sur une case libre.
+    expect(de_("p-pj")).toMatchObject({ pos_x: 3, pos_y: 0 });
   });
   it("un PNJ en selle jette sa sauvegarde au serveur, aussitôt", async () => {
     lignes = [ligne("gob", "Gobelin", { is_ally: false, conditions: ["en_selle_sur:p-loup", "prone"] }), ligne("loup", "Loup", { is_ally: false, conditions: ["monture_de:p-gob:libre"] })];
