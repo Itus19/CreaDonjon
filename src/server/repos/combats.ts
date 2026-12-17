@@ -343,7 +343,7 @@ export interface PlayerCombatViewRow {
   /** V4-126 : le décalage du second tour d'un allié (Réflexes de voleur) et sa marque ouverte ; absentes avant la migration du 12 décembre 2026 (16 h). */
   second_turn_offset?: string | null;
   second_turn?: string | null;
-  /** V4-175 : la ligne est morte (migration `20261217120000`) ; absent avant elle. */
+  /** V4-175 : la ligne est morte (migration `20261217160000`) ; absent avant elle. */
   dead?: boolean | null;
   /** V4-175 : depuis combien de minutes de jeu ; `null` : moment inconnu. */
   died_minutes_ago?: number | null;

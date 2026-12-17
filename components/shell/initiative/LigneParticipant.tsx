@@ -69,6 +69,7 @@ export default function LigneParticipant({
   apresJet,
   sansActions = false,
   tourEnCours,
+  enRetrait = false,
 }: {
   participant: CombatParticipantRow;
   worldSlug: string;
@@ -107,6 +108,8 @@ export default function LigneParticipant({
   sansActions?: boolean;
   /** V4-172 : la date du tour en cours (`round:turn_index`), pour ce qui se compte dans le tour (le Déluge du moine). */
   tourEnCours?: string;
+  /** V4-188 (esquisse 1A) : une monture contrôlée, en retrait sous la ligne de son cavalier (elle n'a plus de tour à elle). */
+  enRetrait?: boolean;
 }) {
   const t = useTranslations("initiative");
   // V4-66 (esquisse C) : Esquiver, Se désengager, Foncer, puis Aider chaque allié du même camp.
@@ -179,7 +182,8 @@ export default function LigneParticipant({
     <li
       className={`@container flex flex-col gap-1.5 rounded-[14px] border px-2 py-1.5 ${
         actif ? "border-accent bg-panel-raised" : "border-edge bg-panel"
-      } ${horsCombat ? "opacity-70" : ""}`}
+      } ${horsCombat ? "opacity-70" : ""} ${enRetrait ? "ml-6 border-dashed" : ""}`}
+      data-en-retrait={enRetrait || undefined}
     >
       <div className="flex items-center gap-2">
         <button
@@ -373,7 +377,7 @@ export default function LigneParticipant({
             {/* V4-67 (esquisse A) : Se tenir prêt pour ce participant ; le rappel s'affiche sous sa ligne au tour d'un ennemi. */}
             {enCours && <SeTenirPret campaignId={campaignId} combatId={combatId} participantId={p.id} nom={p.label} taille="sm" classeBouton={PETIT_BOUTON} onPrepare={apresJet} />}
             {/* V4-108 (esquisse A) : se libérer d'une zone qui entrave (la Toile), seulement pour qui y est pris. */}
-            {enCours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} onFait={apresJet} />}
+            {enCours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} sonTour onFait={apresJet} />}
             {actionCommune && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}

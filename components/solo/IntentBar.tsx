@@ -10,7 +10,7 @@ import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type Tra
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { defaultSlotLevel, spellNeedsTarget, type SpellCost } from "@/src/core/rules/spellCast";
-import type { EncashedTurnResponse, IntentBarData, NarrationTourResponse, PendingRequest, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnResponse, IntentBarData, NarrationTourResponse, PendingRequest, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { ErreurLancer, type SortieJet } from "@/lib/ui/outilDes";
@@ -172,6 +172,7 @@ export default function IntentBar({
   onPendingChange,
   onActed,
   onSceneMoved,
+  onVigilant,
   onEnCours,
   onNarration,
   etatIa,
@@ -192,6 +193,8 @@ export default function IntentBar({
   onActed?: () => void;
   /** V3.2-19 — la narration a déplacé la scène : la nouvelle, telle que le moteur l'a posée. */
   onSceneMoved?: (scene: SceneView) => void;
+  /** V4-191 : la question de Vigilant posée par ce tour (jet d'Initiative, embuscade) ; `SoloScreen.tsx` l'affiche. */
+  onVigilant?: (question: QuestionVigilantSolo) => void;
   /** V3.2-3 : un tour est en route — l'écran montre que quelque chose se passe pendant les 10 à 20 s du modèle local. */
   onEnCours?: (enCours: boolean) => void;
   /** V3.2-3 : le modèle a répondu (`null`), ou pourquoi il est resté muet (V3.1-223). Lu du DERNIER tour, jamais d'un sondage (docs/QUOTAS.md). */
@@ -373,6 +376,7 @@ export default function IntentBar({
     if (outcome.time) definirHeure(outcome.time);
     if (outcome.scene) onSceneMoved?.(outcome.scene);
     onPendingChange(outcome.chained);
+    if (outcome.vigilant) onVigilant?.(outcome.vigilant);
     if (outcome.chained === null) setDc("");
     onActed?.();
     if (outcome.record.eventId) void raconterApres(campaignId, outcome.record.eventId);
@@ -474,6 +478,7 @@ export default function IntentBar({
         if (body.time) definirHeure(body.time);
         if (body.scene) onSceneMoved?.(body.scene);
         onPendingChange(null);
+        if (body.vigilant) onVigilant?.(body.vigilant);
         setDc("");
       }
       onActed?.();
@@ -522,6 +527,7 @@ export default function IntentBar({
       if (outcome.time) definirHeure(outcome.time);
       if (outcome.scene) onSceneMoved?.(outcome.scene);
       onPendingChange(outcome.chained);
+      if (outcome.vigilant) onVigilant?.(outcome.vigilant);
       if (outcome.chained === null) setDc("");
       onActed?.();
       await attendreLeRecit(recit);

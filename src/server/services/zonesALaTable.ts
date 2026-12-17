@@ -1,4 +1,5 @@
 import "server-only";
+import { MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { ordreDesEffetsSimultanes, preferenceDeLaLigne } from "@/src/core/rules/effetsSimultanes";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -15,8 +16,10 @@ import { ancreDeLaZone, campDeLaLigne, lireLesZones, posOf, zonesDitesPour, type
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
 import {
+  coupQuiReferme,
   coupsALApparition,
   coupsALEntree,
+  evitePrudemment,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
@@ -26,12 +29,16 @@ import {
   poussesHorsDuMur,
   repousseeLeLongDeLaLigne,
   pointADistance,
+  pointDEntree,
   resoudreCoup,
   type CoupDue,
   type ZonePosee,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
@@ -41,7 +48,6 @@ import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 import { fenetresApresDegatsALaTable, type DegatsSurUnPj } from "@/src/server/services/reactionApresDegatsTable";
-import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -81,31 +87,61 @@ interface Coup {
  * états et ses règles contre un sort), dégâts et états, puis date chaque zone
  * sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
  */
+/** V4-132 — les états qui mettent la Vitesse à 0 : un pas qui en reçoit un s'arrête où il est entré. */
+const ETATS_QUI_ARRETENT = new Set<string>([MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE, "restrained", "grappled", "paralyzed", "petrified", "stunned", "unconscious"]);
+
 /**
  * V4-187 — la fin de la phrase d'une poussée le long d'une ligne de vent. À la table, la poussée
  * ne change rien en base (la table place le jeton, V4-147) : l'appelant écrit ces phrases au journal.
  */
 export const LE_LONG_DE_LA_LIGNE = "le long de la ligne";
 
-async function jouerLesCoups(
-  supabase: TypedClient,
-  p: {
-    campaignId: string;
-    worldId: string;
-    combat: CombatRow;
-    lignes: CombatParticipantRow[];
-    pcEntityIds: ReadonlySet<string>;
-    coups: readonly Coup[];
-    stamp: string;
-    callerId: string;
-    callerIsGm: boolean;
-    ownEntityId?: string;
-    /** V4-187 : déplacer les jetons repoussés (le solo) ; à la table, la poussée s'annonce au journal et la table place le jeton (V4-147). */
-    deplacerLesPousses?: boolean;
-  },
-): Promise<string[]> {
-  if (p.coups.length === 0) return [];
+type ParamsDesCoups = {
+  campaignId: string;
+  worldId: string;
+  combat: CombatRow;
+  lignes: CombatParticipantRow[];
+  pcEntityIds: ReadonlySet<string>;
+  /** V4-132 : les zones déjà lues, où ranger un piège refermé ; absente, aucun piège ne se referme dans ce lot (coups d'apparition, de moment). */
+  scene?: ScèneDesZones;
+  coups: readonly Coup[];
+  stamp: string;
+  callerId: string;
+  callerIsGm: boolean;
+  ownEntityId?: string;
+  /** V4-187 : déplacer les jetons repoussés (le solo) ; à la table, la poussée s'annonce au journal et la table place le jeton (V4-147). */
+  deplacerLesPousses?: boolean;
+  /** V4-132 : une créature retenue par un coup de ce lot (Vitesse 0), avec les coups qui la retiennent. */
+  surRetenue?: (ligneId: string, coups: readonly CoupDue[]) => void;
+};
+
+/** V4-132 (règles 2014) : la phrase d'une zone traversée prudemment, sans jet. */
+const traverseePrudente = (qui: string, zone: string) => `${qui} traverse ${zone} prudemment, à la moitié de sa Vitesse : pas de jet.`;
+
+/** Ce que des coups de zone ont donné : les effets à écrire, et les suites (usages, zones refermées). */
+interface CoupsResolus {
+  phrases: string[];
+  effets: ResolvedEffect[];
+  defenses: Record<string, TurnActor["defenses"]>;
+  datees: Map<string, Set<string>>;
+  surDesPj: DegatsSurUnPj[];
+  employees: Map<string, number>;
+  refermees: Set<string>;
+  /** V4-181 : les effets qui tiennent les états posés par un coup (`hold`). */
+  tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[];
+  /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
+  pousses: { ligne: CombatParticipantRow; point: Point }[];
+  /** Par ligne frappée : ses dégâts et ses états, et la zone qui l'a retenue (vitesse 0) s'il y en a une. */
+  parLigne: Map<string, { degats: { amount: number; damage_type: string }[]; conditions: string[]; retenuPar: CoupDue[] }>;
+}
+
+/**
+ * Lance les coups de zone : sauvegarde (d20 + bonus de la créature, avec ses
+ * états et ses règles contre un sort), dégâts et états. N'écrit rien.
+ */
+async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<CoupsResolus> {
   const phrases: string[] = [];
+  const parLigne: CoupsResolus["parLigne"] = new Map();
   const effets: ResolvedEffect[] = [];
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const datees = new Map<string, Set<string>>();
@@ -113,11 +149,15 @@ async function jouerLesCoups(
   const surDesPj: DegatsSurUnPj[] = [];
   /** V4-115 (F3) : les Résistances légendaires employées dans ce lot, par ligne. */
   const employees = new Map<string, number>();
+  /** V4-132 : les zones refermées par ce lot (Piège à mâchoires). */
+  const refermees = new Set<string>();
   /** V4-181 : les effets qui tiennent les états posés par un coup (`hold`). */
   const tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[] = [];
   /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
   const pousses: { ligne: CombatParticipantRow; point: Point }[] = [];
   for (const { ligne, du } of p.coups) {
+    // V4-132 : un piège refermé plus tôt dans ce lot ne prend plus personne.
+    if (refermees.has(du.zone.instanceId) && du.coup.springs) continue;
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
     const who = `participant:${ligne.id}`;
     let total: number | null = null;
@@ -150,6 +190,11 @@ async function jouerLesCoups(
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
+    const suiteDeLigne = parLigne.get(ligne.id) ?? { degats: [], conditions: [], retenuPar: [] };
+    if (issue.degats) suiteDeLigne.degats.push(issue.degats);
+    suiteDeLigne.conditions.push(...issue.conditions);
+    if (issue.conditions.some((c) => ETATS_QUI_ARRETENT.has(c))) suiteDeLigne.retenuPar.push(du);
+    parLigne.set(ligne.id, suiteDeLigne);
     // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
     if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round, ligne.id) });
     const depart = posOf(ligne);
@@ -162,13 +207,26 @@ async function jouerLesCoups(
     ]
       .filter(Boolean)
       .join(", ");
-    phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}`);
+    const referme = coupQuiReferme(du.coup, issue);
+    if (referme) refermees.add(du.zone.instanceId);
+    phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}${referme ? ` ; ${du.zone.label} se referme` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
+  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, tenues, pousses, parLigne };
+}
 
-  if (pousses.length > 0 && p.deplacerLesPousses) {
-    if (p.callerIsGm) for (const x of pousses) await updateCombatParticipant(supabase, x.ligne.id, { position: x.point });
-    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: pousses.map((x) => ({ kind: "position" as const, id: x.ligne.id, position: x.point })) });
+/**
+ * Joue des coups de zone : les lance, écrit dégâts et états, puis date chaque
+ * zone sur la ligne frappée pour le tour en cours. Rend les phrases du journal.
+ */
+async function jouerLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<string[]> {
+  if (p.coups.length === 0) return [];
+  const r = await resoudreLesCoups(supabase, p);
+  const { phrases, effets, defenses, surDesPj } = r;
+  if (p.surRetenue) for (const [id, suite] of r.parLigne) if (suite.retenuPar.length > 0) p.surRetenue(id, suite.retenuPar);
+  if (r.pousses.length > 0 && p.deplacerLesPousses) {
+    if (p.callerIsGm) for (const x of r.pousses) await updateCombatParticipant(supabase, x.ligne.id, { position: x.point });
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: r.pousses.map((x) => ({ kind: "position" as const, id: x.ligne.id, position: x.point })) });
   }
   if (effets.length > 0) {
     // V4-173 : la fenêtre d'une réaction aux dégâts subis s'ouvre d'abord ; la concentration de ces PJ attend sa reprise.
@@ -191,8 +249,16 @@ async function jouerLesCoups(
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
+  phrases.push(...(await ecrireLesSuites(supabase, p, r)));
+  return phrases;
+}
+
+/** Les suites des coups : Résistances légendaires décomptées, zones datées « une fois par tour », pièges refermés. */
+async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick<CoupsResolus, "employees" | "datees" | "refermees" | "tenues">): Promise<string[]> {
+  const { employees, datees, refermees } = r;
+  const phrases: string[] = [];
   // V4-181 : les tenues, posées après les états (le MJ directement, une joueuse par un changement signé).
-  for (const t of tenues) {
+  for (const t of r.tenues) {
     const row = effectToRow(t.effet, t.effet.effectId);
     const entite = t.estPj ? t.ligne.entity_id : null;
     const bearer: { entityId: string } | { participantId: string } = entite ? { entityId: entite } : { participantId: t.ligne.id };
@@ -236,7 +302,50 @@ async function jouerLesCoups(
     else signes.push({ kind: "turn_usage", id, turn_usage: suite });
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
+  if (refermees.size > 0 && p.scene) await ecrireLesZonesRefermees(supabase, { ...p, scene: p.scene, instanceIds: refermees, refermees: true });
   return phrases;
+}
+
+/**
+ * V4-132 — range les zones refermées (`zone.sprung`), ou retendues
+ * (`refermees: false`), dans leur effet, et dans la scène déjà lue (un autre
+ * pas du même lot ne déclenche plus un piège refermé). Le MJ,
+ * ou la personne qui porte l'effet, réécrit la ligne ; sinon l'effet est
+ * retiré puis reposé par changement signé (ce que la base accepte d'un
+ * joueur), comme un transfert. Coût : une écriture par zone refermée.
+ */
+export async function ecrireLesZonesRefermees(
+  supabase: TypedClient,
+  p: { campaignId: string; scene: ScèneDesZones; instanceIds: ReadonlySet<string>; refermees: boolean; callerIsGm: boolean; ownEntityId?: string },
+): Promise<void> {
+  const signes: EngineChangeLine[] = [];
+  for (const id of p.instanceIds) {
+    const e = p.scene.effets.find((x) => x.instanceId === id);
+    if (!e?.zone || !e.ruleKey) continue;
+    const zone = { ...e.zone };
+    if (p.refermees) zone.sprung = true;
+    else delete zone.sprung;
+    const refermee: ActiveDurableEffect = { ...e, zone };
+    for (const z of p.scene.zones) if (z.instanceId === id) z.zone = zone;
+    const i = p.scene.effets.indexOf(e);
+    p.scene.effets[i] = refermee;
+    const ligne = effectToRow(refermee, e.ruleKey);
+    if (p.callerIsGm || e.bearer === p.ownEntityId) {
+      await updateFeatureEffect(supabase, id, { payload: ligne.payload as unknown as Json });
+      continue;
+    }
+    const versPj = !e.bearer.startsWith("participant:");
+    signes.push(
+      { kind: "effect_remove", id },
+      {
+        kind: "effect_add",
+        id: versPj ? e.bearer : e.bearer.slice("participant:".length),
+        bearer: versPj ? "entity" : "participant",
+        effect: { label: ligne.label, source_key: ligne.source_key, modifiers: ligne.modifiers, duration: ligne.duration, payload: ligne.payload },
+      },
+    );
+  }
+  if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
 }
 
 /**
@@ -259,16 +368,26 @@ export async function zonesAuPas(
     callerId: string;
     callerIsGm: boolean;
     ownEntityId?: string;
+    /** V4-132 (règles 2014) : le pas prudent, à la moitié de sa Vitesse : les coups `half_speed_safe` ne frappent pas. */
+    prudent?: boolean;
+    /** V4-132 : la créature qui bouge est retenue (chausse-trappes ratées, piège) : le premier point où elle est entrée dans la zone. */
+    retenu?: (arret: Point) => void;
   },
 ): Promise<string[]> {
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   const mover = p.lignes.find((l) => l.id === p.moverId);
+  /** V4-132 : les zones traversées prudemment, sans jet. */
+  const evitees: string[] = [];
   if (!mover) return [];
   const coups: Coup[] = [];
   const cleMover = porteurDeLaLigne(mover, p.pcEntityIds);
   // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
   if (p.avant && !estObjetDeSort(mover)) {
-    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
+    for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) {
+      if (evitePrudemment(du.coup, p.prudent === true)) {
+        if (!evitees.includes(du.zone.label)) evitees.push(du.zone.label);
+      } else coups.push({ ligne: mover, du });
+    }
   }
   // 2. Les zones qui ont bougé avec lui (il les porte, ou il est leur objet de sort).
   if (p.avant) {
@@ -286,7 +405,31 @@ export async function zonesAuPas(
       }
     }
   }
-  const phrases = await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) });
+  const phrases = [
+    ...evitees.map((nom) => traverseePrudente(mover.label, nom)),
+    ...(await jouerLesCoups(supabase, {
+      campaignId: p.campaignId,
+      worldId: p.worldId,
+      combat: p.combat,
+      lignes: p.lignes,
+      pcEntityIds: p.pcEntityIds,
+      scene: p.scene,
+      coups,
+      stamp,
+      callerId: p.callerId,
+      callerIsGm: p.callerIsGm,
+      ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}),
+      ...(p.retenu && p.avant
+        ? {
+            surRetenue: (id: string, retenants: readonly CoupDue[]) => {
+              if (id !== mover.id) return;
+              const arret = retenants.map((du) => pointDEntree(du.zone, du.coup, p.avant!, p.apres)).find((pt): pt is Point => pt !== null);
+              if (arret) p.retenu!(arret);
+            },
+          }
+        : {}),
+    })),
+  ];
   // 3. Sortir d'une zone dont les états ne durent que dedans (Toile d'araignée) : ceux que la créature porte tombent.
   if (p.avant && !estObjetDeSort(mover)) {
     const porte = Array.isArray(mover.conditions) ? mover.conditions.filter((c): c is string => typeof c === "string") : [];
@@ -386,12 +529,103 @@ export async function zonesALaBascule(
     // V4-149 : sans plan, les zones d'aura où le MJ l'a dite (« Dans l'aura de… ») ; une zone déjà jouée sur le plan ne frappe pas deux fois.
     const dites = coupsDuMoment({ zones: zonesDitesPour(scene, ligne, lignes, p.pcEntityIds), creature: { ...creature, pos: pointADistance(0) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
     const dus = [...surLePlan, ...dites.filter((d) => !surLePlan.some((x) => x.zone.instanceId === d.zone.instanceId))];
-    phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
+    phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, scene, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
     if (periodiques.length > 0 || dus.length > 0) {
       lignes = await listCombatParticipants(supabase, p.combat.id);
     }
   }
   return phrases;
+}
+
+/**
+ * V4-132 — le pas d'un PNJ du solo, PENDANT son tour : le moteur des PNJ tient
+ * places, PV et états en mémoire et les écrit à la fin. Les zones où il entre
+ * sont lancées ici (sauvegardes, dégâts, états) ; leurs suites s'écrivent tout
+ * de suite (zone datée « une fois par tour », piège refermé, Résistance
+ * légendaire), mais dégâts et états reviennent à l'appelant, qui les tient en
+ * mémoire avec les siens. Un coup qui retient (Vitesse 0) l'arrête où il est
+ * entré : `arret`. Le relevé de fin de tour (`zonesAuPasDesPnj`) ne le refrappe
+ * pas, la zone étant datée.
+ *
+ * Coût (docs/QUOTAS.md) : rien sans zone où il entre ; sinon le bonus de
+ * sauvegarde de la créature, une écriture de son usage du tour, et une par
+ * piège refermé.
+ */
+export async function coupsDuPasEnMemoire(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    scene: ScèneDesZones;
+    mover: CombatParticipantRow;
+    avant: Point;
+    apres: Point;
+    callerId: string;
+    /** Les zones déjà frappées pendant ce tour des PNJ (`<ligne>|<clé>`), tenues par l'appelant ; complété ici. */
+    frappes: Set<string>;
+    /** V4-132 (règles 2014) : il traverse à la moitié de sa Vitesse : les coups `half_speed_safe` ne le frappent pas. */
+    prudent?: boolean;
+  },
+): Promise<{ phrases: string[]; degats: { amount: number; damage_type: string }[]; conditions: string[]; arret: Point | null }> {
+  const rien = { phrases: [], degats: [], conditions: [], arret: null };
+  if (estObjetDeSort(p.mover) || p.scene.zones.length === 0) return rien;
+  const stamp = turnStamp(p.combat.round, p.combat.turn_index);
+  const cle = porteurDeLaLigne(p.mover, p.pcEntityIds);
+  const deja = dejaFrappeSur(p.mover, stamp);
+  const entres = coupsALEntree({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds), etats: etatsBruts(p.mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: (c) => deja(c) || p.frappes.has(`${p.mover.id}|${c}`) });
+  const dus = entres.filter((du) => !evitePrudemment(du.coup, p.prudent === true));
+  const evitees = [...new Set(entres.filter((du) => evitePrudemment(du.coup, p.prudent === true)).map((du) => du.zone.label))].map((nom) => traverseePrudente(p.mover.label, nom));
+  if (dus.length === 0) return { ...rien, phrases: evitees };
+  const params: ParamsDesCoups = { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups: dus.map((du) => ({ ligne: p.mover, du })), stamp, callerId: p.callerId, callerIsGm: true };
+  const r = await resoudreLesCoups(supabase, params);
+  for (const du of dus) p.frappes.add(`${p.mover.id}|${du.cle}`);
+  // La zone datée s'ajoute à celles du tour : la ligne en mémoire n'a pas les dates écrites plus tôt dans ce tour.
+  const datees = new Map([...r.datees].map(([id, cles]) => [id, new Set([...cles, ...[...p.frappes].filter((f) => f.startsWith(`${id}|`)).map((f) => f.slice(id.length + 1))])]));
+  const phrases = [...evitees, ...r.phrases, ...(await ecrireLesSuites(supabase, params, { ...r, datees }))];
+  const suite = r.parLigne.get(p.mover.id) ?? { degats: [], conditions: [], retenuPar: [] };
+  let arret: Point | null = null;
+  for (const du of suite.retenuPar) {
+    const pt = pointDEntree(du.zone, du.coup, p.avant, p.apres);
+    if (pt) arret = pt;
+    if (pt) break;
+  }
+  return { phrases, degats: suite.degats, conditions: suite.conditions, arret };
+}
+
+/**
+ * V4-132 — le tour des PNJ du solo : chaque PNJ qui a bougé sur le plan (sa
+ * place d'avant est encore celle de sa ligne) traverse les zones posées. Lu
+ * seulement si quelqu'un a bougé : une lecture des lignes et des effets du
+ * combat ; rien de plus sans zone. Rend les phrases du journal.
+ */
+export async function zonesAuPasDesPnj(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combat: CombatRow; pcEntityId: string; bouges: readonly { id: string; apres: Point }[] },
+): Promise<string[]> {
+  if (p.bouges.length === 0) return [];
+  try {
+    const lignes = await listCombatParticipants(supabase, p.combat.id);
+    const pcEntityIds = new Set([p.pcEntityId]);
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes, pcEntityIds, callerIsGm: true });
+    if (scene.zones.length === 0) return [];
+    const worldId = (await getCampaignById(supabase, p.campaignId))?.world_id;
+    if (!worldId) return [];
+    const phrases: string[] = [];
+    for (const b of p.bouges) {
+      const ligne = lignes.find((l) => l.id === b.id);
+      const avant = ligne ? posOf(ligne) : null;
+      if (!ligne || !avant || estObjetDeSort(ligne) || (ligne.hp_current !== null && ligne.hp_current <= 0)) continue;
+      if (avant.x === b.apres.x && avant.y === b.apres.y) continue;
+      phrases.push(...(await zonesAuPas(supabase, { campaignId: p.campaignId, worldId, combat: p.combat, lignes, pcEntityIds, scene, moverId: b.id, avant, apres: b.apres, callerId: p.callerId, callerIsGm: true })));
+    }
+    return phrases;
+  } catch (e) {
+    console.error("Zones au pas des PNJ (solo) : non jouées", e);
+    return [];
+  }
 }
 
 /**

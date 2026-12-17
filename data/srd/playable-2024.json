@@ -179,7 +179,7 @@
     }
   },
   "paladin-channel-divinity": {
-    "_regle": "Conduit divin (Paladin) : deux utilisations (trois au niveau 11) ; une au repos court, toutes au repos long. Perception divine : action Bonus, 10 minutes, detecte Celestes, Fiélons et Morts-vivants a 18 m.",
+    "_regle": "Conduit divin (Paladin) : deux utilisations (trois au niveau 11) ; une au repos court, toutes au repos long. Perception divine : action Bonus, 10 minutes, detecte Celestes, Fiélons et Morts-vivants a 18 m. V4-191 : Perception divine = activation `divine-sense` (action Bonus, une utilisation), effet `reveal` des Célestes, Fiélons et Morts-vivants à 18 m ; en solo, redite à chaque tour pendant 10 minutes (sans concentration).",
     "resources": {
       "resources": [
         {
@@ -197,14 +197,50 @@
         }
       ]
     },
-    "coverage": {
-      "gaps": [
+    "activation": {
+      "activations": [
         {
-          "text": "vous savez où se trouve toute créature des types précités dans un rayon de 18 m",
-          "missing": "Perception divine : savoir où sont les créatures d'un type — chantier du modèle du monde (V3.1-138).",
-          "brick": "target_filter"
+          "id": "divine-sense",
+          "label": {
+            "fr": "Perception divine",
+            "en": "Divine Sense"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "channel-divinity",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "reveal",
+              "who": "self",
+              "what": "creatures",
+              "creature_types": [
+                "celestial",
+                "fiend",
+                "undead"
+              ],
+              "range_m": 18
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "Par une action Bonus, vous ouvrez votre conscience à la présence de créatures de type Céleste, Fiélon et Mort-vivant",
+            "effects.0": "vous savez où se trouve toute créature des types précités dans un rayon de 18 m"
+          }
         }
-      ]
+      ],
+      "durable_effects": []
     }
   },
   "cleric-channel-divinity": {
@@ -1044,7 +1080,7 @@
     }
   },
   "paladin-abjure-foes": {
-    "_regle": "Abjuration d'ennemis : action Magie et une utilisation de Conduit divin ; max(1, mod. CHA) creatures vues a 18 m ; JS de Sagesse contre le DD des sorts, sinon Effraye 1 minute ou jusqu'a des degats ; une seule chose par tour tant qu'Effrayee.",
+    "_regle": "Abjuration d'ennemis : action Magie et une utilisation de Conduit divin ; max(1, mod. CHA) creatures vues a 18 m ; JS de Sagesse contre le DD des sorts, sinon Effraye 1 minute ou jusqu'a des degats ; une seule chose par tour tant qu'Effrayee. V4-191 : la restriction `one_thing_per_turn` sur l'effet (D8), lue par le moteur des PNJ et signalée à la table.",
     "activation": {
       "activations": [
         {
@@ -1135,16 +1171,10 @@
             }
           ],
           "token": null,
-          "passage": "subir l’état Effrayé pendant 1 minute ou jusqu’à ce qu’elle subisse des dégâts"
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus",
-          "missing": "Restreindre le tour d'une créature à une seule chose — chantier des actions modifiées (V3.1-136). Rappelée sur la cible ; le MJ l'applique.",
-          "brick": "turn_restriction"
+          "passage": "subir l’état Effrayé pendant 1 minute ou jusqu’à ce qu’elle subisse des dégâts",
+          "restrictions": [
+            "one_thing_per_turn"
+          ]
         }
       ]
     }
@@ -6321,18 +6351,6 @@
       "durable_effects": []
     }
   },
-  "thief-use-magic-device": {
-    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : l'harmonisation a quatre objets est jouee (modifiers-2024.json, limite verifiee a l'harmonisation). Les charges attendent V4-111.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.",
-          "missing": "Les charges d'objet n'ont pas encore de moteur (V4-111) : le d6 s'y branchera.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "evoker-overchannel": {
     "_regle": "Surcharge (Evocateur 14, V4-129) : degats maximaux d'un sort de magicien lance avec un emplacement de niveau 1 a 5. Le compteur dit combien de fois depuis le dernier repos long : la premiere sans contrecoup, puis 2d12 necrotiques par niveau d'emplacement, +1d12 par niveau a chaque fois (magicien.ts, contrecoupSurcharge).",
     "resources": {
@@ -7559,7 +7577,7 @@
     }
   },
   "fiend-patron-hurl-through-hell": {
-    "_regle": "V4-136 — Traversée des enfers (Fiélon 14) : une fois par tour, à la touche d'un jet d'attaque, la cible sauvegarde (Charisme, DD des sorts) ; échec : 8d10 psychiques et Neutralisée jusqu'à la fin du prochain tour de l'occultiste. Une fois par repos long, ou regagnée en dépensant un emplacement de sort (`regain` slot, ADR 0095). Joué au clic après la touche : le moteur ne vérifie pas que le coup vient de toucher.",
+    "_regle": "V4-136 — Traversée des enfers (Fiélon 14) : une fois par tour, à la touche d'un jet d'attaque, la cible sauvegarde (Charisme, DD des sorts) ; échec : 8d10 psychiques et Neutralisée jusqu'à la fin du prochain tour de l'occultiste. Une fois par repos long, ou regagnée en dépensant un emplacement de sort (`regain` slot, ADR 0095). Joué au clic après la touche : le moteur ne vérifie pas que le coup vient de toucher. V4-191 : un Fiélon ne subit pas les 8d10 (`except_creature_types`, retiré par l'exécuteur quand le type de la cible est connu).",
     "resources": {
       "resources": [
         {
@@ -7636,7 +7654,10 @@
                       "value": 10
                     }
                   },
-                  "damage_type": "psychic"
+                  "damage_type": "psychic",
+                  "except_creature_types": [
+                    "fiend"
+                  ]
                 },
                 {
                   "action": "apply_effect",
@@ -7652,7 +7673,8 @@
           },
           "passages": {
             "cost": "Une fois par tour, quand vous touchez une créature avec un jet d’attaque",
-            "effects.0": "La cible doit réussir un jet de sauvegarde de Charisme assorti de votre DD de sauvegarde des sorts"
+            "effects.0": "La cible doit réussir un jet de sauvegarde de Charisme assorti de votre DD de sauvegarde des sorts",
+            "effects.0.on_fail.0": "La cible subit 8d10 dégâts psychiques si elle n’est pas un Fiélon"
           }
         }
       ],
@@ -7676,15 +7698,6 @@
           "ends_on": [],
           "token": null,
           "passage": "l’état Neutralisé jusqu’à la fin de votre tour suivant"
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "si elle n’est pas un Fiélon",
-          "missing": "Les Fiélons ne subissent pas les 8d10 psychiques : le MJ retire les dégâts (le moteur ne lit pas le type de la cible ici).",
-          "brick": "target_filter"
         }
       ]
     }

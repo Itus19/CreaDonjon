@@ -153,7 +153,16 @@ const zPositionChange = z
   })
   .strict();
 
-const zChange = z.union([zStateChange, zEffectAdd, zEffectRemove, zTurnUsageChange, zSaveRequestChange, zPerceptionChange, zSummonChange, zUnsummonChange, zFormChange, zPositionChange]);
+/** V4-191 (Vigilant) : l'Initiative d'une ligne, échangée avec un allié ; la base la refuse hors de la fenêtre de l'échange (migration du 17 décembre, 120000). */
+const zInitiativeChange = z
+  .object({
+    kind: z.literal("initiative"),
+    id: z.string().uuid(),
+    initiative: z.number().int().min(-10).max(60),
+  })
+  .strict();
+
+const zChange = z.union([zStateChange, zEffectAdd, zEffectRemove, zTurnUsageChange, zSaveRequestChange, zPerceptionChange, zSummonChange, zUnsummonChange, zFormChange, zPositionChange, zInitiativeChange]);
 
 export const zEngineChange = z
   .object({

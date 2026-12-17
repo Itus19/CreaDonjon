@@ -45,11 +45,13 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
+import { lireSelle, MARQUE_SELLE_SECOUEE, montureControlee, porteurDeLEsquive } from "@/src/core/rules/combatsParticuliers";
 import { avecHauteur } from "@/src/core/rules/enVol";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
+import { offreVigilant, VIGILANT } from "@/src/core/rules/vigilant";
 import { CLE_DECALAGE_SECOND_TOUR, ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -382,9 +384,14 @@ export async function addEntityParticipant(
   });
   // V4-126 : un Voleur ajouté en cours de combat a sa seconde ligne du round 1 aussitôt : son décalage se note
   // avec la fiche déjà lue (une écriture, seulement s'il a la règle). Sans elle, rien : le « Tour suivant » note 0.
-  if (ctx.sheet.secondTurnOffset > 0) {
+  // V4-191 : Vigilant reçoit l'offre d'échanger son Initiative, dans la même écriture.
+  const vigilant = ctx.sheet.features.some((f) => f.key === VIGILANT);
+  if (ctx.sheet.secondTurnOffset > 0 || vigilant) {
     const usage = turnUsageOf(ligne.turn_usage);
-    const turnUsage = { ...usage, once: { ...usage.once, [CLE_DECALAGE_SECOND_TOUR]: String(ctx.sheet.secondTurnOffset) } };
+    let once = usage.once;
+    if (ctx.sheet.secondTurnOffset > 0) once = { ...once, [CLE_DECALAGE_SECOND_TOUR]: String(ctx.sheet.secondTurnOffset) };
+    if (vigilant) once = offreVigilant(once);
+    const turnUsage = { ...usage, once };
     await updateCombatParticipant(supabase, ligne.id, { turnUsage: turnUsage as unknown as Json });
     return { ...ligne, turn_usage: turnUsage as unknown as Json };
   }
@@ -563,7 +570,8 @@ export async function endCombat(supabase: TypedClient, params: { combatId: strin
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       // V4-68 : une empoignade ne survit pas au combat (sa source n'y est plus), et chacun se relève.
       // V4-182 : et qui était en l'air se pose (la marque de hauteur ne sert qu'au plan du combat).
-      const restent = avecHauteur(etats, null).filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)));
+      // V4-188 : le lien cavalier-monture nomme des lignes du combat : il tombe avec lui (le récit garde le personnage en selle).
+      const restent = avecHauteur(etats, null).filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)) && !lireSelle([c]) && c !== MARQUE_SELLE_SECOUEE);
       if (restent.length === etats.length) continue;
       await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive, de l'aide ou de la lutte : le combat est terminé" });
     }
@@ -670,6 +678,8 @@ async function moveTurn(
   // V4-107 : un objet de sort (l'Arme spirituelle) n'a pas de tour ; sa frappe est une action Bonus du lanceur.
   const out = orderParticipants(participants).map((p) =>
     estObjetDeSort(p) ||
+    // V4-188 : une monture contrôlée n'a plus de tour à elle ; elle agit à celui de son cavalier.
+    montureControlee(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []) ||
     // V4-115 : le troll tombé à 0 PV garde son tour, où il régénère, ou meurt (sa marque, posée à sa chute).
     (isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max }) && !(Array.isArray(p.conditions) && p.conditions.includes(MARQUE_REGENERE_A_ZERO)))
   );
@@ -726,7 +736,8 @@ async function moveTurn(
     for (const p of participants) {
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       // V4-66 : l'esquive tombe au début du tour de la ligne qui la porte.
-      const eteintes = expiredMasteryMarkers(etats, { ...bornes, bearer: p.id });
+      // V4-188 : celle d'une monture contrôlée, au début du tour de son cavalier.
+      const eteintes = expiredMasteryMarkers(etats, { ...bornes, bearer: porteurDeLEsquive(p.id, etats) });
       if (eteintes.length === 0) continue;
       await patchCombatParticipant(supabase, {
         participantId: p.id,

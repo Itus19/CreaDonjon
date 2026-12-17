@@ -1,5 +1,6 @@
 "use client";
 
+import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -38,6 +39,8 @@ import { turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn } from "@/src/core/rules/turnBudget";
 import OffreOpportunite from "./combat/OffreOpportunite";
 import OffreReaction from "./combat/OffreReaction";
+import VigilantMj, { aVigilant } from "./combat/VigilantMj";
+import { fenetreVigilantOuverte } from "@/src/core/rules/vigilant";
 import { reactionsDuCombat } from "@/lib/ui/offresReaction";
 import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import RappelPret from "./combat/RappelPret";
@@ -177,6 +180,10 @@ export default function InitiativeTracker({
   const offres = combat ? offresDuCombat(participants, combat) : [];
   /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), sous la ligne de qui peut réagir. */
   const reactions = combat ? reactionsDuCombat(participants, combat) : [];
+  /** V4-191 : les lignes à qui Vigilant parle (offre ou demande reçue), tant que la fenêtre de l'échange est ouverte. */
+  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter(aVigilant) : [];
+  const vigilantUI = (p: CombatParticipantRow, nommer = false) =>
+    combat ? <VigilantMj key={`vigilant:${p.id}`} campaignId={campaignId} combatId={combat.id} ligne={p} lignes={participants} onFait={relireApresOffre} nommer={nommer} /> : null;
   const relireApresOffre = () => {
     if (!combat) return;
     relire(combat.id).catch((e: unknown) => {
@@ -791,11 +798,12 @@ export default function InitiativeTracker({
                   />
                 </section>
               )}
-              {offres.length + reactions.length > 0 && (
+              {offres.length + reactions.length + lignesVigilant.length > 0 && (
                 <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
                   <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
                   {offres.map((o) => offreUI(o))}
                   {reactions.map((x) => reactionUI(x))}
+                  {lignesVigilant.map((p) => vigilantUI(p, true))}
                 </section>
               )}
               {prets.length > 0 && (
@@ -937,7 +945,7 @@ export default function InitiativeTracker({
           <p className="px-2 py-3 text-xs italic text-ink-muted">{t("aucunParticipant")}</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {ordreAvecSecondsTours(participants, secondsTours, { turnIndex: combat.turn_index, enCours }).map((entree) => {
+            {montureSousSonCavalier(ordreAvecSecondsTours(participants, secondsTours, { turnIndex: combat.turn_index, enCours })).map((entree) => {
               const p = entree.participant;
               if (entree.second)
                 return (
@@ -986,9 +994,11 @@ export default function InitiativeTracker({
                     });
                   }}
                   tourEnCours={`${combat.round}:${combat.turn_index}`}
+                  enRetrait={entree.enRetrait}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map((o) => offreUI(o))}</li>}
                 {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map((x) => reactionUI(x))}</li>}
+                {lignesVigilant.some((v) => v.id === p.id) && <li className="ml-3 flex flex-col gap-1.5">{vigilantUI(p)}</li>}
                 {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map((r) => pretUI(r))}</li>}
               </Fragment>
               );

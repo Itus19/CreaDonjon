@@ -173,6 +173,15 @@
       "sauvegarde": { "caracteristique": "con", "dd": 14 },
       "echec": { "degats": { "nombre": 7, "faces": 6, "type": "poison" } },
       "reussite": "moitie"
+    },
+    {
+      "cle": "poison-basic-vial",
+      "nom": "Poison basique (SRD 5.1)",
+      "_regle": "V4-132 : la fiole du SRD 5.1 (2014) ; touchée, la créature fait un JS de Constitution DD 10, ou subit 1d4 dégâts de poison.",
+      "voie": "blessure",
+      "prix": { "amount": 100, "coin": "gp" },
+      "basique": { "degats": { "nombre": 1, "faces": 4, "type": "poison" }, "munitions": 3, "dureeMinutes": 1 },
+      "sauvegarde": { "caracteristique": "con", "dd": 10 }
     }
   ],
   "contagions": {

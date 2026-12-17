@@ -58,6 +58,7 @@ import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
 import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
+  armeDuPersonnage,
   castSpell,
   type CastSpellOutcome,
   readSpellMechanics,
@@ -91,6 +92,8 @@ import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { CONTACT_METRES } from "@/src/core/rules/geometry";
+import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -128,7 +131,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
-import { afflictionsAuxDegats, ficheDesAfflictions } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
@@ -146,6 +149,7 @@ import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/sr
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
+import { poisonAuCoupDeLaTable } from "@/src/server/services/poisonALaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -287,6 +291,17 @@ export interface ApplyEffectsOutcome {
  * `applyRuntimeStateChange`. Puis un `rule_application` qui dit, en clair,
  * ce qui a changé.
  */
+/** V4-94 : le moteur des afflictions, bâti ici (ADR 0054 : `afflictions.ts` importe ce fichier, pas l'inverse). */
+function moteurDesAfflictionsSurPlace(): MoteurDesAfflictions {
+  return {
+    async fiche(sb, entityId, campaignId) {
+      const ctx = await resolveCharacterActionContext(sb, entityId, campaignId, "fr");
+      return ctx ? ficheDesAfflictions(ctx) : null;
+    },
+    appliquer: (sb, params) => applyResolvedEffects(sb, params),
+  };
+}
+
 export async function applyResolvedEffects(
   supabase: TypedClient,
   params: {
@@ -354,6 +369,25 @@ export async function applyResolvedEffects(
   }
   for (const [who, d] of Object.entries(params.defenses ?? {})) {
     if (actors[who] && d) actors[who] = { ...actors[who], defenses: d };
+  }
+  // V4-188 : sous l'eau, tout a la Résistance au feu : une ligne marquée (la table), et en solo le personnage plongé
+  // avec quiconque se bat au contact avec lui. Rien n'est lu de plus : les marques et la scène sont déjà là.
+  const pjsPlonges = Object.keys(params.scene?.sousLEau ?? {});
+  if (pjsPlonges.length > 0 || participants.some((p) => Array.isArray(p.conditions) && p.conditions.includes(MARQUE_SOUS_L_EAU))) {
+    const pos = (r: CombatParticipantRow) => (r.pos_x !== null && r.pos_y !== null ? { x: Number(r.pos_x), y: Number(r.pos_y) } : null);
+    const lignePj = participants.find((r) => r.entity_id !== null && pjsPlonges.includes(r.entity_id));
+    const auContactDuPj = (r: CombatParticipantRow): boolean => {
+      if (!lignePj || r === lignePj) return lignePj !== undefined;
+      const a = pos(r);
+      const b = pos(lignePj);
+      if (a && b) return Math.hypot(a.x - b.x, a.y - b.y) <= CONTACT_METRES + 0.01;
+      return r.entity_id === null || params.scene?.present.find((x) => x.entityId === r.entity_id)?.zone === "engaged";
+    };
+    const dansLEau = cleesSousLEau({
+      lignes: participants.map((r) => ({ cle: `participant:${r.id}`, entityId: r.entity_id, etats: Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : [], auContactDuPj: auContactDuPj(r) })),
+      pjsPlonges,
+    });
+    for (const who of dansLEau) if (actors[who]) actors[who] = { ...actors[who], defenses: defensesSousLEau(actors[who].defenses, true) };
   }
   // V4-130 (Rage aveugle), V4-131 (Aura de dévotion, Aura de courage) : un état posé à une créature qui en est
   // immunisée — par sa fiche de PJ, un effet qu'elle porte ou l'aura d'un PJ proche — ne prend pas.
@@ -549,13 +583,7 @@ export async function applyResolvedEffects(
         blesses: coups.map((e) => ({ who: e.who, type: e.damage_type ?? null })),
         round: null,
         maintenant: 0,
-        moteur: {
-          async fiche(sb, entityId, campaignId) {
-            const ctx = await resolveCharacterActionContext(sb, entityId, campaignId, "fr");
-            return ctx ? ficheDesAfflictions(ctx) : null;
-          },
-          appliquer: (sb, params) => applyResolvedEffects(sb, params),
-        },
+        moteur: moteurDesAfflictionsSurPlace(),
       });
       if (faitsDesAfflictions.length > 0) hintsRompues.push(...faitsDesAfflictions);
     } catch (err) {
@@ -1959,6 +1987,13 @@ export async function resolveTargetedRoll(
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
     degatsAPart(extras, critique);
+    // V4-132 sur le modèle de V4-94 : une arme enduite qui blesse expose la cible au poison, et la dose part.
+    if (action.kind === "weapon" && ctx && !params.preset?.damage) {
+      const arme = armeDuPersonnage(ctx, action.itemId);
+      const poison = await poisonAuCoupDeLaTable(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, itemId: action.itemId, typeDeDegats: "error" in arme ? null : arme.weapon.damageType, cible: target, cleCible: targetKey, moteur: moteurDesAfflictionsSurPlace() });
+      effects.push(...poison.effects);
+      for (const f of poison.faits) fait(f);
+    }
     // V4-173 (Proie supérieure, Chasseur 11) : une fois par tour, les dégâts en plus de la Marque touchent aussi une autre
     // créature vue à 9 m de la proie. Sans choix nommé, la plus proche des hostiles (la moins valide à égalité).
     const forceDeLaMarque = extras.find((x) => x.damageType === "force")?.total ?? 0;

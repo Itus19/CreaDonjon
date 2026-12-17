@@ -9,6 +9,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
+import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
+import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
@@ -135,12 +139,18 @@ export interface ActivateFeatureSuccess {
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
    * restent au MJ) ; `save` n'est rempli que pour le MJ.
    */
-  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number } }[];
+  /** V4-132 (SRD 5.1) : `hit`, le verdict d'un jet d'attaque de l'activation (`null` : CA inconnue). */
+  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
+/** V4-132 (SRD 5.1) : la liste fait-elle un jet d'attaque (la fiole lancée de 2014) ? La CA des cibles est alors lue. */
+function faitUneAttaque(effects: readonly EffectNode[]): boolean {
+  return effects.some((e) => e.action === "attack" || effectBranches(e).some((b) => faitUneAttaque(b)));
+}
+
 function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
@@ -231,7 +241,10 @@ export async function activateFeature(
     jetons = grantedActivations(effetsDuPorteur, params.entityId);
     return jetons;
   };
-  if (!params.spell && !possede) {
+  // V4-132 : un objet jeté ou posé (fiole d'acide, chausse-trappes) se joue tant qu'il est dans le sac ; son coût le consomme.
+  const objetTenu =
+    !params.spell && !possede && (ctx.inventoryData?.items ?? []).some((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === params.ruleKey && !(i.magic?.kind === "rule"));
+  if (!params.spell && !possede && !objetTenu) {
     // Une règle absente de la fiche ne se joue que par un jeton actif qui en accorde CETTE activation.
     const accordees = await lireJetons();
     if (!accordees.some((j) => j.ruleKey === params.ruleKey && j.activationId === params.activationId)) return { ok: false, reason: "feature_not_owned" };
@@ -241,6 +254,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
+  if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
@@ -474,11 +489,14 @@ export async function activateFeature(
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
   const abilities = savedAbilities(effectNodes);
+  const attaque = faitUneAttaque(effectNodes);
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
     // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
     const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
+    // V4-132 (SRD 5.1) : un jet d'attaque se tranche contre la CA de la ligne ; inconnue, il reste sans verdict.
+    if (attaque && p.ac !== null) numbers["ac"] = p.ac;
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -502,7 +520,8 @@ export async function activateFeature(
   }
   // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
   const profiles: Record<string, TargetProfile> = {};
-  if (activation.targets.filter) {
+  // V4-191 : les dégâts qui épargnent un type (Traversée des enfers) lisent aussi ce profil.
+  if (activation.targets.filter || aDesDegatsEpargnes(effectNodes)) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
       const profil = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -688,7 +707,9 @@ export async function activateFeature(
   }
 
   // V3.1-183 : regagner des utilisations (Rage persistante) — sur le compteur de celui qui active.
-  const usesApres: Record<string, number> = { ...plan.plan.used };
+  // V4-191 : Utilisation d'objets magiques (Voleur 13) — un d6 du serveur par usage qui paie des charges d'objet ; sur un 6, elles restent.
+  const jetDObjet = jetDUtilisationDObjet({ featureKeys: sheet.features.map((f) => f.key), depenses: plan.plan.spend, ressources: sheet.resources, rng: serverRng });
+  const usesApres: Record<string, number> = jetDObjet?.epargnee ? sansLesCharges(plan.plan.used, state.resources, sheet.resources) : { ...plan.plan.used };
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
@@ -941,11 +962,13 @@ export async function activateFeature(
   const targets = cibles.map((id) => {
     const key = `participant:${id}`;
     const sauvegarde = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === key);
+    const attaque = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack" && e.who === key);
     return {
       participantId: id,
       label: participants.find((p) => p.id === id)?.label ?? id,
       saved: sauvegarde ? sauvegarde.passed : null,
       applied: plan.plan.applied.filter((a) => a.bearer === key).map((a) => a.label),
+      ...(attaque ? { hit: attaque.hit } : {}),
       ...(params.callerIsGm && sauvegarde ? { save: { roll: sauvegarde.roll, total: sauvegarde.total, dc: sauvegarde.dc } } : {}),
     };
   });
@@ -1013,10 +1036,27 @@ export async function activateFeature(
     ? await jouerLaDerniereCharge(supabase, { ctx, campaignId: params.campaignId, avant: state.resources, apres: usesApres, actorUserId: params.callerId })
     : [];
 
+  // V4-191 (Perception divine) : un effet `reveal` d'aptitude dit ce que perçoit le personnage, comme une détection lancée.
+  const revelations: string[] = [];
+  for (const e of plan.plan.effects) {
+    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic") continue;
+    revelations.push(
+      await revelationSolo(supabase, {
+        campaignId: params.campaignId,
+        worldId: campaign.worldId,
+        locale: params.locale,
+        casterEntityId: params.entityId,
+        casterName: ctx.entityName,
+        spellLabel: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
+        reveal: { what: e.what, ...(e.creature_types ? { creature_types: e.creature_types } : {}), range_m: e.range_m },
+      }),
+    );
+  }
+
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

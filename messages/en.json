@@ -37,7 +37,6 @@
       "session_journal": "Session journal",
       "character": "Characters",
       "pj": "PCs",
-      "pnj": "NPCs",
       "location": "Locations",
       "faction": "Factions",
       "item": "Items",
@@ -294,7 +293,19 @@
       "choisirAide": "Until this is chosen, the item casts nothing and does not strike.",
       "lancer": "Cast…",
       "objets": "Items",
-      "charges": "{n, plural, one {# charge} other {# charges}}"
+      "charges": "{n, plural, one {# charge} other {# charges}}",
+      "lancerObjet": "Throw",
+      "enduire": "Coat",
+      "poser": "Place",
+      "surQui": "At whom?",
+      "quelleArme": "Which weapon?",
+      "aucuneArmeAEnduire": "No piercing or slashing weapon in hand.",
+      "touche": "Hit: {nom}.",
+      "manque": "Missed: {nom}.",
+      "sansCa": "{nom}: unknown AC, the table decides the attack roll.",
+      "esquive": "{nom} succeeds on the save.",
+      "subit": "{nom} fails the save.",
+      "erreurObjet": "The item could not be used."
     },
     "convocation": {
       "titre": "Summoned creature",
@@ -1795,6 +1806,15 @@
       },
       "titre": "Weather computed by the engine"
     },
+    "vigilant": {
+      "titre": "Alert: swap your Initiative?",
+      "echanger": "Swap",
+      "echangerAvec": "Swap with {nom} ({rang})",
+      "neutralise": "Incapacitated",
+      "garder": "Keep {rang}",
+      "garderSans": "Keep my place",
+      "echec": "The swap could not be played."
+    },
     "jet": {
       "lancer": "Roll · {quoi}",
       "roule": "Rolling…",
@@ -2378,7 +2398,6 @@
     },
     "elements": {
       "pj": "Character sheets",
-      "pnj": "NPCs",
       "lieu": "Locations",
       "faction": "Factions",
       "objet": "Items",
@@ -2929,8 +2948,32 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "voletCombat": {
+    "sousLEau": "Underwater",
+    "selle": {
+      "mode": "Controlled or independent mount",
+      "controlee": "Controlled",
+      "libre": "Independent",
+      "monterNom": "Mount…",
+      "monterTexte": "Mounting a creature within 5 feet that is at least one size larger costs half your Speed.",
+      "monter": "Mount…",
+      "monterSur": "Mount: {monture}",
+      "enSelle": "Riding {monture}",
+      "porte": "Carries {cavalier}",
+      "controleeTexte": "Controlled mount: it moves at its speed, has no turn of its own, and can only Dash, Disengage or Dodge. Dismounting costs half your Speed.",
+      "libreTexte": "Independent mount: it keeps its turn and acts as it wishes. Dismounting costs half your Speed.",
+      "descendre": "Dismount",
+      "ordres": "Orders to {monture}",
+      "ordre": {
+        "dash": "Dash",
+        "disengage": "Disengage",
+        "dodge": "Dodge"
+      },
+      "erreur": "The mounting action could not be played."
+    },
     "allure": {
       "aria": "How the token moves",
+      "prudent": "Carefully",
+      "prudentAide": "At half speed: each metre costs two. Under 2014 rules, no saving throw when crossing caltrops or ball bearings.",
       "marche": "Walk",
       "escalade": "Climb",
       "nage": "Swim",
@@ -3098,6 +3141,12 @@
     "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
+    "eteindre": "Put out the flames (action)",
+    "erreurEteindre": "The flames could not be put out.",
+    "retendre": "Reset {piege} (action)",
+    "erreurRetendre": "The trap could not be reset.",
+    "ramasser": "Pick up {objet} (action)",
+    "erreurRamasser": "The item could not be picked up.",
     "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
     "actionDesengager": "Disengage",
@@ -3186,6 +3235,30 @@
       "aller": "Go to the combat",
       "plusTard": "In a moment"
     }
+  },
+  "vigilant": {
+    "titre": "Alert: swap your Initiative ({rang})?",
+    "titreSansRang": "Alert: swap your Initiative?",
+    "partenaire": "{nom} · {rang}",
+    "neutralise": "Incapacitated",
+    "leMjRepond": "the GM answers",
+    "echanger": "Swap",
+    "demander": "Ask",
+    "garder": "Keep",
+    "attente": "Waiting for {nom}…",
+    "annuler": "Cancel",
+    "titreDemande": "{nom} wants to swap Initiative with you",
+    "demande": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
+    "accepter": "Accept",
+    "refuser": "Decline",
+    "plusTard": "Later",
+    "echec": "The Initiative swap could not be sent.",
+    "etiquette": "Alert: swap",
+    "etiquetteAria": "Alert: swap {nom}'s Initiative",
+    "choixTitre": "{nom} swaps Initiative with",
+    "garderRang": "Keep {rang}",
+    "demandeMj": "{nom} asks to swap",
+    "fermer": "Close"
   },
   "reactions": {
     "titreBandeau": "Reaction available",

@@ -34,7 +34,7 @@ export default function OrdreDuTourCompact({
       {lignes.map((l) => {
         const choisie = l.id === selectionId;
         return (
-          <li key={l.second ? `${l.id}:second` : l.id}>
+          <li key={l.second ? `${l.id}:second` : l.id} className={l.enRetrait ? "ml-5" : undefined} data-en-retrait={l.enRetrait || undefined}>
             <button
               type="button"
               onClick={() => onSelection(l.id)}

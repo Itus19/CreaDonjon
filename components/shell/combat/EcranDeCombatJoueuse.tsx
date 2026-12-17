@@ -48,6 +48,7 @@ import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
+import { selleDuVolet } from "@/lib/ui/selleDuVolet";
 import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 import { useLienDePerception } from "./useLienDePerception";
 import { texteBandeauPerception } from "@/lib/ui/pacteDeLaChaine";
@@ -234,6 +235,7 @@ export default function EcranDeCombatJoueuse({
           }}
           allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
           apresGeste={onRelire}
+          selle={combat.status === "running" ? selleDuVolet(participants.map((p) => ({ id: p.id, label: p.label, conditions: p.conditions, hpCurrent: p.hp?.current ?? null, objetDeSort: p.spellObject === true })), moi.id) : null}
         />
       </div>
     </div>

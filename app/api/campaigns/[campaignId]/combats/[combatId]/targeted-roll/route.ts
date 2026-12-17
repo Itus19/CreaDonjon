@@ -7,6 +7,7 @@ import { resolveTargetedRoll } from "@/src/server/services/targetedRoll";
 import { temeriteParLaFiche } from "@/src/server/services/barbareSolo";
 import { armeSacreeParLaFiche } from "@/src/server/services/armeSacree";
 import { TARGETED_ROLL_MESSAGES as MESSAGES } from "@/lib/combats/targetedRollMessages";
+import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import type { Locale } from "@/src/i18n/request";
 
 type Params = { params: Promise<{ campaignId: string; combatId: string }> };
@@ -50,6 +51,13 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!result.ok) {
     const { status, error } = MESSAGES[result.reason];
     return NextResponse.json({ error, ...(result.detail ? { detail: result.detail } : {}) }, { status });
+  }
+  // V4-188 (esquisse 1A) : un coup qui met À terre (Renverser, bousculade) un cavalier ou sa monture : la sauvegarde de chute.
+  // Une lecture des lignes ; rien d'autre sans cavalier. Une panne n'emporte pas le jet, déjà appliqué (le tour suivant rattrape).
+  try {
+    await chutesDeSelleALaTable(guard.supabase, { campaignId: guard.params.campaignId, combatId: guard.params.combatId!, userId: guard.userId, callerIsGm: true, locale });
+  } catch (e) {
+    console.error("V4-188 : chutes de selle non demandées après le jet ciblé", e);
   }
   return NextResponse.json(result, { status: 200 });
 }
