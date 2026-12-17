@@ -28,6 +28,8 @@ const VITESSE_DE: Record<
  * une ligne (en longueur ou en hauteur, avec ou sans élan, portée affichée)
  * pour le prochain glissé. Voler est grisé sans vitesse de vol ; grimper ou
  * nager sans la vitesse qui va avec coûte double, ce que le survol dit.
+ * V4-132 (esquisse A) : « Prudemment », à part des allures, rend le pas
+ * prudent (à la moitié de sa Vitesse, coût double).
  * Rien n'est lu ni écrit ici : le choix part avec le pas (`maniereDuPas`).
  */
 export default function SelecteurDAllure({
@@ -129,6 +131,17 @@ export default function SelecteurDAllure({
     >
       <div className="flex flex-wrap items-center gap-1">
         {ALLURES.map(pastille)}
+        {/* V4-132 (règles 2014) : à la moitié de sa Vitesse, chaque mètre en coûte deux ; pas de jet dans les chausse-trappes ni les billes. */}
+        <button
+          type="button"
+          aria-pressed={choix.prudent}
+          title={t("prudentAide")}
+          data-testid="pastille-prudent"
+          onClick={() => choisirAllure(participantId, cle, { prudent: !choix.prudent })}
+          className={`${PASTILLE} ${choix.prudent ? "border-accent text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+        >
+          {t("prudent")}
+        </button>
         {saut && (
           <button
             type="button"

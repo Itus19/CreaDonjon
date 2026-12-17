@@ -1,0 +1,507 @@
+{
+  "_lisezmoi": "V4-132 — les six pièces d'équipement d'aventure du SRD 5.1 (2014) qu'on jette ou qu'on pose, en briques, selon les règles de 2014 : une action, un jet d'attaque à distance d'arme improvisée (Dextérité, sans maîtrise) pour les fioles ; un jet de sauvegarde pour ce qu'on pose. Lu par scripts/ingest-srd.ts pour les objets ordinaires du SRD 5.1. Écrit d'après le texte du SRD 5.1, CC-BY-4.0. Le Poison s'enduit par les afflictions de V4-94.",
+  "acid-vial": {
+    "_regle": "Une action : fiole lancée à 6 m (ou versée à 1,5 m), jet d'attaque à distance d'arme improvisée ; touché, 2d6 dégâts d'acide.",
+    "activation": {
+      "activations": [
+        {
+          "id": "throw",
+          "label": {
+            "fr": "Lancer la fiole d'acide"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "acid-vial",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 6,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "ranged",
+              "source": "weapon",
+              "bonus": {
+                "op": "ref",
+                "name": "ability.dex"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": 2,
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Faites une attaque à distance contre une créature ou un objet, en traitant l'acide comme une arme improvisée. Si vous touchez, la cible subit 2d6 dégâts d'acide."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "alchemists-fire-flask": {
+    "_regle": "Une action : flasque lancée à 6 m, jet d'attaque à distance d'arme improvisée ; touchée, la cible prend feu : 1d4 dégâts de feu au début de chacun de ses tours. S'éteindre : une action et un test de Dextérité DD 10.",
+    "activation": {
+      "activations": [
+        {
+          "id": "throw",
+          "label": {
+            "fr": "Lancer le feu grégeois"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "alchemists-fire-flask",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 6,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "ranged",
+              "source": "weapon",
+              "bonus": {
+                "op": "ref",
+                "name": "ability.dex"
+              },
+              "on_hit": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "burning"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Faites une attaque à distance contre une créature ou un objet, en traitant le feu grégeois comme une arme improvisée. Si vous touchez, la cible subit 1d4 dégâts de feu au début de chacun de ses tours."
+          }
+        },
+        {
+          "id": "extinguish",
+          "label": {
+            "fr": "Éteindre les flammes"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "passages": {}
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "burning",
+          "label": {
+            "fr": "En feu"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "grants": "extinguish"
+          },
+          "periodic": [
+            {
+              "when": "turn_start",
+              "kind": "damage",
+              "amount": {
+                "op": "dice",
+                "count": 1,
+                "faces": 4
+              },
+              "damage_type": "fire"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "holy-water-flask": {
+    "_regle": "Une action : flasque lancée à 6 m (ou versée à 1,5 m), jet d'attaque à distance d'arme improvisée ; touché, un Fiélon ou un Mort-vivant subit 2d6 dégâts radiants.",
+    "activation": {
+      "activations": [
+        {
+          "id": "throw",
+          "label": {
+            "fr": "Lancer l'eau bénite"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "holy-water-flask",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 6,
+              "unit": "m"
+            },
+            "must_see": true,
+            "filter": {
+              "creature_types": [
+                "fiend",
+                "undead"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "action": "attack",
+              "who": "target",
+              "reach": "ranged",
+              "source": "weapon",
+              "bonus": {
+                "op": "ref",
+                "name": "ability.dex"
+              },
+              "on_hit": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": 2,
+                    "faces": 6
+                  },
+                  "damage_type": "radiant"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Faites une attaque à distance contre une créature, en traitant l'eau bénite comme une arme improvisée. Si la cible est un fiélon ou un mort-vivant, elle subit 2d6 dégâts radiants."
+          }
+        }
+      ],
+      "durable_effects": []
+    }
+  },
+  "caltrops": {
+    "_regle": "Une action : un carré de 1,5 m ; qui y entre fait un JS de Dextérité DD 15, ou s'arrête, subit 1 dégât perforant, et sa Vitesse baisse de 3 m jusqu'à ce qu'il regagne au moins 1 PV. Traverser à la moitié de sa Vitesse (pas prudent, qui coûte double) dispense du jet.",
+    "activation": {
+      "activations": [
+        {
+          "id": "spread",
+          "label": {
+            "fr": "Répandre les chausse-trappes"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "caltrops",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "caltrops"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "caltrops"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous répandez les chausse-trappes sur un carré de 1,50 m de côté."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "caltrops",
+          "label": {
+            "fr": "Chausse-trappes"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 1.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "num",
+                    "value": 15
+                  }
+                },
+                "damage": {
+                  "amount": {
+                    "op": "num",
+                    "value": 1
+                  },
+                  "damage_type": "piercing"
+                },
+                "conditions": [
+                  "immobilise",
+                  "pieds-blesses"
+                ],
+                "half_speed_safe": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "ball-bearings-bag-of-1000": {
+    "_regle": "Une action : un carré de 3 m ; qui le traverse fait un JS de Dextérité DD 10, ou tombe À terre. Traverser à la moitié de sa Vitesse (pas prudent, qui coûte double) dispense du jet.",
+    "activation": {
+      "activations": [
+        {
+          "id": "spill",
+          "label": {
+            "fr": "Répandre les billes"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "ball-bearings-bag-of-1000",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "ball-bearings-bag-of-1000"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "ball-bearings"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous répandez les billes sur un carré de 3 m de côté."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "ball-bearings",
+          "label": {
+            "fr": "Billes"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "num",
+                    "value": 10
+                  }
+                },
+                "conditions": [
+                  "prone"
+                ],
+                "half_speed_safe": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "hunting-trap": {
+    "_regle": "Une action : un piège de 1,5 m ; qui marche dessus fait un JS de Dextérité DD 13, ou subit 1d4 dégâts perforants et s'arrête, puis reste retenu jusqu'à se libérer (action, test de Force DD 13 ; chaque test raté inflige 1 dégât perforant). Refermé sur une créature, il ne prend plus personne.",
+    "activation": {
+      "activations": [
+        {
+          "id": "set",
+          "label": {
+            "fr": "Tendre le piège à mâchoires"
+          },
+          "cost": {
+            "action": "action",
+            "resources": [],
+            "consume_item": {
+              "key": "hunting-trap",
+              "count": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "hunting-trap"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "hunting-trap"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous tendez le piège ; une créature qui marche sur la plaque doit réussir un jet de sauvegarde de Dextérité DD 13."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "hunting-trap",
+          "label": {
+            "fr": "Piège à mâchoires"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 1.5,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "num",
+                    "value": 13
+                  }
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": 1,
+                    "faces": 4
+                  },
+                  "damage_type": "piercing"
+                },
+                "conditions": [
+                  "immobilise",
+                  "pris-au-piege"
+                ],
+                "escape": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "num",
+                    "value": 13
+                  },
+                  "fail_damage": {
+                    "amount": {
+                      "op": "num",
+                      "value": 1
+                    },
+                    "damage_type": "piercing"
+                  }
+                },
+                "springs": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

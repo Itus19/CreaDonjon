@@ -81,3 +81,8 @@ export async function lienDePerception(entityId: string, campaignId: string, par
   const r = await posterActionFiche<{ lie: LienDePerception | null }>(entityId, "gaze-link", { campaignId }, parDefaut);
   return r.lie;
 }
+
+/** V4-132 (modèle de V4-94) : enduire une arme tenue d'une dose de poison du sac ; le serveur revérifie tout. Un refus lève son message. */
+export async function enduireUneArme(entityId: string, corps: { campaignId: string; doseId: string; armeId: string }, parDefaut: string): Promise<{ fait: string; over: boolean }> {
+  return posterActionFiche(entityId, "coat", corps, parDefaut);
+}

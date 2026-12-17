@@ -16,6 +16,14 @@ describe("V4-182 — l'allure choisie dans la capsule du tour", () => {
     apresLePas("p2", t);
     expect(maniereDuPas("p2", t)).toEqual({ allure: "vol" });
   });
+  it("V4-132 : « Prudemment » part avec le pas, jamais avec un saut, et retombe au tour suivant", () => {
+    const t = cleDuTour({ round: 4, turnIndex: 0 });
+    choisirAllure("p3", t, { prudent: true });
+    expect(maniereDuPas("p3", t)).toEqual({ prudent: true });
+    choisirAllure("p3", t, { saut: { genre: "longueur", elan: false } });
+    expect(maniereDuPas("p3", t)).toEqual({ saut: { genre: "longueur", elan: false } });
+    expect(allureDe("p3", cleDuTour({ round: 5, turnIndex: 0 })).prudent).toBe(false);
+  });
   it("la portée et l'élan d'office", () => {
     expect(porteeAffichee({ long: 15, high: 5 }, "longueur", true)).toBe(4.5);
     expect(elanParDefaut(3)).toBe(true);

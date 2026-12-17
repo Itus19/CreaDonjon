@@ -52,6 +52,23 @@ export interface Allure {
   vitesses: { climb?: number; swim?: number; fly?: number };
 }
 
+/**
+ * V4-132 (règles 2014) — le pas prudent : traverser à la moitié de sa Vitesse,
+ * chaque mètre en coûte deux (terrain et allure compris). Les chausse-trappes et
+ * les billes 2014 ne demandent alors pas de jet (`evitePrudemment`).
+ */
+export const FACTEUR_DU_PAS_PRUDENT = 2;
+
+/**
+ * V4-132 (règles 2014) — un PNJ va-t-il à la moitié de sa Vitesse ? Oui quand
+ * tout ce qu'il a parcouru ce tour, ce pas compris, tient dans la moitié de sa
+ * Vitesse : aller prudemment ne lui coûte rien, il le fait. Le personnage, lui,
+ * le dit (« prudemment ») et paie double.
+ */
+export function vaPrudemment(dejaParcouru: number, metres: number, vitesse: number): boolean {
+  return vitesse > 0 && dejaParcouru + metres <= vitesse / FACTEUR_DU_PAS_PRUDENT + 1e-6;
+}
+
 const aLaVitesse = (v: number | undefined) => (v ?? 0) > 0;
 
 /** Les mètres de plus par mètre, hors terrain : grimper, nager, ramper, traîner. */

@@ -1160,44 +1160,6 @@ function armorBlock(entry: SrdRecord): EntryBlock | null {
   return { block_type: "armor", display: { label: "Armure", layout: "key_values" }, data, display_order: 150 };
 }
 
-/**
- * Degats/jet de sauvegarde de quelques objets (V1-D7, retour utilisateur
- * explicite : "acide... besoin de champ de degats... ou de jet de
- * sauvegarde"). Aucune des deux editions ne porte ces informations sous
- * forme structuree dans le JSON source (verifie : seul un paragraphe libre
- * existe, ex. `acid.description` en 2024) — extrait a la main du texte SRD
- * francais deja verifie lors de la passe de description, jamais devine.
- * Cle = `sourceAttribution` (edition) + `entry_key`, pour ne pas confondre
- * les valeurs entre 5.1 et 5.2.1 (ex. Poison standard a un jet de
- * sauvegarde en 5.1 mais pas en 5.2.1). `dc` reste une chaine plutot qu'un
- * FormulaNode : la plupart de ces DD dependent du lanceur ("8 + bonus de
- * maitrise + modificateur de Dexterite"), une formule relative au
- * personnage jamais serialisee nulle part ailleurs dans le projet — un
- * champ invente pour un seul ticket n'aurait rien resolu de plus qu'un
- * texte clair. Huile volontairement absente : ses degats sont
- * conditionnels a un embrasement ulterieur, pas une mecanique de jet direct.
- */
-const WIELDER_DC = "8 + bonus de maitrise + modificateur de Dexterite";
-const ITEM_DAMAGE_SAVE: Record<string, Record<string, { damage?: { formula: FormulaNode; damage_type?: string }; save?: { ability: string; dc: string; effect_on_success?: string } }>> = {
-  "SRD 5.2.1": {
-    acid: { damage: { formula: { op: "dice", count: 2, faces: 6 }, damage_type: "Acid" }, save: { ability: "dex", dc: WIELDER_DC, effect_on_success: "Aucun degat" } },
-    "alchemists-fire": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Fire" }, save: { ability: "dex", dc: WIELDER_DC, effect_on_success: "Aucun degat, ne prend pas feu" } },
-    "holy-water": { damage: { formula: { op: "dice", count: 2, faces: 8 }, damage_type: "Radiant" }, save: { ability: "dex", dc: WIELDER_DC, effect_on_success: "Aucun degat" } },
-    "poison-basic": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Poison" } },
-    caltrops: { damage: { formula: { op: "num", value: 1 }, damage_type: "Piercing" }, save: { ability: "dex", dc: "15", effect_on_success: "Aucun effet" } },
-    "hunting-trap": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Piercing" }, save: { ability: "dex", dc: "13", effect_on_success: "Aucun effet" } },
-    "ball-bearings": { save: { ability: "dex", dc: "10", effect_on_success: "Ne tombe pas a terre" } },
-  },
-  "SRD 5.1": {
-    "acid-vial": { damage: { formula: { op: "dice", count: 2, faces: 6 }, damage_type: "Acid" } },
-    "alchemists-fire-flask": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Fire" } },
-    "holy-water-flask": { damage: { formula: { op: "dice", count: 2, faces: 6 }, damage_type: "Radiant" } },
-    "poison-basic-vial": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Poison" }, save: { ability: "con", dc: "10", effect_on_success: "Aucun degat" } },
-    caltrops: { damage: { formula: { op: "num", value: 1 }, damage_type: "Piercing" }, save: { ability: "dex", dc: "15", effect_on_success: "Aucun effet" } },
-    "hunting-trap": { damage: { formula: { op: "dice", count: 1, faces: 4 }, damage_type: "Piercing" }, save: { ability: "dex", dc: "13", effect_on_success: "Aucun effet" } },
-    "ball-bearings-bag-of-1000": { save: { ability: "dex", dc: "10", effect_on_success: "Ne tombe pas a terre" } },
-  },
-};
 
 /**
  * V3-A6 — Declencheurs ecrits a la main pour les regles SRD qui en ont.
@@ -1637,8 +1599,11 @@ const SRD_OBJETS: Record<string, { receives?: string; resources?: unknown[]; act
   readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")
 );
 
-function objetBlocks(index: string): EntryBlock[] {
-  const authored = index.startsWith("_") ? undefined : SRD_OBJETS[index];
+/** V4-132 — les objets jetés ou posés du SRD 5.1 (2014), selon leurs règles de 2014 (`data/srd/objets-2014.json`). */
+const SRD_OBJETS_2014: typeof SRD_OBJETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2014.json"), "utf-8"));
+
+function objetBlocks(index: string, edition: "2014" | "2024" = "2024"): EntryBlock[] {
+  const authored = index.startsWith("_") ? undefined : (edition === "2014" ? SRD_OBJETS_2014 : SRD_OBJETS)[index];
   if (!authored) return [];
   const blocks: EntryBlock[] = [];
   if (authored.resources) {
@@ -1692,7 +1657,6 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     })
     .filter((c): c is { ref: { kind: "rule"; key: string }; label: string; quantity: number } => c !== null);
 
-  const damageSave = typeof entry.index === "string" ? ITEM_DAMAGE_SAVE[sourceAttribution]?.[entry.index] : undefined;
   // V4-59 (ADR 0157) : la restriction lisible par le moteur, et ce que la fiche reçoit à l'obtention.
   const attunementBy = attunementByFromSrd(attunementRestriction);
   const recoit = sourceAttribution === "SRD 5.2.1" && typeof entry.index === "string" ? SRD_OBJETS[entry.index]?.receives : undefined;
@@ -1710,8 +1674,6 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     category,
     capacity,
     contents: contents.length > 0 ? contents : undefined,
-    damage: damageSave?.damage,
-    save: damageSave?.save,
   };
   if (
     !data.weight &&
@@ -1722,9 +1684,7 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     !data.receives &&
     !data.category &&
     !data.capacity &&
-    !data.contents &&
-    !data.damage &&
-    !data.save
+    !data.contents
   )
     return null;
 
@@ -2558,7 +2518,10 @@ function transformEntry(
     if (itemProperties) blocks.push(itemProperties);
   }
   // V4-59 (ADR 0157) : ce que fait l'objet magique, en briques (`data/srd/objets-2024.json`).
-  if (entryType === "magic_item" && sourceAttribution === "SRD 5.2.1") blocks.push(...objetBlocks(String(entry.index)));
+  // V4-132 : aussi les objets ordinaires jetés ou posés (Acide, Chausse-trappes…), écrits dans le même fichier.
+  if ((entryType === "magic_item" || entryType === "item") && sourceAttribution === "SRD 5.2.1") blocks.push(...objetBlocks(String(entry.index)));
+  // V4-132 : les mêmes objets du SRD 5.1, avec leurs règles de 2014.
+  if (entryType === "item" && sourceAttribution === "SRD 5.1") blocks.push(...objetBlocks(String(entry.index), "2014"));
 
   if (entryType === "monster") {
     const statBlock = statBlockBlock(entry);

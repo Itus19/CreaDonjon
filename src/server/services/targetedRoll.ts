@@ -58,6 +58,7 @@ import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
 import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
+  armeDuPersonnage,
   castSpell,
   type CastSpellOutcome,
   readSpellMechanics,
@@ -126,7 +127,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
-import { afflictionsAuxDegats, ficheDesAfflictions } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
@@ -144,6 +145,7 @@ import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/sr
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
+import { poisonAuCoupDeLaTable } from "@/src/server/services/poisonALaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -285,6 +287,17 @@ export interface ApplyEffectsOutcome {
  * `applyRuntimeStateChange`. Puis un `rule_application` qui dit, en clair,
  * ce qui a changé.
  */
+/** V4-94 : le moteur des afflictions, bâti ici (ADR 0054 : `afflictions.ts` importe ce fichier, pas l'inverse). */
+function moteurDesAfflictionsSurPlace(): MoteurDesAfflictions {
+  return {
+    async fiche(sb, entityId, campaignId) {
+      const ctx = await resolveCharacterActionContext(sb, entityId, campaignId, "fr");
+      return ctx ? ficheDesAfflictions(ctx) : null;
+    },
+    appliquer: (sb, params) => applyResolvedEffects(sb, params),
+  };
+}
+
 export async function applyResolvedEffects(
   supabase: TypedClient,
   params: {
@@ -547,13 +560,7 @@ export async function applyResolvedEffects(
         blesses: coups.map((e) => ({ who: e.who, type: e.damage_type ?? null })),
         round: null,
         maintenant: 0,
-        moteur: {
-          async fiche(sb, entityId, campaignId) {
-            const ctx = await resolveCharacterActionContext(sb, entityId, campaignId, "fr");
-            return ctx ? ficheDesAfflictions(ctx) : null;
-          },
-          appliquer: (sb, params) => applyResolvedEffects(sb, params),
-        },
+        moteur: moteurDesAfflictionsSurPlace(),
       });
       if (faitsDesAfflictions.length > 0) hintsRompues.push(...faitsDesAfflictions);
     } catch (err) {
@@ -1955,6 +1962,13 @@ export async function resolveTargetedRoll(
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
     degatsAPart(extras, critique);
+    // V4-132 sur le modèle de V4-94 : une arme enduite qui blesse expose la cible au poison, et la dose part.
+    if (action.kind === "weapon" && ctx && !params.preset?.damage) {
+      const arme = armeDuPersonnage(ctx, action.itemId);
+      const poison = await poisonAuCoupDeLaTable(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, itemId: action.itemId, typeDeDegats: "error" in arme ? null : arme.weapon.damageType, cible: target, cleCible: targetKey, moteur: moteurDesAfflictionsSurPlace() });
+      effects.push(...poison.effects);
+      for (const f of poison.faits) fait(f);
+    }
     // V4-173 (Proie supérieure, Chasseur 11) : une fois par tour, les dégâts en plus de la Marque touchent aussi une autre
     // créature vue à 9 m de la proie. Sans choix nommé, la plus proche des hostiles (la moins valide à égalité).
     const forceDeLaMarque = extras.find((x) => x.damageType === "force")?.total ?? 0;
