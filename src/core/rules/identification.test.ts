@@ -65,6 +65,13 @@ describe("une écriture du sac par le navigateur ne perd pas le secret", () => {
     expect(ecrit.items[1]).toEqual(potion);
   });
 
+  it("le moteur, qui écrit la vraie ligne, peut l'identifier", () => {
+    const avant = sac([epee]);
+    const { identified, ...connue } = epee;
+    void identified;
+    expect(remettreLesSecrets(avant, sac([connue])).items[0]).toEqual(connue);
+  });
+
   it("une ligne retirée par la joueuse reste retirée ; une ligne neuve passe", () => {
     const avant = sac([epee, potion]);
     const ecrit = remettreLesSecrets(avant, sac([corde]));

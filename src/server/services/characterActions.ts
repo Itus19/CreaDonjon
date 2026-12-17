@@ -1,4 +1,5 @@
 import "server-only";
+import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
@@ -146,6 +147,8 @@ export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, st
   const ref = itemRef(item);
   // Le nom français de la fiche de règle quand il est connu ; la clé SRD seulement en dernier repli.
   if (!ref) return "";
+  // V4-95 : un objet magique non identifié se nomme par ce qu'on en voit (sa base), jamais par sa fiche magique.
+  if (estNonIdentifie(item)) return item.magic || item.spell ? (ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id) : apparence(undefined);
   const base = ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id;
   // V4-59 (ADR 0157) : « Épée longue (Arme +1) », « Parchemin de sort (Boule de feu) ».
   const recu = item.magic ?? item.spell;

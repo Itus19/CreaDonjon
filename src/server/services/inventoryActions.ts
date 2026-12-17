@@ -7,6 +7,7 @@ import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/tra
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { createBlock } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { declencherApresLeGeste, refusSurObjetMaudit } from "@/src/server/services/maledictionsEtIdentification";
 import { EMPTY_INVENTORY, loadInventory, writeInventory, type InventoryActionError, type InventoryActionOutcome, type LoadedInventory } from "@/src/server/services/sacEcriture";
 
 type TypedClient = SupabaseClient<Database>;
@@ -138,11 +139,15 @@ export async function restoreInventory(
 /** Équipe ou déséquipe un objet de l'inventaire. */
 export async function setItemEquipped(
   supabase: TypedClient,
-  params: { entityId: string; itemId: string; equipped?: boolean; attuned?: boolean; actorUserId: string }
-): Promise<InventoryActionOutcome | { error: InventoryActionError | "attunement_full"; limit?: number }> {
+  params: { entityId: string; itemId: string; equipped?: boolean; attuned?: boolean; actorUserId: string; campaignId?: string | null }
+): Promise<(InventoryActionOutcome & { malediction?: string }) | { error: InventoryActionError | "attunement_full" | "cursed"; limit?: number; message?: string }> {
   const current = await loadInventory(supabase, params.entityId);
   if (!current) return { error: "item_not_found" };
-  if (!current.data.items.some((item) => item.id === params.itemId)) return { error: "item_not_found" };
+  const ligne = current.data.items.find((item) => item.id === params.itemId);
+  if (!ligne) return { error: "item_not_found" };
+  // V4-95 : le lien à un objet maudit ne se rompt pas tant que sa malédiction tient (ni l'Armure démoniaque ne s'ôte).
+  const refus = await refusSurObjetMaudit(supabase, { entityId: params.entityId, item: ligne, ...(params.attuned !== undefined ? { attuned: params.attuned } : {}), ...(params.equipped !== undefined ? { equipped: params.equipped } : {}) });
+  if (refus) return { error: "cursed", message: refus };
   // V4-125 : trois objets harmonisés au plus (règles 2024), quatre avec Utilisation d'objets magiques (Voleur 13).
   // La fiche n'est lue que pour une harmonisation de plus.
   const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).length;
@@ -153,8 +158,13 @@ export async function setItemEquipped(
   }
   // AG-19 : l'harmonisation se coche au même endroit que l'équipement.
   const changement = { ...(params.equipped !== undefined ? { equipped: params.equipped } : {}), ...(params.attuned !== undefined ? { attuned: params.attuned } : {}) };
-  const items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));
-  return writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+  let items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));
+  // V4-95 : se lier (ou enfiler l'Armure démoniaque) déclenche la malédiction de l'objet ; la ligne la connaît alors.
+  const geste = params.attuned === true && ligne.attuned !== true ? "attune" : params.equipped === true && ligne.equipped !== true ? "don" : null;
+  const maudit = geste ? await declencherApresLeGeste(supabase, { entityId: params.entityId, campaignId: params.campaignId ?? null, item: { ...ligne, ...changement }, geste }) : null;
+  if (maudit) items = items.map((item) => (item.id === params.itemId ? maudit.item : item));
+  const ecrit = await writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+  return maudit && !("error" in ecrit) ? { ...ecrit, malediction: maudit.fait } : ecrit;
 }
 
 /**

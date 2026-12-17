@@ -87,6 +87,8 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
     items: apres.items.map((ligne) => {
       const vraie = secrets.get(ligne.id);
       if (!vraie) return ligne;
+      // Le moteur (qui connaît l'objet) écrit la ligne entière : il peut l'identifier.
+      if (memeIdentite(vraie, ligne)) return ligne;
       const { magic, spell, identified, curse_known, ...visible } = ligne;
       void magic;
       void spell;
@@ -104,6 +106,16 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
       } as InventoryItem;
     }),
   };
+}
+
+function cleDe(r: InventoryItem["magic"]): string {
+  return r ? JSON.stringify(r) : "";
+}
+
+/** La ligne porte-t-elle la vraie identité (référence, fiche magique, sort) de l'objet ? */
+function memeIdentite(vraie: InventoryItem, ligne: InventoryItem): boolean {
+  const ref = (i: InventoryItem) => ("ref" in i ? cleDe(i.ref) : `label:${i.label}`);
+  return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell);
 }
 
 /** Les lignes qu'on peut étudier (non identifiées), dans l'ordre du sac. */
