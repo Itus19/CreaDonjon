@@ -17,6 +17,7 @@ import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
 import { getClaimedCharacterEntityId, getCampaignById } from "@/src/server/repos/campaigns";
 import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
+import { piegesAuPas } from "@/src/server/services/piegesAuPas";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
@@ -528,12 +529,18 @@ export async function moveParticipant(
       console.error("Test de saut non demandé", params.participantId, e);
     }
   }
+  // V4-96 (esquisse C) : un jeton qui entre sur les cases d'un piège armé le déclenche, même écran du MJ fermé.
+  const ligneApres = written.after as CombatParticipantRow | null;
+  const pieges =
+    params.position && ligneApres && ligneApres.pos_x !== null && ligneApres.pos_y !== null
+      ? await piegesAuPas(supabase, { campaignId: params.campaignId, combat, ligne: ligneApres, avant: before, apres: { x: Number(ligneApres.pos_x), y: Number(ligneApres.pos_y) }, userId: params.userId })
+      : [];
   const maniere = sautReussi
     ? ` (saute en ${params.saut?.genre ?? "longueur"}${sautReussi.elan ? ", avec élan" : ""})${retourDevantLObstacle ? `. Par-dessus un obstacle bas : Athlétisme DD ${DD_OBSTACLE_BAS}${testDemande ? " demandé" : ""}, revient devant si raté` : ""}${atterrissageDifficile ? `. Retombe sur un sol difficile : Acrobaties DD ${DD_ATTERRISSAGE_DIFFICILE}${testDemande ? " demandé" : ""}, à terre si raté` : ""}`
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${barriere ? `. ${barriere.phrase}` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}`;
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${barriere ? `. ${barriere.phrase}` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}${pieges.length > 0 ? `. ${pieges.join(" ")}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

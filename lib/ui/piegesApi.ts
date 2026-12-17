@@ -36,8 +36,7 @@ export type GesteDePiegeUi =
   | { kind: "plan"; trapId: string; combatId: string | null }
   | { kind: "cases"; trapId: string; cases: CaseDePiege[] }
   | { kind: "rouler"; trapId: string; cibles: string[] }
-  | { kind: "arreter"; trapId: string }
-  | { kind: "passage"; trapId: string; participantId: string };
+  | { kind: "arreter"; trapId: string };
 
 export interface IssueDuGeste {
   faits: string[];

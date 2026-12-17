@@ -193,12 +193,12 @@ export function declenche(piege: PiegeSrd, instance: TrapInstance, geste: GesteD
   return geste.kind === "passer" && !piege.detection.some((d) => geste.connu.has(d.id));
 }
 
-/** L'état du piège après avoir joué : il se réarme si sa fiche le dit (et tant qu'il n'a pas atteint son maximum), sinon il est inerte. */
 /** La pierre qui roule : déclenchée et pas encore arrêtée, elle frappe encore à chaque round (`course` de sa fiche). */
 export function roulEncore(piege: PiegeSrd, instance: TrapInstance): boolean {
   return piege.course !== undefined && instance.declenchements > 0 && instance.arrete !== true;
 }
 
+/** L'état du piège après avoir joué : il se réarme si sa fiche le dit (et tant qu'il n'a pas atteint son maximum), sinon il est inerte. */
 export function apresLeDeclenchement(piege: PiegeSrd, instance: TrapInstance): TrapInstance {
   const declenchements = instance.declenchements + 1;
   const seRearme = piege.reArme !== null && (piege.reArme.max === null || declenchements < piege.reArme.max);

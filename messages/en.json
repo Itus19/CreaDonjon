@@ -2743,10 +2743,6 @@
   },
   "bataille": {
     "pieges": {
-      "attente": "Tokens already on a trap",
-      "surLePiege": "{qui} is on {nom}.",
-      "declencher": "Trigger",
-      "ignorer": "Ignore",
       "lu": "Got it"
     },
     "obstaclesErreur": "The obstacles could not be saved.",

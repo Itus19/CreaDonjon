@@ -25,7 +25,6 @@ import { jouerUnGesteDePiege, vueDesPiegesDuMj, zCorpsDePiege } from "./piegesDu
 import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { ecrireLePiege, frapperAvecLePiege, lireLeBlocDesPieges } from "@/src/server/services/pieges";
 import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
-import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { ecrireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -91,25 +90,13 @@ describe("V4-96 — les pièges du MJ", () => {
       vi.mocked(resolveCharacterActionContext).mockResolvedValue({ entityId: BRANN, entityName: "Brann" } as never);
     });
 
-    it("un personnage joueur qui entre sur la fosse armée la subit ; ses cases rejoignent le plan de la table", async () => {
-      const r = await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", participantId: LIGNE_BRANN } });
-      expect(r).toMatchObject({ faits: ["Brann tombe dans la fosse : 4 dégâts contondants."], bloc: { id: "b", version: 3 } });
-      expect(ecrireLePiege).toHaveBeenCalledOnce();
-      expect(vi.mocked(ecrireObstacles).mock.calls[0]![1]).toMatchObject({ combatId: COMBAT, obstacles: [{ c: 2, r: 0, k: "trap" }] });
-    });
-
-    it("repérée par ce personnage, la fosse ne joue pas ; une créature du MJ qui y entre la déclenche, par son bloc de stats", async () => {
-      vi.mocked(listFacetDiscoveries).mockResolvedValueOnce(new Map([[LIEU, new Set(["trap:fosse-1--fosse"])]]));
-      expect(await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", participantId: LIGNE_BRANN } })).toMatchObject({ faits: ["Fosse cachée : repéré, Brann l'évite."] });
-      expect(frapperAvecLePiege).not.toHaveBeenCalled();
-      expect(await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", participantId: LIGNE_GOBELIN } })).toMatchObject({ faits: ["Gobelin tombe dans la fosse : 4 dégâts contondants."] });
-      expect(vi.mocked(frapperAvecLePiege).mock.calls[0]![1].victime).toMatchObject({ kind: "ligne", ligne: { id: LIGNE_GOBELIN }, worldId: "w" });
-    });
-
     it("Déclencher frappe un personnage joueur et une créature du combat, l'état d'après s'écrit une fois", async () => {
       const r = await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "declencher", trapId: "fosse-1", cibles: [BRANN, LIGNE_GOBELIN] } });
       expect(r).toMatchObject({ faits: ["Brann tombe dans la fosse : 4 dégâts contondants.", "Gobelin tombe dans la fosse : 4 dégâts contondants."] });
       expect(ecrireLePiege).toHaveBeenCalledOnce();
+      expect(vi.mocked(frapperAvecLePiege).mock.calls.map((c) => c[1].victime.kind)).toEqual(["pj", "ligne"]);
+      // Il a joué sous les yeux de la table : ses cases rejoignent le plan.
+      expect(vi.mocked(ecrireObstacles).mock.calls[0]![1]).toMatchObject({ combatId: COMBAT, obstacles: [{ c: 2, r: 0, k: "trap" }] });
     });
 
     it("la pierre qui roule frappe encore au round suivant, puis s'arrête ; avant d'être déclenchée, elle ne roule pas", async () => {

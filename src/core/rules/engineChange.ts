@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { zObstacles } from "./obstaclesDuCombat";
+import { zTrapInstance } from "../schemas/blocks/traps";
 
 /**
  * V3.1-104 (ADR 0041, option B) — Le changement que le moteur produit au nom
@@ -272,5 +274,23 @@ export const zEngineWindowResume = z
     issued_at: z.string().datetime(),
     campaign_id: z.string().uuid(),
     window_id: z.string().uuid(),
+  })
+  .strict();
+
+/**
+ * V4-96 (esquisse C) — le piège du plan qui a joué au pas d'une joueuse (`public.engine_spring_trap`) :
+ * son état d'après dans son bloc (version vérifiée) et les obstacles du combat avec ses cases. Fermé.
+ */
+export const zEngineTrapSpring = z
+  .object({
+    key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    nonce: z.string().uuid(),
+    issued_at: z.string().datetime(),
+    campaign_id: z.string().uuid(),
+    combat_id: z.string().uuid(),
+    block_id: z.string().uuid(),
+    expected_version: z.number().int().min(1),
+    trap: zTrapInstance,
+    obstacles: zObstacles,
   })
   .strict();

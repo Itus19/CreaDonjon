@@ -30,11 +30,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-61. V4-92 et V4-94 pour la fosse et les pièges à poison, s'ils sont faits ; sinon ces deux effets attendent.
 
-**Ce qui a été fait** (PR 397, sans migration).
+**Ce qui a été fait** (PR 397, migration `20261217200000_pieges_au_pas`).
 - Données : `data/srd/pieges-2024.json` (huit fiches, quatre tranches de niveaux), validées par `src/core/rules/piegesSrd.ts`. Noyau : `src/core/rules/pieges.ts` (palier, effet dans le vocabulaire commun, remarquer, neutraliser, déclencher, réarmer, vue de la personne qui joue) et `piegesDuPlan.ts` (cases du plan, passage d'un jeton, cases repérées).
 - Bloc `traps` réservé au MJ (`GM_ONLY_BLOCK_TYPES`, hors partage public) ; ce que la personne qui joue a remarqué vit dans ses facettes `trap:<id>--<chose>`.
 - Solo : `piegesSolo.ts` après le tour (entrer, ouvrir, désarmer, caler, couper, boucher, effacer, se libérer) ; la fouille (`checkClues.ts`) remarque les pièges. Un échec de fouille et l'absence de piège répondent pareil.
 - Table, esquisse C choisie par l'auteur le 17 décembre 2026 : bloc « Pièges » sur la page du lieu (`TrapsBlockEditor.tsx`, route `/api/campaigns/[id]/pieges`) ; outil « Pièges » de l'écran de bataille (`usePiegesDuPlan.ts`, route `…/combats/[id]/pieges`) : peindre les cases, un personnage joueur qui y entre le déclenche, les cases d'un piège repéré ou qui a joué deviennent des obstacles `trap` vus de toute la table.
 - Complété à la demande de l'auteur (« Compléter d'abord », 17 décembre 2026) : une créature du MJ qui entre sur un piège du plan le déclenche (sauvegarde par son bloc de stats, `frapperAvecLePiege`), « Déclencher » vise aussi les lignes du combat ; la pierre qui roule continue (`course` dans sa fiche, gestes `rouler` et `arreter`).
-- 2e « Compléter d'abord » (17 décembre 2026) : en solo, la pierre balaie aussi les créatures du combat puis s'arrête ; à l'ouverture de l'écran de bataille, les jetons déjà sur un piège armé sont proposés au MJ (`jetonsSurUnPiege`).
+- 2e « Compléter d'abord » (17 décembre 2026) : en solo, la pierre balaie aussi les créatures du combat puis s'arrête ; le piège du plan joue au pas du jeton, au serveur, même écran du MJ fermé (choix de l'auteur, ADR 0178, migration `20261217200000_pieges_au_pas` : `engine_read_combat_traps`, `engine_spring_trap`, `piegesAuPas.ts` appelé par `moveParticipant`).
 - Limite : la compétence de fouille n'est pas encore choisie par le moteur (les deux comptent) ; elle attend `turnIntent.ts` (PR 381).

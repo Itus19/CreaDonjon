@@ -115,7 +115,7 @@ export default function EcranDeBataille({
 
   const { zones, conduites } = useZonesEtConduites(campaignId, combat.id, cle);
   // V4-96 (esquisse C) : les pièges posés sur ce plan, l'outil qui peint leurs cases, et le jeton qui entre dessus.
-  const pieges = usePiegesDuPlan(campaignId, combat.id, cle, participants);
+  const pieges = usePiegesDuPlan(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
@@ -157,21 +157,6 @@ export default function EcranDeBataille({
               onSelection={onSelection}
             />
             </div>
-            {pieges.enAttente.length > 0 && (
-              <ul className="flex shrink-0 flex-col gap-1 rounded-xl border border-danger/60 bg-danger/10 px-3 py-1.5" aria-label={t("pieges.attente")} data-testid="pieges-en-attente">
-                {pieges.enAttente.map((a) => (
-                  <li key={`${a.participantId}:${a.trapId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="min-w-0 flex-1 text-sm text-ink">{t("pieges.surLePiege", { qui: a.qui, nom: a.nom })}</span>
-                    <button type="button" onClick={() => pieges.declencherEnAttente(a)} className="min-h-9 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover">
-                      {t("pieges.declencher")}
-                    </button>
-                    <button type="button" onClick={() => pieges.ignorerEnAttente(a)} className="min-h-9 rounded-full border border-edge px-3 text-xs text-ink hover:bg-panel-raised">
-                      {t("pieges.ignorer")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
             {pieges.faits.length > 0 && (
               <div className="flex shrink-0 items-start gap-2 rounded-xl border border-danger/60 bg-danger/10 px-3 py-1.5" role="status" data-testid="faits-pieges">
                 <ul className="min-w-0 flex-1 text-sm text-ink">

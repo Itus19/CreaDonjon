@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { apresLeDeclenchement, connuDuPiege, declenche, facetteDuPiege, palierDuPiege, paliersPossibles, piegesConnus, roulEncore } from "@/src/core/rules/pieges";
+import { apresLeDeclenchement, connuDuPiege, facetteDuPiege, palierDuPiege, paliersPossibles, piegesConnus, roulEncore } from "@/src/core/rules/pieges";
 import { obstaclesAvecLePiege } from "@/src/core/rules/piegesDuPlan";
 import { PIEGES_SRD, piegeSrd } from "@/src/core/rules/piegesSrd";
 import { DEFAULT_TRAPS_BLOCK_DATA, zCaseDePiege, zTrapsBlockData, MAX_CASES_DE_PIEGE, type CaseDePiege, type TrapInstance, type TrapsBlockData } from "@/src/core/schemas/blocks/traps";
@@ -61,11 +61,6 @@ export const zGesteDePiege = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("plan"), trapId: zId, combatId: z.string().uuid().nullable() }).strict(),
   /** Esquisse C : les cases du piège sur le plan, peintes par le MJ. */
   z.object({ kind: z.literal("cases"), trapId: zId, cases: z.array(zCaseDePiege).max(MAX_CASES_DE_PIEGE) }).strict(),
-  /**
-   * Esquisse C : le jeton de cette ligne du combat entre sur une case du piège ; il joue s'il est armé et, pour un
-   * personnage joueur, que la personne qui le joue ne l'a pas repéré. Une créature du MJ le déclenche aussi.
-   */
-  z.object({ kind: z.literal("passage"), trapId: zId, participantId: z.string().uuid() }).strict(),
 ]);
 export type GesteDePiege = z.infer<typeof zGesteDePiege>;
 export const zCorpsDePiege = z.object({ locationId: z.string().uuid(), geste: zGesteDePiege }).strict();
@@ -287,20 +282,6 @@ async function jouerLeGeste(
         await montrerSurLePlan(supabase, p.campaignId, { ...instance, plan: { combatId: instance.plan.combatId, cases } });
       }
       return { faits: [`${fiche.nom} : ${cases.length} case${cases.length > 1 ? "s" : ""} sur le plan.`] };
-    }
-    case "passage": {
-      if (instance.etat !== "arme") return { faits: [] };
-      const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
-      const ligne = combat ? (await listCombatParticipants(supabase, combat.id)).find((l) => l.id === g.participantId) : undefined;
-      if (!ligne) return "not_found";
-      const pc = ligne.entity_id ? (await listCampaignCharacters(supabase, p.campaignId)).find((c) => c.is_pc && c.entity_id === ligne.entity_id) : undefined;
-      if (pc) {
-        // La personne qui joue ce personnage a-t-elle repéré le piège (elle, ou toute la table) ?
-        const facettes = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [p.locationId], userId: pc.user_id })).get(p.locationId) ?? new Set<string>();
-        if (!declenche(fiche, instance, { kind: "passer", connu: connuDuPiege(instance.id, facettes) })) return { faits: [`${fiche.nom} : repéré, ${ligne.label} l'évite.`] };
-      }
-      const victimes = await victimesDe(supabase, { campaignId: p.campaignId, worldId: mj.worldId, ids: [ligne.id] });
-      return { faits: await declencherSur(supabase, { ...p, bloc, instance, fiche, victimes }) };
     }
     case "etat": {
       const mot = { arme: "armé", neutralise: "neutralisé", inerte: "inerte" }[g.etat];
