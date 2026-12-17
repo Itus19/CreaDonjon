@@ -89,7 +89,15 @@ vi.mock("@/src/server/repos/blocks", () => ({
       },
     })),
 }));
-vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (plan ? { plan } : null) }));
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (plan ? { plan, spaceKey: "cour" } : null) }));
+/** V4-184 : les retouches du plan (la grille rongée par l'oxydeur). */
+const retouches: unknown[] = [];
+vi.mock("@/src/server/services/retouchesDuPlan", () => ({
+  ajouterRetouchesAuPlan: async (_s: unknown, p: unknown) => {
+    retouches.push(p);
+    return { ok: true };
+  },
+}));
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
   endCombat: async () => undefined,
@@ -375,5 +383,31 @@ describe("V4-184 — l'Animation des arbres du sylvanien", () => {
     expect(nees).toHaveLength(2);
     expect(faits).toMatch(/arbre animé 1 (s'approche|attaque)/);
     expect(usagesEcrits).toContainEqual({ id: "p-sylvanien", resourcesUsed: expect.objectContaining({ "animate-trees": 1 }) });
+  });
+});
+
+describe("V4-184 — la Destruction de métal de l'oxydeur", () => {
+  const grille = { id: "une-grille-1", landmark: "une grille", x: 8, y: 6, w: 1, d: 5, blocksSight: false, cover: "half" as const, glyph };
+  const oxydeur = [
+    { name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Piercing damage." },
+    { name: "Destroy Metal", text: "The rust monster touches a nonmagical metal object within 5 feet of itself that isn't being worn or carried. The touch destroys a 1-foot Cube of the object." },
+  ];
+  it("la grille entre lui et le personnage : il la ronge", async () => {
+    retouches.length = 0;
+    plan = { ...cour, furniture: [grille] };
+    lignes = [pj(12, 8.5), pnj("oxydeur", 7, 8.5)];
+    actions = { oxydeur };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("oxydeur ronge une grille (Destroy Metal) : le métal tombe en rouille et ouvre un passage vers Ysolde.");
+    expect(retouches).toContainEqual(expect.objectContaining({ spaceKey: "cour", edits: [{ kind: "break", id: "une-grille-1" }] }));
+  });
+  it("au contact du personnage : il mord", async () => {
+    retouches.length = 0;
+    plan = { ...cour, furniture: [grille] };
+    lignes = [pj(7, 10), pnj("oxydeur", 7, 8.5)];
+    actions = { oxydeur };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("ronge");
+    expect(retouches).toHaveLength(0);
   });
 });

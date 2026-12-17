@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { actionsBonusDeMonture, genreDeMonture, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
+import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
@@ -71,12 +71,17 @@ export async function convoquerEnSolo(
     const variante = varianteDuProfil(stat.data, c.variant);
     const profil = creatureProfile(stat.data, refs, c.variant);
     const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
-    const { attaques, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
+    const { attaques: attaquesLues, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
     // V4-184 : les actions bonus réservées à un genre (la monture d'outre-monde : céleste, fée ou fiélon), le genre nommé par la phrase.
     const entrees = actions.success ? actions.data.actions : [];
     const reservees = entrees.some((a) => /\b(?:Fiend|Fey|Celestial) Only\b|\b(?:Fiélon|Fée|Céleste) uniquement\b/i.test(a.name));
     const genre = reservees ? genreDeMonture(params.text) : null;
     const bonus = genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : [];
+    // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
+    const attaques = attaquesLues.map((a) => {
+      const type = genre ? typeDeDegatsDuGenre(entrees.find((e) => e.name === a.name)?.description ?? "", genre.genre) : null;
+      return type ? { ...a, damage: a.damage.map((d) => (d.type ? d : { ...d, type })) } : a;
+    });
     const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : genre ? `${fiche.name} (${GENRE_FR[genre.genre]})` : fiche.name;
     if (genre && !genre.nomme) facts.push(`Aucun genre nommé pour ${params.spellLabel} : le moteur prend une monture céleste.`);
     if (variante && c.varianteParDefaut) facts.push(`Aucune forme nommée pour ${params.spellLabel} : le moteur prend la première, ${variante.label.toLowerCase()}.`);

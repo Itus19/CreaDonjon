@@ -203,3 +203,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Le type de dégâts du Coup d'outre-monde ne suit pas encore le genre.
   - Le Lien vital (les soins partagés avec la monture) n'est pas joué.
   - À la table, ces actions restent au MJ.
+
+**Ce qui a été fait, suite (17 décembre 2026, 31e tour de la PR 381).**
+- **Destruction de métal de l'oxydeur** (`destructionDeMetalDe`, `metauxDuPlan`, `metalARonger`) : c'est son action, sur le plan, quand aucun ennemi n'est à son contact. Il ronge le meuble de métal à sa portée qui le sépare de l'ennemi le plus proche (une grille, une herse, des barreaux, une cage, ce qui est « en fer » ou « de métal »). Le meuble devient brisé par une retouche `break` du plan de la pièce : un passage, à double coût. Choix d'auteur : le nom du meuble dit s'il est de métal, et un cube de 30 cm suffit à ouvrir le passage.
+- **Coup d'outre-monde selon le genre** (`typeDeDegatsDuGenre`) : la monture céleste frappe radiant, la fée psychique, la fiélonne nécrotique.
+- **Limites** :
+  - Sans plan, l'oxydeur ne ronge rien.
+  - Les objets posés au sol (une arme lâchée, des chausse-trappes) ne sont pas rongés.

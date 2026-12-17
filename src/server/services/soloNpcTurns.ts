@@ -128,6 +128,9 @@ import {
   type ProfilDeVueDuCoeur,
   cauchemarDe,
   issueDuCauchemar,
+  destructionDeMetalDe,
+  metalARonger,
+  type ProfilDeDestructionDeMetal,
   type ProfilDeCauchemar,
   type ProfilDAuraDeTenebres,
   type ProfilDeRugissements,
@@ -183,6 +186,7 @@ import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEv
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
 import { antennesSurLePj } from "@/src/server/services/rouilleSolo";
+import { ajouterRetouchesAuPlan } from "@/src/server/services/retouchesDuPlan";
 import { loadInventory } from "@/src/server/services/sacEcriture";
 import { ceQueDonnentSesEffets, type CeQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
@@ -455,6 +459,7 @@ async function jouerTourDesPnjSansSelles(
   /** V4-184 : la Vue du cœur (esprit follet), par fiche. */
   const vuesDuCoeur = new Map<string, ProfilDeVueDuCoeur>();
   const cauchemars = new Map<string, ProfilDeCauchemar>();
+  const destructionsDeMetal = new Map<string, ProfilDeDestructionDeMetal>();
   /** V4-184 : l'Animation des arbres (sylvanien), par fiche. */
   const animationsDesArbres = new Map<string, ProfilDAnimationDesArbres>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
@@ -536,6 +541,8 @@ async function jouerTourDesPnjSansSelles(
     if (vue) vuesDuCoeur.set(b.entity_id, vue);
     const cauchemar = cauchemarDe(enBonusDeLaFiche);
     if (cauchemar) cauchemars.set(b.entity_id, cauchemar);
+    const ronger = destructionDeMetalDe(parsed.data.actions);
+    if (ronger) destructionsDeMetal.set(b.entity_id, ronger);
     const animation = animationDesArbresDe(parsed.data.actions);
     if (animation) animationsDesArbres.set(b.entity_id, animation);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
@@ -1076,12 +1083,15 @@ async function jouerTourDesPnjSansSelles(
   const at: Record<string, Point> = {};
   for (const l of lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
   let plan: SpacePlan | null = null;
+  /** V4-184 : la clé de la pièce dans le bloc « Plans des pièces » (une retouche : la grille rongée par l'oxydeur). */
+  let cleDeLaPiece: string | null = null;
   /** V4-91 : le sol du lieu est difficile (marais, éboulis, neige dehors) : sur le plan, chaque mètre leur coûte double, comme au personnage. */
   let lieuDifficile = false;
   if (at[pj.id] && Object.keys(at).length >= 2) {
     try {
       const luDuPlan = await planDeLaPiece(supabase, scene);
       plan = luDuPlan?.plan ?? null;
+      cleDeLaPiece = luDuPlan?.spaceKey ?? null;
       const partie = luDuPlan ? await getCampaignById(supabase, params.campaignId) : null;
       if (luDuPlan && partie) lieuDifficile = await solDifficileDuLieu(supabase, { scene, exposure: luDuPlan.exposure, worldId: partie.world_id, campaignId: params.campaignId });
     } catch (e) {
@@ -2876,6 +2886,29 @@ async function jouerTourDesPnjSansSelles(
     await toucher(cible, 0, [regard.etat]);
     await tenirLEtatDuSort(cible, { sortKey: regard.cle, nom: regard.nom, etats: [regard.etat], concentration: false, repete: null, lanceurId: pnj.id, finDuProchainTourDe: convoque.maitreId });
     faits.push(`${pnj.label} darde son ${regard.nom} sur ${cible.label} (action bonus ; ${lu}) : ${cible.label} prend peur (Effrayé) jusqu'à la fin du prochain tour de ${pj.label}.`);
+  };
+  /**
+   * V4-184 — la Destruction de métal de l'oxydeur, son action, sur le plan : aucun ennemi à son contact, il ronge le
+   * meuble de métal à sa portée qui le sépare de l'ennemi le plus proche (une grille, une herse) ; le meuble devient
+   * brisé (une retouche `break` du plan de la pièce), un passage à double coût. Vrai s'il l'a fait. Coût : le bloc
+   * « Plans des pièces » relu et une écriture, seulement quand un tel meuble est là.
+   */
+  const rongerLeMetal = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const p = pnj.entity_id ? destructionsDeMetal.get(pnj.entity_id) : undefined;
+    if (!p || !plan || !cleDeLaPiece || !at[pnj.id]) return false;
+    const ennemis = lignes.filter((l) => campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l) && at[l.id]);
+    if (ennemis.length === 0 || ennemis.some((l) => contactEntre(pnj, l) === true)) return false;
+    const proche = [...ennemis].sort((a, b) => distance(at[pnj.id]!, at[a.id]!) - distance(at[pnj.id]!, at[b.id]!))[0]!;
+    const meuble = metalARonger(p, plan.furniture, at[pnj.id]!, at[proche.id]!);
+    if (!meuble) return false;
+    const r = await ajouterRetouchesAuPlan(supabase, { locationId: scene.locationId, spaceKey: cleDeLaPiece, edits: [{ kind: "break", id: meuble.id }], callerId: params.callerId, changeSource: "user" });
+    if (!r.ok) {
+      console.error("V4-184 : la Destruction de métal n'a pas pu être notée au plan", scene.locationId, r.reason);
+      return false;
+    }
+    plan = { ...plan, furniture: plan.furniture.map((f) => (f.id === meuble.id ? { ...f, broken: true } : f)) };
+    faits.push(`${pnj.label} ronge ${meuble.landmark} (${abilityName(p.nom)}) : le métal tombe en rouille et ouvre un passage vers ${proche.label}.`);
+    return true;
   };
   /**
    * V4-184 — les Rugissements du sphinx valeureux, son action tant qu'un usage reste : le rugissement qui vient (ses
@@ -5278,6 +5311,7 @@ async function jouerTourDesPnjSansSelles(
       if (await auraDeTenebres(pnj)) continue;
       if (await animerLesArbres(pnj)) continue;
       if (await lireLeCoeur(pnj)) continue;
+      if (await rongerLeMetal(pnj)) continue;
       const rugi = await rugir(pnj);
       if (rugi !== null) {
         if (rugi !== "suite") break;

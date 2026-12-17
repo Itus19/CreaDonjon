@@ -24,6 +24,9 @@ import {
   avecOrigineDraconique,
   vueDuCoeurDe,
   cauchemarDe,
+  destructionDeMetalDe,
+  metauxDuPlan,
+  metalARonger,
   issueDuCauchemar,
   elanDIngeniositeDe,
   elanSauveLeJet,
@@ -848,5 +851,23 @@ describe("V4-184 — l'Élan d'ingéniosité du sphinx merveilleux", () => {
     // Deux ratés de peu dans le même lot : sa seule réaction n'en sauve qu'un.
     const deux = resolveEffectList([st, st], ctx(1), { event: "spell_cast", subject: "pj" }, { nextInt: () => 9 });
     expect(deux.filter((e) => e.action === "saving_throw").map((e) => (e.action === "saving_throw" ? e.passed : null))).toEqual([true, false]);
+  });
+});
+
+describe("V4-184 — la Destruction de métal de l'oxydeur", () => {
+  const DETRUIRE = { name: "Destroy Metal", text: "The rust monster touches a nonmagical metal object within 5 feet of itself that isn't being worn or carried. The touch destroys a 1-foot Cube of the object." };
+  const meuble = (id: string, landmark: string, x: number, broken = false) => ({ id, landmark, x, y: 0, w: 1, d: 1, broken });
+  it("sa touche à 1,5 m ; les meubles de métal du plan", () => {
+    expect(destructionDeMetalDe([DETRUIRE])).toEqual({ nom: "Destroy Metal", portee: 1.5 });
+    expect(actionADeclencheur(DETRUIRE)).toBe(true);
+    const meubles = [meuble("g", "une grille", 0), meuble("h", "la herse brisée", 0, true), meuble("p", "une porte en fer", 0), meuble("t", "une table", 0), meuble("c", "le comptoir du bar", 0)];
+    expect(metauxDuPlan(meubles).map((m) => m.id)).toEqual(["g", "p"]);
+  });
+  it("il ronge la grille qui le sépare de l'ennemi, pas celle derrière lui", () => {
+    const p = destructionDeMetalDe([DETRUIRE])!;
+    const devant = meuble("devant", "une grille", 2);
+    const derriere = meuble("derriere", "une grille", -2);
+    expect(metalARonger(p, [derriere, devant], { x: 1.5, y: 0.5 }, { x: 6, y: 0.5 })?.id).toBe("devant");
+    expect(metalARonger(p, [derriere], { x: 1.5, y: 0.5 }, { x: 6, y: 0.5 })).toBeNull();
   });
 });

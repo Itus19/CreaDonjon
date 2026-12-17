@@ -441,3 +441,18 @@ export function actionsBonusDeMonture(actions: readonly { name: string; descript
     return lu && lu.genre === genre && lu.action ? [lu.action] : [];
   });
 }
+
+const MOT_DU_GENRE: Readonly<Record<GenreDeMonture, string>> = { celestial: "(?:celestial|celeste)", fey: "(?:fey|fee)", fiend: "(?:fiend|fielon)" };
+const TYPES_FR: Readonly<Record<string, string>> = { radiants: "radiant", psychiques: "psychic", necrotiques: "necrotic", tranchants: "slashing", perforants: "piercing", contondants: "bludgeoning" };
+
+/**
+ * V4-184 — le type de dégâts que l'action donne à ce genre (« Radiant (Celestial), Psychic (Fey), or Necrotic
+ * (Fiend) damage », « dégâts radiants (Céleste), psychiques (Fée) ou nécrotiques (Fiélon) ») ; `null` : l'action ne
+ * le fait pas suivre le genre.
+ */
+export function typeDeDegatsDuGenre(description: string, genre: GenreDeMonture): string | null {
+  const m = new RegExp(`([a-z]+) \\(${MOT_DU_GENRE[genre]}\\)`).exec(plat(description));
+  if (!m) return null;
+  const mot = m[1]!;
+  return TYPES_FR[mot] ?? (/^(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)$/.test(mot) ? mot : null);
+}

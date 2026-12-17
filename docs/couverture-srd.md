@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 19 |
+| `monster_action` (Action de monstre) | 18 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 26 |
 
@@ -60,7 +60,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 19
+### `monster_action` (Action de monstre) — 18
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Esprit draconique (`draconic-spirit`) : Multiattack
@@ -71,7 +71,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
 - Oni (`oni`) : Shape-Shift
 - Quasit (`quasit`) : Shape-Shift
-- Oxydeur (`rust-monster`) : Destroy Metal
 - Succube (`succubus`) : Shape-Shift
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
 - Vampire (`vampire`) : Shape-Shift

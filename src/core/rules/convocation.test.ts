@@ -5,7 +5,7 @@ import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { actionsBonusDeMonture, genreDeMonture, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
+import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -400,5 +400,18 @@ describe("V4-184 — les actions bonus de la monture d'outre-monde", () => {
       expect(actionsBonusDeMonture(actions, "fey", { "slot.level": 3 }, 14)).toEqual([]);
     }
     expect(actionsBonusDeMonture(fr, "fiend", { "slot.level": 3 }, 14)[0]!.portee).toBe(18);
+  });
+});
+
+describe("V4-184 — le Coup d'outre-monde selon le genre de la monture", () => {
+  it("radiant, psychique ou nécrotique, en anglais comme en français", () => {
+    const en = "Melee Attack Roll: Bonus equals your spell attack modifier, reach 5 ft. Hit: 1d8 plus the spell's level of Radiant (Celestial), Psychic (Fey), or Necrotic (Fiend) damage.";
+    const fr = "Corps à corps : bonus égal à votre modificateur d’attaque des sorts, allonge 1,50 m. Touché : 1d8 plus le niveau du sort dégâts radiants (Céleste), psychiques (Fée) ou nécrotiques (Fiélon).";
+    for (const t of [en, fr]) {
+      expect(typeDeDegatsDuGenre(t, "celestial")).toBe("radiant");
+      expect(typeDeDegatsDuGenre(t, "fey")).toBe("psychic");
+      expect(typeDeDegatsDuGenre(t, "fiend")).toBe("necrotic");
+    }
+    expect(typeDeDegatsDuGenre("Hit: 1d6 Slashing damage.", "fiend")).toBeNull();
   });
 });

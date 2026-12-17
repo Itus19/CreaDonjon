@@ -1324,6 +1324,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     animationDesArbresDe([a]) !== null ||
     cauchemarDe([a]) !== null ||
     elanDIngeniositeDe([a]) !== null ||
+    destructionDeMetalDe([a]) !== null ||
     // V4-184 : le Regard fiélon et le Contact guérisseur de la monture d'outre-monde (Appel de destrier), joués en solo.
     actionBonusDeMonture({ name: a.name, description: a.text }, { "slot.level": 2 }, 10)?.action != null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
@@ -1618,4 +1619,48 @@ export function elanDIngeniositeDe(reactions: readonly ActionDeFiche[]): ProfilD
  */
 export function elanSauveLeJet(total: number, dc: number, bonus: number): boolean {
   return total < dc && total + bonus >= dc;
+}
+
+// ---------------------------------------------------------------------------
+// La Destruction de métal (oxydeur)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeDestructionDeMetal {
+  nom: string;
+  /** La portée de sa touche, en mètres. */
+  portee: number;
+}
+
+const DESTRUCTION_DE_METAL_EN = /^The [\w' -]+? touches a nonmagical metal object within (\d+) feet of itself that isn't being worn or carried\. The touch destroys a 1-foot Cube of the object\.?$/i;
+
+/** V4-184 — la Destruction de métal de l'oxydeur : sa touche ronge un cube de 30 cm d'un objet de métal ni porté ni tenu. */
+export function destructionDeMetalDe(actions: readonly ActionDeFiche[]): ProfilDeDestructionDeMetal | null {
+  for (const a of actions) {
+    const m = DESTRUCTION_DE_METAL_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (m) return { nom: a.name, portee: pieds(Number(m[1])) };
+  }
+  return null;
+}
+
+/**
+ * V4-184 — les meubles de métal du plan (une grille, une herse, des barreaux, une cage, une enclume, une chaîne, ce qui
+ * est « en fer » ou « de métal ») ; un meuble déjà brisé ne compte plus. Choix d'auteur : le nom du meuble le dit.
+ */
+export function metauxDuPlan<T extends Rect>(meubles: readonly T[]): T[] {
+  return meubles.filter(
+    (f) =>
+      !f.broken &&
+      (/\b(grilles?|herses?|portcullis|grates?|barreaux|cages?|enclumes?|anvils?|cha[iî]nes?|chains?|ferronneries?|m[ée]talliques?|metal|iron)\b/i.test(f.landmark) ||
+        /\b(?:en|de) (?:fer|m[ée]tal|acier|bronze|cuivre|fonte)\b/i.test(f.landmark)),
+  );
+}
+
+/**
+ * V4-184 — le meuble de métal que l'oxydeur ronge : à portée de sa touche, et plus près de l'ennemi que lui (il lui
+ * barre le chemin : une grille, une herse) ; le plus près de l'ennemi d'abord. `null` : rien à ronger.
+ */
+export function metalARonger<T extends Rect>(p: ProfilDeDestructionDeMetal, meubles: readonly T[], ici: { x: number; y: number }, ennemi: { x: number; y: number }): T | null {
+  const loin = Math.hypot(ici.x - ennemi.x, ici.y - ennemi.y);
+  const proches = metauxDuPlan(meubles).filter((f) => distanceAuRect(ici, f) <= p.portee + 0.01 && distanceAuRect(ennemi, f) < loin);
+  return [...proches].sort((a, b) => distanceAuRect(ennemi, a) - distanceAuRect(ennemi, b))[0] ?? null;
 }
