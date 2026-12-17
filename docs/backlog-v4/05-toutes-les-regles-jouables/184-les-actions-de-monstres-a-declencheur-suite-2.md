@@ -210,3 +210,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - Sans plan, l'oxydeur ne ronge rien.
   - Les objets posés au sol (une arme lâchée, des chausse-trappes) ne sont pas rongés.
+
+**Ce qui a été fait, suite (17 décembre 2026, 32e tour de la PR 381).**
+- **Domination de l'esprit de l'aboleth** (`dominationDeLEspritDe`, `effetDeDomination`) : sa multiattaque l'utilise après ses Tentacules tant qu'un usage reste (2/jour). Elle vise un ennemi debout à 9 m, pas encore Charmé ni sous un ordre imposé : sa cible du tour d'abord, puis le personnage. La cible fait une sauvegarde de Sagesse DD 16. Ratée, un seul effet la tient :
+  - Charmée, elle suit l'ordre « Sers » : elle se bat pour le camp de l'aboleth (le personnage voit le bandeau de conduite, comme sous Domination de personne) ;
+  - elle refait la sauvegarde chaque fois qu'elle subit des dégâts ;
+  - l'effet finit quand l'aboleth tombe (`endsOn: dies` de la source). Au passage des PNJ qui suit, une source à 0 PV ou sortie du combat fait tomber ces effets (`finissentALaMortDe`).
+- **Limites** :
+  - Pas de fenêtre de réaction du personnage sur cette sauvegarde (Contre-charme, Indomptable).
+  - Le contrôle n'a pas de limite de 18 m, et la sauvegarde ne se refait pas toutes les 24 heures loin de l'aboleth.
+  - Dévorer les souvenirs n'est pas encore cité par cette multiattaque (« uses either … or … if available »).

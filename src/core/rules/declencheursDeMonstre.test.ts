@@ -24,6 +24,9 @@ import {
   avecOrigineDraconique,
   vueDuCoeurDe,
   cauchemarDe,
+  dominationDeLEspritDe,
+  effetDeDomination,
+  finissentALaMortDe,
   destructionDeMetalDe,
   metauxDuPlan,
   metalARonger,
@@ -869,5 +872,21 @@ describe("V4-184 — la Destruction de métal de l'oxydeur", () => {
     const derriere = meuble("derriere", "une grille", -2);
     expect(metalARonger(p, [derriere, devant], { x: 1.5, y: 0.5 }, { x: 6, y: 0.5 })?.id).toBe("devant");
     expect(metalARonger(p, [derriere], { x: 1.5, y: 0.5 }, { x: 6, y: 0.5 })).toBeNull();
+  });
+});
+
+describe("V4-184 — la Domination de l'esprit de l'aboleth", () => {
+  const DOMINER = {
+    name: "Dominate Mind (2/Day)",
+    text: "Wisdom Saving Throw: DC 16, one creature the aboleth can see within 30 feet. Failure: The target has the Charmed condition until the aboleth dies or is on a different plane of existence from the target. While Charmed, the target acts as an ally to the aboleth and is under its control while within 60 feet of it. In addition, the aboleth and the target can communicate telepathically with each other over any distance. The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the aboleth, ending the effect on itself on a success.",
+  };
+  it("Sagesse DD 16 à 9 m ; Charmé, l'ordre « Sers », la sauvegarde à chaque dégât, la fin à sa mort", () => {
+    const p = dominationDeLEspritDe([DOMINER])!;
+    expect(p).toEqual({ nom: "Dominate Mind (2/Day)", ability: "wis", dc: 16, portee: 9 });
+    expect(actionADeclencheur(DOMINER)).toBe(true);
+    const e = effetDeDomination(p, { cle: "dominate-mind", porteur: "pj", source: "participant:p-abo", round: 2 });
+    expect(e).toMatchObject({ conditions: ["charmed"], conduct: { order: "serve" }, repeatSave: { ability: "wis", dc: 16, on: "damage_taken" }, endsOn: [{ event: "dies", subject: "source" }], remainingRounds: null });
+    expect(finissentALaMortDe([e], new Set(["participant:p-abo"]))).toEqual(["participant:p-abo"]);
+    expect(finissentALaMortDe([e], new Set(["participant:autre"]))).toEqual([]);
   });
 });

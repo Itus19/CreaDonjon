@@ -6,6 +6,7 @@ import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
 import { npcSaveActionFromText, petrificationALaTouche, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
+import type { ActiveDurableEffect } from "./durableEffects";
 import { actionBonusDeMonture } from "./convocation";
 import type { Modifier } from "../schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "../schemas/rule-blocks/effectVocabulary";
@@ -1325,6 +1326,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     cauchemarDe([a]) !== null ||
     elanDIngeniositeDe([a]) !== null ||
     destructionDeMetalDe([a]) !== null ||
+    dominationDeLEspritDe([a]) !== null ||
     // V4-184 : le Regard fiélon et le Contact guérisseur de la monture d'outre-monde (Appel de destrier), joués en solo.
     actionBonusDeMonture({ name: a.name, description: a.text }, { "slot.level": 2 }, 10)?.action != null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
@@ -1663,4 +1665,65 @@ export function metalARonger<T extends Rect>(p: ProfilDeDestructionDeMetal, meub
   const loin = Math.hypot(ici.x - ennemi.x, ici.y - ennemi.y);
   const proches = metauxDuPlan(meubles).filter((f) => distanceAuRect(ici, f) <= p.portee + 0.01 && distanceAuRect(ennemi, f) < loin);
   return [...proches].sort((a, b) => distanceAuRect(ennemi, a) - distanceAuRect(ennemi, b))[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// La Domination de l'esprit (aboleth)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeDomination {
+  nom: string;
+  ability: Ability;
+  dc: number;
+  /** La portée, en mètres (« within 30 feet »). */
+  portee: number;
+}
+
+const DOMINATION_EN =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), one creature the [\w' -]+? can see within (\d+) feet\. Failure: The target has the Charmed condition until the [\w' -]+? dies or is on a different plane of existence from the target\. While Charmed, the target acts as an ally to the [\w' -]+? and is under its control\b.*\brepeats the save whenever it takes damage\b/i;
+
+/**
+ * V4-184 — la Domination de l'esprit de l'aboleth (2/jour, citée par sa multiattaque) : une sauvegarde à 9 m ;
+ * ratée, la cible est Charmée et se bat pour son camp tant qu'il vit ; elle refait la sauvegarde à chaque dégât subi.
+ */
+export function dominationDeLEspritDe(actions: readonly ActionDeFiche[]): ProfilDeDomination | null {
+  for (const a of actions) {
+    const m = DOMINATION_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    const ability = m ? CARACS[m[1]!.toLowerCase()] : undefined;
+    if (m && ability) return { nom: a.name, ability, dc: Number(m[2]), portee: pieds(Number(m[3])) };
+  }
+  return null;
+}
+
+/**
+ * V4-184 — l'effet de la Domination : Charmé, l'ordre « Sers » (le porteur se bat pour le camp de sa source,
+ * `conduite.ts`), la sauvegarde refaite à chaque dégât subi, et la fin quand la source meurt (`dies`). Sans durée :
+ * « until the aboleth dies ».
+ */
+export function effetDeDomination(p: ProfilDeDomination, x: { cle: string; porteur: string; source: string; round: number | null }): ActiveDurableEffect {
+  return {
+    instanceId: `domination:${x.cle}:${x.porteur}`,
+    effectId: x.cle,
+    activationId: `domination:${x.cle}`,
+    label: abilityName(p.nom),
+    bearer: x.porteur,
+    source: x.source,
+    conditions: ["charmed"],
+    modifiers: [],
+    concentration: false,
+    endsOn: [{ event: "dies", subject: "source" }],
+    remainingRounds: null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: x.round,
+    repeatSave: { ability: p.ability, dc: p.dc, on: "damage_taken" },
+    conduct: { order: "serve" },
+  };
+}
+
+/** V4-184 : les effets dont la source est tombée et qui finissent à sa mort (« until the aboleth dies »). */
+export function finissentALaMortDe(effets: readonly Pick<ActiveDurableEffect, "source" | "endsOn">[], sourcesTombees: ReadonlySet<string>): string[] {
+  return [...new Set(effets.filter((e) => sourcesTombees.has(e.source) && e.endsOn.some((f) => f.event === "dies" && f.subject === "source")).map((e) => e.source))];
 }

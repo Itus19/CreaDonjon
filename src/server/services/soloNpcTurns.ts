@@ -130,6 +130,10 @@ import {
   issueDuCauchemar,
   destructionDeMetalDe,
   metalARonger,
+  dominationDeLEspritDe,
+  effetDeDomination,
+  finissentALaMortDe,
+  type ProfilDeDomination,
   type ProfilDeDestructionDeMetal,
   type ProfilDeCauchemar,
   type ProfilDAuraDeTenebres,
@@ -460,6 +464,7 @@ async function jouerTourDesPnjSansSelles(
   const vuesDuCoeur = new Map<string, ProfilDeVueDuCoeur>();
   const cauchemars = new Map<string, ProfilDeCauchemar>();
   const destructionsDeMetal = new Map<string, ProfilDeDestructionDeMetal>();
+  const dominations = new Map<string, ProfilDeDomination>();
   /** V4-184 : l'Animation des arbres (sylvanien), par fiche. */
   const animationsDesArbres = new Map<string, ProfilDAnimationDesArbres>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
@@ -543,6 +548,8 @@ async function jouerTourDesPnjSansSelles(
     if (cauchemar) cauchemars.set(b.entity_id, cauchemar);
     const ronger = destructionDeMetalDe(parsed.data.actions);
     if (ronger) destructionsDeMetal.set(b.entity_id, ronger);
+    const domination = dominationDeLEspritDe(parsed.data.actions);
+    if (domination) dominations.set(b.entity_id, domination);
     const animation = animationDesArbresDe(parsed.data.actions);
     if (animation) animationsDesArbres.set(b.entity_id, animation);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
@@ -1263,6 +1270,22 @@ async function jouerTourDesPnjSansSelles(
       const e = effectFromRow(r, `participant:${r.combat_participant_id}`);
       return e ? [{ ligneId: r.combat_participant_id as string, e }] : [];
     });
+  // V4-184 : ce qui finit à la mort de sa source (Domination de l'esprit de l'aboleth) tombe dès qu'elle est tombée,
+  // tuée par le personnage depuis le dernier passage ; sa ligne relue à 0 PV ou disparue du combat.
+  const sourcesTombees = new Set(
+    [...effetsDuPj, ...effetsDesPnj.map((x) => x.e)].flatMap((e) =>
+      e.source.startsWith("participant:") && !lignes.some((l) => `participant:${l.id}` === e.source && (l.hp_current ?? 0) > 0) ? [e.source] : [],
+    ),
+  );
+  const mortes = finissentALaMortDe([...effetsDuPj, ...effetsDesPnj.map((x) => x.e)], sourcesTombees);
+  if (mortes.length > 0) {
+    const partis = await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: mortes.map((subject) => ({ kind: "game_event" as const, event: "dies" as const, subject })), callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+    const fini = (e: ActiveDurableEffect) => mortes.includes(e.source) && e.endsOn.some((f) => f.event === "dies" && f.subject === "source");
+    for (const e of partis) faits.push(`${e.label} prend fin : sa source est tombée.`);
+    for (let i = effetsDuPj.length - 1; i >= 0; i--) if (fini(effetsDuPj[i]!)) effetsDuPj.splice(i, 1);
+    for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (fini(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
+    pjSousConduite = effetsDuPj.some((e) => e.conduct);
+  }
   const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
   /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
   const sommeils = new Map<string, string[]>();
@@ -2941,8 +2964,55 @@ async function jouerTourDesPnjSansSelles(
       faits.push(await pousseeDuPnj(pnj, l, vitesse, { quoi: `${abilityName(chant.cap.name)} (envoûtement)`, sens: "attirer", sansLimiteDeTaille: true }));
     }
   };
+  /**
+   * V4-184 — la Domination de l'esprit de l'aboleth (2/jour), que sa multiattaque utilise « si elle est disponible » à
+   * la place de Dévorer les souvenirs : un ennemi debout à 9 m (sans plan, toujours), pas encore Charmé ni sous un ordre
+   * imposé, sa cible du tour d'abord, puis le personnage, fait une sauvegarde de Sagesse. Ratée : Charmé, il se bat pour
+   * le camp de l'aboleth (l'ordre « Sers ») tant qu'il vit, et refait la sauvegarde à chaque dégât subi (un seul effet,
+   * `effetDeDomination`). Vrai s'il l'a tentée (son usage est dépensé, réussie ou non).
+   */
+  const dominer = async (pnj: CombatParticipantRow, visee: CombatParticipantRow): Promise<boolean> => {
+    const d = pnj.entity_id ? dominations.get(pnj.entity_id) : undefined;
+    if (!d) return false;
+    const cle = abilityKey(d.nom);
+    if (!usageDisponible(pnj)(cle)) return false;
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const prend = (l: CombatParticipantRow) =>
+      l.id !== pnj.id && campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l) && !clesDEtats(l).includes("charmed") && !(l.id === pj.id ? pjSousConduite : conduites.has(l.id)) && loin(l) <= d.portee + 0.01;
+    const cible = prend(visee) ? visee : lignes.filter(prend).sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id) || loin(a) - loin(b))[0];
+    if (!cible) return false;
+    usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
+    const bonus = await sauvegardeDe(cible, d.ability);
+    const avantage = cible.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, d.ability, etatsActuels(cible)) === "advantage";
+    const jet = resoudreJetPnj(bonus, d.dc, serverRng, avantage ? "advantage" : null);
+    const nom = abilityName(d.nom);
+    const lu = `sauvegarde de ${ABILITY_LABELS[d.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${d.dc}`;
+    if (jet.reussi) {
+      faits.push(`${pnj.label} tente de dominer l'esprit de ${cible.label} (${nom} ; ${lu}) : ${cible.label} lui résiste.`);
+      return true;
+    }
+    const parEntite = cible.id === pj.id && pj.entity_id !== null;
+    const effet = effetDeDomination(d, { cle, porteur: parEntite ? pj.entity_id! : `participant:${cible.id}`, source: `participant:${pnj.id}`, round: combat.round });
+    const row = effectToRow(effet, cle);
+    const ecrit = await insertFeatureEffect(supabase, {
+      campaignId: params.campaignId,
+      bearer: parEntite ? { entityId: pj.entity_id! } : { participantId: cible.id },
+      label: row.label,
+      sourceKey: row.source_key,
+      modifiers: row.modifiers as unknown as Json,
+      duration: row.duration as unknown as Json,
+      payload: row.payload as unknown as Json,
+    });
+    await toucher(cible, 0, ["charmed"]);
+    if (cible.id === pj.id) pjSousConduite = true;
+    else conduites.set(cible.id, { ...effet, instanceId: ecrit.id });
+    faits.push(`${pnj.label} domine l'esprit de ${cible.label} (${nom} ; ${lu}) : Charmé, ${cible.label} se bat pour son camp tant que ${pnj.label} vit, et refait la sauvegarde à chaque blessure.`);
+    return true;
+  };
   /** V4-184 — après ses attaques, la capacité que sa multiattaque utilise en plus (Regard effroyable de la momie). Rend `true` si le tour s'arrête. */
   const capacitesCiteesApres = async (pnj: CombatParticipantRow, cible: CombatParticipantRow): Promise<boolean> => {
+    // V4-184 : « uses either Consume Memories or Dominate Mind if available » : la Domination d'abord, tant qu'elle reste.
+    if ((pv.get(pnj.id) ?? 0) > 0 && (await dominer(pnj, cible))) return false;
     const caps = pnj.entity_id ? capacitesDeMultiattaque.get(pnj.entity_id) : undefined;
     if (!caps || (pv.get(pnj.id) ?? 0) <= 0) return false;
     for (const cap of caps) {

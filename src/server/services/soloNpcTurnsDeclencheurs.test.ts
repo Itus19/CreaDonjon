@@ -406,6 +406,17 @@ FICHES.incube = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.aboleth = {
+  __v: 1, size: "Large", creature_type: "Aberration", ac: { value: 17 }, hp: { value: 150 }, speed: "3 m, nage 12 m",
+  abilities: { str: 21, dex: 9, con: 15, int: 18, wis: 15, cha: 18 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The aboleth makes two Tentacle attacks and uses either Consume Memories or Dominate Mind if available." },
+    { name: "Tentacle", text: "Melee Attack Roll: +9, reach 15 ft. Hit: 12 (2d6 + 5) Bludgeoning damage." },
+    { name: "Consume Memories", text: "Intelligence Saving Throw: DC 16, one creature within 30 feet that is Charmed or Grappled by the aboleth. Failure: 10 (3d6) Psychic damage." },
+    { name: "Dominate Mind (2/Day)", text: "Wisdom Saving Throw: DC 16, one creature the aboleth can see within 30 feet. Failure: The target has the Charmed condition until the aboleth dies or is on a different plane of existence from the target. While Charmed, the target acts as an ally to the aboleth and is under its control while within 60 feet of it. In addition, the aboleth and the target can communicate telepathically with each other over any distance. The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the aboleth, ending the effect on itself on a success.", play: { cost: "action", usage: { kind: "per_day", times: 2 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
 let sacDuPj: { data: { items: unknown[] } } | null = null;
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
@@ -1141,5 +1152,33 @@ describe("V4-184 — le Cauchemar de l'incube", () => {
     lignes = [pj(), { ...incube(), resources_used: { nightmare: 1 } } as Ligne];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("cauchemar");
+  });
+});
+
+describe("V4-184 — la Domination de l'esprit de l'aboleth", () => {
+  const aboleth = (): Ligne => ({ id: "p-abo", entity_id: "aboleth", label: "l'aboleth", is_ally: false, initiative: 10, display_order: 1, hp_current: 150, hp_max: 150, ac: 17, conditions: [], pos_x: null, pos_y: null });
+  it("après ses Tentacules, il domine le personnage : Charmé, l'ordre « Sers », la sauvegarde à chaque dégât", async () => {
+    lignes = [pj(), aboleth()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'aboleth domine l'esprit de Ysolde (Dominate Mind ; sauvegarde de Sagesse : 10 (dé : 10) contre DD 16)");
+    expect(faits).not.toContain("Consume Memories");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "charmed" });
+    expect(effetsPoses[0]).toMatchObject({ bearer: { entityId: "pj" }, payload: expect.objectContaining({ conditions: ["charmed"], conduct: { order: "serve" }, repeatSave: expect.objectContaining({ on: "damage_taken", dc: 16 }), endsOn: [{ event: "dies", subject: "source" }] }) });
+  });
+  it("ses deux usages dépensés : pas de Domination", async () => {
+    lignes = [pj(), { ...aboleth(), resources_used: { "dominate-mind": 2 } } as Ligne];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("domine l'esprit");
+    expect(faits).toContain("l'aboleth attaque Ysolde avec Tentacle");
+  });
+  it("l'aboleth tombé : la Domination prend fin", async () => {
+    const domine = { ...pj(), id: "p-garde", entity_id: null, label: "le garde", is_ally: false } as Ligne;
+    lignes = [pj(), domine];
+    const { effetDeDomination } = await import("@/src/core/rules/declencheursDeMonstre");
+    const { effectToRow } = await import("@/src/core/rules/durableEffects");
+    const e = effetDeDomination({ nom: "Dominate Mind (2/Day)", ability: "wis", dc: 16, portee: 9 }, { cle: "dominate-mind", porteur: "participant:p-garde", source: "participant:p-abo", round: 1 });
+    effetsEnBase = [{ ...effectToRow(e, "dominate-mind"), id: "e-dom", entity_id: null, combat_participant_id: "p-garde" } as never];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(expirations).toContainEqual([{ kind: "game_event", event: "dies", subject: "participant:p-abo" }]);
   });
 });
