@@ -7,7 +7,7 @@ import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
-import { entreesDuJournal, avecSecondsToursCompacts, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { entreesDuJournal, avecSecondsToursCompacts, monturesEnRetrait, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { usePeintureDesObstacles } from "./usePeintureDesObstacles";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
@@ -116,7 +116,8 @@ export default function EcranDeBataille({
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
-  const lignes = avecSecondsToursCompacts(lignesCompactes(participants, actifId, conduites), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" });
+  // V4-188 : la monture contrôlée sous son cavalier.
+  const lignes = monturesEnRetrait(avecSecondsToursCompacts(lignesCompactes(participants, actifId, conduites), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" }), participants);
   const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
 
   return (

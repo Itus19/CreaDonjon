@@ -39,6 +39,7 @@ import { interveneOnRoll, nomsDesReactions, selfReactorPool, zReactionDAllie } f
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
+import { selleApresLaSauvegarde } from "@/src/server/services/selleALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
@@ -396,6 +397,22 @@ export async function answerSaveRequest(
     if (callerIsGm) await updateCombatParticipant(supabase, request.target_id, { position: retour });
     else await applySignedEngineChange(supabase, { campaignId: request.campaign_id, changes: [{ kind: "position", id: request.target_id, position: retour }] });
   };
+  // V4-188 (esquisse 1A) : la sauvegarde de chute du cavalier : la selle se tranche (ratée, il la quitte, À terre).
+  const selle = async (callerIsGm: boolean): Promise<string[]> => {
+    const s = effect.data.selle;
+    if (!s || !request.combat_id || request.target_kind !== "participant") return [];
+    const fait = await selleApresLaSauvegarde(supabase, {
+      campaignId: request.campaign_id,
+      combatId: request.combat_id,
+      cavalierId: request.target_id,
+      cause: s.cause,
+      reussie: passed,
+      userId: params.callerId,
+      callerIsGm,
+      mine: callerIsGm ? null : request.target_entity_id,
+    });
+    return fait ? [fait] : [];
+  };
   // V4-168 : la sauvegarde de concentration d'un PJ touché à la table ; ratée, sa concentration tombe.
   const concentrationDemandee = effect.data.concentration;
   const apresConcentration = async (): Promise<string[]> =>
@@ -475,6 +492,7 @@ export async function answerSaveRequest(
     }
     await tenir(false);
     await revenir(false);
+    hints.push(...(await selle(false)));
     hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
     // V4-168 : ses dégâts touchent sa concentration ; la sauvegarde de Constitution lui est demandée par un changement signé.
     const perte = outcome.applied.changes.find((c) => c.kind === "hp" && c.who === request.target_entity_id);
@@ -537,6 +555,7 @@ export async function answerSaveRequest(
   });
   await tenir(true);
   await revenir(true);
+  hints.push(...(await selle(true)));
   hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));
   return { ok: true, passed, natural, total, changes: outcome.changes, hints: [...hints, ...outcome.hints, ...(await apresConcentration())], ignored: outcome.ignored, rollWindowId: null, ...avecAnnonces };
 }

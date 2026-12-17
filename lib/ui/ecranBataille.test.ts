@@ -103,3 +103,15 @@ describe("avecSecondsToursCompacts (V4-126)", () => {
     expect(avecSecondsToursCompacts(lignesCompactes(ps, "a"), ps, [], { turnIndex: 0, enCours: true })).toHaveLength(3);
   });
 });
+
+describe("V4-188 (esquisse 1A) : la monture contrôlée dans l'ordre compact", () => {
+  it("passe sous son cavalier, en retrait", async () => {
+    const { monturesEnRetrait } = await import("./ecranBataille");
+    const l = (id: string) => ({ id, rang: 1, nom: id, ca: null, premierEtat: null, autresEtats: 0, pv: null, anneau: null, actif: false, horsCombat: false, conduite: null }) as unknown as import("./ecranBataille").LigneCompacte;
+    const participants = [
+      { id: "cheval", conditions: ["monture_de:pj:controlee"] },
+      { id: "pj", conditions: ["en_selle_sur:cheval:9"] },
+    ] as unknown as Parameters<typeof monturesEnRetrait>[1];
+    expect(monturesEnRetrait([l("cheval"), l("pj")], participants).map((x) => [x.id, x.enRetrait ?? false])).toEqual([["pj", false], ["cheval", true]]);
+  });
+});

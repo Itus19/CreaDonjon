@@ -1,6 +1,6 @@
 # ADR 0175 — Le lien cavalier-monture et les combats particuliers
 
-**Statut** : proposée (V4-188, 16 décembre 2026).
+**Statut** : acceptée (V4-188, 16 décembre 2026 ; la table le 17, esquisses 1A et 3A choisies par l'auteur).
 
 **Contexte.** Le SRD 5.2.1 (« Combat monté », « Combat sous l'eau ») demande trois données que le jeu n'avait pas : qui porte qui, qui est sous l'eau, et l'abri quand les positions ne sont pas posées sur le plan.
 
@@ -12,4 +12,7 @@
 - Sous l'eau : marque `sous_l_eau` sur une ligne (la table), et en solo le personnage plongé (`scene.sousLEau`) avec quiconque se bat à son contact ; `applyResolvedEffects` leur ajoute la Résistance au feu.
 - Sans positions, les éléments de la pièce, son nom et celui du lieu donnent un abri (mots dans `armes-et-armures-2024.json`) à une cible qui n'est pas au contact de son attaquant.
 
-**Conséquences.** Rien à migrer ; le lien se lit en mémoire avec les lignes déjà chargées. Une monture de PNJ (un cavalier ennemi) et la table attendent les esquisses de V4-188.
+- À la table (esquisse 1A) : les mêmes marques, posées par la route `combats/[id]/selle` (monter, descendre, ordres, bascule Contrôlée / Libre du MJ). `moveTurn` saute la monture contrôlée ; l'écran la montre en retrait sous son cavalier. Les deux jetons n'en font qu'un : celui qui bouge emmène l'autre. La chute d'un PJ passe par la fenêtre de sauvegarde habituelle (effet `selle`, marque d'attente `selle_en_peril`) ; un PNJ la jette au serveur. Elle se demande après les états du MJ, un jet ciblé, une poussée, et à la bascule de tour en filet. L'ordre d'une monture se date sur le compte de tour du cavalier (`monture:action`).
+- Sous l'eau à la table (esquisse 3A) : le MJ pose la marque comme un état.
+
+**Conséquences.** Rien à migrer ; le lien se lit en mémoire avec les lignes déjà chargées. Un cavalier poussé quitte la selle (la règle n'en dit rien : lecture retenue). Un cavalier qui tombe garde la place de sa monture sur le plan ; la table le déplace.

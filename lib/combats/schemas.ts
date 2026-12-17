@@ -364,3 +364,14 @@ export const monsterCastSchema = z
     legendaire: z.string().min(1).max(200).optional(),
   })
   .strict();
+
+/** V4-188 (esquisse 1A) — un geste de selle à la table : monter (sur `montureId`), descendre, un ordre à la monture contrôlée, ou la bascule du MJ. */
+export const selleSchema = z
+  .object({
+    participantId: z.string().uuid(),
+    geste: z.enum(["monter", "descendre", "dash", "disengage", "dodge", "controlee", "libre"]),
+    montureId: z.string().uuid().optional(),
+  })
+  .strict()
+  .refine((s) => s.geste !== "monter" || s.montureId !== undefined, { message: "La monture manque." });
+export type SelleInput = z.infer<typeof selleSchema>;

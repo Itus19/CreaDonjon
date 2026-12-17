@@ -45,7 +45,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
-import { lireSelle, MARQUE_SELLE_SECOUEE } from "@/src/core/rules/combatsParticuliers";
+import { lireSelle, MARQUE_SELLE_SECOUEE, montureControlee, porteurDeLEsquive } from "@/src/core/rules/combatsParticuliers";
 import { avecHauteur } from "@/src/core/rules/enVol";
 import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rules/creatureRecharge";
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
@@ -670,6 +670,8 @@ async function moveTurn(
   // V4-107 : un objet de sort (l'Arme spirituelle) n'a pas de tour ; sa frappe est une action Bonus du lanceur.
   const out = orderParticipants(participants).map((p) =>
     estObjetDeSort(p) ||
+    // V4-188 : une monture contrôlée n'a plus de tour à elle ; elle agit à celui de son cavalier.
+    montureControlee(Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : []) ||
     // V4-115 : le troll tombé à 0 PV garde son tour, où il régénère, ou meurt (sa marque, posée à sa chute).
     (isOutOfFight({ isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), hpCurrent: p.hp_current, hpMax: p.hp_max }) && !(Array.isArray(p.conditions) && p.conditions.includes(MARQUE_REGENERE_A_ZERO)))
   );
@@ -726,7 +728,8 @@ async function moveTurn(
     for (const p of participants) {
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       // V4-66 : l'esquive tombe au début du tour de la ligne qui la porte.
-      const eteintes = expiredMasteryMarkers(etats, { ...bornes, bearer: p.id });
+      // V4-188 : celle d'une monture contrôlée, au début du tour de son cavalier.
+      const eteintes = expiredMasteryMarkers(etats, { ...bornes, bearer: porteurDeLEsquive(p.id, etats) });
       if (eteintes.length === 0) continue;
       await patchCombatParticipant(supabase, {
         participantId: p.id,

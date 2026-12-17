@@ -1,4 +1,5 @@
 import { epuisementDesEtats } from "./epuisement";
+import { libelleDeCombatParticulier } from "./combatsParticuliers";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
@@ -223,6 +224,9 @@ export function conditionLabel(condition: string): string {
   // V4-182 : en l'air à la table (« En l'air : 6 m »).
   const enVol = libelleEnVol(condition);
   if (enVol) return enVol;
+  // V4-188 : le combat monté et l'eau (« En selle », « Monture contrôlée », « Sous l'eau »).
+  const particulier = libelleDeCombatParticulier(condition);
+  if (particulier) return particulier;
   if (lireDefenseMultiattaque(condition)) return "Défense contre les attaques multiples";
   if (condition === MARQUE_HESITATION) return "Hésitant";
   if (condition === MARQUE_OUVERTURE) return "Ébranlé";

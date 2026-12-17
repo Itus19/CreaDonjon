@@ -15,6 +15,13 @@ import {
   lireGesteDeSelle,
   MARQUE_SOUS_L_EAU,
   sousLEauParMarque,
+  causeDeChute,
+  porteurDeLEsquive,
+  apresLaSauvegardeDeSelle,
+  MARQUE_SELLE_SECOUEE,
+  MARQUE_CHUTE_DEMANDEE,
+  libelleDeCombatParticulier,
+  sansMarquesDeSelle,
 } from "./combatsParticuliers";
 import { adjustDamage } from "./turn";
 import { GESTES_DE_SELLE_FR } from "../../i18n/fr";
@@ -141,5 +148,34 @@ describe("V4-188 — le combat monté", () => {
     expect(chuteDeSelle("monture_deplacee")).toMatchObject({ dd: 10, caracteristique: "dex" });
     expect(chuteDeSelle("monture_a_terre")).toMatchObject({ dd: 10, caracteristique: "dex" });
     expect(chuteDeSelle("cavalier_a_terre")).toMatchObject({ dd: 10, caracteristique: "dex" });
+  });
+  it("à la table : la cause d'une chute se lit sur les deux lignes, une seule fois tant que la demande attend", () => {
+    expect(causeDeChute([], [MARQUE_SELLE_SECOUEE])).toBe("monture_deplacee");
+    expect(causeDeChute([], ["prone", MARQUE_SELLE_SECOUEE])).toBe("monture_a_terre");
+    expect(causeDeChute(["prone"], [])).toBe("cavalier_a_terre");
+    expect(causeDeChute([], [])).toBeNull();
+    expect(causeDeChute(["prone", MARQUE_CHUTE_DEMANDEE], [])).toBeNull();
+  });
+  it("l'esquive d'une monture contrôlée tombe au début du tour de son cavalier", () => {
+    const { monture } = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: true });
+    expect(porteurDeLEsquive("m1", [monture])).toBe("c1");
+    const libre = marquesDeSelle({ cavalierId: "c1", montureId: "m1", controlee: false });
+    expect(porteurDeLEsquive("m1", [libre.monture])).toBe("m1");
+    expect(porteurDeLEsquive("x", [])).toBe("x");
+  });
+  it("après la sauvegarde : ratée il quitte la selle À terre ; réussie il reste, sauf si sa monture tombe", () => {
+    expect(apresLaSauvegardeDeSelle("monture_deplacee", false)).toEqual({ quitte: true, aTerre: true });
+    expect(apresLaSauvegardeDeSelle("cavalier_a_terre", true)).toEqual({ quitte: false, aTerre: false });
+    expect(apresLaSauvegardeDeSelle("monture_deplacee", true)).toEqual({ quitte: false, aTerre: false });
+    expect(apresLaSauvegardeDeSelle("monture_a_terre", true)).toEqual({ quitte: true, aTerre: false });
+  });
+  it("les marques se lisent en français sur la ligne", () => {
+    expect(libelleDeCombatParticulier("sous_l_eau")).toBe("Sous l'eau");
+    expect(libelleDeCombatParticulier("en_selle_sur:m1:9")).toBe("En selle");
+    expect(libelleDeCombatParticulier("monture_de:c1:controlee")).toBe("Monture contrôlée");
+    expect(libelleDeCombatParticulier("prone")).toBeNull();
+  });
+  it("les marques de selle ne sont pas des états à montrer ; Sous l'eau, si", () => {
+    expect(sansMarquesDeSelle(["en_selle_sur:m1", "selle_en_peril", "prone", "sous_l_eau"])).toEqual(["prone", "sous_l_eau"]);
   });
 });

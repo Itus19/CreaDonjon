@@ -216,6 +216,38 @@ export function chuteDeSelle(cause: CauseDeChute): { dd: number; caracteristique
   return { dd: donnees.monte.ddChute, caracteristique: "dex", raison: RAISON_DE_CHUTE[cause] };
 }
 
+/** À la table : la sauvegarde de chute du cavalier est demandée, et attend sa réponse (rien ne la redemande). */
+export const MARQUE_CHUTE_DEMANDEE = "selle_en_peril";
+
+/**
+ * Ce qui fait tomber le cavalier, lu sur sa ligne et celle de sa monture :
+ * la monture À terre, déplacée de force, ou lui-même À terre. `null` si rien,
+ * ou si la sauvegarde est déjà demandée (la table attend la réponse).
+ */
+export function causeDeChute(cavalier: readonly string[], monture: readonly string[]): CauseDeChute | null {
+  if (cavalier.includes(MARQUE_CHUTE_DEMANDEE)) return null;
+  if (monture.includes("prone")) return "monture_a_terre";
+  if (monture.includes(MARQUE_SELLE_SECOUEE)) return "monture_deplacee";
+  if (cavalier.includes("prone")) return "cavalier_a_terre";
+  return null;
+}
+
+/**
+ * La sauvegarde tranchée : ratée, il quitte la selle et tombe À terre ;
+ * réussie, il reste en selle (et ne reste pas À terre), sauf si sa monture
+ * tombe : il saute alors à terre et retombe sur ses pieds.
+ */
+export function apresLaSauvegardeDeSelle(cause: CauseDeChute, reussie: boolean): { quitte: boolean; aTerre: boolean } {
+  if (!reussie) return { quitte: true, aTerre: true };
+  return { quitte: cause === "monture_a_terre", aTerre: false };
+}
+
+/** La ligne dont le début de tour éteint l'esquive : le cavalier, pour une monture contrôlée (elle n'a plus de tour à elle). */
+export function porteurDeLEsquive(ligneId: string, etats: readonly string[]): string {
+  const s = lireSelle(etats);
+  return s?.role === "monture" && s.controlee ? s.autreId : ligneId;
+}
+
 export const GESTES_DE_SELLE = ["monter", "descendre", "dash", "disengage", "dodge", "autre"] as const;
 export type GesteDeSelle = (typeof GESTES_DE_SELLE)[number];
 
@@ -227,4 +259,23 @@ export type GesteDeSelle = (typeof GESTES_DE_SELLE)[number];
 export function lireGesteDeSelle(texte: string, lexique: Readonly<Record<GesteDeSelle, readonly string[]>>): { geste: GesteDeSelle; reste: string } | null {
   const lue = premiereTournure(texte, lexique, GESTES_DE_SELLE);
   return lue ? { geste: lue.cle, reste: lue.reste } : null;
+}
+
+/**
+ * Le libellé d'une marque du combat monté ou de l'eau, lu sur la ligne (« En
+ * selle », « Monture contrôlée », « Sous l'eau ») ; `null` pour une autre.
+ */
+export function libelleDeCombatParticulier(condition: string): string | null {
+  if (condition === MARQUE_SOUS_L_EAU) return "Sous l'eau";
+  if (condition === MARQUE_SELLE_SECOUEE) return "Selle secouée";
+  if (condition === MARQUE_CHUTE_DEMANDEE) return "Doit tenir en selle";
+  const s = lireSelle([condition]);
+  if (!s) return null;
+  if (s.role === "cavalier") return "En selle";
+  return s.controlee ? "Monture contrôlée" : "Monture libre";
+}
+
+/** Les marques de selle, montrées par la ligne « Monter… » du volet et non parmi les états (« Sous l'eau » y reste). */
+export function sansMarquesDeSelle(conditions: readonly string[]): string[] {
+  return conditions.filter((c) => c !== MARQUE_SELLE_SECOUEE && c !== MARQUE_CHUTE_DEMANDEE && !lireSelle([c]));
 }
