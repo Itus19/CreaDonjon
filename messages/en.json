@@ -2453,6 +2453,7 @@
     }
   },
   "initiative": {
+    "bouclierMaudit": "{nom}'s shield: within 3 m of the target?",
     "delaiDansLeDelai": "within the limit",
     "delaiDepasse": "too late",
     "delaiInconnu": "time unknown",

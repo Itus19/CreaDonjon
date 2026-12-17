@@ -454,3 +454,29 @@ describe("V4-175 (esquisse A) — la pastille du délai d'un sort qui relève", 
     expect(pre.cibles?.[0]?.pastille).toEqual({ texte: "délai dépassé", ton: "ko" });
   });
 });
+
+describe("preReglageCible — bouclier maudit à la table sans positions (V4-95, esquisse A)", () => {
+  const boucliers = { porteurs: [{ id: "leonie", label: "Léonie" }], libelle: (nom: string) => `Bouclier de ${nom} : à 3 m de la cible ?` };
+  const rate = { ...reponseTouche("worg"), verdict: "miss", chained: null };
+  const corpsEnvoye = (f: ReturnType<typeof vi.fn>) => JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body);
+
+  it("une attaque du MJ propose une pastille par porteur sans position ; cochée, le tir part avec `attirePar`", async () => {
+    const preset = preReglageCible(parametres({ boucliers }));
+    expect(preset.pastilles?.map((p) => p.libelle)).toEqual(["Bouclier de Léonie : à 3 m de la cible ?"]);
+    const f = reponduPar(rate);
+    await preset.lancer?.("worg", { avantage: "normal", pastilles: ["bouclier:leonie"] });
+    expect(corpsEnvoye(f).attirePar).toBe("leonie");
+  });
+
+  it("pas de pastille quand le porteur a une position sur le plan, ni hors d'une attaque", () => {
+    const places = [participant("worg", "Worg", false), { ...participant("leonie", "Léonie", true), pos_x: 2, pos_y: 3 }];
+    expect(preReglageCible(parametres({ boucliers, participants: places })).pastilles).toBeUndefined();
+    expect(preReglageCible(parametres({ boucliers, kind: "damage" })).pastilles).toBeUndefined();
+  });
+
+  it("sans pastille cochée, rien ne part en `attirePar`", async () => {
+    const f = reponduPar(rate);
+    await preReglageCible(parametres({ boucliers })).lancer?.("worg", { avantage: "normal" });
+    expect(corpsEnvoye(f).attirePar).toBeUndefined();
+  });
+});

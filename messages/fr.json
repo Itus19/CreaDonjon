@@ -2454,6 +2454,7 @@
     }
   },
   "initiative": {
+    "bouclierMaudit": "Bouclier de {nom} : à 3 m de la cible ?",
     "delaiDansLeDelai": "dans le délai",
     "delaiDepasse": "délai dépassé",
     "delaiInconnu": "moment inconnu",

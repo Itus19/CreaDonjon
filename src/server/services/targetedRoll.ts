@@ -1357,35 +1357,38 @@ export async function resolveTargetedRoll(
   })();
 
   // V4-95 : le Bouclier d'attraction des projectiles d'un personnage attire le tir qui vise une créature à 3 m de lui :
-  // l'attaque se rejoue contre lui avant tout jet (rien n'est encore écrit). Lu seulement pour un tir, sur le plan.
+  // l'attaque se rejoue contre lui avant tout jet (rien n'est encore écrit). Sur le plan, le moteur mesure ; sans
+  // positions, le MJ le dit par la pastille de l'outil de dés (`attirePar`, esquisse A) ; sans pastille, il est averti.
   if (input.kind === "attack" && !panVise && !params.tirAttire) {
     const aDistanceTot = armeDuJet ? armeDuJet.properties.includes("ranged") : monsterAction !== null && (estUnProjectile({ texte: `${monsterAction.name} ${monsterAction.description ?? ""}` }) || /ranged attack|attaque à distance/i.test(monsterAction.description ?? ""));
-    if (aDistanceTot && target.pos_x !== null && target.pos_y !== null) {
+    if (aDistanceTot) {
       const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
       const tireurId = actorParticipant?.id ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId)?.id ?? "";
       const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-      const proches = lignes.filter((l) => l.entity_id !== null && pcs.has(l.entity_id) && l.id !== target.id && l.id !== tireurId && (l.hp_current ?? 1) > 0 && l.pos_x !== null && l.pos_y !== null && Math.hypot(Number(l.pos_x) - Number(target.pos_x), Number(l.pos_y) - Number(target.pos_y)) <= 3.01);
-      if (proches.length > 0) {
-        const porteurs = await Promise.all(
-          proches.map(async (l) => ({ id: l.id, pos: { x: Number(l.pos_x), y: Number(l.pos_y) }, maledictions: (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []) })),
-        );
-        const attire = cibleAttireeParUnBouclier({ cible: { id: target.id, pos: { x: Number(target.pos_x), y: Number(target.pos_y) } }, tireurId, porteurs });
-        const porteur = attire ? lignes.find((l) => l.id === attire) : undefined;
-        if (porteur) {
-          return resolveTargetedRoll(supabase, { ...params, input: { ...input, targetId: porteur.id }, tirAttire: `Le tir visait ${target.label}, mais le bouclier maudit de ${porteur.label} l'attire à lui.` });
+      const candidats = lignes.filter((l) => l.entity_id !== null && pcs.has(l.entity_id) && l.id !== target.id && l.id !== tireurId && (l.hp_current ?? 1) > 0);
+      const malDe = async (l: CombatParticipantRow) => (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []);
+      const rejouer = (porteur: CombatParticipantRow) =>
+        resolveTargetedRoll(supabase, { ...params, input: { ...input, targetId: porteur.id, attirePar: undefined }, tirAttire: `Le tir visait ${target.label}, mais le bouclier maudit de ${porteur.label} l'attire à lui.` });
+      const designe = input.attirePar ? candidats.find((l) => l.id === input.attirePar) : undefined;
+      if (designe && rayonDAttraction(await malDe(designe)) !== null) return rejouer(designe);
+      if (input.attirePar) hintsBefore.push("Le bouclier désigné n'attire pas ce tir (porteur visé, tireur, hors combat ou sans malédiction qui tient).");
+      else if (target.pos_x !== null && target.pos_y !== null) {
+        const proches = candidats.filter((l) => l.pos_x !== null && l.pos_y !== null && Math.hypot(Number(l.pos_x) - Number(target.pos_x), Number(l.pos_y) - Number(target.pos_y)) <= 3.01);
+        if (proches.length > 0) {
+          const porteurs = await Promise.all(proches.map(async (l) => ({ id: l.id, pos: { x: Number(l.pos_x), y: Number(l.pos_y) }, maledictions: await malDe(l) })));
+          const attire = cibleAttireeParUnBouclier({ cible: { id: target.id, pos: { x: Number(target.pos_x), y: Number(target.pos_y) } }, tireurId, porteurs });
+          const porteur = attire ? lignes.find((l) => l.id === attire) : undefined;
+          if (porteur) return rejouer(porteur);
+        }
+      } else {
+        // Sans positions ni pastille : le moteur ne sait pas qui est à 3 m, il le dit au MJ (une lecture par personnage du combat).
+        for (const l of candidats) {
+          const rayon = rayonDAttraction(await malDe(l));
+          if (rayon !== null) hintsBefore.push(bouclierSansPositions(l.label, target.label, rayon));
         }
       }
-    } else if (aDistanceTot) {
-      // Sans positions, le moteur ne sait pas qui est à 3 m : il le dit au MJ, qui rejoue le tir contre le porteur s'il l'est.
-      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
-      const tireurId = actorParticipant?.id ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId)?.id ?? "";
-      const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-      const autres = lignes.filter((l) => l.entity_id !== null && pcs.has(l.entity_id) && l.id !== target.id && l.id !== tireurId && (l.hp_current ?? 1) > 0);
-      for (const l of autres) {
-        const maudits = (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []);
-        const rayon = rayonDAttraction(maudits);
-        if (rayon !== null) hintsBefore.push(bouclierSansPositions(l.label, target.label, rayon));
-      }
+    } else if (input.attirePar) {
+      hintsBefore.push("Ce n'est pas un tir à distance : le bouclier maudit ne l'attire pas.");
     }
   }
   if (params.tirAttire) hintsBefore.push(params.tirAttire);
