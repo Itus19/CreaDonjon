@@ -91,6 +91,18 @@ export async function insertFeatureEffect(supabase: TypedClient, e: NewFeatureEf
   return data;
 }
 
+/** V4-175 — les effets du retour d'entre les morts d'une campagne (`payload.malusDuRetour` posé), tous porteurs. */
+export async function listReturnPenaltyEffects(supabase: TypedClient, campaignId: string): Promise<ActiveEffectRow[]> {
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .select(ACTIVE_EFFECT_COLUMNS)
+    .eq("campaign_id", campaignId)
+    .eq("source_kind", "feature")
+    .not("payload->malusDuRetour", "is", null);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function updateFeatureEffect(supabase: TypedClient, id: string, patch: { duration?: Json; payload?: Json; modifiers?: Json; label?: string }): Promise<void> {
   const { error } = await supabase.from("entity_active_effects").update(patch).eq("id", id);
   if (error) throw new Error(error.message);

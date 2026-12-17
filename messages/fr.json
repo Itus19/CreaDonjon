@@ -1622,7 +1622,9 @@
     "fermer": "Fermer",
     "enCours": "En cours…",
     "fait": "fait",
-    "echec": "erreur — {message}"
+    "echec": "erreur — {message}",
+    "pnjRevenus": "PNJ revenus d'entre les morts : {n, plural, one {un malus baisse} other {# malus baissent}} d'un point.",
+    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
     "bandeauConduite": {

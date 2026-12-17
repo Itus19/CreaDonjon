@@ -24,4 +24,4 @@ Une joueuse qui relève à la table passe par `public.engine_raise_dead`, à par
 
 ## Conséquences
 
-Une créature morte avant la migration n'a pas de date : la borne de V4-112 reste pour une ligne du combat en cours. La table sans heure de scène ne relève hors combat qu'avec une date de combat commune. Un PNJ ne prend pas de repos joué : son malus du retour garde l'heure de jeu du retour (`revenuA` dans la charge de l'effet, un fait) et perd un point par jour de jeu entier, calculé au jet (`malusDuRetourDUnPnj`), jamais réécrit. Sans horloge de scène, il reste tel quel.
+Une créature morte avant la migration n'a pas de date : la borne de V4-112 reste pour une ligne du combat en cours. La table sans heure de scène ne relève hors combat qu'avec une date de combat commune. Un PNJ ne prend pas de repos joué : son malus du retour garde l'heure de jeu du retour (`revenuA` dans la charge de l'effet, un fait) et perd un point par jour de jeu entier, calculé au jet (`malusDuRetourDUnPnj`), jamais réécrit. Sans horloge de scène, le « Repos long » de toute la table le baisse d'un point (une fois, après les PJ).

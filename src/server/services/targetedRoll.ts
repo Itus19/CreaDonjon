@@ -97,6 +97,7 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { malusDuRetourDuPnj } from "@/src/server/services/malusDuRetour";
 import { finDEffetsSolo, releverUnMort, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
@@ -1485,7 +1486,9 @@ export async function resolveTargetedRoll(
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
-      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
+      // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 (une lecture des effets de la ligne).
+      const retour = actorParticipant ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, participantId: actorParticipant.id }) : 0;
+      attack = resolveAttackRoll({ abilityMod: retour, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
       label = monsterAction.name;
       shown.push(attack);
       await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}`, byHand: rngAttaque.servis().length > 0 });

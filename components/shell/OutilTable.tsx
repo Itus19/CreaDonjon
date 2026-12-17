@@ -15,7 +15,7 @@ import {
   ligneRepliee,
   type DeltaPieces,
 } from "@/lib/ui/outilTable";
-import { lireBourse, posterGeste, relirePj, type Resultat } from "@/lib/ui/tableApi";
+import { lireBourse, posterGeste, relirePj, reposLongDesPnj, type Resultat } from "@/lib/ui/tableApi";
 import type { TablePc } from "@/src/server/services/tableParty";
 import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
 import { useSauvegardes } from "./SauvegardesProvider";
@@ -264,7 +264,7 @@ export default function OutilTable({
         </>
       )}
 
-      {feuille && <FeuilleToutelaTable mode={feuille} pcs={pcs} geste={geste} onFermer={() => setFeuille(null)} />}
+      {feuille && <FeuilleToutelaTable mode={feuille} pcs={pcs} geste={geste} reposDesPnj={() => reposLongDesPnj(campaignId)} onFermer={() => setFeuille(null)} />}
     </div>
   );
 }

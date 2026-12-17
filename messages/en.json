@@ -1621,7 +1621,9 @@
     "fermer": "Close",
     "enCours": "Working…",
     "fait": "done",
-    "echec": "error — {message}"
+    "echec": "error — {message}",
+    "pnjRevenus": "NPCs back from the dead: {n, plural, one {one penalty drops} other {# penalties drop}} by one.",
+    "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
     "bandeauConduite": {

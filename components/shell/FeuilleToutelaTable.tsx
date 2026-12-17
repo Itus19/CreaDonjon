@@ -33,11 +33,14 @@ export default function FeuilleToutelaTable({
   mode,
   pcs,
   geste,
+  reposDesPnj,
   onFermer,
 }: {
   mode: ModeToutelaTable;
   pcs: TablePc[];
   geste: (pc: TablePc, action: string, corps: object, delta?: DeltaPieces) => Promise<Resultat<unknown>>;
+  /** V4-175 : au repos long, la nuit passe aussi pour les PNJ (le malus du retour d'entre les morts baisse). */
+  reposDesPnj?: () => Promise<Resultat<{ baisses: number }>>;
   onFermer: () => void;
 }) {
   const t = useTranslations("table");
@@ -49,6 +52,8 @@ export default function FeuilleToutelaTable({
   const [piece, setPiece] = useState<CoinType>("gp");
   const [phase, setPhase] = useState<"saisie" | "encours" | "fini">("saisie");
   const [issues, setIssues] = useState<Issue[]>([]);
+  /** V4-175 : ce que la nuit a fait aux PNJ revenus d'entre les morts (`null` : rien à dire). */
+  const [issuePnj, setIssuePnj] = useState<{ ok: boolean; baisses: number; message: string | null } | null>(null);
 
   const cibles = pcs.filter((pc) => coches.has(pc.entityId));
   const avecMontant = mode === "xp" || mode === "pieces";
@@ -88,6 +93,11 @@ export default function FeuilleToutelaTable({
       }
       resultats.push({ entityId: pc.entityId, ok: resultat.ok, message: resultat.ok ? null : (resultat.erreur ?? t("erreurGeste")) });
       setIssues([...resultats]);
+    }
+    // V4-175 : une seule fois, après les PJ ; une panne se dit sans défaire leurs repos.
+    if (mode === "reposLong" && reposDesPnj) {
+      const r = await reposDesPnj();
+      setIssuePnj(r.ok ? (r.donnees.baisses > 0 ? { ok: true, baisses: r.donnees.baisses, message: null } : null) : { ok: false, baisses: 0, message: r.erreur });
     }
     setPhase("fini");
   }
@@ -177,6 +187,11 @@ export default function FeuilleToutelaTable({
               </li>
             );
           })}
+          {issuePnj && (
+            <li className={`text-sm ${issuePnj.ok ? "text-ink" : "text-danger"}`}>
+              {issuePnj.ok ? t("pnjRevenus", { n: issuePnj.baisses }) : t("echecPnjRevenus", { message: issuePnj.message ?? "" })}
+            </li>
+          )}
         </ul>
       )}
     </div>
