@@ -34,7 +34,8 @@ export async function rollRepeatSavesAtTurnEnd(
     /** V4-115 : l'écriture journalisée de la bascule de tour (`patchCombatParticipant`, que ce service ne peut importer) ; absente, le dépôt seul. */
     ecrireUsages?: EcrireLesUsages;
     /** V4-114 : `damage_taken`, les JS refaits parce que le porteur vient de subir des dégâts (Domination) ; absent : fin de tour. */
-    quand?: "turn_end" | "damage_taken" | "source_turn_start";
+    /** V4-192 : `turn_start`, au début du tour du porteur, après l'effet de chaque tour (Châtiment de fournaise). */
+    quand?: "turn_end" | "damage_taken" | "source_turn_start" | "turn_start";
     /** V4-181 : pour `source_turn_start`, la clé de la créature dont le tour commence (la source des effets). */
     source?: string;
   }

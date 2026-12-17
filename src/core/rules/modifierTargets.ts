@@ -173,7 +173,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
 export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly ModifierOp[]> = {
-  ac: ["add", "set"],
+  ac: ["add", "set", "min"],
   speed: ["add", "set"],
   hp_max: ["add", "set"],
   ability: ["add", "set"],

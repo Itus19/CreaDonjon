@@ -100,6 +100,9 @@ export interface LiberationOfferte {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   skill?: string;
   dc: number;
+  /** V4-193 (esquisse A) : l'allié qu'elle peut libérer, et le nom de ce qui le retient. */
+  allie?: string;
+  zone?: string;
 }
 
 /** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu. */

@@ -356,3 +356,30 @@ describe("V4-187 — une lumière maison écrite en briques", () => {
     expect(effectFromRow({ id: "x", ...effectToRow(e, "lanterne-elfique") }, "ilse")?.faisceau).toEqual({ bright: 12, dim: 12 });
   });
 });
+
+describe("V4-192 — un modificateur qui suit l'emplacement est figé à la pose", () => {
+  const aide: DurableEffect = {
+    id: "aid",
+    label: { fr: "Aide" },
+    conditions: [],
+    // 5 PV max de plus par niveau d'emplacement au-delà du 1er (Aide : 5 au 2e, 10 au 3e).
+    modifiers: [{ target: "hp.max", op: "add", value: { op: "mul", args: [{ op: "num", value: 5 }, { op: "sub", args: [{ op: "ref", name: "slot.level" }, { op: "num", value: 1 }] }] } }],
+    duration: { unit: "hour", amount: 8 },
+    concentration: false,
+    ends_on: [],
+    token: null,
+  };
+  const at = { bearer: "b", source: "s", activationId: "cast:aid", round: null, currentTurn: null };
+
+  it("le niveau de l'emplacement remplace `slot.level` dans les formules des modificateurs", () => {
+    const e = instantiateDurableEffect(aide, { ...at, slotLevel: 3 });
+    expect(e.modifiers[0]!.value).toEqual({ op: "mul", args: [{ op: "num", value: 5 }, { op: "sub", args: [{ op: "num", value: 3 }, { op: "num", value: 1 }] }] });
+    // Lu par la fiche (couche 7) : 10 PV max de plus.
+    const [lu] = activeEffectsForSheet([e], "b");
+    expect(lu!.modifiers[0]!.formula).toBeDefined();
+  });
+
+  it("sans emplacement connu, la formule reste telle quelle", () => {
+    expect(instantiateDurableEffect(aide, at).modifiers).toEqual(aide.modifiers);
+  });
+});

@@ -173,6 +173,7 @@ const REASON_STATUS = {
   not_a_ritual: 400,
   // V3.2-222 : les composantes du sort.
   hands_not_free: 400,
+  weapon_not_held: 400,
   mouth_not_free: 400,
   costly_component_missing: 400,
   wild_shape_no_spell: 409,
@@ -219,6 +220,7 @@ const REASON_MESSAGE = {
   not_prepared: "Ce sort est dans ton grimoire, mais pas parmi tes sorts préparés. Un rituel peut se lancer sans le préparer : écris « en rituel ».",
   not_a_ritual: "Ce sort ne porte pas l'étiquette Rituel : il demande un emplacement.",
   hands_not_free: "Il te faut une main libre pour les gestes du sort : tes deux mains sont prises.",
+  weapon_not_held: "Ce sort imprègne l'arme que tu tiens : prends d'abord une arme en main.",
   mouth_not_free: "Il te faut parler pour lancer ce sort, et ta bouche n'est pas libre.",
   costly_component_missing: "Ce sort demande une composante coûteuse que tu n'as pas dans ton sac (réglage « Composantes coûteuses » allumé).",
   wild_shape_no_spell: "Sous Forme sauvage, tu ne peux pas lancer de sort : reprends d'abord ta forme.",

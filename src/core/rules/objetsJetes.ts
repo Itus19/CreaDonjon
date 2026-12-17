@@ -118,12 +118,14 @@ export function gesteDObjet(texte: string, sac: readonly { key: string }[]): { k
  * piège à mâchoires, ou retendre un piège refermé. `null` : une autre phrase. Le service vérifie que le
  * personnage brûle ou est pris avant de jouer quoi que ce soit.
  */
-export function secoursDemande(texte: string): "extinguish" | "escape_trap" | "reset_trap" | "pick_up" | null {
+export function secoursDemande(texte: string): "extinguish" | "escape_trap" | "escape_hold" | "reset_trap" | "pick_up" | null {
   const t = plat(texte);
   if (/\b(je ramasse|ramasser|je recupere|recuperer|je reprends|reprendre)\b/.test(t) && /\bchausse-?trappes?\b|\bbilles\b|\bpiege\b|\bmachoires\b/.test(t)) return "pick_up";
   if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je retends|retendre|je rearme|rearmer|je retend|je remets en place|remettre en place)\b/.test(t)) return "reset_trap";
   if (/\b(je me roule|me rouler)\b.*\b(sol|terre)\b|\b(j'eteins|eteindre|etouffer|j'etouffe)\b.*\b(flammes?|feu)\b/.test(t)) return "extinguish";
   if (/\bpiege\b|\bmachoires\b/.test(t) && /\b(je me libere|me liberer|je me degage|me degager|je m'extirpe|ouvrir|j'ouvre|je force|forcer|je tire)\b/.test(t)) return "escape_trap";
+  // V4-193 : se libérer d'une prise qui dure (lianes de la Frappe piégeuse, Toile) : le moteur cherche ce qui le retient.
+  if (/\b(je me libere|me liberer|je libere|liberer|je me degage|me degager|je degage|degager|je m'extirpe|m'extirper|j'arrache|arracher|je dechire|dechirer)\b/.test(t)) return "escape_hold";
   return null;
 }
 

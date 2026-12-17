@@ -42,9 +42,11 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
+import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { TAILLES } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
 import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
@@ -489,12 +491,18 @@ export async function activateFeature(
     [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
   };
   const abilities = savedAbilities(effectNodes);
+  // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
+  const selonLaTaille = JSON.stringify(effectNodes).includes('"advantage_if_size_at_least"');
   const attaque = faitUneAttaque(effectNodes);
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
     // V4-171 (Survivance) : ses PV, pour « jamais au-delà de la moitié » ; inconnus sur la ligne, le profil les complète plus bas.
     const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
+    if (selonLaTaille) {
+      const taille = (await targetProfileFor(supabase, { target: p, isPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).size;
+      if (taille) numbers["size"] = (TAILLES as readonly string[]).indexOf(taille);
+    }
     // V4-132 (SRD 5.1) : un jet d'attaque se tranche contre la CA de la ligne ; inconnue, il reste sans verdict.
     if (attaque && p.ac !== null) numbers["ac"] = p.ac;
     const saveDice: Record<string, BonusDie[]> = {};
@@ -569,6 +577,11 @@ export async function activateFeature(
     const arme = objet?.ref?.kind === "rule" && objet.ref.key ? ctx.weaponByKey[objet.ref.key] : undefined;
     if (!objet || objet.equipped !== true || !arme || arme.isRanged) return { ok: false, reason: "weapon_not_held", detail: params.armeLiee };
     for (const effet of plan.plan.applied) if (effet.bearer === params.entityId) effet.item = `item:${params.armeLiee}`;
+  } else if (plan.plan.applied.some((e) => e.bearer === params.entityId && lieAUneArme(e.modifiers))) {
+    // V4-192 (Arme magique) : un effet « avec cette arme » sans arme désignée se lie à celle que le lanceur tient en main.
+    const arme = armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey)));
+    if (!arme) return { ok: false, reason: "weapon_not_held" };
+    for (const effet of plan.plan.applied) if (effet.bearer === params.entityId && lieAUneArme(effet.modifiers)) effet.item = `item:${arme}`;
   }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
@@ -788,6 +801,8 @@ export async function activateFeature(
           e.action !== "restore_resource" &&
           e.action !== "transfer_effect" &&
           e.action !== "teleport" &&
+          // V4-193 : la fin d'un effet se joue plus bas (`finDEffetsSolo`).
+          e.action !== "end_effect" &&
           // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
           !(e.action === "move" && "forced" in e)
       ),
@@ -800,6 +815,31 @@ export async function activateFeature(
     participants,
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
+
+  // V4-193 (Protection contre le poison) : l'état que la carte fait cesser (« la cible n'est plus Empoisonnée »), par le
+  // même chemin que les Restaurations à la table (V4-175) : l'effet qui le porte tombe avec lui, sinon l'état seul.
+  const finsDEffets = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "end_effect" }> => e.action === "end_effect");
+  if (finsDEffets.length > 0) {
+    const { finDEffetsSolo } = await import("@/src/server/services/revelerReleverDissiperSolo");
+    for (const e of finsDEffets) {
+      const visee = participants.find((x) => `participant:${x.id}` === e.who || (x.entity_id !== null && x.entity_id === e.who));
+      phrasesTeleport.push(
+        ...(await finDEffetsSolo(supabase, {
+          campaignId: params.campaignId,
+          rulesetId: ctx.rulesetId,
+          callerId: params.callerId,
+          casterEntityId: params.entityId,
+          spellLabel: resolved?.name ?? params.ruleKey,
+          targetId: e.who,
+          targetLabel: visee?.label ?? ctx.entityName,
+          text: "",
+          resolu: e,
+          rng: serverRng,
+          joueuse: !params.callerIsGm,
+        })),
+      );
+    }
+  }
 
   // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
   for (const arrivee of arrivees) {

@@ -363,3 +363,40 @@ describe("V4-105 (suite) — les états qui ont une source", () => {
     expect(CLE_ETAT_POSE("Effrayé")).toBe("etat_pose:frightened");
   });
 });
+
+describe("V4-192 — jets subis réservés à certains types de créature", () => {
+  const rien = profilDEtats({ conditions: [] });
+  const protege = profilDEtats({
+    conditions: [],
+    effets: [{ sourceId: "paladin", rolls: { attacks_against: [{ roll: "disadvantage", range: "any", from_creature_types: ["fiend", "undead"] }] } }],
+  });
+  const contre = (typeDeLAssaillant: string | null) =>
+    situationDAttaque({ assaillant: rien, cible: protege, cibleIds: ["cible"], auContact: true, jetsPropres: true, typeDeLAssaillant });
+
+  it("Protection contre le mal et le bien : un Fiélon attaque avec le désavantage, un Humanoïde non", () => {
+    expect(contre("fiend")).toMatchObject({ avantage: "disadvantage" });
+    expect(contre("fiend").raisons).toContain("la cible est protégée contre les créatures de ce type");
+    expect(contre("humanoid").avantage).toBe("normal");
+  });
+
+  it("un assaillant de type inconnu n'est pas gêné", () => {
+    expect(contre(null).avantage).toBe("normal");
+  });
+});
+
+describe("V4-193 — immunité d'état contre une source de certains types", () => {
+  const protege = { sourceId: "paladin", immuniteContre: { conditions: ["charmed", "frightened"], creature_types: ["fiend", "undead"] } };
+  const typeDe = (id: string) => (id === "diablotin" ? "fiend" : id === "mage" ? "humanoid" : null);
+
+  it("Charmé par un Fiélon n'a aucun effet ; Charmé par un mage, si", () => {
+    const parLeFielon = profilDEtats({ conditions: [{ key: "charmed", sourceId: "diablotin" }], effets: [protege], typeDeLaSource: typeDe });
+    expect(parLeFielon.etats).toEqual([]);
+    expect(parLeFielon.liens).toEqual([]);
+    const parLeMage = profilDEtats({ conditions: [{ key: "charmed", sourceId: "mage" }], effets: [protege], typeDeLaSource: typeDe });
+    expect(parLeMage.etats).toEqual(["charmed"]);
+  });
+
+  it("sans source connue, l'état compte", () => {
+    expect(profilDEtats({ conditions: [{ key: "frightened", sourceId: null }], effets: [protege], typeDeLaSource: typeDe }).etats).toEqual(["frightened"]);
+  });
+});
