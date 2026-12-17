@@ -1401,7 +1401,8 @@ export async function resolveEquipmentData(
     const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
     if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
     resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
-    magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties);
+    // V4-95 : toute fiche d'objet magique est dite magique (l'écran du MJ y propose « inconnu de… »), même sans brique.
+    magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties) ?? (resolvedByKey.get(key)?.entryType === "magic_item" ? { modifiers: [], activation: null, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null);
   }
 
   return { armor, weapon, weight, cost, resources, magic };

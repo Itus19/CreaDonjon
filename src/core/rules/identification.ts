@@ -118,6 +118,11 @@ function memeIdentite(vraie: InventoryItem, ligne: InventoryItem): boolean {
   return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell);
 }
 
+/** Une ligne déguisée en potion (ce que voit la personne qui joue) : on peut la goûter. */
+export function potionInconnueVue(item: InventoryItem): boolean {
+  return estNonIdentifie(item) && "label" in item && item.label === apparence("Potions");
+}
+
 /** Les lignes qu'on peut étudier (non identifiées), dans l'ordre du sac. */
 export function objetsAEtudier(data: InventoryBlockData): string[] {
   return data.items.filter(estNonIdentifie).map((i) => i.id);

@@ -21,7 +21,7 @@ type TypedClient = SupabaseClient<Database>;
 export async function identifierDepuisLaFiche(
   supabase: TypedClient,
   p: { entityId: string; campaignId: string | null; itemId: string; moyen: MoyenDIdentifier; userId: string; locale: Locale },
-): Promise<{ fait: string; repos?: unknown; inventory: InventoryBlockData } | { error: IdentifierErreur | "not_found" | "sans_le_sort" | "forbidden" | "conflict" }> {
+): Promise<{ fait: string; repos?: unknown; block: { id: string; version: number; data: InventoryBlockData } } | { error: IdentifierErreur | "not_found" | "sans_le_sort" | "forbidden" | "conflict" }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) return { error: "not_found" };
   const sac = await loadInventory(supabase, p.entityId);
@@ -36,8 +36,8 @@ export async function identifierDepuisLaFiche(
   }
   const ecrit = await writeInventory(supabase, sac, r.data, p.userId);
   if ("error" in ecrit) return { error: ecrit.error === "forbidden" ? "forbidden" : "conflict" };
-  const inventory = await sacPourLeNavigateur(supabase, { worldId: ctx.worldId, entityId: p.entityId, userId: p.userId, data: r.data });
-  return { fait: r.fait, ...(repos ? { repos } : {}), inventory };
+  const data = await sacPourLeNavigateur(supabase, { worldId: ctx.worldId, entityId: p.entityId, userId: p.userId, data: r.data });
+  return { fait: r.fait, ...(repos ? { repos } : {}), block: { id: ecrit.block.id, version: ecrit.block.version, data } };
 }
 
 /**
