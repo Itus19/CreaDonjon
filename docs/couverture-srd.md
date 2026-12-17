@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-16.
+Généré le 2026-12-17.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -10,17 +10,17 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 280 | 13 | 98 | 391 | 72 % |
+| Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
 | Sorts | 118 | 7 | 214 | 339 | 35 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
-| Sous-classes | 10 | 2 | 0 | 12 | 83 % |
-| Espèces | 4 | 23 | 6 | 33 | 12 % |
+| Sous-classes | 12 | 0 | 0 | 12 | 100 % |
+| Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 97 | 237 | 0 | 334 | 29 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 608 | 288 | 594 | 1490 | 41 % |
+| **Ensemble** | 627 | 278 | 585 | 1490 | 42 % |
 
 ## Lacunes par brique
 
@@ -32,28 +32,25 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `duration` (Durée) | 0 |
 | `choice` (Choix) | 0 |
 | `spell_slots` (Emplacements de sort) | 0 |
-| `turn_restriction` (Restriction de tour) | 2 |
-| `target_filter` (Cibles filtrées) | 3 |
+| `turn_restriction` (Restriction de tour) | 1 |
+| `target_filter` (Cibles filtrées) | 1 |
 | `scaling` (Progression par niveau) | 0 |
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 98 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 21 |
+| `other` (Autre) | 20 |
 
 ## Règles concernées, par brique
 
-### `turn_restriction` (Restriction de tour) — 2
+### `turn_restriction` (Restriction de tour) — 1
 
 - Empoigneur (`grappler`) : vous pouvez recourir simultanément aux options Dégâts et Lutte
-- Abjuration d’ennemis (`paladin-abjure-foes`) : la cible ne peut faire qu’une seule des choses suivantes à son tour : se déplacer, entreprendre une action ou une action Bonus
 
-### `target_filter` (Cibles filtrées) — 3
+### `target_filter` (Cibles filtrées) — 1
 
-- Traversée des enfers (`fiend-patron-hurl-through-hell`) : si elle n’est pas un Fiélon
 - Empoigneur (`grappler`) : Vous avez l’Avantage aux jets d’attaque contre une créature à laquelle vous imposez l’état Agrippé
-- Conduit divin (`paladin-channel-divinity`) : vous savez où se trouve toute créature des types précités dans un rayon de 18 m
 
 ### `area_damage` (Dégâts de zone) — 5
 
@@ -506,7 +503,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 21
+### `other` (Autre) — 20
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
@@ -519,7 +516,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
-- Utilisation d’objets magiques (`thief-use-magic-device`) : Chaque fois que vous utilisez une propriété d’objet magique qui dépense des charges, lancez 1d6. Sur un résultat de 6, vous utilisez la propriété sans dépenser la moindre charge.
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
 - Mur de force (`wall-of-force`) : composée de dix pans de 3 m sur 3
@@ -532,18 +528,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 ## Fréquentes d'abord
 
-### Aptitudes non jouables, niveaux 1 à 5 — 10
+### Aptitudes non jouables, niveaux 1 à 5 — 0
 
-- niveau 3 : Sort prévenant (`metamagic-careful-spell`), non évaluée
-- niveau 3 : Sort ample (`metamagic-distant-spell`), non évaluée
-- niveau 3 : Sort renforcé (`metamagic-empowered-spell`), non évaluée
-- niveau 3 : Sort étendu (`metamagic-extended-spell`), non évaluée
-- niveau 3 : Sort intensifié (`metamagic-heightened-spell`), non évaluée
-- niveau 3 : Sort accéléré (`metamagic-quickened-spell`), non évaluée
-- niveau 3 : Sort subtil (`metamagic-subtle-spell`), non évaluée
-- niveau 3 : Sort jumeau (`metamagic-twinned-spell`), non évaluée
-- niveau 3 : Conduit divin (`paladin-channel-divinity`), partielle
-- niveau 1 : Manifestations occultes (`warlock-eldritch-invocations`), partielle
 
 ### Sorts non jouables, niveaux 0 à 3 — 117
 
@@ -837,18 +823,18 @@ aptitudes : 26 jouable(s) sur 26
 
 ### Paladin
 
-aptitudes : 20 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
+aptitudes : 22 jouable(s) sur 22 ; sorts : 14 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
 | 1 | 3 | 0 | 0 | – |
 | 2 | 2 | 0 | 0 | – |
-| 3 | 3 | 1 | 0 | Conduit divin |
+| 3 | 4 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
 | 5 | 2 | 0 | 0 | – |
 | 6 | 1 | 0 | 0 | – |
 | 7 | 1 | 0 | 0 | – |
-| 9 | 0 | 1 | 0 | Abjuration d’ennemis |
+| 9 | 1 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
 | 11 | 1 | 0 | 0 | – |
 | 14 | 1 | 0 | 0 | – |
@@ -899,7 +885,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 11 jouable(s) sur 38
 
 ### Roublard
 
-aptitudes : 22 jouable(s) sur 23
+aptitudes : 23 jouable(s) sur 23
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -911,7 +897,7 @@ aptitudes : 22 jouable(s) sur 23
 | 7 | 2 | 0 | 0 | – |
 | 9 | 1 | 0 | 0 | – |
 | 11 | 1 | 0 | 0 | – |
-| 13 | 0 | 1 | 0 | Utilisation d’objets magiques (Voleur) |
+| 13 | 1 | 0 | 0 | – |
 | 14 | 1 | 0 | 0 | – |
 | 15 | 1 | 0 | 0 | – |
 | 17 | 1 | 0 | 0 | – |
@@ -954,11 +940,11 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 12 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
-| 1 | 1 | 1 | 0 | Manifestations occultes |
+| 1 | 2 | 0 | 0 | – |
 | 2 | 1 | 0 | 0 | – |
 | 3 | 3 | 0 | 0 | – |
 | 4 | 1 | 0 | 0 | – |
@@ -966,7 +952,7 @@ aptitudes : 12 jouable(s) sur 14 ; sorts : 24 jouable(s) sur 67
 | 9 | 1 | 0 | 0 | – |
 | 10 | 1 | 0 | 0 | – |
 | 11 | 1 | 0 | 0 | – |
-| 14 | 0 | 1 | 0 | Traversée des enfers (Protecteur Fiélon) |
+| 14 | 1 | 0 | 0 | – |
 | 19 | 1 | 0 | 0 | – |
 | 20 | 1 | 0 | 0 | – |
 
