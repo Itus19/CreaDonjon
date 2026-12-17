@@ -44,6 +44,7 @@ const zRegles = z.object({
     verglasSousC: z.number(),
     verglasApres: z.array(z.enum(PRECIPITATIONS)),
     motsDuVerglas: z.array(z.string().min(1)),
+    motsDeLEauProfonde: z.array(z.string().min(1)),
     motsDeLaGlaceFine: z.array(z.string().min(1)),
     biomesDeSable: z.array(z.string().min(1)),
     vetementsDHiver: z.array(z.string().min(1)),
@@ -129,8 +130,8 @@ export function dangersDuLieu(l: LieuDuMilieu): DangerDuMilieu[] {
 }
 
 /** Un vent fort dans un désert soulève une tempête de sable : désavantage aux tests de Sagesse (Perception). */
-export function tempeteDeSable(dangers: readonly DangerDuMilieu[], biome: string | null): boolean {
-  return dangers.includes("vent_fort") && biome !== null && A.biomesDeSable.includes(biome);
+export function tempeteDeSable(wind: Wind, biome: string | null | undefined): boolean {
+  return A.ventsForts.includes(wind) && typeof biome === "string" && A.biomesDeSable.includes(biome);
 }
 
 /** Ce qui protège la créature : ses résistances, son sac, son armure, sa nage. */
@@ -176,6 +177,8 @@ export interface EtatDuMilieu {
   minutesEnEauGlacee: number;
   /** Le jour où la créature est arrivée en altitude, pour l'acclimatation. */
   altitudeDepuis?: number;
+  /** Elle est dans l'eau (à la nage ou dessous), d'une phrase à l'autre, jusqu'à ce qu'elle en sorte. */
+  dansLEau?: true;
 }
 
 export const zEtatDuMilieu = z.object({
@@ -184,6 +187,7 @@ export const zEtatDuMilieu = z.object({
   heuresDeChaleur: z.number().int().min(0).max(100000),
   minutesEnEauGlacee: z.number().min(0).max(100000),
   altitudeDepuis: z.number().int().optional(),
+  dansLEau: z.literal(true).optional(),
 });
 
 export type Avantage = "normal" | "advantage" | "disadvantage";
@@ -369,4 +373,20 @@ export function sortieDeLEau(texte: string): boolean {
 export function eteintLesFlammes(dangers: readonly DangerDuMilieu[], precipitation: Precipitation): boolean {
   if (dangers.includes("vent_fort")) return true;
   return dangers.includes("fortes_precipitations") && precipitation !== "snow" && precipitation !== "hail";
+}
+
+/**
+ * V4-92 — l'altitude d'un tronçon de route : la plus haute des deux villes
+ * qu'il relie (leur climat importé), faute de mieux. `null` si la carte ne
+ * la dit pas.
+ */
+export function altitudeDuTroncon(t: { ciel?: { from: { climate?: Record<string, unknown> }; to: { climate?: Record<string, unknown> } } }): number | null {
+  const lire = (c: Record<string, unknown> | undefined) => (typeof c?.elevation_m === "number" ? c.elevation_m : null);
+  const hauts = [lire(t.ciel?.from.climate), lire(t.ciel?.to.climate)].filter((h): h is number => h !== null);
+  return hauts.length > 0 ? Math.max(...hauts) : null;
+}
+
+/** V4-92 — un lieu au nom d'eau profonde (« la haute mer », « le gouffre ») : plus de 30 m de fond (choix de l'auteur). */
+export function eauProfondeDuLieu(motsDuLieu: string): boolean {
+  return contientUnMot(motsDuLieu, A.motsDeLEauProfonde);
 }

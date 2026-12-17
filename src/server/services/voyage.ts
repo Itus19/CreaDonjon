@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
+import { altitudeDuTroncon, estAcclimate, minutesDeMarcheEnAltitude } from "@/src/core/rules/milieu";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
@@ -198,7 +199,14 @@ export async function preparerLaRoute(
     return { retardMinutes: retard * 60 };
   };
 
-  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu });
+  // V4-92 — en haute altitude, sans acclimatation, chaque heure de marche compte double pour la journée.
+  const altitudeDepuis = scene.milieu?.[p.pcEntityId]?.altitudeDepuis;
+  const facteurDeMarche = (t: TronconDeVoyage) => {
+    const elevationM = altitudeDuTroncon(t);
+    const acclimate = elevationM !== null && estAcclimate({ depuisJour: altitudeDepuis, jour: scene.time.day, elevationM });
+    return minutesDeMarcheEnAltitude({ minutes: 60, elevationM, acclimate }) / 60;
+  };
+  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche });
   faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
   const tireArret = arrete as ImprevuTire | null;
   if (pas.arret === "imprevu" && tireArret) {

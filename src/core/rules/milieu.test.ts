@@ -11,6 +11,7 @@ import {
   poidsSurLaGlace,
   protectionsDuSac,
   sortieDeLEau,
+  tempeteDeSable,
   verglasAuTour,
   ventFortSurLeVol,
   type LieuDuMilieu,
@@ -240,5 +241,13 @@ describe("ce que dit la phrase et le sac", () => {
       { cle: "waterskin", nom: "Outre" },
     ]);
     expect(p).toEqual({ couverture: true, sacDeCouchage: true, vetementsDHiver: true, eauPotable: true });
+  });
+});
+
+describe("la tempête de sable", () => {
+  it("un vent fort dans un désert, pas ailleurs", () => {
+    expect(tempeteDeSable("gale", "hot_desert")).toBe(true);
+    expect(tempeteDeSable("gale", "grassland")).toBe(false);
+    expect(tempeteDeSable("breeze", "hot_desert")).toBe(false);
   });
 });

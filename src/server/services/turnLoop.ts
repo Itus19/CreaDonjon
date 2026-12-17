@@ -44,6 +44,7 @@ import { cleDEtat, empecheDAgir } from "@/src/core/rules/etats";
 import { LANDING_WORDS_FR, MOVEMENT_MODE_VERBS_FR } from "@/src/i18n/fr";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
+import { milieuApresLeTemps, milieuAvantLeTour, ventFortAuVol } from "@/src/server/services/milieuSolo";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
 import { avantageAvecGuide, veilleDeLaGarde } from "@/src/core/rules/gages";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
@@ -923,16 +924,27 @@ async function applyResolvedTurn(
   }
   if (milieu?.degats) effects.push({ action: "deal_damage", who: params.entityId, amount: milieu.degats, damage_type: "bludgeoning" });
   if (milieu?.aTerre) effects.push({ action: "apply_condition", who: params.entityId, key: "prone" });
+  // V4-92 : les dangers du milieu au moment d'agir (verglas, glace fine, flammes éteintes) ; la météo lue une fois pour tout le tour.
+  const dangersDuTour =
+    params.choiceKind !== null
+      ? await milieuAvantLeTour(supabase, { scene: sceneBefore ?? null, ctx, campaignId: params.campaignId, worldId: ctx.worldId, texte: params.text, enCombat: combatDuTour !== null }).catch((e: unknown) => {
+          console.error("Dangers du milieu non lus", e);
+          return null;
+        })
+      : null;
+  if (dangersDuTour) effects.push(...dangersDuTour.effets);
 
   // V4-182 : en l'air (« je m'envole à 6 m »), jeté à terre ou neutralisé depuis son dernier tour : il tombe de sa
   // hauteur au début de ce tour-ci (1d6 par 3 m, à terre à l'arrivée). Lu seulement quand il vole (une lecture de plus).
   // Lue seulement quand il vole ou en parle (les fiches simplifiées des tests n'ont pas de `speeds`).
   const vitesseVol = () => feetToPlanMetres(ctx.sheet.speeds.fly?.value ?? 0);
   const enVolAvant = params.choiceKind !== null ? (sceneBefore?.enVol?.[params.entityId] ?? null) : null;
+  // V4-92 : par vent fort, qui vole doit se poser à la fin de son tour ; resté en l'air, il tombe.
+  const plaqueParLeVent = enVolAvant !== null && dangersDuTour !== null && ventFortAuVol(dangersDuTour) && enVolAvant.metres > 0;
   const hauteurDeChute = enVolAvant
-    ? chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol() })
+    ? (chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol() }) ?? (plaqueParLeVent ? enVolAvant.metres : null))
     : null;
-  const faitsDeChuteEnVol: string[] = [];
+  const faitsDeChuteEnVol: string[] = plaqueParLeVent ? [`Le vent fort plaque ${ctx.entityName}, resté·e en l'air.`] : [];
   if (hauteurDeChute !== null) {
     const chute = degatsDeChute({ metres: hauteurDeChute, capacites: ctx.sheet.worldCapabilities });
     const lances = chute.des > 0 ? rollDice(chute.des, 6, serverRng).total : 0;
@@ -1043,6 +1055,7 @@ async function applyResolvedTurn(
   if (vent && !vent.geste) faitsDuPlan.push(vent.fait);
   if (lumiere && !lumiere.geste) faitsDuPlan.push(lumiere.fait);
   if (milieu) faitsDuPlan.push(...milieu.faits);
+  if (dangersDuTour) faitsDuPlan.push(...dangersDuTour.faits);
   faitsDuPlan.push(...faitsDeChuteEnVol);
   // V3.2-126 : le plan déjà lu ce tour (fouille de toute la pièce), et les indices d'intrigue remarqués sans chercher.
   let planDuTour: PlanDuLieu | null = null;
@@ -1070,6 +1083,8 @@ async function applyResolvedTurn(
   let faitsDeLaVie: string[] = [];
   // V4-110 : le souffle sous l'eau de ce tour (Épuisement gagné ou retiré, et ses phrases).
   let souffle: ReturnType<typeof souffleSousLEau> | null = null;
+  // V4-92 : les sauvegardes du milieu de ce tour.
+  let faitsDuMilieu: string[] = [];
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -1275,6 +1290,17 @@ async function applyResolvedTurn(
         const suite: typeof scene = { ...scene, sousLEau: sous };
         if (Object.keys(sous).length === 0) delete suite.sousLEau;
         scene = suite;
+      }
+      // V4-92 — le temps passé exposé : froid, chaleur, eau glacée, profondeurs ; annoncés avant de frapper.
+      if (dangersDuTour) {
+        try {
+          const apres = await milieuApresLeTemps(supabase, { scene, avant: dangersDuTour, ctx, campaignId: params.campaignId, callerId: params.callerId, texte: params.text, minutes: scene.activeCombatId ? MINUTES_PAR_TOUR : minutes, dort: sommeil?.repos === "applique" });
+          scene = apres.scene;
+          faitsDuMilieu = apres.faits;
+        } catch (e) {
+          // Le tour passe d'abord : le temps exposé se comptera au tour suivant.
+          console.error("Dangers du milieu non comptés", e);
+        }
       }
       // V4-182 : en l'air ou non après la phrase (« je m'envole à 6 m », « je me pose ») ; tombé, il est au sol.
       const volAvant = scene.enVol?.[params.entityId] ?? null;
@@ -1641,7 +1667,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

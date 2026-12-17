@@ -85,6 +85,8 @@ export async function loadWeatherContext(
       calendar,
       roomBlocks,
       buildingHint: false,
+      elevationM: climate.success ? (climate.data.elevation_m ?? null) : null,
+      biome: ciel.biome,
     };
   }
 
@@ -94,5 +96,7 @@ export async function loadWeatherContext(
     calendar,
     roomBlocks,
     buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list"),
+    elevationM: settlement?.climate?.elevation_m ?? null,
+    biome: settlement?.biome ?? null,
   };
 }

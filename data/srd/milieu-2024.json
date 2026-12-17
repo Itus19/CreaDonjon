@@ -20,6 +20,7 @@
     "verglasSousC": 0,
     "verglasApres": ["drizzle", "rain", "sleet", "downpour"],
     "motsDuVerglas": ["verglas", "gelé", "gelée", "banquise", "patinoire"],
+    "motsDeLEauProfonde": ["haute mer", "au large", "océan", "abysse", "gouffre"],
     "motsDeLaGlaceFine": ["glace fine", "lac gelé", "rivière gelée", "étang gelé", "glace mince"],
     "biomesDeSable": ["hot_desert", "cold_desert"],
     "vetementsDHiver": ["fourrure", "vêtements d'hiver", "manteau d'hiver", "cold weather", "winter"],

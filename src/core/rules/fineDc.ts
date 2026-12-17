@@ -126,7 +126,8 @@ export interface FineDcScene {
   lighting: Lighting;
   darkvision: boolean;
   /** La météo, seulement quand le personnage est dehors ; `null` dedans ou à l'abri. */
-  outdoors: { precipitation: Precipitation; wind: Wind } | null;
+  /** V4-92 : `sable` — un vent fort dans un désert soulève une tempête de sable (désavantage à la Perception). */
+  outdoors: { precipitation: Precipitation; wind: Wind; sable?: boolean } | null;
   /** Un combat en cours, ou la phrase dit qu'on se presse. */
   haste: boolean;
   /** Les clés de règle des objets du sac (« thieves-tools », « rope »…). */
@@ -190,6 +191,7 @@ function conditionsFor(task: CheckTask, scene: FineDcScene): DcCondition[] {
       if (task === "lock" || task === "climb" || task === "search") out.push({ label, delta: forte ? 5 : 2 });
       else if (task === "look" && forte) out.push({ label, advantage: "disadvantage" });
     }
+    if (task === "look" && dehors.sable) out.push({ label: "tempête de sable", advantage: "disadvantage" });
     if (task === "climb" && (dehors.wind === "wind" || dehors.wind === "gale")) {
       out.push({ label: dehors.wind === "gale" ? "tempête" : "vent fort", delta: dehors.wind === "gale" ? 5 : 2 });
     }
