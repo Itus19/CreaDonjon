@@ -56,7 +56,7 @@ import { CLE_BOURRASQUE, lancerBourrasqueDuPnj } from "@/src/server/services/bou
 import { PORTEE_DE_BOURRASQUE, viseeDeBourrasque } from "@/src/core/rules/bourrasqueDuPnj";
 import { eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { readTableSettings } from "@/src/server/services/tableSettings";
-import { deleteCombatParticipant, getActiveCombatForCampaign, getCombatById, insertSummonedParticipant, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
+import { deleteCombatParticipant, getActiveCombatForCampaign, getCombatById, insertCombatParticipant, insertSummonedParticipant, listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { randomUUID } from "node:crypto";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
@@ -116,6 +116,11 @@ import {
   auraDeTenebresDe,
   zoneDAuraDeTenebres,
   rugissementsDe,
+  animationDesArbresDe,
+  arbresAAnimer,
+  estUnArbreAnime,
+  marqueDArbreAnime,
+  type ProfilDAnimationDesArbres,
   typeDOrigineDraconique,
   avecOrigineDraconique,
   vueDuCoeurDe,
@@ -446,6 +451,8 @@ async function jouerTourDesPnjSansSelles(
   const rugissements = new Map<string, ProfilDeRugissements>();
   /** V4-184 : la Vue du cœur (esprit follet), par fiche. */
   const vuesDuCoeur = new Map<string, ProfilDeVueDuCoeur>();
+  /** V4-184 : l'Animation des arbres (sylvanien), par fiche. */
+  const animationsDesArbres = new Map<string, ProfilDAnimationDesArbres>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
   const regards = new Map<string, ProfilDeRegard>();
   /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
@@ -523,6 +530,8 @@ async function jouerTourDesPnjSansSelles(
     if (rugir) rugissements.set(b.entity_id, rugir);
     const vue = vueDuCoeurDe(parsed.data.actions);
     if (vue) vuesDuCoeur.set(b.entity_id, vue);
+    const animation = animationDesArbresDe(parsed.data.actions);
+    if (animation) animationsDesArbres.set(b.entity_id, animation);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
     if (marche) marchesDesArbres.set(b.entity_id, marche);
     const moulinet = moulinetDe(parsed.data.actions);
@@ -2700,6 +2709,55 @@ async function jouerTourDesPnjSansSelles(
     usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
     concentrationsApres.set(pnj.id, { label: abilityName(p.nom) });
     faits.push(`${pnj.label} s'entoure de ténèbres magiques (${abilityName(p.nom)}, ${metresFr(p.metres)} à la ronde, concentration) : aucune lumière ni vision dans le noir n'y perce.`);
+    return true;
+  };
+  /**
+   * V4-184 — l'Animation des arbres du sylvanien, son action (1/jour), sur le plan : jusqu'à deux arbres posés à 18 m,
+   * les plus proches de ses ennemis, deviennent des lignes de combat de sa fiche (ses PV maximum, sa CA, son camp),
+   * marquées `arbre_anime:<sylvanien>` (un arbre n'anime pas d'arbre). Chacun entre à une place libre au pied de son
+   * arbre, au même rang d'initiative, et joue juste après lui, ce round déjà. Vrai s'il l'a fait. Coût : par arbre, une
+   * insertion et une écriture de ligne.
+   */
+  const animerLesArbres = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const p = pnj.entity_id ? animationsDesArbres.get(pnj.entity_id) : undefined;
+    if (!p || !plan || !at[pnj.id] || estUnArbreAnime(clesDEtats(pnj))) return false;
+    const cle = abilityKey(p.nom);
+    if (!usageDisponible(pnj)(cle)) return false;
+    const ennemis = lignes.filter((l) => campDe(l) !== campDe(pnj) && auCombat(l) && at[l.id]).map((l) => at[l.id]!);
+    if (ennemis.length === 0) return false;
+    const arbres = arbresAAnimer(p, arbresDuPlan(plan.furniture), at[pnj.id]!, ennemis);
+    if (arbres.length === 0) return false;
+    usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
+    const nees: CombatParticipantRow[] = [];
+    for (const [i, arbre] of arbres.entries()) {
+      const centre = { x: arbre.x + arbre.w / 2, y: arbre.y + arbre.d / 2 };
+      const place = [...freePlaces(plan, at, pnj.id)].sort((a, b) => distance(a, centre) - distance(b, centre))[0];
+      const nee = await insertCombatParticipant(supabase, {
+        combatId: pnj.combat_id,
+        sourceKind: pnj.source_kind === "statblock" || pnj.source_kind === "custom" ? pnj.source_kind : "entity",
+        entityId: pnj.entity_id,
+        ruleKey: pnj.rule_key,
+        label: `arbre animé ${i + 1}`,
+        ac: pnj.ac,
+        hpMax: pnj.hp_max,
+        hpCurrent: pnj.hp_max,
+        isAlly: pnj.is_ally,
+        displayOrder: Number(pnj.display_order) + 0.5 + i / 10,
+      });
+      const placee = await updateCombatParticipant(supabase, nee.id, {
+        initiative: pnj.initiative,
+        conditions: [marqueDArbreAnime(pnj.id)] as unknown as Json,
+        ...(place ? { position: place } : {}),
+      });
+      lignes = [...lignes, placee];
+      pv.set(placee.id, placee.hp_current ?? 0);
+      if (place) at[placee.id] = place;
+      nees.push(placee);
+    }
+    // Ils jouent juste après lui, ce round déjà.
+    const rang = suite.findIndex((x) => x.id === pnj.id);
+    if (rang >= 0) suite.splice(rang + 1, 0, ...nees);
+    faits.push(`${pnj.label} anime ${nees.length === 1 ? "un arbre" : `${nees.length} arbres`} (${abilityName(p.nom)}) : ${nees.map((n) => n.label).join(" et ")} ${nees.length === 1 ? "se met" : "se mettent"} en marche et ${nees.length === 1 ? "joue" : "jouent"} juste après ${pnj.label}.`);
     return true;
   };
   /**
@@ -5123,6 +5181,7 @@ async function jouerTourDesPnjSansSelles(
     // de la mante obscure ; les Rugissements du sphinx valeureux.
     if (esprit?.but !== "survivre") {
       if (await auraDeTenebres(pnj)) continue;
+      if (await animerLesArbres(pnj)) continue;
       if (await lireLeCoeur(pnj)) continue;
       const rugi = await rugir(pnj);
       if (rugi !== null) {

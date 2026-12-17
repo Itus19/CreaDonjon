@@ -1320,6 +1320,7 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     chantEnvoutantDe([a]) !== null ||
     auraDeTenebresDe([a]) !== null ||
     vueDuCoeurDe([a]) !== null ||
+    animationDesArbresDe([a]) !== null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
     /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text) ||
     /^(First|Second|Third) Roar$/i.test(a.name.trim()) ||
@@ -1490,3 +1491,43 @@ export function vueDuCoeurDe(actions: readonly ActionDeFiche[]): ProfilDeVueDuCo
 
 /** V4-184 : la marque posée sur qui l'esprit follet `id` a lu (il ne relit pas le même cœur). */
 export const marqueDeCoeurLu = (id: string): string => `coeur_lu:${id}`;
+
+// ---------------------------------------------------------------------------
+// L'Animation des arbres (sylvanien)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDAnimationDesArbres {
+  nom: string;
+  /** Combien d'arbres au plus. */
+  nombre: number;
+  /** La portée, en mètres, des arbres qu'il voit. */
+  portee: number;
+}
+
+const ANIMATION_DES_ARBRES_EN =
+  /^The [\w' -]+? magically animates up to (one|two|three|\d+) trees? it can see within (\d+) feet of itself\. Each tree uses the [\w' -]+? stat block/i;
+const NOMBRES_EN: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+
+/** V4-184 — l'Animation des arbres du sylvanien : jusqu'à deux arbres à 18 m, qui prennent sa fiche et jouent juste après lui. */
+export function animationDesArbresDe(actions: readonly ActionDeFiche[]): ProfilDAnimationDesArbres | null {
+  for (const a of actions) {
+    const m = ANIMATION_DES_ARBRES_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (m) return { nom: a.name, nombre: NOMBRES_EN[m[1]!.toLowerCase()] ?? Number(m[1]), portee: pieds(Number(m[2])) };
+  }
+  return null;
+}
+
+/** V4-184 : la marque d'un arbre que le sylvanien `id` a animé (il n'anime pas d'arbres à son tour). */
+export const MARQUE_D_ARBRE_ANIME = "arbre_anime:";
+export const marqueDArbreAnime = (id: string): string => `${MARQUE_D_ARBRE_ANIME}${id}`;
+export const estUnArbreAnime = (etats: readonly string[]): boolean => etats.some((c) => c.startsWith(MARQUE_D_ARBRE_ANIME));
+
+/**
+ * V4-184 — les arbres que le sylvanien anime : ceux du plan (`arbresDuPlan`) à sa portée, les plus proches de ses
+ * ennemis d'abord, au plus `nombre`.
+ */
+export function arbresAAnimer<T extends Rect>(p: ProfilDAnimationDesArbres, arbres: readonly T[], ici: { x: number; y: number }, ennemis: readonly { x: number; y: number }[]): T[] {
+  const aPortee = arbres.filter((a) => distanceAuRect(ici, a) <= p.portee + 0.01);
+  const pres = (a: T) => (ennemis.length === 0 ? 0 : Math.min(...ennemis.map((e) => distanceAuRect(e, a))));
+  return [...aPortee].sort((a, b) => pres(a) - pres(b)).slice(0, p.nombre);
+}

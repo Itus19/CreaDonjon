@@ -15,6 +15,10 @@ import {
   auraDeTenebresDe,
   zoneDAuraDeTenebres,
   rugissementsDe,
+  animationDesArbresDe,
+  arbresAAnimer,
+  estUnArbreAnime,
+  marqueDArbreAnime,
   typeDOrigineDraconique,
   avecOrigineDraconique,
   vueDuCoeurDe,
@@ -787,5 +791,18 @@ describe("V4-184 — la Vue du cœur de l'esprit follet", () => {
     expect(vueDuCoeurDe([VUE])).toEqual({ nom: "Heart Sight", ability: "cha", dc: 10, ratentDOffice: ["celestial", "fiend", "undead"] });
     expect(actionADeclencheur(VUE)).toBe(true);
     expect(marqueDeCoeurLu("p-s")).toBe("coeur_lu:p-s");
+  });
+});
+
+describe("V4-184 — l'Animation des arbres du sylvanien", () => {
+  const ANIMER = { name: "Animate Trees (1/Day)", text: "The treant magically animates up to two trees it can see within 60 feet of itself. Each tree uses the Treant stat block, except it has Intelligence and Charisma scores of 1, it can't speak, and it lacks this action. The tree takes its turn immediately after the treant on the same Initiative count, and it obeys the treant." };
+  const arbre = (id: string, x: number) => ({ id, landmark: "un arbre", x, y: 0, w: 1, d: 1 });
+  it("deux arbres à 18 m, les plus proches de ses ennemis", () => {
+    const p = animationDesArbresDe([ANIMER])!;
+    expect(p).toEqual({ nom: "Animate Trees (1/Day)", nombre: 2, portee: 18 });
+    expect(actionADeclencheur(ANIMER)).toBe(true);
+    const arbres = [arbre("loin", 40), arbre("a", 10), arbre("b", 2), arbre("c", 16)];
+    expect(arbresAAnimer(p, arbres, { x: 0, y: 0.5 }, [{ x: 17, y: 0.5 }]).map((a) => a.id)).toEqual(["c", "a"]);
+    expect(estUnArbreAnime([marqueDArbreAnime("p-s")])).toBe(true);
   });
 });

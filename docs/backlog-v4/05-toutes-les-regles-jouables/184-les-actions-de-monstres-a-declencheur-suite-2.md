@@ -175,3 +175,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - À la table, le texte « du type choisi » reste au MJ.
   - Ce que l'esprit follet apprend n'entre pas dans ce que les PNJ savent du personnage ; seul le récit le porte.
+
+**Ce qui a été fait, suite (17 décembre 2026, 28e tour de la PR 381).**
+- **Animation des arbres du sylvanien** (`animationDesArbresDe`, `arbresAAnimer`, marque `arbre_anime:<sylvanien>`) : c'est son action (1/jour), sur le plan. Jusqu'à deux arbres posés à 18 m, les plus proches de ses ennemis, deviennent des lignes de combat de sa fiche : mêmes PV maximum, même CA, même camp. Chacun entre à une place libre au pied de son arbre, au même rang d'initiative, et joue juste après lui dès ce round. Un arbre animé n'anime pas d'arbres.
+- **Limites** :
+  - Sans plan, le sylvanien n'anime rien.
+  - Les arbres ne s'arrêtent pas quand le sylvanien meurt ou s'éloigne de plus de 36 m. Ils gardent son Intelligence et son Charisme. Le meuble « arbre » reste sur le plan.
+  - **Création de spectre (âme-en-peine), non faite** : un spectre n'est pas une ligne de la même fiche. Il faudrait une ligne de combat tirée d'une fiche du SRD sans entité du wiki, que le tour solo ne sait pas encore jouer. C'est à ouvrir en ticket à part, avec les autres créatures qui en appellent d'autres.
