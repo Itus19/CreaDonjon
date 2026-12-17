@@ -401,3 +401,12 @@ export const namesPageSchema = z.discriminatedUnion("geste", [
 
 /** V4-138 (esquisse 3A) : la créature liée par la Perception transférée (lecture). */
 export const gazeLinkSchema = z.object({ campaignId: z.string().uuid() }).strict();
+
+/** V4-95 : identifier un objet magique du sac — un Repos court passé à l'étudier, une gorgée (potion), le sort Identification. */
+export const identifyItemSchema = z
+  .object({
+    campaignId: campaignIdField,
+    itemId: z.string().min(1).max(80),
+    moyen: z.enum(["short_rest", "taste", "identify"]),
+  })
+  .strict();

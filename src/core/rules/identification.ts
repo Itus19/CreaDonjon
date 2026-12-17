@@ -166,3 +166,25 @@ export function recuInconnu(item: InventoryItem, natures: ReadonlyMap<string, Na
   if (!cle || !natures.has(cle) || item.identified !== undefined) return item;
   return { ...item, identified: false };
 }
+
+const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Le geste d'identification que dit la phrase du tour solo : étudier (pendant un repos court) ou goûter. */
+export function gesteDIdentificationDansLaPhrase(texte: string): "short_rest" | "taste" | null {
+  const t = sansAccents(texte);
+  if (/\b(goute|gouter|goutant|gorgee|lampee|une goutte)\b/.test(t)) return "taste";
+  if (/\b(etudi\w*|examin\w*|identifi\w*|inspect\w*|scrut\w*)\b/.test(t)) return "short_rest";
+  return null;
+}
+
+/** La ligne que la phrase nomme (par les mots de son nom visible), sinon `null`. */
+export function ligneNommeeDansLaPhrase(texte: string, lignes: readonly { id: string; nom: string }[]): string | null {
+  const t = sansAccents(texte);
+  let meilleure: { id: string; score: number } | null = null;
+  for (const l of lignes) {
+    const mots = sansAccents(l.nom).split(/[^a-z0-9]+/).filter((m) => m.length >= 4);
+    const score = mots.filter((m) => t.includes(m)).length;
+    if (score > 0 && (!meilleure || score > meilleure.score)) meilleure = { id: l.id, score };
+  }
+  return meilleure?.id ?? null;
+}

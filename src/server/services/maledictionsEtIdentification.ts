@@ -15,6 +15,7 @@ import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForEntity, 
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 
+
 type TypedClient = SupabaseClient<Database>;
 
 /**
@@ -231,3 +232,4 @@ export async function maledictionsAuReposLong(
   }
   return faits;
 }
+

@@ -22,6 +22,7 @@ import {
   type MomentDAffliction,
 } from "@/src/core/rules/afflictions";
 import { advanceSceneTime } from "@/src/core/rules/scene";
+import { faitDeMalediction, maledictionDuSrd, poserUneMalediction, zMaledictionPosee } from "@/src/core/rules/maledictions";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { isCampaignGm } from "@/src/server/repos/campaigns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -57,6 +58,9 @@ export const zGesteDAffliction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("secouer") }).strict(),
   z.object({ kind: z.literal("convalescence") }).strict(),
   z.object({ kind: z.literal("jour") }).strict(),
+  // V4-95 (esquisse D) : une malédiction du SRD (`cle`) ou écrite par le MJ (`def`), posée sur les cibles ; ou levée (fin de récit).
+  z.object({ kind: z.literal("malediction"), cle: zCle.optional(), def: zMaledictionPosee.optional() }).strict().refine((g) => (g.cle === undefined) !== (g.def === undefined), { message: "Une malédiction du SRD ou une écrite, pas les deux." }),
+  z.object({ kind: z.literal("lever_malediction"), instanceId: z.string().uuid() }).strict(),
 ]);
 export type GesteDAffliction = z.infer<typeof zGesteDAffliction>;
 export const zCorpsDAffliction = z.object({ cibles: z.array(z.string().min(1).max(80)).max(40), geste: zGesteDAffliction }).strict();
@@ -105,6 +109,10 @@ function lire(e: ActiveDurableEffect): AfflictionLue {
   };
 }
 
+function lireMalediction(e: ActiveDurableEffect): AfflictionLue {
+  return { instanceId: e.instanceId, nom: e.label, famille: "malediction", aSonInsu: false, dormante: false, reussites: null, pourFinir: null, epuisement: null, etats: e.conditions };
+}
+
 /** La vue du MJ : les porteurs de la campagne, leurs afflictions, les listes du SRD. Trois lectures (personnages, combat, effets) et la scène. */
 export async function vueDesAfflictions(supabase: TypedClient, p: { campaignId: string; userId: string }): Promise<VueDesAfflictions | "forbidden"> {
   if (!(await isCampaignGm(supabase, { campaignId: p.campaignId, userId: p.userId }))) return "forbidden";
@@ -115,7 +123,11 @@ export async function vueDesAfflictions(supabase: TypedClient, p: { campaignId: 
       cle: x.cle,
       nom: x.nom,
       enCombat: x.participant !== null,
-      afflictions: effets.filter((e) => e.bearer === x.cle && e.affliction && !e.affliction.cle.startsWith("immunite:") && e.affliction.famille !== "enduit").map(lire),
+      afflictions: [
+        ...effets.filter((e) => e.bearer === x.cle && e.affliction && !e.affliction.cle.startsWith("immunite:") && e.affliction.famille !== "enduit").map(lire),
+        // V4-95 : ses malédictions, que le MJ peut lever (fin de récit).
+        ...effets.filter((e) => e.bearer === x.cle && e.malediction).map(lireMalediction),
+      ],
     })),
     maintenant: scene ? minuteDeJeu(scene.time) : null,
   };
@@ -142,6 +154,16 @@ export async function jouerLAffliction(
     await putSceneState(supabase, { campaignId: p.campaignId, state: advanceSceneTime(scene, MINUTES_PAR_JOUR), updatedBy: p.userId });
     const faits = await avancerLesAfflictionsEnBase(supabase, { campaignId: p.campaignId, callerId: p.userId, moment: { kind: "temps", jusqua: maintenant + MINUTES_PAR_JOUR }, note: "Un jour passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
     return { faits: ["Un jour passe.", ...faits] };
+  }
+
+  if (g.kind === "lever_malediction") {
+    const porteurs = (await porteursDeLaCampagne(supabase, p.campaignId)).porteurs.filter((x) => p.cibles.includes(x.cle));
+    const effets = await effetsDesPorteurs(supabase, p.campaignId, porteurs);
+    const e = effets.find((x) => x.instanceId === g.instanceId && x.malediction !== undefined);
+    if (!e) return { erreur: "Malédiction introuvable." };
+    const qui = porteurs.find((x) => x.cle === e.bearer)?.nom ?? "La créature";
+    const faits = await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId: null, porteurs, consequence: { ...consequenceVide(), retirer: [e.instanceId], faits: [`${qui} est libéré·e de ${e.label}.`] }, avant: effets, note: "Malédiction levée", moteur: MOTEUR_DES_AFFLICTIONS });
+    return { faits };
   }
 
   if (g.kind === "convalescence") {
@@ -185,6 +207,17 @@ export async function jouerLAffliction(
         c,
         grandStress({ ...pose, dd: g.dd, nomDeLaSource: g.source, degats: { nombre: g.des, faces: 6, type: "psychic" }, ...(g.caracteristique ? { caracteristique: g.caracteristique } : {}), ...(g.moitieSiReussi ? { moitieSiReussi: true } : {}) }, j),
       );
+    } else if (g.kind === "malediction") {
+      const def = g.def ?? (g.cle ? maledictionDuSrd(g.cle) : null);
+      if (!def) return { erreur: "Malédiction inconnue." };
+      note = `Malédiction : ${def.nom}`;
+      const expo = def.exposition ? j.sauvegarde(def.exposition.ability, "normal") : null;
+      if (def.exposition && expo !== null && expo >= def.exposition.dc) {
+        c = fusionner(c, { ...consequenceVide(), faits: [`${x.nom} résiste à ${def.nom} (${expo} contre DD ${def.exposition.dc}).`] });
+      } else {
+        const effet = poserUneMalediction(def, { porteur: x.cle, source: p.userId, id: crypto.randomUUID(), ...(g.cle ? { cle: g.cle } : {}) });
+        c = fusionner(c, { ...consequenceVide(), poser: [{ ...effet, ruleKey: g.cle ?? "malediction" }], faits: [faitDeMalediction(x.nom, effet)] });
+      }
     } else {
       const moment: MomentDAffliction = g.kind === "remede" ? { kind: "remede", porteur: x.cle, remede: g.remede, maintenant } : { kind: "secoue", porteur: x.cle };
       note = g.kind === "remede" ? "Remède" : "On secoue le dormeur";

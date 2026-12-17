@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import {
+  gesteDIdentificationDansLaPhrase,
+  ligneNommeeDansLaPhrase,
   apparence,
   identifier,
   inventaireVuParLeJoueur,
@@ -131,5 +133,20 @@ describe("un objet magique reçu d'un autre arrive inconnu", () => {
     const recue: InventoryItem = { id: "x", qty: 1, ref: { kind: "rule", key: "potion-of-healing" } };
     expect(recuInconnu(recue, natures).identified).toBe(false);
     expect(recuInconnu(corde, natures)).toBe(corde);
+  });
+});
+
+describe("la phrase du tour solo", () => {
+  it("dit étudier ou goûter", () => {
+    expect(gesteDIdentificationDansLaPhrase("Je goûte une gorgée de la fiole")).toBe("taste");
+    expect(gesteDIdentificationDansLaPhrase("Pendant le repos, j'étudie l'épée")).toBe("short_rest");
+    expect(gesteDIdentificationDansLaPhrase("Je me repose une heure")).toBeNull();
+  });
+
+  it("nomme une ligne par son nom visible", () => {
+    const lignes = [{ id: "i1", nom: "Épée longue" }, { id: "i2", nom: "Fiole au contenu inconnu" }];
+    expect(ligneNommeeDansLaPhrase("je goûte la fiole", lignes)).toBe("i2");
+    expect(ligneNommeeDansLaPhrase("j'étudie l'epee longue", lignes)).toBe("i1");
+    expect(ligneNommeeDansLaPhrase("j'étudie", lignes)).toBeNull();
   });
 });
