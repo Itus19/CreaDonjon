@@ -118,7 +118,8 @@ import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, res
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
-import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -1515,12 +1516,28 @@ async function jouerTourDesPnjSansSelles(
     return out;
   };
   /**
+   * V4-95 — la cible d'un tir, détournée par le Bouclier d'attraction des projectiles que porte le personnage (sa
+   * malédiction qui tient), sur le plan seulement (sans positions, on ne détourne pas sans savoir). Une lecture des
+   * malédictions d'objet du personnage, une fois pour tout le passage des PNJ.
+   */
+  let maledictionsDuPj: ActiveDurableEffect[] | null = null;
+  const tirAttire = async (tireur: CombatParticipantRow, visee: CombatParticipantRow): Promise<CombatParticipantRow> => {
+    if (visee.id === pj.id || !pj.entity_id || !at[pj.id] || !at[visee.id]) return visee;
+    maledictionsDuPj ??= (await listItemCurseEffectsForEntity(supabase, pj.entity_id)).flatMap((r) => effectFromRow(r, pj.entity_id!) ?? []);
+    if (!maledictionsDuPj.some(attireLesTirs) || (pv.get(pj.id) ?? 0) <= 0) return visee;
+    const id = cibleAttireeParUnBouclier({ cible: { id: visee.id, pos: at[visee.id]! }, tireurId: tireur.id, porteurs: [{ id: pj.id, pos: at[pj.id]!, maledictions: maledictionsDuPj }] });
+    return id === pj.id ? pj : visee;
+  };
+  /**
    * `sansFenetre` (V4-115) : une action légendaire, jouée entre deux tours, n'ouvre pas de fenêtre de réaction
    * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
    */
-  const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
+  const frapper = async (pnj: CombatParticipantRow, cibleVisee: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
     auteurDuCoup = pnj;
     let avant = avantDepart;
+    // V4-95 : le Bouclier d'attraction des projectiles du personnage attire un tir qui vise une créature à 3 m de lui.
+    const cible = attaques.length > 0 && attaques.every((x) => x.ranged && !x.melee) ? await tirAttire(pnj, cibleVisee) : cibleVisee;
+    if (cible !== cibleVisee) faits.push(`Le tir ${deNom(pnj.label)} visait ${cibleVisee.label}, mais le bouclier maudit de ${cible.label} l'attire à lui.`);
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
     // V4-188 : sans positions sur le plan, la pièce (un comptoir, des tonneaux) abrite une cible qui n'est pas au contact.

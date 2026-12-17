@@ -591,6 +591,26 @@ export async function applyResolvedEffects(
     }
   }
 
+  // V4-95 : la Hache du berserker, en combat : un personnage blessé par une autre créature fait son JS contre la fureur.
+  if (blesses.length > 0 && params.combatId && !params.signedWrites) {
+    const pjBlesses = new Map<string, string>();
+    for (const b of blesses) {
+      const ligne = participants.find((l) => `participant:${l.id}` === b.who || l.entity_id === b.who);
+      const entite = ligne?.entity_id ?? (pcEntityIds.has(b.who) ? b.who : null);
+      if (!entite || !pcEntityIds.has(entite) || b.by === entite) continue;
+      pjBlesses.set(entite, ligne?.label ?? names[entite] ?? "Le personnage");
+    }
+    if (pjBlesses.size > 0) {
+      try {
+        const { fureurApresLesDegats } = await import("@/src/server/services/fureurDuBerserker");
+        const faits = await fureurApresLesDegats(supabase, { campaignId: params.campaignId, blesses: [...pjBlesses].map(([entityId, nom]) => ({ entityId, nom })), moteur: moteurDesAfflictionsSurPlace() });
+        if (faits.length > 0) hintsRompues.push(...faits);
+      } catch (err) {
+        console.error("Fureur du berserker aux dégâts impossible", err);
+      }
+    }
+  }
+
   // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé : la concentration du porteur tombe.
   // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit ; celle d'un PNJ (sa ligne, V4-65), le MJ seul.
   for (const c of applied.changes) {

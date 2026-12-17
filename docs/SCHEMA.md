@@ -1095,6 +1095,20 @@ create table affliction_secrets (
 
 Droits : lecture et écriture par qui mène la partie seulement (`app.is_world_admin` du monde de la partie, ou rôle `gm` de la partie) ; un secret ne se pose que sur un effet de sa partie. Le serveur rejoint le secret aux effets lus (`afflictionsSecretes.ts`, une lecture de plus seulement s'il y a un déguisement) ; un geste lancé par une joueuse ne voit que le déguisement, et le mal avance au prochain geste du MJ.
 
+
+**Objets inconnus (V4-95, « Compléter d'abord » de l'auteur, migration `20261217200000_secrets_des_objets_inconnus`).** Une ligne du bloc `inventory` peut porter `identified: false` (objet magique pas encore identifié) et `curse_known: true` (sa malédiction est connue). La ligne ne garde alors que ce qu'on voit de l'objet (son objet de base, ou une apparence : « Fiole au contenu inconnu ») ; sa vraie identité est rangée à part :
+
+```sql
+create table inventory_item_secrets (
+  entity_id   uuid not null references entities(id) on delete cascade,
+  item_id     text not null,             -- l'id de la ligne du sac
+  secret      jsonb not null,            -- { ref?, label?, magic?, spell? }
+  updated_at  timestamptz not null default now(),
+  primary key (entity_id, item_id)
+);
+```
+
+Droits : lecture et écriture par le MJ du monde de la fiche seulement (`app.is_world_admin`). Le serveur réunit le secret à la ligne pour le MJ d'une table, et l'y range quand il coche « inconnu de… ». La fonction `public.reveal_inventory_item(p_block_id, p_item_id)` (`security definer`, vérifie `app.can_edit_entity`) remet l'identité dans la ligne, monte la version du bloc et efface le secret d'un seul geste ; le serveur l'appelle après la règle (Repos court, Identification, gorgée, objet qu'on enfile ou auquel on se lie). Un appel direct dévoile l'objet dans le sac : on ne lit pas le secret sans le révéler. En solo, la personne qui joue est MJ de son monde : la barrière ne la vise pas.
 ---
 
 ## 13. Découvertes — le wiki progressif
