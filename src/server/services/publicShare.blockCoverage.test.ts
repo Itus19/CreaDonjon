@@ -113,6 +113,10 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`),
   // et écarté de la réponse publique avant tout filtrage.
   "map_geometry",
+  // traps (V4-96) : les pièges d'un lieu (clés de fiches du SRD, pièce, objet, état),
+  // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`), et
+  // écarté de la réponse publique avant tout filtrage.
+  "traps",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",

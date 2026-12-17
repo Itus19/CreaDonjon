@@ -3786,6 +3786,14 @@ export type Database = {
         Args: { p_payload: string; p_signature: string }
         Returns: { entity_id: string; data: Json }[]
       }
+      engine_read_combat_traps: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: { block_id: string; entity_id: string; version: number; data: Json }[]
+      }
+      engine_spring_trap: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: undefined
+      }
       engine_set_participant_usage: {
         Args: { p_payload: string; p_signature: string }
         Returns: undefined

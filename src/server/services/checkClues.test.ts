@@ -57,6 +57,8 @@ vi.mock("@/src/server/repos/blocks", () => ({
     },
     { entity_id: "mabelle", block_type: "text", data: { __v: 1, segments: [{ id: "s2", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Un serpent tatoué sur l'avant-bras." }], align: "left", concealed: { dc: 15 } }] } },
     { entity_id: "taverne", block_type: "text", data: { __v: 1, segments: [{ id: "intrigue-1-lettre", blockType: "paragraph", visibility: { level: "gm", scopeId: null }, content: [{ t: "text", v: "Une lettre cachetée sous une latte." }], align: "left", concealed: { dc: 10 } }] } },
+    // V4-96 : une crypte et sa fosse cachée, dans l'espace principal.
+    { entity_id: "crypte", block_type: "traps", data: { __v: 1, traps: [{ id: "fosse", cle: "hidden-pit", palier: 1, piece: null, objet: null, etat: "arme", declenchements: 0 }] } },
   ].filter((b) => ids.includes(b.entity_id)),
 }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map([["mabelle", connues]]) }));
@@ -299,3 +301,29 @@ describe("revealCluesFromCheck — V3.2-147, reconnaître un sort vu", () => {
   });
 });
 
+describe("V4-96 — une fouille remarque un piège", () => {
+  const fouille = (action: "investigation" | "perception", total: number, verdict: "success" | "fail" = "success") => ({
+    intent: { kind: "skill_check", action_id: action, target_id: null },
+    check: { total, dc: 15, verdict },
+  });
+  beforeEach(() => {
+    presents = [{ entityId: "pj" }];
+    lieu = "crypte";
+  });
+
+  it("Investigation 15 : la fosse cachée est remarquée, et comment la neutraliser, sans son DD", async () => {
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: fouille("investigation", 15), text: "j'examine le sol" });
+    expect(ecrites).toEqual([{ entityId: "crypte", facets: ["trap:fosse--fosse"], userId: "u", sourceEventId: "ev-7" }]);
+    expect(out.facts[0]).toContain("piège (fosse cachée) : le couvercle de la fosse");
+    expect(out.facts[0]).toContain("caler une pointe de fer");
+    expect(out.facts[0]).not.toMatch(/DD|15/);
+  });
+
+  it("14, ou un jet raté : « rien trouvé », comme dans une pièce sans piège", async () => {
+    const court = await revealCluesFromCheck(supabase, { ...base, detail: fouille("investigation", 14) });
+    const rate = await revealCluesFromCheck(supabase, { ...base, detail: fouille("investigation", 3, "fail") });
+    expect(ecrites).toHaveLength(0);
+    expect(court).toEqual(rate);
+    expect(rate.facts[0]).toContain("Rien trouvé");
+  });
+});

@@ -31,6 +31,9 @@ import { poleBandLabel } from "@/src/core/psyche/poles";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
 import type { Locale } from "@/src/i18n/request";
+import { connuDuPiege, ddDuPiegeCache, facetteDuPiege, piegesDeLaPiece, remarquer } from "@/src/core/rules/pieges";
+import { pieceCourante } from "@/src/core/rules/scene";
+import { zTrapsBlockData } from "@/src/core/schemas/blocks/traps";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -135,6 +138,17 @@ function marquesAPortee(
 }
 
 /**
+ * V4-96 — Les pièges de la pièce fouillée (bloc « Pièges » du lieu), avec leur fiche.
+ * Un piège se remarque de toute la pièce : il n'a pas de place plus fine qu'elle.
+ */
+function piegesFouilles(blocks: readonly { block_type: string; data: unknown }[], lieuFouille: SceneState | null) {
+  if (!lieuFouille) return [];
+  const row = blocks.find((b) => b.block_type === "traps");
+  const lu = row ? zTrapsBlockData.safeParse(row.data) : null;
+  return lu?.success ? piegesDeLaPiece(lu.data, pieceCourante(lieuFouille)) : [];
+}
+
+/**
  * V3.2-277 (ADR 0147 §2) — Le DD d'une fouille : le plus petit DD parmi les
  * choses cachées que la révélation regardera (objets cachés, `conceal_dc` ;
  * signes dissimulés à portée), ou `null` s'il n'y a rien. Même cible et même
@@ -147,13 +161,18 @@ export async function ddDesChosesCachees(
 ): Promise<number | null> {
   const cible = await cibleDuJet(supabase, params);
   if (!cible) return null;
-  const types = cible.lieuFouille ? ["inventory", "text", ...BLOCS_DU_PLAN] : ["inventory", "text"];
+  const types = cible.lieuFouille ? ["inventory", "text", "traps", ...BLOCS_DU_PLAN] : ["inventory", "text"];
   const blocks = await listBlocksByTypesForEntities(supabase, [cible.entityId], types);
   const gearRow = blocks.find((b) => b.block_type === "inventory");
   const gear = gearRow ? zInventoryBlockData.safeParse(gearRow.data) : null;
   const objets = gear?.success ? gear.data.items.filter((i) => i.concealed === true).map((i) => i.conceal_dc ?? DEFAULT_CONCEAL_DC) : [];
   const { marks } = marquesAPortee(blocks, cible.lieuFouille, { actorEntityId: params.actorEntityId, text: params.text });
-  const dds = [...objets, ...marks.map((m) => m.dc)];
+  // V4-96 : les choses encore cachées des pièges de la pièce (le DD de leur fiche, une fouille vaut pour les deux compétences).
+  const pieges = piegesFouilles(blocks, cible.lieuFouille).flatMap((i) => {
+    const dd = ddDuPiegeCache(i.piege, new Set(), null);
+    return dd === null ? [] : [dd];
+  });
+  const dds = [...objets, ...marks.map((m) => m.dc), ...pieges];
   return dds.length > 0 ? Math.min(...dds) : null;
 }
 
@@ -222,7 +241,7 @@ export async function revealCluesFromCheck(
   // Le lieu fouillé : ses blocs « Pièces » et « Plans des pièces » viennent dans la même lecture.
   // V3.2-63 : et sa psyché, que la Perspicacité perçoit.
   const types = lieuFouille
-    ? ["statblock", "inventory", "personality", "worldview", ...BLOCS_DU_PLAN]
+    ? ["statblock", "inventory", "personality", "worldview", "traps", ...BLOCS_DU_PLAN]
     : ["statblock", "inventory", "text", "personality", "worldview"];
   const [blocks, knownByEntity] = await Promise.all([
     listBlocksByTypesForEntities(supabase, [entityId], types),
@@ -252,8 +271,10 @@ export async function revealCluesFromCheck(
     facts: [`Rien trouvé sur ${await nameOf()} : ne dis pas s'il y avait quelque chose à trouver, et n'invente aucun détail.`],
     revealed: 0,
   });
+  // V4-96 : les pièges de la pièce fouillée.
+  const pieges = piegesFouilles(blocks, lieuFouille);
   // V3.2-126 : fouiller un lieu sans rien à portée dit « rien trouvé », comme une fouille ratée.
-  if (!sheetData && !gearData && marks.length === 0 && !lisPsyche) return lieuFouille ? nothingFound() : none;
+  if (!sheetData && !gearData && marks.length === 0 && !lisPsyche && pieges.length === 0) return lieuFouille ? nothingFound() : none;
   if (check.verdict === "fail") return nothingFound();
 
   const known = knownByEntity.get(entityId) ?? new Set<string>();
@@ -270,6 +291,10 @@ export async function revealCluesFromCheck(
     }),
     // V3.2-63 : la Perspicacité lit aussi sa psyché ; une aspiration cachée ne se découvre que comme ça (ou par un aveu, plus tard).
     ...(lisPsyche ? psycheRevealedByInsight({ margin: check.total - check.dc, personality: persData, worldview: visionData, known }) : []),
+    // V4-96 : ce que la fouille remarque des pièges de la pièce, au DD de leur fiche (Chercher ou Étudier, le moteur fouille avec l'une ou l'autre).
+    ...(kind.kind === "skill"
+      ? pieges.flatMap((i) => remarquer(i.piege, { competence: kind.key, total: check.total - decalage, fouille: true }).map((d) => facetteDuPiege(i.instance.id, d)))
+      : []),
   ];
   if (facets.length === 0) return nothingFound();
   const { revealed } = await revealFacets(supabase, { campaignId: params.campaignId, entityId, facets, userId: params.callerId, sourceEventId: params.eventId });
@@ -325,6 +350,14 @@ export async function revealCluesFromCheck(
     const ou = presDe(repereDe.get(mark.id) ?? null);
     const quoi = seed !== null ? "indice" : "signe distinctif";
     parts.push(`${quoi}${ou ? ` ${ou}` : ""} : ${mark.text}`);
+  }
+  // V4-96 : un piège remarqué se dit avec ce qu'on en a vu et comment on le neutralise ; jamais son DD.
+  for (const i of pieges) {
+    const vus = i.piege.detection.filter((d) => fresh.has(facetteDuPiege(i.instance.id, d.id)));
+    if (vus.length === 0) continue;
+    const connu = connuDuPiege(i.instance.id, new Set([...known, ...fresh]));
+    const comment = i.piege.neutralisation.filter((n) => connu.has(n.requiert)).map((n) => n.texte);
+    parts.push(`piège (${i.piege.nom.toLowerCase()}${i.instance.objet ? `, sur ${i.instance.objet}` : ""}) : ${vus.map((d) => d.quoi).join(", ")}${comment.length > 0 ? ` ; pour le neutraliser : ${comment.join(" ou ")}` : ""}`);
   }
   if (parts.length === 0) return { facts: [], revealed: revealed.length };
   return { facts: [`Indices découverts sur ${await nameOf()} : ${parts.join(", ")}.`], revealed: revealed.length, ...(intrigueClues.length > 0 ? { intrigueClues } : {}) };
