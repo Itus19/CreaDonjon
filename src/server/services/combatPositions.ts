@@ -30,6 +30,8 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { typeDeLaLigne } from "@/src/server/services/typesDesSources";
+import { serverRng } from "@/src/server/services/rng";
+import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -367,11 +369,30 @@ export async function moveParticipant(
           return null;
         })
       : null;
-  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, { ...passantDe(etats), type: typeBouge }) : null;
+  const murQuiArrete = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, { ...passantDe(etats), type: typeBouge }) : null;
+  // V4-193 (Cercle magique) : à pied, une créature des types retenus ne franchit pas la barrière ; le MJ qui la fait passer
+  // la téléporte : sauvegarde de Charisme contre le DD figé (dés du serveur, règle 8). Ratée, elle revient à sa place.
+  let barriere: { phrase: string; repoussee: boolean } | null = null;
+  if (murQuiArrete?.zone.barrier?.teleport_dc !== undefined && callerIsGm && ligneBougee && zones && before) {
+    const dc = murQuiArrete.zone.barrier.teleport_dc;
+    const save = await targetSaveBonus(supabase, { target: ligneBougee, isPc: false, ability: "cha", campaignId: params.campaignId, worldId: zones.worldId, locale: "fr" });
+    let des = 0;
+    for (const d of save.dice) for (let i = 0; i < d.count; i++) des += serverRng.nextInt(d.faces) + 1;
+    const total = serverRng.nextInt(20) + 1 + save.bonus + des;
+    const reussie = total >= dc;
+    if (!reussie) written = { before: written.before, after: await updateCombatParticipant(supabase, params.participantId, { position: before }) };
+    barriere = {
+      repoussee: !reussie,
+      phrase: reussie
+        ? `Franchit ${murQuiArrete.label} par téléportation (sauvegarde de Charisme ${total} contre DD ${dc}, réussie)`
+        : `Tente de franchir ${murQuiArrete.label} par téléportation (sauvegarde de Charisme ${total} contre DD ${dc}, ratée) : la magie le repousse, il reste à sa place`,
+    };
+  }
+  const murFranchi = barriere ? null : murQuiArrete;
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];
-  if (zones && params.position && zones.scene.zones.length > 0) {
+  if (zones && params.position && zones.scene.zones.length > 0 && !barriere?.repoussee) {
     try {
       frappes = await zonesAuPas(supabase, {
         campaignId: params.campaignId,
@@ -512,7 +533,7 @@ export async function moveParticipant(
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}`;
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${barriere ? `. ${barriere.phrase}` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,

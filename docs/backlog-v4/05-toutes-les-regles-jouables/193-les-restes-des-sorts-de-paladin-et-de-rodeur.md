@@ -37,6 +37,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Se téléporter à travers la barrière : une sauvegarde de Charisme contre le DD figé à la pose (`barrier.teleport_save_dc`, `barrieresALaTeleportation`), au tour des PNJ en solo ; ratée, le PNJ reste où il est.
 - À la table (esquisse A choisie par l'auteur) : « Libérer Brann de la Frappe piégeuse (DD 14) », un bouton par allié pris à 1,50 m, chez la joueuse et sur la ligne du MJ ; une joueuse retire l'effet d'une autre créature par une écriture signée (`effect_remove`).
 
+*Quatrième « Compléter d'abord » (17 décembre).* À la table, le MJ qui fait franchir le Cercle à un monstre des types retenus le téléporte : sauvegarde de Charisme lancée par le serveur ; ratée, le jeton revient à sa place (journal annulable).
+
 **Limites.**
-- À la table, le MJ qui téléporte un monstre à travers le Cercle déplace son jeton : le journal signale la barrière, la sauvegarde se joue à la main.
 - Protection contre le poison à la table attend la fin d'effet à la table (V4-175, PR 394).
