@@ -5,7 +5,7 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { briquesDeLEffet, instantiateDurableEffect } from "./durableEffects";
 import { profilDEtats, situationDAttaque } from "./etats";
-import { arretAvantLeMur, briquesDesZones, coupsALEntree, murQuiBloqueLePas, coupsAuParcours, coupsDeLaZoneQuiArrive, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
+import { arretAvantLeMur, barrieresALaTeleportation, briquesDesZones, coupsALEntree, murQuiBloqueLePas, coupsAuParcours, coupsDeLaZoneQuiArrive, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
 import { resolveEffectList, type EffectNode, type TriggerContext } from "./triggers";
 import { TAILLES } from "./tailles";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
@@ -30,7 +30,7 @@ describe("Protection contre le mal et le bien : immunité à Charmé et Effrayé
 
 describe("Cercle magique : dedans, Désavantage des attaques et immunité contre les types retenus", () => {
   const bloc = zActivationBlockData.parse((PLAYABLE["magic-circle"] as { activation: unknown }).activation);
-  const fige = figerZone(bloc.durable_effects![0]!.zone!, {});
+  const fige = figerZone(bloc.durable_effects![0]!.zone!, { spell_save_dc: 15 });
   const zones = zonesPosees([{ instanceId: "c1", label: "Cercle magique", source: "clerc", bearer: "objet", zone: fige, ruleKey: "magic-circle" }], () => ({ x: 10, y: 10 }));
   const camp = () => "allies";
 
@@ -124,7 +124,7 @@ describe("Cercle magique : la barrière par type, et le cercle inversé", () => 
   const bloc = zActivationBlockData.parse((PLAYABLE["magic-circle"] as { activation: unknown }).activation);
   const poser = (id: string) => {
     const def = bloc.durable_effects!.find((d) => d.id === id)!;
-    return zonesPosees([{ instanceId: id, label: "Cercle magique", source: "clerc", bearer: "objet", zone: figerZone(def.zone!, {}), ruleKey: "magic-circle" }], () => ({ x: 10, y: 10 }));
+    return zonesPosees([{ instanceId: id, label: "Cercle magique", source: "clerc", bearer: "objet", zone: figerZone(def.zone!, { spell_save_dc: 15 }), ruleKey: "magic-circle" }], () => ({ x: 10, y: 10 }));
   };
   const camp = () => "allies";
 
@@ -140,6 +140,15 @@ describe("Cercle magique : la barrière par type, et le cercle inversé", () => 
     expect(murQuiBloqueLePas(zones, { x: 10, y: 10 }, { x: 20, y: 10 }, { type: "fiend" })).toBeNull();
     const arret = arretAvantLeMur(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, { type: "fiend" })!;
     expect(arret.point.x).toBeGreaterThan(13);
+  });
+
+  it("se téléporter dedans : une sauvegarde de Charisme contre le DD figé ; un humanoïde, ou un saut qui reste dehors, rien", () => {
+    const def = bloc.durable_effects!.find((d) => d.id === "magic-circle")!;
+    const zones = zonesPosees([{ instanceId: "c", label: "Cercle magique", source: "clerc", bearer: "objet", zone: figerZone(def.zone!, { spell_save_dc: 15 }), ruleKey: "magic-circle" }], () => ({ x: 10, y: 10 }));
+    expect(barrieresALaTeleportation(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, "fiend").map((b) => b.dc)).toEqual([15]);
+    expect(barrieresALaTeleportation(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, "humanoid")).toEqual([]);
+    expect(barrieresALaTeleportation(zones, { x: 20, y: 10 }, { x: 20, y: 20 }, "fiend")).toEqual([]);
+    expect(barrieresALaTeleportation(zones, { x: 10, y: 10 }, { x: 20, y: 10 }, "fiend")).toEqual([]);
   });
 
   it("inversé : un Fiélon dedans ne peut pas en sortir ; la protection vaut pour qui est dehors", () => {

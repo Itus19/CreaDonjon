@@ -4,7 +4,7 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
-import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zBarriereParType, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { TAILLES, type Taille } from "./tailles";
@@ -86,7 +86,7 @@ export interface ZoneFigee {
   rolls?: NonNullable<ZoneBrick["rolls"]>;
   condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
   /** V4-193 (Cercle magique) : la barrière par type, et la protection donnée hors de la zone (cercle inversé). */
-  barrier?: NonNullable<ZoneBrick["barrier"]>;
+  barrier?: { creature_types: string[]; blocks: "entering" | "leaving"; teleport_dc?: number };
   protects_outside?: true;
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
@@ -179,7 +179,7 @@ export const zZoneFigee = z.object({
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls: zRollsBrick.optional(),
   condition_immunity_vs: zImmuniteSelonLaSource.optional(),
-  barrier: zBarriereParType.optional(),
+  barrier: z.object({ creature_types: z.array(z.string().min(1).max(40)).min(1).max(14), blocks: z.enum(["entering", "leaving"]), teleport_dc: z.number().int().optional() }).optional(),
   protects_outside: z.literal(true).optional(),
   drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   aimed: z.literal(true).optional(),
@@ -294,7 +294,7 @@ export function figerZone(
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.rolls ? { rolls: zone.rolls } : {}),
     ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
-    ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks } } : {}),
+    ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks, ...(zone.barrier.teleport_save_dc ? { teleport_dc: evaluate(zone.barrier.teleport_save_dc, refs, SANS_DE, "roll").value } : {}) } } : {}),
     ...(zone.protects_outside ? { protects_outside: true as const } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
@@ -823,6 +823,22 @@ export function arreteLePassant(mur: ZoneWall, passant?: Passant): boolean {
  * déjà prise dans le mur (posé sur elle) peut en sortir. Avec `passant`, aussi
  * le mur qui n'arrête que lui (Mur de vent : petit volant, forme gazeuse). `null` : le pas passe.
  */
+/**
+ * V4-193 (Cercle magique) — les barrières par type qu'une téléportation de `de` à `vers` franchit (seuls les deux
+ * bouts comptent : on ne traverse rien) : chacune demande une sauvegarde de Charisme contre son DD figé.
+ */
+export function barrieresALaTeleportation(zones: readonly ZonePosee[], de: Point, vers: Point, type: string | null): { zone: ZonePosee; dc: number }[] {
+  if (!type) return [];
+  return zones.flatMap((z) => {
+    const b = z.zone.barrier;
+    if (!b || b.teleport_dc === undefined || !b.creature_types.includes(type)) return [];
+    const avant = dansLaZone(z, de);
+    const apres = dansLaZone(z, vers);
+    const franchit = b.blocks === "entering" ? !avant && apres : avant && !apres;
+    return franchit ? [{ zone: z, dc: b.teleport_dc }] : [];
+  });
+}
+
 export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point, passant?: Passant): ZonePosee | null {
   for (const z of zones) {
     if (barriereQuiArrete(z, avant, apres, passant)) return z;

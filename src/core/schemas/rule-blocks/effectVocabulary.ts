@@ -436,6 +436,8 @@ export type ImmuniteSelonLaSource = z.infer<typeof zImmuniteSelonLaSource>;
 export const zBarriereParType = z.object({
   creature_types: z.array(z.string().min(1).max(40)).min(1).max(14),
   blocks: z.enum(["entering", "leaving"]),
+  /** Franchir la barrière par téléportation ou voyage planaire demande une sauvegarde de Charisme contre ce DD. */
+  teleport_save_dc: zFormulaNode.optional(),
 });
 export type BarriereParType = z.infer<typeof zBarriereParType>;
 

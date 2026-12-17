@@ -16821,7 +16821,11 @@
                 "fiend",
                 "undead"
               ],
-              "blocks": "entering"
+              "blocks": "entering",
+              "teleport_save_dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              }
             }
           }
         },
@@ -16886,7 +16890,11 @@
                 "fiend",
                 "undead"
               ],
-              "blocks": "leaving"
+              "blocks": "leaving",
+              "teleport_save_dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              }
             },
             "protects_outside": true
           }
@@ -16895,11 +16903,6 @@
     },
     "coverage": {
       "gaps": [
-        {
-          "text": "La créature ne peut pénétrer dans le Cylindre de son plein gré sans recourir à des moyens magiques",
-          "missing": "La sauvegarde de Charisme d'une créature qui veut franchir la barrière par téléportation ou voyage planaire se joue à la main.",
-          "brick": "other"
-        },
         {
           "text": "La durée augmente de 1 heure par niveau d’emplacement au-delà",
           "missing": "La durée reste d'une heure ; plus longue, le MJ la prolonge.",

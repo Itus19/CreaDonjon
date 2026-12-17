@@ -26,7 +26,7 @@ import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
-import { coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
+import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
@@ -812,7 +812,7 @@ export async function jouerTourDesPnj(
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
   /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
   // V4-181 : le Mur de vent n'arrête que certains : ses états (Forme gazeuse), et (`passant`) le familier qui vole, de taille P ou moins.
-  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan) => {
+  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan, teleporte = false) => {
     const de = places[id];
     // V4-187 : dans une ligne de vent qui souffle contre lui (Bourrasque), chaque mètre vers son porteur lui coûte le double,
     // combiné (le plus fort l'emporte) au terrain du pas (V4-91 : zones difficiles, espace des autres).
@@ -827,7 +827,8 @@ export async function jouerTourDesPnj(
     const ligne = lignes.find((l) => l.id === id);
     // V4-193 (Cercle magique) : son type de créature, pour les barrières par type.
     const brut = ligne && ligne.id !== pj.id && ligne.entity_id ? statblocks.get(ligne.entity_id)?.creature_type : undefined;
-    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [], type: brut ? typeDeCreatureSrd(brut) : null };
+    // Un téléport ne bute pas sur une barrière par type : il la franchit sur une sauvegarde (`franchirParTeleport`).
+    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [], type: brut && !teleporte ? typeDeCreatureSrd(brut) : null };
     const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
     if (!m || !arret) return m;
     const cible = places[cibleId];
@@ -1841,6 +1842,31 @@ export async function jouerTourDesPnj(
       for (const j of jets) dits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
     }
     return dits;
+  };
+  /**
+   * V4-193 (Cercle magique) — un PNJ qui se téléporte à travers une barrière par type : une sauvegarde de Charisme
+   * par barrière, dés du serveur (règle 8). `null` : aucune barrière franchie.
+   */
+  const franchirParTeleport = async (pnj: CombatParticipantRow, de: Point, vers: Point): Promise<{ reussi: boolean; phrase: string } | null> => {
+    if (!zonesDuCombat.some((z) => z.zone.barrier)) return null;
+    const brut = pnj.entity_id ? statblocks.get(pnj.entity_id)?.creature_type : undefined;
+    const barrieres = barrieresALaTeleportation(zonesDuCombat, de, vers, brut ? typeDeCreatureSrd(brut) : null);
+    if (barrieres.length === 0) return null;
+    const morceaux: string[] = [];
+    for (const b of barrieres) {
+      const parSesEtats = sauvegardeSelonEtats(profilDe(pnj), "cha");
+      let total: number | null = null;
+      if (parSesEtats !== "fail") {
+        const d1 = serverRng.nextInt(20) + 1;
+        const d2 = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
+        const d20 = parSesEtats === "advantage" ? Math.max(d1, d2) : parSesEtats === "disadvantage" ? Math.min(d1, d2) : d1;
+        total = d20 + (await sauvegardeDe(pnj, "cha"));
+      }
+      const reussi = total !== null && total >= b.dc;
+      morceaux.push(`${b.zone.label} : sauvegarde de Charisme ${total === null ? "ratée d'office" : `${total} contre DD ${b.dc}, ${reussi ? "réussie" : "ratée"}`}`);
+      if (!reussi) return { reussi: false, phrase: `${pnj.label} tente de se téléporter à travers ${b.zone.label} (${morceaux.join(" ; ")}) : la magie le repousse, il reste où il est.` };
+    }
+    return { reussi: true, phrase: `${pnj.label} franchit par téléportation ${barrieres.map((b) => b.zone.label).join(" et ")} (${morceaux.join(" ; ")}).` };
   };
   /**
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
@@ -3785,12 +3811,19 @@ export async function jouerTourDesPnj(
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
           for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
-            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain);
-            if (plus?.contact) {
-              m = plus;
-              bond = o;
+            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain, o.genre === "teleport");
+            if (!plus?.contact) continue;
+            // V4-193 (Cercle magique) : se téléporter à travers une barrière par type demande une sauvegarde de Charisme.
+            const franchi = o.genre === "teleport" && at[pnj.id] ? await franchirParTeleport(pnj, at[pnj.id]!, plus.point) : null;
+            if (franchi && !franchi.reussi) {
+              depenserActionBonus(pnj, o.usage);
+              faits.push(franchi.phrase);
               break;
             }
+            if (franchi) faits.push(franchi.phrase);
+            m = plus;
+            bond = o;
+            break;
           }
           if (bond) {
             depenserActionBonus(pnj, bond.usage);
