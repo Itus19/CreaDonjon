@@ -3101,6 +3101,7 @@
   "combatJoueur": {
     "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone} (DC {dd})",
+    "libererAllie": "Free {allie} from {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",

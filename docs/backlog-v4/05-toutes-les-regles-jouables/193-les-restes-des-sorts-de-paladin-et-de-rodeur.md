@@ -33,7 +33,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - En solo, la Croissance d'épines frappe aussi un PNJ pendant son pas (`coupsDuPasEnMemoire`), sans double coup au relevé de fin de tour.
 - À la table, une joueuse qui attaque lit les effets de son propre personnage : sa protection selon la source, et la source de ses états.
 
+*Troisième « Compléter d'abord » (17 décembre).*
+- Se téléporter à travers la barrière : une sauvegarde de Charisme contre le DD figé à la pose (`barrier.teleport_save_dc`, `barrieresALaTeleportation`), au tour des PNJ en solo ; ratée, le PNJ reste où il est.
+- À la table (esquisse A choisie par l'auteur) : « Libérer Brann de la Frappe piégeuse (DD 14) », un bouton par allié pris à 1,50 m, chez la joueuse et sur la ligne du MJ ; une joueuse retire l'effet d'une autre créature par une écriture signée (`effect_remove`).
+
 **Limites.**
-- La sauvegarde de Charisme d'une créature qui franchit la barrière par téléportation se joue à la main ; le pas d'une joueuse n'est pas arrêté par la barrière (un PJ est humanoïde).
-- À la table, le bouton « Se libérer » ne sert qu'à la créature prise ; libérer un autre demande une esquisse (nouveau libellé).
+- À la table, le MJ qui téléporte un monstre à travers le Cercle déplace son jeton : le journal signale la barrière, la sauvegarde se joue à la main.
 - Protection contre le poison à la table attend la fin d'effet à la table (V4-175, PR 394).
