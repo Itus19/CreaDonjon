@@ -5,7 +5,7 @@ import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { abriDesMurs, brechesDuMur, briquesDesZones, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -132,9 +132,14 @@ export interface LiberationDuPlan {
 
 /** Les libérations des lignes données (le MJ : toutes ; une joueuse : la sienne). */
 export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): LiberationDuPlan[] {
-  if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
-  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
-  return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
+  const parZone = effets.some((e) => e.zone?.hits?.some((h) => h.escape));
+  // V4-193 : et les effets qui durent dont on se libère (Frappe piégeuse).
+  const parEffet = effets.some((e) => e.escape);
+  if (!parZone && !parEffet) return [];
+  const scene = parZone ? zonesDesLignes(effets, lignes, pcEntityIds) : { zones: [] };
+  return pour.flatMap((l) =>
+    [...liberationsDeLaLigne(scene, l), ...liberationsDesEffets(effets, porteurDeLaLigne(l, pcEntityIds))].map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })),
+  );
 }
 
 /**

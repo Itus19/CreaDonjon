@@ -5,7 +5,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, briquesDesZones, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -32,7 +32,7 @@ import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacemen
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
-import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { CONDITION_LABELS_FR, COVER_LABEL_FR } from "@/src/i18n/fr";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
@@ -2953,6 +2953,30 @@ export async function jouerTourDesPnj(
     }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
+    // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
+    // tente de s'en libérer (son action) : le test de l'effet contre son DD figé ; réussi, l'effet et ses états tombent.
+    if (ficheDuPnj) {
+      const pcIdsLib = new Set(pj.entity_id ? [pj.entity_id] : []);
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsLib, callerIsGm: true });
+      const portes = clesDEtats(pnj);
+      const lib = liberationsDesEffets(effetsDuCombatLus, porteurDeLaLigne(pnj, pcIdsLib)).find((l) => l.conditions.some((c) => portes.includes(c)));
+      if (lib) {
+        const skill = lib.skill && lib.skill in SKILL_ABILITIES ? (lib.skill as Skill) : null;
+        const bonus = skill ? modificateurJetPnj(ficheDuPnj, { kind: "skill", key: skill, label: skill }) : Math.floor((ficheDuPnj.abilities[lib.ability] - 10) / 2);
+        const issue = combinerTous(testSelonEtats(profilDe(pnj), { ability: lib.ability }).avantage, await soleilSurSesTests(pnj));
+        const jet = resoudreJetPnj(bonus, lib.dc, serverRng, issue, etatsActuels(pnj));
+        const lu = jet.automatique ? "raté d'office" : `${jet.total} contre DD ${lib.dc}`;
+        if (jet.reussi) {
+          await deleteFeatureEffect(supabase, lib.zoneId);
+          effetsDuCombatLus = effetsDuCombatLus.filter((e) => e.instanceId !== lib.zoneId);
+          for (const c of lib.conditions) retirerMarque(pnj, c);
+          faits.push(`${pnj.label} se libère de ${lib.label} (${lu}).`);
+        } else {
+          faits.push(`${pnj.label} tente de se libérer de ${lib.label} (${lu}) — raté.`);
+        }
+        continue;
+      }
+    }
     // V4-68 : empoigné, il se dégage (son action) quand la prise le gêne : il vise un autre que son agrippeur, ou ne peut l'atteindre.
     if (ficheDuPnj && clesDEtats(pnj).includes("grappled")) {
       const tenu = prises.find((x) => x.cibleId === pnj.id);

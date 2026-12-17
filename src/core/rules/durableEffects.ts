@@ -1,3 +1,4 @@
+import type { Ability } from "./abilities";
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
 import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
@@ -63,6 +64,8 @@ export interface ActiveDurableEffect {
   sourceLink?: SourceLinkBrick;
   /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état contre une source des types retenus. */
   immuniteContre?: ImmuniteSelonLaSource;
+  /** V4-193 (Frappe piégeuse) : s'en libérer par une action et un test, DD figé à la pose. */
+  escape?: { ability: Ability; skill?: string; dc: number };
   /** V4-108 (D5, D6) : la zone qui dure, figée à la pose avec les nombres de la source. */
   zone?: ZoneFigee;
   /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
@@ -158,6 +161,8 @@ export function instantiateDurableEffect(
     locale?: string;
     /** V3.1-195 : le DD du JS répété, déjà calculé avec les nombres de la source (`repeat_save.dc`). */
     repeatSaveDc?: number;
+    /** V4-193 : le DD de la libération, déjà calculé avec les nombres de la source (`escape.dc`). */
+    escapeDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
@@ -208,6 +213,7 @@ export function instantiateDurableEffect(
     ...(def.rolls ? { rolls: def.rolls } : {}),
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
     ...(def.condition_immunity_vs ? { immuniteContre: def.condition_immunity_vs } : {}),
+    ...(def.escape && at.escapeDc !== undefined ? { escape: { ability: def.escape.ability, ...(def.escape.skill ? { skill: def.escape.skill } : {}), dc: at.escapeDc } } : {}),
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
@@ -507,6 +513,7 @@ export const zStoredEffectPayload = z.object({
   sourceLink: zSourceLinkBrick.optional(),
   /** V4-193 : absent des lignes antérieures. */
   immuniteContre: zImmuniteSelonLaSource.optional(),
+  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
   /** V4-108 : absents des lignes antérieures. */
   zone: zZoneFigee.optional(),
   periodic: z.array(zPeriodiqueFige).optional(),
@@ -559,6 +566,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.rolls ? { rolls: e.rolls } : {}),
       ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
       ...(e.immuniteContre ? { immuniteContre: e.immuniteContre } : {}),
+      ...(e.escape ? { escape: e.escape } : {}),
       ...(e.zone ? { zone: e.zone } : {}),
       ...(e.periodic ? { periodic: e.periodic } : {}),
       ...(e.item ? { item: e.item } : {}),

@@ -517,6 +517,11 @@ export const zDurableEffect = z.object({
   source_link: zSourceLinkBrick.optional(),
   /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état du porteur, contre une source des types retenus. */
   condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+  /**
+   * V4-193 (Frappe piégeuse) — s'en libérer : une action, un test (Force (Athlétisme) contre le DD du sort, figé à la
+   * pose) ; réussi, l'effet tombe, et ses états avec lui. Comme `escape` d'un coup de zone (V4-108).
+   */
+  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
   /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */
   zone: zZoneBrick.optional(),
   /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */

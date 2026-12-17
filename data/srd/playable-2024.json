@@ -16797,7 +16797,7 @@
     }
   },
   "ensnaring-strike": {
-    "_regle": "V4-192 — Frappe piégeuse (sort de rôdeur, niveau 1, concentration 1 minute) : action Bonus juste après avoir touché une créature avec une arme ; la cible fait un JS de Force, Entravée sur un échec, et subit 1d6 perforants au début de chacun de ses tours tant qu'elle l'est ; +1d6 par niveau au-delà du 1er. Proposée dans la fenêtre des dégâts (solo et table), comme le Châtiment de fournaise ; les plantes se posent sur la cible du jet (`follow_up`).",
+    "_regle": "V4-192, V4-193 — Frappe piégeuse (sort de rôdeur, niveau 1, concentration 1 minute) : action Bonus juste après avoir touché une créature avec une arme ; la cible fait un JS de Force (Avantage si elle est de taille G ou plus), Entravée sur un échec, et subit 1d6 perforants au début de chacun de ses tours tant qu'elle l'est ; +1d6 par niveau au-delà du 1er. Elle peut s'en libérer par une action et un test de Force (Athlétisme) contre le DD du sort. Proposée dans la fenêtre des dégâts (solo et table) ; les plantes se posent sur la cible du jet (`follow_up`).",
     "activation": {
       "activations": [
         {
@@ -16854,7 +16854,8 @@
                   "who": "target",
                   "effect": "ensnaring-strike"
                 }
-              ]
+              ],
+              "advantage_if_size_at_least": "large"
             }
           ],
           "variants": null
@@ -16892,20 +16893,23 @@
               },
               "damage_type": "piercing"
             }
-          ]
+          ],
+          "escape": {
+            "ability": "str",
+            "skill": "athletics",
+            "dc": {
+              "op": "ref",
+              "name": "spell_save_dc"
+            }
+          }
         }
       ]
     },
     "coverage": {
       "gaps": [
         {
-          "text": "Si la créature est de taille G ou supérieure, elle a l’Avantage au jet",
-          "missing": "L'Avantage d'une grande créature à la sauvegarde se donne à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "peut entreprendre une action pour effectuer un test de Force (Athlétisme) contre votre DD de sauvegarde des sorts",
-          "missing": "Se libérer des plantes (action, Force (Athlétisme)) se joue à la main : le MJ retire l'effet.",
+          "text": "ou une créature à portée d’allonge de celle-ci peut entreprendre une action",
+          "missing": "Une autre créature à portée d'allonge qui libère la cible se joue à la main ; la cible elle-même se libère par son action (le bouton « Se libérer », le tour des PNJ en solo).",
           "brick": "other"
         }
       ]

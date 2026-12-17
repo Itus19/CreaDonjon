@@ -5,7 +5,9 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { briquesDeLEffet, instantiateDurableEffect } from "./durableEffects";
 import { profilDEtats, situationDAttaque } from "./etats";
-import { briquesDesZones, figerZone, zonesPosees } from "./zones";
+import { briquesDesZones, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
+import { resolveEffectList, type EffectNode, type TriggerContext } from "./triggers";
+import { TAILLES } from "./tailles";
 
 /** V4-193 — les restes des sorts de paladin et de rôdeur (« Compléter d'abord » sur la PR 395). */
 const lire = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${f}`), "utf-8")) as Record<string, Record<string, unknown>>;
@@ -43,5 +45,36 @@ describe("Cercle magique : dedans, Désavantage des attaques et immunité contre
     expect(contre("fiend")).toBe("disadvantage");
     expect(contre("humanoid")).toBe("normal");
     expect(profilDEtats({ conditions: [{ key: "frightened", sourceId: "diablotin" }], effets: briques, typeDeLaSource: typeDe }).etats).toEqual([]);
+  });
+});
+
+describe("Frappe piégeuse : Avantage d'une grande cible, se libérer par une action", () => {
+  const bloc = zActivationBlockData.parse((PLAYABLE["ensnaring-strike"] as { activation: unknown }).activation);
+  const plantes = bloc.activations.find((a) => a.id === "ensnaring-strike-vines")!;
+
+  it("la sauvegarde de Force porte l'Avantage dès la taille G ; une moyenne lance un seul d20", () => {
+    const sauvegarde = plantes.effects[0]!;
+    expect(sauvegarde).toMatchObject({ action: "saving_throw", advantage_if_size_at_least: "large" });
+    // Deux d20 (8 puis 15) : la grande garde 15 et réussit contre DD 13 ; la moyenne garde 8 et rate.
+    const des = () => {
+      const v = [8, 15];
+      let i = 0;
+      return { nextInt: () => v[i++ % 2]! - 1 };
+    };
+    const ctx = (taille: number): TriggerContext => ({ actors: { cible: { conditions: [], features: [], numbers: { "save.str": 0, size: taille } } } });
+    const eff = { ...sauvegarde, who: "cible", dc: { op: "num" as const, value: 13 } } as EffectNode;
+    const grande = resolveEffectList([eff], ctx(TAILLES.indexOf("large")), { event: "turn_start", subject: "self" }, des());
+    const moyenne = resolveEffectList([eff], ctx(TAILLES.indexOf("medium")), { event: "turn_start", subject: "self" }, des());
+    expect(grande[0]).toMatchObject({ passed: true, roll: 15 });
+    expect(moyenne[0]).toMatchObject({ passed: false, roll: 8 });
+  });
+
+  it("l'effet se libère par Force (Athlétisme) contre le DD du sort, figé à la pose", () => {
+    const def = bloc.durable_effects![0]!;
+    const effet = instantiateDurableEffect(def, { bearer: "participant:loup", source: "rodeuse", activationId: "a", round: 1, currentTurn: null, escapeDc: 14 });
+    expect(liberationsDesEffets([{ ...effet, conditions: ["restrained"] }], "participant:loup")).toEqual([
+      { zoneId: effet.instanceId, label: effet.label, ability: "str", skill: "athletics", dc: 14, conditions: ["restrained"], effet: true },
+    ]);
+    expect(liberationsDesEffets([effet], "participant:autre")).toEqual([]);
   });
 });

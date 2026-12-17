@@ -1128,6 +1128,20 @@ export interface Liberation {
   skill?: string;
   dc: number;
   conditions: string[];
+  /** V4-193 : la libération d'un effet qui dure (Frappe piégeuse) ; `zoneId` est alors l'instance de l'effet. */
+  effet?: true;
+}
+
+/**
+ * V4-193 (Frappe piégeuse) — les libérations qu'offrent les effets qui durent que porte la créature : une action et
+ * un test contre le DD figé ; réussi, l'effet tombe, et ses états avec lui.
+ */
+export function liberationsDesEffets(effets: readonly { instanceId: string; label: string; bearer: string; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number } }[], porteur: string): Liberation[] {
+  return effets.flatMap((e) =>
+    e.bearer === porteur && e.escape
+      ? [{ zoneId: e.instanceId, label: e.label, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const }]
+      : [],
+  );
 }
 
 /**
