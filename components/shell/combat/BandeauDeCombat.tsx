@@ -209,9 +209,12 @@ export function CapsuleDesEtats({
   onRetirer,
   onAjouter,
   concentration,
+  marques = [],
 }: {
   conditions: string[];
   etatsDisponibles: string[];
+  /** V4-188 (esquisse 3A) : des marques que le MJ pose comme un état (« Sous l'eau ») : la clé écrite, le libellé montré. */
+  marques?: { cle: string; libelle: string }[];
   permis: boolean;
   occupe: boolean;
   onRetirer: (nom: string) => void;
@@ -222,6 +225,10 @@ export function CapsuleDesEtats({
   const t = useTranslations("voletCombat");
   const dejaPoses = new Set(conditions.map((c) => c.toLowerCase()));
   const aPoser = etatsDisponibles.filter((nom) => !dejaPoses.has(nom.toLowerCase()));
+  const items = [
+    ...aPoser.map((nom) => ({ label: nom, onSelect: () => onAjouter(nom) })),
+    ...marques.filter((m) => !dejaPoses.has(m.cle)).map((m) => ({ label: m.libelle, onSelect: () => onAjouter(m.cle) })),
+  ];
   return (
     <section className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-2xl border border-edge bg-panel-sunken px-3 py-1.5 text-xs">
       <span className="font-bold uppercase tracking-wide text-ink-muted">{t("etats")}</span>
@@ -257,7 +264,7 @@ export function CapsuleDesEtats({
           label="+"
           aria-label={t("ajouterEtat")}
           triggerClassName="rounded-full border border-edge px-2 py-0.5 text-ink transition-colors hover:bg-panel-raised"
-          items={aPoser.length === 0 ? [{ label: t("aucunEtatAPoser"), onSelect: () => {} }] : aPoser.map((nom) => ({ label: nom, onSelect: () => onAjouter(nom) }))}
+          items={items.length === 0 ? [{ label: t("aucunEtatAPoser"), onSelect: () => {} }] : items}
         />
       </span>
     </section>

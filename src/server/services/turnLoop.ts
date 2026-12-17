@@ -84,7 +84,8 @@ import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
 import { interactionSolo } from "@/src/server/services/interactionSolo";
 import { preparerSolo } from "@/src/server/services/seTenirPretSolo";
-import { jouerLutteSolo } from "@/src/server/services/lutteSolo";
+import { jouerLutteSolo, type LutteJouee } from "@/src/server/services/lutteSolo";
+import { jouerSelleSolo, type SelleJouee } from "@/src/server/services/selleSolo";
 import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import { BRISEUR_DE_HORDES } from "@/src/core/rules/rodeur";
@@ -679,7 +680,10 @@ async function applyResolvedTurn(
   // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — même compte, les dés au serveur (`lutteSolo`).
   // V4-123 : un ordre à une créature convoquée ne coûte rien ; le tour continue.
   const ordre = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await donnerOrdreSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text, scene: sceneBefore }) : null;
-  const lutte = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
+  const lutteSeule = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
+  // V4-188 (esquisse A) : monter, mettre pied à terre, l'ordre à une monture contrôlée — même compte de tour, aucun modèle.
+  const selle = ordre || lutteSeule ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerSelleSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
+  const lutte: (LutteJouee | (SelleJouee & { zone?: undefined })) | null = lutteSeule ?? selle;
   // V4-130 : entrer en Rage ou la prolonger, par la phrase ; l'action Bonus se paie par l'activation de la fiche.
   const rage = ordre || lutte ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await rageSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text }) : null;
   // V4-134 : Source de magie par la phrase (convertir un emplacement, sans action ; en créer un, action Bonus en combat). Hors combat, le fait seul.

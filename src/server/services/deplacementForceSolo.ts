@@ -10,6 +10,7 @@ import type { Point } from "@/src/core/rules/geometry";
 import type { SceneState } from "@/src/core/rules/scene";
 import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { secouerLaSelle } from "@/src/server/services/selleSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -37,6 +38,8 @@ export async function deplacerDeForce(
   supabase: TypedClient,
   p: { scene: SceneState | null; lignes: readonly CombatParticipantRow[]; sourceId: string; cible: CombatParticipantRow; metres: number; sens: SensDuDeplacement }
 ): Promise<DeplacementForceEcrit> {
+  // V4-188 : une monture déplacée contre son gré : son cavalier devra tenir en selle (tranché après le tour).
+  if (p.metres > 0) await secouerLaSelle(supabase, p.cible);
   const at: Record<string, Point> = {};
   for (const l of p.lignes) {
     const q = pos(l);

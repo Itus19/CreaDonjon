@@ -1,5 +1,6 @@
 "use client";
 
+import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -944,7 +945,7 @@ export default function InitiativeTracker({
           <p className="px-2 py-3 text-xs italic text-ink-muted">{t("aucunParticipant")}</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {ordreAvecSecondsTours(participants, secondsTours, { turnIndex: combat.turn_index, enCours }).map((entree) => {
+            {montureSousSonCavalier(ordreAvecSecondsTours(participants, secondsTours, { turnIndex: combat.turn_index, enCours })).map((entree) => {
               const p = entree.participant;
               if (entree.second)
                 return (
@@ -993,6 +994,7 @@ export default function InitiativeTracker({
                     });
                   }}
                   tourEnCours={`${combat.round}:${combat.turn_index}`}
+                  enRetrait={entree.enRetrait}
                 />
                 {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map((o) => offreUI(o))}</li>}
                 {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map((x) => reactionUI(x))}</li>}

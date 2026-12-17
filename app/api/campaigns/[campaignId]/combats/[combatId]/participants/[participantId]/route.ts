@@ -7,6 +7,7 @@ import type { Locale } from "@/src/i18n/request";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { patchParticipantSchema } from "@/lib/combats/schemas";
 import { patchCombatParticipant, removeParticipant } from "@/src/server/services/combats";
+import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 
 /** PV/PV-temp/conditions/concentration d'un participant (V1-E4) — pour un PJ, synchronise aussi entity_runtime_state (la fiche jouable lit la meme ligne). MJ seulement (V3.1-101). */
 type Params = { params: Promise<{ campaignId: string; combatId: string; participantId: string }> };
@@ -55,6 +56,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         ...(parsed.data.sourceDEtat ? { pose: parsed.data.sourceDEtat } : {}),
       });
       await recomputeMasking(supabase, { campaignId: guard.params.campaignId, combat, callerIsGm: true, locale: (await getLocale()) as Locale });
+      // V4-188 (esquisse 1A) : un cavalier ou une monture mis À terre : la sauvegarde de chute, aussitôt.
+      await chutesDeSelleALaTable(supabase, { campaignId: guard.params.campaignId, combatId: combat.id, userId, callerIsGm: true, locale: (await getLocale()) as Locale });
     }
   }
   return NextResponse.json(participant, { status: 200 });
