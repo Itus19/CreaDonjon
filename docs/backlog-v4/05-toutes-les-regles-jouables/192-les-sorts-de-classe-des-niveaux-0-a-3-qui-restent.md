@@ -29,7 +29,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Solo : effets de chaque tour joués au début du tour des PNJ et du personnage ; buff par l'exécuteur (effet figé avec les nombres du lanceur, fin d'état comprise).
 - Tests : `sortsDeClasseV4192.test.ts` (Bénédiction : 3 cibles au 1er niveau, +1d4 attaque et sauvegarde, concentration), `carteDuSort.test.ts`, `etats.test.ts`, `durableEffects.test.ts`, `zonesQuiDurent.test.ts`, `armeImpregnee.test.ts`.
 
-**Limites** (reprises dans [V4-193](193-les-restes-des-sorts-de-paladin-et-de-rodeur.md)).
+**Limites** (reprises dans [V4-193](193-les-restes-des-sorts-de-paladin-et-de-rodeur.md), faites dans la même PR sauf ce que V4-193 nomme encore).
 - Un PNJ à fiche allégée ne lit pas les modificateurs d'un effet qui dure (Bénédiction, Bouclier de la foi posés sur lui).
 - À la table, Protection contre le poison ne retire pas encore Empoisonné (fin d'effet à la table, V4-175).
 - Une zone ne donne pas de jets subis (Cercle magique : Désavantage des attaques) ; la barrière du cercle se joue à la main.
