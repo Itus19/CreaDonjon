@@ -485,7 +485,7 @@ export async function activateFeature(
     const numbers: Record<string, number> = p.hp_current !== null && p.hp_max !== null ? { "hp.current": p.hp_current, "hp.max": p.hp_max, "hp.temp": p.temp_hp } : {};
     if (selonLaTaille) {
       const taille = (await targetProfileFor(supabase, { target: p, isPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).size;
-      if (taille) numbers["size"] = TAILLES.indexOf(taille);
+      if (taille) numbers["size"] = (TAILLES as readonly string[]).indexOf(taille);
     }
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
