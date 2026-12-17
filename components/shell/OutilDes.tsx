@@ -212,7 +212,7 @@ export default function OutilDes({
   const [ciblesZone, setCiblesZone] = useState<{ pour: PreReglage | null; ids: string[] }>({ pour: null, ids: [] });
   const multiple = actif?.ciblesMultiples;
   const cocheesZone = ciblesZone.pour === actif ? ciblesZone.ids : [];
-  const cibleEff = multiple ? (cocheesZone[0] ?? null) : cibleId;
+  const cibleEff = multiple ? (cocheesZone[0] ?? null) : (cibleId ?? actif?.cibleImposee ?? null);
   /** V4-161 : l'abri corrigé par le MJ, pour CE préréglage et CETTE cible ; changer de cible ou de jet reprend ce que lit le plan. */
   const [reglageAbri, setReglageAbri] = useState<{ pour: PreReglage | null; cible: string | null; choix: ChoixDAbri }>({ pour: null, cible: null, choix: "auto" });
   const choixAbri: ChoixDAbri = reglageAbri.pour === actif && reglageAbri.cible === cibleEff ? reglageAbri.choix : "auto";
@@ -682,7 +682,19 @@ export default function OutilDes({
                 }`}
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">{c.label}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-semibold">{c.label}</span>
+                    {/* V4-175 (esquisse A) : la pastille du délai d'un sort qui relève (un aperçu, le serveur tranche). */}
+                    {c.pastille && (
+                      <span
+                        className={`shrink-0 rounded-full border px-1.5 text-xs font-semibold leading-4 ${
+                          c.pastille.ton === "ok" ? "border-success text-success" : c.pastille.ton === "ko" ? "border-danger text-danger" : "border-edge text-ink-muted"
+                        }`}
+                      >
+                        {c.pastille.texte}
+                      </span>
+                    )}
+                  </span>
                   {c.savoir && <small className="truncate font-normal text-ink-soft">{c.savoir}</small>}
                 </span>
                 {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}

@@ -102,6 +102,8 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { malusDuRetourDuPnj } from "@/src/server/services/malusDuRetour";
+import { finDEffetsSolo, releverUnMort, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
@@ -1549,10 +1551,12 @@ export async function resolveTargetedRoll(
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
+      // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 (une lecture des effets de la ligne).
+      const retour = actorParticipant ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, participantId: actorParticipant.id }) : 0;
       const parSesEffets = effetsDeLAttaquant && !effetsDeLAttaquant.vide ? effetsDeLAttaquant.attaque : null;
       attack = resolveAttackRoll(
         {
-          abilityMod: 0,
+          abilityMod: retour,
           proficiencyBonus: monsterAction.attack_bonus,
           proficient: true,
           advantage: combineAdvantage(avantage, parSesEffets?.etat ?? "normal"),
@@ -2457,6 +2461,47 @@ export async function resolveTargetedRoll(
               (cast.damage ? ` (dégâts lancés : ${rolledDamage})` : "") +
               "."
           );
+        }
+      }
+    } else if (input.kind === "spell_effect" && (mechanics?.genre === "raise" || mechanics?.genre === "end_effect" || mechanics?.genre === "detect")) {
+      // V4-175 (esquisses A + A) : relever, dissiper, déceler à la table. L'exécuteur résout l'effet avec les nombres du
+      // lanceur (PV rendus, niveau d'emplacement, bonus d'incantation) ; le service lit la cible et le noyau tranche
+      // (`verdictDeRelevee` sur la date de la mort, `dissiper`, `reveler`). Le test d'incantation de Dissipation de la
+      // magie prend les d20 de la table, un par sort plus haut, puis le serveur lance le reste (règle 8).
+      const cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: [{ id: targetKey, etat: { conditions: [], features: [], numbers: {} } }] } });
+      if ("error" in cast) return { ok: false, reason: cast.error };
+      metamagieJouee(cast);
+      if (cast.spellRecall) fait(cast.spellRecall.fait);
+      const spellName = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
+      const detection = mechanics.genre === "detect";
+      fait(detection ? `${actorName} lance ${spellName}.` : `${actorName} lance ${spellName} sur ${target.label}.`);
+      for (const e of cast.jeu?.effects ?? []) {
+        if (e.action === "raise_dead") {
+          const r = await releverUnMort(supabase, { campaignId: params.campaignId, spellKey: action.spellKey, spellLabel: spellName, casterId: ctx.entityId, targetId: targetKey, targetLabel: target.label, resolu: e, actor: joueur ? "player" : "gm", actorUserId: params.callerId, joueuse: joueur });
+          for (const f of r.facts) fait(f);
+        } else if (e.action === "end_effect") {
+          const faits = await finDEffetsSolo(supabase, {
+            campaignId: params.campaignId,
+            rulesetId: ctx.rulesetId,
+            callerId: params.callerId,
+            casterEntityId: ctx.entityId,
+            spellLabel: spellName,
+            targetId: targetKey,
+            targetLabel: target.label,
+            text: "",
+            resolu: e,
+            rng: rngAttaque,
+            joueuse: joueur,
+          });
+          for (const f of faits) fait(f);
+        } else if (e.action === "reveal") {
+          // Ce que le sort révèle ne va qu'à qui le lance : au MJ dans ses détails, à la joueuse dans sa fenêtre.
+          const lu =
+            e.what === "magic"
+              ? `${spellName} : les auras magiques se lisent à la table, le MJ les dit.`
+              : await revelationSolo(supabase, { campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, casterEntityId: ctx.entityId, casterName: actorName, spellLabel: spellName, reveal: { what: e.what, range_m: e.range_m, ...(e.creature_types ? { creature_types: e.creature_types } : {}) }, joueuse: joueur, table: true });
+          if (joueur) hintsBefore.push(lu);
+          else fait(lu, `${actorName} se concentre sur ce que révèle ${spellName}.`);
         }
       }
     } else if (input.kind === "spell_effect" || (input.kind === "heal" && mechanics?.healFull)) {

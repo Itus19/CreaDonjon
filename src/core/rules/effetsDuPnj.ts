@@ -23,7 +23,11 @@ const somme = (cibles: readonly string[], mods: readonly Modifier[]): number =>
 
 export function ceQueDonnentSesEffets(effets: readonly ActiveDurableEffect[], porteur: string): CeQueDonnentSesEffets {
   const mods = materialiserModificateurs(
-    activeEffectsForSheet(effets, porteur).flatMap((e) => e.modifiers),
+    // V4-175 : le malus du retour d'entre les morts se lit à part, selon les jours passés (`malusDuRetourDUnPnj`).
+    activeEffectsForSheet(
+      effets.filter((e) => e.malusDuRetour === undefined),
+      porteur,
+    ).flatMap((e) => e.modifiers),
     {},
   ).filter((m) => !m.if && !m.when?.this_item);
   const attaque = ["attack", "attack.weapon"];

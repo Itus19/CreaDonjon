@@ -10,6 +10,7 @@ import { resolveEffectList, type EffectNode, type TriggerContext } from "./trigg
 import { TAILLES } from "./tailles";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 import { secoursDemande } from "./objetsJetes";
+import { carteDuSort } from "./carteDuSort";
 
 /** V4-193 — les restes des sorts de paladin et de rôdeur (« Compléter d'abord » sur la PR 395). */
 const lire = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${f}`), "utf-8")) as Record<string, Record<string, unknown>>;
@@ -184,5 +185,13 @@ describe("Frappe piégeuse : une créature à portée libère la cible", () => {
     expect(secoursDemande("je me libère des ronces")).toBe("escape_hold");
     expect(secoursDemande("je libère Brann des lianes")).toBe("escape_hold");
     expect(secoursDemande("je me libère du piège")).toBe("escape_trap");
+  });
+});
+
+describe("Protection contre le poison à la table : la carte porte la fin d'Empoisonné", () => {
+  it("la carte déduite à l'import pose l'effet et fait cesser Empoisonné", () => {
+    const effets = zEffectsBlockData.parse(EFFETS["protection-from-poison"]!.payload);
+    const carte = carteDuSort({ key: "protection-from-poison", label: { fr: "Protection contre le poison", en: "Protection from Poison" }, casting: { level: 2, school: "abjuration", casting_time: { unit: "action", amount: 1 }, range: { kind: "touch" }, components: { verbal: true, somatic: true, material: null }, duration: { kind: "timed", unit: "hour", amount: 1, concentration: false }, ritual: false } as never, effets })!;
+    expect(carte.activations[0]!.effects).toContainEqual({ action: "end_effect", who: "target", conditions: ["poisoned"], which: "all" });
   });
 });

@@ -81,6 +81,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string, round: number): PlayerCo
     dansLAuraDe: ally && Array.isArray(row.in_aura_of) ? row.in_aura_of : [],
     ...(ally && row.reaction_at !== undefined ? { reactionAt: row.reaction_at } : {}),
     ...(secondTour && secondTour !== "a_lire" ? { secondTour } : {}),
+    ...(row.dead === true ? { mort: { minutes: row.died_minutes_ago === null || row.died_minutes_ago === undefined ? null : Number(row.died_minutes_ago) } } : {}),
     formLabel: ally && row.form && typeof row.form === "object" && !Array.isArray(row.form) && typeof (row.form as { label?: unknown }).label === "string" ? (row.form as { label: string }).label : null,
   };
 }

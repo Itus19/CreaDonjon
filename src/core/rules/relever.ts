@@ -1,4 +1,10 @@
+import { z } from "zod";
 import { UNCONSCIOUS, type DeathState } from "./deathSaves";
+import type { FormulaNode } from "../formula/ast";
+import { evaluate } from "../formula/evaluate";
+import type { Rng } from "../dice/rng";
+// Le type seul : `scene.ts` lit `durableEffects.ts`, qui lit ce fichier (pas de cycle au chargement).
+import type { GameTime } from "./scene";
 
 /**
  * V4-112 (brique C17) — relever un mort. Fonctions pures : le service dit qui
@@ -94,4 +100,91 @@ export function faitDeRelevee(sort: string, cible: string, v: RaiseVerdict): str
   if (!v.ok) return `${sort} échoue sur ${cible} : ${REFUS_FR[v.reason]}.`;
   const malus = v.penalty > 0 ? ` Revenir d'entre les morts est une épreuve : malus de –${v.penalty} aux Tests d20, qui baisse d'un point à chaque repos long.` : "";
   return `${sort} : ${cible} revient à la vie avec ${v.hp} point${v.hp > 1 ? "s" : ""} de vie.${malus}`;
+}
+
+// --- V4-175 — la mort datée ----------------------------------------------------
+
+/**
+ * Le moment d'une mort (ou, pour une ligne de combat, de sa chute à 0 PV) :
+ * un fait, pas un calcul (règle 16). Posé par la base, au passage (déclencheurs
+ * de la migration `20261216120000_la_mort_datee`, ADR 0176) : le round du
+ * combat en cours, et l'heure de jeu de la scène quand la partie en a une.
+ * Vide (`{}`) : la mort est sûre, son moment inconnu.
+ */
+export const zDateDeMort = z.object({
+  combat: z.object({ id: z.string().uuid(), round: z.number().int().min(0) }).optional(),
+  time: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
+});
+export type DateDeMort = z.infer<typeof zDateDeMort>;
+
+/** Maintenant, pour le même calcul : le combat en cours (son round) et l'heure de la scène. */
+export interface Maintenant {
+  combat: { id: string; round: number } | null;
+  time: GameTime | null;
+}
+
+const enMinutes = (t: GameTime) => t.day * 1440 + t.hour * 60 + t.minute;
+
+/**
+ * Depuis combien de minutes de jeu la créature est morte. Dans le même combat,
+ * les rounds font foi (un round, six secondes : tombée au 11e, relevée au 12e,
+ * 0,1 minute) ; sinon l'heure de la scène. `null` : le moteur ne le sait pas
+ * (aucun repère commun), et `verdictDeRelevee` refuse plutôt que de deviner.
+ */
+export function minutesDepuisLaMort(date: DateDeMort | null | undefined, maintenant: Maintenant): number | null {
+  if (!date) return null;
+  if (date.combat && maintenant.combat && date.combat.id === maintenant.combat.id) {
+    return Math.max(0, maintenant.combat.round - date.combat.round) / 10;
+  }
+  if (date.time && maintenant.time) return Math.max(0, enMinutes(maintenant.time) - enMinutes(date.time));
+  return null;
+}
+
+/**
+ * Le malus du retour (Rappel à la vie, Résurrection) : « –4 aux Tests d20 »,
+ * c'est-à-dire aux jets d'attaque, de sauvegarde et aux tests de
+ * caractéristique (compétences comprises). Les modificateurs se déduisent du
+ * malus du moment, jamais stockés à part : un repos long baisse le nombre,
+ * et la fiche suit.
+ */
+export function modificateursDuRetour(malus: number): { target: string; op: "add"; value: number }[] {
+  if (malus <= 0) return [];
+  return ["attack", "save", "check"].map((target) => ({ target, op: "add" as const, value: -malus }));
+}
+
+/**
+ * V4-175 (limite comblée) — le malus du retour que porte un PNJ, au moment du jet. Un PNJ ne prend pas de repos
+ * long qu'on joue : on lui en compte un par jour de jeu entier écoulé depuis son retour (`revenuA`, l'heure de la
+ * scène quand il est revenu). Sans l'une des deux heures, le malus posé reste (le moteur ne devine pas le temps).
+ */
+export function malusDuRetourDUnPnj(malus: number, revenuA: GameTime | null | undefined, maintenant: GameTime | null | undefined): number {
+  if (!revenuA || !maintenant) return Math.max(0, malus);
+  const jours = Math.floor(Math.max(0, enMinutes(maintenant) - enMinutes(revenuA)) / 1440);
+  return Math.max(0, malus - jours);
+}
+
+/** Le libellé de l'effet, avec sa valeur du moment. */
+export function libelleDuRetour(malus: number): string {
+  return `Revenu·e d'entre les morts (–${malus})`;
+}
+
+/**
+ * V4-175 — l'effet de la fiche du sort résolu sans les nombres d'un personnage (un PNJ qui relève) : les PV rendus
+ * se lisent dans la formule (un nombre au SRD : 1), lancée par le `Rng` du serveur si elle porte un dé (règle 8).
+ */
+export function releveeDuSort(
+  node: { action: "raise_dead"; who: string; within: RaiseSpec["within"]; hp?: FormulaNode; full_hp?: true; penalty?: number; not_undead?: true; restores_body?: true; no_body_needed?: true },
+  rng: Rng,
+): { action: "raise_dead"; who: string; within: RaiseSpec["within"]; hp: number | "max"; penalty?: number; not_undead?: true; restores_body?: true; no_body_needed?: true } {
+  const { action, who, within, hp, penalty, not_undead, restores_body, no_body_needed } = node;
+  return {
+    action,
+    who,
+    within,
+    hp: hp === undefined ? "max" : Math.max(1, Math.trunc(evaluate(hp, {}, rng, "roll").value)),
+    ...(penalty !== undefined ? { penalty } : {}),
+    ...(not_undead ? { not_undead } : {}),
+    ...(restores_body ? { restores_body } : {}),
+    ...(no_body_needed ? { no_body_needed } : {}),
+  };
 }

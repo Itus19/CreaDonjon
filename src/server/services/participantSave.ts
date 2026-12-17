@@ -1,5 +1,6 @@
 import "server-only";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
+import { malusDuRetourDuPnj } from "@/src/server/services/malusDuRetour";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -89,7 +90,10 @@ export async function targetSaveBonus(
       const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
       const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })), dansSonAntre(params.target.conditions));
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
-      const epuisement = malusDEpuisement(epuisementDesEtats(params.target.conditions as readonly unknown[] | null));
+      const epuisement =
+        malusDEpuisement(epuisementDesEtats(params.target.conditions as readonly unknown[] | null)) +
+        // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20.
+        (await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: params.target.entity_id, participantId: params.target.id }));
       // V4-193 : ses effets qui durent (Bénédiction : 1d4 lancé avec le d20). Coût (QUOTAS) : une lecture de ses effets.
       const effets = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: [params.target.id] })).flatMap((r) => {
         const e = effectFromRow(r, `participant:${params.target.id}`);

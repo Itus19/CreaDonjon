@@ -1054,7 +1054,7 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
     const label = visee?.label ?? who;
     for (const e of cast.jeu?.effects ?? []) {
-      if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
+      if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
       if (e.action === "end_effect") {
         facts.push(
           ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng })),

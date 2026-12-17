@@ -1633,7 +1633,9 @@
     "fermer": "Fermer",
     "enCours": "En cours…",
     "fait": "fait",
-    "echec": "erreur — {message}"
+    "echec": "erreur — {message}",
+    "pnjRevenus": "PNJ revenus d'entre les morts : {n, plural, one {un malus baisse} other {# malus baissent}} d'un point.",
+    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
     "bandeauConduite": {
@@ -2451,6 +2453,11 @@
     }
   },
   "initiative": {
+    "delaiDansLeDelai": "dans le délai",
+    "delaiDepasse": "délai dépassé",
+    "delaiInconnu": "moment inconnu",
+    "delaiEnVie": "en vie",
+    "delaiEncore": "encore {n} {unite, select, round {{n, plural, one {round} other {rounds}}} minute {{n, plural, one {minute} other {minutes}}} heure {{n, plural, one {heure} other {heures}}} other {{n, plural, one {jour} other {jours}}}}",
     "groupeArmes": "Armes",
     "sousForme": "Sous forme de {nom}",
     "redevenir": "Redevenir soi-même",
@@ -2630,6 +2637,9 @@
     "sauvegardeDd": "Sauvegarde DD {dd}",
     "soin": "Soin",
     "prononcer": "Prononcer",
+    "relever": "Relever",
+    "dissiper": "Dissiper",
+    "deceler": "Déceler",
     "surcharge": "Surcharge",
     "surchargeDetail": "dégâts maximaux ; la première fois depuis le repos long sans contrecoup, puis des d12 nécrotiques",
     "interventionDivine": "Intervention divine",

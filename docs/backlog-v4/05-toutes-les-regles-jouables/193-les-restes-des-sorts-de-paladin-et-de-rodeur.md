@@ -39,5 +39,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 *Quatrième « Compléter d'abord » (17 décembre).* À la table, le MJ qui fait franchir le Cercle à un monstre des types retenus le téléporte : sauvegarde de Charisme lancée par le serveur ; ratée, le jeton revient à sa place (journal annulable).
 
-**Limites.**
-- Protection contre le poison à la table attend la fin d'effet à la table (V4-175, PR 394).
+*Cinquième « Compléter d'abord » (17 décembre), après la PR 394 (V4-175).* À la table, une carte d'activation qui fait cesser un état (Protection contre le poison : Empoisonné) passe par la fin d'effet de la table (`finDEffetsSolo`) : l'effet qui le porte tombe avec lui, sinon l'état seul ; une joueuse, par écritures signées.
+
+**Limites.** Aucune connue.

@@ -801,6 +801,8 @@ export async function activateFeature(
           e.action !== "restore_resource" &&
           e.action !== "transfer_effect" &&
           e.action !== "teleport" &&
+          // V4-193 : la fin d'un effet se joue plus bas (`finDEffetsSolo`).
+          e.action !== "end_effect" &&
           // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
           !(e.action === "move" && "forced" in e)
       ),
@@ -813,6 +815,31 @@ export async function activateFeature(
     participants,
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
+
+  // V4-193 (Protection contre le poison) : l'état que la carte fait cesser (« la cible n'est plus Empoisonnée »), par le
+  // même chemin que les Restaurations à la table (V4-175) : l'effet qui le porte tombe avec lui, sinon l'état seul.
+  const finsDEffets = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "end_effect" }> => e.action === "end_effect");
+  if (finsDEffets.length > 0) {
+    const { finDEffetsSolo } = await import("@/src/server/services/revelerReleverDissiperSolo");
+    for (const e of finsDEffets) {
+      const visee = participants.find((x) => `participant:${x.id}` === e.who || (x.entity_id !== null && x.entity_id === e.who));
+      phrasesTeleport.push(
+        ...(await finDEffetsSolo(supabase, {
+          campaignId: params.campaignId,
+          rulesetId: ctx.rulesetId,
+          callerId: params.callerId,
+          casterEntityId: params.entityId,
+          spellLabel: resolved?.name ?? params.ruleKey,
+          targetId: e.who,
+          targetLabel: visee?.label ?? ctx.entityName,
+          text: "",
+          resolu: e,
+          rng: serverRng,
+          joueuse: !params.callerIsGm,
+        })),
+      );
+    }
+  }
 
   // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
   for (const arrivee of arrivees) {
