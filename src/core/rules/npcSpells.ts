@@ -419,6 +419,11 @@ export function effetDEtatsDuSort(p: {
   rounds?: number;
   /** V4-184 : il tombe quand le porteur subit des dégâts (le sommeil du Cauchemar de l'incube). */
   finSurDegats?: true;
+  /**
+   * V4-184 : il tombe à la fin du prochain tour de cet acteur (sa clé telle quelle : l'entité du personnage), posé
+   * après son tour (« until the end of your next turn » du Regard fiélon de la monture, qui joue après son maître).
+   */
+  finDuProchainTourDe?: string;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -434,7 +439,13 @@ export function effetDEtatsDuSort(p: {
     endsOn: p.finSurDegats ? [{ event: "damage_taken", subject: "bearer" }] : [],
     remainingRounds: p.rounds ?? null,
     // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant ; posé hors du tour du porteur, à la fin du prochain (1).
-    untilTurnEnd: p.jusquAuProchainTourDe ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 } : p.finDuProchainTourDuPorteur ? { actor: p.porteur, left: 2 } : null,
+    untilTurnEnd: p.jusquAuProchainTourDe
+      ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 }
+      : p.finDuProchainTourDuPorteur
+        ? { actor: p.porteur, left: 2 }
+        : p.finDuProchainTourDe
+          ? { actor: p.finDuProchainTourDe, left: 2 }
+          : null,
     untilRest: false,
     tokenGrants: null,
     tokenUsesLeft: 0,

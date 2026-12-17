@@ -6,6 +6,7 @@ import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
 import { npcSaveActionFromText, petrificationALaTouche, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
+import { actionBonusDeMonture } from "./convocation";
 import type { Modifier } from "../schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "../schemas/rule-blocks/effectVocabulary";
 
@@ -1323,6 +1324,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     animationDesArbresDe([a]) !== null ||
     cauchemarDe([a]) !== null ||
     elanDIngeniositeDe([a]) !== null ||
+    // V4-184 : le Regard fiélon et le Contact guérisseur de la monture d'outre-monde (Appel de destrier), joués en solo.
+    actionBonusDeMonture({ name: a.name, description: a.text }, { "slot.level": 2 }, 10)?.action != null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
     /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text) ||
     /^(First|Second|Third) Roar$/i.test(a.name.trim()) ||

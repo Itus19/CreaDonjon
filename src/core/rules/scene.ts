@@ -116,6 +116,16 @@ export const zConvoqueEnScene = z.object({
   parTour: z.number().int().min(1).max(10),
   /** L'ordre reçu : attaquer `cibleId` (une ligne de combat), ou se protéger (`null`). Il tient jusqu'au prochain. */
   ordre: z.object({ cibleId: z.string().min(1).nullable() }).optional(),
+  /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
+  bonus: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
+        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+      ]),
+    )
+    .max(4)
+    .optional(),
 });
 export type ConvoqueEnScene = z.infer<typeof zConvoqueEnScene>;
 

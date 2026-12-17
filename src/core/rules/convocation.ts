@@ -370,3 +370,74 @@ export function avecLaCreatureChoisie(effets: readonly EffectNode[], cle: string
     return choisie;
   });
 }
+
+// ---------------------------------------------------------------------------
+// V4-184 — les actions bonus de la monture d'outre-monde (Appel de destrier)
+// ---------------------------------------------------------------------------
+
+/** Ce que la monture d'outre-monde est, choisi au lancer (« Celestial, Fey, or Fiend (Your Choice) »). */
+export type GenreDeMonture = "celestial" | "fey" | "fiend";
+
+const GENRES_DANS_LA_PHRASE: readonly [GenreDeMonture, RegExp][] = [
+  ["fiend", /\b(?:fielon(?:ne)?s?|fiend|infernale?s?|demoniaques?)\b/],
+  ["fey", /\b(?:fee|feerique|fey)\b/],
+  ["celestial", /\b(?:celestes?|celestial)\b/],
+];
+
+/**
+ * V4-184 — le genre de monture que nomme la phrase du lancer (« j'appelle une monture fiélonne ») ; aucun nommé : céleste
+ * (choix d'auteur, la monture du paladin la plus courante). Le moteur lit, il n'interprète rien.
+ */
+export function genreDeMonture(texte: string): { genre: GenreDeMonture; nomme: boolean } {
+  const phrase = plat(texte);
+  for (const [genre, motif] of GENRES_DANS_LA_PHRASE) if (motif.test(phrase)) return { genre, nomme: true };
+  return { genre: "celestial", nomme: false };
+}
+
+/** Une action bonus de créature convoquée que le tour solo sait jouer, chiffrée au lancer. */
+export type ActionBonusDeConvoque =
+  | { kind: "regard"; nom: string; cle: string; ability: "wis"; dc: number; portee: number; etat: "frightened" }
+  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number };
+
+const SEULEMENT: readonly [GenreDeMonture, RegExp][] = [
+  ["fiend", /\b(?:fiend only|fielon uniquement)\b/],
+  ["fey", /\b(?:fey only|fee uniquement)\b/],
+  ["celestial", /\b(?:celestial only|celeste uniquement)\b/],
+];
+const REGARD_EFFRAYANT = /(?:wisdom saving throw: dc equals your spell save dc|js sagesse : votre dd de sauvegarde des sorts).*?(?:within (\d+) feet|dans un rayon de ([\d,]+) m).*?(?:frightened condition until the end of your next turn|etat effraye jusqu'a la fin de votre tour suivant)/;
+const SOIN_AU_CONTACT = /(?:within (\d+) feet of the steed regains a number of hit points equal to|dans un rayon de ([\d,]+) m de la monture recupere un nombre de points de vie egal a) (\d+)d(\d+) (?:plus the spell's level|\+ le niveau du sort)/;
+
+const metresDe = (pieds: string | undefined, metres: string | undefined): number => (pieds ? Number(pieds) * 0.3 : Number((metres ?? "0").replace(",", ".")));
+
+/**
+ * V4-184 — le genre qu'une action réserve (« Fiend Only », « Fiélon uniquement ») et ce qu'elle fait, si le tour solo
+ * sait le jouer : le Regard fiélon (Effrayé jusqu'à la fin du prochain tour du maître) et le Contact guérisseur
+ * (2d8 + le niveau du sort au contact). `null` : une autre action. La clé (`cle`) porte son usage (« recharge après
+ * un Repos long »), décompté sur la ligne de la monture.
+ */
+export function actionBonusDeMonture(
+  action: { name: string; description: string },
+  refs: Readonly<Record<string, number>>,
+  dc: number | null,
+): { genre: GenreDeMonture; action: ActionBonusDeConvoque | null } | null {
+  const nom = plat(action.name);
+  const genre = SEULEMENT.find(([, m]) => m.test(nom))?.[0];
+  if (!genre) return null;
+  const texte = plat(action.description).replace(/\s+/g, " ");
+  const court = action.name.replace(/\s*\(.*$/, "").trim();
+  const cle = `monture:${plat(court).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  const regard = REGARD_EFFRAYANT.exec(texte);
+  if (regard && dc !== null) return { genre, action: { kind: "regard", nom: court, cle, ability: "wis", dc, portee: metresDe(regard[1], regard[2]), etat: "frightened" } };
+  const soin = SOIN_AU_CONTACT.exec(texte);
+  const niveau = refs["slot.level"];
+  if (soin && niveau !== undefined) return { genre, action: { kind: "soin", nom: court, cle, count: Number(soin[3]), faces: Number(soin[4]), bonus: niveau, portee: metresDe(soin[1], soin[2]) } };
+  return { genre, action: null };
+}
+
+/** V4-184 — les actions bonus que la monture de ce genre joue en solo (celles des autres genres ne sont pas à elle). */
+export function actionsBonusDeMonture(actions: readonly { name: string; description: string }[], genre: GenreDeMonture, refs: Readonly<Record<string, number>>, dc: number | null): ActionBonusDeConvoque[] {
+  return actions.flatMap((a) => {
+    const lu = actionBonusDeMonture(a, refs, dc);
+    return lu && lu.genre === genre && lu.action ? [lu.action] : [];
+  });
+}

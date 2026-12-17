@@ -5,7 +5,7 @@ import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
+import { actionsBonusDeMonture, genreDeMonture, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -379,5 +379,26 @@ describe("V4-122 : Appel de familier, une forme au choix parmi les bêtes du wik
     const r = lancer(activation.effects);
     if (!r.ok) throw new Error(r.reason);
     expect(r.plan.effects.find((e) => e.action === "summon")).toMatchObject({ creature: "owl", replaces: true });
+  });
+});
+
+describe("V4-184 — les actions bonus de la monture d'outre-monde", () => {
+  const fichier = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/summoned-creatures-2024.json"), "utf8")) as Record<string, { record: { actions: { name: string; desc: string }[] }; fr: { blocks: { actions: { actions: { name: string; description: string }[] } } } }>;
+  const fr = fichier["otherworldly-steed"]!.fr.blocks.actions.actions;
+  const en = fichier["otherworldly-steed"]!.record.actions.map((a) => ({ name: a.name, description: a.desc }));
+  it("le genre nommé par la phrase, céleste sinon", () => {
+    expect(genreDeMonture("J'appelle une monture fiélonne")).toEqual({ genre: "fiend", nomme: true });
+    expect(genreDeMonture("je lance Appel de destrier, une monture féerique")).toEqual({ genre: "fey", nomme: true });
+    expect(genreDeMonture("je lance Appel de destrier")).toEqual({ genre: "celestial", nomme: false });
+  });
+  it("fiélonne : le Regard (Sagesse, le DD du lanceur, 18 m) ; céleste : le Contact (2d8 + niveau, 1,5 m)", () => {
+    for (const actions of [fr, en]) {
+      expect(actionsBonusDeMonture(actions, "fiend", { "slot.level": 3 }, 14)).toEqual([expect.objectContaining({ kind: "regard", ability: "wis", dc: 14, etat: "frightened" })]);
+      const [soin] = actionsBonusDeMonture(actions, "celestial", { "slot.level": 3 }, 14);
+      expect(soin).toMatchObject({ kind: "soin", count: 2, faces: 8, bonus: 3 });
+      expect(soin!.portee).toBeCloseTo(1.5);
+      expect(actionsBonusDeMonture(actions, "fey", { "slot.level": 3 }, 14)).toEqual([]);
+    }
+    expect(actionsBonusDeMonture(fr, "fiend", { "slot.level": 3 }, 14)[0]!.portee).toBe(18);
   });
 });

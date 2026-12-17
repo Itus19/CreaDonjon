@@ -215,7 +215,7 @@ import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecS
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
-import { lightingAt } from "@/src/core/rules/scene";
+import { lightingAt, type ConvoqueEnScene } from "@/src/core/rules/scene";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
@@ -2423,6 +2423,7 @@ async function jouerTourDesPnjSansSelles(
       finDuProchainTourDuPorteur?: true;
       rounds?: number;
       finSurDegats?: true;
+      finDuProchainTourDe?: string;
     },
   ) => {
     const parEntite = ligne.id === pj.id && pj.entity_id !== null;
@@ -2830,6 +2831,51 @@ async function jouerTourDesPnjSansSelles(
     if (cible.id === pj.id) return degatsSansAttaqueSurLePj(pnj, degats, c.type, `${nom} de ${pnj.label} atteint ${pj.label}`);
     await toucher(cible, degats, [], [c.type]);
     return false;
+  };
+  /**
+   * V4-184 — l'action bonus d'une créature convoquée (la monture d'outre-monde), une fois jusqu'à un Repos long (son
+   * usage sur sa ligne) : le Contact guérisseur d'abord, sur l'allié à son contact tombé à la moitié de ses PV ou moins
+   * (son maître d'abord) ; sinon le Regard fiélon sur sa cible ordonnée, ou l'ennemi le plus proche, à sa portée et pas
+   * encore effrayé : une sauvegarde de Sagesse contre le DD de son maître ; ratée, Effrayé jusqu'à la fin du prochain
+   * tour du maître.
+   */
+  const bonusDuConvoque = async (pnj: CombatParticipantRow, convoque: ConvoqueEnScene, visee: CombatParticipantRow | undefined) => {
+    if (bonusJoues.has(pnj.id)) return;
+    const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+    const libres = (convoque.bonus ?? []).filter((b) => !(utilises[b.cle] ?? 0));
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const soin = libres.find((b) => b.kind === "soin");
+    if (soin?.kind === "soin") {
+      const blesse = lignes
+        .filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && !estObjetDeSort(l) && l.hp_max !== null && (pv.get(l.id) ?? 0) <= l.hp_max / 2 && (contactEntre(pnj, l) ?? true))
+        .sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id) || (pv.get(a.id) ?? 0) - (pv.get(b.id) ?? 0))[0];
+      if (blesse) {
+        depenserActionBonus(pnj, soin.cle);
+        let montant = soin.bonus;
+        for (let i = 0; i < soin.count; i++) montant += serverRng.nextInt(soin.faces) + 1;
+        const avant = pv.get(blesse.id) ?? 0;
+        const apres = Math.min(blesse.hp_max ?? avant + montant, avant + montant);
+        pv.set(blesse.id, apres);
+        effets.push({ action: "heal", who: `participant:${blesse.id}`, amount: montant });
+        faits.push(`${pnj.label} pose son ${soin.nom} sur ${blesse.label} (action bonus) : ${montant} points de vie rendus.`);
+        return;
+      }
+    }
+    const regard = libres.find((b) => b.kind === "regard");
+    if (regard?.kind !== "regard") return;
+    const prend = (l: CombatParticipantRow) => l.is_ally !== pnj.is_ally && auCombat(l) && !estObjetDeSort(l) && !clesDEtats(l).includes(regard.etat) && loin(l) <= regard.portee + 0.01;
+    const cible = visee && prend(visee) ? visee : lignes.filter(prend).sort((a, b) => loin(a) - loin(b))[0];
+    if (!cible) return;
+    depenserActionBonus(pnj, regard.cle);
+    const jet = resoudreJetPnj(await sauvegardeDe(cible, regard.ability), regard.dc, serverRng, null);
+    const lu = `sauvegarde de ${ABILITY_LABELS[regard.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${regard.dc}`;
+    if (jet.reussi) {
+      faits.push(`${pnj.label} darde son ${regard.nom} sur ${cible.label} (action bonus ; ${lu}), sans effet.`);
+      return;
+    }
+    await toucher(cible, 0, [regard.etat]);
+    await tenirLEtatDuSort(cible, { sortKey: regard.cle, nom: regard.nom, etats: [regard.etat], concentration: false, repete: null, lanceurId: pnj.id, finDuProchainTourDe: convoque.maitreId });
+    faits.push(`${pnj.label} darde son ${regard.nom} sur ${cible.label} (action bonus ; ${lu}) : ${cible.label} prend peur (Effrayé) jusqu'à la fin du prochain tour de ${pj.label}.`);
   };
   /**
    * V4-184 — les Rugissements du sphinx valeureux, son action tant qu'un usage reste : le rugissement qui vient (ses
@@ -4113,6 +4159,8 @@ async function jouerTourDesPnjSansSelles(
       }
       const cibleId = convoque.ordre?.cibleId ?? null;
       const cible = cibleId ? lignes.find((l) => l.id === cibleId && l.is_ally !== pnj.is_ally) : undefined;
+      // V4-184 : son action bonus (Contact guérisseur, Regard fiélon de la monture d'outre-monde), avant son action.
+      await bonusDuConvoque(pnj, convoque, cible);
       if (!cible || !auCombat(cible)) {
         if (cibleId) convoques = convoques.map((x) => (x.participantId === pnj.id ? { ...x, ordre: undefined } : x));
         faits.push(`${pnj.label}, ${cibleId ? "sa cible hors de combat" : "sans ordre"}, prend l'action Esquiver.`);

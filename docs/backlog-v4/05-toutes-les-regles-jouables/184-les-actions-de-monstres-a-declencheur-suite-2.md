@@ -193,3 +193,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - L'Élan ne joue pas encore sur les sauvegardes refaites en fin de tour, sur les sauvegardes contre les capacités des compagnons, ni sur les tests de caractéristique (s'échapper d'une empoignade, etc.).
   - À la table, l'Élan reste au MJ.
   - Le Cauchemar ne tient pas compte de la vue (« can see ») : une cible invisible peut être visée.
+
+**Ce qui a été fait, suite (17 décembre 2026, 30e tour de la PR 381).**
+- **Genre de la monture d'outre-monde** (`genreDeMonture`) : la phrase du lancer d'Appel de destrier le nomme (« monture fiélonne », « féerique », « céleste ») ; aucun nommé, elle est céleste (choix d'auteur, le fait le dit). Seules les actions bonus de son genre sont gardées (`actionsBonusDeMonture`), chiffrées au lancer et rangées sur la scène (`ConvoqueEnScene.bonus`).
+- **Au tour de la monture**, avant son action, une action bonus, une fois jusqu'à un Repos long (son usage sur sa ligne) :
+  - **Contact guérisseur** (céleste) : sur l'allié à son contact tombé à la moitié de ses PV ou moins, son maître d'abord ; il récupère 2d8 + le niveau du sort.
+  - **Regard fiélon** (fiélon) : sur sa cible ordonnée, sinon l'ennemi le plus proche, à 18 m et pas encore effrayé. La cible fait une sauvegarde de Sagesse contre le DD des sorts du maître ; ratée, elle est Effrayée jusqu'à la fin du prochain tour du maître (`finDuProchainTourDe` dans `effetDEtatsDuSort`).
+- **Limites** :
+  - Le type de dégâts du Coup d'outre-monde ne suit pas encore le genre.
+  - Le Lien vital (les soins partagés avec la monture) n'est pas joué.
+  - À la table, ces actions restent au MJ.
