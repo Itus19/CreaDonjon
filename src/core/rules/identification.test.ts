@@ -10,6 +10,10 @@ import {
   recuInconnu,
   remettreLesSecrets,
   objetsAEtudier,
+  gardeLesInconnus,
+  lireSecret,
+  reunirLeSecret,
+  separerLeSecret,
   type NatureDeLObjet,
 } from "./identification";
 
@@ -148,5 +152,41 @@ describe("la phrase du tour solo", () => {
     expect(ligneNommeeDansLaPhrase("je goûte la fiole", lignes)).toBe("i2");
     expect(ligneNommeeDansLaPhrase("j'étudie l'epee longue", lignes)).toBe("i1");
     expect(ligneNommeeDansLaPhrase("j'étudie", lignes)).toBeNull();
+  });
+});
+
+describe("le secret rangé à part (réservé au MJ)", () => {
+  it("le MJ coche « inconnu » : la ligne écrite n'a que l'apparence, le secret garde l'identité", () => {
+    const { ligne, secret } = separerLeSecret(potion, natures);
+    expect(ligne).toEqual({ id: "i2", qty: 1, label: "Fiole au contenu inconnu", identified: false });
+    expect(JSON.stringify(ligne)).not.toContain("potion-of-healing");
+    expect(secret).toEqual({ ref: { kind: "rule", key: "potion-of-healing" } });
+  });
+
+  it("une arme magique : la base reste, la fiche magique part dans le secret", () => {
+    const { ligne, secret } = separerLeSecret(epee, natures);
+    expect(ligne).toEqual({ id: "i1", qty: 1, ref: { kind: "rule", key: "longsword" }, identified: false });
+    expect(secret).toEqual({ ref: { kind: "rule", key: "longsword" }, magic: { kind: "rule", key: "weapon-1" } });
+  });
+
+  it("une ligne déjà déguisée ou connue n'a rien à ranger", () => {
+    expect(separerLeSecret(ligneVueParLeJoueur(potion, natures), natures).secret).toBeNull();
+    expect(separerLeSecret(corde, natures).secret).toBeNull();
+  });
+
+  it("le MJ voit la ligne réunie, toujours inconnue ; le secret se relit", () => {
+    const { ligne, secret } = separerLeSecret(parchemin, natures);
+    const relu = lireSecret(JSON.parse(JSON.stringify(secret)));
+    expect(relu).not.toBeNull();
+    expect(reunirLeSecret(ligne, relu!)).toEqual(parchemin);
+    expect(lireSecret({ ref: 1, autre: true })).toBeNull();
+  });
+});
+
+describe("une joueuse ne se lie pas à un objet inconnu par l'écriture du sac", () => {
+  it("la case « harmonisé » ou « équipé » d'une ligne inconnue reste comme avant ; la quantité suit", () => {
+    const vue = ligneVueParLeJoueur(epee, natures);
+    const apres = gardeLesInconnus(sac([vue]), sac([{ ...vue, qty: 2, equipped: true, attuned: true }]));
+    expect(apres.items[0]).toEqual({ ...vue, qty: 2 });
   });
 });

@@ -64,6 +64,8 @@ export function ligneVueParLeJoueur(item: InventoryItem, natures: ReadonlyMap<st
   if ("ref" in reste) {
     const { ref, ...sansRef } = reste;
     const nature = ref.kind === "rule" ? natures.get(ref.key) : undefined;
+    // Une référence qui n'est pas une fiche magique (l'Épée longue d'une ligne déjà déguisée) reste : elle ne dit rien.
+    if (ref.kind === "rule" && !nature && !magic && !spell) return reste;
     return { ...sansRef, label: apparence(nature?.categorie) };
   }
   return reste;
@@ -72,6 +74,49 @@ export function ligneVueParLeJoueur(item: InventoryItem, natures: ReadonlyMap<st
 export function inventaireVuParLeJoueur(data: InventoryBlockData, natures: ReadonlyMap<string, NatureDeLObjet>): InventoryBlockData {
   if (!data.items.some(estNonIdentifie)) return data;
   return { ...data, items: data.items.map((i) => ligneVueParLeJoueur(i, natures)) };
+}
+
+/**
+ * V4-95 (« Compléter d'abord ») — ce qu'une ligne inconnue cache, rangé à part (`inventory_item_secrets`, lu par
+ * le MJ seul) : sa référence ou son nom, sa fiche magique, son sort. La ligne du sac n'en garde que l'apparence.
+ */
+export interface SecretDObjet {
+  ref?: Extract<InventoryItem, { ref: unknown }>["ref"];
+  label?: string;
+  magic?: InventoryItem["magic"];
+  spell?: InventoryItem["spell"];
+}
+
+const zSecretDObjet = z
+  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional() })
+  .strict();
+
+/** Un secret lu en base, ou `null` s'il ne se lit pas. */
+export function lireSecret(brut: unknown): SecretDObjet | null {
+  const r = zSecretDObjet.safeParse(brut);
+  return r.success ? (r.data as SecretDObjet) : null;
+}
+
+/**
+ * Sépare une ligne inconnue qui porte encore son identité (le MJ vient de cocher « inconnu de… ») : la ligne à
+ * écrire (son apparence) et le secret à ranger. Une ligne connue, ou déjà déguisée (rien à cacher), rend `secret: null`.
+ */
+export function separerLeSecret(item: InventoryItem, natures: ReadonlyMap<string, NatureDeLObjet>): { ligne: InventoryItem; secret: SecretDObjet | null } {
+  if (!estNonIdentifie(item)) return { ligne: item, secret: null };
+  const vue = ligneVueParLeJoueur(item, natures);
+  if (memeIdentite(vue, item)) return { ligne: item, secret: null };
+  const secret: SecretDObjet = {
+    ...("ref" in item ? { ref: item.ref } : { label: item.label }),
+    ...(item.magic ? { magic: item.magic } : {}),
+    ...(item.spell ? { spell: item.spell } : {}),
+  };
+  return { ligne: vue, secret };
+}
+
+/** La ligne telle que la voit le MJ : son apparence reprend l'identité rangée à part ; elle reste inconnue. */
+export function reunirLeSecret(ligne: InventoryItem, secret: SecretDObjet): InventoryItem {
+  const sansIdentite = "ref" in ligne ? (({ ref, ...r }) => (void ref, r))(ligne) : (({ label, ...r }) => (void label, r))(ligne);
+  return { ...sansIdentite, ...secret, identified: false } as InventoryItem;
 }
 
 /**
@@ -104,6 +149,26 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
         ...(vraie.curse_known ? { curse_known: true as const } : {}),
         identified: false,
       } as InventoryItem;
+    }),
+  };
+}
+
+/**
+ * Une joueuse écrit son sac : une ligne inconnue le reste (seul le moteur la révèle), et on ne s'y lie ni ne
+ * l'enfile par l'écriture du sac entier (le geste « Équiper » la révèle d'abord : `revelerPourSEnServir`).
+ */
+export function gardeLesInconnus(avant: InventoryBlockData, apres: InventoryBlockData): InventoryBlockData {
+  const inconnues = new Map(avant.items.filter(estNonIdentifie).map((i) => [i.id, i]));
+  if (inconnues.size === 0) return apres;
+  return {
+    ...apres,
+    items: apres.items.map((i) => {
+      const a = inconnues.get(i.id);
+      if (!a || !estNonIdentifie(i)) return i;
+      const { equipped, attuned, ...reste } = i;
+      void equipped;
+      void attuned;
+      return { ...reste, ...(a.equipped !== undefined ? { equipped: a.equipped } : {}), ...(a.attuned !== undefined ? { attuned: a.attuned } : {}) } as InventoryItem;
     }),
   };
 }

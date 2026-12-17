@@ -4,7 +4,9 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, remettreLesSecrets, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
+import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
+import { deleteItemSecrets, listItemSecrets, revealInventoryItem, upsertItemSecret } from "@/src/server/repos/inventoryItemSecrets";
+import { zInventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, type MaledictionPosee } from "@/src/core/rules/maledictions";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -21,13 +23,14 @@ type TypedClient = SupabaseClient<Database>;
 /**
  * V4-95 — identifier un objet magique et les malédictions, côté serveur.
  *
- * - **Le secret de l'objet inconnu** vit dans la ligne du sac (`identified:
- *   false` + sa fiche magique). Il ne part pas au navigateur : chaque chemin
- *   qui y envoie un sac passe par `sacPourLeNavigateur`, et une écriture du
- *   bloc entier par le navigateur le reprend (`remettreLesSecrets`). Seul le MJ
- *   d'une table le voit (une partie solo n'a pas de MJ humain : la personne
- *   qui joue ne le voit jamais). Limite connue : une lecture directe de la base
- *   par une joueuse le verrait (même limite qu'avant le choix A de V4-94).
+ * - **Le secret de l'objet inconnu** (« Compléter d'abord » de l'auteur) : la
+ *   ligne du sac ne porte que ce qu'on voit (`identified: false`, l'apparence) ;
+ *   la vraie identité vit dans `inventory_item_secrets`, que seul le MJ du
+ *   monde lit (RLS). Le MJ d'une table voit la ligne réunie ; quand il coche
+ *   « inconnu de… », le serveur range le secret à part (`avantEcritureDuSac`).
+ *   On l'apprend par `reveal_inventory_item`, appelé après la règle. Une ligne
+ *   inconnue écrite avant ce rangement (identité dans la ligne) est encore
+ *   déguisée à l'envoi (`sacPourLeNavigateur`) et identifiée comme avant.
  * - **Les malédictions** sont des effets qui durent (`entity_active_effects`),
  *   posés à l'harmonisation, au port ou par le MJ, levés par Délivrance des
  *   malédictions (`finDEffetsSolo`) ou par leur condition.
@@ -64,11 +67,24 @@ export async function voitLesSecretsDuSac(supabase: TypedClient, p: { worldId: s
   return !lues.some((c) => c?.mode === "solo");
 }
 
-/** Le sac tel qu'il part au navigateur : déguisé pour qui ne voit pas le secret. Aucune lecture sans objet inconnu. */
+/**
+ * Le sac tel qu'il part au navigateur : pour le MJ d'une table, les lignes inconnues réunies à leur secret (une
+ * lecture) ; pour les autres, déguisé (une ligne d'avant le rangement à part). Aucune lecture sans objet inconnu.
+ */
 export async function sacPourLeNavigateur(supabase: TypedClient, p: { worldId: string; entityId: string; userId: string; data: InventoryBlockData; toujoursDeguise?: boolean }): Promise<InventoryBlockData> {
   if (!p.data.items.some(estNonIdentifie)) return p.data;
-  if (!p.toujoursDeguise && (await voitLesSecretsDuSac(supabase, p))) return p.data;
+  if (!p.toujoursDeguise && (await voitLesSecretsDuSac(supabase, p))) return avecLesSecretsDuSac(supabase, p.entityId, p.data);
   return inventaireVuParLeJoueur(p.data, await naturesDuSac(supabase, p.worldId, p.data));
+}
+
+/** Les lignes inconnues réunies à leur secret rangé à part (le MJ) ; une lecture. */
+async function avecLesSecretsDuSac(supabase: TypedClient, entityId: string, data: InventoryBlockData): Promise<InventoryBlockData> {
+  const secrets = new Map((await listItemSecrets(supabase, entityId)).flatMap((r) => {
+    const s = lireSecret(r.secret);
+    return s ? [[r.item_id, s] as const] : [];
+  }));
+  if (secrets.size === 0) return data;
+  return { ...data, items: data.items.map((i) => (estNonIdentifie(i) && secrets.has(i.id) ? reunirLeSecret(i, secrets.get(i.id)!) : i)) };
 }
 
 /** Les données d'un bloc `inventory` telles qu'elles partent au navigateur ; une donnée illisible passe telle quelle. */
@@ -85,7 +101,9 @@ export async function inventaireVisible(supabase: TypedClient, p: { worldId: str
  */
 export async function avantEcritureDuSac(supabase: TypedClient, p: { worldId: string; entityId: string; userId: string; avant: InventoryBlockData; apres: InventoryBlockData }): Promise<InventoryBlockData> {
   let apres = p.apres;
-  if (p.avant.items.some(estNonIdentifie) && !(await voitLesSecretsDuSac(supabase, p))) apres = remettreLesSecrets(p.avant, apres);
+  const touche = p.avant.items.some(estNonIdentifie) || apres.items.some(estNonIdentifie);
+  if (touche && (await voitLesSecretsDuSac(supabase, p))) apres = await rangerLesSecrets(supabase, { worldId: p.worldId, entityId: p.entityId, avant: p.avant, apres });
+  else if (p.avant.items.some(estNonIdentifie)) apres = gardeLesInconnus(p.avant, remettreLesSecrets(p.avant, apres));
   const lache = p.avant.items.filter((a) => {
     const b = apres.items.find((x) => x.id === a.id);
     return (a.attuned === true && b?.attuned !== true) || (a.equipped === true && b?.equipped !== true);
@@ -112,6 +130,48 @@ export async function avantEcritureDuSac(supabase: TypedClient, p: { worldId: st
       ...[...retenues.values()].filter((r) => !presentes.has(r.id)),
     ],
   };
+}
+
+/**
+ * Le MJ écrit le sac : une ligne qu'il vient de marquer inconnue range son identité à part et ne garde que son
+ * apparence ; une ligne qu'il rend connue perd son secret. Une écriture par ligne qui change d'état.
+ */
+async function rangerLesSecrets(supabase: TypedClient, p: { worldId: string; entityId: string; avant: InventoryBlockData; apres: InventoryBlockData }): Promise<InventoryBlockData> {
+  const natures = await naturesDuSac(supabase, p.worldId, p.apres);
+  const items: InventoryItem[] = [];
+  for (const i of p.apres.items) {
+    const { ligne, secret } = separerLeSecret(i, natures);
+    if (secret) await upsertItemSecret(supabase, { entityId: p.entityId, itemId: i.id, secret: secret as unknown as Json });
+    items.push(ligne);
+  }
+  const connues = p.avant.items.filter((a) => estNonIdentifie(a) && !items.some((i) => i.id === a.id && estNonIdentifie(i))).map((a) => a.id);
+  await deleteItemSecrets(supabase, p.entityId, connues);
+  return { ...p.apres, items };
+}
+
+/**
+ * Révèle une ligne inconnue rangée à part (`reveal_inventory_item`) : la ligne du sac reprend son identité, d'un
+ * seul geste en base. Rend la ligne révélée, ou `null` (pas de secret rangé : une ligne d'avant, ou déjà connue).
+ */
+export async function revelerLaLigne(supabase: TypedClient, p: { blockId: string; itemId: string }): Promise<InventoryItem | null> {
+  const brut = await revealInventoryItem(supabase, p.blockId, p.itemId);
+  if (brut === null) return null;
+  const lu = zInventoryItem.safeParse(brut);
+  if (!lu.success) {
+    console.error("[V4-95] Ligne révélée illisible", p.itemId, lu.error.message);
+    return null;
+  }
+  return lu.data;
+}
+
+/** Le fait d'une ligne révélée, et si sa malédiction se révèle par ce moyen. Deux lectures de règles. */
+export async function faitDeLaRevelation(supabase: TypedClient, p: { worldId: string; item: InventoryItem; moyen: MoyenDIdentifier | "attune" | "don"; locale?: Locale }): Promise<{ fait: string; malediction: boolean }> {
+  const cle = cleMagique(p.item);
+  const rulesetId = cle ? await getWorldDefaultRulesetId(supabase, p.worldId) : null;
+  const nature = cle && rulesetId ? (await naturesDesObjets(supabase, rulesetId, [cle], p.locale ?? "fr")).get(cle) : undefined;
+  const malediction = cle ? maledictionReveleePar(cle, p.moyen) : false;
+  const comment = p.moyen === "short_rest" ? "Après une heure passée à l'étudier" : p.moyen === "identify" ? "Le sort Identification le révèle" : p.moyen === "taste" ? "Une gorgée suffit" : "En s'en servant, on le reconnaît";
+  return { fait: `${comment} : c'est ${nature?.nom ?? "un objet magique"}.${malediction ? " Une malédiction y est attachée." : ""}`, malediction };
 }
 
 /** Les malédictions d'objet que porte la fiche, toutes campagnes. */
@@ -173,19 +233,33 @@ export type IdentifierErreur = "item_not_found" | "deja_connu" | "pas_une_potion
 
 /**
  * Identifie une ligne du sac : le sort Identification, une gorgée, ou un Repos court passé dessus (l'appelant a
- * fait le repos). Rend le sac à écrire et le fait. Deux lectures de règles (nom, catégorie).
+ * fait le repos). Une ligne dont l'identité est rangée à part se révèle en base (`revelee`, le sac y est déjà
+ * écrit) ; une ligne d'avant (identité dans la ligne) rend le sac à écrire.
  */
 export async function identifierLaLigne(
   supabase: TypedClient,
-  p: { worldId: string; data: InventoryBlockData; itemId: string; moyen: MoyenDIdentifier; locale?: Locale },
-): Promise<{ ok: true; data: InventoryBlockData; fait: string; malediction: boolean } | { ok: false; error: IdentifierErreur }> {
+  p: { worldId: string; blockId: string; data: InventoryBlockData; itemId: string; moyen: MoyenDIdentifier; locale?: Locale },
+): Promise<
+  | { ok: true; kind: "a_ecrire"; data: InventoryBlockData; fait: string; malediction: boolean }
+  | { ok: true; kind: "revelee"; item: InventoryItem; fait: string; malediction: boolean }
+  | { ok: false; error: IdentifierErreur }
+> {
   const ligne = p.data.items.find((i) => i.id === p.itemId);
   if (!ligne) return { ok: false, error: "item_not_found" };
   if (!estNonIdentifie(ligne)) return { ok: false, error: "deja_connu" };
   const natures = await naturesDuSac(supabase, p.worldId, p.data, p.locale ?? "fr");
-  const r = identifier(ligne, p.moyen, natures);
-  if (!r.ok) return { ok: false, error: r.raison };
-  return { ok: true, data: { ...p.data, items: p.data.items.map((i) => (i.id === p.itemId ? r.item : i)) }, fait: r.fait, malediction: r.malediction };
+  const cle = cleMagique(ligne);
+  if (cle && natures.has(cle)) {
+    const r = identifier(ligne, p.moyen, natures);
+    if (!r.ok) return { ok: false, error: r.raison };
+    return { ok: true, kind: "a_ecrire", data: { ...p.data, items: p.data.items.map((i) => (i.id === p.itemId ? r.item : i)) }, fait: r.fait, malediction: r.malediction };
+  }
+  // Rangée à part : on ne voit que l'apparence ; seule une fiole se goûte.
+  if (p.moyen === "taste" && !potionInconnueVue(ligne)) return { ok: false, error: "pas_une_potion" };
+  const revelee = await revelerLaLigne(supabase, { blockId: p.blockId, itemId: p.itemId });
+  if (!revelee) return { ok: false, error: "inconnu_du_moteur" };
+  const { fait, malediction } = await faitDeLaRevelation(supabase, { worldId: p.worldId, item: revelee, moyen: p.moyen, ...(p.locale ? { locale: p.locale } : {}) });
+  return { ok: true, kind: "revelee", item: malediction ? { ...revelee, curse_known: true } : revelee, fait, malediction };
 }
 
 /** Le MJ (ou le moteur du monde) pose une malédiction sur une fiche. Rend le fait. */
