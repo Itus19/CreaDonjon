@@ -4,7 +4,7 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
-import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zBarriereParType, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { TAILLES, type Taille } from "./tailles";
@@ -85,6 +85,9 @@ export interface ZoneFigee {
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls?: NonNullable<ZoneBrick["rolls"]>;
   condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
+  /** V4-193 (Cercle magique) : la barrière par type, et la protection donnée hors de la zone (cercle inversé). */
+  barrier?: NonNullable<ZoneBrick["barrier"]>;
+  protects_outside?: true;
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
   /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
@@ -176,6 +179,8 @@ export const zZoneFigee = z.object({
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls: zRollsBrick.optional(),
   condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+  barrier: zBarriereParType.optional(),
+  protects_outside: z.literal(true).optional(),
   drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   aimed: z.literal(true).optional(),
   aim: z.number().min(-360).max(360).optional(),
@@ -289,6 +294,8 @@ export function figerZone(
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.rolls ? { rolls: zone.rolls } : {}),
     ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
+    ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks } } : {}),
+    ...(zone.protects_outside ? { protects_outside: true as const } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
     ...(zone.aimed ? { aimed: true as const } : {}),
@@ -348,7 +355,8 @@ export function briquesDesZones(
   if (!creature.pos) return [];
   const pos = creature.pos;
   return zones
-    .filter((z) => (z.zone.rolls || z.zone.condition_immunity_vs) && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
+    // V4-193 (Cercle magique inversé) : la protection vaut hors de la zone.
+    .filter((z) => (z.zone.rolls || z.zone.condition_immunity_vs) && dansLaZone(z, pos) !== (z.zone.protects_outside === true) && toucheParLaZone(z, creature, campDe))
     .map((z) => ({
       sourceId: z.source,
       ...(z.zone.rolls ? { rolls: z.zone.rolls } : {}),
@@ -784,6 +792,20 @@ export interface Passant {
   vole?: boolean;
   taille?: Taille;
   etats?: readonly string[];
+  /** V4-193 (Cercle magique) : son type de créature (clé du SRD), pour les barrières par type ; inconnu : aucune ne l'arrête. */
+  type?: string | null;
+}
+
+/**
+ * V4-193 (Cercle magique) — la barrière par type arrête-t-elle ce pas ? `entering` : le trajet part de dehors et
+ * entre dans la zone ; `leaving` (cercle inversé) : il part de dedans et en sort. Seulement les types retenus.
+ */
+export function barriereQuiArrete(z: ZonePosee, avant: Point, apres: Point, passant?: Passant): boolean {
+  const b = z.zone.barrier;
+  if (!b || !passant?.type || !b.creature_types.includes(passant.type)) return false;
+  const dedans = dansLaZone(z, avant);
+  if (b.blocks === "entering") return !dedans && echantillons(avant, apres).some((pt) => dansLaZone(z, pt));
+  return dedans && echantillons(avant, apres).some((pt) => !dansLaZone(z, pt));
 }
 
 /** Ce mur arrête-t-il ce passant ? Tout le monde (`blocks_movement`), ou ceux que `bars` nomme. */
@@ -803,6 +825,7 @@ export function arreteLePassant(mur: ZoneWall, passant?: Passant): boolean {
  */
 export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point, passant?: Passant): ZonePosee | null {
   for (const z of zones) {
+    if (barriereQuiArrete(z, avant, apres, passant)) return z;
     if (!estUnMur(z) || !arreteLePassant(z.zone.wall, passant) || dansLeMur(z, avant)) continue;
     if (traverseLeMur(z, avant, apres) || dansLeMur(z, apres)) return z;
   }
@@ -1227,6 +1250,8 @@ export interface Liberation {
   conditions: string[];
   /** V4-193 : la libération d'un effet qui dure (Frappe piégeuse) ; `zoneId` est alors l'instance de l'effet. */
   effet?: true;
+  /** V4-193 : la créature libérée, quand c'est une autre qui tente de la libérer (sa clé de porteur). */
+  porteur?: string;
   /** V4-132 : les dégâts d'un test raté (Piège à mâchoires), lancés par le serveur. */
   failDamage?: { amount: FormulaNode; damage_type: string };
 }
@@ -1235,12 +1260,23 @@ export interface Liberation {
  * V4-193 (Frappe piégeuse) — les libérations qu'offrent les effets qui durent que porte la créature : une action et
  * un test contre le DD figé ; réussi, l'effet tombe, et ses états avec lui.
  */
-export function liberationsDesEffets(effets: readonly { instanceId: string; label: string; bearer: string; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number } }[], porteur: string): Liberation[] {
-  return effets.flatMap((e) =>
-    e.bearer === porteur && e.escape
-      ? [{ zoneId: e.instanceId, label: e.label, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const }]
-      : [],
-  );
+export function liberationsDesEffets(
+  effets: readonly { instanceId: string; label: string; bearer: string; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number; others_within?: number } }[],
+  porteur: string,
+  /**
+   * Libérer un autre (Frappe piégeuse : « une créature à portée de la cible ») : la distance du libérateur à chaque
+   * porteur (`null` : inconnue, sans plan) et son nom. Sans cette option, seulement ses propres prises.
+   */
+  autres?: { distanceA: (bearer: string) => number | null; nomDe: (bearer: string) => string },
+): Liberation[] {
+  return effets.flatMap((e) => {
+    if (!e.escape) return [];
+    const base = { zoneId: e.instanceId, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const };
+    if (e.bearer === porteur) return [{ ...base, label: e.label }];
+    if (!autres || e.escape.others_within === undefined) return [];
+    const d = autres.distanceA(e.bearer);
+    return d !== null && d <= e.escape.others_within + 1e-9 ? [{ ...base, label: `${e.label} (${autres.nomDe(e.bearer)})`, porteur: e.bearer }] : [];
+  });
 }
 
 /**

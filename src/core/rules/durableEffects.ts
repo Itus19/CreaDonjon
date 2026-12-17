@@ -65,7 +65,7 @@ export interface ActiveDurableEffect {
   /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état contre une source des types retenus. */
   immuniteContre?: ImmuniteSelonLaSource;
   /** V4-193 (Frappe piégeuse) : s'en libérer par une action et un test, DD figé à la pose. */
-  escape?: { ability: Ability; skill?: string; dc: number };
+  escape?: { ability: Ability; skill?: string; dc: number; others_within?: number };
   /** V4-108 (D5, D6) : la zone qui dure, figée à la pose avec les nombres de la source. */
   zone?: ZoneFigee;
   /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
@@ -213,7 +213,7 @@ export function instantiateDurableEffect(
     ...(def.rolls ? { rolls: def.rolls } : {}),
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
     ...(def.condition_immunity_vs ? { immuniteContre: def.condition_immunity_vs } : {}),
-    ...(def.escape && at.escapeDc !== undefined ? { escape: { ability: def.escape.ability, ...(def.escape.skill ? { skill: def.escape.skill } : {}), dc: at.escapeDc } } : {}),
+    ...(def.escape && at.escapeDc !== undefined ? { escape: { ability: def.escape.ability, ...(def.escape.skill ? { skill: def.escape.skill } : {}), dc: at.escapeDc, ...(def.escape.others_within ? { others_within: def.escape.others_within } : {}) } } : {}),
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
@@ -513,7 +513,7 @@ export const zStoredEffectPayload = z.object({
   sourceLink: zSourceLinkBrick.optional(),
   /** V4-193 : absent des lignes antérieures. */
   immuniteContre: zImmuniteSelonLaSource.optional(),
-  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
+  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int(), others_within: z.number().positive().optional() }).optional(),
   /** V4-108 : absents des lignes antérieures. */
   zone: zZoneFigee.optional(),
   periodic: z.array(zPeriodiqueFige).optional(),

@@ -1370,9 +1370,15 @@ export async function resolveTargetedRoll(
     // V4-124 : les états du ruleset (leur fiche) ; lié à sa source (D10) : la fiche porte un lien (Charmé, Effrayé, Empoigné, ou un état maison).
     const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
     const lies = etats(attaquant).filter((c) => definitions[cleDansLesDefinitions(c, definitions)]?.source_link !== undefined);
+    // V4-193 : une joueuse lit les effets que porte son propre personnage (la source de ses états, ses protections selon
+    // la source), jamais ceux d'une autre ligne.
     const effetsAttaquant =
-      attaquant && !joueur && lies.length > 0
-        ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
+      attaquant && lies.length > 0
+        ? !joueur
+          ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
+          : attaquant.entity_id && pcEntityIds.has(attaquant.entity_id)
+            ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [attaquant.entity_id], participantIds: [] })).filter((r) => r.entity_id === attaquant.entity_id)
+            : []
         : [];
     const cibleEntite = targetIsPc ? target.entity_id : null;
     const briquesCible = cibleEntite

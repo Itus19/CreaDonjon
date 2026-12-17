@@ -16683,7 +16683,7 @@
     }
   },
   "magic-circle": {
-    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone).",
+    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone). Une créature des types retenus ne peut pas y entrer de son plein gré (barrière par type) ; inversé, elle ne peut pas en sortir, et la protection vaut pour qui se tient dehors.",
     "activation": {
       "activations": [
         {
@@ -16715,7 +16715,48 @@
               "effect": "magic-circle"
             }
           ],
-          "variants": null
+          "variants": [
+            {
+              "id": "normal",
+              "label": {
+                "fr": "Cercle protecteur",
+                "en": "Protective circle"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "magic-circle",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "magic-circle"
+                }
+              ]
+            },
+            {
+              "id": "reversed",
+              "label": {
+                "fr": "Cercle inversé",
+                "en": "Reversed circle"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "magic-circle",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "magic-circle-reversed"
+                }
+              ]
+            }
+          ]
         }
       ],
       "durable_effects": [
@@ -16771,7 +16812,83 @@
                 "fiend",
                 "undead"
               ]
+            },
+            "barrier": {
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ],
+              "blocks": "entering"
             }
+          }
+        },
+        {
+          "id": "magic-circle-reversed",
+          "label": {
+            "fr": "Cercle magique inversé",
+            "en": "Magic Circle (reversed)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 3,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "rolls": {
+              "attacks_against": [
+                {
+                  "roll": "disadvantage",
+                  "range": "any",
+                  "from_creature_types": [
+                    "celestial",
+                    "elemental",
+                    "fey",
+                    "fiend",
+                    "undead"
+                  ]
+                }
+              ]
+            },
+            "condition_immunity_vs": {
+              "conditions": [
+                "charmed",
+                "frightened"
+              ],
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ]
+            },
+            "barrier": {
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ],
+              "blocks": "leaving"
+            },
+            "protects_outside": true
           }
         }
       ]
@@ -16780,12 +16897,7 @@
       "gaps": [
         {
           "text": "La créature ne peut pénétrer dans le Cylindre de son plein gré sans recourir à des moyens magiques",
-          "missing": "La barrière (et la sauvegarde de Charisme d'une téléportation) se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "vous pouvez inverser l’orientation de sa magie",
-          "missing": "Le cercle inversé (une prison) se joue à la main.",
+          "missing": "La sauvegarde de Charisme d'une créature qui veut franchir la barrière par téléportation ou voyage planaire se joue à la main.",
           "brick": "other"
         },
         {
@@ -16900,7 +17012,8 @@
             "dc": {
               "op": "ref",
               "name": "spell_save_dc"
-            }
+            },
+            "others_within": 1.5
           }
         }
       ]
@@ -16909,7 +17022,7 @@
       "gaps": [
         {
           "text": "ou une créature à portée d’allonge de celle-ci peut entreprendre une action",
-          "missing": "Une autre créature à portée d'allonge qui libère la cible se joue à la main ; la cible elle-même se libère par son action (le bouton « Se libérer », le tour des PNJ en solo).",
+          "missing": "À la table, le bouton « Se libérer » ne sert qu'à la créature prise : une autre qui la libère se joue à la main. En solo, le personnage libère un allié par sa phrase.",
           "brick": "other"
         }
       ]

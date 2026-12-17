@@ -5,6 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { effectFromRow, type StoredEffectRow } from "@/src/core/rules/durableEffects";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { BriquesDEffet } from "@/src/core/rules/etats";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -48,4 +49,24 @@ export async function protectionsSelonLaSource(
     if (type) types.set(id, type);
   }
   return { effets: protections, typeDeLaSource: (id) => types.get(id) ?? null };
+}
+
+/**
+ * V4-193 (Cercle magique) — le type de créature d'une ligne (clé du SRD), pour une barrière par type : le bloc de
+ * stats d'un monstre du SRD, sinon la fiche allégée d'un PNJ. Un PJ, un objet de sort, une fiche illisible : `null`.
+ * Coût (QUOTAS) : une lecture, seulement quand une barrière par type est posée.
+ */
+export async function typeDeLaLigne(
+  supabase: TypedClient,
+  p: { ligne: CombatParticipantRow; pcEntityIds: ReadonlySet<string>; worldId: string; locale: Locale },
+): Promise<string | null> {
+  const l = p.ligne;
+  if (estObjetDeSort(l) || (l.entity_id !== null && p.pcEntityIds.has(l.entity_id))) return null;
+  let brut: string | undefined;
+  if (l.rule_key) brut = (await loadMonsterBlocks(supabase, { worldId: p.worldId, ruleKey: l.rule_key, locale: p.locale }))?.statBlock?.creature_type;
+  else if (l.entity_id) {
+    const f = zStatblockBlockData.safeParse((await listBlocksByTypeForEntities(supabase, [l.entity_id], "statblock"))[0]?.data);
+    brut = f.success ? f.data.creature_type : undefined;
+  }
+  return brut ? typeDeCreatureSrd(brut) : null;
 }

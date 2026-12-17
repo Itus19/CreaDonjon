@@ -825,7 +825,9 @@ export async function jouerTourDesPnj(
         : terrain;
     const m = moveToward(plan0, places, id, cibleId, metres, terrainDuPas);
     const ligne = lignes.find((l) => l.id === id);
-    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [] };
+    // V4-193 (Cercle magique) : son type de créature, pour les barrières par type.
+    const brut = ligne && ligne.id !== pj.id && ligne.entity_id ? statblocks.get(ligne.entity_id)?.creature_type : undefined;
+    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [], type: brut ? typeDeCreatureSrd(brut) : null };
     const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
     if (!m || !arret) return m;
     const cible = places[cibleId];

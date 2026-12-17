@@ -27,9 +27,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Dégâts par distance parcourue dans une zone (`per_metres`, `coupsAuParcours`) : Croissance d'épines à la table ; la meute d'Invocation d'animaux se déplace (9 m par tour) et frappe qui elle approche.
 - Tests : `effetsDuPnj.test.ts`, `restesDesSortsV4193.test.ts`, `etats.test.ts`.
 
-**Limites.**
-- La barrière du Cercle magique (une créature des types retenus ne peut y entrer) et sa version inversée se jouent à la main.
-- En solo, le personnage pris dans une Frappe piégeuse lancée par un PNJ ne s'en libère pas encore par sa phrase ; les zones ne frappent pas un PNJ qui s'y déplace pendant son tour solo (limite de V4-108).
-- À la table, une joueuse qui attaque ne lit pas son immunité selon la source (les effets du PJ ne sont lus que pour le MJ, comme les liens d'état).
-- Protection contre le poison à la table attend la fin d'effet à la table (V4-175, PR 394).
+*Deuxième « Compléter d'abord » (17 décembre).*
+- La barrière par type (`barrier`, `barriereQuiArrete`, lue par `murQuiBloqueLePas`) : un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant s'arrête au bord du Cercle magique (tour des PNJ en solo ; pas du MJ signalé au journal à la table). Le cercle inversé est une variante (`magic-circle-reversed`) : il retient les types retenus dedans et protège qui se tient dehors (`protects_outside`).
+- Frappe piégeuse : une créature à 1,50 m peut tenter de libérer la cible (`escape.others_within`, `Liberation.porteur`) ; en solo, le personnage se libère ou libère un allié par sa phrase (« j'arrache les lianes », « je libère Brann »), par le même service que le bouton de la table.
+- En solo, la Croissance d'épines frappe aussi un PNJ pendant son pas (`coupsDuPasEnMemoire`), sans double coup au relevé de fin de tour.
+- À la table, une joueuse qui attaque lit les effets de son propre personnage : sa protection selon la source, et la source de ses états.
 
+**Limites.**
+- La sauvegarde de Charisme d'une créature qui franchit la barrière par téléportation se joue à la main ; le pas d'une joueuse n'est pas arrêté par la barrière (un PJ est humanoïde).
+- À la table, le bouton « Se libérer » ne sert qu'à la créature prise ; libérer un autre demande une esquisse (nouveau libellé).
+- Protection contre le poison à la table attend la fin d'effet à la table (V4-175, PR 394).

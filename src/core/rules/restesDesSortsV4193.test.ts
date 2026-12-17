@@ -5,10 +5,11 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { briquesDeLEffet, instantiateDurableEffect } from "./durableEffects";
 import { profilDEtats, situationDAttaque } from "./etats";
-import { briquesDesZones, coupsALEntree, coupsAuParcours, coupsDeLaZoneQuiArrive, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
+import { arretAvantLeMur, briquesDesZones, coupsALEntree, murQuiBloqueLePas, coupsAuParcours, coupsDeLaZoneQuiArrive, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
 import { resolveEffectList, type EffectNode, type TriggerContext } from "./triggers";
 import { TAILLES } from "./tailles";
 import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
+import { secoursDemande } from "./objetsJetes";
 
 /** V4-193 — les restes des sorts de paladin et de rôdeur (« Compléter d'abord » sur la PR 395). */
 const lire = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${f}`), "utf-8")) as Record<string, Record<string, unknown>>;
@@ -116,5 +117,63 @@ describe("Invocation d'animaux : la meute se déplace et frappe qui elle approch
     const camp = (id: string) => (id === "rodeuse" ? "allies" : "adversaires");
     expect(coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: { x: -8, y: 0 }, creatures: [loup], campDe: camp, dejaFrappe: () => false })).toHaveLength(1);
     expect(coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: { x: -8, y: 0 }, creatures: [loup], campDe: camp, dejaFrappe: () => true })).toHaveLength(0);
+  });
+});
+
+describe("Cercle magique : la barrière par type, et le cercle inversé", () => {
+  const bloc = zActivationBlockData.parse((PLAYABLE["magic-circle"] as { activation: unknown }).activation);
+  const poser = (id: string) => {
+    const def = bloc.durable_effects!.find((d) => d.id === id)!;
+    return zonesPosees([{ instanceId: id, label: "Cercle magique", source: "clerc", bearer: "objet", zone: figerZone(def.zone!, {}), ruleKey: "magic-circle" }], () => ({ x: 10, y: 10 }));
+  };
+  const camp = () => "allies";
+
+  it("deux variantes : le cercle protecteur et le cercle inversé", () => {
+    expect(bloc.activations[0]!.variants?.map((v) => v.id)).toEqual(["normal", "reversed"]);
+  });
+
+  it("un Fiélon ne peut pas y entrer : il s'arrête au bord ; un humanoïde passe ; un Fiélon déjà dedans en sort", () => {
+    const zones = poser("magic-circle");
+    expect(murQuiBloqueLePas(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, { type: "fiend" })?.label).toBe("Cercle magique");
+    expect(murQuiBloqueLePas(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, { type: "humanoid" })).toBeNull();
+    expect(murQuiBloqueLePas(zones, { x: 20, y: 10 }, { x: 10, y: 10 })).toBeNull();
+    expect(murQuiBloqueLePas(zones, { x: 10, y: 10 }, { x: 20, y: 10 }, { type: "fiend" })).toBeNull();
+    const arret = arretAvantLeMur(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, { type: "fiend" })!;
+    expect(arret.point.x).toBeGreaterThan(13);
+  });
+
+  it("inversé : un Fiélon dedans ne peut pas en sortir ; la protection vaut pour qui est dehors", () => {
+    const zones = poser("magic-circle-reversed");
+    expect(murQuiBloqueLePas(zones, { x: 10, y: 10 }, { x: 20, y: 10 }, { type: "fiend" })).not.toBeNull();
+    expect(murQuiBloqueLePas(zones, { x: 20, y: 10 }, { x: 10, y: 10 }, { type: "fiend" })).toBeNull();
+    expect(briquesDesZones(zones, { id: "barde", team: "allies", pos: { x: 20, y: 10 } }, camp)).toHaveLength(1);
+    expect(briquesDesZones(zones, { id: "barde", team: "allies", pos: { x: 11, y: 10 } }, camp)).toHaveLength(0);
+  });
+});
+
+describe("Frappe piégeuse : une créature à portée libère la cible", () => {
+  const bloc = zActivationBlockData.parse((PLAYABLE["ensnaring-strike"] as { activation: unknown }).activation);
+  const def = bloc.durable_effects!.find((d) => d.escape)!;
+  const effet = { ...instantiateDurableEffect(def, { bearer: "participant:loup", source: "rodeur", activationId: "cast:es", round: 1, currentTurn: null, escapeDc: 14 }), label: "Frappe piégeuse" };
+  const autres = (d: number | null) => ({ distanceA: () => d, nomDe: () => "le loup" });
+
+  it("à 1,50 m, le barde peut libérer le loup (le test est le sien, les états tombent sur le loup) ; plus loin, non", () => {
+    const l = liberationsDesEffets([effet], "barde", autres(1.5));
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ porteur: "participant:loup", dc: 14, ability: "str", skill: "athletics", label: "Frappe piégeuse (le loup)" });
+    expect(liberationsDesEffets([effet], "barde", autres(3))).toEqual([]);
+    expect(liberationsDesEffets([effet], "barde", autres(null))).toEqual([]);
+    expect(liberationsDesEffets([effet], "barde")).toEqual([]);
+  });
+
+  it("le porteur lui-même : sa propre libération, sans `porteur`", () => {
+    expect(liberationsDesEffets([effet], "participant:loup", autres(0))[0]).not.toHaveProperty("porteur");
+  });
+
+  it("en solo, la phrase : se libérer, ou libérer un allié", () => {
+    expect(secoursDemande("j'arrache les lianes")).toBe("escape_hold");
+    expect(secoursDemande("je me libère des ronces")).toBe("escape_hold");
+    expect(secoursDemande("je libère Brann des lianes")).toBe("escape_hold");
+    expect(secoursDemande("je me libère du piège")).toBe("escape_trap");
   });
 });

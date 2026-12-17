@@ -28,6 +28,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
+import { typeDeLaLigne } from "@/src/server/services/typesDesSources";
 import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -357,7 +358,15 @@ export async function moveParticipant(
 
   // V4-143 : un mur qui bloque le passage (Mur de force, Mur de pierre) sur le trajet du MJ : signalé au journal, comme la peur ;
   // le MJ arbitre (V4-179 : le pas d'une joueuse est refusé plus haut). L'objet de sort qui porte le mur le déplace, lui.
-  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, passantDe(etats)) : null;
+  // V4-193 (Cercle magique) : une barrière par type lit le type de la créature déplacée, seulement quand une telle barrière est posée.
+  const typeBouge =
+    zones && ligneBougee && before && params.position && !objetDeSort && zones.scene.zones.some((z) => z.zone.barrier)
+      ? await typeDeLaLigne(supabase, { ligne: ligneBougee, pcEntityIds: zones.pcIds, worldId: zones.worldId, locale: "fr" }).catch((e: unknown) => {
+          console.error("Type de la créature déplacée illisible : barrière par type ignorée", params.participantId, e);
+          return null;
+        })
+      : null;
+  const murFranchi = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, { ...passantDe(etats), type: typeBouge }) : null;
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];

@@ -429,6 +429,16 @@ export const zImmuniteSelonLaSource = z.object({
 });
 export type ImmuniteSelonLaSource = z.infer<typeof zImmuniteSelonLaSource>;
 
+/**
+ * V4-193 (Cercle magique) — une barrière par type de créature : une créature des types retenus ne peut pas entrer
+ * de son plein gré dans la zone (`entering`), ou, le cercle inversé, ne peut pas en sortir (`leaving`).
+ */
+export const zBarriereParType = z.object({
+  creature_types: z.array(z.string().min(1).max(40)).min(1).max(14),
+  blocks: z.enum(["entering", "leaving"]),
+});
+export type BarriereParType = z.infer<typeof zBarriereParType>;
+
 export const zZoneBrick = z
   .object({
     area: zEffectArea,
@@ -461,6 +471,10 @@ export const zZoneBrick = z
     rolls: zRollsBrick.optional(),
     /** V4-193 (Cercle magique) : l'immunité d'état de qui s'y trouve, contre une source des types retenus. */
     condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+    /** V4-193 (Cercle magique) : la barrière que la zone oppose aux types retenus. */
+    barrier: zBarriereParType.optional(),
+    /** V4-193 (Cercle magique inversé) : `rolls` et `condition_immunity_vs` protègent qui se tient HORS de la zone. */
+    protects_outside: z.literal(true).optional(),
     /** V4-143 : la zone est un mur (en ligne ou en anneau). */
     wall: zZoneWall.optional(),
     /** V4-181 : la taille de la zone selon la source, figée à la pose (Nappe de brouillard : 6 m de plus par niveau) ; remplace `area.size`. */
@@ -481,7 +495,7 @@ export const zZoneBrick = z
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
   .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
-  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.rolls !== undefined || z0.condition_immunity_vs !== undefined || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.rolls !== undefined || z0.condition_immunity_vs !== undefined || z0.barrier !== undefined || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
 /**
@@ -545,7 +559,15 @@ export const zDurableEffect = z.object({
    * V4-193 (Frappe piégeuse) — s'en libérer : une action, un test (Force (Athlétisme) contre le DD du sort, figé à la
    * pose) ; réussi, l'effet tombe, et ses états avec lui. Comme `escape` d'un coup de zone (V4-108).
    */
-  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
+  escape: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      skill: z.string().min(1).max(30).optional(),
+      dc: zFormulaNode,
+      /** Une autre créature à cette distance (mètres) peut aussi, par son action, tenter de libérer le porteur. */
+      others_within: z.number().positive().max(9).optional(),
+    })
+    .optional(),
   /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */
   zone: zZoneBrick.optional(),
   /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */
