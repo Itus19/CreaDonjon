@@ -44,7 +44,8 @@ import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type 
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
-import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
@@ -133,7 +134,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
 import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
-import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions } from "@/src/server/services/afflictionsEnBase";
+import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
 import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
@@ -595,17 +596,21 @@ export async function applyResolvedEffects(
 
   // V4-95 : la Hache du berserker, en combat : un personnage blessé par une autre créature fait son JS contre la fureur.
   if (blesses.length > 0 && params.combatId && !params.signedWrites) {
-    const pjBlesses = new Map<string, string>();
+    // Un PJ par son entité, un PNJ du wiki par sa ligne ; un monstre sans fiche n'a pas de sac.
+    const porteurs = new Map<string, PorteurDAffliction>();
     for (const b of blesses) {
       const ligne = participants.find((l) => `participant:${l.id}` === b.who || l.entity_id === b.who);
       const entite = ligne?.entity_id ?? (pcEntityIds.has(b.who) ? b.who : null);
-      if (!entite || !pcEntityIds.has(entite) || b.by === entite) continue;
-      pjBlesses.set(entite, ligne?.label ?? names[entite] ?? "Le personnage");
+      if (!entite || b.by === entite || (ligne && b.by === `participant:${ligne.id}`)) continue;
+      const estPj = pcEntityIds.has(entite);
+      if (!estPj && !ligne) continue;
+      const cle = estPj ? entite : `participant:${ligne!.id}`;
+      porteurs.set(cle, { cle, nom: ligne?.label ?? names[entite] ?? "Le personnage", entityId: entite, participant: ligne ?? null, estPj });
     }
-    if (pjBlesses.size > 0) {
+    if (porteurs.size > 0) {
       try {
         const { fureurApresLesDegats } = await import("@/src/server/services/fureurDuBerserker");
-        const faits = await fureurApresLesDegats(supabase, { campaignId: params.campaignId, blesses: [...pjBlesses].map(([entityId, nom]) => ({ entityId, nom })), moteur: moteurDesAfflictionsSurPlace() });
+        const faits = await fureurApresLesDegats(supabase, { campaignId: params.campaignId, blesses: [...porteurs.values()], moteur: moteurDesAfflictionsSurPlace() });
         if (faits.length > 0) hintsRompues.push(...faits);
       } catch (err) {
         console.error("Fureur du berserker aux dégâts impossible", err);
@@ -1119,6 +1124,8 @@ export async function resolveTargetedRoll(
     activerArmeSacree?: ActiverArmeSacree;
     /** V4-172 : la frappe du moine et ses techniques (`moineALaTable`), fournies par la route et la reprise d'une fenêtre, pour la même raison. */
     moine?: MoineALaTable;
+    /** V4-95 : le tir rejoué contre le porteur du Bouclier d'attraction des projectiles (la phrase qui le dit) ; jamais par une route. */
+    tirAttire?: string;
   }
 ): Promise<TargetedRollResult> {
   const { input } = params;
@@ -1348,6 +1355,29 @@ export async function resolveTargetedRoll(
     const donnees = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
     return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
   })();
+
+  // V4-95 : le Bouclier d'attraction des projectiles d'un personnage attire le tir qui vise une créature à 3 m de lui :
+  // l'attaque se rejoue contre lui avant tout jet (rien n'est encore écrit). Lu seulement pour un tir, sur le plan.
+  if (input.kind === "attack" && !panVise && !params.tirAttire) {
+    const aDistanceTot = armeDuJet ? armeDuJet.properties.includes("ranged") : monsterAction !== null && (estUnProjectile({ texte: `${monsterAction.name} ${monsterAction.description ?? ""}` }) || /ranged attack|attaque à distance/i.test(monsterAction.description ?? ""));
+    if (aDistanceTot && target.pos_x !== null && target.pos_y !== null) {
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const tireurId = actorParticipant?.id ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId)?.id ?? "";
+      const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const proches = lignes.filter((l) => l.entity_id !== null && pcs.has(l.entity_id) && l.id !== target.id && l.id !== tireurId && (l.hp_current ?? 1) > 0 && l.pos_x !== null && l.pos_y !== null && Math.hypot(Number(l.pos_x) - Number(target.pos_x), Number(l.pos_y) - Number(target.pos_y)) <= 3.01);
+      if (proches.length > 0) {
+        const porteurs = await Promise.all(
+          proches.map(async (l) => ({ id: l.id, pos: { x: Number(l.pos_x), y: Number(l.pos_y) }, maledictions: (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []) })),
+        );
+        const attire = cibleAttireeParUnBouclier({ cible: { id: target.id, pos: { x: Number(target.pos_x), y: Number(target.pos_y) } }, tireurId, porteurs });
+        const porteur = attire ? lignes.find((l) => l.id === attire) : undefined;
+        if (porteur) {
+          return resolveTargetedRoll(supabase, { ...params, input: { ...input, targetId: porteur.id }, tirAttire: `Le tir visait ${target.label}, mais le bouclier maudit de ${porteur.label} l'attire à lui.` });
+        }
+      }
+    }
+  }
+  if (params.tirAttire) hintsBefore.push(params.tirAttire);
 
   // V4-107 (B5) : les marques que le personnage a posées sur la cible (Marque du chasseur), pour les dégâts d'un coup qui touche.
   // Les effets du combat ne sont lus que si une règle de sa fiche en demande une.

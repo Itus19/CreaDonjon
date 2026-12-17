@@ -1559,6 +1559,18 @@ async function jouerTourDesPnjSansSelles(
     if (lumiere && ((await enPleinSoleil()) || (await auSoleilDUneZone(pnj)))) out.push("in_sunlight");
     return out;
   };
+  /** V4-95 : les plus proches d'un PNJ en fureur, à 18 m, à égalité ; sans plan, ceux à son contact, sinon tous les autres debout. */
+  const lesPlusProchesDuPnj = (pnj: CombatParticipantRow): string[] => {
+    const autres = lignes.filter((l) => l.id !== pnj.id && auCombat(l));
+    if (surLePlanPnj(pnj)) {
+      const d = autres.flatMap((l) => (at[l.id] ? [{ id: l.id, d: distance(at[pnj.id]!, at[l.id]!) }] : [])).filter((x) => x.d <= 18.01);
+      if (d.length === 0) return [];
+      const min = Math.min(...d.map((x) => x.d));
+      return d.filter((x) => x.d <= min + 0.01).map((x) => x.id);
+    }
+    const contact = autres.filter((l) => contactEntre(pnj, l) === true).map((l) => l.id);
+    return contact.length > 0 ? contact : autres.map((l) => l.id);
+  };
   /**
    * V4-95 — la cible d'un tir, détournée par le Bouclier d'attraction des projectiles que porte le personnage (sa
    * malédiction qui tient), sur le plan seulement (sans positions, on ne détourne pas sans savoir). Une lecture des
@@ -2977,9 +2989,15 @@ async function jouerTourDesPnjSansSelles(
       if (imposee.untilTurnEnd) conduitesSuivies.push(imposee.instanceId);
       const source = sourceDeLaConduite(imposee);
       const aPortee = lignes.filter((l) => l.id !== pnj.id && auCombat(l) && contactEntre(pnj, l) === true).map((l) => l.id);
-      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee });
+      // V4-95 : la fureur du berserker vise la créature la plus proche à 18 m (à égalité, tirée au hasard).
+      const plusProches = imposee.conduct.order === "berserk" ? lesPlusProchesDuPnj(pnj) : undefined;
+      if (plusProches && plusProches.length === 0) {
+        await deleteFeatureEffect(supabase, imposee.instanceId);
+        faits.push(`${pnj.label} : personne à portée, ${imposee.label.toLowerCase()} retombe.`);
+      }
+      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}) });
       const g = conduite.geste;
-      const visee = g.kind === "attack_random" && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
+      const visee = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
       const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
       if (g.kind === "serve") {
         // Domination : son tour suit sa tactique, pour le camp de sa source (plus haut), sans test de moral.
@@ -3007,6 +3025,20 @@ async function jouerTourDesPnjSansSelles(
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
         }
+        continue;
+      } else if (g.kind === "berserk") {
+        // V4-95 : droit vers sa proie, puis l'attaque au contact ; loin, son tour s'arrête au bout du mouvement.
+        if (!visee) continue;
+        faits.push(fait);
+        if (!g.auContact && surLePlan && at[visee.id]) {
+          const m = allerVers(plan!, at, pnj.id, visee.id, vitesse, undefined, terrain);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
+          if (!m?.contact) continue;
+        } else if (!g.auContact) {
+          continue;
+        }
+        const coup = (fiches.get(pnj.entity_id) ?? []).find((a) => a.melee);
+        if (coup && (await frapper(pnj, visee, [coup], "", 0))) break;
         continue;
       } else if (g.kind === "attack_random") {
         faits.push(fait);

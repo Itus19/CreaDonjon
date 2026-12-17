@@ -793,7 +793,8 @@ export default function InventoryPanel({
     const magique = item.magic !== undefined || item.spell !== undefined || (ref?.kind === "rule" && (objetsMagiques?.[ref.key] !== undefined || harmonisables?.has(ref.key) === true));
     const inconnu = estNonIdentifie(item);
     if (mjDe) {
-      if (!magique && !inconnu) return undefined;
+      // V4-95 : un objet porté ou lié se fait connaître en s'en servant : la case ne s'offre pas.
+      if ((!magique && !inconnu) || (!inconnu && (item.equipped === true || item.attuned === true))) return undefined;
       return { inconnu, maudit: item.curse_known === true, peutGouter: false, mj: { nom: mjDe, onBasculer: () => updateInventoryItem(index, { identified: inconnu ? undefined : false }) } };
     }
     if (!inconnu && !item.curse_known) return undefined;

@@ -139,7 +139,9 @@ export async function avantEcritureDuSac(supabase: TypedClient, p: { worldId: st
 async function rangerLesSecrets(supabase: TypedClient, p: { worldId: string; entityId: string; avant: InventoryBlockData; apres: InventoryBlockData }): Promise<InventoryBlockData> {
   const natures = await naturesDuSac(supabase, p.worldId, p.apres);
   const items: InventoryItem[] = [];
-  for (const i of p.apres.items) {
+  for (const brute of p.apres.items) {
+    // Un objet porté ou lié reste connu : s'en servir le fait connaître (et ses bonus jouent sans secret à lire).
+    const i = estNonIdentifie(brute) && (brute.equipped === true || brute.attuned === true) ? (({ identified, ...r }) => (void identified, r as InventoryItem))(brute) : brute;
     const { ligne, secret } = separerLeSecret(i, natures);
     if (secret) await upsertItemSecret(supabase, { entityId: p.entityId, itemId: i.id, secret: secret as unknown as Json });
     items.push(ligne);
