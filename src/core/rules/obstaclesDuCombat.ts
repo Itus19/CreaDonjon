@@ -20,7 +20,11 @@ export const CASE_DU_PLAN_M = 1.5;
  * l'obstacle bas (franchi d'un saut avec Athlétisme DD 10, à pied un terrain difficile) et l'obstacle haut (pas de saut
  * par-dessus, à pied il se grimpe). Ni l'un ni l'autre ne donne d'abri : le MJ peint l'abri à part.
  */
-export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void", "low", "high"] as const;
+/**
+ * V4-96 (esquisse C) : `trap`, les cases d'un piège repéré, que toute la table voit. Elle ne se peint pas
+ * (le MJ la pose en marquant le piège repéré) ; elle ne gêne ni l'abri, ni le pas, ni la course.
+ */
+export const OBSTACLE_KINDS = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void", "low", "high", "trap"] as const;
 export type ObstacleKind = (typeof OBSTACLE_KINDS)[number];
 /** Le plan va de −1 000 à +1 000 m (`zMetres`) : les cases restent dans ces bornes. */
 const BORNE_CASES = Math.ceil(1000 / CASE_DU_PLAN_M);
@@ -36,7 +40,7 @@ export const zObstacles = z
   .max(MAX_OBSTACLES)
   .refine((os) => new Set(os.map((o) => `${o.c}:${o.r}`)).size === os.length, { message: "Une case ne porte qu'un obstacle." });
 
-const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none", water: "none", sheer: "none", void: "none", low: "none", high: "none" };
+const ABRI_DE: Record<ObstacleKind, CoverLevel> = { wall: "total", three_quarters: "three_quarters", half: "half", difficult: "none", water: "none", sheer: "none", void: "none", low: "none", high: "none", trap: "none" };
 /** Une ligne qui longe le bord d'une case sans y entrer ne la traverse pas : on la rétrécit d'un rien. */
 const RETRAIT = 0.05;
 

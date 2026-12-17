@@ -17,6 +17,7 @@ import PlanCombat from "./PlanCombat";
 import ZoneAOnglets, { type OngletBataille } from "./ZoneAOnglets";
 import { useFilDuCombat } from "./useFilDuCombat";
 import { useZonesEtConduites } from "./useZonesDurables";
+import { usePiegesDuPlan } from "./usePiegesDuPlan";
 import { gesteDeMur } from "@/lib/ui/planCombatApi";
 
 /**
@@ -113,6 +114,8 @@ export default function EcranDeBataille({
   const peindre = usePeintureDesObstacles(combat.obstacles, onEnregistrerObstacles, t("obstaclesErreur"));
 
   const { zones, conduites } = useZonesEtConduites(campaignId, combat.id, cle);
+  // V4-96 (esquisse C) : les pièges posés sur ce plan, l'outil qui peint leurs cases, et le jeton qui entre dessus.
+  const pieges = usePiegesDuPlan(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, corrections);
   const effets = zonesEtEffets({ zones, participants, porteursDAura });
@@ -139,7 +142,11 @@ export default function EcranDeBataille({
               lumiere={combat.lighting}
               deplacables={() => true}
               onDeplacer={onDeplacer}
-              {...peindre}
+              {...(pieges.peinture ? {} : peindre)}
+              obstacles={peindre.obstacles}
+              pieges={pieges.pieges}
+              onPieges={peindre.peinture ? undefined : pieges.onPieges}
+              peintureDePiege={pieges.peinture}
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
@@ -150,6 +157,18 @@ export default function EcranDeBataille({
               onSelection={onSelection}
             />
             </div>
+            {pieges.faits.length > 0 && (
+              <div className="flex shrink-0 items-start gap-2 rounded-xl border border-danger/60 bg-danger/10 px-3 py-1.5" role="status" data-testid="faits-pieges">
+                <ul className="min-w-0 flex-1 text-sm text-ink">
+                  {pieges.faits.map((f, i) => (
+                    <li key={i}>{f}</li>
+                  ))}
+                </ul>
+                <button type="button" onClick={pieges.effacerFaits} className="min-h-9 shrink-0 rounded-full border border-edge px-3 text-xs text-ink hover:bg-panel-raised">
+                  {t("pieges.lu")}
+                </button>
+              </div>
+            )}
             {demandes.length > 0 && (
               <ul className="flex shrink-0 flex-col gap-1 rounded-xl border border-accent bg-accent/10 px-3 py-1.5" aria-label={t("demandes.aria")} data-testid="bandeau-demandes">
                 {demandes.map((d) => (

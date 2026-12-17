@@ -2743,6 +2743,9 @@
     }
   },
   "bataille": {
+    "pieges": {
+      "lu": "Got it"
+    },
     "obstaclesErreur": "The obstacles could not be saved.",
     "demandes": {
       "aria": "Answers awaited",
@@ -2892,6 +2895,12 @@
     "garderUneCible": "Keep at least one target, or cancel.",
     "validerZone": "Confirm the area",
     "annulerZone": "Cancel",
+    "pieges": {
+      "ouvrir": "Traps",
+      "barre": "Paint a trap's squares",
+      "consigne": "Click squares to add or remove",
+      "lequel": "Trap to paint"
+    },
     "obstacles": {
       "ouvrir": "Obstacles and cover",
       "barre": "Paint obstacles",
@@ -2921,7 +2930,8 @@
         "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
         "void": "{n, plural, one {# void square} other {# void squares}}",
         "low": "{n, plural, one {# low obstacle} other {# low obstacles}}",
-        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}"
+        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}",
+        "trap": "{n, plural, one {# spotted trap square} other {# spotted trap squares}}"
       }
     }
   },

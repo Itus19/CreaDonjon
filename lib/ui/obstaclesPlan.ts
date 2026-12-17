@@ -12,7 +12,7 @@ import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView"
  */
 
 /** L'outil de peinture : une sorte de case, ou la gomme. */
-export type OutilDePeinture = ObstacleKind | "erase";
+export type OutilDePeinture = Exclude<ObstacleKind, "trap"> | "erase";
 
 /** Dans l'ordre de la barre de la maquette. */
 export const OUTILS_DE_PEINTURE: readonly OutilDePeinture[] = ["wall", "three_quarters", "half", "difficult", "water", "sheer", "void", "low", "high", "erase"];
@@ -44,7 +44,7 @@ export function memesObstacles(a: readonly Obstacle[], b: readonly Obstacle[]): 
 
 /** Le décompte de la légende : « 4 cases de mur… ». */
 export function compteParSorte(obstacles: readonly Obstacle[]): Record<ObstacleKind, number> {
-  const n: Record<ObstacleKind, number> = { wall: 0, three_quarters: 0, half: 0, difficult: 0, water: 0, sheer: 0, void: 0, low: 0, high: 0 };
+  const n: Record<ObstacleKind, number> = { wall: 0, three_quarters: 0, half: 0, difficult: 0, water: 0, sheer: 0, void: 0, low: 0, high: 0, trap: 0 };
   for (const o of obstacles) n[o.k] += 1;
   return n;
 }

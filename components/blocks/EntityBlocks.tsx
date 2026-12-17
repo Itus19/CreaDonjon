@@ -119,6 +119,8 @@ import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry
 import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
+import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
+import TrapsBlockEditor from "./TrapsBlockEditor";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { GenealogyBlockData } from "@/src/core/schemas/blocks/genealogy";
@@ -177,6 +179,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   intrigue: "Intrigue",
   space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
+  traps: "Pièges",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -392,6 +395,17 @@ export function BlockDataEditor({
       return <RegimeBlockEditor data={block.data as RegimeBlockData} onChange={(d) => onChange(d)} />;
     case "rooms":
       return <RoomsBlockEditor data={block.data as RoomsBlockData} onChange={(d) => onChange(d)} />;
+    case "traps":
+      // V4-96 (esquisse C) : les gestes passent par la route des pièges ; la donnée écrite revient par onBlockRefreshed.
+      return (
+        <TrapsBlockEditor
+          data={block.data as TrapsBlockData}
+          locationId={block.entityId}
+          campaignId={campaignId}
+          pieces={siblings.filter((b) => b.blockType === "rooms").flatMap((b) => (b.data as RoomsBlockData).rooms.map((r) => r.name))}
+          onBlockRefreshed={onBlockRefreshed}
+        />
+      );
     case "equippable":
       return <EquippableBlockEditor data={block.data as EquippableBlockData} onChange={(d) => onChange(d)} worldSlug={worldSlug} />;
     case "music":

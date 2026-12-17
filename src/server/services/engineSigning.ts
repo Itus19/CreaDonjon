@@ -3,8 +3,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { canonicalJson, zEngineChange, zEngineReadRequest, zEngineRaiseDead, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
-import { applyEngineChange, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { canonicalJson, zEngineTrapSpring, zEngineChange, zEngineReadRequest, zEngineRaiseDead, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
+import { applyEngineChange, readCombatTrapsSigned, springTrapSigned, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -215,4 +215,31 @@ export function verifyDamageToken(token: string, key: EngineSigningKey, now: Dat
   if (!jeton.success) return null;
   const age = now.getTime() - Date.parse(jeton.data.iat);
   return age >= 0 && age <= DUREE_JETON_MS ? jeton.data : null;
+}
+
+/** V4-96 (esquisse C) — les blocs « Pièges » posés sur le plan de ce combat, lus au nom de la personne qui bouge son jeton. */
+export async function readCombatTrapsForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<{ block_id: string; entity_id: string; version: number; data: unknown }[]> {
+  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  return readCombatTrapsSigned(supabase, payload, signature);
+}
+
+/** V4-96 (esquisse C) — écrit le piège qui a joué (état d'après, facette, obstacles du combat), au nom de la personne qui bouge son jeton. */
+export async function springTrapForEngine(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; blockId: string; expectedVersion: number; trap: unknown; obstacles: unknown },
+): Promise<void> {
+  const key = engineSigningKeyFromEnv();
+  const body = zEngineTrapSpring.parse({
+    key_id: key.id,
+    nonce: randomUUID(),
+    issued_at: new Date().toISOString(),
+    campaign_id: params.campaignId,
+    combat_id: params.combatId,
+    block_id: params.blockId,
+    expected_version: params.expectedVersion,
+    trap: params.trap,
+    obstacles: params.obstacles,
+  });
+  const { payload, signature } = signBody(body, key);
+  await springTrapSigned(supabase, payload, signature);
 }
