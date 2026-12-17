@@ -1,0 +1,28 @@
+{
+  "_source": [
+    "V4-92 — Les effets du milieu du SRD 5.2.1 (« Environmental Effects », p. 194 ; en français « Effets environnementaux », p. 206), et ce que l'équipement en dit (« Bedroll », « Blanket », p. 100), saisis à la main.",
+    "Lus et validés par src/core/rules/milieu.ts : un chiffre mal saisi casse les tests, pas une partie. Aucun chiffre de ces règles n'est écrit dans le code.",
+    "Suivi par Git parce que le SRD est sous CC-BY-4.0 (voir NOTICE.md). La section « choixDeLAuteur » n'est pas du SRD : ce sont les seuils que le SRD laisse au MJ, réglables ici."
+  ],
+  "froidExtreme": { "seuilC": -18, "dd": 10, "resistance": "cold" },
+  "chaleurExtreme": { "seuilC": 38, "ddPremiereHeure": 5, "ddParHeureDePlus": 1, "resistance": "fire", "armuresAuDesavantage": ["medium", "heavy"] },
+  "eauGlacee": { "minutesParPointDeConstitution": 1, "dd": 10, "resistance": "cold" },
+  "profondeurs": { "metres": 30, "dd": 10 },
+  "hauteAltitude": { "metres": 3000, "facteurDeMarche": 2, "joursPourSAcclimater": 30, "metresSansAcclimatation": 6000 },
+  "verglas": { "dd": 10 },
+  "glaceFine": { "des": 3, "faces": 10, "kgParPoint": 5, "carreM": 3 },
+  "protections": { "sacDeCouchage": "bedroll", "couverture": "blanket" },
+  "choixDeLAuteur": {
+    "_note": "Le SRD ne chiffre ni l'eau « glacée », ni le vent « fort », ni les précipitations « importantes », ni le verglas venu du ciel, ni le poids d'une personne : ces seuils traduisent la météo calculée (src/core/weather) en règles.",
+    "eauGlaceeSousC": 5,
+    "ventsForts": ["gale"],
+    "fortesPrecipitations": ["downpour", "thunderstorm", "hail"],
+    "verglasSousC": 0,
+    "verglasApres": ["drizzle", "rain", "sleet", "downpour"],
+    "motsDuVerglas": ["verglas", "gelé", "gelée", "banquise", "patinoire"],
+    "motsDeLaGlaceFine": ["glace fine", "lac gelé", "rivière gelée", "étang gelé", "glace mince"],
+    "biomesDeSable": ["hot_desert", "cold_desert"],
+    "vetementsDHiver": ["fourrure", "vêtements d'hiver", "manteau d'hiver", "cold weather", "winter"],
+    "poidsDuCorpsKg": { "tiny": 2, "small": 30, "medium": 75, "large": 300, "huge": 2000, "gargantuan": 10000 }
+  }
+}
