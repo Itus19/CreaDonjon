@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { effectFromRow, effectToRow } from "@/src/core/rules/durableEffects";
-import { effetDeFureur, fureurAuxDegats, maledictionDeLObjet } from "@/src/core/rules/maledictions";
+import { effetDeFureur, fureurAuxDegats, maledictionDeLObjet, PREFIXE_OBJET_TENU } from "@/src/core/rules/maledictions";
 import { cleMagique } from "@/src/core/rules/identification";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -16,7 +16,7 @@ const NOM_DES_CARACS = { str: "Force", dex: "Dextérité", con: "Constitution", 
 
 /**
  * V4-95 (« Compléter d'abord ») — la Hache du berserker : quand une autre créature blesse en combat un personnage
- * (ou un PNJ du wiki) lié à la hache (malédiction qui tient, hache encore dans le sac), il fait un JS (Sagesse DD 15, données), dés du
+ * (un PNJ du wiki, ou un monstre sans fiche à qui le MJ l'a mise en main) lié à la hache (malédiction qui tient, hache encore dans le sac), il fait un JS (Sagesse DD 15, données), dés du
  * serveur et bonus de sa fiche ; raté, la fureur se pose (conduite « berserk », tirée à chaque début de son tour).
  * Coût : une lecture des malédictions d'objet du blessé ; trois de plus seulement s'il en porte une qui a la fureur.
  * Le moteur des afflictions est injecté (jets de la fiche) : ce fichier n'importe pas `targetedRoll.ts`.
@@ -81,7 +81,8 @@ async function fureurDuPj(supabase: TypedClient, campaignId: string, b: PorteurD
  * liée (`attuned`) à un objet qui porte la fureur suffit.
  */
 async function fureurDuPnj(supabase: TypedClient, campaignId: string, b: PorteurDAffliction) {
-  if (!b.entityId || !b.participant) return null;
+  if (!b.participant) return null;
+  if (!b.entityId) return fureurDuMonstreSansFiche(supabase, campaignId, b);
   const liees = (await sacDe(supabase, b.entityId)).filter((i) => i.attuned === true);
   const maledictions = liees.flatMap((i) => {
     const cle = cleMagique(i);
@@ -89,4 +90,17 @@ async function fureurDuPnj(supabase: TypedClient, campaignId: string, b: Porteur
   });
   if (maledictions.length === 0) return null;
   return fureurAuxDegats({ maledictions, objetsDuSac: liees.map((i) => i.id), dejaEnFureur: await dejaEnFureur(supabase, campaignId, b) });
+}
+
+/**
+ * Un monstre sans fiche du wiki (aucun sac) : le MJ a dit qu'il tient la hache (« Exposer à… », onglet Malédiction),
+ * la malédiction est posée sur sa ligne de combat, objet `tenu:<clé>`. Une lecture des effets de la ligne.
+ */
+async function fureurDuMonstreSansFiche(supabase: TypedClient, campaignId: string, b: PorteurDAffliction) {
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId, entityIds: [], participantIds: [b.participant!.id] });
+  const effets = rows.flatMap((r) => effectFromRow(r, b.cle) ?? []);
+  const tenus = effets.filter((e) => e.malediction?.objet?.startsWith(PREFIXE_OBJET_TENU));
+  if (tenus.length === 0) return null;
+  const dejaEnFureur = effets.some((e) => e.conduct?.order === "berserk");
+  return fureurAuxDegats({ maledictions: tenus, objetsDuSac: tenus.map((e) => e.malediction!.objet!), dejaEnFureur });
 }

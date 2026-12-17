@@ -5315,6 +5315,8 @@
     "choix": "SRD curse",
     "ecrite": "Written curse",
     "pretteAide": "The engine applies the curse as written; the AI never invents one.",
+    "objetsTenus": "Cursed item in hand (monster without a sheet)",
+    "objetTenuAide": "For a monster with no wiki sheet and no bag: it holds the item and its curse holds it. A character or wiki NPC gets it in their bag.",
     "nom": "Name",
     "effet": "Effect",
     "cible": "On",

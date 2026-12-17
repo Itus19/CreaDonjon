@@ -3,6 +3,8 @@ import type { InventoryItem } from "../schemas/blocks/inventory";
 import { activeEffectsForSheet, expireEffects, type ActiveDurableEffect } from "./durableEffects";
 import { dissiper } from "./dissiper";
 import {
+  attireeEnZones,
+  tenirUnObjetMaudit,
   cibleAttireeParUnBouclier,
   effetDeFureur,
   fureurAuxDegats,
@@ -154,5 +156,26 @@ describe("le Bouclier d'attraction des projectiles", () => {
     expect(cibleAttireeParUnBouclier({ cible: { id: "allie", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 4.5, y: 0 }, maledictions: [bouclier] }] })).toBeNull();
     expect(cibleAttireeParUnBouclier({ cible: { id: "allie", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 1.5, y: 0 }, maledictions: [] }] })).toBeNull();
     expect(cibleAttireeParUnBouclier({ cible: { id: "pj", pos: { x: 0, y: 0 } }, tireurId: "archer", porteurs: [{ id: "pj", pos: { x: 0, y: 0 }, maledictions: [bouclier] }] })).toBeNull();
+  });
+  it("sans plan, seule une cible engagée avec le porteur est attirée", () => {
+    expect(attireeEnZones({ zoneDeLaCible: "engaged", maledictions: [bouclier] })).toBe(true);
+    expect(attireeEnZones({ zoneDeLaCible: "near", maledictions: [bouclier] })).toBe(false);
+    expect(attireeEnZones({ zoneDeLaCible: "engaged", maledictions: [] })).toBe(false);
+  });
+});
+
+describe("un monstre sans fiche qui tient un objet maudit", () => {
+  it("la malédiction se pose sur sa ligne, objet `tenu:`, et la hache peut le rendre furieux", () => {
+    const r = tenirUnObjetMaudit("berserker-axe", { porteur: "participant:l1", source: "mj", tirage: 0 })!;
+    expect(r.effet.malediction).toEqual({ cle: "berserker-axe", objet: "tenu:berserker-axe" });
+    expect(r.effet.tags).toContain("curse");
+    expect(fureurAuxDegats({ maledictions: [r.effet], objetsDuSac: ["tenu:berserker-axe"], dejaEnFureur: false })?.dc).toBe(15);
+  });
+  it("Délivrance des malédictions ne cherche aucune ligne de sac à délier", () => {
+    const r = tenirUnObjetMaudit("berserker-axe", { porteur: "participant:l1", source: "mj", tirage: 0 })!;
+    expect(liensALiberer([r.effet], [r.effet.instanceId])).toEqual([]);
+  });
+  it("une clé inconnue ne pose rien", () => {
+    expect(tenirUnObjetMaudit("nope", { porteur: "p", source: "mj", tirage: 0 })).toBeNull();
   });
 });

@@ -121,7 +121,7 @@ import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
-import { attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
+import { attireeEnZones, attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -1573,14 +1573,19 @@ async function jouerTourDesPnjSansSelles(
   };
   /**
    * V4-95 — la cible d'un tir, détournée par le Bouclier d'attraction des projectiles que porte le personnage (sa
-   * malédiction qui tient), sur le plan seulement (sans positions, on ne détourne pas sans savoir). Une lecture des
+   * malédiction qui tient) : sur le plan par la distance, sans plan par les zones (une cible engagée avec lui). Une lecture des
    * malédictions d'objet du personnage, une fois pour tout le passage des PNJ.
    */
   let maledictionsDuPj: ActiveDurableEffect[] | null = null;
   const tirAttire = async (tireur: CombatParticipantRow, visee: CombatParticipantRow): Promise<CombatParticipantRow> => {
-    if (visee.id === pj.id || !pj.entity_id || !at[pj.id] || !at[visee.id]) return visee;
+    if (visee.id === pj.id || visee.id === tireur.id || !pj.entity_id) return visee;
+    const surLePlan = Boolean(at[pj.id] && at[visee.id]);
+    // Sans plan, les zones se comptent depuis le personnage : seule une cible engagée avec lui est à portée.
+    const zoneDeLaVisee = surLePlan || !visee.entity_id ? null : (zones.get(visee.entity_id) ?? null);
+    if (!surLePlan && zoneDeLaVisee === null) return visee;
     maledictionsDuPj ??= (await listItemCurseEffectsForEntity(supabase, pj.entity_id)).flatMap((r) => effectFromRow(r, pj.entity_id!) ?? []);
     if (!maledictionsDuPj.some(attireLesTirs) || (pv.get(pj.id) ?? 0) <= 0) return visee;
+    if (!surLePlan) return attireeEnZones({ zoneDeLaCible: zoneDeLaVisee!, maledictions: maledictionsDuPj }) ? pj : visee;
     const id = cibleAttireeParUnBouclier({ cible: { id: visee.id, pos: at[visee.id]! }, tireurId: tireur.id, porteurs: [{ id: pj.id, pos: at[pj.id]!, maledictions: maledictionsDuPj }] });
     return id === pj.id ? pj : visee;
   };

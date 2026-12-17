@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { maledictionsDuSrd } from "@/src/core/rules/maledictions";
+import { maledictionsDuSrd, objetsMauditsATenir } from "@/src/core/rules/maledictions";
 
 /**
  * V4-95 (esquisse D) — l'onglet « Malédiction » de « Exposer à… » : une
@@ -24,6 +24,9 @@ interface Effet {
   valeur: number;
 }
 
+/** Préfixe de la valeur d'un objet maudit tenu dans la liste (un monstre sans fiche du wiki). */
+const OBJET = "objet:";
+
 const champ = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink outline-none";
 const bouton = "rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50";
 const boutonSecondaire = "rounded-full border border-edge px-2 py-0.5 text-xs text-ink-soft hover:bg-panel-raised";
@@ -38,6 +41,7 @@ export default function OngletMalediction({ occupe, onJouer }: { occupe: boolean
   const t = useTranslations("maledictions");
   const tc = useTranslations("afflictions.caracs");
   const pretes = Object.entries(maledictionsDuSrd());
+  const tenus = objetsMauditsATenir();
   const [choix, setChoix] = useState<string>("ecrite");
   const [nom, setNom] = useState("");
   const [effets, setEffets] = useState<Effet[]>([{ op: "disadvantage", cible: "save.wis", valeur: 1 }]);
@@ -52,6 +56,10 @@ export default function OngletMalediction({ occupe, onJouer }: { occupe: boolean
   }
 
   function envoyer() {
+    if (choix.startsWith(OBJET)) {
+      onJouer({ kind: "objet_maudit", cle: choix.slice(OBJET.length) });
+      return;
+    }
     if (choix !== "ecrite") {
       onJouer({ kind: "malediction", cle: choix });
       return;
@@ -76,8 +84,15 @@ export default function OngletMalediction({ occupe, onJouer }: { occupe: boolean
             {m.nom}
           </option>
         ))}
+        <optgroup label={t("objetsTenus")}>
+          {tenus.map((o) => (
+            <option key={o.cle} value={`${OBJET}${o.cle}`}>
+              {o.nom}
+            </option>
+          ))}
+        </optgroup>
       </select>
-      {choix !== "ecrite" && <p className="text-xs text-ink-muted">{t("pretteAide")}</p>}
+      {choix !== "ecrite" && <p className="text-xs text-ink-muted">{t(choix.startsWith(OBJET) ? "objetTenuAide" : "pretteAide")}</p>}
       {choix === "ecrite" && (
         <>
           <input className={champ} placeholder={t("nom")} maxLength={120} value={nom} onChange={(e) => setNom(e.target.value)} />

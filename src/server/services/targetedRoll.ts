@@ -596,16 +596,16 @@ export async function applyResolvedEffects(
 
   // V4-95 : la Hache du berserker, en combat : un personnage blessé par une autre créature fait son JS contre la fureur.
   if (blesses.length > 0 && params.combatId && !params.signedWrites) {
-    // Un PJ par son entité, un PNJ du wiki par sa ligne ; un monstre sans fiche n'a pas de sac.
+    // Un PJ par son entité, un PNJ du wiki par sa ligne ; un monstre sans fiche par sa ligne (la hache que le MJ lui a mise en main).
     const porteurs = new Map<string, PorteurDAffliction>();
     for (const b of blesses) {
       const ligne = participants.find((l) => `participant:${l.id}` === b.who || l.entity_id === b.who);
       const entite = ligne?.entity_id ?? (pcEntityIds.has(b.who) ? b.who : null);
-      if (!entite || b.by === entite || (ligne && b.by === `participant:${ligne.id}`)) continue;
-      const estPj = pcEntityIds.has(entite);
+      if ((!entite && !ligne) || (entite && b.by === entite) || (ligne && b.by === `participant:${ligne.id}`)) continue;
+      const estPj = entite !== null && pcEntityIds.has(entite);
       if (!estPj && !ligne) continue;
-      const cle = estPj ? entite : `participant:${ligne!.id}`;
-      porteurs.set(cle, { cle, nom: ligne?.label ?? names[entite] ?? "Le personnage", entityId: entite, participant: ligne ?? null, estPj });
+      const cle = estPj && entite ? entite : `participant:${ligne!.id}`;
+      porteurs.set(cle, { cle, nom: ligne?.label ?? (entite ? names[entite] : undefined) ?? "Le personnage", entityId: entite, participant: ligne ?? null, estPj });
     }
     if (porteurs.size > 0) {
       try {

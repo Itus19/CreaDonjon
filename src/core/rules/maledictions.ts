@@ -152,6 +152,35 @@ export function declencherLaMalediction(
   return { effet, fait: m.fait, revelee: m.revelee_par.includes(geste) };
 }
 
+/**
+ * Un monstre sans fiche du wiki (aucun sac) qui tient un objet maudit : le MJ le dit, la malédiction se pose sur sa
+ * ligne de combat comme s'il s'y était lié. L'objet est noté `tenu:<clé>` : il ne quitte pas sa main (aucune ligne de
+ * sac à libérer). `tirage` : un entier du serveur, pour la variante.
+ */
+export const PREFIXE_OBJET_TENU = "tenu:";
+
+export function objetsMauditsATenir(): readonly { cle: string; nom: string }[] {
+  return Object.entries(DONNEES.objets_maudits).map(([cle, m]) => ({ cle, nom: m.nom }));
+}
+
+export function tenirUnObjetMaudit(cle: string, p: { porteur: string; source: string; tirage: number }): { effet: ActiveDurableEffect; fait: string } | null {
+  const m = maledictionDeLObjet(cle);
+  if (!m) return null;
+  const variantes = m.variantes ? Object.values(m.variantes) : [];
+  const variante = variantes.length > 0 ? variantes[Math.abs(p.tirage) % variantes.length] : undefined;
+  const objet = `${PREFIXE_OBJET_TENU}${cle}`;
+  const effet = effetDeMalediction({
+    id: objet,
+    nom: m.nom,
+    porteur: p.porteur,
+    source: p.source,
+    modifiers: variante?.modifiers ?? m.modifiers ?? [],
+    delivrance: true,
+    malediction: { cle, objet },
+  });
+  return { effet, fait: m.fait };
+}
+
 /** La malédiction d'objet qui retient le lien à cette ligne ; `null` : le lien se rompt. */
 export function refusDeRompreLeLien(itemId: string, effets: readonly ActiveDurableEffect[]): ActiveDurableEffect | null {
   return effets.find((e) => e.malediction?.objet === itemId) ?? null;
@@ -164,7 +193,7 @@ export function refusDOter(itemId: string, effets: readonly ActiveDurableEffect[
 
 /** Les lignes du sac dont le lien se rompt quand ces effets prennent fin (Délivrance des malédictions). */
 export function liensALiberer(effets: readonly ActiveDurableEffect[], finis: readonly string[]): string[] {
-  return effets.filter((e) => finis.includes(e.instanceId) && e.malediction?.objet).map((e) => e.malediction!.objet!);
+  return effets.filter((e) => finis.includes(e.instanceId) && e.malediction?.objet && !e.malediction.objet.startsWith(PREFIXE_OBJET_TENU)).map((e) => e.malediction!.objet!);
 }
 
 const ROUNDS: Record<string, number> = { round: 1, minute: 10, hour: 600, day: 14400 };
@@ -269,6 +298,19 @@ export function cibleAttireeParUnBouclier(p: {
     if (d <= rayon + 0.01 && (!meilleur || d < meilleur.d)) meilleur = { id: porteur.id, d };
   }
   return meilleur?.id ?? null;
+}
+
+/**
+ * Sans plan (combat en zones, solo) : la cible d'un tir est-elle à portée du bouclier de son porteur ? Les zones se
+ * comptent depuis le porteur (le personnage) : « engagé », c'est au contact, donc dans un rayon d'au moins 1,5 m.
+ * « Proche » ou « loin » restent hors d'atteinte (on ne détourne pas sans savoir).
+ */
+export function attireeEnZones(p: {
+  zoneDeLaCible: "engaged" | "near" | "far";
+  maledictions: readonly Pick<ActiveDurableEffect, "malediction">[];
+}): boolean {
+  const rayon = Math.max(0, ...p.maledictions.map((e) => maledictionDeLObjet(e.malediction?.cle ?? null)?.attire_les_tirs?.rayon_m ?? 0));
+  return p.zoneDeLaCible === "engaged" && rayon >= 1.5;
 }
 
 /** La malédiction attire-t-elle les tirs ? (Pour ne lire les positions que s'il le faut.) */

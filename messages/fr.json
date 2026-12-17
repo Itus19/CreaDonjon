@@ -5319,6 +5319,8 @@
     "choix": "Malédiction du SRD",
     "ecrite": "Malédiction écrite",
     "pretteAide": "Le moteur applique la malédiction telle qu'écrite ; l'IA n'en invente jamais.",
+    "objetsTenus": "Objet maudit en main (monstre sans fiche)",
+    "objetTenuAide": "Pour un monstre sans fiche du wiki, qui n'a pas de sac : il tient l'objet et sa malédiction le tient. Un personnage ou un PNJ du wiki le reçoit dans son sac.",
     "nom": "Nom",
     "effet": "Effet",
     "cible": "Sur",

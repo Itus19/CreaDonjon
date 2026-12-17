@@ -22,13 +22,14 @@ import {
   type MomentDAffliction,
 } from "@/src/core/rules/afflictions";
 import { advanceSceneTime } from "@/src/core/rules/scene";
-import { faitDeMalediction, maledictionDuSrd, poserUneMalediction, zMaledictionPosee } from "@/src/core/rules/maledictions";
+import { faitDeMalediction, maledictionDuSrd, poserUneMalediction, tenirUnObjetMaudit, zMaledictionPosee } from "@/src/core/rules/maledictions";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { isCampaignGm } from "@/src/server/repos/campaigns";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { avancerLesAfflictionsEnBase, effetsDesPorteurs, epuisementDuPorteur, jetsDesPorteurs, jouerLaConsequence, natureDuPorteur, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { getCampaign } from "@/src/server/services/campaigns";
+import { serverRng } from "@/src/server/services/rng";
 
 /**
  * V4-94 — ce que le MJ fait des afflictions à la table (option C de Gab) : le
@@ -61,6 +62,8 @@ export const zGesteDAffliction = z.discriminatedUnion("kind", [
   // V4-95 (esquisse D) : une malédiction du SRD (`cle`) ou écrite par le MJ (`def`), posée sur les cibles ; ou levée (fin de récit).
   z.object({ kind: z.literal("malediction"), cle: zCle.optional(), def: zMaledictionPosee.optional() }).strict().refine((g) => (g.cle === undefined) !== (g.def === undefined), { message: "Une malédiction du SRD ou une écrite, pas les deux." }),
   z.object({ kind: z.literal("lever_malediction"), instanceId: z.string().uuid() }).strict(),
+  // V4-95 (« Compléter d'abord ») : un monstre sans fiche du wiki tient un objet maudit (il n'a pas de sac où le mettre).
+  z.object({ kind: z.literal("objet_maudit"), cle: zCle }).strict(),
 ]);
 export type GesteDAffliction = z.infer<typeof zGesteDAffliction>;
 export const zCorpsDAffliction = z.object({ cibles: z.array(z.string().min(1).max(80)).max(40), geste: zGesteDAffliction }).strict();
@@ -218,6 +221,15 @@ export async function jouerLAffliction(
         const effet = poserUneMalediction(def, { porteur: x.cle, source: p.userId, id: crypto.randomUUID(), ...(g.cle ? { cle: g.cle } : {}) });
         c = fusionner(c, { ...consequenceVide(), poser: [{ ...effet, ruleKey: g.cle ?? "malediction" }], faits: [faitDeMalediction(x.nom, effet)] });
       }
+    } else if (g.kind === "objet_maudit") {
+      note = "Objet maudit tenu";
+      if (x.entityId || !x.participant) {
+        c = fusionner(c, { ...consequenceVide(), faits: [`${x.nom} a une fiche : l'objet maudit se met dans son sac, et la malédiction se pose quand il s'y lie.`] });
+        continue;
+      }
+      const tenu = tenirUnObjetMaudit(g.cle, { porteur: x.cle, source: p.userId, tirage: serverRng.nextInt(3) });
+      if (!tenu) return { erreur: "Objet maudit inconnu." };
+      c = fusionner(c, { ...consequenceVide(), poser: [{ ...tenu.effet, ruleKey: g.cle }], faits: [`${x.nom} tient l'objet maudit : ${tenu.fait}.`] });
     } else {
       const moment: MomentDAffliction = g.kind === "remede" ? { kind: "remede", porteur: x.cle, remede: g.remede, maintenant } : { kind: "secoue", porteur: x.cle };
       note = g.kind === "remede" ? "Remède" : "On secoue le dormeur";
