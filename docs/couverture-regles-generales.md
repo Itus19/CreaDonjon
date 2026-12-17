@@ -72,7 +72,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Personnes à gages | Jouée | `gages.ts` : engager un présent dont le métier convient (2 po qualifié, 2 pa sinon), payé chaque soir, parti si impayé ou hostile, suit le personnage ; porteur (charge), garde (veille de nuit), guide (avantage en Survie) ; l'aide à fabriquer attend V4-89 | V4-97 |
 | Sorts payants | Jouée | `sortsPayants.ts` : prix de la table plus composantes, selon village, bourgade ou ville ; le sort se lance par l'exécuteur unique (V4-97) | — |
 | Objets magiques : harmonisation, charges, « à l'aube », parchemin, objet intelligent | Rien (0 %) | | V4-59 |
-| Identifier un objet magique | Rien | | **V4-95** |
+| Identifier un objet magique | Jouée | `src/core/rules/identification.ts` (données `data/srd/maledictions-2024.json`) : une ligne du sac `identified: false` part au navigateur sous son apparence (« Fiole au contenu inconnu », « Anneau »…), sans clé ni propriétés (`sacPourLeNavigateur`) ; un repos court à l'étudier (un objet par repos), le sort Identification ou goûter une potion la révèle, à la table (pastille « Étudier », « Goûter ») et en solo (phrase du tour, sort) ; le MJ coche « inconnu de … » sur la ligne. Un objet ramassé ne devient pas inconnu tout seul | V4-95 |
 | Fabriquer : objets ordinaires, potions de guérison, parchemins, objets magiques | Rien | | **V4-89** |
 | Babioles (table) | Rien | sans effet de règle | — |
 
@@ -82,7 +82,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 |---|---|---|---|
 | Allure de voyage, terrain, routes | Jouée | `src/core/voyage/terrain.ts`, `vitesse.ts` | — |
 | Créer un historique | En partie | formulaire maison | V4-58, V4-63 |
-| Malédictions, créatures et objets maudits | Rien | | **V4-95** |
+| Malédictions, créatures et objets maudits | Jouée | `src/core/rules/maledictions.ts` : les quatre objets maudits du SRD (armure de vulnérabilité, hache du berserker, armure démoniaque, bouclier d'attraction des projectiles) ; l'identification tait la malédiction, l'harmonisation (ou l'armure enfilée) la déclenche, rompre le lien ou ôter l'armure est refusé tant qu'elle tient, Délivrance des malédictions la lève ; le MJ pose une malédiction du SRD (possession démoniaque) ou écrite dans le vocabulaire commun, avec sa fin (Délivrance, durée, sauvegarde au repos long), onglet « Malédiction » des afflictions. Restent décrits : la rage de la hache, les projectiles détournés, le désavantage contre les démons | V4-95 |
 | Contagions magiques (trois exemples) | Jouée | `src/core/rules/afflictions.ts` (données `data/srd/afflictions-2024.json`) : incubation, aube, repos long, crise, onguent, remèdes, immunité ; propagation (émanation au début du tour, contact à l'empoignade), convalescence ; le MJ expose (page Afflictions, « Un jour passe », « Trois jours de repos ») ; l'épidémie d'une ville vers un personnage reste au MJ | V4-94 |
 | Froid et chaleur extrêmes, eau profonde, eau glaciale, altitude, glace, vent fort, fortes précipitations | Rien | la météo se calcule (`src/core/weather`), sans effet de règle | **V4-92** |
 | Chute, feu, suffocation | Rien | | **V4-92** |

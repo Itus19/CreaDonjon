@@ -4,7 +4,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, recuInconnu, remettreLesSecrets, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
+import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, remettreLesSecrets, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
 import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, type MaledictionPosee } from "@/src/core/rules/maledictions";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -186,12 +186,6 @@ export async function identifierLaLigne(
   const r = identifier(ligne, p.moyen, natures);
   if (!r.ok) return { ok: false, error: r.raison };
   return { ok: true, data: { ...p.data, items: p.data.items.map((i) => (i.id === p.itemId ? r.item : i)) }, fait: r.fait, malediction: r.malediction };
-}
-
-/** Les lignes reçues d'un autre (butin, don) : magiques, elles arrivent non identifiées. Une lecture de règles. */
-export async function lignesRecuesInconnues(supabase: TypedClient, rulesetId: string, items: readonly InventoryItem[]): Promise<InventoryItem[]> {
-  const natures = await naturesDesObjets(supabase, rulesetId, items.flatMap((i) => cleMagique(i) ?? []));
-  return items.map((i) => recuInconnu(i, natures));
 }
 
 /** Le MJ (ou le moteur du monde) pose une malédiction sur une fiche. Rend le fait. */
