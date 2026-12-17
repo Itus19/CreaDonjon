@@ -1,5 +1,4 @@
 import "server-only";
-import { SORT_D_IDENTIFICATION } from "@/src/core/rules/identification";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
@@ -77,6 +76,7 @@ import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { repousseParDecharge } from "@/src/core/rules/occultiste";
 import { pousser } from "@/src/server/services/soloBottes";
+import { SORT_D_IDENTIFICATION } from "@/src/core/rules/identification";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
