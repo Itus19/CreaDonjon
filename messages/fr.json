@@ -3007,6 +3007,7 @@
     "aria": "Volet de combat de {nom}",
     "finir": "Finir le tour",
     "finirMonTour": "Finir mon tour",
+    "finirLeTourDe": "Finir le tour de {nom}",
     "finDemandee": "Fin demandée…",
     "finDemandeeTitre": "Ton écran a demandé la fin du tour ; l'écran du MJ va le passer.",
     "finDemandeeErreur": "La fin du tour n'a pas pu être demandée.",

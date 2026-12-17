@@ -117,6 +117,8 @@ describe.skipIf(!hasCreds)("finir son tour depuis son téléphone (integration, 
 
   it("une joueuse n'écrit jamais la colonne elle-même (RLS)", async () => {
     await placer(1, 0);
+    // La demande laissée par les cas d'avant est effacée d'abord.
+    await admin.from("combats").update({ turn_end_request: null }).eq("id", combatId);
     const { data } = await users.a!.client.from("combats").update({ turn_end_request: { participant: ligne.a } }).eq("id", combatId).select("id");
     expect(data ?? []).toEqual([]);
     expect(await demande()).toBeNull();

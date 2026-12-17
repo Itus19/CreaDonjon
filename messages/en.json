@@ -3002,6 +3002,7 @@
     "aria": "Combat panel for {nom}",
     "finir": "End turn",
     "finirMonTour": "End my turn",
+    "finirLeTourDe": "End {nom}’s turn",
     "finDemandee": "End requested…",
     "finDemandeeTitre": "Your screen asked to end the turn; the GM's screen will pass it.",
     "finDemandeeErreur": "The end of the turn could not be requested.",

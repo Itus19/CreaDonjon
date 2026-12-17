@@ -107,7 +107,14 @@ export function GestesDeLaJoueuse({
       {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} classeBouton={BOUTON_GESTE} sonTour={moi.isCurrent} onFait={onFait} />}
       {pilotees.map((p) => (
         <div key={p.id} className={CARTE}>
-          <CreaturePilotee campaignId={campaignId} combatId={combat.id} creature={p} participants={participants} />
+          <CreaturePilotee
+            campaignId={campaignId}
+            combatId={combat.id}
+            creature={p}
+            participants={participants}
+            // V4-170 : à son tour, si la table le permet, la joueuse finit le tour de la créature qu'elle pilote.
+            {...(p.isCurrent && combat.finDeTour?.permis ? { finDeTour: { round: combat.round, turnIndex: combat.turnIndex, demandee: combat.finDeTour.demandee } } : {})}
+          />
         </div>
       ))}
     </div>
