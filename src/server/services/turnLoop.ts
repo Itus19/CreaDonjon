@@ -15,6 +15,7 @@ import { afflictionsSolo } from "@/src/server/services/afflictionsSolo";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
+import { paladinSolo } from "@/src/server/services/paladinSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -39,7 +40,7 @@ import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleS
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { allureDuTexte, chuteDuVol, etatDeVolApres } from "@/src/core/rules/deplacement";
-import { cleDEtat } from "@/src/core/rules/etats";
+import { cleDEtat, empecheDAgir } from "@/src/core/rules/etats";
 import { LANDING_WORDS_FR, MOVEMENT_MODE_VERBS_FR } from "@/src/i18n/fr";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
@@ -75,6 +76,8 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo } from "@/src/server/services/vigilantSolo";
+import type { RefusVigilant } from "@/src/core/rules/vigilant";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -333,6 +336,8 @@ export async function playTurn(
   const marque = chronometre("playTurn");
   // V3.2-274 : la fiche (ruleset assemblé, fiche dérivée) est calculée UNE fois
   // ici, puis passée à la résolution et à l'application du tour.
+  // V4-191 : une question de Vigilant laissée sans réponse (embuscade) vaut « Garder » ; les plus rapides jouent d'abord.
+  const avantVigilant = await vigilantSansReponse(supabase, params);
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   marque("contexte du personnage");
   if (!ctx) return { error: "not_found" };
@@ -374,13 +379,23 @@ export async function playTurn(
     // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
     const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
     const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: imposee !== null || (params.choice.kind === "free" && estFinDeTour(params.text)), pjATerre });
-    if (!fin) return joue;
+    if (!fin) return avecAvant(joue, avantVigilant);
   }
   // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
+  // V4-191 : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
+  if (joue.embuscade) {
+    const vigilant = await ouvrirQuestionVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+    if (vigilant) return { ...joue, vigilant };
+  }
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
-  return pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue;
+  return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
+}
+
+/** V4-191 : ce que les plus rapides ont fait avant la phrase (question de Vigilant restée sans réponse), dit en premier. */
+function avecAvant<T extends { changes: string[] }>(tour: T, avant: readonly string[]): T {
+  return avant.length > 0 ? { ...tour, changes: [...avant, ...tour.changes] } : tour;
 }
 
 /** V4-114 — le geste imposé du tour, joué (jeton déplacé, À terre) ; `null` si l'ordre laisse le tour libre. */
@@ -448,9 +463,10 @@ export async function playEncashedTurn(
     origin: "volet" | "a_la_main";
   }
 ): Promise<EncashedTurn> {
+  const avant = await vigilantSansReponse(supabase, params);
   const outcome = await resolveIntentRequest(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, []);
+  return finishEncashedTurn(supabase, params, outcome, [], avant);
 }
 
 /**
@@ -466,9 +482,10 @@ export async function playEncashedTurnFromRoll(
   /** V4-119 : `offrirInspiration`, la pastille du jet propose la relance par l'Inspiration héroïque (esquisse B). */
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale; offrirInspiration?: boolean }
 ): Promise<EncashedTurn | InspirationOffer> {
+  const avant = await vigilantSansReponse(supabase, params);
   const outcome = params.offrirInspiration ? await resolveIntentRequestFromRollOrOffer(supabase, params) : await resolveIntentRequestFromRoll(supabase, params);
   if ("error" in outcome || "window" in outcome || "inspiration" in outcome) return outcome;
-  return finishEncashedTurn(supabase, params, outcome, []);
+  return finishEncashedTurn(supabase, params, outcome, [], avant);
 }
 
 /**
@@ -542,6 +559,9 @@ async function finishEncashedTurn(
   const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
+    // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
+    const vigilant = await ouvrirQuestionVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+    if (vigilant) return { ...joue, vigilant, chained: outcome.chained };
     // V3.2-68 (règles 2024) : l'ordre connu, ceux qui sont plus rapides que le personnage jouent avant son attaque.
     const avant = await jouerTourDesPnj(supabase, { ...pnjParams, avantLePjSeulement: true });
     const chained = outcome.chained ? await attaqueEncorePossible(supabase, params, outcome.chained) : null;
@@ -559,6 +579,36 @@ async function finishEncashedTurn(
   // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
   const pnj = await jouerTourDesPnj(supabase, pnjParams);
   return { ...joue, changes: [...joue.changes, ...pnj], chained: null };
+}
+
+/**
+ * V4-191 — la question de Vigilant laissée sans réponse quand le jet suivant
+ * se lance : le personnage garde son rang, et les plus rapides jouent avant le
+ * jet, comme sans le don. Une lecture (la scène) quand rien n'attend.
+ */
+async function vigilantSansReponse(supabase: TypedClient, params: { entityId: string; campaignId: string; callerId: string; locale: Locale }): Promise<string[]> {
+  if (!(await vigilantEnAttenteSolo(supabase, params.campaignId))) return [];
+  const garde = await trancherVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, allieId: null });
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, avantLePjSeulement: true });
+  return [...(garde.ok ? garde.faits : []), ...pnj];
+}
+
+/**
+ * V4-191 (esquisse S-B) — la réponse à la question de Vigilant : échanger avec
+ * `allieId`, ou garder (`null`). Puis les plus rapides jouent (l'ordre relu après
+ * l'échange), et l'attaque annoncée reste à lancer si elle est encore possible.
+ */
+export async function repondreVigilantSolo(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string; callerId: string; locale: Locale; allieId: string | null }
+): Promise<{ ok: true; faits: string[]; chained: PendingRequest | null } | { ok: false; reason: "plus_en_attente" | RefusVigilant }> {
+  if (!(await vigilantEnAttenteSolo(supabase, params.campaignId))) return { ok: false, reason: "plus_en_attente" };
+  const r = await trancherVigilantSolo(supabase, params);
+  if (!r.ok) return r;
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, avantLePjSeulement: true });
+  const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+  const chained = etat.pending_request ? await attaqueEncorePossible(supabase, params, etat.pending_request) : null;
+  return { ok: true, faits: [...r.faits, ...pnj], chained };
 }
 
 /** V4-64 — le compte du tour du personnage relu (après des dégâts chaînés), seulement si un geste y a été joué. */
@@ -651,69 +701,75 @@ async function applyResolvedTurn(
       ? null
       : await moineSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const moineEnCombat = moineLibre?.geste ? { geste: moineLibre.geste, fait: moineLibre.fait, aide: null } : null;
+  // V4-191 : le Conduit divin du paladin par la phrase (Perception divine, aussi hors combat ; Abjuration d'ennemis).
+  const paladin =
+    ordre || lutte || rage || source || druide || moineLibre || params.choiceKind !== "free"
+      ? null
+      : await paladinSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
+  const paladinEnCombat = paladin?.geste ? { geste: paladin.geste, fait: paladin.fait, aide: null } : null;
   // V4-171 : le Conduit divin du clerc par la phrase (Renvoi, Étincelle divine, Survivance), en combat.
   const clerc =
-    ordre || lutte || rage || source || druide || moineLibre || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+    ordre || lutte || rage || source || druide || moineLibre || paladin || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
       ? null
       : await clercSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
   const clercEnCombat = clerc?.geste ? { geste: clerc.geste, fait: clerc.fait, aide: null } : null;
   // V4-173 : le rôdeur par la phrase (Voile de la nature, Infatigable) ; hors combat, le fait seul.
   const rodeur =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || params.choiceKind !== "free"
       ? null
       : await rodeurSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const rodeurEnCombat = rodeur?.geste ? { geste: rodeur.geste, fait: rodeur.fait, aide: null } : null;
   // V4-137 : l'arme de pacte par la phrase (« j'invoque une épée longue de pacte ») ; action Bonus en combat, le fait seul hors combat.
   const pacte =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || params.choiceKind !== "free"
       ? null
       : await pacteDeLaLameSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const pacteEnCombat = pacte?.geste ? { geste: pacte.geste, fait: pacte.fait, aide: null } : null;
   // V4-138 : « mon familier attaque le garde » (Pacte de la chaîne) : une attaque cédée, ou l'action Bonus (Engagement).
   const familierPacte =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
       ? null
       : await familierDuPacteSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
   // V4-138 : la Perception transférée (« je regarde par les yeux de mon familier ») ; action Bonus en combat, le fait seul hors combat.
   const perception =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || params.choiceKind !== "free"
       ? null
       : await perceptionTransfereeSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
   const perceptionEnCombat = perception?.geste ? { geste: perception.geste, fait: perception.fait, aide: null } : null;
   // V4-138 : la page des noms du Présent des sauveurs (« j'inscris le nom de Brann dans mon grimoire ») ; aucun geste du tour.
   const pageDesNoms =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || params.choiceKind !== "free"
       ? null
       : await pageDesNomsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text });
   const pageDesNomsEnCombat = pageDesNoms?.geste ? { geste: pageDesNoms.geste, fait: pageDesNoms.fait, aide: null } : null;
   // V4-187 : « je tourne le vent vers l'ogre » (Bourrasque) ; action Bonus en combat.
   const vent =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || pageDesNoms || params.choiceKind !== "free"
       ? null
       : await tournerLeVentSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
   const ventEnCombat = vent?.geste ? { geste: vent.geste, fait: vent.fait, aide: null } : null;
   // V4-187 : « j'allume ma torche », « je souffle la bougie », « je baisse le capuchon » ; action Bonus en combat, le fait seul hors combat.
   const lumiere =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || params.choiceKind !== "free"
       ? null
       : await lumiereSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
   const lumiereEnCombat = lumiere?.geste ? { geste: lumiere.geste, fait: lumiere.fait, aide: null } : null;
   // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
   const poison =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || lumiere || params.choiceKind !== "free"
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || lumiere || params.choiceKind !== "free"
       ? null
       : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
   const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-132 : lancer ou poser un objet par la phrase (fiole d'acide, chausse-trappes), en combat ; le poison est à V4-94, plus haut.
   const objetJete =
-    ordre || lutte || rage || source || druide || moineLibre || clerc || rodeur || pacte || familierPacte || perception || pageDesNoms || poison || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+    ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || pageDesNoms || poison || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
       ? null
       : await objetJeteSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
   const objetEnCombat = objetJete?.geste ? { geste: objetJete.geste, fait: objetJete.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison || objetJete ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || paladin || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison || objetJete ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? lumiereEnCombat ?? poisonEnCombat ?? objetEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? paladinEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? lumiereEnCombat ?? poisonEnCombat ?? objetEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -978,6 +1034,7 @@ async function applyResolvedTurn(
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
   if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);
+  if (paladin && !paladin.geste) faitsDuPlan.push(paladin.fait);
   if (moineLibre && !moineLibre.geste) faitsDuPlan.push(moineLibre.fait);
   if (payeDuMoine) faitsDuPlan.push(...payeDuMoine.faits);
   if (pacte && !pacte.geste) faitsDuPlan.push(pacte.fait);
@@ -1328,6 +1385,8 @@ async function applyResolvedTurn(
       const tenue = await detectionDuTour(supabase, { scene, record, ctx, campaignId: params.campaignId, entityId: params.entityId, locale: params.locale });
       scene = tenue.scene;
       if (tenue.fait) faitsDuPlan = [...faitsDuPlan, tenue.fait];
+      // V4-191 : la Perception divine vient de dire ce qu'elle perçoit ; posée après la relecture, elle se redit dès le tour suivant.
+      if (paladin?.detection) scene = { ...scene, detection: { ...(scene.detection ?? {}), [params.entityId]: paladin.detection } };
     } catch (e) {
       // Le tour passe d'abord : la détection se redira au prochain.
       console.error("Détection de la magie non relue", e);
@@ -1671,7 +1730,10 @@ async function detectionDuTour(
     return { scene: sans, fait: tenue.reveal ? `${tenue.label ?? "La détection"} prend fin.` : `Détection de la magie prend fin : ${p.ctx.entityName} ne perçoit plus la magie.` };
   }
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
-  if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
+  // V4-191 : la Perception divine se tient sans concentration (10 minutes), et cesse quand le personnage est Neutralisé.
+  if (tenue.concentration === false) {
+    if (empecheDAgir(etat.conditions)) return { scene: sans, fait: `${tenue.label ?? "La détection"} prend fin.` };
+  } else if (etat.concentration?.spell_key !== tenue.spellKey) return { scene: sans, fait: null };
   if (tenue.reveal) {
     const fait = await revelationSolo(supabase, { campaignId: p.campaignId, worldId: p.ctx.worldId, locale: p.locale, casterEntityId: p.entityId, casterName: p.ctx.entityName, spellLabel: tenue.label ?? "Détection", reveal: tenue.reveal, scene: p.scene });
     return { scene: p.scene, fait };

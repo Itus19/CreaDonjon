@@ -13,6 +13,7 @@ import SousEntreeDevoir, { type DevoirRail } from "./sessionJournal/SousEntreeDe
 import { FournisseurEmplacementRailJeu } from "@/components/solo/RailJeu";
 import { useCombatJoueuse } from "./combat/FournisseurCombatJoueuse";
 import FenetreTonTour from "./combat/FenetreTonTour";
+import FenetreVigilant from "./combat/FenetreVigilant";
 import { statutPourLaBarre } from "@/lib/ui/ecranJoueuse";
 import { VUE_AUCUN_COMBAT } from "@/lib/ui/combatJoueur";
 
@@ -349,6 +350,8 @@ export default function PlayerShell({
       <BarreFlottante entrees={surSolo ? entreesSolo : entreesBarre} libelle={t("barreJoueur")} />
       {/* V4-163 : UNE seule fenêtre « C'est ton tour », ici, pour toute la coquille. */}
       <FenetreTonTour base={base} />
+      {/* V4-191 : l'échange d'Initiative de Vigilant, avant le premier tour (rien d'affiché sinon). */}
+      <FenetreVigilant />
     </div>
   );
 }

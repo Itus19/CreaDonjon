@@ -356,7 +356,13 @@ export interface SceneState {
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
    * et sans changer `__v`.
    */
-  detection?: Record<string, { spellKey: string; until: GameTime; /** V4-112 (C16) : ce que le sort révèle, quand ce n'est pas la magie, et son nom. */ reveal?: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number }; label?: string }>;
+  detection?: Record<string, { spellKey: string; until: GameTime; /** V4-112 (C16) : ce que le sort révèle, quand ce n'est pas la magie, et son nom. */ reveal?: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number }; label?: string; /** V4-191 (Perception divine) : tenue sans concentration. */ concentration?: false }>;
+  /**
+   * V4-191 — la question de Vigilant posée après le jet d'Initiative : les plus
+   * rapides attendent la réponse (échanger ou garder) avant de jouer. Facultative
+   * et sans changer `__v`.
+   */
+  vigilant?: { combatId: string };
   /**
    * V3.2-109 — la dernière semaine de jeu rattrapée pour les intrigues de
    * chaque ville (`src/core/intrigues/catchUp.ts`), par identifiant de ville.
@@ -654,9 +660,11 @@ export const zSceneState = z.object({
         until: zGameTime,
         reveal: z.object({ what: z.enum(REVEAL_KINDS), creature_types: z.array(z.string().min(1)).optional(), range_m: z.number().positive() }).optional(),
         label: z.string().min(1).optional(),
+        concentration: z.literal(false).optional(),
       })
     )
     .optional(),
+  vigilant: z.object({ combatId: z.string().min(1) }).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),

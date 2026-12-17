@@ -1,4 +1,5 @@
 import "server-only";
+import { jetDUtilisationDObjet, phraseDUtilisation } from "@/src/core/rules/utilisationDObjetsMagiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -184,9 +185,13 @@ export async function payerLancerDObjet(
   const { ctx, prepare } = params;
   const { sort } = prepare;
   const faits: string[] = [];
-  for (const c of chargesDuLancer(sort.lancer, prepare.amount)) {
+  const charges = chargesDuLancer(sort.lancer, prepare.amount).map((c) => ({ key: cleChargesObjet(sort.inventoryId, c.key), amount: c.amount }));
+  // V4-191 : Utilisation d'objets magiques (Voleur 13) — un d6 du serveur ; sur un 6, le sort part sans dépenser de charge.
+  const jet = jetDUtilisationDObjet({ featureKeys: ctx.sheet.features.map((f) => f.key), depenses: charges, ressources: ctx.sheet.resources, rng: serverRng });
+  if (jet) faits.push(phraseDUtilisation(jet));
+  for (const c of jet?.epargnee ? [] : charges) {
     if (c.amount <= 0) continue;
-    await changeResourceUsage(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, trackerId: cleChargesObjet(sort.inventoryId, c.key), delta: c.amount, actorUserId: params.actorUserId, locale: params.locale });
+    await changeResourceUsage(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, trackerId: c.key, delta: c.amount, actorUserId: params.actorUserId, locale: params.locale });
     faits.push(`${sort.itemLabel} : ${c.amount} charge${c.amount > 1 ? "s" : ""} dépensée${c.amount > 1 ? "s" : ""}.`);
   }
   if (sort.lancer.consomme) faits.push(...(await consommerLaLigne(supabase, ctx, sort.inventoryId, sort.itemLabel)));
