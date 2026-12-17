@@ -59,6 +59,10 @@ export interface BandeauDeCombatProps {
   onInspiration: (delta: number) => void;
   /** Absent hors combat, ou quand ce n'est pas le tour de cette créature : le bouton ne s'affiche pas. */
   onFinir?: () => void;
+  /** V4-170 : l'écran d'une joueuse (« Finir mon tour ») plutôt que celui du MJ (« Finir le tour »). */
+  finirMonTour?: boolean;
+  /** V4-170 : la joueuse a demandé la fin de son tour ; l'écran du MJ va la passer. Le bouton devient une pastille éteinte, à la même place. */
+  finDemandee?: boolean;
   /** Ce qu'il reste à faire ce tour (action, attaques, bonus, mouvement) : s'il y en a, « Finir le tour » demande confirmation. */
   reste?: Array<"action" | "bonus" | "attaques" | "mouvement">;
   /** Le bouton « ··· » des corrections rares : la logique est celle de V4-160 ; sans rappel, il reste posé mais éteint. */
@@ -90,7 +94,12 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
             ···
           </button>
         )}
-        {p.onFinir && (
+        {p.onFinir && p.finDemandee && (
+          <span title={t("finDemandeeTitre")} className="shrink-0 rounded-full border border-edge px-3 py-1 text-sm italic text-ink-muted">
+            {t("finDemandee")}
+          </span>
+        )}
+        {p.onFinir && !p.finDemandee && (
           <>
           <button
             type="button"
@@ -98,7 +107,7 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
             onClick={() => (p.reste && p.reste.length > 0 ? setConfirmer(true) : p.onFinir?.())}
             className="shrink-0 rounded-full border border-accent bg-accent/10 px-3 py-1 text-sm text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
           >
-            {t("finir")}
+            {p.finirMonTour ? t("finirMonTour") : t("finir")}
           </button>
           <ConfirmDialog
             open={confirmer}

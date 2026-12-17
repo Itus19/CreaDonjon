@@ -59,6 +59,8 @@ export interface TourDuVolet {
   reactionDepensee?: boolean;
   /** « Finir le tour » : présent seulement quand c'est son tour. */
   onFinir?: () => void;
+  /** V4-170 : l'écran d'une joueuse — « Finir mon tour », puis « Fin demandée… » tant que l'écran du MJ n'a pas passé le tour. */
+  finDeLaJoueuse?: { demandee: boolean };
   /** V4-160 : le rang d'initiative et la CA de la ligne de combat (celle que lit une attaque), pour les corrections du MJ. */
   initiative?: number | null;
   caDuCombat?: number | null;
@@ -379,6 +381,7 @@ function EnTetePj({ contexte, estMj, etatsDisponibles, tour, campaignId, apresGe
         onEpuisement: (delta) => void (parCorrection ? corr.corriger({ kind: "exhaustion", value: valeurApresDelta(contexte.exhaustion, delta, 6) }) : contexte.ecrire("exhaustion", { delta })),
         onInspiration: (delta) => void (parCorrection ? corr.corriger({ kind: "inspiration", value: valeurApresDelta(contexte.inspiration, delta, 5) }) : contexte.ecrire("inspiration", { delta })),
         ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
+        ...(tour?.finDeLaJoueuse ? { finirMonTour: true, finDemandee: tour.finDeLaJoueuse.demandee } : {}),
         corrections: { visible: parCorrection, onOuvrir: corr.basculer },
       }}
       etats={{
@@ -464,6 +467,7 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
           },
           onInspiration: () => {},
           ...(tour?.onFinir ? { onFinir: tour.onFinir } : {}),
+          ...(tour?.finDeLaJoueuse ? { finirMonTour: true, finDemandee: tour.finDeLaJoueuse.demandee } : {}),
           corrections: { visible: parCorrection, onOuvrir: corr.basculer },
         }}
         etats={{

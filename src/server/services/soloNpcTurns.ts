@@ -5,7 +5,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -26,13 +26,13 @@ import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
 import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
-import { coupsDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
+import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
-import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { CONDITION_LABELS_FR, COVER_LABEL_FR } from "@/src/i18n/fr";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
@@ -102,6 +102,8 @@ import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/react
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { ceQueDonnentSesEffets, type CeQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { rollDice } from "@/src/core/dice/roll";
 import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
 import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
@@ -146,7 +148,6 @@ import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zon
 import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
-import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
@@ -459,13 +460,14 @@ async function jouerTourDesPnjSansSelles(
     couteuses = reglages !== "not_found" && reglages.solo_costly_components;
   }
   // V4-179 : les zones qui durent du combat (un Silence), lues une fois, seulement quand un objet de sort est posé.
-  const zonesDuCombat: ZonePosee[] =
+  const zonesLues: { zones: ZonePosee[]; campDe: (id: string) => string | null } =
     lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
-      ? (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
+      ? await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
           console.error("V4-179 : zones du combat illisibles, ni Silence ni mur n'y sont lus", combat.id, err);
-          return { zones: [] as ZonePosee[] };
-        })).zones
-      : [];
+          return { zones: [] as ZonePosee[], campDe: () => null };
+        })
+      : { zones: [], campDe: () => null };
+  const zonesDuCombat = zonesLues.zones;
   /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac (V4-179 : et ceux de la zone où il se tient). */
   const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
     const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
@@ -821,6 +823,18 @@ async function jouerTourDesPnjSansSelles(
     if (marques.length === 0) return attaque;
     return attaqueDeLArme(lu.sheet, arme, { situations: [...new Set([...parFiche.situations, ...parLigne.situations])], cible: etatsActuels(cible), marques });
   };
+  /**
+   * V4-193 — ce que ses effets qui durent donnent à une ligne sans fiche de personnage (Bénédiction, Bouclier de la
+   * foi posés sur un PNJ). Le personnage et un compagnon à fiche les lisent déjà sur leur fiche. Coût (QUOTAS) : les
+   * effets du combat, lus une fois pour tout le tour des PNJ (`effetsDuCombatLus`).
+   */
+  const effetsDeLaLigne = async (l: CombatParticipantRow): Promise<CeQueDonnentSesEffets | null> => {
+    if (l.id === pj.id || (l.entity_id !== null && compagnons.has(l.entity_id))) return null;
+    const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+    const r = ceQueDonnentSesEffets(effetsDuCombatLus, porteurDeLaLigne(l, pcIds));
+    return r.vide ? null : r;
+  };
   if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
@@ -851,7 +865,7 @@ async function jouerTourDesPnjSansSelles(
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
   /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
   // V4-181 : le Mur de vent n'arrête que certains : ses états (Forme gazeuse), et (`passant`) le familier qui vole, de taille P ou moins.
-  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan) => {
+  const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan, teleporte = false) => {
     const de = places[id];
     // V4-187 : dans une ligne de vent qui souffle contre lui (Bourrasque), chaque mètre vers son porteur lui coûte le double,
     // combiné (le plus fort l'emporte) au terrain du pas (V4-91 : zones difficiles, espace des autres).
@@ -864,7 +878,10 @@ async function jouerTourDesPnjSansSelles(
         : terrain;
     const m = moveToward(plan0, places, id, cibleId, metres, terrainDuPas);
     const ligne = lignes.find((l) => l.id === id);
-    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [] };
+    // V4-193 (Cercle magique) : son type de créature, pour les barrières par type.
+    const brut = ligne && ligne.id !== pj.id && ligne.entity_id ? statblocks.get(ligne.entity_id)?.creature_type : undefined;
+    // Un téléport ne bute pas sur une barrière par type : il la franchit sur une sauvegarde (`franchirParTeleport`).
+    const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [], type: brut && !teleporte ? typeDeCreatureSrd(brut) : null };
     const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
     if (!m || !arret) return m;
     const cible = places[cibleId];
@@ -1053,14 +1070,38 @@ async function jouerTourDesPnjSansSelles(
     const facteurDesZones = facteurDesZonesPour(zonesDuTerrain, pnj);
     return terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi, autres, lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
   };
-  const profilDe = (row: CombatParticipantRow) =>
-    profilDEtats({
-      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
-      ...(row.id === pj.id && briquesDuPj.length > 0 ? { effets: briquesDuPj } : {}),
+  /** V4-193 : le type d'une source d'état (clé du SRD), lu sur sa fiche allégée ; le personnage et une source inconnue : `null`. */
+  const typeDeLaSourceDEtat = (sourceId: string): string | null => {
+    const id = sourceId.startsWith("participant:") ? sourceId.slice("participant:".length) : sourceId;
+    const l = lignes.find((x) => x.id === id || (x.entity_id !== null && x.entity_id === id));
+    const brut = l && l.id !== pj.id && l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
+    return brut ? typeDeCreatureSrd(brut) : null;
+  };
+  const pcIdsDuProfil = new Set(pj.entity_id ? [pj.entity_id] : []);
+  const profilDe = (row: CombatParticipantRow) => {
+    const effets = [
+      ...(row.id === pj.id ? briquesDuPj : []),
       // V4-114 : les restrictions d'une conduite imposée (Confusion : ni action Bonus ni Réaction).
-      ...(conduites.has(row.id) ? { effets: [briquesDeLEffet(conduites.get(row.id)!)] } : {}),
+      ...(conduites.has(row.id) ? [briquesDeLEffet(conduites.get(row.id)!)] : []),
+      // V4-193 (Protection contre le mal et le bien sur un PNJ) : l'immunité selon la source des effets qu'il porte, déjà lus avec ses états liés.
+      ...(row.id === pj.id
+        ? []
+        : effetsLies
+            .filter((e) => e.combat_participant_id === row.id)
+            .flatMap((e) => {
+              const lu = effectFromRow(e, `participant:${row.id}`);
+              return lu?.immuniteContre ? [{ sourceId: lu.source, immuniteContre: lu.immuniteContre }] : [];
+            })),
+      // V4-193 (Cercle magique) : les jets subis et l'immunité selon la source que donne la zone où il se tient.
+      ...briquesDesZones(zonesDuCombat, { id: porteurDeLaLigne(row, pcIdsDuProfil), team: campDeLaLigne(row, pcIdsDuProfil), pos: at[row.id] ?? posOf(row) }, zonesLues.campDe),
+    ];
+    return profilDEtats({
+      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
+      ...(effets.length > 0 ? { effets } : {}),
+      typeDeLaSource: typeDeLaSourceDEtat,
       definitions,
     });
+  };
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
 
   // V4-68 : les empoignades tenues (avec leur source), lues dans les effets déjà chargés. Une prise dont l'agrippeur
@@ -1422,8 +1463,11 @@ async function jouerTourDesPnjSansSelles(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
+    // V4-193 : ses effets qui durent (Bénédiction : 1d4 lancé par le serveur à chaque sauvegarde).
+    const effets = (await effetsDeLaLigne(ligne))?.sauvegarde(ability);
+    const desDesEffets = (effets?.des ?? []).reduce((t, d) => t + rollDice(d.count, d.faces, serverRng).total, 0);
     // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
-    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne))) + malusDuRetourDe(ligne);
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + (effets?.valeur ?? 0) + desDesEffets + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne))) + malusDuRetourDe(ligne);
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -1556,7 +1600,9 @@ async function jouerTourDesPnjSansSelles(
         avant = "";
         continue;
       }
-      const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
+      // V4-193 : la CA que ses effets donnent à un PNJ visé (Bouclier de la foi, Peau d'écorce).
+      const effetsCible = await effetsDeLaLigne(cible);
+      const ca = cible.ac === null ? null : (effetsCible ? effetsCible.ca(cible.ac) : cible.ac) + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
       // V4-70 : un PNJ sapé (Sape du personnage) fait sa prochaine attaque avec le désavantage ; la marque est consommée.
@@ -1583,8 +1629,11 @@ async function jouerTourDesPnjSansSelles(
         traitsEnSituation.length > 0
           ? jetEnSituation(traitsEnSituation, ["attack", "attack.weapon"], { situations: await situationsDAttaque(pnj, cible, traitsEnSituation.some((m) => m.if?.op === "situation" && m.if.key === "in_sunlight")), cible: etatsActuels(cible) })
           : null;
+      // V4-193 : ce que ses effets qui durent donnent à son attaque (Bénédiction : +1d4, lancé avec le jet).
+      const effetsDuPnj = (await effetsDeLaLigne(pnj))?.attaque;
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
@@ -1595,7 +1644,7 @@ async function jouerTourDesPnjSansSelles(
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
       const profilCible = profilDe(cible);
-      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true });
+      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null });
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
       // V4-106 (E6) : chaque sauvegarde de la touche, contre les états qu'elle évite (Résistance naine contre un venin qui empoisonne).
@@ -1615,10 +1664,13 @@ async function jouerTourDesPnjSansSelles(
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
-      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + malusDuRetourDe(pnj);
-      const attaqueJouee = bonusEnPlus !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus } : attaque;
+      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + malusDuRetourDe(pnj) + (effetsDuPnj?.valeur ?? 0);
+      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+      const attaqueJouee =
+        bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
+      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : [])]);
       const optionsDuJet = {
-        attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
+        attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
       };
@@ -1920,6 +1972,57 @@ async function jouerTourDesPnjSansSelles(
     const traits = pnj.entity_id ? modificateursDesTraits(statblocks.get(pnj.entity_id)?.traits) : [];
     if (!litLeSoleil(traits, ["check"])) return "normal";
     return testAuSoleil(traits, (await enPleinSoleil()) || (await auSoleilDUneZone(pnj))).avantage;
+  };
+  /**
+   * V4-192 (D11) — au début du tour d'un PNJ en solo, ce que ses effets lui font à chaque tour (dégâts, soins, PV
+   * temporaires, dés du serveur), puis ses sauvegardes refaites à ce moment (`repeat_save.on: turn_start`).
+   * Coût (QUOTAS) : les effets du combat, lus une fois pour tout le tour des PNJ (`effetsDuCombatLus`) ; une
+   * lecture de plus seulement pour une sauvegarde à refaire.
+   */
+  const periodiquesAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+    const cle = porteurDeLaLigne(pnj, pcIdsDesZones);
+    const dits: string[] = [];
+    for (const du of periodiquesDuMoment(effetsDuCombatLus, cle, "turn_start")) {
+      if ((pv.get(pnj.id) ?? 0) <= 0) break;
+      const lu = effetDuPeriodique(du, `participant:${pnj.id}`, serverRng);
+      if (lu.effet.action === "deal_damage") await toucher(pnj, lu.montant, [], lu.effet.damage_type ? [lu.effet.damage_type] : []);
+      else if (lu.effet.action === "heal") {
+        pv.set(pnj.id, Math.min(pnj.hp_max ?? Number.MAX_SAFE_INTEGER, (pv.get(pnj.id) ?? 0) + lu.montant));
+        effets.push(lu.effet);
+      } else effets.push(lu.effet);
+      dits.push(`${pnj.label} (${du.label}) : ${lu.phrase}.`);
+    }
+    if ((pv.get(pnj.id) ?? 0) > 0 && effetsDuCombatLus.some((e) => e.bearer === cle && e.repeatSave?.on === "turn_start")) {
+      const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: pnj, actorUserId: params.callerId, quand: "turn_start" });
+      for (const j of jets) dits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    }
+    return dits;
+  };
+  /**
+   * V4-193 (Cercle magique) — un PNJ qui se téléporte à travers une barrière par type : une sauvegarde de Charisme
+   * par barrière, dés du serveur (règle 8). `null` : aucune barrière franchie.
+   */
+  const franchirParTeleport = async (pnj: CombatParticipantRow, de: Point, vers: Point): Promise<{ reussi: boolean; phrase: string } | null> => {
+    if (!zonesDuCombat.some((z) => z.zone.barrier)) return null;
+    const brut = pnj.entity_id ? statblocks.get(pnj.entity_id)?.creature_type : undefined;
+    const barrieres = barrieresALaTeleportation(zonesDuCombat, de, vers, brut ? typeDeCreatureSrd(brut) : null);
+    if (barrieres.length === 0) return null;
+    const morceaux: string[] = [];
+    for (const b of barrieres) {
+      const parSesEtats = sauvegardeSelonEtats(profilDe(pnj), "cha");
+      let total: number | null = null;
+      if (parSesEtats !== "fail") {
+        const d1 = serverRng.nextInt(20) + 1;
+        const d2 = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
+        const d20 = parSesEtats === "advantage" ? Math.max(d1, d2) : parSesEtats === "disadvantage" ? Math.min(d1, d2) : d1;
+        total = d20 + (await sauvegardeDe(pnj, "cha"));
+      }
+      const reussi = total !== null && total >= b.dc;
+      morceaux.push(`${b.zone.label} : sauvegarde de Charisme ${total === null ? "ratée d'office" : `${total} contre DD ${b.dc}, ${reussi ? "réussie" : "ratée"}`}`);
+      if (!reussi) return { reussi: false, phrase: `${pnj.label} tente de se téléporter à travers ${b.zone.label} (${morceaux.join(" ; ")}) : la magie le repousse, il reste où il est.` };
+    }
+    return { reussi: true, phrase: `${pnj.label} franchit par téléportation ${barrieres.map((b) => b.zone.label).join(" et ")} (${morceaux.join(" ; ")}).` };
   };
   /**
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
@@ -2678,16 +2781,13 @@ async function jouerTourDesPnjSansSelles(
         if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
       }
     }
-    // V4-132 : ses effets de chaque tour (En feu, du feu grégeois) au début de son tour, dés du serveur. Une lecture
-    // des effets du combat par passage des PNJ, partagée avec les marques.
-    if ((pv.get(pnj.id) ?? 0) > 0) {
-      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
-      for (const per of periodiquesDuMoment(effetsDuCombatLus, `participant:${pnj.id}`, "turn_start")) {
-        if (per.effet.kind !== "damage") continue;
-        const n = lancerPeriodique(per.effet, serverRng);
-        if (n <= 0) continue;
-        await toucher(pnj, n, [], per.effet.damage_type ? [per.effet.damage_type] : []);
-        faits.push(`${pnj.label} (${per.label}) subit ${n} dégâts${per.effet.damage_type ? ` ${(DAMAGE_TYPE_LABELS_FR[per.effet.damage_type] ?? per.effet.damage_type).toLowerCase()}` : ""}.`);
+    // V4-192 (D11) : l'effet de chaque tour qu'il porte (Châtiment de fournaise : 1d6 de feu), puis la sauvegarde
+    // refaite au début du tour ; une réussite finit l'effet. Une panne n'emporte pas le tour.
+    if (auCombat(pnj) && (pv.get(pnj.id) ?? 0) > 0) {
+      try {
+        faits.push(...(await periodiquesAuDebutDuTour(pnj)));
+      } catch (err) {
+        console.error("Effets de chaque tour au début du tour d'un PNJ impossibles", pnj.id, err);
       }
     }
     // V4-149 (D5) : les zones où il débute son tour (le Nimbe sacré d'un paladin). Une panne n'emporte pas le tour.
@@ -3215,6 +3315,30 @@ async function jouerTourDesPnjSansSelles(
     }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
+    // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
+    // tente de s'en libérer (son action) : le test de l'effet contre son DD figé ; réussi, l'effet et ses états tombent.
+    if (ficheDuPnj) {
+      const pcIdsLib = new Set(pj.entity_id ? [pj.entity_id] : []);
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsLib, callerIsGm: true });
+      const portes = clesDEtats(pnj);
+      const lib = liberationsDesEffets(effetsDuCombatLus, porteurDeLaLigne(pnj, pcIdsLib)).find((l) => l.conditions.some((c) => portes.includes(c)));
+      if (lib) {
+        const skill = lib.skill && lib.skill in SKILL_ABILITIES ? (lib.skill as Skill) : null;
+        const bonus = skill ? modificateurJetPnj(ficheDuPnj, { kind: "skill", key: skill, label: skill }) : Math.floor((ficheDuPnj.abilities[lib.ability] - 10) / 2);
+        const issue = combinerTous(testSelonEtats(profilDe(pnj), { ability: lib.ability }).avantage, await soleilSurSesTests(pnj));
+        const jet = resoudreJetPnj(bonus, lib.dc, serverRng, issue, etatsActuels(pnj));
+        const lu = jet.automatique ? "raté d'office" : `${jet.total} contre DD ${lib.dc}`;
+        if (jet.reussi) {
+          await deleteFeatureEffect(supabase, lib.zoneId);
+          effetsDuCombatLus = effetsDuCombatLus.filter((e) => e.instanceId !== lib.zoneId);
+          for (const c of lib.conditions) retirerMarque(pnj, c);
+          faits.push(`${pnj.label} se libère de ${lib.label} (${lu}).`);
+        } else {
+          faits.push(`${pnj.label} tente de se libérer de ${lib.label} (${lu}) — raté.`);
+        }
+        continue;
+      }
+    }
     // V4-68 : empoigné, il se dégage (son action) quand la prise le gêne : il vise un autre que son agrippeur, ou ne peut l'atteindre.
     if (ficheDuPnj && clesDEtats(pnj).includes("grappled")) {
       const tenu = prises.find((x) => x.cibleId === pnj.id);
@@ -3965,12 +4089,19 @@ async function jouerTourDesPnjSansSelles(
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
           for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse), usageDisponible(pnj))) {
-            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain);
-            if (plus?.contact) {
-              m = plus;
-              bond = o;
+            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain, o.genre === "teleport");
+            if (!plus?.contact) continue;
+            // V4-193 (Cercle magique) : se téléporter à travers une barrière par type demande une sauvegarde de Charisme.
+            const franchi = o.genre === "teleport" && at[pnj.id] ? await franchirParTeleport(pnj, at[pnj.id]!, plus.point) : null;
+            if (franchi && !franchi.reussi) {
+              depenserActionBonus(pnj, o.usage);
+              faits.push(franchi.phrase);
               break;
             }
+            if (franchi) faits.push(franchi.phrase);
+            m = plus;
+            bond = o;
+            break;
           }
           if (bond) {
             depenserActionBonus(pnj, bond.usage);
@@ -4407,6 +4538,9 @@ export async function finDuRoundSolo(
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId, quand: "source_turn_start", source: params.pjEntityId });
     for (const j of jets) faits.push(`${pnj.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}.`);
   }
+  // V4-192 (D11) : le tour du personnage commence : ce que ses effets lui font à chaque tour (Héroïsme : des PV
+  // temporaires), puis ses sauvegardes refaites à ce moment. Rien n'est lu s'il ne porte aucun de ces effets.
+  if (params.decompter !== false) faits.push(...(await periodiquesDuPjEnSolo(supabase, { ...params, rows: lignes.filter((r) => r.entity_id === params.pjEntityId) })));
   const duree = (r: (typeof lignes)[number]) => (r.duration ?? {}) as { remainingRounds?: unknown };
   if (params.decompter !== false && lignes.some((r) => payload(r).source === params.pjEntityId && typeof duree(r).remainingRounds === "number")) {
     const partis = await expireFeatureEffects(supabase, {
@@ -4421,6 +4555,43 @@ export async function finDuRoundSolo(
   return faits;
 }
 
+
+/**
+ * V4-192 (D11) — au début du tour du personnage en solo, l'effet de chaque tour qu'il porte (Héroïsme : des PV
+ * temporaires ; un Châtiment de fournaise d'un PNJ : du feu), dés du serveur, puis ses sauvegardes refaites au
+ * début du tour. Coût (QUOTAS) : rien sans effet de chaque tour ni sauvegarde de début de tour ; sinon les lignes
+ * du combat, une écriture des effets résolus, et la sauvegarde.
+ */
+async function periodiquesDuPjEnSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; rows: Awaited<ReturnType<typeof listFeatureEffectsForBearers>> },
+): Promise<string[]> {
+  const effets = p.rows.flatMap((r) => {
+    const e = effectFromRow(r, p.pjEntityId);
+    return e ? [e] : [];
+  });
+  const dus = periodiquesDuMoment(effets, p.pjEntityId, "turn_start");
+  const aRefaire = effets.some((e) => e.repeatSave?.on === "turn_start");
+  if (dus.length === 0 && !aRefaire) return [];
+  const lignesDuCombat = await listCombatParticipants(supabase, p.combatId);
+  const pj = lignesDuCombat.find((l) => l.entity_id === p.pjEntityId);
+  if (!pj || (pj.hp_current ?? 1) <= 0) return [];
+  const faits: string[] = [];
+  if (dus.length > 0) {
+    const resolus = dus.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
+    const dites = resolus.map(({ du, lu }) => `${pj.label} (${du.label}) : ${lu.phrase}`);
+    await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: resolus.map((r) => r.lu.effet), note: dites.join(" ; "), fromEventId: null, combatId: p.combatId, participants: lignesDuCombat });
+    faits.push(...dites.map((d) => `${d}.`));
+  }
+  if (aRefaire) {
+    const apres = (await listCombatParticipants(supabase, p.combatId)).find((l) => l.id === pj.id) ?? pj;
+    if ((apres.hp_current ?? 1) > 0) {
+      const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combatId, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
+      for (const j of jets) faits.push(j.passed ? `${pj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+    }
+  }
+  return faits;
+}
 
 /** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */
 export { jetsDeConcentration };

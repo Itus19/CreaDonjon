@@ -1,4 +1,5 @@
 import "server-only";
+import type { BriquesDEffet } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
@@ -6,7 +7,7 @@ import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
-import { abriDesMurs, brechesDuMur, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -129,13 +130,36 @@ export interface LiberationDuPlan {
   ability: Liberation["ability"];
   skill?: string;
   dc: number;
+  /** V4-193 (Frappe piégeuse) : l'allié que cette créature peut libérer (son nom) ; `zone` est alors le nom de l'effet seul. */
+  allie?: string;
+  zone?: string;
 }
 
 /** Les libérations des lignes données (le MJ : toutes ; une joueuse : la sienne). */
 export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): LiberationDuPlan[] {
-  if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
-  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
-  return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
+  const parZone = effets.some((e) => e.zone?.hits?.some((h) => h.escape));
+  // V4-193 : et les effets qui durent dont on se libère (Frappe piégeuse).
+  const parEffet = effets.some((e) => e.escape);
+  if (!parZone && !parEffet) return [];
+  const scene = parZone ? zonesDesLignes(effets, lignes, pcEntityIds) : { zones: [] };
+  const ligneDuPorteur = (cle: string) => lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle);
+  return pour.flatMap((l) => {
+    const ici = posOf(l);
+    // V4-193 : et les prises d'un autre à sa portée qu'elle peut défaire (« une créature à portée de la cible »).
+    const autres = {
+      distanceA: (cle: string) => {
+        const la = ligneDuPorteur(cle);
+        const pos = la ? posOf(la) : null;
+        return ici && pos ? Math.hypot(pos.x - ici.x, pos.y - ici.y) : null;
+      },
+      nomDe: (cle: string) => ligneDuPorteur(cle)?.label ?? "une autre créature",
+    };
+    return [...liberationsDeLaLigne(scene, l), ...liberationsDesEffets(effets, porteurDeLaLigne(l, pcEntityIds), autres)].map((x) => {
+      const allie = x.porteur ? ligneDuPorteur(x.porteur)?.label : undefined;
+      const zone = x.porteur ? effets.find((e) => e.instanceId === x.zoneId)?.label : undefined;
+      return { participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc, ...(allie ? { allie } : {}), ...(zone ? { zone } : {}) };
+    });
+  });
 }
 
 const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -223,7 +247,8 @@ export function coutDuPasPour(
   terrainPeint?: (p: Point) => boolean,
 ): number {
   const creature = { id: porteurDeLaLigne(ligne, pcEntityIds), team: campDeLaLigne(ligne, pcEntityIds) };
-  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres, terrainPeint);
+  // V4-186 : un mur qu'on traverse lentement (Mur d'épines) ralentit tout le monde, même son lanceur.
+  return coutDuPas(zonesDuPas(scene.zones, creature, scene.campDe), avant, apres, terrainPeint);
 }
 
 
@@ -480,6 +505,21 @@ export async function effetsDesZonesPour(
     label: z.label,
     modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
   }));
+}
+
+/**
+ * V4-193 (Cercle magique) — les briques d'état que les zones posées donnent à cette ligne là où elle se tient : le
+ * Désavantage des attaques des types retenus, l'immunité d'état selon la source. Coût (QUOTAS) : comme
+ * `effetsDesZonesPour`, rien sans objet de sort sur le plan ; sinon une lecture des effets du combat.
+ */
+export async function briquesDesZonesPour(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; callerIsGm: boolean },
+): Promise<BriquesDEffet[]> {
+  const pos = posOf(p.cible);
+  if (!pos || !p.lignes.some(estObjetDeSort)) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.cible.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  return briquesDesZones(scene.zones, { id: porteurDeLaLigne(p.cible, p.pcEntityIds), team: campDeLaLigne(p.cible, p.pcEntityIds), pos }, scene.campDe);
 }
 
 /**

@@ -5,6 +5,8 @@ import type { Locale } from "@/src/i18n/request";
 import { EN_FEU, estFeuGregeois, extinctionDe, gesteDObjet, objetCommun, MARQUE_PRIS_AU_PIEGE, OBJETS_JETES_OU_POSES, objetPoseNomme, secoursDemande } from "@/src/core/rules/objetsJetes";
 import { lireLesZones, liberationsDeLaLigne, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
 import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
+import { liberationsDesEffets } from "@/src/core/rules/zones";
+import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { eteindreLesFlammes, ramasserLObjet, retendreLePiege } from "@/src/server/services/secoursALaTable";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
@@ -135,7 +137,7 @@ export async function objetJeteSolo(
 async function secoursSolo(
   supabase: TypedClient,
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale },
-  secours: "extinguish" | "escape_trap" | "reset_trap" | "pick_up",
+  secours: "extinguish" | "escape_trap" | "escape_hold" | "reset_trap" | "pick_up",
   texte: string,
 ): Promise<ObjetJeteJoue | null> {
   const nom = p.ctx.entityName;
@@ -162,6 +164,32 @@ async function secoursSolo(
   if (!lu) return null;
   const pj = lu.ligne;
   const etats = Array.isArray(pj.conditions) ? pj.conditions : [];
+  if (secours === "escape_hold") {
+    // V4-193 : se libérer de ce qui le retient (lianes d'une Frappe piégeuse, Toile) : le même service que le bouton
+    // « Se libérer » de la table (une action, le test contre le DD figé) ; la prise nommée, sinon la première.
+    const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+    const pcIds = new Set([p.ctx.entityId]);
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, lignes: lu.lignes, pcEntityIds: pcIds, callerIsGm });
+    // Les siennes, et celles d'un autre qu'il peut libérer (Frappe piégeuse : une créature à portée de la cible).
+    const ici = pj.pos_x !== null && pj.pos_y !== null ? { x: Number(pj.pos_x), y: Number(pj.pos_y) } : null;
+    const offertes = [
+      ...liberationsDeLaLigne(scene, pj),
+      ...liberationsDesEffets(scene.effets, porteurDeLaLigne(pj, pcIds), {
+        distanceA: (cle) => {
+          const l = scene.ligneDe(cle);
+          return ici && l && l.pos_x !== null && l.pos_y !== null ? Math.hypot(Number(l.pos_x) - ici.x, Number(l.pos_y) - ici.y) : null;
+        },
+        nomDe: (cle) => scene.ligneDe(cle)?.label ?? "une autre créature",
+      }),
+    ];
+    if (offertes.length === 0) return null;
+    const i = nommeDansLaPhrase(texte, offertes.map((l) => l.label));
+    const prise = i !== null ? offertes[i]! : offertes[0]!;
+    const r = await seLibererDeLaZone(supabase, { campaignId: p.campaignId, combatId: pj.combat_id, participantId: pj.id, zoneId: prise.zoneId, userId: p.callerId, locale: p.locale });
+    const apres = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId });
+    const geste = apres ? { budget: apres.budget, over: r.ok && r.over, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu };
+    return { geste, fait: r.ok ? r.phrase : `${nom} ne peut pas se libérer de ${prise.label} (${r.reason}).` };
+  }
   if (secours === "reset_trap") {
     // Retendre : le même service que la table (portée de main, plus personne dedans, une action).
     const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });

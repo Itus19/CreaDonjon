@@ -6,7 +6,8 @@ import { turnStamp } from "@/src/core/rules/rollWindow";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { getActiveCombatForCampaign, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
+import { demandeEnCours } from "@/src/core/rules/finDeTour";
+import { getActiveCombatForCampaign, getTurnEndRequest, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { vueVigilantDeLaJoueuse, type VueVigilant } from "@/src/server/services/vigilantTable";
 import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
@@ -24,7 +25,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean; finDeTour: { permis: boolean; demandee: boolean } };
       participants: PlayerCombatParticipant[];
       /** V4-191 : la fenêtre de Vigilant de cette joueuse (avant le premier tour seulement) ; absent sinon. */
       vigilant?: VueVigilant;
@@ -101,15 +102,18 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
   const campaign = await getCampaignById(supabase, campaignId);
   if (!campaign) return { kind: "forbidden" };
 
-  const planVisible = planVisibleAuxJoueuses(parseTableSettings(campaign.table_settings));
+  const reglages = parseTableSettings(campaign.table_settings);
+  const planVisible = planVisibleAuxJoueuses(reglages);
   const combat = await getActiveCombatForCampaign(supabase, campaignId);
   // V3.1-38 : un combat suspendu n'est plus en cours pour les joueuses — elles retrouvent leur fiche.
   if (!combat || combat.status === "paused") return { kind: "none" };
 
   // V4-191 : la fenêtre de Vigilant ne coûte une lecture de plus qu'avant le premier tour.
-  const [rows, vigilant] = await Promise.all([
+  // V4-170 : la demande de fin de tour ne se lit qu'en cours de combat, et seulement si la table la permet.
+  const [rows, vigilant, demande] = await Promise.all([
     listPlayerCombatViewRows(supabase, combat.id),
     userId ? vueVigilantDeLaJoueuse(supabase, { campaignId, combat, userId }) : Promise.resolve(null),
+    combat.status === "running" && reglages.player_can_end_turn ? getTurnEndRequest(supabase, combat.id) : Promise.resolve(null),
   ]);
   if (rows === null) return { kind: "forbidden" };
 
@@ -130,6 +134,8 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       obstacles: planVisible ? combat.obstacles : [],
       // V4-174 : le MJ a montré le plan (ou la partie n'est pas à distance) ; sinon, aucune position n'est rendue.
       planVisible,
+      // V4-170 (ADR 0177) : « Finir mon tour » se montre si la table le permet ; « Fin demandée… » tant que l'écran du MJ ne l'a pas passé.
+      finDeTour: { permis: reglages.player_can_end_turn, demandee: demandeEnCours(demande, { round: combat.round, turnIndex: combat.turn_index }) },
     },
     // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
     participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),

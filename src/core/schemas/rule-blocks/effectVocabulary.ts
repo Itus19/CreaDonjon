@@ -185,7 +185,16 @@ export type SaveOutcome = (typeof SAVE_OUTCOMES)[number];
  */
 export const zRollsBrick = z
   .object({
-    attacks_against: z.array(z.object({ roll: z.enum(["advantage", "disadvantage"]), range: z.enum(ATTACK_RANGES) })).optional(),
+    attacks_against: z
+      .array(
+        z.object({
+          roll: z.enum(["advantage", "disadvantage"]),
+          range: z.enum(ATTACK_RANGES),
+          /** V4-192 : seulement les attaques de ces types de créature, clés du SRD (Protection contre le mal et le bien). */
+          from_creature_types: z.array(z.string().min(1)).min(1).optional(),
+        }),
+      )
+      .optional(),
     critical_against: z.enum(["auto_on_contact", "never"]).optional(),
     saves: z.array(z.object({ abilities: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).min(1), outcome: z.enum(SAVE_OUTCOMES) })).optional(),
   })
@@ -258,6 +267,11 @@ export const zZoneHit = z
     layer: z.string().min(1).max(40).optional(),
     /** V4-181 : seule une créature qui voit (pas Aveuglée) est prise (« une autre créature qui voit le mur »). */
     needs_sight: z.boolean().optional(),
+    /**
+     * V4-193 (Croissance d'épines) : un coup d'entrée qui frappe par tranche de `per_metres` mètres parcourus dans la
+     * zone (« 2d4 par tranche de 1,50 m »), à chaque déplacement, y compris celui qui y entre ; jamais limité au tour.
+     */
+    per_metres: z.number().positive().max(30).optional(),
     /**
      * V4-181 — les états posés tiennent par un effet qui dure sur la créature : `rounds` (Aveuglé pendant 1 minute),
      * et une sauvegarde répétée (`repeat_save`) : à la fin de ses tours ou au début du tour du lanceur (`on`) ;
@@ -404,6 +418,29 @@ export type ZoneWall = z.infer<typeof zZoneWall>;
  * gardiens ; `spell_object` : elle reste là où est posé l'objet du sort, la
  * Toile d'araignée, et se déplace avec lui), qui elle touche, ce qu'elle fait.
  */
+/**
+ * V4-193 — l'immunité d'un état contre une source de certains types seulement (Protection contre le mal et le bien,
+ * Cercle magique : ni Charmé ni Effrayé par un Fiélon ou un Mort-vivant). Un état posé par une telle source n'a aucun
+ * effet sur le porteur ; une autre source le pose normalement. Types en clés du SRD (`fiend`, `undead`).
+ */
+export const zImmuniteSelonLaSource = z.object({
+  conditions: z.array(z.string().min(1).max(40)).min(1).max(8),
+  creature_types: z.array(z.string().min(1).max(40)).min(1).max(14),
+});
+export type ImmuniteSelonLaSource = z.infer<typeof zImmuniteSelonLaSource>;
+
+/**
+ * V4-193 (Cercle magique) — une barrière par type de créature : une créature des types retenus ne peut pas entrer
+ * de son plein gré dans la zone (`entering`), ou, le cercle inversé, ne peut pas en sortir (`leaving`).
+ */
+export const zBarriereParType = z.object({
+  creature_types: z.array(z.string().min(1).max(40)).min(1).max(14),
+  blocks: z.enum(["entering", "leaving"]),
+  /** Franchir la barrière par téléportation ou voyage planaire demande une sauvegarde de Charisme contre ce DD. */
+  teleport_save_dc: zFormulaNode.optional(),
+});
+export type BarriereParType = z.infer<typeof zBarriereParType>;
+
 export const zZoneBrick = z
   .object({
     area: zEffectArea,
@@ -432,6 +469,14 @@ export const zZoneBrick = z
      * choix du lanceur au moment de la pose.
      */
     modifiers: z.array(zModifier).optional(),
+    /** V4-193 (Cercle magique) : les jets subis de qui s'y trouve (le Désavantage des attaques des types retenus). */
+    rolls: zRollsBrick.optional(),
+    /** V4-193 (Cercle magique) : l'immunité d'état de qui s'y trouve, contre une source des types retenus. */
+    condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+    /** V4-193 (Cercle magique) : la barrière que la zone oppose aux types retenus. */
+    barrier: zBarriereParType.optional(),
+    /** V4-193 (Cercle magique inversé) : `rolls` et `condition_immunity_vs` protègent qui se tient HORS de la zone. */
+    protects_outside: z.literal(true).optional(),
     /** V4-143 : la zone est un mur (en ligne ou en anneau). */
     wall: zZoneWall.optional(),
     /** V4-181 : la taille de la zone selon la source, figée à la pose (Nappe de brouillard : 6 m de plus par niveau) ; remplace `area.size`. */
@@ -452,13 +497,16 @@ export const zZoneBrick = z
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
   .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
-  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.rolls !== undefined || z0.condition_immunity_vs !== undefined || z0.barrier !== undefined || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
-/** D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure. */
+/**
+ * D11 — l'effet de chaque tour : des dégâts ou des soins au début ou à la fin de chaque tour du porteur, tant que l'effet dure.
+ * V4-192 : ou des points de vie temporaires (Héroïsme : le modificateur d'incantation du lanceur au début de chaque tour).
+ */
 export const zPeriodicBrick = z.object({
   when: z.enum(["turn_start", "turn_end"]),
-  kind: z.enum(["damage", "heal"]),
+  kind: z.enum(["damage", "heal", "temp_hp"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).max(30).optional(),
   /**
@@ -495,7 +543,8 @@ export const zDurableEffect = z.object({
     .nullable(),
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
   /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.literal("damage_taken").optional() }).optional(),
+  /** V4-192 : `on: turn_start`, au début de chacun de ses tours, après l'effet de chaque tour (Châtiment de fournaise). */
+  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.enum(["damage_taken", "turn_start"]).optional() }).optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
@@ -506,6 +555,21 @@ export const zDurableEffect = z.object({
   rolls: zRollsBrick.optional(),
   /** V4-105 (D10) : le lien du porteur à la source de l'effet. */
   source_link: zSourceLinkBrick.optional(),
+  /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état du porteur, contre une source des types retenus. */
+  condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+  /**
+   * V4-193 (Frappe piégeuse) — s'en libérer : une action, un test (Force (Athlétisme) contre le DD du sort, figé à la
+   * pose) ; réussi, l'effet tombe, et ses états avec lui. Comme `escape` d'un coup de zone (V4-108).
+   */
+  escape: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      skill: z.string().min(1).max(30).optional(),
+      dc: zFormulaNode,
+      /** Une autre créature à cette distance (mètres) peut aussi, par son action, tenter de libérer le porteur. */
+      others_within: z.number().positive().max(9).optional(),
+    })
+    .optional(),
   /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */
   zone: zZoneBrick.optional(),
   /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */

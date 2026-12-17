@@ -270,6 +270,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         locale: params.locale,
         skipBudget: true,
         enchainee: true,
+        // V4-192 (Châtiment de fournaise) : la suite d'un sort lit le niveau de l'emplacement déjà payé (`slot.level`), sans en dépenser.
+        ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot, free: true } } : {}),
       });
       if (suite.ok) suites.push(...suite.changes);
       else if (suite.reason !== "target_filtered") console.error("Suite de la réaction non jouée", c.ruleKey, c.suite, suite.reason);

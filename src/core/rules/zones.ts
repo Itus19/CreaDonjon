@@ -2,12 +2,13 @@ import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
+import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
-import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { TAILLES, type Taille } from "./tailles";
-import { profilDEtats, type DefinitionsDEtats } from "./etats";
+import { profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "./etats";
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
@@ -26,6 +27,8 @@ export interface CoupFige {
   when: (typeof ZONE_MOMENTS)[number][];
   save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
   damage?: { amount: FormulaNode; damage_type: string };
+  /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
+  per_metres?: number;
   conditions?: string[];
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
@@ -79,6 +82,12 @@ export interface ZoneFigee {
   scene?: NonNullable<ZoneBrick["scene"]>;
   /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
   modifiers?: ModificateurDeZone[];
+  /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
+  rolls?: NonNullable<ZoneBrick["rolls"]>;
+  condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
+  /** V4-193 (Cercle magique) : la barrière par type, et la protection donnée hors de la zone (cercle inversé). */
+  barrier?: { creature_types: string[]; blocks: "entering" | "leaving"; teleport_dc?: number };
+  protects_outside?: true;
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
   /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
@@ -138,6 +147,7 @@ export const zZoneFigee = z.object({
         reach: z.number().positive().optional(),
         layer: z.string().min(1).optional(),
         needs_sight: z.boolean().optional(),
+        per_metres: z.number().positive().optional(),
         hold: z
           .object({
             rounds: z.number().int().positive().optional(),
@@ -166,6 +176,11 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
+  /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
+  rolls: zRollsBrick.optional(),
+  condition_immunity_vs: zImmuniteSelonLaSource.optional(),
+  barrier: z.object({ creature_types: z.array(z.string().min(1).max(40)).min(1).max(14), blocks: z.enum(["entering", "leaving"]), teleport_dc: z.number().int().optional() }).optional(),
+  protects_outside: z.literal(true).optional(),
   drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   aimed: z.literal(true).optional(),
   aim: z.number().min(-360).max(360).optional(),
@@ -183,7 +198,7 @@ export const zZoneFigee = z.object({
 
 export const zPeriodiqueFige = z.object({
   when: z.enum(["turn_start", "turn_end"]),
-  kind: z.enum(["damage", "heal"]),
+  kind: z.enum(["damage", "heal", "temp_hp"]),
   amount: zFormulaNode,
   damage_type: z.string().min(1).optional(),
   unless_damaged_by: z.array(z.string().min(1)).optional(),
@@ -249,6 +264,7 @@ export function figerZone(
             ...(h.reach !== undefined ? { reach: h.reach } : {}),
             ...(h.layer ? { layer: h.layer } : {}),
             ...(h.needs_sight ? { needs_sight: true } : {}),
+            ...(h.per_metres !== undefined ? { per_metres: h.per_metres } : {}),
             ...(h.hold
               ? {
                   hold: {
@@ -276,6 +292,10 @@ export function figerZone(
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
+    ...(zone.rolls ? { rolls: zone.rolls } : {}),
+    ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
+    ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks, ...(zone.barrier.teleport_save_dc ? { teleport_dc: evaluate(zone.barrier.teleport_save_dc, refs, SANS_DE, "roll").value } : {}) } } : {}),
+    ...(zone.protects_outside ? { protects_outside: true as const } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
     ...(zone.aimed ? { aimed: true as const } : {}),
@@ -320,6 +340,28 @@ export function modificateursDesZones(
   return zones
     .filter((z) => (z.zone.modifiers ?? []).length > 0 && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
     .map((z) => ({ key: `zone:${z.instanceId}`, label: z.label, modifiers: z.zone.modifiers ?? [] }));
+}
+
+/**
+ * V4-193 (Cercle magique) — les briques d'état que les zones posées donnent à une créature là où elle se tient : les
+ * jets subis (le Désavantage des attaques d'un Fiélon contre elle) et l'immunité d'état selon la source. Lues comme
+ * celles d'un effet qu'elle porterait (`profilDEtats`), recalculées à chaque jet. Sans position, rien.
+ */
+export function briquesDesZones(
+  zones: readonly ZonePosee[],
+  creature: CreatureEnZone & { pos: Point | null },
+  campDe: (id: string) => string | null,
+): BriquesDEffet[] {
+  if (!creature.pos) return [];
+  const pos = creature.pos;
+  return zones
+    // V4-193 (Cercle magique inversé) : la protection vaut hors de la zone.
+    .filter((z) => (z.zone.rolls || z.zone.condition_immunity_vs) && dansLaZone(z, pos) !== (z.zone.protects_outside === true) && toucheParLaZone(z, creature, campDe))
+    .map((z) => ({
+      sourceId: z.source,
+      ...(z.zone.rolls ? { rolls: z.zone.rolls } : {}),
+      ...(z.zone.condition_immunity_vs ? { immuniteContre: z.zone.condition_immunity_vs } : {}),
+    }));
 }
 
 export function figerPeriodiques(list: readonly PeriodicBrick[], refs: Readonly<Record<string, number>>): PeriodiqueFige[] {
@@ -750,6 +792,20 @@ export interface Passant {
   vole?: boolean;
   taille?: Taille;
   etats?: readonly string[];
+  /** V4-193 (Cercle magique) : son type de créature (clé du SRD), pour les barrières par type ; inconnu : aucune ne l'arrête. */
+  type?: string | null;
+}
+
+/**
+ * V4-193 (Cercle magique) — la barrière par type arrête-t-elle ce pas ? `entering` : le trajet part de dehors et
+ * entre dans la zone ; `leaving` (cercle inversé) : il part de dedans et en sort. Seulement les types retenus.
+ */
+export function barriereQuiArrete(z: ZonePosee, avant: Point, apres: Point, passant?: Passant): boolean {
+  const b = z.zone.barrier;
+  if (!b || !passant?.type || !b.creature_types.includes(passant.type)) return false;
+  const dedans = dansLaZone(z, avant);
+  if (b.blocks === "entering") return !dedans && echantillons(avant, apres).some((pt) => dansLaZone(z, pt));
+  return dedans && echantillons(avant, apres).some((pt) => !dansLaZone(z, pt));
 }
 
 /** Ce mur arrête-t-il ce passant ? Tout le monde (`blocks_movement`), ou ceux que `bars` nomme. */
@@ -767,8 +823,25 @@ export function arreteLePassant(mur: ZoneWall, passant?: Passant): boolean {
  * déjà prise dans le mur (posé sur elle) peut en sortir. Avec `passant`, aussi
  * le mur qui n'arrête que lui (Mur de vent : petit volant, forme gazeuse). `null` : le pas passe.
  */
+/**
+ * V4-193 (Cercle magique) — les barrières par type qu'une téléportation de `de` à `vers` franchit (seuls les deux
+ * bouts comptent : on ne traverse rien) : chacune demande une sauvegarde de Charisme contre son DD figé.
+ */
+export function barrieresALaTeleportation(zones: readonly ZonePosee[], de: Point, vers: Point, type: string | null): { zone: ZonePosee; dc: number }[] {
+  if (!type) return [];
+  return zones.flatMap((z) => {
+    const b = z.zone.barrier;
+    if (!b || b.teleport_dc === undefined || !b.creature_types.includes(type)) return [];
+    const avant = dansLaZone(z, de);
+    const apres = dansLaZone(z, vers);
+    const franchit = b.blocks === "entering" ? !avant && apres : avant && !apres;
+    return franchit ? [{ zone: z, dc: b.teleport_dc }] : [];
+  });
+}
+
 export function murQuiBloqueLePas(zones: readonly ZonePosee[], avant: Point, apres: Point, passant?: Passant): ZonePosee | null {
   for (const z of zones) {
+    if (barriereQuiArrete(z, avant, apres, passant)) return z;
     if (!estUnMur(z) || !arreteLePassant(z.zone.wall, passant) || dansLeMur(z, avant)) continue;
     if (traverseLeMur(z, avant, apres) || dansLeMur(z, apres)) return z;
   }
@@ -990,7 +1063,8 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature) && coupArme(z, h));
+    // V4-193 : un coup par distance parcourue se compte à part (`coupsAuParcours`).
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres === undefined && prendLaCreature(h, p.creature) && coupArme(z, h));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -998,6 +1072,41 @@ export function coupsALEntree(p: {
     const cle = cleDeZone(z.instanceId, p.creature.id);
     if (p.dejaFrappe(cle)) continue;
     for (const coup of entres) out.push({ zone: z, coup, cle });
+  }
+  return out;
+}
+
+/**
+ * V4-193 (Croissance d'épines) — les coups par distance parcourue : le trajet `avant → apres` compte les mètres
+ * faits dans la zone (échantillonnés tous les 0,5 m), et chaque tranche entière de `per_metres` frappe une fois ;
+ * les dégâts d'une tranche sont lancés à part (2d4 + 2d4 pour 3 m). Ni limite au tour, ni entrée requise.
+ */
+export function coupsAuParcours(p: {
+  zones: readonly ZonePosee[];
+  creature: CreatureEnZone;
+  avant: Point;
+  apres: Point;
+  campDe: (id: string) => string | null;
+}): CoupDue[] {
+  const out: CoupDue[] = [];
+  const points = echantillons(p.avant, p.apres);
+  for (const z of p.zones) {
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres !== undefined && prendLaCreature(h, p.creature));
+    if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
+    for (const coup of coups) {
+      let dedans = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]!;
+        const b = points[i]!;
+        if (dansLaRegionDuCoup(z, coup, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) dedans += Math.hypot(b.x - a.x, b.y - a.y);
+      }
+      const fois = Math.floor((dedans + 0.01) / coup.per_metres!);
+      if (fois <= 0 || !coup.damage) continue;
+      const de = coup.damage.amount;
+      let amount: FormulaNode = de;
+      for (let i = 1; i < fois; i++) amount = { op: "add", args: [amount, de] };
+      out.push({ zone: z, coup: { ...coup, damage: { ...coup.damage, amount } }, cle: cleDeZone(z.instanceId, p.creature.id) });
+    }
   }
   return out;
 }
@@ -1155,8 +1264,35 @@ export interface Liberation {
   skill?: string;
   dc: number;
   conditions: string[];
+  /** V4-193 : la libération d'un effet qui dure (Frappe piégeuse) ; `zoneId` est alors l'instance de l'effet. */
+  effet?: true;
+  /** V4-193 : la créature libérée, quand c'est une autre qui tente de la libérer (sa clé de porteur). */
+  porteur?: string;
   /** V4-132 : les dégâts d'un test raté (Piège à mâchoires), lancés par le serveur. */
   failDamage?: { amount: FormulaNode; damage_type: string };
+}
+
+/**
+ * V4-193 (Frappe piégeuse) — les libérations qu'offrent les effets qui durent que porte la créature : une action et
+ * un test contre le DD figé ; réussi, l'effet tombe, et ses états avec lui.
+ */
+export function liberationsDesEffets(
+  effets: readonly { instanceId: string; label: string; bearer: string; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number; others_within?: number } }[],
+  porteur: string,
+  /**
+   * Libérer un autre (Frappe piégeuse : « une créature à portée de la cible ») : la distance du libérateur à chaque
+   * porteur (`null` : inconnue, sans plan) et son nom. Sans cette option, seulement ses propres prises.
+   */
+  autres?: { distanceA: (bearer: string) => number | null; nomDe: (bearer: string) => string },
+): Liberation[] {
+  return effets.flatMap((e) => {
+    if (!e.escape) return [];
+    const base = { zoneId: e.instanceId, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const };
+    if (e.bearer === porteur) return [{ ...base, label: e.label }];
+    if (!autres || e.escape.others_within === undefined) return [];
+    const d = autres.distanceA(e.bearer);
+    return d !== null && d <= e.escape.others_within + 1e-9 ? [{ ...base, label: `${e.label} (${autres.nomDe(e.bearer)})`, porteur: e.bearer }] : [];
+  });
 }
 
 /**
@@ -1290,6 +1426,19 @@ export function lancerPeriodique(p: PeriodiqueFige, rng: Rng): number {
   return Math.max(0, evaluate(p.amount, {}, rng, "roll").value);
 }
 
+/**
+ * V4-192 — ce qu'un effet de chaque tour fait à son porteur `who` (sa clé : `participant:<id>` ou l'entité),
+ * dés du serveur : l'effet résolu à appliquer, son montant et la phrase du journal (sans le nom du porteur).
+ * Partagé par la bascule de la table et le round solo.
+ */
+export function effetDuPeriodique(du: PeriodiqueDue, who: string, rng: Rng): { effet: ResolvedEffect; montant: number; phrase: string } {
+  const n = lancerPeriodique(du.effet, rng);
+  if (du.effet.kind === "heal") return { effet: { action: "heal", who, amount: n }, montant: n, phrase: `regagne ${n} PV` };
+  if (du.effet.kind === "temp_hp") return { effet: { action: "temp_hp", who, amount: n }, montant: n, phrase: `reçoit ${n} PV temporaires` };
+  const type = du.effet.damage_type;
+  return { effet: { action: "deal_damage", who, amount: n, ...(type ? { damage_type: type } : {}) }, montant: n, phrase: `${n} dégâts${type ? ` (${type})` : ""}` };
+}
+
 // --- la scène ---
 
 export interface SceneEnUnPoint {
@@ -1338,6 +1487,29 @@ export function ventsContraires(zones: readonly ZonePosee[], de: Point, vers: Po
     const u = z.zone.wind?.headwind ? directionDeLaLigne(z) : null;
     return u !== null && (vers.x - de.x) * u.x + (vers.y - de.y) * u.y < -1e-9;
   });
+}
+
+/**
+ * V4-186 — les zones qui comptent pour le coût du pas d'une créature : celles qui la touchent (terrain
+ * difficile : le clerc ne se ralentit pas dans ses Esprits gardiens), et tout mur qu'on traverse lentement
+ * (Mur d'épines) : c'est un obstacle de matière, il ralentit tout le monde, son lanceur compris.
+ */
+export function zonesDuPas(zones: readonly ZonePosee[], creature: CreatureEnZone, campDe: (id: string) => string | null): ZonePosee[] {
+  return zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1 || toucheParLaZone(z, creature, campDe));
+}
+
+/**
+ * V4-186 — le facteur de terrain des zones en un point : 2 en terrain difficile, le coût du mur qu'on
+ * traverse (Mur d'épines : 4 mètres par mètre), le plus fort des deux ; 1 ailleurs. Les mêmes règles que `coutDuPas`.
+ */
+export function facteurDesZonesEn(zones: readonly ZonePosee[], pt: Point): number {
+  let f = 1;
+  for (const z of zones) {
+    if (!z.zone.scene?.difficult_terrain && (z.zone.wall?.movement_cost ?? 0) <= 1) continue;
+    if (!dansLaZone(z, pt)) continue;
+    f = Math.max(f, z.zone.scene?.difficult_terrain ? 2 : 1, z.zone.wall?.movement_cost ?? 1);
+  }
+  return f;
 }
 
 export function coutDuPas(

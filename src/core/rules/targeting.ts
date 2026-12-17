@@ -116,6 +116,8 @@ export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement
   "spiritual-weapon": { placement: 18, parTour: 6 },
   // V4-167 : le Cube du Sanctuaire de dame Nature, posé à 36 m, déplacé de 18 m par une action Bonus.
   "land-natures-sanctuary": { placement: 36, parTour: 18 },
+  // V4-193 : la meute d'Invocation d'animaux, posée à 18 m, déplacée de 9 m quand le lanceur se déplace ; elle frappe qui elle approche.
+  "conjure-animals": { placement: 18, parTour: 9 },
   // V4-132 : les objets posés (chausse-trappes, billes, piège à mâchoires) : à portée de main, puis immobiles.
   caltrops: { placement: 1.5, parTour: 0 },
   "ball-bearings": { placement: 3, parTour: 0 },

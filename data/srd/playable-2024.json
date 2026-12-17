@@ -16494,5 +16494,822 @@
         }
       ]
     }
+  },
+  "daylight": {
+    "_regle": "V4-192 — Lumière du jour (sort, niveau 3, 1 heure, sans concentration) : une Sphère de 18 m de Lumière vive, puis 18 m de Lumière faible, en un point à 18 m ; c'est la lumière du soleil (Sensibilité au soleil). Zone posée sur l'objet du sort (V4-108, D6), comme les Ténèbres.",
+    "activation": {
+      "activations": [
+        {
+          "id": "daylight",
+          "label": {
+            "fr": "Lumière du jour",
+            "en": "Daylight"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "daylight",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "daylight"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "daylight",
+          "label": {
+            "fr": "Lumière du jour",
+            "en": "Daylight"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 18,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "light": {
+                "bright": 18,
+                "dim": 18
+              },
+              "sunlight": true
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous pouvez lancer le sort sur un objet porté par personne",
+          "missing": "La Lumière du jour se pose en un point (son jeton) ; posée sur un objet, le recouvrir pour la bloquer se joue à la main.",
+          "brick": "other"
+        },
+        {
+          "text": "Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur",
+          "missing": "La dissipation des Ténèbres d'un sort de niveau 3 ou moins se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "searing-smite": {
+    "_regle": "V4-192 — Châtiment de fournaise (sort de paladin, niveau 1, 1 minute, sans concentration) : action Bonus juste après avoir touché avec une arme de corps à corps ou à mains nues ; 1d6 de feu en plus, puis la cible brûle : 1d6 de feu au début de chacun de ses tours, suivi d'une sauvegarde de Constitution qui, réussie, met fin au sort. Tous les dégâts +1d6 par niveau d'emplacement au-delà du 1er. Proposé dans la fenêtre des dégâts (solo et table), comme le Châtiment divin ; la brûlure se pose sur la cible du jet (`follow_up`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "searing-smite",
+          "label": {
+            "fr": "Châtiment de fournaise",
+            "en": "Searing Smite"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "when": {
+            "wielding": "melee"
+          },
+          "roll_operations": [
+            {
+              "op": "add_damage",
+              "formula": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "fire"
+            }
+          ],
+          "follow_up": "searing-smite-burn"
+        },
+        {
+          "id": "searing-smite-burn",
+          "label": {
+            "fr": "Châtiment de fournaise : la cible brûle",
+            "en": "Searing Smite: burning"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "searing-smite"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "searing-smite",
+          "label": {
+            "fr": "Châtiment de fournaise",
+            "en": "Searing Smite"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "periodic": [
+            {
+              "when": "turn_start",
+              "kind": "damage",
+              "amount": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "fire"
+            }
+          ],
+          "repeat_save": {
+            "ability": "con",
+            "dc": {
+              "op": "ref",
+              "name": "spell_save_dc"
+            },
+            "on": "turn_start"
+          }
+        }
+      ]
+    }
+  },
+  "magic-circle": {
+    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone). Une créature des types retenus ne peut pas y entrer de son plein gré (barrière par type) ; inversé, elle ne peut pas en sortir, et la protection vaut pour qui se tient dehors.",
+    "activation": {
+      "activations": [
+        {
+          "id": "magic-circle",
+          "label": {
+            "fr": "Cercle magique",
+            "en": "Magic Circle"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "magic-circle",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "magic-circle"
+            }
+          ],
+          "variants": [
+            {
+              "id": "normal",
+              "label": {
+                "fr": "Cercle protecteur",
+                "en": "Protective circle"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "magic-circle",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "magic-circle"
+                }
+              ]
+            },
+            {
+              "id": "reversed",
+              "label": {
+                "fr": "Cercle inversé",
+                "en": "Reversed circle"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "magic-circle",
+                  "replaces": true
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "magic-circle-reversed"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "magic-circle",
+          "label": {
+            "fr": "Cercle magique",
+            "en": "Magic Circle"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 3,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "rolls": {
+              "attacks_against": [
+                {
+                  "roll": "disadvantage",
+                  "range": "any",
+                  "from_creature_types": [
+                    "celestial",
+                    "elemental",
+                    "fey",
+                    "fiend",
+                    "undead"
+                  ]
+                }
+              ]
+            },
+            "condition_immunity_vs": {
+              "conditions": [
+                "charmed",
+                "frightened"
+              ],
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ]
+            },
+            "barrier": {
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ],
+              "blocks": "entering",
+              "teleport_save_dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              }
+            }
+          }
+        },
+        {
+          "id": "magic-circle-reversed",
+          "label": {
+            "fr": "Cercle magique inversé",
+            "en": "Magic Circle (reversed)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 3,
+              "height": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "rolls": {
+              "attacks_against": [
+                {
+                  "roll": "disadvantage",
+                  "range": "any",
+                  "from_creature_types": [
+                    "celestial",
+                    "elemental",
+                    "fey",
+                    "fiend",
+                    "undead"
+                  ]
+                }
+              ]
+            },
+            "condition_immunity_vs": {
+              "conditions": [
+                "charmed",
+                "frightened"
+              ],
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ]
+            },
+            "barrier": {
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ],
+              "blocks": "leaving",
+              "teleport_save_dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              }
+            },
+            "protects_outside": true
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "La durée augmente de 1 heure par niveau d’emplacement au-delà",
+          "missing": "La durée reste d'une heure ; plus longue, le MJ la prolonge.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "ensnaring-strike": {
+    "_regle": "V4-192, V4-193 — Frappe piégeuse (sort de rôdeur, niveau 1, concentration 1 minute) : action Bonus juste après avoir touché une créature avec une arme ; la cible fait un JS de Force (Avantage si elle est de taille G ou plus), Entravée sur un échec, et subit 1d6 perforants au début de chacun de ses tours tant qu'elle l'est ; +1d6 par niveau au-delà du 1er. Elle peut s'en libérer par une action et un test de Force (Athlétisme) contre le DD du sort. Proposée dans la fenêtre des dégâts (solo et table) ; les plantes se posent sur la cible du jet (`follow_up`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "ensnaring-strike",
+          "label": {
+            "fr": "Frappe piégeuse",
+            "en": "Ensnaring Strike"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": null,
+          "trigger": {
+            "on": "roll",
+            "roll": "damage",
+            "subject": "self",
+            "when": "rolled"
+          },
+          "follow_up": "ensnaring-strike-vines"
+        },
+        {
+          "id": "ensnaring-strike-vines",
+          "label": {
+            "fr": "Frappe piégeuse : les plantes",
+            "en": "Ensnaring Strike: vines"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "str",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "ensnaring-strike"
+                }
+              ],
+              "advantage_if_size_at_least": "large"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "ensnaring-strike",
+          "label": {
+            "fr": "Frappe piégeuse",
+            "en": "Ensnaring Strike"
+          },
+          "conditions": [
+            "restrained"
+          ],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "periodic": [
+            {
+              "when": "turn_start",
+              "kind": "damage",
+              "amount": {
+                "op": "dice",
+                "count": {
+                  "op": "ref",
+                  "name": "slot.level"
+                },
+                "faces": 6
+              },
+              "damage_type": "piercing"
+            }
+          ],
+          "escape": {
+            "ability": "str",
+            "skill": "athletics",
+            "dc": {
+              "op": "ref",
+              "name": "spell_save_dc"
+            },
+            "others_within": 1.5
+          }
+        }
+      ]
+    }
+  },
+  "pass-without-trace": {
+    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167).",
+    "activation": {
+      "activations": [
+        {
+          "id": "pass-without-trace",
+          "label": {
+            "fr": "Passage sans trace",
+            "en": "Pass without Trace"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "pass-without-trace"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "pass-without-trace",
+          "label": {
+            "fr": "Passage sans trace",
+            "en": "Pass without Trace"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 9,
+              "origin": "self"
+            },
+            "anchor": "bearer",
+            "affects": "allies",
+            "self": true,
+            "modifiers": [
+              {
+                "target": "skill.stealth",
+                "op": "add",
+                "value": 10
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "ne laisse pas de traces",
+          "missing": "Ne laisser aucune trace se raconte : aucun pistage n'est encore joué par le moteur.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "spike-growth": {
+    "_regle": "V4-192, V4-193 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; une créature qui y entre ou s'y déplace subit 2d4 perforants par tranche de 1,50 m parcourue dedans. Zone posée sur l'objet du sort (V4-108, D5, D6), coup par distance (`per_metres`).",
+    "activation": {
+      "activations": [
+        {
+          "id": "spike-growth",
+          "label": {
+            "fr": "Croissance d'épines",
+            "en": "Spike Growth"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "spike-growth",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "spike-growth"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "spike-growth",
+          "label": {
+            "fr": "Croissance d'épines",
+            "en": "Spike Growth"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "difficult_terrain": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "enter"
+                ],
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "num",
+                      "value": 2
+                    },
+                    "faces": {
+                      "op": "num",
+                      "value": 4
+                    }
+                  },
+                  "damage_type": "piercing"
+                },
+                "per_metres": 1.5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)",
+          "missing": "Reconnaître le sol piégé se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "conjure-animals": {
+    "_regle": "V4-192, V4-193 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m, déplacée de 9 m au plus à chaque tour ; une créature désignée qui entre à 3 m d'elle, dont la meute s'approche, ou qui y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement.",
+    "activation": {
+      "activations": [
+        {
+          "id": "conjure-animals",
+          "label": {
+            "fr": "Invocation d'animaux",
+            "en": "Conjure Animals"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "conjure-animals",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "conjure-animals"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "conjure-animals",
+          "label": {
+            "fr": "Invocation d'animaux",
+            "en": "Conjure Animals"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "emanation",
+              "size": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "enemies",
+            "spare_chosen": true,
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "damage": {
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "slot.level"
+                    },
+                    "faces": 10
+                  },
+                  "damage_type": "slashing"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute",
+          "missing": "L'Avantage du lanceur près de la meute se donne à la main.",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

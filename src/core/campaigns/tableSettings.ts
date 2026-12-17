@@ -100,6 +100,12 @@ export interface CampaignTableSettings {
    * table, le plan est toujours visible). Voir `planVisibleAuxJoueuses`.
    */
   remote_plan_shown: boolean;
+  /**
+   * V4-170 (ADR 0177) : à la table, une joueuse finit son tour depuis son
+   * écran. Permis par défaut ; le MJ le coupe dans Règles actives, et
+   * `public.end_own_turn` refuse alors la demande.
+   */
+  player_can_end_turn: boolean;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -122,6 +128,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   source_world_id: null,
   save_base: null,
   remote_plan_shown: false,
+  player_can_end_turn: true,
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -142,6 +149,8 @@ export const zCampaignTableSettings = z
     solo_show_outcome: z.boolean().optional(),
     /** V4-174 : montrer le plan du combat aux joueuses à distance. */
     remote_plan_shown: z.boolean().optional(),
+    /** V4-170 : les joueuses finissent leur tour depuis leur écran. */
+    player_can_end_turn: z.boolean().optional(),
     /** V3.2-5 : le réglage « Récit », champ par champ. */
     recit: zRecitPatch.optional(),
     /** V3.2-91 / 105 : la mort définitive, réglable en cours de partie. */
@@ -191,6 +200,8 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
     save_base: zSaveBase.safeParse(source.save_base).data ?? null,
     remote_plan_shown: source.remote_plan_shown === true,
+    // Seul un « false » écrit coupe le droit (même lecture que `end_own_turn`).
+    player_can_end_turn: source.player_can_end_turn !== false,
   };
 }
 
@@ -230,6 +241,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     source_world_id: current.source_world_id,
     save_base: current.save_base,
     remote_plan_shown: patch.remote_plan_shown ?? current.remote_plan_shown,
+    player_can_end_turn: patch.player_can_end_turn ?? current.player_can_end_turn,
   };
 }
 

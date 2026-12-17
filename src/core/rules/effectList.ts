@@ -180,6 +180,8 @@ export function runEffectList(p: {
       if (!def) throw new Refus("unknown_effect", e.effect);
       // V3.1-195 : le DD du JS répété se calcule ICI, avec les nombres de la source, et se fige.
       const repeatSaveDc = def.repeat_save ? nombre(def.repeat_save.dc, refs, p.rng) : undefined;
+      // V4-193 : et celui de la libération (Frappe piégeuse : le DD du sort).
+      const escapeDc = def.escape ? nombre(def.escape.dc, refs, p.rng) : undefined;
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
       // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
@@ -207,6 +209,7 @@ export function runEffectList(p: {
           currentTurn: p.currentTurn,
           locale: p.locale,
           ...(repeatSaveDc !== undefined ? { repeatSaveDc } : {}),
+          ...(escapeDc !== undefined ? { escapeDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
           // V4-112 (C20) : un effet posé avec un emplacement est un sort de ce niveau (Dissipation de la magie).

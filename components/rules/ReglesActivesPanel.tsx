@@ -99,6 +99,14 @@ export default function ReglesActivesPanel({
                       />
                     );
                   })}
+                  {/* V4-170 (ADR 0177) : « Finir mon tour » sur l'écran des joueuses, à la table. */}
+                  <Interrupteur
+                    actif={reglages.player_can_end_turn}
+                    onChange={() => appliquer({ player_can_end_turn: !reglages.player_can_end_turn })}
+                    titre={t("table.finDeTour.titre")}
+                    aide={t("table.finDeTour.aide")}
+                    etat={<span className={`shrink-0 text-xs ${reglages.player_can_end_turn ? "text-accent" : "text-ink-muted"}`}>{reglages.player_can_end_turn ? t("table.joueuse") : t("table.mj")}</span>}
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-edge/60 pt-3">
                   <span className="flex min-w-0 flex-col text-sm text-ink">

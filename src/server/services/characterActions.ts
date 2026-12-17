@@ -1106,7 +1106,8 @@ export async function castSpell(
       const casterId = params.jeu?.casterId ?? ctx.entityId;
       // V4-134 : Sort prudent et Sort intensifié changent les cibles ; l'appelant les règle d'après la Métamagie payée.
       const ciblesDuJeu: CiblesDuJeu = typeof params.jeu?.cibles === "function" ? params.jeu.cibles(metamagie?.ids ?? []) : (params.jeu?.cibles ?? []);
-      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod };
+      // V4-192 : `spell_ability_mod`, le même nombre sous le nom que lisent les activations de la table (`actorNumbersFor`).
+      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod, spell_ability_mod: spellMod };
       const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (dd !== undefined) numbers.spell_save_dc = dd;
       if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
