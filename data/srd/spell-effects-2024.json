@@ -33,14 +33,6 @@
       }
     }
   },
-  "mending": {
-    "_regle": "Reparation : sort mineur, 1 minute, repare une degradation de 30 cm au plus sur l'objet touche ; ne rend pas sa magie a un objet magique.",
-    "effect": {
-      "described": {
-        "fr": "Répare une dégradation (déchirure ou bris) de 30 cm au plus dans toute dimension sur l’objet touché — un maillon de chaîne brisé, une clef en deux morceaux, une cape déchirée, une outre percée — sans qu’il en reste trace. Répare la structure d’un objet magique sans lui rendre sa magie. Plus grande qu’une trentaine de centimètres, la dégradation reste."
-      }
-    }
-  },
   "misty-step": {
     "_regle": "Foulee brumeuse : action Bonus, vous vous teleportez jusqu'a 9 m vers un espace inoccupe que vous voyez.",
     "effect": { "teleport": { "range_m": 9 } }
@@ -108,5 +100,14 @@
   "locate-animals-or-plants": {"_regle": "V4-192 — Localisation d'animaux ou de plantes : effet décrit.", "effect": {"described": {"fr": "La personne qui lance le sort apprend la direction et la distance de la Bête ou de la plante nommée la plus proche, à 7,5 km au plus."}}},
   "nondetection": {"_regle": "V4-192 — Antidétection : effet décrit.", "effect": {"described": {"fr": "Pendant 8 heures, la créature, le lieu ou l'objet touché ne peut être ciblé par aucune magie de divination ni perçu par des capteurs de scrutation."}}},
   "plant-growth": {"_regle": "V4-192 — Croissance végétale : effet décrit.", "effect": {"described": {"fr": "Embroussaillement : la végétation d'une sphère de 30 m devient si dense qu'avancer d'1,50 m en coûte 6 ; les créatures désignées n'en sont pas gênées. Fertilisation (8 heures) : les plantes d'un rayon de 750 m donnent deux fois plus pendant un an."}}},
-  "speak-with-plants": {"_regle": "V4-192 — Communication avec les plantes : effet décrit.", "effect": {"described": {"fr": "Pendant 10 minutes, les plantes à 9 m répondent aux questions et obéissent à des ordres simples ; la végétation qui gêne le passage peut s'écarter."}}}
+  "speak-with-plants": {"_regle": "V4-192 — Communication avec les plantes : effet décrit.", "effect": {"described": {"fr": "Pendant 10 minutes, les plantes à 9 m répondent aux questions et obéissent à des ordres simples ; la végétation qui gêne le passage peut s'écarter."}}},
+  "knock": {"_regle": "V4-116 (G1) — Déblocage : un objet vu à 18 m ; une serrure ordinaire, une barre ou un battant coincé cède (un seul verrou) ; un Verrou magique est réprimé 10 minutes ; un cognement audible à 90 m.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "object_effect", "who": "self", "op": "open", "releases": ["lock", "bar", "stuck"], "suppress_minutes": 10, "noise_m": 90}], "durable_effects": [], "variants": null}},
+  "arcane-lock": {"_regle": "V4-116 (G1) — Verrou magique : un accès fermé touché est verrouillé jusqu'à dissipation ; il résiste à toute ouverture non magique ; le lanceur (et qui il désigne) l'ouvre normalement.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "object_effect", "who": "self", "op": "lock", "magic": true}], "durable_effects": [], "variants": null}},
+  "mending": {"_regle": "V4-116 (G1) — Réparation : répare une dégradation de 30 cm au plus sur l'objet touché ; ne rend pas sa magie à un objet magique.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "object_effect", "who": "self", "op": "repair", "max_size_m": 0.3}], "durable_effects": [], "variants": null}},
+  "minor-illusion": {"_regle": "V4-116 (G2) — Illusion mineure : un son ou l'image d'un objet tenant dans un Cube de 1,50 m, 1 minute ; une Étude (Investigation) contre le DD des sorts la perce, toucher l'image aussi ; percée, elle paraît amoindrie.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "create_illusion", "who": "self", "sense": "image_or_sound", "size_m": 1.5, "dc": {"op": "ref", "name": "spell_save_dc"}}], "durable_effects": [], "variants": null}},
+  "silent-image": {"_regle": "V4-116 (G2) — Image silencieuse : l'image d'un objet, d'une créature ou d'un phénomène dans un Cube de 4,50 m, concentration 10 minutes ; une Étude (Investigation) contre le DD des sorts la perce, toucher aussi ; percée, on voit à travers.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "create_illusion", "who": "self", "sense": "image", "size_m": 4.5, "dc": {"op": "ref", "name": "spell_save_dc"}, "see_through": true}], "durable_effects": [], "variants": null}},
+  "major-image": {"_regle": "V4-116 (G2) — Image majeure : image, sons, odeur et température dans un Cube de 6 m, concentration 10 minutes ; une Étude (Investigation) contre le DD des sorts la perce ; percée, on voit à travers.", "payload": {"targets": {"kind": "point"}, "effects": [{"action": "create_illusion", "who": "self", "sense": "image_sound", "size_m": 6, "dc": {"op": "ref", "name": "spell_save_dc"}, "see_through": true}], "durable_effects": [], "variants": null}},
+  "teleport": {"_regle": "V4-116 (G3) — Téléportation : le lanceur et huit créatures consentantes vers une destination connue du même plan ; la familiarité règle la table Résultat de téléportation (d100).", "payload": {"targets": {"kind": "self"}, "effects": [{"action": "travel_far", "who": "self", "to": "known_place", "travelers": 9, "familiarity": true}], "durable_effects": [], "variants": null}},
+  "plane-shift": {"_regle": "V4-116 (G3) — Changement de plan : le lanceur et huit créatures consentantes vers un autre plan d'existence.", "payload": {"targets": {"kind": "self"}, "effects": [{"action": "travel_far", "who": "self", "to": "plane", "travelers": 9}], "durable_effects": [], "variants": null}},
+  "word-of-recall": {"_regle": "V4-116 (G3) — Mot de retour : le lanceur et cinq créatures consentantes à 1,50 m vers le sanctuaire désigné d'avance (désigné en lançant le sort en ce lieu) ; sans sanctuaire, sans effet.", "payload": {"targets": {"kind": "self"}, "effects": [{"action": "travel_far", "who": "self", "to": "sanctuary", "travelers": 6}], "durable_effects": [], "variants": null}}
 }

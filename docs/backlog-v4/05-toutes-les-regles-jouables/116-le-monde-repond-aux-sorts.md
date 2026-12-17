@@ -1,4 +1,4 @@
-# ☐ V4-116 — Le monde répond aux sorts : objets, illusions, voyage lointain · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-116 — Le monde répond aux sorts : objets, illusions, voyage lointain · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -15,13 +15,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lister les sorts du SRD d'illusion, d'objet et de voyage.
 
 **Critères d'acceptation**
-- [ ] Déblocage ouvre une porte verrouillée de la scène.
-- [ ] Une Image silencieuse trompe un PNJ jusqu'à ce qu'il réussisse son test ; le joueur ne la voit pas marquée comme illusion.
-- [ ] Téléportation déplace le groupe vers un lieu connu, avec le risque d'erreur de la table.
-- [ ] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
-- [ ] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Déblocage ouvre une porte verrouillée de la scène.
+- [x] Une Image silencieuse trompe un PNJ jusqu'à ce qu'il réussisse son test ; le joueur ne la voit pas marquée comme illusion.
+- [x] Téléportation déplace le groupe vers un lieu connu, avec le risque d'erreur de la table.
+- [x] Chaque brique du ticket a ses tests dans `src/core`, sur des règles du SRD.
+- [x] `docs/briques-de-regles.md` : les briques passent à « existe », leur ticket est retiré de la colonne ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61, V4-114 (table tirée). S'accorde avec V4-90 (Étudier) et le voyage (ADR 0139).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (17 décembre 2026, sans migration, sans écran neuf).
+- **Noyau** : `objetDuMonde.ts` (G1 : ouvrir une fermeture à la fois, Verrou magique qui résiste à toute ouverture sans magie et que Déblocage réprime 10 minutes, réparer, briser ; le nom de l'objet est celui du DD fin, `nomDeLaChose`), `illusion.ts` (G2 : trompe jusqu'à une Étude réussie contre le DD des sorts, toucher une image la perce, ce que perçoit une créature ne dit « illusion » qu'une fois percée, les PNJ méfiants examinent une fois), `voyageLointain.ts` (G3 : la table Résultat de téléportation du SRD 5.2.1, incidents à 3d10 de force relancés, déviation 2d12 × 1,5 km au d8, familiarité d'après les visites). « Contenir » est une cible de modificateur `contain.lb` lue par l'encombrement (`poidsPorteAvecContenants`).
+- **Vocabulaire commun** : effets `object_effect`, `create_illusion`, `travel_far` dans le `zEffect` ; genre de sort `world`.
+- **SRD saisi** : Déblocage, Verrou magique, Réparation, Illusion mineure, Image silencieuse, Image majeure, Téléportation, Changement de plan, Mot de retour (`spell-effects-2024.json`) ; Sac sans fond (`objets-2024.json`).
+- **Solo** (`mondeRepondAuxSortsSolo.ts`) : au lancer, la porte nommée s'ouvre ou se verrouille dans la scène (`scene.objetsDuMonde`), l'illusion est posée (`scene.illusions`), Téléportation mène à la ville de la carte nommée (la scène change de lieu, la route en cours est abandonnée), Mot de retour désigne puis rejoint son sanctuaire. À chaque tour : les illusions expirent (durée, concentration), le personnage examine ou touche une illusion, les PNJ méfiants l'examinent. Le DD fin d'une serrure lit la scène (déverrouillée : DD 5 ; Verrou magique : DD 30). Le Sac sans fond garde son poids propre dans l'encombrement.
+- **Après fusion** : import des sorts et des objets magiques (`--only=Spells,Magic-Items`), relevé de couverture régénéré, Project status republié.
+- **Limites → V4-195** : la table (esquisses), ranger un objet dans le sac, l'issue « impossible » du Verrou magique, les autres plans, la familiarité « objet lié » et « cercle permanent », les illusions des PNJ lanceurs, les briques du corpus restantes.

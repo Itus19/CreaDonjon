@@ -1,4 +1,6 @@
 import { REVEAL_KINDS } from "./reveler";
+import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
+import { zIllusion, type Illusion } from "./illusion";
 import { SKILLS, type Skill } from "./abilities";
 import { DEMANDES, type InfluenceRatee } from "./influence";
 import { z } from "zod";
@@ -436,6 +438,16 @@ export interface SceneState {
   sousLEau?: Record<string, { minutes: number; epuisement: number }>;
   /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
   enVol?: Record<string, { metres: number }>;
+  /**
+   * V4-116 (G1) — les objets du monde qu'un sort ou un geste a touchés (une
+   * porte déverrouillée, un coffre sous Verrou magique), par `cleDObjet`.
+   * Facultatif et sans changer `__v`.
+   */
+  objetsDuMonde?: Record<string, ObjetDuMonde>;
+  /** V4-116 (G2) — les illusions posées dans le monde de la partie (`illusion.ts`). Facultatif et sans changer `__v`. */
+  illusions?: Illusion[];
+  /** V4-116 (G3) — le sanctuaire que chaque lanceur a désigné pour Mot de retour : le lieu et son nom. Facultatif et sans changer `__v`. */
+  sanctuaires?: Record<string, { locationId: string; nom: string }>;
 }
 
 export interface SceneCombatMinds {
@@ -698,6 +710,9 @@ export const zSceneState = z.object({
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
+  objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),
+  illusions: z.array(zIllusion).max(12).optional(),
+  sanctuaires: z.record(z.string(), z.object({ locationId: z.string().min(1), nom: z.string().min(1).max(120) })).optional(),
   releve: z.literal(true).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),

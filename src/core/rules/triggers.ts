@@ -12,6 +12,9 @@ import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { FERMETURES, OPERATIONS_SUR_OBJET, type Fermeture, type OperationSurObjet } from "./objetDuMonde";
+import { SENS_D_ILLUSION, type SensDIllusion } from "./illusion";
+import { DESTINATIONS_LOINTAINES, type DestinationLointaine } from "./voyageLointain";
 
 /**
  * V3-A1 — Les declencheurs, en donnees (specs/moteur-de-jeu.md §4).
@@ -177,6 +180,21 @@ export const zCreatureChoices = z
 export type CreatureChoices = z.infer<typeof zCreatureChoices>;
 
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
+/** V4-116 (G1) : l'effet sur un objet du monde, sans formule (le même résolu). */
+export type ObjectEffectNode = {
+  action: "object_effect";
+  who: string;
+  op: OperationSurObjet;
+  releases?: Fermeture[];
+  suppress_minutes?: number;
+  magic?: true;
+  max_size_m?: number;
+  noise_m?: number;
+};
+
+/** V4-116 (G3) : le voyage lointain, sans formule (le même résolu). */
+export type TravelFarNode = { action: "travel_far"; who: string; to: DestinationLointaine; travelers: number; familiarity?: true };
+
 export type EffectNode =
   | {
       action: "saving_throw";
@@ -339,6 +357,25 @@ export type EffectNode =
    */
   | { action: "end_effect"; who: string; spells?: { max_level: FormulaNode; check_bonus?: FormulaNode }; tags?: string[]; conditions?: string[]; which: "all" | "one" }
   /**
+   * V4-116 (brique G1) — un effet sur un objet du monde que la phrase nomme
+   * (« la porte ») : ouvrir (Déblocage : une fermeture, ou un Verrou magique
+   * réprimé `suppress_minutes`), verrouiller (`magic` : Verrou magique),
+   * réparer (Réparation, `max_size_m`), briser. `objetDuMonde.ts`.
+   */
+  | ObjectEffectNode
+  /**
+   * V4-116 (brique G2) — une illusion posée dans la scène (Illusion mineure,
+   * Image silencieuse) avec le DD `dc` : une Étude (Investigation) contre ce DD
+   * la perce, toucher une image aussi. `illusion.ts`.
+   */
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true }
+  /**
+   * V4-116 (brique G3) — le voyage lointain du groupe (`travelers` voyageurs au
+   * plus, lanceur compris) : vers un lieu connu (`familiarity` : la table de
+   * Téléportation), un autre plan, ou le sanctuaire désigné. `voyageLointain.ts`.
+   */
+  | TravelFarNode
+  /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
    * seulement si son porteur actuel est tombé à 0 PV. Le service déplace la
@@ -436,6 +473,11 @@ export type ResolvedEffect =
     }
   /** V4-112 (C20) : le niveau et le bonus du test résolus ; le service lit les effets de la cible et appelle `dissiper`. */
   | { action: "end_effect"; who: string; spells?: { max_level: number; check_bonus: number | null }; tags?: string[]; conditions?: string[]; which: "all" | "one" }
+  /** V4-116 (G1, G3) : sans formule, rendus tels quels. */
+  | ObjectEffectNode
+  | TravelFarNode
+  /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -618,6 +660,35 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         which: z.enum(["all", "one"]),
       })
       .refine((e) => e.spells !== undefined || e.tags !== undefined || e.conditions !== undefined, { message: "Mettre fin à un effet : par niveau de sort, par étiquette ou par état." }),
+    z
+      .object({
+        action: z.literal("object_effect"),
+        who: z.string().min(1),
+        op: z.enum(OPERATIONS_SUR_OBJET),
+        releases: z.array(z.enum(FERMETURES)).min(1).max(3).optional(),
+        suppress_minutes: z.number().int().positive().max(1440).optional(),
+        magic: z.literal(true).optional(),
+        max_size_m: z.number().positive().max(30).optional(),
+        noise_m: z.number().positive().max(1500).optional(),
+      })
+      .refine((e) => (e.suppress_minutes === undefined && e.releases === undefined) || e.op === "open", { message: "Défaire une fermeture ou réprimer un verrou : seulement pour ouvrir." })
+      .refine((e) => e.magic === undefined || e.op === "lock", { message: "Un verrou magique : seulement pour verrouiller." })
+      .refine((e) => e.max_size_m === undefined || e.op === "repair", { message: "Une taille de dégradation : seulement pour réparer." }),
+    z.object({
+      action: z.literal("create_illusion"),
+      who: z.string().min(1),
+      sense: z.enum(SENS_D_ILLUSION),
+      size_m: z.number().positive().max(60),
+      dc: zFormulaNode,
+      see_through: z.literal(true).optional(),
+    }),
+    z.object({
+      action: z.literal("travel_far"),
+      who: z.string().min(1),
+      to: z.enum(DESTINATIONS_LOINTAINES),
+      travelers: z.number().int().min(1).max(20),
+      familiarity: z.literal(true).optional(),
+    }).refine((e) => e.familiarity === undefined || e.to === "known_place", { message: "La table de familiarité ne vaut que pour un lieu connu." }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
     z
@@ -1047,6 +1118,9 @@ function resolveEffect(
       const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
       return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
     }
+    case "create_illusion":
+      // V4-116 (G2) : le DD de sauvegarde des sorts du lanceur, lu dans ses nombres.
+      return { resolved: { ...effect, dc: Math.max(1, Math.trunc(evalNumber(effect.dc, ctx, fired, rng))) }, branch: [] };
     case "end_effect": {
       // V4-112 (C20) : le niveau d'emplacement et le bonus d'incantation, lus dans les nombres de qui agit.
       const { spells, ...reste } = effect;

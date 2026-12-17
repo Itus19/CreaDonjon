@@ -153,6 +153,12 @@ export default function TriggerSandbox() {
         return `${effect.who} passe en zone « ${effect.zone} »`;
       case "teleport":
         return `${effect.who} se téléporte (${effect.range_m} m au plus)`;
+      case "object_effect":
+        return `${effect.who} : ${{ open: "ouvre", lock: "verrouille", repair: "répare", break: "brise" }[effect.op]} un objet du monde`;
+      case "create_illusion":
+        return `${effect.who} crée une illusion (${effect.sense}, ${effect.size_m} m, DD ${effect.dc})`;
+      case "travel_far":
+        return `${effect.who} part au loin (${effect.to}, ${effect.travelers} voyageurs au plus)`;
       case "spend_resource":
         return `${effect.who} dépense ${effect.amount} de « ${effect.key} »`;
       case "grant_inspiration":
