@@ -2,7 +2,7 @@
 
 import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -304,6 +304,8 @@ export default function InitiativeTracker({
     surLigne: (ligne) => {
       setCombatsList((prev) => (prev.some((c) => c.id === ligne.id) ? prev.map((c) => (c.id === ligne.id ? ligne : c)) : [ligne, ...prev]));
       setCombat((courant) => (courant && courant.id === ligne.id ? ligne : courant));
+      // V4-170 : une joueuse a demandé de finir son tour ; le serveur juge, puis passe le tour comme au clic.
+      if (ligne.turn_end_request && ligne.id === combat?.id) honorerFinDeTour(ligne.id, `${ligne.round}:${ligne.turn_index}`);
     },
     surChangement: () => {
       if (!combat) return;
@@ -476,6 +478,29 @@ export default function InitiativeTracker({
       poserCombat(await api.changerStatut(campaignId, combat.id, "draft", t("erreurGeste")));
     });
   }
+
+  /**
+   * V4-170 (ADR 0177) — la fin de tour demandée depuis un téléphone. Une fois
+   * par tour vu (le signal temps réel peut arriver deux fois) ; la route efface
+   * la demande d'une écriture conditionnelle, un second onglet n'y gagne rien.
+   */
+  const finsDeTourVues = useRef(new Set<string>());
+  function honorerFinDeTour(combatId: string, cle: string) {
+    if (finsDeTourVues.current.has(`${combatId}:${cle}`)) return;
+    finsDeTourVues.current.add(`${combatId}:${cle}`);
+    void executer(async () => {
+      const r = await api.honorerFinDeTour(campaignId, combatId, t("erreurGeste"));
+      if (r.kind !== "passee") return;
+      poserCombat(r.combat);
+      setSelectionId(participants[r.combat.turn_index]?.id ?? null);
+    });
+  }
+  // À l'ouverture d'un combat en cours, une demande déposée pendant que l'écran était fermé passe aussi.
+  const combatOuvertEnCours = combat?.status === "running" ? combat.id : null;
+  useEffect(() => {
+    if (combatOuvertEnCours) honorerFinDeTour(combatOuvertEnCours, "ouverture");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois par combat ouvert, pas à chaque rendu.
+  }, [combatOuvertEnCours]);
 
   async function changerTour(sens: "next" | "previous") {
     if (!combat) return;

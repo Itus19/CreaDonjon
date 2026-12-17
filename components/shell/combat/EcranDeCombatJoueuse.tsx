@@ -32,6 +32,7 @@ import type { InfosCombatJoueur } from "@/lib/ui/combatJoueur";
 import { cleBlessure } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisVue, type Point } from "@/lib/ui/planCombat";
 import { deplacerJeton, gesteDeMur } from "@/lib/ui/planCombatApi";
+import { demanderFinDeTour } from "@/lib/ui/finDeTourApi";
 import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
@@ -118,6 +119,7 @@ export default function EcranDeCombatJoueuse({
   const t = useTranslations("combatJoueur.ecran");
   const tb = useTranslations("bataille");
   const tj = useTranslations("combatJoueur");
+  const tv = useTranslations("voletCombat");
   const regles = useWorldRuleEntries(worldSlug);
   const moiId = moi?.id ?? null;
   // Même cache partagé que la barre de règles et le préchargement de la fiche : aucune lecture de plus au montage de la page.
@@ -170,6 +172,22 @@ export default function EcranDeCombatJoueuse({
   ).map((l) => (savoir[l.id] ? { ...l, savoir: savoir[l.id] } : l));
 
   /** V3.1-170 : elle ne déplace que SON jeton ; la route le revérifie (`set_own_position`). */
+  /** V4-170 : la demande part ; « Fin demandée… » s'affiche aussitôt, sans attendre la relecture de la vue. */
+  const [finEnvoyee, setFinEnvoyee] = useState<string | null>(null);
+  const [erreurFin, setErreurFin] = useState<string | null>(null);
+  async function finirMonTour(participantId: string) {
+    const cle = cleDuTour(combat);
+    setFinEnvoyee(cle);
+    setErreurFin(null);
+    try {
+      await demanderFinDeTour(campaignId, combat.id, { participantId, round: combat.round, turnIndex: combat.turnIndex }, tv("finDemandeeErreur"));
+    } catch (e) {
+      console.error("Fin de tour non demandée", e);
+      setFinEnvoyee(null);
+      setErreurFin(e instanceof Error ? e.message : tv("finDemandeeErreur"));
+    }
+  }
+
   const deplacer = moiId
     ? async (id: string, position: Point | null) => {
         // V4-182 : l'allure ou le saut choisis dans la capsule du tour partent avec le pas.
@@ -217,6 +235,11 @@ export default function EcranDeCombatJoueuse({
   const volet: ReactNode = moi ? (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <GestesDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moi={moi} onFait={onRelire} />
+      {erreurFin && (
+        <p role="alert" className="text-xs text-danger">
+          {erreurFin}
+        </p>
+      )}
       <div className="min-h-0 flex-1">
         <VoletDeCombat
           worldSlug={worldSlug}
@@ -232,6 +255,10 @@ export default function EcranDeCombatJoueuse({
             budget: moi.budget,
             vitesseMetres: vitesseApprise ?? reperes?.vitesseMetres ?? 0,
             reactionDepensee: reactionDepenseeDeMaLigne(moi, combat),
+            // V4-170 (ADR 0177) : à son tour, si la table le permet ; l'écran du MJ fait passer le tour.
+            ...(monTour && combat.status === "running" && combat.finDeTour?.permis
+              ? { onFinir: () => void finirMonTour(moi.id), finDeLaJoueuse: { demandee: combat.finDeTour?.demandee === true || finEnvoyee === cleDuTour(combat) } }
+              : {}),
           }}
           allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
           apresGeste={onRelire}

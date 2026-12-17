@@ -1,7 +1,8 @@
 import "server-only";
 import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
-import { lePartenaireSuit, selleApresUnePoussee } from "@/src/server/services/selleALaTable";
+import { lePartenaireSuit, profilDeLaLigne, selleApresUnePoussee } from "@/src/server/services/selleALaTable";
 import { z } from "zod";
+import type { Taille } from "@/src/core/rules/tailles";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
@@ -47,10 +48,13 @@ type TypedClient = SupabaseClient<Database>;
 
 /**
  * V4-181 — ce qu'un mur qui n'arrête que certains (Mur de vent) sait du pas posé à la main : ses états
- * (Forme gazeuse). Le vol ne se lit pas encore sur un pas posé à la table (l'allure en vol arrive avec V4-182).
+ * (Forme gazeuse). V4-186 : et s'il vole ce pas-ci (allure « vol » ou jeton en l'air, marque `en_vol`), avec sa taille.
  */
-function passantDe(etats: unknown): Passant {
-  return { etats: (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat) };
+function passantDe(etats: unknown, vol?: { vole: boolean; taille: Taille | null }): Passant {
+  return {
+    etats: (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat),
+    ...(vol?.vole ? { vole: true, ...(vol.taille ? { taille: vol.taille } : {}) } : {}),
+  };
 }
 
 export type MoveResult =
@@ -244,7 +248,9 @@ export async function moveParticipant(
       const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
       const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
       const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIds, callerIsGm: false });
-      if (murQuiBloqueLePas(scene.zones, before, params.position, passantDe(etats))) return { ok: false, reason: "wall" };
+      // V4-186 : le Mur de vent arrête son pas en vol s'il est de taille P ou moins (la taille de sa fiche, lue pour le vol).
+      const taille = ficheLue ? ficheLue.sheet.size.value : null;
+      if (murQuiBloqueLePas(scene.zones, before, params.position, passantDe(etats, { vole: autrement === "vol", taille }))) return { ok: false, reason: "wall" };
     }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
@@ -370,7 +376,20 @@ export async function moveParticipant(
           return null;
         })
       : null;
-  const murQuiArrete = zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, { ...passantDe(etats), type: typeBouge }) : null;
+  // V4-186 : en vol, la taille de la créature déplacée, seulement quand un mur n'arrête que les petits volants (Mur de vent).
+  const tailleEnVol =
+    autrement === "vol" && zones && ligneBougee && before && params.position && !objetDeSort && zones.scene.zones.some((z) => z.zone.wall?.bars?.flying_up_to)
+      ? ficheLue
+        ? ficheLue.sheet.size.value
+        : await profilDeLaLigne(supabase, ligneBougee, { worldId: zones.worldId, locale: "fr", callerIsGm, campaignId: params.campaignId })
+            .then((p) => p.taille)
+            .catch((e: unknown) => {
+              console.error("Taille de la créature déplacée illisible : Mur de vent ignoré", params.participantId, e);
+              return null;
+            })
+      : null;
+  const murQuiArrete =
+    zones && before && params.position && !objetDeSort ? murQuiBloqueLePas(zones.scene.zones, before, params.position, { ...passantDe(etats, { vole: autrement === "vol", taille: tailleEnVol }), type: typeBouge }) : null;
   // V4-193 (Cercle magique) : à pied, une créature des types retenus ne franchit pas la barrière ; le MJ qui la fait passer
   // la téléporte : sauvegarde de Charisme contre le DD figé (dés du serveur, règle 8). Ratée, elle revient à sa place.
   let barriere: { phrase: string; repoussee: boolean } | null = null;

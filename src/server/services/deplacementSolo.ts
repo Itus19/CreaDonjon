@@ -7,7 +7,7 @@ import { terrainDifficileDuLieu, terrainPourLePas, FACTEUR_TERRAIN_DIFFICILE, ty
 import type { Point } from "@/src/core/rules/geometry";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { tailleDe, TAILLE_PJ_PAR_DEFAUT, type Taille } from "@/src/core/rules/tailles";
-import { dansLaZone, MARQUE_FORME_GAZEUSE, sceneEn, toucheParLaZone, ventsContraires } from "@/src/core/rules/zones";
+import { dansLaZone, facteurDesZonesEn, MARQUE_FORME_GAZEUSE, ventsContraires, zonesDuPas } from "@/src/core/rules/zones";
 import type { RoomExposure } from "@/src/core/schemas/blocks/rooms";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { DIFFICULT_GROUND_WORDS_FR } from "@/src/i18n/fr";
@@ -85,11 +85,12 @@ export function facteurDesZonesPour(
 ): ((pt: Point) => number) | undefined {
   if (!z) return undefined;
   const creature = { id: porteurDeLaLigne(ligne, z.pcIds), team: campDeLaLigne(ligne, z.pcIds) };
-  const touchent = z.scene.zones.filter((zone) => zone.zone.scene?.difficult_terrain && toucheParLaZone(zone, creature, z.scene.campDe));
+  // V4-186 : aussi le mur qu'on traverse lentement (Mur d'épines : quatre mètres par mètre), pour tout le monde.
+  const touchent = zonesDuPas(z.scene.zones, creature, z.scene.campDe).filter((zone) => zone.zone.scene?.difficult_terrain || (zone.zone.wall?.movement_cost ?? 0) > 1);
   // V4-187 : marcher contre une Bourrasque coûte double, comme un terrain difficile.
   const contraires = trajet ? ventsContraires(z.scene.zones, trajet.de, trajet.vers) : [];
   if (touchent.length === 0 && contraires.length === 0) return undefined;
-  return (pt) => (sceneEn(touchent, pt).difficultTerrain || contraires.some((zone) => dansLaZone(zone, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
+  return (pt) => Math.max(facteurDesZonesEn(touchent, pt), contraires.some((zone) => dansLaZone(zone, pt)) ? FACTEUR_TERRAIN_DIFFICILE : 1);
 }
 
 /**
