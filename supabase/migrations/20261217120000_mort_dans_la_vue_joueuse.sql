@@ -145,7 +145,7 @@ begin
          -- V4-126 : le décalage du second tour (Réflexes de voleur) et sa marque une fois ouvert ; jamais pour un adversaire.
          case when p.ally then p.turn_usage -> 'once' ->> 'thief-thiefs-reflexes:offset' end,
          case when p.ally then p.turn_usage -> 'once' ->> 'thief-thiefs-reflexes:second_turn' end,
-         -- V4-175 (esquisse à choisir) : morte, et depuis combien de minutes de jeu (`null` : moment inconnu).
+         -- V4-175 (esquisse A) : morte, et depuis combien de minutes de jeu (`null` : moment inconnu).
          -- Rien de plus que ce que la table voit déjà (une ligne « hors de combat ») ; jamais pour une ligne masquée.
          m.date is not null,
          app.minutes_depuis_la_mort(m.date, v_maintenant)
