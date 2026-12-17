@@ -1,7 +1,12 @@
 import { coutLisible, chargesDuLancer, lancersDeLObjet, niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
-import { zActivationBlockData, zRuleResourcesBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { zActivationBlockData, zRuleResourcesBlockData, type Activation, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { armesAEnduire, estObjetJete } from "@/src/core/rules/objetsJetes";
+import { poisonsDuSac } from "@/src/core/rules/afflictions";
+import { zWeaponBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { formatFormulaNode } from "@/src/core/formula";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { classerSort, type BlocDeRegle, type GenreSort } from "./initiative";
 
 /**
@@ -99,4 +104,86 @@ export function objetsALaTable(items: readonly InventoryItem[], blocsDeRegle: Re
     });
   }
   return out;
+}
+
+/**
+ * V4-132 (ADR 0174), esquisse A choisie par l'auteur (14 décembre) : les objets jetés ou posés (fiole d'acide,
+ * poison, chausse-trappes) ont leur rangée dans le groupe « Objets », avec un bouton direct : « Lancer ▸ » (une
+ * cible à choisir), « Enduire ▸ », « Poser ▸ ». Le résumé se lit dans l'activation déjà chargée ; le serveur
+ * rejuge tout (`activateFeature`) et lance les dés.
+ */
+export interface ObjetJeteALaTable {
+  inventoryId: string;
+  cle: string;
+  ref: BlockReference;
+  qty: number;
+  activationId: string;
+  /** `coat` : une dose de poison (V4-94), enduite par sa route, pas par une activation (`activationId` vide). */
+  geste: "throw" | "coat" | "place";
+  /** « JS Dex · 2d6 acide », « JS Dex DD 15 », « action Bonus ». */
+  resume: string;
+}
+
+const CARAC_COURTE: Record<string, string> = { str: "For", dex: "Dex", con: "Con", int: "Int", wis: "Sag", cha: "Cha" };
+
+function resumeDuGeste(a: Activation, bloc: ActivationBlockData): { geste: ObjetJeteALaTable["geste"]; resume: string } {
+  const js = a.effects.find((e) => e.action === "saving_throw");
+  if (js && js.action === "saving_throw") {
+    const degats = (js.on_fail ?? []).find((e) => e.action === "deal_damage");
+    const quoi = degats && degats.action === "deal_damage" ? ` · ${formatFormulaNode(degats.amount)}${degats.damage_type ? ` ${(DAMAGE_TYPE_LABELS_FR[degats.damage_type] ?? degats.damage_type).toLowerCase()}` : ""}` : "";
+    return { geste: "throw", resume: `JS ${CARAC_COURTE[js.ability] ?? js.ability}${quoi}` };
+  }
+  if (a.effects.some((e) => e.action === "summon")) {
+    const coup = bloc.durable_effects.find((d) => d.zone)?.zone?.hits?.[0];
+    const dd = coup?.save?.dc.op === "num" ? ` DD ${coup.save.dc.value}` : "";
+    return { geste: "place", resume: coup?.save ? `JS ${CARAC_COURTE[coup.save.ability] ?? coup.save.ability}${dd}` : "" };
+  }
+  return { geste: "place", resume: "" };
+}
+
+/** Les objets du sac qui se jettent ou se posent : une rangée chacun (la première activation qui les consomme). */
+export function objetsJetesALaTable(items: readonly InventoryItem[], blocsDeRegle: Readonly<Record<string, readonly BlocDeRegle[]>>): ObjetJeteALaTable[] {
+  const out: ObjetJeteALaTable[] = [];
+  for (const item of items) {
+    const ref = refDe(item);
+    if (!ref || ref.kind !== "rule" || item.magic) continue;
+    const act = zActivationBlockData.safeParse(blocsDeRegle[ref.key]?.find((b) => b.blockType === "activation")?.data);
+    if (!act.success || !estObjetJete(act.data, ref.key)) continue;
+    const a = act.data.activations.find((x) => !x.trigger && x.cost.consume_item?.key === ref.key);
+    if (!a) continue;
+    out.push({ inventoryId: item.id, cle: ref.key, ref, qty: item.qty ?? 1, activationId: a.id, ...resumeDuGeste(a, act.data) });
+  }
+  return out;
+}
+
+/**
+ * V4-132 (ADR 0174) sur le modèle de V4-94 — les doses de poison du sac qui
+ * s'enduisent sur une arme (`voie` blessure) : une rangée « Enduire ▸ » chacune,
+ * dans le même groupe « Objets ». Le serveur (`POST …/actions/coat`) rejoue tout.
+ */
+export function poisonsALaTable(items: readonly InventoryItem[]): ObjetJeteALaTable[] {
+  return poisonsDuSac(items)
+    .filter((d) => d.poison.voie === "blessure")
+    .flatMap((d) => {
+      const ref = refDe(d.item);
+      return ref ? [{ inventoryId: d.item.id, cle: d.poison.cle, ref, qty: d.item.qty ?? 1, activationId: "", geste: "coat" as const, resume: "action Bonus" }] : [];
+    });
+}
+
+/**
+ * V4-132 — les armes tenues qu'un poison peut enduire (perforantes ou
+ * tranchantes), d'après les fiches d'arme déjà chargées : les pastilles de
+ * « Enduire ▸ ». Le serveur revérifie l'arme choisie.
+ */
+export function armesAEnduireALaTable(
+  objets: readonly { itemId: string; ref: BlockReference }[],
+  blocsDeRegle: Readonly<Record<string, readonly BlocDeRegle[]>>,
+): { itemId: string; ref: BlockReference }[] {
+  const sac = objets.map((o) => {
+    const bloc = o.ref.kind === "rule" ? blocsDeRegle[o.ref.key]?.find((b) => b.blockType === "weapon") : undefined;
+    const lu = bloc ? zWeaponBlockData.safeParse(bloc.data) : null;
+    return { id: o.itemId, equipped: true, arme: lu?.success ? { damageType: lu.data.damage.type?.toLowerCase() ?? null } : null };
+  });
+  const ids = new Set(armesAEnduire(sac).map((a) => a.id));
+  return objets.filter((o) => ids.has(o.itemId));
 }

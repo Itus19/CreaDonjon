@@ -246,7 +246,15 @@ export const zZoneHit = z
      * Se libérer de ses états : une action, un test (Force (Athlétisme) contre
      * le DD du sort pour la Toile) ; réussi, les états tombent.
      */
-    escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).max(30).optional(), dc: zFormulaNode }).optional(),
+    escape: z
+      .object({
+        ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+        skill: z.string().min(1).max(30).optional(),
+        dc: zFormulaNode,
+        /** V4-132 (Piège à mâchoires) : chaque test raté inflige ces dégâts à la créature retenue (dés du serveur). */
+        fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
+      })
+      .optional(),
     /**
      * V4-143 — où le coup frappe, pour un mur (`wall`) : dans le mur (défaut), ou
      * près de son côté actif (Mur de feu : « à 3 m ou moins de ce côté »).
@@ -291,6 +299,17 @@ export const zZoneHit = z
       .optional(),
     /** V4-181 : sur un échec, la créature est repoussée de tant de mètres le long de la ligne, loin de son départ (Bourrasque : 4,50 m). */
     push: z.object({ metres: z.number().positive().max(30) }).optional(),
+    /**
+     * V4-132 (Piège à mâchoires) : le coup referme la zone. Une sauvegarde
+     * ratée (ou un coup sans sauvegarde) la désarme : ce coup ne frappe plus
+     * personne ; la libération de la créature prise reste offerte.
+     */
+    springs: z.boolean().optional(),
+    /**
+     * V4-132 (règles 2014 : chausse-trappes, billes) : qui traverse la zone à
+     * la moitié de sa Vitesse n'a pas de jet. Le pas prudent coûte double.
+     */
+    half_speed_safe: z.boolean().optional(),
   })
   .refine((h) => h.damage !== undefined || (h.conditions ?? []).length > 0 || h.push !== undefined, { message: "Une zone qui agit inflige des dégâts, un état ou une poussée." });
 

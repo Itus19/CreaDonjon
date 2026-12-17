@@ -4,6 +4,7 @@ import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
+import { MARQUE_IMMOBILISE, MARQUE_PIEDS_BLESSES, MARQUE_PRIS_AU_PIEGE, PIEDS_BLESSES_METRES } from "./objetsJetes";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
@@ -76,10 +77,14 @@ export function pousseePossible(taille: string | null): boolean {
 export function vitesseRalentie(vitesseMetres: number, conditions: readonly string[]): number {
   // V4-125 : Visée appliquée met la Vitesse à 0 jusqu'à la fin du tour.
   if (conditions.includes(STEADY_AIM_MARKER)) return 0;
+  // V4-132 : chausse-trappes et piège à mâchoires.
+  if (conditions.includes(MARQUE_IMMOBILISE) || conditions.includes(MARQUE_PRIS_AU_PIEGE)) return 0;
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
   // V4-130 : Coup au jarret retire aussi 4,5 m (il s'ajoute au Ralentissement : deux effets différents).
   // V4-94 : l'Épuisement d'un PNJ (marque de sa ligne) retire 1,5 m par niveau.
-  const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions));
+  // V4-132 (SRD 5.1) : les pieds blessés par des chausse-trappes retirent 3 m, jusqu'à regagner un PV.
+  const blesse = conditions.includes(MARQUE_PIEDS_BLESSES) ? PIEDS_BLESSES_METRES : 0;
+  const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions) - blesse);
   return vitesseAuJarret(ralenti ? Math.max(0, epuise - RALENTISSEMENT_METRES) : epuise, conditions);
 }
 
@@ -197,7 +202,8 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
   return conditions.filter((c) => {
     if (brutales.has(c) || defensesMulti.has(c) || duMoine.has(c)) return true;
     // V4-152 : le Châtiment de protection tombe lui aussi au début du tour suivant de son porteur.
-    if (c === DODGE_MARKER || c === SHIELD_MARKER || c === MARQUE_CHATIMENT_DE_PROTECTION) return p.bearer !== undefined && p.bearer === p.startingSource;
+    // V4-132 : « Vitesse 0 jusqu'au début de son prochain tour » (chausse-trappes, piège à mâchoires).
+    if (c === DODGE_MARKER || c === SHIELD_MARKER || c === MARQUE_CHATIMENT_DE_PROTECTION || c === MARQUE_IMMOBILISE) return p.bearer !== undefined && p.bearer === p.startingSource;
     // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
     if (c === STEADY_AIM_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
     const aide = parseAideMarker(c);
@@ -215,6 +221,9 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_CHATIMENT_DE_PROTECTION) return "Châtiment de protection";
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
+  if (condition === MARQUE_IMMOBILISE) return "Vitesse 0";
+  if (condition === MARQUE_PRIS_AU_PIEGE) return "Pris au piège";
+  if (condition === MARQUE_PIEDS_BLESSES) return "Pieds blessés (−3 m)";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
   // V4-94 : l'Épuisement d'une créature, tenu sur sa ligne (« Épuisement 2 »).
   const epuise = epuisementDesEtats([condition]);

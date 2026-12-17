@@ -8,6 +8,7 @@ import { applyDamageToHp, grantTempHp } from "./tempHp";
 import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSaves";
 import { decisionDeChute, type OpResterA1 } from "./reactionsAuxEvenements";
 import { marqueDeDegats, TYPES_FR } from "./legendaires";
+import { MARQUE_PIEDS_BLESSES } from "./objetsJetes";
 
 /**
  * V3-B2 — Appliquer ce que le moteur PROPOSE.
@@ -243,11 +244,18 @@ function damageActor(actor: TurnActor, amount: number, critical = false): TurnAc
 }
 
 function healActor(actor: TurnActor, amount: number): TurnActor {
-  if (actor.deathSaves) {
-    const out = applyHealing({ hp: actor.hp, conditions: actor.conditions, deathSaves: actor.deathSaves }, amount);
-    return { ...actor, hp: out.hp, conditions: out.conditions, deathSaves: out.deathSaves };
+  const soigne = sansPiedsBlesses(actor);
+  if (soigne.deathSaves) {
+    const out = applyHealing({ hp: soigne.hp, conditions: soigne.conditions, deathSaves: soigne.deathSaves }, amount);
+    return { ...soigne, hp: out.hp, conditions: out.conditions, deathSaves: out.deathSaves };
   }
-  return { ...actor, hp: { ...actor.hp, current: Math.min(actor.hp.max, actor.hp.current + amount) } };
+  return { ...soigne, hp: { ...soigne.hp, current: Math.min(soigne.hp.max, soigne.hp.current + amount) } };
+
+  /** V4-132 (SRD 5.1) : regagner au moins un PV soigne les pieds blessés par des chausse-trappes. */
+  function sansPiedsBlesses(a: TurnActor): TurnActor {
+    const regagne = amount > 0 && a.hp.current < a.hp.max;
+    return regagne && a.conditions.includes(MARQUE_PIEDS_BLESSES) ? { ...a, conditions: a.conditions.filter((c) => c !== MARQUE_PIEDS_BLESSES) } : a;
+  }
 }
 
 export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[]): ApplyResult {

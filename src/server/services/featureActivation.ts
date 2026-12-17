@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
@@ -137,12 +138,18 @@ export interface ActivateFeatureSuccess {
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
    * restent au MJ) ; `save` n'est rempli que pour le MJ.
    */
-  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number } }[];
+  /** V4-132 (SRD 5.1) : `hit`, le verdict d'un jet d'attaque de l'activation (`null` : CA inconnue). */
+  targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
+/** V4-132 (SRD 5.1) : la liste fait-elle un jet d'attaque (la fiole lancée de 2014) ? La CA des cibles est alors lue. */
+function faitUneAttaque(effects: readonly EffectNode[]): boolean {
+  return effects.some((e) => e.action === "attack" || effectBranches(e).some((b) => faitUneAttaque(b)));
+}
+
 function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
@@ -233,7 +240,10 @@ export async function activateFeature(
     jetons = grantedActivations(effetsDuPorteur, params.entityId);
     return jetons;
   };
-  if (!params.spell && !possede) {
+  // V4-132 : un objet jeté ou posé (fiole d'acide, chausse-trappes) se joue tant qu'il est dans le sac ; son coût le consomme.
+  const objetTenu =
+    !params.spell && !possede && (ctx.inventoryData?.items ?? []).some((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === params.ruleKey && !(i.magic?.kind === "rule"));
+  if (!params.spell && !possede && !objetTenu) {
     // Une règle absente de la fiche ne se joue que par un jeton actif qui en accorde CETTE activation.
     const accordees = await lireJetons();
     if (!accordees.some((j) => j.ruleKey === params.ruleKey && j.activationId === params.activationId)) return { ok: false, reason: "feature_not_owned" };
@@ -243,6 +253,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
+  if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
@@ -478,6 +490,7 @@ export async function activateFeature(
   const abilities = savedAbilities(effectNodes);
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
   const selonLaTaille = JSON.stringify(effectNodes).includes('"advantage_if_size_at_least"');
+  const attaque = faitUneAttaque(effectNodes);
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -487,6 +500,8 @@ export async function activateFeature(
       const taille = (await targetProfileFor(supabase, { target: p, isPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).size;
       if (taille) numbers["size"] = (TAILLES as readonly string[]).indexOf(taille);
     }
+    // V4-132 (SRD 5.1) : un jet d'attaque se tranche contre la CA de la ligne ; inconnue, il reste sans verdict.
+    if (attaque && p.ac !== null) numbers["ac"] = p.ac;
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -954,11 +969,13 @@ export async function activateFeature(
   const targets = cibles.map((id) => {
     const key = `participant:${id}`;
     const sauvegarde = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === key);
+    const attaque = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack" && e.who === key);
     return {
       participantId: id,
       label: participants.find((p) => p.id === id)?.label ?? id,
       saved: sauvegarde ? sauvegarde.passed : null,
       applied: plan.plan.applied.filter((a) => a.bearer === key).map((a) => a.label),
+      ...(attaque ? { hit: attaque.hit } : {}),
       ...(params.callerIsGm && sauvegarde ? { save: { roll: sauvegarde.roll, total: sauvegarde.total, dc: sauvegarde.dc } } : {}),
     };
   });

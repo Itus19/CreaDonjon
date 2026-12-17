@@ -33,7 +33,7 @@ export interface CoupFige {
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
-  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number };
+  escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number; /** V4-132 : les dégâts d'un test raté (Piège à mâchoires). */ fail_damage?: { amount: FormulaNode; damage_type: string } };
   /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif ; V4-181 : ou dans une brèche. */
   where?: "inside" | "active_side" | "breach" | "near";
   /** V4-181 : la distance au mur d'un coup `near`. */
@@ -46,6 +46,10 @@ export interface CoupFige {
   hold?: TenueFigee;
   /** V4-187 : sur un échec, repoussée le long de la ligne (Bourrasque). */
   push?: { metres: number };
+  /** V4-132 : le coup referme la zone (Piège à mâchoires) : touché, il ne frappe plus. */
+  springs?: boolean;
+  /** V4-132 (règles 2014) : qui traverse à la moitié de sa Vitesse n'a pas de jet (chausse-trappes, billes). */
+  half_speed_safe?: boolean;
 }
 
 /** V4-181 — la tenue d'un état posé par un coup de zone, figée à la pose. */
@@ -83,6 +87,8 @@ export interface ZoneFigee {
   condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
+  /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
+  sprung?: boolean;
   /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
   drift?: NonNullable<ZoneBrick["drift"]>;
   /** V4-187 : une ligne dirigée depuis son porteur (Bourrasque) ; `aim`, sa direction en degrés une fois choisie. */
@@ -126,7 +132,14 @@ export const zZoneFigee = z.object({
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
         while_inside: z.boolean().optional(),
-        escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int() }).optional(),
+        escape: z
+          .object({
+            ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+            skill: z.string().min(1).optional(),
+            dc: z.number().int(),
+            fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
+          })
+          .optional(),
         where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
         reach: z.number().positive().optional(),
         layer: z.string().min(1).optional(),
@@ -150,6 +163,8 @@ export const zZoneFigee = z.object({
           })
           .optional(),
         push: z.object({ metres: z.number().positive() }).optional(),
+        springs: z.boolean().optional(),
+        half_speed_safe: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -173,6 +188,7 @@ export const zZoneFigee = z.object({
       trace: z.array(z.object({ x: z.number(), y: z.number() })).min(2).max(MAX_COUDES + 1).optional(),
     })
     .optional(),
+  sprung: z.boolean().optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -227,8 +243,19 @@ export function figerZone(
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
-            ...(h.escape ? { escape: { ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value } } : {}),
+            ...(h.escape
+              ? {
+                  escape: {
+                    ability: h.escape.ability,
+                    ...(h.escape.skill ? { skill: h.escape.skill } : {}),
+                    dc: evaluate(h.escape.dc, refs, SANS_DE, "roll").value,
+                    ...(h.escape.fail_damage ? { fail_damage: { amount: substituteRefs(h.escape.fail_damage.amount, refs), damage_type: h.escape.fail_damage.damage_type } } : {}),
+                  },
+                }
+              : {}),
             ...(h.where ? { where: h.where } : {}),
+            ...(h.springs ? { springs: true } : {}),
+            ...(h.half_speed_safe ? { half_speed_safe: true } : {}),
             ...(h.reach !== undefined ? { reach: h.reach } : {}),
             ...(h.layer ? { layer: h.layer } : {}),
             ...(h.needs_sight ? { needs_sight: true } : {}),
@@ -953,6 +980,16 @@ export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: st
   return z.zone.affects === "allies" ? allie : !allie;
 }
 
+/** V4-132 — le coup peut-il encore frapper ? Non, s'il referme la zone (`springs`) et qu'elle est déjà refermée. */
+export function coupArme(z: Pick<ZonePosee, "zone">, coup: CoupFige): boolean {
+  return !(coup.springs && z.zone.sprung);
+}
+
+/** V4-132 — le coup a-t-il refermé la zone ? Un coup `springs` raté (ou sans sauvegarde) la referme. */
+export function coupQuiReferme(coup: CoupFige, issue: Pick<IssueDuCoup, "reussie">): boolean {
+  return coup.springs === true && !issue.reussie;
+}
+
 /** La clé « une fois par tour » d'une zone et d'une créature, pour le compte du tour en cours. */
 export function cleDeZone(instanceId: string, creatureId: string): string {
   return `zone:${instanceId}:${creatureId}`;
@@ -988,7 +1025,7 @@ export function coupsALEntree(p: {
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
     // V4-193 : un coup par distance parcourue se compte à part (`coupsAuParcours`).
-    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres === undefined && prendLaCreature(h, p.creature));
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres === undefined && prendLaCreature(h, p.creature) && coupArme(z, h));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -1036,6 +1073,26 @@ export function coupsAuParcours(p: {
 }
 
 /**
+ * V4-132 (règles 2014) — le coup est-il évité par une créature qui traverse
+ * prudemment, à la moitié de sa Vitesse ? (« A creature moving through the area
+ * at half speed doesn't need to make the saving throw. ») Seulement les coups
+ * qui le disent (`half_speed_safe`) : en 2024, plus d'exception.
+ */
+export function evitePrudemment(coup: CoupFige, prudent: boolean): boolean {
+  return prudent && coup.half_speed_safe === true;
+}
+
+/**
+ * V4-132 — le premier point du trajet `avant → apres` où la créature entre
+ * dans la région du coup : là où elle s'arrête quand le coup la retient
+ * (chausse-trappes ratées, piège à mâchoires). `null` : le trajet n'y entre pas.
+ */
+export function pointDEntree(z: ZonePosee, coup: CoupFige, avant: Point, apres: Point): Point | null {
+  if (dansLaRegionDuCoup(z, coup, avant)) return null;
+  return echantillons(avant, apres).find((pt) => dansLaRegionDuCoup(z, coup, pt)) ?? null;
+}
+
+/**
  * Une zone qui se DÉPLACE sur une créature (les Esprits gardiens qui avancent
  * avec leur lanceur : « l'Émanation pénètre dans l'espace » de la créature) :
  * elle entre dans la zone sans bouger. Mêmes règles que `coupsALEntree`. La
@@ -1050,7 +1107,7 @@ export function coupsDeLaZoneQuiArrive(p: {
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {
-  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("enter"));
+  const coups = coupsActifs(p.zone).filter((h) => h.when.includes("enter") && coupArme(p.zone, h));
   if (coups.length === 0 || !p.centreAvant) return [];
   const avant: ZonePosee = { ...p.zone, centre: p.centreAvant };
   const out: CoupDue[] = [];
@@ -1079,7 +1136,7 @@ export function coupsDuMoment(p: {
   const pos = p.creature.pos;
   for (const z of p.zones) {
     // V4-143 : la région de chaque coup (dans le mur, ou près de son côté actif).
-    const coups = coupsActifs(z).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && dansLaRegionDuCoup(z, h, pos));
+    const coups = coupsActifs(z).filter((h) => h.when.includes(p.moment) && prendLaCreature(h, p.creature) && coupArme(z, h) && dansLaRegionDuCoup(z, h, pos));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // « une fois par tour » vaut aussi pour la fin du tour : celle qui est entrée ce tour n'est pas frappée deux fois.
     const cle = cleDeZone(z.instanceId, p.creature.id);
@@ -1170,6 +1227,8 @@ export interface Liberation {
   conditions: string[];
   /** V4-193 : la libération d'un effet qui dure (Frappe piégeuse) ; `zoneId` est alors l'instance de l'effet. */
   effet?: true;
+  /** V4-132 : les dégâts d'un test raté (Piège à mâchoires), lancés par le serveur. */
+  failDamage?: { amount: FormulaNode; damage_type: string };
 }
 
 /**
@@ -1196,10 +1255,67 @@ export function liberationsPossibles(zones: readonly ZonePosee[], creature: { po
     for (const h of z.zone.hits ?? []) {
       const portes = (h.conditions ?? []).filter((c) => creature.conditions.includes(c));
       if (!h.escape || portes.length === 0) continue;
-      out.push({ zoneId: z.instanceId, label: z.label, ability: h.escape.ability, ...(h.escape.skill ? { skill: h.escape.skill } : {}), dc: h.escape.dc, conditions: portes });
+      out.push({
+        zoneId: z.instanceId,
+        label: z.label,
+        ability: h.escape.ability,
+        ...(h.escape.skill ? { skill: h.escape.skill } : {}),
+        dc: h.escape.dc,
+        conditions: portes,
+        ...(h.escape.fail_damage ? { failDamage: h.escape.fail_damage } : {}),
+      });
     }
   }
   return out;
+}
+
+/** V4-132 — un piège refermé qu'une créature peut retendre (une action). */
+export interface Retension {
+  zoneId: string;
+  label: string;
+}
+
+/** La portée d'une main : retendre se fait à côté du piège (1,5 m de son bord). */
+const A_PORTEE_DE_MAIN = 1.5;
+
+/**
+ * Les pièges refermés qu'une créature peut retendre : une zone dont un coup
+ * `springs` l'a refermée, à portée de main de la créature, qui ne retient
+ * plus personne (une créature prise dedans, `prises`, l'en empêche), et que
+ * la créature elle-même ne retient pas.
+ */
+export function retensionsPossibles(
+  zones: readonly ZonePosee[],
+  creature: { pos: Point | null; conditions: readonly string[] },
+  prises: readonly { pos: Point | null; conditions: readonly string[] }[],
+): Retension[] {
+  const out: Retension[] = [];
+  if (!creature.pos) return out;
+  for (const z of zones) {
+    const coups = (z.zone.hits ?? []).filter((h) => h.springs);
+    if (!z.zone.sprung || coups.length === 0) continue;
+    if (!aPorteeDeMain(z, creature.pos)) continue;
+    const retient = (c: { pos: Point | null; conditions: readonly string[] }) => c.pos !== null && dansLaZone(z, c.pos) && coups.some((h) => (h.conditions ?? []).some((k) => c.conditions.includes(k)));
+    if (retient(creature) || prises.some(retient)) continue;
+    out.push({ zoneId: z.instanceId, label: z.label });
+  }
+  return out;
+}
+
+/** V4-132 — une créature à `pos` atteint-elle de la main l'objet qui porte la zone (1,5 m de son bord) ? */
+export function aPorteeDeMain(z: Pick<ZonePosee, "centre" | "zone">, pos: Point): boolean {
+  const portee = A_PORTEE_DE_MAIN + z.zone.area.size / 2;
+  return Math.hypot(pos.x - z.centre.x, pos.y - z.centre.y) <= portee + 1e-9;
+}
+
+/**
+ * V4-132 — la zone retient-elle une de ces créatures ? Elle y est, et porte un
+ * état qu'un coup de la zone pose et dont on doit se libérer (`escape`) : le
+ * loup pris dans le piège à mâchoires.
+ */
+export function zoneQuiRetient(z: ZonePosee, creatures: readonly { pos: Point | null; conditions: readonly string[] }[]): boolean {
+  const coups = (z.zone.hits ?? []).filter((h) => h.escape);
+  return creatures.some((c) => c.pos !== null && dansLaZone(z, c.pos) && coups.some((h) => (h.conditions ?? []).some((k) => c.conditions.includes(k))));
 }
 
 export interface IssueDuCoup {

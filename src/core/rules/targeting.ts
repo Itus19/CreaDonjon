@@ -118,6 +118,12 @@ export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement
   "land-natures-sanctuary": { placement: 36, parTour: 18 },
   // V4-193 : la meute d'Invocation d'animaux, posée à 18 m, déplacée de 9 m quand le lanceur se déplace ; elle frappe qui elle approche.
   "conjure-animals": { placement: 18, parTour: 9 },
+  // V4-132 : les objets posés (chausse-trappes, billes, piège à mâchoires) : à portée de main, puis immobiles.
+  caltrops: { placement: 1.5, parTour: 0 },
+  "ball-bearings": { placement: 3, parTour: 0 },
+  "hunting-trap": { placement: 1.5, parTour: 0 },
+  // SRD 5.1 : le sac de billes a sa propre clé.
+  "ball-bearings-bag-of-1000": { placement: 3, parTour: 0 },
 };
 
 /** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */

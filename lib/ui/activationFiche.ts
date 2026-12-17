@@ -235,6 +235,8 @@ export interface CibleResultat {
   saved: boolean | null;
   applied: string[];
   save?: { roll: number; total: number; dc: number };
+  /** V4-132 (SRD 5.1) : le verdict d'un jet d'attaque (la fiole lancée) ; `null` : CA inconnue. */
+  hit?: boolean | null;
 }
 
 export interface LigneResultat {

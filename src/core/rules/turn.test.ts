@@ -194,3 +194,12 @@ describe("la purete", () => {
     expect(JSON.stringify(state)).toBe(avant);
   });
 });
+
+describe("V4-132 (SRD 5.1) — les pieds blessés par des chausse-trappes", () => {
+  it("regagner un PV les soigne ; un soin sans effet (PV au maximum) non", () => {
+    const blesse = { ...actor(5), conditions: ["pieds-blesses", "prone"] };
+    expect(applyEffects(stateWith({ bram: blesse }), [{ action: "heal", who: "bram", amount: 1 }]).state.actors.bram!.conditions).toEqual(["prone"]);
+    const plein = { ...actor(12), conditions: ["pieds-blesses"] };
+    expect(applyEffects(stateWith({ bram: plein }), [{ action: "heal", who: "bram", amount: 3 }]).state.actors.bram!.conditions).toEqual(["pieds-blesses"]);
+  });
+});
