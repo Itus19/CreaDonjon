@@ -127,7 +127,7 @@ async function ecrirePlace(supabase: TypedClient, e: Ecrivain, ligne: CombatPart
  * allégée de son entité (lue signée pour une joueuse), ou son nom (un cheval :
  * G, 18 m). `null` : inconnues.
  */
-async function profilDeLaLigne(
+export async function profilDeLaLigne(
   supabase: TypedClient,
   ligne: CombatParticipantRow,
   p: { worldId: string; locale: Locale; callerIsGm: boolean; campaignId: string },
