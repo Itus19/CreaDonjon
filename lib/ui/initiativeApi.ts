@@ -92,6 +92,15 @@ export function changerTour(campaignId: string, combatId: string, direction: "ne
   return post<CombatRow>(`${base(campaignId)}/${combatId}/turn`, { direction }, parDefaut);
 }
 
+/** V4-170 (ADR 0177) : passer le tour qu'une joueuse a demandé de finir, si c'est bien le sien (jugé par le serveur). */
+export function honorerFinDeTour(
+  campaignId: string,
+  combatId: string,
+  parDefaut: string
+): Promise<{ kind: "aucune" } | { kind: "perimee" } | { kind: "passee"; combat: CombatRow }> {
+  return post(`${base(campaignId)}/${combatId}/turn/demande`, undefined, parDefaut);
+}
+
 export function annulerDerniereAction(campaignId: string, combatId: string, parDefaut: string): Promise<unknown> {
   return post<unknown>(`${base(campaignId)}/${combatId}/undo`, undefined, parDefaut);
 }

@@ -1171,6 +1171,7 @@ export type Database = {
           round: number
           session_id: string | null
           status: string
+          turn_end_request: Json | null
           turn_index: number
           updated_at: string
         }
@@ -1184,6 +1185,7 @@ export type Database = {
           round?: number
           session_id?: string | null
           status?: string
+          turn_end_request?: Json | null
           turn_index?: number
           updated_at?: string
         }
@@ -1197,6 +1199,7 @@ export type Database = {
           round?: number
           session_id?: string | null
           status?: string
+          turn_end_request?: Json | null
           turn_index?: number
           updated_at?: string
         }
@@ -3814,6 +3817,10 @@ export type Database = {
       set_own_initiative: {
         Args: { p_participant: string; p_value: number }
         Returns: Json
+      }
+      end_own_turn: {
+        Args: { p_participant: string; p_round: number; p_turn_index: number }
+        Returns: boolean
       }
       set_own_position: {
         Args: { p_participant: string; p_x: number; p_y: number }
