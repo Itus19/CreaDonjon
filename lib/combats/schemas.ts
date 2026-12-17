@@ -377,3 +377,12 @@ export const selleSchema = z
   .strict()
   .refine((s) => s.geste !== "monter" || s.montureId !== undefined, { message: "La monture manque." });
 export type SelleInput = z.infer<typeof selleSchema>;
+
+/** V4-191 : l'échange d'Initiative de Vigilant à la table (demander, garder, annuler, répondre). */
+export const vigilantSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("demander"), ligneId: z.string().uuid(), allieId: z.string().uuid() }),
+  z.object({ kind: z.literal("garder"), ligneId: z.string().uuid() }),
+  z.object({ kind: z.literal("annuler"), ligneId: z.string().uuid() }),
+  z.object({ kind: z.literal("repondre"), allieId: z.string().uuid(), accepte: z.boolean() }),
+]);
+export type VigilantInput = z.infer<typeof vigilantSchema>;

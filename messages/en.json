@@ -37,7 +37,6 @@
       "session_journal": "Session journal",
       "character": "Characters",
       "pj": "PCs",
-      "pnj": "NPCs",
       "location": "Locations",
       "faction": "Factions",
       "item": "Items",
@@ -1805,6 +1804,15 @@
       },
       "titre": "Weather computed by the engine"
     },
+    "vigilant": {
+      "titre": "Alert: swap your Initiative?",
+      "echanger": "Swap",
+      "echangerAvec": "Swap with {nom} ({rang})",
+      "neutralise": "Incapacitated",
+      "garder": "Keep {rang}",
+      "garderSans": "Keep my place",
+      "echec": "The swap could not be played."
+    },
     "jet": {
       "lancer": "Roll · {quoi}",
       "roule": "Rolling…",
@@ -2388,7 +2396,6 @@
     },
     "elements": {
       "pj": "Character sheets",
-      "pnj": "NPCs",
       "lieu": "Locations",
       "faction": "Factions",
       "objet": "Items",
@@ -3218,6 +3225,30 @@
       "aller": "Go to the combat",
       "plusTard": "In a moment"
     }
+  },
+  "vigilant": {
+    "titre": "Alert: swap your Initiative ({rang})?",
+    "titreSansRang": "Alert: swap your Initiative?",
+    "partenaire": "{nom} · {rang}",
+    "neutralise": "Incapacitated",
+    "leMjRepond": "the GM answers",
+    "echanger": "Swap",
+    "demander": "Ask",
+    "garder": "Keep",
+    "attente": "Waiting for {nom}…",
+    "annuler": "Cancel",
+    "titreDemande": "{nom} wants to swap Initiative with you",
+    "demande": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
+    "accepter": "Accept",
+    "refuser": "Decline",
+    "plusTard": "Later",
+    "echec": "The Initiative swap could not be sent.",
+    "etiquette": "Alert: swap",
+    "etiquetteAria": "Alert: swap {nom}'s Initiative",
+    "choixTitre": "{nom} swaps Initiative with",
+    "garderRang": "Keep {rang}",
+    "demandeMj": "{nom} asks to swap",
+    "fermer": "Close"
   },
   "reactions": {
     "titreBandeau": "Reaction available",

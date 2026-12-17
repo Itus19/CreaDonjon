@@ -14,11 +14,12 @@ import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import PastilleJet from "@/components/solo/PastilleJet";
+import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
-import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
@@ -148,6 +149,9 @@ export default function SoloScreen({
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
   const [feuilleConsequences, setFeuilleConsequences] = useState(false);
   const [sceneView, setSceneView] = useState(scene);
+  // V4-191 : la question de Vigilant posée après l'Initiative, et ce que sa réponse a fait (une ligne par fait).
+  const [vigilant, setVigilant] = useState<QuestionVigilantSolo | null>(null);
+  const [faitsVigilant, setFaitsVigilant] = useState<string[]>([]);
   // V3.2-230 : la phrase d'une réponse rapide de la ligne de voyage, jouée par la barre comme une action libre.
   const [texteAEnvoyer, setTexteAEnvoyer] = useState<{ id: number; texte: string } | null>(null);
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
@@ -266,6 +270,8 @@ export default function SoloScreen({
     if (tour.time) definirHeure(tour.time);
     if (tour.scene) apresChangementDeScene(tour.scene);
     setPending(tour.chained);
+    setFaitsVigilant([]);
+    if (tour.vigilant) setVigilant(tour.vigilant);
     void apresGeste();
     // V3.2-20 : le dé est déjà à l'écran ; le récit arrive ensuite, avec l'attente visible du fil.
     if (!tour.record.eventId) return;
@@ -277,6 +283,14 @@ export default function SoloScreen({
     if (recit.time) definirHeure(recit.time);
     if (recit.scene) apresChangementDeScene(recit.scene);
     await apresGeste();
+  }
+
+  /** V4-191 : le choix de Vigilant est fait : la carte se ferme, les plus rapides ont joué, l'attaque reste à lancer. */
+  function apresVigilant(reponse: ReponseVigilantSolo) {
+    setVigilant(null);
+    setFaitsVigilant(reponse.faits);
+    setPending(reponse.chained);
+    void apresGeste();
   }
 
   /** V3.2-213 : l'ouverture que l'IA n'a pas racontée au départ, redemandée depuis le fil. */
@@ -302,6 +316,7 @@ export default function SoloScreen({
       return;
     }
     setPending(null);
+    if (reponse.vigilant) setVigilant(reponse.vigilant);
     if (reponse.narration !== null || reponse.sansNarration) {
       setNarrationEtat(reponse.narration !== null ? "repond" : (reponse.sansNarration ?? "echec"));
       setNarrationDetail(reponse.narration !== null ? undefined : reponse.sansNarrationDetail);
@@ -479,6 +494,18 @@ export default function SoloScreen({
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),
               et V4-119 quand un dé lancé depuis la fiche ou l'outil attend « Relancer » ou « Garder ». */}
+          {vigilant && (
+            <div className="mt-2 flex flex-col items-stretch gap-2">
+              <QuestionVigilant campaignId={campaignId} question={vigilant} onRepondu={apresVigilant} />
+            </div>
+          )}
+          {faitsVigilant.length > 0 && (
+            <div className="mt-2 flex flex-col gap-1 text-sm text-ink-muted" role="status">
+              {faitsVigilant.map((fait, i) => (
+                <p key={i}>{fait}</p>
+              ))}
+            </div>
+          )}
           {pending && (
             <div className="mt-2 flex flex-col items-stretch gap-2">
               {pending.player_action_text && <p className="max-w-[85%] self-end rounded-lg rounded-br-sm border border-players bg-panel-raised px-3 py-1 text-sm text-ink">{pending.player_action_text}</p>}
@@ -492,6 +519,7 @@ export default function SoloScreen({
                 actions={data.catalog.actions}
                 onEncaisse={(tour) => void apresJet(tour)}
                 onRejoue={(reponse, recit) => void apresRejeu(reponse, recit)}
+                bloquee={vigilant !== null}
               />
             </div>
           )}
@@ -551,6 +579,7 @@ export default function SoloScreen({
           onPendingChange={setPending}
           onActed={apresGeste}
           onSceneMoved={apresChangementDeScene}
+          onVigilant={setVigilant}
           onEnCours={setTourEnCours}
           onNarration={(raison, detail) => {
             setNarrationEtat(raison ?? "repond");

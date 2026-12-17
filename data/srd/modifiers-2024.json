@@ -730,7 +730,7 @@
     ]
   },
   "thief-use-magic-device": {
-    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois (limite verifiee a l'harmonisation, `setItemEquipped`). Les charges : lacune dans playable-2024.json (V4-111).",
+    "_regle": "Utilisation d'objets magiques (Voleur 13, V4-125) : quatre objets harmonises a la fois (limite verifiee a l'harmonisation, `setItemEquipped`). V4-191 : le d6 a chaque usage qui paie des charges d'objet (activation d'objet, sort lance depuis un objet), sur un 6 aucune charge (`utilisationDObjetsMagiques.ts`).",
     "modifiers": [
       {
         "target": "attunement_slots",
@@ -1772,6 +1772,19 @@
         "target": "attacks_per_action.pact",
         "op": "max",
         "value": 3
+      }
+    ]
+  },
+  "alert": {
+    "_regle": "V4-191 — Vigilant (don d'origine), Maîtrise de l'Initiative : le bonus de maîtrise s'ajoute au jet d'Initiative. L'échange d'Initiative est joué en code (V4-191).",
+    "modifiers": [
+      {
+        "target": "initiative",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "proficiency"
+        }
       }
     ]
   }

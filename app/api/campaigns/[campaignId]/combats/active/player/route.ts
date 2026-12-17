@@ -25,12 +25,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
 
-  const view = await getPlayerCombatView(supabase, parsed.data.campaignId);
+  const view = await getPlayerCombatView(supabase, parsed.data.campaignId, user.id);
   if (view.kind === "forbidden") {
     return NextResponse.json({ error: "Réservé aux membres de la campagne." }, { status: 403 });
   }
   if (view.kind === "none") {
     return NextResponse.json({ combat: null, participants: [] }, { status: 200 });
   }
-  return NextResponse.json({ combat: view.combat, participants: view.participants }, { status: 200 });
+  return NextResponse.json({ combat: view.combat, participants: view.participants, ...(view.vigilant ? { vigilant: view.vigilant } : {}) }, { status: 200 });
 }

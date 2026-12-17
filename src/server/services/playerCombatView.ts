@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { getActiveCombatForCampaign, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { vueVigilantDeLaJoueuse, type VueVigilant } from "@/src/server/services/vigilantTable";
 import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import {
   orderPlayerCombatView,
@@ -25,6 +26,8 @@ export type PlayerCombatViewResult =
       kind: "ok";
       combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean };
       participants: PlayerCombatParticipant[];
+      /** V4-191 : la fenêtre de Vigilant de cette joueuse (avant le premier tour seulement) ; absent sinon. */
+      vigilant?: VueVigilant;
     };
 
 const WOUNDS: readonly WoundState[] = ["unhurt", "hurt", "bloodied", "down"];
@@ -92,7 +95,7 @@ function toRow(row: PlayerCombatViewRow, stamp: string, round: number): PlayerCo
  * Coût (QUOTAS) : deux lectures (le combat, la vue) par appel, plus la
  * campagne pour la garde.
  */
-export async function getPlayerCombatView(supabase: TypedClient, campaignId: string): Promise<PlayerCombatViewResult> {
+export async function getPlayerCombatView(supabase: TypedClient, campaignId: string, userId?: string): Promise<PlayerCombatViewResult> {
   // Lisible des seuls membres du monde (RLS `campaigns_select`) : sinon, refus.
   const campaign = await getCampaignById(supabase, campaignId);
   if (!campaign) return { kind: "forbidden" };
@@ -102,7 +105,11 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
   // V3.1-38 : un combat suspendu n'est plus en cours pour les joueuses — elles retrouvent leur fiche.
   if (!combat || combat.status === "paused") return { kind: "none" };
 
-  const rows = await listPlayerCombatViewRows(supabase, combat.id);
+  // V4-191 : la fenêtre de Vigilant ne coûte une lecture de plus qu'avant le premier tour.
+  const [rows, vigilant] = await Promise.all([
+    listPlayerCombatViewRows(supabase, combat.id),
+    userId ? vueVigilantDeLaJoueuse(supabase, { campaignId, combat, userId }) : Promise.resolve(null),
+  ]);
   if (rows === null) return { kind: "forbidden" };
 
   return {
@@ -125,5 +132,6 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
     },
     // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
     participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),
+    ...(vigilant ? { vigilant } : {}),
   };
 }

@@ -51,6 +51,7 @@ import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rule
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
+import { offreVigilant, VIGILANT } from "@/src/core/rules/vigilant";
 import { CLE_DECALAGE_SECOND_TOUR, ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -381,9 +382,14 @@ export async function addEntityParticipant(
   });
   // V4-126 : un Voleur ajouté en cours de combat a sa seconde ligne du round 1 aussitôt : son décalage se note
   // avec la fiche déjà lue (une écriture, seulement s'il a la règle). Sans elle, rien : le « Tour suivant » note 0.
-  if (ctx.sheet.secondTurnOffset > 0) {
+  // V4-191 : Vigilant reçoit l'offre d'échanger son Initiative, dans la même écriture.
+  const vigilant = ctx.sheet.features.some((f) => f.key === VIGILANT);
+  if (ctx.sheet.secondTurnOffset > 0 || vigilant) {
     const usage = turnUsageOf(ligne.turn_usage);
-    const turnUsage = { ...usage, once: { ...usage.once, [CLE_DECALAGE_SECOND_TOUR]: String(ctx.sheet.secondTurnOffset) } };
+    let once = usage.once;
+    if (ctx.sheet.secondTurnOffset > 0) once = { ...once, [CLE_DECALAGE_SECOND_TOUR]: String(ctx.sheet.secondTurnOffset) };
+    if (vigilant) once = offreVigilant(once);
+    const turnUsage = { ...usage, once };
     await updateCombatParticipant(supabase, ligne.id, { turnUsage: turnUsage as unknown as Json });
     return { ...ligne, turn_usage: turnUsage as unknown as Json };
   }
