@@ -5,6 +5,7 @@ import { reveilleParUneAction } from "./durableEffects";
 import { rollBonus } from "./sheet";
 import { objetDeMetal } from "./armesEtArmures";
 import { vitesseDeVol } from "./npcPlanMoves";
+import { resolveEffectList, type EffectNode } from "./triggers";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
@@ -22,6 +23,10 @@ import {
   typeDOrigineDraconique,
   avecOrigineDraconique,
   vueDuCoeurDe,
+  cauchemarDe,
+  issueDuCauchemar,
+  elanDIngeniositeDe,
+  elanSauveLeJet,
   marqueDeCoeurLu,
   estAttirePar,
   marqueDAttirance,
@@ -804,5 +809,44 @@ describe("V4-184 — l'Animation des arbres du sylvanien", () => {
     const arbres = [arbre("loin", 40), arbre("a", 10), arbre("b", 2), arbre("c", 16)];
     expect(arbresAAnimer(p, arbres, { x: 0, y: 0.5 }, [{ x: 17, y: 0.5 }]).map((a) => a.id)).toEqual(["c", "a"]);
     expect(estUnArbreAnime([marqueDArbreAnime("p-s")])).toBe(true);
+  });
+});
+
+describe("V4-184 — le Cauchemar de l'incube", () => {
+  const CAUCHEMAR = {
+    name: "Nightmare (Recharge 6)",
+    text: "Wisdom Saving Throw: DC 15, one creature the incubus can see within 60 feet. Failure: If the target has 20 Hit Points or fewer, it has the Unconscious condition for 1 hour, until it takes damage, or until a creature within 5 feet of it takes an action to wake it. Otherwise, the target takes 18 (4d8) Psychic damage.",
+  };
+  it("Sagesse DD 15 à 18 m ; 20 PV ou moins, le sommeil d'une heure ; au-delà, 4d8 psychiques", () => {
+    const p = cauchemarDe([CAUCHEMAR])!;
+    expect(p).toEqual({ nom: "Nightmare (Recharge 6)", ability: "wis", dc: 15, portee: 18, seuil: 20, rounds: 600, des: { count: 4, faces: 8, bonus: 0 }, type: "psychic" });
+    expect(actionADeclencheur(CAUCHEMAR)).toBe(true);
+    expect(issueDuCauchemar(p, 20)).toBe("endort");
+    expect(issueDuCauchemar(p, 21)).toBe("blesse");
+  });
+});
+
+describe("V4-184 — l'Élan d'ingéniosité du sphinx merveilleux", () => {
+  const ELAN = { name: "Burst of Ingenuity (2/Day)", text: "Trigger: The sphinx or another creature within 30 feet makes an ability check or a saving throw. Response: The sphinx adds 2 to the roll." };
+  const st: EffectNode = { action: "saving_throw", who: "garde", ability: "wis", dc: { op: "num", value: 13 }, on_fail: [{ action: "apply_condition", who: "garde", key: "charmed" }] };
+  it("+2 à 9 m, sur l'usage « burst-of-ingenuity »", () => {
+    expect(elanDIngeniositeDe([ELAN])).toEqual({ nom: "Burst of Ingenuity (2/Day)", cle: "burst-of-ingenuity", bonus: 2, portee: 9 });
+    expect(actionADeclencheur(ELAN)).toBe(true);
+    expect(elanSauveLeJet(11, 13, 2)).toBe(true);
+    expect(elanSauveLeJet(10, 13, 2)).toBe(false);
+    expect(elanSauveLeJet(13, 13, 2)).toBe(false);
+  });
+  it("l'exécuteur : seulement quand il change l'issue, une fois par réaction", () => {
+    const ctx = (bonus: number) => ({ actors: { garde: { conditions: [], features: [], numbers: { "save.wis": bonus }, ingenuity: { source: "participant:sphinx", bonus: 2, left: 1 } } } });
+    // d20 = 10 : 10 + 1 = 11, raté de 2 ; l'élan le fait réussir, la branche d'échec ne part pas.
+    const sauve = resolveEffectList([st], ctx(1), { event: "spell_cast", subject: "pj" }, { nextInt: () => 9 });
+    expect(sauve[0]).toMatchObject({ passed: true, total: 13, ingenuity: "participant:sphinx" });
+    expect(sauve.some((e) => e.action === "apply_condition")).toBe(false);
+    // Raté de 3 : rien ; réussi : rien non plus.
+    expect(resolveEffectList([st], ctx(0), { event: "spell_cast", subject: "pj" }, { nextInt: () => 9 })[0]).toMatchObject({ passed: false, total: 10 });
+    expect("ingenuity" in resolveEffectList([st], ctx(5), { event: "spell_cast", subject: "pj" }, { nextInt: () => 9 })[0]!).toBe(false);
+    // Deux ratés de peu dans le même lot : sa seule réaction n'en sauve qu'un.
+    const deux = resolveEffectList([st, st], ctx(1), { event: "spell_cast", subject: "pj" }, { nextInt: () => 9 });
+    expect(deux.filter((e) => e.action === "saving_throw").map((e) => (e.action === "saving_throw" ? e.passed : null))).toEqual([true, false]);
   });
 });

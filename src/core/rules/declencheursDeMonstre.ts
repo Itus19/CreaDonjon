@@ -1321,6 +1321,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     auraDeTenebresDe([a]) !== null ||
     vueDuCoeurDe([a]) !== null ||
     animationDesArbresDe([a]) !== null ||
+    cauchemarDe([a]) !== null ||
+    elanDIngeniositeDe([a]) !== null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
     /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text) ||
     /^(First|Second|Third) Roar$/i.test(a.name.trim()) ||
@@ -1530,4 +1532,87 @@ export function arbresAAnimer<T extends Rect>(p: ProfilDAnimationDesArbres, arbr
   const aPortee = arbres.filter((a) => distanceAuRect(ici, a) <= p.portee + 0.01);
   const pres = (a: T) => (ennemis.length === 0 ? 0 : Math.min(...ennemis.map((e) => distanceAuRect(e, a))));
   return [...aPortee].sort((a, b) => pres(a) - pres(b)).slice(0, p.nombre);
+}
+
+// ---------------------------------------------------------------------------
+// Le Cauchemar (incube)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDeCauchemar {
+  nom: string;
+  ability: Ability;
+  dc: number;
+  /** La portée, en mètres (« within 60 feet »). */
+  portee: number;
+  /** À ce nombre de points de vie ou moins, la cible qui rate s'endort ; au-delà, elle subit les dégâts. */
+  seuil: number;
+  /** La durée du sommeil, en rounds (1 heure). */
+  rounds: number;
+  des: { count: number; faces: number; bonus: number };
+  type: string;
+}
+
+const CAUCHEMAR_EN =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+), one creature the [\w' -]+? can see within (\d+) feet\. Failure: If the target has (\d+) Hit Points or fewer, it has the Unconscious condition for 1 hour, until it takes damage, or until a creature within 5 feet of it takes an action to wake it\. Otherwise, the target takes \d+ \((\d+)d(\d+)(?: ?\+ ?(\d+))?\) (\w+) damage\.?$/i;
+
+/**
+ * V4-184 — le Cauchemar de l'incube (action bonus, Recharge 6) : une sauvegarde à 18 m ; ratée, la cible à 20 PV ou
+ * moins s'endort une heure (Inconscient, réveillée par des dégâts ou par une action d'une créature à son contact),
+ * une autre subit 4d8 dégâts psychiques.
+ */
+export function cauchemarDe(actions: readonly ActionDeFiche[]): ProfilDeCauchemar | null {
+  for (const a of actions) {
+    const m = CAUCHEMAR_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    const ability = m ? CARACS[m[1]!.toLowerCase()] : undefined;
+    if (!m || !ability) continue;
+    return {
+      nom: a.name,
+      ability,
+      dc: Number(m[2]),
+      portee: pieds(Number(m[3])),
+      seuil: Number(m[4]),
+      rounds: 600,
+      des: { count: Number(m[5]), faces: Number(m[6]), bonus: m[7] ? Number(m[7]) : 0 },
+      type: m[8]!.toLowerCase(),
+    };
+  }
+  return null;
+}
+
+/** V4-184 : ce que fait le Cauchemar raté à une cible qui a tant de points de vie : l'endormir, ou la blesser. */
+export function issueDuCauchemar(p: Pick<ProfilDeCauchemar, "seuil">, pvDeLaCible: number): "endort" | "blesse" {
+  return pvDeLaCible <= p.seuil ? "endort" : "blesse";
+}
+
+// ---------------------------------------------------------------------------
+// L'Élan d'ingéniosité (sphinx merveilleux)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDElanDIngeniosite {
+  nom: string;
+  /** La clé de son usage (2/jour). */
+  cle: string;
+  /** Ce qu'il ajoute au jet. */
+  bonus: number;
+  /** La portée, en mètres, autour de lui (« within 30 feet »). */
+  portee: number;
+}
+
+const ELAN_EN = /^Trigger: The [\w' -]+? or another creature within (\d+) feet makes an ability check or a saving throw\. Response: The [\w' -]+? adds (\d+) to the roll\.?$/i;
+
+/** V4-184 — l'Élan d'ingéniosité du sphinx merveilleux (réaction, 2/jour) : +2 au test ou à la sauvegarde d'une créature à 9 m, ou au sien. */
+export function elanDIngeniositeDe(reactions: readonly ActionDeFiche[]): ProfilDElanDIngeniosite | null {
+  for (const a of reactions) {
+    const m = ELAN_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (m) return { nom: a.name, cle: abilityKey(a.name), bonus: Number(m[2]), portee: pieds(Number(m[1])) };
+  }
+  return null;
+}
+
+/**
+ * V4-184 : le sphinx ajoute son élan seulement quand il change l'issue (choix d'auteur : sa réaction et un usage sur
+ * deux par jour ne se gaspillent pas sur un jet déjà réussi). Vrai si le jet raté de `total` contre `dc` passe avec lui.
+ */
+export function elanSauveLeJet(total: number, dc: number, bonus: number): boolean {
+  return total < dc && total + bonus >= dc;
 }

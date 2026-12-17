@@ -126,6 +126,9 @@ import {
   vueDuCoeurDe,
   marqueDeCoeurLu,
   type ProfilDeVueDuCoeur,
+  cauchemarDe,
+  issueDuCauchemar,
+  type ProfilDeCauchemar,
   type ProfilDAuraDeTenebres,
   type ProfilDeRugissements,
   estAttirePar,
@@ -451,6 +454,7 @@ async function jouerTourDesPnjSansSelles(
   const rugissements = new Map<string, ProfilDeRugissements>();
   /** V4-184 : la Vue du cœur (esprit follet), par fiche. */
   const vuesDuCoeur = new Map<string, ProfilDeVueDuCoeur>();
+  const cauchemars = new Map<string, ProfilDeCauchemar>();
   /** V4-184 : l'Animation des arbres (sylvanien), par fiche. */
   const animationsDesArbres = new Map<string, ProfilDAnimationDesArbres>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
@@ -530,6 +534,8 @@ async function jouerTourDesPnjSansSelles(
     if (rugir) rugissements.set(b.entity_id, rugir);
     const vue = vueDuCoeurDe(parsed.data.actions);
     if (vue) vuesDuCoeur.set(b.entity_id, vue);
+    const cauchemar = cauchemarDe(enBonusDeLaFiche);
+    if (cauchemar) cauchemars.set(b.entity_id, cauchemar);
     const animation = animationDesArbresDe(parsed.data.actions);
     if (animation) animationsDesArbres.set(b.entity_id, animation);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
@@ -2416,6 +2422,7 @@ async function jouerTourDesPnjSansSelles(
       restrictions?: ActionRestriction[];
       finDuProchainTourDuPorteur?: true;
       rounds?: number;
+      finSurDegats?: true;
     },
   ) => {
     const parEntite = ligne.id === pj.id && pj.entity_id !== null;
@@ -2785,6 +2792,44 @@ async function jouerTourDesPnjSansSelles(
         : `${pnj.label} sonde le cœur de ${cible.label} (${abilityName(v.nom)} ; sauvegarde de ${ABILITY_LABELS[v.ability]} : ${lu}) et connaît désormais ses émotions et son alignement.`
     );
     return true;
+  };
+  /**
+   * V4-184 — le Cauchemar de l'incube, son action bonus (Recharge 6) : un ennemi debout et éveillé à sa portée (18 m
+   * sur le plan ; sans plan, toujours), celui à 20 PV ou moins d'abord, puis le personnage, fait une sauvegarde de
+   * Sagesse. Ratée : à 20 PV ou moins, il s'endort une heure (Inconscient tenu par un effet que des dégâts font
+   * tomber, et qu'une action à son contact secoue : `reveilleParUneAction`) ; sinon, 4d8 dégâts psychiques. Vrai si le
+   * tour s'arrête (une réaction du personnage aux dégâts subis).
+   */
+  const cauchemar = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const c = pnj.entity_id ? cauchemars.get(pnj.entity_id) : undefined;
+    if (!c || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    const cle = abilityKey(c.nom);
+    if (!usageDisponible(pnj)(cle)) return false;
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const cible = lignes
+      .filter((l) => l.id !== pnj.id && campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l) && !clesDEtats(l).includes("unconscious") && loin(l) <= c.portee + 0.01)
+      .sort((a, b) => Number(issueDuCauchemar(c, pv.get(b.id) ?? 0) === "endort") - Number(issueDuCauchemar(c, pv.get(a.id) ?? 0) === "endort") || Number(b.id === pj.id) - Number(a.id === pj.id))[0];
+    if (!cible) return false;
+    depenserActionBonus(pnj, cle);
+    const nom = abilityName(c.nom);
+    const jet = resoudreJetPnj(await sauvegardeDe(cible, c.ability), c.dc, serverRng, null);
+    const lu = `sauvegarde de ${ABILITY_LABELS[c.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${c.dc}`;
+    if (jet.reussi) {
+      faits.push(`${pnj.label} plonge ${cible.label} dans un cauchemar (${nom}, action bonus ; ${lu}) : ${cible.label} s'en arrache.`);
+      return false;
+    }
+    if (issueDuCauchemar(c, pv.get(cible.id) ?? 0) === "endort") {
+      await toucher(cible, 0, ["unconscious"]);
+      await tenirLEtatDuSort(cible, { sortKey: cle, nom, etats: ["unconscious"], concentration: false, repete: null, lanceurId: pnj.id, rounds: c.rounds, finSurDegats: true });
+      faits.push(`${pnj.label} plonge ${cible.label} dans un cauchemar (${nom}, action bonus ; ${lu}) : ${cible.label} sombre dans un sommeil agité pour une heure, jusqu'à subir des dégâts ou qu'une créature à son contact l'éveille.`);
+      return false;
+    }
+    let degats = c.des.bonus;
+    for (let i = 0; i < c.des.count; i++) degats += serverRng.nextInt(c.des.faces) + 1;
+    faits.push(`${pnj.label} plonge ${cible.label} dans un cauchemar (${nom}, action bonus ; ${lu}) : ${degats} dégâts ${DAMAGE_TYPE_LABELS_FR[c.type] ?? c.type}.`);
+    if (cible.id === pj.id) return degatsSansAttaqueSurLePj(pnj, degats, c.type, `${nom} de ${pnj.label} atteint ${pj.label}`);
+    await toucher(cible, degats, [], [c.type]);
+    return false;
   };
   /**
    * V4-184 — les Rugissements du sphinx valeureux, son action tant qu'un usage reste : le rugissement qui vient (ses
@@ -4361,6 +4406,8 @@ async function jouerTourDesPnjSansSelles(
     if (!sansBonus) await rallumerSaFlamme(pnj);
     // V4-184 : Gémissement (action bonus) : effrayés jusqu'à la fin de son prochain tour, ceux qui ne s'en sont pas encore immunisés.
     if (!sansBonus && (await capaciteBonus(pnj))) break;
+    // V4-184 : le Cauchemar de l'incube (action bonus, Recharge 6) : endormi à 20 PV ou moins, blessé sinon.
+    if (!sansBonus && (await cauchemar(pnj))) break;
     // V4-184 : le Cri de guerre (géant du givre) ; l'avantage de son cri d'avant tombe ici, au début de son tour.
     await criDeGuerre(pnj, allies, sansBonus);
     // V4-184 : Ramener (ettercap, action bonus) : la proie entravée par sa toile, tirée vers lui.

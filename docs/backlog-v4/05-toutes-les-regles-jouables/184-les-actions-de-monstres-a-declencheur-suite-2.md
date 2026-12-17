@@ -182,3 +182,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Sans plan, le sylvanien n'anime rien.
   - Les arbres ne s'arrêtent pas quand le sylvanien meurt ou s'éloigne de plus de 36 m. Ils gardent son Intelligence et son Charisme. Le meuble « arbre » reste sur le plan.
   - **Création de spectre (âme-en-peine), non faite** : un spectre n'est pas une ligne de la même fiche. Il faudrait une ligne de combat tirée d'une fiche du SRD sans entité du wiki, que le tour solo ne sait pas encore jouer. C'est à ouvrir en ticket à part, avec les autres créatures qui en appellent d'autres.
+
+**Ce qui a été fait, suite (17 décembre 2026, 29e tour de la PR 381).**
+- **Cauchemar de l'incube** (`cauchemarDe`, `issueDuCauchemar`) : c'est son action bonus (Recharge 6), sur un ennemi debout et éveillé à 18 m (sans plan, toujours à portée). Il vise d'abord celui qui a 20 PV ou moins, puis le personnage. La cible fait une sauvegarde de Sagesse. Ratée :
+  - à 20 PV ou moins, elle s'endort une heure : Inconscient, tenu par un effet de 600 rounds qui tombe aux premiers dégâts (`finSurDegats` dans `effetDEtatsDuSort`). Une créature à son contact peut la secouer par une action, comme pour le Souffle de sommeil (`reveilleParUneAction`) ;
+  - au-delà, elle subit 4d8 dégâts psychiques (le personnage peut y réagir).
+- **Élan d'ingéniosité du sphinx merveilleux** (`elanDIngeniositeDe`, service `elanDIngeniosite.ts`) : c'est sa réaction (2/jour). Contre un sort du personnage, il ajoute 2 à la sauvegarde ratée d'une créature de son camp à 9 m, ou à la sienne. L'exécuteur des effets le décide (`ingenuity` sur l'acteur, comme la Résistance légendaire) ; sa réaction et un usage sont alors dépensés.
+  - Choix d'auteur : il ne le souffle que si les 2 points changent l'issue, et une fois par round (sa seule réaction).
+- **Limites** :
+  - L'Élan ne joue pas encore sur les sauvegardes refaites en fin de tour, sur les sauvegardes contre les capacités des compagnons, ni sur les tests de caractéristique (s'échapper d'une empoignade, etc.).
+  - À la table, l'Élan reste au MJ.
+  - Le Cauchemar ne tient pas compte de la vue (« can see ») : une cible invisible peut être visée.

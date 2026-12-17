@@ -397,6 +397,15 @@ FICHES.sprite = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.incube = {
+  __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 15 }, hp: { value: 66 }, speed: "9 m, vol 18 m",
+  abilities: { str: 8, dex: 17, con: 13, int: 15, wis: 12, cha: 20 }, traits: [],
+  actions: [
+    { name: "Restless Touch", text: "Melee Attack Roll: +7, reach 5 ft. Hit: 15 (3d6 + 5) Psychic damage." },
+    { name: "Nightmare (Recharge 6)", text: "Wisdom Saving Throw: DC 15, one creature the incubus can see within 60 feet. Failure: If the target has 20 Hit Points or fewer, it has the Unconscious condition for 1 hour, until it takes damage, or until a creature within 5 feet of it takes an action to wake it. Otherwise, the target takes 18 (4d8) Psychic damage.", play: { cost: "bonus", usage: { kind: "recharge", min: 6, max: 6 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
 let sacDuPj: { data: { items: unknown[] } } | null = null;
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
@@ -1110,5 +1119,27 @@ describe("V4-184 — la Vue du cœur de l'esprit follet", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("sonde le cœur");
     expect(faits).toContain("l'esprit follet attaque Ysolde avec Needle Sword");
+  });
+});
+
+describe("V4-184 — le Cauchemar de l'incube", () => {
+  const incube = (): Ligne => ({ id: "p-inc", entity_id: "incube", label: "l'incube", is_ally: false, initiative: 10, display_order: 1, hp_current: 66, hp_max: 66, ac: 15, conditions: [], pos_x: null, pos_y: null });
+  it("au-delà de 20 PV : 4d8 dégâts psychiques, en action bonus", async () => {
+    lignes = [pj(), incube()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toMatch(/l'incube plonge Ysolde dans un cauchemar \(Nightmare, action bonus ; sauvegarde de Sagesse : \d+ \(dé : 10\) contre DD 15\) : 40 dégâts psychiques\./);
+    expect(faits).toContain("l'incube attaque Ysolde avec Restless Touch");
+  });
+  it("à 20 PV ou moins : Inconscient une heure, tenu par un effet que des dégâts font tomber", async () => {
+    lignes = [{ ...pj(), hp_current: 15 }, incube()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("sombre dans un sommeil agité pour une heure");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "unconscious" });
+    expect(effetsPoses[0]).toMatchObject({ bearer: { entityId: "pj" }, duration: { remainingRounds: 600 }, payload: expect.objectContaining({ conditions: ["unconscious"], endsOn: [{ event: "damage_taken", subject: "bearer" }] }) });
+  });
+  it("son usage dépensé (pas rechargé) : pas de Cauchemar", async () => {
+    lignes = [pj(), { ...incube(), resources_used: { nightmare: 1 } } as Ligne];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("cauchemar");
   });
 });

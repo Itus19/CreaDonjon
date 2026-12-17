@@ -417,6 +417,8 @@ export function effetDEtatsDuSort(p: {
   finDuProchainTourDuPorteur?: true;
   /** V4-184 : il tombe au bout de tant de rounds (« After 1 minute, it succeeds automatically »). */
   rounds?: number;
+  /** V4-184 : il tombe quand le porteur subit des dégâts (le sommeil du Cauchemar de l'incube). */
+  finSurDegats?: true;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -429,7 +431,7 @@ export function effetDEtatsDuSort(p: {
     modifiers: [...(p.modifiers ?? [])],
     ...(p.restrictions && p.restrictions.length > 0 ? { restrictions: [...p.restrictions] } : {}),
     concentration: p.concentration,
-    endsOn: [],
+    endsOn: p.finSurDegats ? [{ event: "damage_taken", subject: "bearer" }] : [],
     remainingRounds: p.rounds ?? null,
     // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant ; posé hors du tour du porteur, à la fin du prochain (1).
     untilTurnEnd: p.jusquAuProchainTourDe ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 } : p.finDuProchainTourDuPorteur ? { actor: p.porteur, left: 2 } : null,
