@@ -295,6 +295,35 @@ export const ACTIONS_COMMUNES_FR = {
   help: ["j'aide", "j aide", "je prends l'action aider", "je viens en aide a", "je prete main forte a"],
 } as const;
 
+/**
+ * V4-188 — le combat monté du solo, lu sans modèle (`lireGesteDeSelle`) :
+ * monter, descendre, et les ordres à une monture contrôlée (Foncer, Se
+ * désengager, Esquiver) ; `autre` : un ordre qu'une monture contrôlée ne
+ * peut pas suivre (attaquer, ruer, mordre).
+ */
+export const GESTES_DE_SELLE_FR = {
+  monter: [
+    "je monte en selle", "je me mets en selle", "je saute en selle", "je remonte en selle", "j'enfourche", "j enfourche",
+    "je monte sur mon cheval", "je monte sur le cheval", "je monte sur ma monture", "je monte sur la monture", "je monte a cheval",
+    "je saute sur mon cheval", "je saute sur le cheval", "je saute sur ma monture", "je grimpe sur mon cheval", "je grimpe sur ma monture",
+    "je monte sur mon poney", "je monte sur ma mule", "je monte sur mon destrier", "je monte sur le", "je monte sur la",
+  ],
+  descendre: [
+    "je descends de cheval", "je descends de selle", "je descends de ma monture", "je descends de mon cheval", "je descends de la monture",
+    "je mets pied a terre", "je saute a terre", "je saute de ma selle", "je saute de mon cheval", "je quitte la selle", "je quitte ma selle",
+  ],
+  dash: [
+    "mon cheval fonce", "ma monture fonce", "mon destrier fonce", "mon poney fonce", "ma mule fonce", "je lance mon cheval", "je lance ma monture",
+    "je fais galoper", "je pique des deux", "j'eperonne", "j eperonne", "mon cheval galope", "ma monture galope", "au galop",
+  ],
+  disengage: ["mon cheval se desengage", "ma monture se desengage", "mon destrier se desengage", "je degage mon cheval", "je degage ma monture"],
+  dodge: ["mon cheval esquive", "ma monture esquive", "mon destrier esquive", "je fais esquiver mon cheval", "je fais esquiver ma monture"],
+  autre: [
+    "mon cheval attaque", "ma monture attaque", "mon destrier attaque", "mon cheval rue", "ma monture rue", "mon destrier rue",
+    "mon cheval mord", "ma monture mord", "mon cheval piétine", "mon cheval pietine", "ma monture pietine",
+  ],
+} as const;
+
 /** V4-187 — allumer, éteindre une lumière du sac, baisser le capuchon d'une lanterne, lus sans modèle en solo (`lireGesteDeLumiere`). */
 export const GESTES_DE_LUMIERE_FR = {
   allumer: ["j'allume", "j allume", "je rallume", "je mets le feu a ma", "je fais bruler"],

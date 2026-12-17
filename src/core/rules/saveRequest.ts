@@ -37,6 +37,11 @@ export const zSaveRequestEffect = z.object({
    */
   retour: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
   /**
+   * V4-188 (esquisse 1A) : la sauvegarde de Dextérité DD 10 du cavalier dont la monture est poussée ou mise À terre
+   * (ou lui-même mis À terre). À la réponse, la selle se tranche (`apresLaSauvegardeDeSelle`) : ratée, il la quitte.
+   */
+  selle: z.object({ cause: z.enum(["monture_deplacee", "monture_a_terre", "cavalier_a_terre"]) }).strict().optional(),
+  /**
    * V4-106 (E6) : d'où vient la sauvegarde — un sort, un autre effet magique,
    * les états que son échec impose. Lue à la réponse avec la fiche de la cible
    * (Résistance naine, Résistance à la magie) ; absente : aucune règle « contre » ne joue.

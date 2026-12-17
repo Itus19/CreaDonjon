@@ -2943,6 +2943,28 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "voletCombat": {
+    "sousLEau": "Sous l'eau",
+    "selle": {
+      "mode": "Monture contrôlée ou libre",
+      "controlee": "Contrôlée",
+      "libre": "Libre",
+      "monterNom": "Monter…",
+      "monterTexte": "Monter une créature à 1,5 m, d'au moins une taille de plus, coûte la moitié de sa Vitesse.",
+      "monter": "Monter…",
+      "monterSur": "Monter : {monture}",
+      "enSelle": "En selle sur {monture}",
+      "porte": "Porte {cavalier}",
+      "controleeTexte": "Monture contrôlée : elle va à sa vitesse, n'a plus de tour, et ne prend que Foncer, Se désengager ou Esquiver. Descendre coûte la moitié de la Vitesse.",
+      "libreTexte": "Monture libre : elle garde son tour et agit à sa guise. Descendre coûte la moitié de la Vitesse.",
+      "descendre": "Descendre",
+      "ordres": "Ordres à {monture}",
+      "ordre": {
+        "dash": "Foncer",
+        "disengage": "Se désengager",
+        "dodge": "Esquiver"
+      },
+      "erreur": "Le geste de selle n'a pas pu être joué."
+    },
     "allure": {
       "aria": "Comment le jeton bouge",
       "prudent": "Prudemment",

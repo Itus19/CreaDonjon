@@ -13,6 +13,7 @@ import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { advanceCombatTurn, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
 import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
+import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -133,6 +134,14 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   const combat = await advanceCombatTurn(supabase, params);
   const [lus, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
   let participants = lus;
+  // V4-188 (esquisse 1A) : en filet, les chutes de selle que rien n'a encore demandées (un état posé ailleurs). Lignes déjà lues.
+  if (combat.status === "running") {
+    try {
+      await chutesDeSelleALaTable(supabase, { campaignId: combat.campaign_id, combatId: combat.id, userId: params.actorUserId, callerIsGm: true, locale: "fr", lignes: lus });
+    } catch (err) {
+      console.error("Chutes de selle au tour impossibles", err);
+    }
+  }
   // V4-181 : au début de son tour, les zones de l'entrant qui dérivent (Brume mortelle) s'éloignent de lui, avant ses coups de début de tour.
   // Rien n'est lu sans objet de sort posé ; une panne n'emporte pas la bascule.
   const entrantDeDerive = orderParticipants(participants)[combat.turn_index];
