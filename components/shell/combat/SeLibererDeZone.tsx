@@ -17,6 +17,9 @@ import { eteindre, lireSecours, ramasser, retendre, seLiberer, type ExtinctionOf
  * n'est pas un état de la ligne : la lecture se fait aussi pendant le tour de
  * la créature (`sonTour`), une fois par tour. De même (esquisse A choisie
  * pour s'éteindre, reprise ici), « Retendre » un piège refermé à portée de main.
+ *
+ * V4-193 (esquisse A, choix de l'auteur) : « Libérer Brann de la Frappe piégeuse (DD 14) », un bouton par allié
+ * pris à 1,50 m ; le test est celui de la créature qui agit, les états tombent de l'allié.
  */
 export default function SeLibererDeZone({
   campaignId,
@@ -148,7 +151,7 @@ export default function SeLibererDeZone({
       )}
       {offertes.map((l) => (
         <button key={l.zoneId} type="button" disabled={busy} onClick={() => void tenter(l)} className={classeBouton}>
-          {t("seLiberer", { zone: l.label, dd: l.dc })}
+          {l.allie ? t("libererAllie", { allie: l.allie, zone: l.zone ?? l.label, dd: l.dc }) : t("seLiberer", { zone: l.label, dd: l.dc })}
         </button>
       ))}
       {statut && (

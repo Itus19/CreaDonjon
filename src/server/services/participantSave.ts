@@ -15,7 +15,10 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { faitsDeSauvegarde, jetEnSituation, modificateursDesTraits, sauvegardeEnSituation, type SourceDeSauvegarde } from "@/src/core/rules/situation";
-import type { Avantage } from "@/src/core/rules/etats";
+import { combinerTous, type Avantage } from "@/src/core/rules/etats";
+import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import type { CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 
@@ -91,7 +94,23 @@ export async function targetSaveBonus(
         malusDEpuisement(epuisementDesEtats(params.target.conditions as readonly unknown[] | null)) +
         // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20.
         (await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: params.target.entity_id, participantId: params.target.id }));
-      return { bonus: monsterSaveBonus(monster.statBlock, ability) + epuisement, hint: null, dice: [], situation, ...(legendaire !== undefined ? { legendaire } : {}) };
+      // V4-193 : ses effets qui durent (Bénédiction : 1d4 lancé avec le d20). Coût (QUOTAS) : une lecture de ses effets.
+      const effets = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: [params.target.id] })).flatMap((r) => {
+        const e = effectFromRow(r, `participant:${params.target.id}`);
+        return e ? [e] : [];
+      });
+      const parSesEffets = effets.length > 0 ? ceQueDonnentSesEffets(effets, `participant:${params.target.id}`).sauvegarde(ability as Ability) : null;
+      const situationAvecEffets =
+        parSesEffets && parSesEffets.etat !== "normal"
+          ? { ...situation, avantage: combinerTous(situation.avantage, parSesEffets.etat), raisons: [...situation.raisons, "ses effets qui durent"] }
+          : situation;
+      return {
+        bonus: monsterSaveBonus(monster.statBlock, ability) + epuisement + (parSesEffets?.valeur ?? 0),
+        hint: null,
+        dice: parSesEffets?.des ?? [],
+        situation: situationAvecEffets,
+        ...(legendaire !== undefined ? { legendaire } : {}),
+      };
     }
   }
   return { bonus: 0, hint: `Sauvegarde de ${params.target.label} sans fiche ni bloc de stats : bonus compté à 0.`, dice: [], situation: SANS_SITUATION };

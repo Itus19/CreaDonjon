@@ -7,21 +7,24 @@ import { combinerTous, testSelonEtats } from "@/src/core/rules/etats";
 import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
 import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import type { Liberation } from "@/src/core/rules/zones";
+import { liberationsDesEffets, type Liberation } from "@/src/core/rules/zones";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { rollAbilityCheck, rollSkillCheck } from "@/src/server/services/checkRolls";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
-import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { fenetreSurTestDeMonstre } from "@/src/server/services/degagementALaTable";
 import { etatsDeLaLigne, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { liberationsDeLaLigne, lireLesZones } from "@/src/server/services/zonesLecture";
+import { liberationsDeLaLigne, lireLesZones, posOf } from "@/src/server/services/zonesLecture";
+import { distance } from "@/src/core/rules/geometry";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -73,7 +76,19 @@ export async function seLibererDeLaZone(
 
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm });
-  const liberation = liberationsDeLaLigne(scene, ligne).find((l) => l.zoneId === params.zoneId);
+  // V4-193 (Frappe piégeuse) : ou un effet qui dure dont on se libère (sa clé est alors l'instance de l'effet).
+  const effetsDuCombatLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm });
+  // Une autre créature à portée peut aussi tenter de libérer le porteur (« une créature à portée de la cible »).
+  const ici = posOf(ligne);
+  const autres = {
+    distanceA: (cle: string) => {
+      const l = scene.ligneDe(cle);
+      const la = l ? posOf(l) : null;
+      return ici && la ? distance(ici, la) : null;
+    },
+    nomDe: (cle: string) => scene.ligneDe(cle)?.label ?? "une autre créature",
+  };
+  const liberation = [...liberationsDeLaLigne(scene, ligne), ...liberationsDesEffets(effetsDuCombatLus, porteurDeLaLigne(ligne, pcEntityIds), autres)].find((l) => l.zoneId === params.zoneId);
   if (!liberation) return { ok: false, reason: "nothing_to_escape" };
 
   // L'action du tour : un état qui l'interdit (Neutralisé) ne paie rien et ne lance rien.
@@ -145,14 +160,24 @@ export async function seLibererDeLaZone(
     }
   }
 
+  const libere = liberation.porteur ? scene.ligneDe(liberation.porteur)?.label ?? null : null;
+  const tente = libere ? `tente de libérer ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")}` : `tente de se libérer de ${liberation.label}`;
   const phrase =
     reussi === null
-      ? `${ligne.label} tente de se libérer de ${liberation.label} (${detail}).`
+      ? `${ligne.label} ${tente} (${detail}).`
       : reussi
-        ? `${ligne.label} se libère de ${liberation.label} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
-        : `${ligne.label} tente de se libérer de ${liberation.label} (${detail}) : raté.`;
+        ? libere
+          ? `${ligne.label} libère ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
+          : `${ligne.label} se libère de ${liberation.label} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
+        : `${ligne.label} ${tente} (${detail}) : raté.`;
   if (reussi) {
-    const qui = porteurDeLaLigne(ligne, pcEntityIds);
+    const qui = liberation.porteur ?? porteurDeLaLigne(ligne, pcEntityIds);
+    // V4-193 : l'effet dont on s'est libéré tombe, ses états ensuite : le MJ et la joueuse pour son propre personnage
+    // l'effacent ; une joueuse qui libère une autre créature, par une écriture signée (`effect_remove`).
+    if (liberation.effet) {
+      if (callerIsGm || (mine !== null && qui === mine)) await deleteFeatureEffect(supabase, liberation.zoneId);
+      else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "effect_remove", id: liberation.zoneId }] });
+    }
     await applyResolvedEffects(supabase, {
       campaignId: params.campaignId,
       callerId: params.userId,

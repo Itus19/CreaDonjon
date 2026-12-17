@@ -19,11 +19,12 @@ import {
   coupQuiReferme,
   coupsALApparition,
   coupsALEntree,
+  coupsAuParcours,
   evitePrudemment,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
-  lancerPeriodique,
+  effetDuPeriodique,
   periodiquesDuMoment,
   pointDeDerive,
   poussesHorsDuMur,
@@ -372,6 +373,8 @@ export async function zonesAuPas(
     prudent?: boolean;
     /** V4-132 : la créature qui bouge est retenue (chausse-trappes ratées, piège) : le premier point où elle est entrée dans la zone. */
     retenu?: (arret: Point) => void;
+    /** V4-193 : relevé après coup (solo) : un coup au parcours déjà daté ce tour a été joué pendant le pas. */
+    parcoursDejaJoues?: true;
   },
 ): Promise<string[]> {
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
@@ -384,6 +387,14 @@ export async function zonesAuPas(
   // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
   if (p.avant && !estObjetDeSort(mover)) {
     for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) {
+      if (evitePrudemment(du.coup, p.prudent === true)) {
+        if (!evitees.includes(du.zone.label)) evitees.push(du.zone.label);
+      } else coups.push({ ligne: mover, du });
+    }
+    // V4-193 (Croissance d'épines) : les tranches de distance parcourues dans la zone, à chaque pas ; la traversée
+    // prudente les évite aussi quand le coup le dit.
+    for (const du of coupsAuParcours({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe })) {
+      if (p.parcoursDejaJoues && dejaFrappeSur(mover, stamp)(du.cle)) continue;
       if (evitePrudemment(du.coup, p.prudent === true)) {
         if (!evitees.includes(du.zone.label)) evitees.push(du.zone.label);
       } else coups.push({ ligne: mover, du });
@@ -510,10 +521,10 @@ export async function zonesALaBascule(
           dites.push(`${ligne.label} (${per.label}) : sans effet ce tour, il a subi des dégâts (${empeche})`);
           continue;
         }
-        const n = lancerPeriodique(per.effet, serverRng);
-        if (per.effet.kind === "heal") effets.push({ action: "heal", who, amount: n });
-        else effets.push({ action: "deal_damage", who, amount: n, ...(per.effet.damage_type ? { damage_type: per.effet.damage_type } : {}) });
-        dites.push(`${ligne.label} (${per.label}) : ${per.effet.kind === "heal" ? `regagne ${n} PV` : `${n} dégâts${per.effet.damage_type ? ` (${per.effet.damage_type})` : ""}`}`);
+        // V4-192 : des PV temporaires aussi (Héroïsme).
+        const lu = effetDuPeriodique(per, who, serverRng);
+        effets.push(lu.effet);
+        dites.push(`${ligne.label} (${per.label}) : ${lu.phrase}`);
       }
       // V4-173 : un PJ qui subit l'effet de chaque tour peut y réagir (Défense du chasseur supérieure) ; la fenêtre
       // s'ouvre d'abord, sa concentration attend la reprise.
@@ -522,6 +533,16 @@ export async function zonesALaBascule(
       await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: effets, note: dites.join(" ; "), fromEventId: null, combatId: p.combat.id, participants: lignes, gmJournal: true, ...(fenetres.length > 0 ? { concentrationPlusTard: new Set([ligne.id]) } : {}) });
       phrases.push(...dites);
       if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
+    }
+    // V4-192 (Châtiment de fournaise) : la sauvegarde refaite au début du tour, après l'effet de chaque tour.
+    if (m.moment === "turn_start" && scene.effets.some((e) => e.bearer === cle && e.repeatSave?.on === "turn_start")) {
+      // Import différé : `repeatSaves` passe par la fiche du personnage, qui revient ici.
+      const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
+      const apres = (await listCombatParticipants(supabase, p.combat.id)).find((l) => l.id === ligne.id) ?? ligne;
+      if ((apres.hp_current ?? 1) > 0) {
+        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combat.id, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
+        for (const j of jets) phrases.push(`${ligne.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}`);
+      }
     }
     // D5 : les zones où la créature commence ou finit son tour.
     const creature = { id: cle, team: campDeLaLigne(ligne, p.pcEntityIds), etats: etatsBruts(ligne) };
@@ -576,12 +597,15 @@ export async function coupsDuPasEnMemoire(
   const cle = porteurDeLaLigne(p.mover, p.pcEntityIds);
   const deja = dejaFrappeSur(p.mover, stamp);
   const entres = coupsALEntree({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds), etats: etatsBruts(p.mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: (c) => deja(c) || p.frappes.has(`${p.mover.id}|${c}`) });
-  const dus = entres.filter((du) => !evitePrudemment(du.coup, p.prudent === true));
-  const evitees = [...new Set(entres.filter((du) => evitePrudemment(du.coup, p.prudent === true)).map((du) => du.zone.label))].map((nom) => traverseePrudente(p.mover.label, nom));
+  // V4-193 (Croissance d'épines) : les tranches de distance parcourues dans la zone, sans limite au tour.
+  const parcours = coupsAuParcours({ zones: p.scene.zones, creature: { id: cle, team: campDeLaLigne(p.mover, p.pcEntityIds), etats: etatsBruts(p.mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe });
+  const tous = [...entres, ...parcours];
+  const dus = tous.filter((du) => !evitePrudemment(du.coup, p.prudent === true));
+  const evitees = [...new Set(tous.filter((du) => evitePrudemment(du.coup, p.prudent === true)).map((du) => du.zone.label))].map((nom) => traverseePrudente(p.mover.label, nom));
   if (dus.length === 0) return { ...rien, phrases: evitees };
   const params: ParamsDesCoups = { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene: p.scene, coups: dus.map((du) => ({ ligne: p.mover, du })), stamp, callerId: p.callerId, callerIsGm: true };
   const r = await resoudreLesCoups(supabase, params);
-  for (const du of dus) p.frappes.add(`${p.mover.id}|${du.cle}`);
+  for (const du of dus) if (du.coup.per_metres === undefined) p.frappes.add(`${p.mover.id}|${du.cle}`);
   // La zone datée s'ajoute à celles du tour : la ligne en mémoire n'a pas les dates écrites plus tôt dans ce tour.
   const datees = new Map([...r.datees].map(([id, cles]) => [id, new Set([...cles, ...[...p.frappes].filter((f) => f.startsWith(`${id}|`)).map((f) => f.slice(id.length + 1))])]));
   const phrases = [...evitees, ...r.phrases, ...(await ecrireLesSuites(supabase, params, { ...r, datees }))];
@@ -619,7 +643,7 @@ export async function zonesAuPasDesPnj(
       const avant = ligne ? posOf(ligne) : null;
       if (!ligne || !avant || estObjetDeSort(ligne) || (ligne.hp_current !== null && ligne.hp_current <= 0)) continue;
       if (avant.x === b.apres.x && avant.y === b.apres.y) continue;
-      phrases.push(...(await zonesAuPas(supabase, { campaignId: p.campaignId, worldId, combat: p.combat, lignes, pcEntityIds, scene, moverId: b.id, avant, apres: b.apres, callerId: p.callerId, callerIsGm: true })));
+      phrases.push(...(await zonesAuPas(supabase, { campaignId: p.campaignId, worldId, combat: p.combat, lignes, pcEntityIds, scene, moverId: b.id, avant, apres: b.apres, callerId: p.callerId, callerIsGm: true, parcoursDejaJoues: true })));
     }
     return phrases;
   } catch (e) {

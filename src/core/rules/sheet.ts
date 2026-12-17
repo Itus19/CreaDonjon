@@ -624,6 +624,14 @@ function resolveTargetStack(
 }
 
 /**
+ * V4-193 — la même pile, pour qui n'a pas de fiche de personnage (un PNJ à fiche allégée qui porte Bouclier de la foi
+ * ou Peau d'écorce) : `add`, `set`, puis les bornes `min` et `max`, sur sa valeur de départ.
+ */
+export function pileSurUneValeur(target: string, modifiers: readonly Modifier[], base: number): number {
+  return resolveTargetStack(target, modifiers, base, null).value;
+}
+
+/**
  * Une pile posée SUR une valeur déjà calculée (caractéristique + maîtrise) :
  * les bonus chiffrés d'une sauvegarde ou d'une compétence (`add`, `set`,
  * `min`, `max`), avec les mêmes règles que `resolveTargetStack`. Les sources
@@ -640,7 +648,7 @@ function stackOnto(target: string, modifiers: readonly Modifier[], base: number,
  * et s'annulent mutuellement des qu'ils coexistent sur la meme cible.
  */
 /** Avantage et désavantage d'une ou plusieurs cibles (une compétence est aussi un jet de sa caractéristique). */
-function resolveRollState(target: string | readonly string[], modifiers: readonly Modifier[]): RollState {
+export function resolveRollState(target: string | readonly string[], modifiers: readonly Modifier[]): RollState {
   const targets = typeof target === "string" ? [target] : target;
   const hasAdvantage = modifiers.some((m) => targets.includes(m.target) && m.op === "advantage");
   const hasDisadvantage = modifiers.some((m) => targets.includes(m.target) && m.op === "disadvantage");
