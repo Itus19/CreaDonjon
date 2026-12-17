@@ -99,7 +99,7 @@ import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
-import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -1369,7 +1369,9 @@ export async function resolveTargetedRoll(
       const malDe = async (l: CombatParticipantRow) => (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []);
       const rejouer = (porteur: CombatParticipantRow) =>
         resolveTargetedRoll(supabase, { ...params, input: { ...input, targetId: porteur.id, attirePar: undefined }, tirAttire: `Le tir visait ${target.label}, mais le bouclier maudit de ${porteur.label} l'attire à lui.` });
-      const designe = input.attirePar ? candidats.find((l) => l.id === input.attirePar) : undefined;
+      // Une joueuse ne désigne que son personnage (la malédiction d'un autre ne lui est pas dite).
+      const sienPourLaJoueuse = joueur && (input.attirePar || target.pos_x === null || target.pos_y === null) ? await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.callerId }) : null;
+      const designe = input.attirePar ? candidats.find((l) => l.id === input.attirePar && (!joueur || l.entity_id === sienPourLaJoueuse)) : undefined;
       if (designe && rayonDAttraction(await malDe(designe)) !== null) return rejouer(designe);
       if (input.attirePar) hintsBefore.push("Le bouclier désigné n'attire pas ce tir (porteur visé, tireur, hors combat ou sans malédiction qui tient).");
       else if (target.pos_x !== null && target.pos_y !== null) {
@@ -1381,8 +1383,9 @@ export async function resolveTargetedRoll(
           if (porteur) return rejouer(porteur);
         }
       } else {
-        // Sans positions ni pastille : le moteur ne sait pas qui est à 3 m, il le dit au MJ (une lecture par personnage du combat).
-        for (const l of candidats) {
+        // Sans positions ni pastille : le moteur ne sait pas qui est à 3 m, il le dit au MJ (une lecture par personnage
+        // du combat) ; à une joueuse, seulement pour son personnage.
+        for (const l of candidats.filter((c) => !joueur || c.entity_id === sienPourLaJoueuse)) {
           const rayon = rayonDAttraction(await malDe(l));
           if (rayon !== null) hintsBefore.push(bouclierSansPositions(l.label, target.label, rayon));
         }

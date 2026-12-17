@@ -480,3 +480,27 @@ describe("preReglageCible — bouclier maudit à la table sans positions (V4-95,
     expect(corpsEnvoye(f).attirePar).toBeUndefined();
   });
 });
+
+describe("preReglageCible — bouclier maudit, créature pilotée par une joueuse (V4-95, esquisse A)", () => {
+  const vue = [
+    { id: "worg", label: "Worg", side: "enemy", wound: "bloodied", hp: null, position: null },
+    { id: "leonie", label: "Léonie", side: "ally", wound: null, hp: { current: 15, max: 20, temp: 0 }, position: null },
+    { id: "loup", label: "Loup", side: "ally", wound: null, hp: { current: 11, max: 11, temp: 0 }, position: null },
+  ] as unknown as PlayerCombatParticipant[];
+  const boucliers = { porteurs: [{ id: "leonie", label: "Léonie" }], libelle: (nom: string) => `Bouclier de ${nom} : à 3 m de la cible ?` };
+  const pilote = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur: { kind: "participant", participantId: "loup" }, nomActeur: "Loup", participants: [], joueur: vue, boucliers, ...extra });
+
+  it("la pastille de son personnage part en `attirePar` par la route de la joueuse", async () => {
+    expect(preReglageCible(pilote()).pastilles?.map((p) => p.id)).toEqual(["bouclier:leonie"]);
+    const f = reponduPar({ ...reponseTouche("worg"), verdict: "miss", chained: null });
+    await preReglageCible(pilote()).lancer?.("worg", { avantage: "normal", pastilles: ["bouclier:leonie"] });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/campaigns/c/combats/k/player-targeted-roll");
+    expect(JSON.parse(init.body as string).attirePar).toBe("leonie");
+  });
+
+  it("son personnage posé sur le plan : pas de pastille (le moteur mesure)", () => {
+    const placee = vue.map((x) => (x.id === "leonie" ? { ...x, position: { x: 1, y: 1 } } : x));
+    expect(preReglageCible(pilote({ joueur: placee })).pastilles).toBeUndefined();
+  });
+});

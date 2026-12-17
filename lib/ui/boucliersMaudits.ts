@@ -1,6 +1,6 @@
 /**
- * V4-95 (esquisse A) — les porteurs du Bouclier d'attraction des projectiles maudit dans le combat en cours, pour la
- * pastille de l'outil de dés du MJ. Une lecture à l'ouverture d'une attaque, gardée 30 secondes par combat : ouvrir
+ * V4-95 (esquisse A) — les porteurs du Bouclier d'attraction des projectiles maudit dans le combat en cours (tous pour le MJ, son personnage pour une joueuse), pour la
+ * pastille de l'outil de dés. Une lecture à l'ouverture d'une attaque, gardée 30 secondes par combat : ouvrir
  * plusieurs attaques d'affilée ne relit pas. Une erreur de lecture rend une liste vide (la pastille manque, le
  * serveur avertit encore le MJ au résultat du tir) et se dit en console.
  */

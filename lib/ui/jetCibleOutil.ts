@@ -179,7 +179,7 @@ export interface ParametresJetCible {
   depuisLie?: { lien: LienDePerception; titre: string };
   /**
    * V4-95 (esquisse A) : les personnages du combat au Bouclier d'attraction des projectiles maudit (lus au serveur).
-   * Sur une attaque du MJ, une pastille par porteur sans position sur le plan (avec positions, le moteur mesure seul) ;
+   * Sur une attaque (du MJ, ou de la créature que pilote une joueuse : son personnage seul), une pastille par porteur sans position sur le plan (avec positions, le moteur mesure seul) ;
    * cochée, le tir va sur le porteur. Le serveur revérifie (tir à distance, malédiction qui tient).
    */
   boucliers?: { porteurs: readonly { id: string; label: string }[]; libelle: (porteur: string) => string };
@@ -189,11 +189,14 @@ export interface ParametresJetCible {
 export const PREFIXE_BOUCLIER = "bouclier:";
 
 function pastillesDesBoucliers(p: ParametresJetCible): PastilleDeJet[] {
-  if (!p.boucliers || p.joueur || p.kind !== "attack") return [];
-  const acteurId = ligneDeLActeur(p);
+  if (!p.boucliers || p.kind !== "attack") return [];
+  const vue = p.joueur;
+  const acteur = p.acteur;
+  const acteurId = vue ? (acteur.kind === "participant" ? acteur.participantId : (vue.find((x) => x.entityId === acteur.entityId)?.id ?? null)) : ligneDeLActeur(p);
   return p.boucliers.porteurs
     .filter((b) => b.id !== acteurId)
     .filter((b) => {
+      if (vue) return !vue.find((x) => x.id === b.id)?.position;
       const ligne = p.participants.find((x) => x.id === b.id);
       return !ligne || typeof ligne.pos_x !== "number" || typeof ligne.pos_y !== "number";
     })
@@ -503,7 +506,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
       const depuis = sortCible ? depuisCoche(options.pastilles) : undefined;
-      const attirePar = p.kind === "attack" && !p.joueur ? attireParCoche(options.pastilles) : undefined;
+      const attirePar = p.kind === "attack" ? attireParCoche(options.pastilles) : undefined;
       return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}), ...(depuis ? { depuis } : {}), ...(attirePar ? { attirePar } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}), ...(options.cover && !p.joueur && (p.kind === "attack" || p.kind === "spell_attack") ? { cover: options.cover } : {}) });
     },
   };

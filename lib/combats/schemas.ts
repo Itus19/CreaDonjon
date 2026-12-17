@@ -359,6 +359,8 @@ export const playerTargetedRollSchema = z
     pan: z.number().int().min(0).max(200).optional(),
     /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée (Perception transférée). */
     depuis: z.string().uuid().optional(),
+    /** V4-95 (esquisse A) : la pastille du bouclier maudit de son personnage cochée (sa ligne) ; le service revérifie. */
+    attirePar: z.string().uuid().optional(),
   })
   .strict()
   .superRefine(desDeLaTableSelonLeJet)
