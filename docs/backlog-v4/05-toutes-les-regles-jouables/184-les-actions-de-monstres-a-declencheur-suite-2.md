@@ -157,3 +157,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Limites** :
   - L'envoûté ne refait pas la sauvegarde quand une autre source le blesse, ni avant d'entrer dans un terrain qui blesse.
   - Le pas vers la harpie ne provoque pas d'attaques d'opportunité.
+
+**Ce qui a été fait, suite (17 décembre 2026, 26e tour de la PR 381).**
+- **Aura de ténèbres de la mante obscure** (`auraDeTenebresDe`, `zoneDAuraDeTenebres`) : c'est son action (1/jour) quand un ennemi debout est à 4,5 m d'elle et qu'elle ne se concentre sur rien. Une zone qui dure, ancrée sur elle, la suit avec des Ténèbres magiques (`scene.darkness: magical`). La perception par les zones la lit déjà : la vision dans le noir n'y perce pas. L'aura est tenue par sa concentration, 100 rounds au plus.
+- **Rugissements du sphinx valeureux** (`rugissementsDe`) : chaque usage de « Roar (3/Day) » joue le rugissement suivant ; le nombre d'usages dépensés dit lequel.
+  - Le premier effraie pendant une minute, sans sauvegarde refaite : l'effet tient 10 rounds (`rounds` sans `repetee`).
+  - Le deuxième paralyse, avec une sauvegarde refaite, une minute au plus.
+  - Le troisième inflige des dégâts de tonnerre et fait tomber à terre.
+- **« each enemy »** (`ennemisSeulement`) : les alliés pris dans la zone ne sont plus visés.
+- **Limites** :
+  - Sans plan, l'émanation de 150 m ne prend que la cible et les ennemis au contact, comme toute zone sans positions.
+  - La mante obscure ne se laisse pas tomber du plafond (Faux-semblant) avant son aura.

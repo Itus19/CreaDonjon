@@ -12,6 +12,9 @@ import {
   arbresDuPlan,
   miroirsDuPlan,
   chantEnvoutantDe,
+  auraDeTenebresDe,
+  zoneDAuraDeTenebres,
+  rugissementsDe,
   estAttirePar,
   marqueDAttirance,
   criDe,
@@ -728,5 +731,35 @@ describe("V4-184 — le Chant envoûtant de la harpie", () => {
     expect(actionADeclencheur(CHANT)).toBe(true);
     expect(estAttirePar([marqueDAttirance("p-h")], "p-h")).toBe(true);
     expect(chantEnvoutantDe([{ name: "Claw", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 6 (2d4 + 1) Slashing damage." }])).toBeNull();
+  });
+});
+
+describe("V4-184 — l'Aura de ténèbres de la mante obscure", () => {
+  const AURA = { name: "Darkness Aura (1/Day)", text: "Magical Darkness fills a 15-foot Emanation originating from the darkmantle. This effect lasts while the darkmantle maintains Concentration on it, up to 10 minutes. Darkvision can't penetrate this area, and no light can illuminate it." };
+  it("4,5 m autour d'elle, 100 rounds au plus, des Ténèbres magiques qui la suivent", () => {
+    const p = auraDeTenebresDe([AURA])!;
+    expect(p).toEqual({ nom: "Darkness Aura (1/Day)", metres: 4.5, rounds: 100 });
+    expect(zoneDAuraDeTenebres(p)).toMatchObject({ area: { shape: "emanation", size: 4.5 }, anchor: "bearer", scene: { darkness: "magical" } });
+    expect(actionADeclencheur(AURA)).toBe(true);
+  });
+});
+
+describe("V4-184 — les Rugissements du sphinx valeureux", () => {
+  const RUGIR = [
+    { name: "Roar (3/Day)", text: "The sphinx emits a magical roar. Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest):" },
+    { name: "First Roar", text: "Wisdom Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: The target has the Frightened condition for 1 minute." },
+    { name: "Second Roar", text: "Wisdom Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically." },
+    { name: "Third Roar", text: "Constitution Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: 44 (8d10) Thunder damage, and the target has the Prone condition. Success: Half damage only." },
+  ];
+  it("trois rugissements dans l'ordre, sur ses ennemis seulement", () => {
+    const r = rugissementsDe(RUGIR)!;
+    expect(r.cle).toBe("roar");
+    expect(r.rugissements.map((x) => x.failCondition)).toEqual(["frightened", "paralyzed", "prone"]);
+    expect(r.rugissements[0]).toMatchObject({ rounds: 10, ennemisSeulement: true, zone: { shape: "emanation", size: 150 } });
+    expect(r.rugissements[0]!.repetee).toBeUndefined();
+    expect(r.rugissements[1]).toMatchObject({ repetee: true, rounds: 10 });
+    expect(r.rugissements[2]).toMatchObject({ failDamage: { count: 8, faces: 10, type: "thunder" }, halfOnSuccess: true });
+    expect(RUGIR.every((a) => actionADeclencheur(a))).toBe(true);
+    expect(rugissementsDe(RUGIR.slice(0, 2))).toBeNull();
   });
 });

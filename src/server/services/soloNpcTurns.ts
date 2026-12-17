@@ -113,6 +113,11 @@ import {
   marcheVersLaCible,
   miroirsDuPlan,
   chantEnvoutantDe,
+  auraDeTenebresDe,
+  zoneDAuraDeTenebres,
+  rugissementsDe,
+  type ProfilDAuraDeTenebres,
+  type ProfilDeRugissements,
   estAttirePar,
   marqueDAttirance,
   MARQUE_D_ATTIRANCE,
@@ -431,6 +436,9 @@ async function jouerTourDesPnjSansSelles(
   const capacitesBonus = new Map<string, NpcSaveAction[]>();
   /** V4-184 : le Chant envoûtant (harpie), par fiche. */
   const chants = new Map<string, ProfilDeChant>();
+  /** V4-184 : l'Aura de ténèbres (mante obscure) et les Rugissements (sphinx valeureux), par fiche. */
+  const aurasDeTenebres = new Map<string, ProfilDAuraDeTenebres>();
+  const rugissements = new Map<string, ProfilDeRugissements>();
   /** V4-184 : le Regard troublant (diable des chaînes), par fiche. */
   const regards = new Map<string, ProfilDeRegard>();
   /** V4-184 : Ramener (ettercap en action bonus, enlaceur dans sa multiattaque), par fiche. */
@@ -499,6 +507,10 @@ async function jouerTourDesPnjSansSelles(
     if (criDeCriard) crisDeCriard.set(b.entity_id, criDeCriard);
     const chant = chantEnvoutantDe(parsed.data.actions);
     if (chant) chants.set(b.entity_id, chant);
+    const tenebres = auraDeTenebresDe(parsed.data.actions);
+    if (tenebres) aurasDeTenebres.set(b.entity_id, tenebres);
+    const rugir = rugissementsDe(parsed.data.actions);
+    if (rugir) rugissements.set(b.entity_id, rugir);
     const marche = marcheDesArbresDe(enBonusDeLaFiche);
     if (marche) marchesDesArbres.set(b.entity_id, marche);
     const moulinet = moulinetDe(parsed.data.actions);
@@ -2432,7 +2444,12 @@ async function jouerTourDesPnjSansSelles(
       });
       return;
     }
-    if ((!cap.repetee && !cap.jusquAuProchainTour) || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
+    if ((!cap.repetee && !cap.jusquAuProchainTour && !cap.rounds) || etats.length === 0 || (pv.get(ligne.id) ?? 0) <= 0) return;
+    // V4-184 : un état pour un temps, sans sauvegarde refaite (« Frightened condition for 1 minute » du premier Rugissement).
+    if (!cap.repetee && !cap.jusquAuProchainTour) {
+      await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: null, lanceurId: source.id, rounds: cap.rounds! });
+      return;
+    }
     // V4-184 : jusqu'à la fin du prochain tour de la créature (Regard effroyable, Gémissement) : l'effet tombe avec ce tour.
     if (cap.jusquAuProchainTour) {
       await tenirLEtatDuSort(ligne, { sortKey: abilityKey(cap.name), nom: abilityName(cap.name), etats, concentration: false, repete: null, lanceurId: source.id, jusquAuProchainTourDe: source.id });
@@ -2490,6 +2507,8 @@ async function jouerTourDesPnjSansSelles(
       }));
     const ids = sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
     const ennemisPris = ids.filter((id) => autres.some((o) => o.id === id && o.ennemi));
+    // V4-184 : « each enemy » (Rugissements) : ses alliés dans la zone ne sont pas pris.
+    if (cap.ennemisSeulement) return ennemisPris.some((id) => manque(lignes.find((l) => l.id === id)!)) ? ennemisPris : [];
     if (ennemisPris.length * 2 <= ids.length || !ennemisPris.some((id) => manque(lignes.find((l) => l.id === id)!))) return [];
     return ids;
   };
@@ -2538,6 +2557,52 @@ async function jouerTourDesPnjSansSelles(
     concentrationsApres.set(pnj.id, { label: abilityName(chant.cap.name) });
     faits.push(`${pnj.label} entonne une mélodie envoûtante (${abilityName(chant.cap.name)}, concentration).`);
     return jouerCapacite(pnj, { ...chant.cap, etatsLies: [...(chant.cap.etatsLies ?? []), marqueDAttirance(pnj.id)] }, visees);
+  };
+  /**
+   * V4-184 — l'Aura de ténèbres de la mante obscure, son action (1/jour), quand un ennemi debout est à sa portée et
+   * qu'elle ne se concentre sur rien : des Ténèbres magiques sur 4,5 m qui la suivent, tenues par sa concentration
+   * (10 minutes au plus). Elle voit à l'aveugle ; ceux qui s'y trouvent ne voient plus rien (perception par les zones).
+   * Vrai si elle l'a fait.
+   */
+  const auraDeTenebres = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const p = pnj.entity_id ? aurasDeTenebres.get(pnj.entity_id) : undefined;
+    if (!p || (pnj.concentration ?? null) !== null || concentrationsApres.has(pnj.id)) return false;
+    const cle = abilityKey(p.nom);
+    if (!usageDisponible(pnj)(cle)) return false;
+    const proche = lignes.some((l) => campDe(l) !== campDe(pnj) && auCombat(l) && (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) <= p.metres + 0.01 : contactEntre(pnj, l) === true));
+    if (!proche) return false;
+    const effet = { ...effetDEtatsDuSort({ sortKey: cle, nom: abilityName(p.nom), porteur: `participant:${pnj.id}`, lanceurId: pnj.id, etats: [], concentration: true, repete: null, round: combat.round, rounds: p.rounds }), zone: zoneDAuraDeTenebres(p) };
+    const row = effectToRow(effet, cle);
+    await insertFeatureEffect(supabase, {
+      campaignId: params.campaignId,
+      bearer: { participantId: pnj.id },
+      label: row.label,
+      sourceKey: row.source_key,
+      modifiers: row.modifiers as unknown as Json,
+      duration: row.duration as unknown as Json,
+      payload: row.payload as unknown as Json,
+    });
+    usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
+    concentrationsApres.set(pnj.id, { label: abilityName(p.nom) });
+    faits.push(`${pnj.label} s'entoure de ténèbres magiques (${abilityName(p.nom)}, ${metresFr(p.metres)} à la ronde, concentration) : aucune lumière ni vision dans le noir n'y perce.`);
+    return true;
+  };
+  /**
+   * V4-184 — les Rugissements du sphinx valeureux, son action tant qu'un usage reste : le rugissement qui vient (ses
+   * usages dépensés le disent), sur ses ennemis dans l'émanation. `null` : il ne rugit pas.
+   */
+  const rugir = async (pnj: CombatParticipantRow): Promise<"pause" | "fini" | "suite" | null> => {
+    const r = pnj.entity_id ? rugissements.get(pnj.entity_id) : undefined;
+    const res = r && pnj.entity_id ? ressources.get(pnj.entity_id)?.find((x) => x.key === r.cle) : undefined;
+    if (!r || !res) return null;
+    const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+    if (usagesRestants(utilises, res) <= 0) return null;
+    const cap = r.rugissements[Math.min(utilises[r.cle] ?? 0, r.rugissements.length - 1)]!;
+    const ids = ciblesDeCapacite(pnj, cap, null);
+    if (ids.length === 0) return null;
+    usagesApres.set(pnj.id, depenserUsage(utilises, r.cle));
+    faits.push(`${pnj.label} rugit (${r.nom} : ${abilityName(cap.name)}).`);
+    return jouerCapacite(pnj, cap, ids);
   };
   /**
    * V4-184 — qui est envoûté par son chant marche vers elle au plus direct, de toute sa Vitesse, jusqu'à son contact.
@@ -4892,8 +4957,15 @@ async function jouerTourDesPnjSansSelles(
       continue;
     }
 
-    // V4-184 : le Chant envoûtant de la harpie, son action, tant qu'elle ne chante pas déjà.
+    // V4-184 : le Chant envoûtant de la harpie, son action, tant qu'elle ne chante pas déjà ; l'Aura de ténèbres
+    // de la mante obscure ; les Rugissements du sphinx valeureux.
     if (esprit?.but !== "survivre") {
+      if (await auraDeTenebres(pnj)) continue;
+      const rugi = await rugir(pnj);
+      if (rugi !== null) {
+        if (rugi !== "suite") break;
+        continue;
+      }
       const chante = await chanter(pnj);
       if (chante !== null) {
         if (chante !== "suite") break;

@@ -32,7 +32,7 @@ const changementsDuPj: unknown[] = [];
 const inseres: Ligne[] = [];
 const ecrits: { id: string; patch: Record<string, unknown> }[] = [];
 let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
-const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
+const effetsPoses: { bearer: unknown; payload: unknown; duration?: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 
@@ -356,6 +356,27 @@ FICHES.harpie = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.mante = {
+  __v: 1, size: "Small", creature_type: "Aberration", ac: { value: 11 }, hp: { value: 22 }, speed: "3 m, vol 9 m",
+  abilities: { str: 16, dex: 12, con: 13, int: 2, wis: 10, cha: 5 }, traits: [],
+  actions: [
+    { name: "Crush", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Bludgeoning damage." },
+    { name: "Darkness Aura (1/Day)", text: "Magical Darkness fills a 15-foot Emanation originating from the darkmantle. This effect lasts while the darkmantle maintains Concentration on it, up to 10 minutes. Darkvision can't penetrate this area, and no light can illuminate it.", play: { cost: "action", usage: { kind: "per_day", times: 1 } } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.sphinx = {
+  __v: 1, size: "Large", creature_type: "Celestial", ac: { value: 17 }, hp: { value: 199 }, speed: "12 m",
+  abilities: { str: 22, dex: 10, con: 20, int: 16, wis: 23, cha: 18 }, traits: [],
+  actions: [
+    { name: "Claw", text: "Melee Attack Roll: +12, reach 5 ft. Hit: 20 (4d6 + 6) Slashing damage." },
+    { name: "Roar (3/Day)", text: "The sphinx emits a magical roar. Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest):", play: { cost: "action", usage: { kind: "per_day", times: 3 } } },
+    { name: "First Roar", text: "Wisdom Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: The target has the Frightened condition for 1 minute." },
+    { name: "Second Roar", text: "Wisdom Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically." },
+    { name: "Third Roar", text: "Constitution Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the sphinx. Failure: 44 (8d10) Thunder damage, and the target has the Prone condition. Success: Half damage only." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : le sac du personnage (un miroir tenu renvoie le Regard du basilic). */
 let sacDuPj: { data: { items: unknown[] } } | null = null;
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => sacDuPj }));
@@ -403,7 +424,7 @@ vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: 
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
   listFeatureEffectsForBearers: async () => effetsEnBase,
-  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown }) => {
+  insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown; duration?: unknown }) => {
     effetsPoses.push(p);
   },
   deleteFeatureEffect: async (_s: unknown, id: string) => {
@@ -1001,5 +1022,48 @@ describe("V4-184 — le Chant envoûtant de la harpie", () => {
     lignes = [pj(["immunise:luring-song:p-harpie"]), harpie()];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("entonne");
+  });
+});
+
+describe("V4-184 — l'Aura de ténèbres de la mante obscure", () => {
+  const mante = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-mante", entity_id: "mante", label: "la mante obscure", is_ally: false, initiative: 10, display_order: 1, hp_current: 22, hp_max: 22, ac: 11, conditions: [], pos_x: null, pos_y: null, ...p });
+  it("au contact du personnage : l'aura, une zone de ténèbres magiques qui la suit, tenue par sa concentration", async () => {
+    lignes = [pj(), mante()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la mante obscure s'entoure de ténèbres magiques (Darkness Aura, 4,5 m à la ronde, concentration)");
+    expect(faits).not.toContain("avec Crush");
+    expect(effetsPoses[0]!.bearer).toEqual({ participantId: "p-mante" });
+    expect(effetsPoses[0]!.payload).toMatchObject({ concentration: true, zone: { anchor: "bearer", scene: { darkness: "magical" } } });
+    expect(ecrits).toContainEqual({ id: "p-mante", patch: expect.objectContaining({ concentration: { label: "Darkness Aura" }, resourcesUsed: expect.objectContaining({ "darkness-aura": 1 }) }) });
+  });
+  it("déjà dans ses ténèbres (concentrée) : elle écrase", async () => {
+    lignes = [pj(), mante({ concentration: { label: "Darkness Aura" } } as Partial<Ligne>)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la mante obscure attaque Ysolde avec Crush");
+  });
+});
+
+describe("V4-184 — les Rugissements du sphinx valeureux", () => {
+  const sphinx = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-sphinx", entity_id: "sphinx", label: "le sphinx", is_ally: false, initiative: 10, display_order: 1, hp_current: 199, hp_max: 199, ac: 17, conditions: [], pos_x: null, pos_y: null, ...p });
+  it("premier rugissement : effrayé une minute, sans sauvegarde refaite", async () => {
+    lignes = [pj(), sphinx()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le sphinx rugit (Roar : First Roar).");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "frightened" });
+    expect(effetsPoses[0]!.payload).not.toHaveProperty("repeatSave");
+    expect(effetsPoses[0]!.duration).toMatchObject({ remainingRounds: 10 });
+    expect(ecrits).toContainEqual({ id: "p-sphinx", patch: expect.objectContaining({ resourcesUsed: expect.objectContaining({ roar: 1 }) }) });
+  });
+  it("deuxième rugissement : paralysé, sauvegarde refaite", async () => {
+    lignes = [pj(), sphinx({ resources_used: { roar: 1 } } as Partial<Ligne>)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le sphinx rugit (Roar : Second Roar).");
+    expect(effetsPoses[0]!.payload).toMatchObject({ conditions: ["paralyzed"], repeatSave: { ability: "wis", dc: 20 } });
+  });
+  it("ses trois rugissements poussés : il griffe", async () => {
+    lignes = [pj(), sphinx({ resources_used: { roar: 3 } } as Partial<Ligne>)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("rugit");
+    expect(faits).toContain("le sphinx attaque Ysolde avec Claw");
   });
 });

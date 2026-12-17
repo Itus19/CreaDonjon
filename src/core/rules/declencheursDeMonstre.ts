@@ -1318,6 +1318,9 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     marcheDesArbresDe([a]) !== null ||
     petrificationALaTouche(a) !== null ||
     chantEnvoutantDe([a]) !== null ||
+    auraDeTenebresDe([a]) !== null ||
+    /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text) ||
+    /^(First|Second|Third) Roar$/i.test(a.name.trim()) ||
     // V4-184 : l'action d'une multiattaque qui ne vise que la proie empoignée (Tentacules paralysants du chtuul).
     npcSaveActionFromText(a, { repetee: true })?.surSaProie === true ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
@@ -1374,4 +1377,64 @@ export function chantEnvoutantDe(actions: readonly ActionDeFiche[]): ProfilDeCha
     };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// L'Aura de ténèbres (mante obscure) et les Rugissements (sphinx valeureux)
+// ---------------------------------------------------------------------------
+
+export interface ProfilDAuraDeTenebres {
+  nom: string;
+  /** Le rayon de l'émanation, en mètres. */
+  metres: number;
+  /** Sa durée au plus, en rounds (« up to 10 minutes »). */
+  rounds: number;
+}
+
+const AURA_DE_TENEBRES_EN =
+  /^Magical Darkness fills a (\d+)-foot Emanation originating from the [\w' -]+?\. This effect lasts while the [\w' -]+? maintains Concentration on it, up to (\d+) minutes?\./i;
+
+/** V4-184 — l'Aura de ténèbres de la mante obscure : des Ténèbres magiques autour d'elle, tenues par sa concentration. */
+export function auraDeTenebresDe(actions: readonly ActionDeFiche[]): ProfilDAuraDeTenebres | null {
+  for (const a of actions) {
+    const m = AURA_DE_TENEBRES_EN.exec(a.text.replace(/\s+/g, " ").trim());
+    if (m) return { nom: a.name, metres: pieds(Number(m[1])), rounds: Number(m[2]) * 10 };
+  }
+  return null;
+}
+
+/**
+ * V4-184 — la zone figée de l'aura : une émanation qui suit son porteur, des Ténèbres magiques (la vision dans le noir
+ * n'y voit rien, aucune lumière ne l'éclaire), sans coup.
+ */
+export function zoneDAuraDeTenebres(p: ProfilDAuraDeTenebres): ZoneFigee {
+  return { area: { shape: "emanation", size: p.metres, origin: "self" }, anchor: "bearer", affects: "all", self: true, aura: true, scene: { darkness: "magical" } };
+}
+
+export interface ProfilDeRugissements {
+  /** La clé d'usage de « Roar (3/Day) » : ses usages dépensés disent quel rugissement vient. */
+  cle: string;
+  nom: string;
+  /** Les rugissements, dans l'ordre (premier, deuxième, troisième). */
+  rugissements: NpcSaveAction[];
+}
+
+const ORDRE_DES_RUGISSEMENTS = ["first", "second", "third"] as const;
+
+/**
+ * V4-184 — les Rugissements du sphinx valeureux : chaque usage de « Roar (3/Day) » joue le rugissement suivant
+ * (« First Roar », « Second Roar », « Third Roar »). L'état « for 1 minute » du premier tient 10 rounds sans
+ * sauvegarde refaite. `null` : pas de rugissements, ou l'un d'eux illisible.
+ */
+export function rugissementsDe(actions: readonly ActionDeFiche[]): ProfilDeRugissements | null {
+  const tete = actions.find((a) => /emits a magical roar\. Whenever it roars, the roar has a different effect/i.test(a.text));
+  if (!tete) return null;
+  const rugissements: NpcSaveAction[] = [];
+  for (const rang of ORDRE_DES_RUGISSEMENTS) {
+    const a = actions.find((x) => x.name.trim().toLowerCase() === `${rang} roar`);
+    const lue = a ? npcSaveActionFromText(a, { repetee: true }) : null;
+    if (!a || !lue) return null;
+    rugissements.push(!lue.repetee && /condition for 1 minute\.?$/i.test(a.text.trim()) ? { ...lue, rounds: 10 } : lue);
+  }
+  return { cle: abilityKey(tete.name), nom: abilityName(tete.name), rugissements };
 }

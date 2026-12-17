@@ -64,6 +64,8 @@ export interface NpcSaveAction {
   surSaProie?: true;
   /** V4-184 : l'état tient tant que dure la concentration de la créature (Chant envoûtant de la harpie). */
   concentration?: true;
+  /** V4-184 : seulement ses ennemis (« each enemy in a 500-foot Emanation ») : ses alliés dans la zone ne sont pas pris. */
+  ennemisSeulement?: true;
 }
 
 /** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
@@ -261,6 +263,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     ...(lie ? { etatsLies: [lie[1]!.toLowerCase()] } : {}),
     ...(uneMinute ? { rounds: 10 } : {}),
     ...(surSaProie ? { surSaProie: true as const } : {}),
+    ...(/^each enemy\b/i.test(m[3]!.trim()) ? { ennemisSeulement: true as const } : {}),
     ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
     ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
     ...(pousse ? { pousse: feetToMeters(Number(pousse[1])) } : {}),
