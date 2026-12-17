@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-16.
+Généré le 2026-12-17.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 39 |
+| `monster_action` (Action de monstre) | 36 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 21 |
 
@@ -63,7 +63,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 39
+### `monster_action` (Action de monstre) — 36
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
@@ -83,7 +83,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mimique (`mimic`) : Shape-Shift
 - Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
 - Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
-- Horriflamme (destrier noir) (`nightmare`) : Ethereal Stride
 - Oni (`oni`) : Shape-Shift
 - Monture d’outre-monde (`otherworldly-steed`) : Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)
 - Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
@@ -101,8 +100,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Rat-garou (`wererat`) : Multiattack
 - Tigre-garou (`weretiger`) : Multiattack
 - Loup-garou (`werewolf`) : Multiattack
-- Feu follet (`will-o-wisp`) : Consume Life
-- Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
 
 ### `monster_trait` (Trait de monstre) — 339

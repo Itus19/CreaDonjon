@@ -106,6 +106,11 @@ import {
   type ProfilDEngloutissement,
   projectionDe,
   antennesDe,
+  consumerLaVieDe,
+  disparitionDe,
+  fouleeEthereeDe,
+  MARQUE_DE_DISPARITION,
+  type ProfilDeConsumerLaVie,
   piqueDe,
   sautEthere,
   sautEthereDe,
@@ -380,6 +385,10 @@ export async function jouerTourDesPnj(
   /** V4-184 : le Piqué du rukh et le Saut éthéré de l'araignée de phase, par fiche. */
   const piques = new Map<string, ProfilDePique>();
   const sautsEtheres = new Map<string, { nom: string }>();
+  /** V4-184 : Consumer la vie et Disparition (feu follet), la Foulée éthérée (horriflamme), par fiche. */
+  const consumeurs = new Map<string, ProfilDeConsumerLaVie>();
+  const disparitions = new Map<string, { nom: string }>();
+  const fouleesEtherees = new Map<string, { nom: string }>();
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
@@ -402,6 +411,13 @@ export async function jouerTourDesPnj(
     if (pique) piques.set(b.entity_id, pique);
     const saut = sautEthereDe(parsed.data.actions.filter((a) => a.play?.cost === "bonus"));
     if (saut) sautsEtheres.set(b.entity_id, saut);
+    const enBonusDeLaFiche = parsed.data.actions.filter((a) => a.play?.cost === "bonus");
+    const consumer = consumerLaVieDe(enBonusDeLaFiche);
+    if (consumer) consumeurs.set(b.entity_id, consumer);
+    const disparition = disparitionDe(enBonusDeLaFiche);
+    if (disparition) disparitions.set(b.entity_id, disparition);
+    const foulee = fouleeEthereeDe(parsed.data.actions.filter((a) => a.play?.cost !== "bonus"));
+    if (foulee) fouleesEtherees.set(b.entity_id, foulee);
     const moulinet = moulinetDe(parsed.data.actions);
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
@@ -1538,12 +1554,15 @@ export async function jouerTourDesPnj(
       // V4-140 : caché (sa Ruse au tour d'avant), il attaque avec l'avantage, et l'attaque le révèle.
       const cacheAvant = etatsActuels(pnj).filter((c) => perceptionConditions([c])[0] === "hidden");
       for (const key of cacheAvant) retirerMarque(pnj, key);
+      // V4-184 : invisible par sa Disparition (feu follet), il attaque avec l'avantage ; le jet d'attaque y met fin.
+      const disparuAvant = etatsActuels(pnj).includes(MARQUE_DE_DISPARITION);
+      if (disparuAvant) finirLaDisparition(pnj);
       // V4-184 : le Cri de guerre d'un géant du givre lui donne l'avantage.
       const crie = avantageDuCri(clesDEtats(pnj));
       // V4-184 : affaibli par un souffle, le désavantage à ses attaques de Force (au corps à corps) et le malus aux dégâts.
       const affaibli = affaibliDe(pnj);
       const enForce = attaque.melee && !attaque.ranged;
-      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 ? "advantage" : "normal" });
+      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 || disparuAvant ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
       // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
@@ -1560,6 +1579,7 @@ export async function jouerTourDesPnj(
         ...(crie ? ["cri de guerre : avantage"] : []),
         ...(affaibli ? [`affaibli : ${enForce ? "désavantage, " : ""}-${affaibli.malusAuxDegats} aux dégâts`] : []),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
+        ...(disparuAvant ? ["invisible : avantage, l'attaque le fait reparaître"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
         ...(attaque.attackDice ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
@@ -2708,6 +2728,64 @@ export async function jouerTourDesPnj(
       if (r.ac !== undefined) pj.ac = r.ac;
     }
   };
+  /** V4-184 : la Disparition du feu follet prend fin (son jet d'attaque, Consumer la vie) : il reparaît. */
+  const finirLaDisparition = (pnj: CombatParticipantRow) => {
+    retirerMarque(pnj, MARQUE_DE_DISPARITION);
+    if (etatsActuels(pnj).includes("invisible")) retirerMarque(pnj, "invisible");
+  };
+  /**
+   * V4-184 — Consumer la vie (feu follet, action bonus) : le personnage à 0 PV, encore en vie, à son contact. Sa
+   * sauvegarde de Constitution (d20 du serveur) ; ratée, il meurt (trois échecs aux jets contre la mort, écrits sur son
+   * état de jeu) et le feu follet regagne 3d6 PV. Les autres créatures à 0 PV ne sont pas visées : le moteur ne tient pas
+   * leur mort à part de leur chute. Met fin à sa Disparition. Rend `true` s'il l'a tenté.
+   */
+  const consumerLaVie = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const profil = pnj.entity_id ? consumeurs.get(pnj.entity_id) : undefined;
+    if (!profil || !pj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || (pv.get(pj.id) ?? 0) > 0) return false;
+    if (at[pnj.id] && at[pj.id] ? distance(at[pnj.id]!, at[pj.id]!) > profil.metres + 0.01 : contactEntre(pnj, pj) !== true) return false;
+    const etat = await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId);
+    if (!etat || etat.death_saves.fail >= 3) return false;
+    depenserActionBonus(pnj, null);
+    finirLaDisparition(pnj);
+    const issue = issuesAvecEsquive({ [profil.ability]: sauvegardeSelonEtats(profilDe(pj), profil.ability) ?? undefined }, etatsActuels(pj))[profil.ability] ?? null;
+    const jet = resoudreJetPnj(await sauvegardeDe(pj, profil.ability), profil.dd, serverRng, issue);
+    const lu = `sauvegarde de ${ABILITY_LABELS[profil.ability]} : ${jet.automatique ? "ratée d'office" : `${jet.total} (dé : ${jet.naturel}) contre DD ${profil.dd}`}`;
+    if (jet.reussi) {
+      faits.push(`${pnj.label} tente de consumer la vie de ${pj.label} (${abilityName(profil.nom)}, action bonus) : ${lu}, ${pj.label} y résiste.`);
+      return true;
+    }
+    const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: pj.entity_id,
+      campaignId: params.campaignId,
+      patch: { death_saves: { success: etat.death_saves.success, fail: 3 } },
+      note: `Vie consumée par ${pnj.label}`,
+      sessionId,
+      actor: "system",
+      actorUserId: null,
+    });
+    if (etatPj) etatPj.death_saves = { ...etatPj.death_saves, fail: 3 };
+    pjMourant = false;
+    const soin = rollDice(profil.soin.count, profil.soin.faces, serverRng).total + profil.soin.bonus;
+    const avant = pv.get(pnj.id) ?? 0;
+    const apres = Math.min(pnj.hp_max ?? avant + soin, avant + soin);
+    pv.set(pnj.id, apres);
+    if (apres > avant) effets.push({ action: "heal", who: `participant:${pnj.id}`, amount: apres - avant });
+    faits.push(`${pnj.label} consume la vie de ${pj.label} (${abilityName(profil.nom)}, action bonus) : ${lu}. ${pj.label} meurt ; ${pnj.label} regagne ${apres - avant} points de vie.`);
+    return true;
+  };
+  /**
+   * V4-184 — Disparition (feu follet, action bonus) : ses attaques faites, son action bonus encore libre, il devient
+   * Invisible (avec sa lumière) jusqu'à son prochain jet d'attaque ou Consumer la vie (marque `disparu`).
+   */
+  const disparaitre = async (pnj: CombatParticipantRow) => {
+    const d = pnj.entity_id ? disparitions.get(pnj.entity_id) : undefined;
+    if (!d || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0 || etatsActuels(pnj).includes(MARQUE_DE_DISPARITION)) return;
+    if (!lignes.some((l) => campDe(l) !== campDe(pnj) && auCombat(l))) return;
+    depenserActionBonus(pnj, null);
+    await toucher(pnj, 0, ["invisible", MARQUE_DE_DISPARITION]);
+    faits.push(`${pnj.label} s'éteint et disparaît (${abilityName(d.nom)}, action bonus) : invisible jusqu'à sa prochaine attaque.`);
+  };
   /**
    * V4-184 — le Piqué du rukh (action bonus, Recharge 5-6) : il s'élève avec une proie qu'il empoigne (le personnage
    * d'abord), sans attaque d'opportunité, et la lâche ; la prise prend fin. Elle tombe de la moitié de son vol (il monte
@@ -3603,6 +3681,8 @@ export async function jouerTourDesPnj(
     const sansBonus = (imposee?.restrictions ?? []).includes("no_bonus_action");
     // V4-184 : sur le plan éthéré, l'araignée de phase revient pour mordre (Saut éthéré, action bonus).
     sauterDansLEther(pnj, "debut", sansBonus);
+    // V4-184 : le personnage déjà tombé à son contact : le feu follet consume sa vie (action bonus).
+    if (!sansBonus) await consumerLaVie(pnj);
     if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });
@@ -3657,6 +3737,14 @@ export async function jouerTourDesPnj(
     }
     // La fuite : son moral a lâché (ADR 0122), ou l'ordre « Fuis » (V4-114).
     if (motifDeFuite) {
+      // V4-184 : l'horriflamme fuit par la Foulée éthérée (son action, un téléport : ni prise ni attaque d'opportunité).
+      const foulee = fouleesEtherees.get(pnj.entity_id);
+      if (foulee) {
+        faits.push(`${pnj.label} ${motifDeFuite} et s'efface dans le plan éthéré (${abilityName(foulee.nom)}) : il quitte le combat.`);
+        for (const x of prises.filter((y) => y.cibleId === pnj.id)) lacherLaPrise(x, pnj, lignes.find((l) => l.id === x.sourceId) ?? pnj);
+        present = present.filter((p) => p.entityId !== pnj.entity_id);
+        continue;
+      }
       if (clesDEtats(pnj).includes("grappled")) {
         // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
         faits.push(`${pnj.label} ${motifDeFuite} et veut s'enfuir, mais il est empoigné.`);
@@ -4523,6 +4611,8 @@ export async function jouerTourDesPnj(
     await engloutirApres(pnj);
     // V4-184 : le Piqué du rukh (sa proie lâchée de haut) ; le Saut éthéré de l'araignée de phase, qui repart après ses morsures.
     await piqueApres(pnj);
+    // V4-184 : le feu follet consume la vie du personnage tombé à son contact, sinon il disparaît.
+    if (!(await consumerLaVie(pnj))) await disparaitre(pnj);
     sauterDansLEther(pnj, "apres", (imposee?.restrictions ?? []).includes("no_bonus_action"));
     // V4-140 : son attaque faite, il se cache en action bonus (Fuite agile, Discrétion de l'ombre), loin du contact.
     await seCacherApres(pnj);

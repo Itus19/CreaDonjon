@@ -24,6 +24,11 @@ type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; i
 let lignes: Ligne[] = [];
 let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
+/** V4-184 : les déclencheurs de moral déjà testés, et l'état de jeu du personnage (ses jets contre la mort). */
+let testes: string[] = ["half_hp", "outnumbered", "ally_down"];
+let modDeMoral = 0;
+let etatDuPj: Record<string, unknown> = { concentration: null };
+const changementsDuPj: unknown[] = [];
 const inseres: Ligne[] = [];
 const ecrits: { id: string; patch: Record<string, unknown> }[] = [];
 let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
@@ -37,7 +42,7 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     locationId: "cour",
     present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone })),
     time: { day: 1, hour: 12, minute: 0 },
-    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
+    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: modDeMoral, etat: "combat", testes }])) },
   }),
   putSceneState: async () => undefined,
 }));
@@ -272,6 +277,26 @@ FICHES.araignee = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.follet = {
+  __v: 1, size: "Tiny", creature_type: "Undead", ac: { value: 19 }, hp: { value: 27 }, speed: "1,5 m, vol 15 m",
+  abilities: { str: 1, dex: 28, con: 10, int: 13, wis: 14, cha: 11 }, traits: [],
+  actions: [
+    { name: "Shock", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 3 (1d4) Lightning damage." },
+    // DD 11 pour le test (le dé simulé fait 10, le personnage n'a aucun bonus) : la sauvegarde est ratée.
+    { name: "Consume Life", text: "Constitution Saving Throw: DC 11, one living creature the wisp can see within 5 feet that has 0 Hit Points. Failure: The target dies, and the wisp regains 10 (3d6) Hit Points.", play: { cost: "bonus" } },
+    { name: "Vanish", text: "The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.horriflamme = {
+  __v: 1, size: "Large", creature_type: "Fiend", ac: { value: 13 }, hp: { value: 68 }, speed: "18 m, vol 27 m",
+  abilities: { str: 18, dex: 15, con: 16, int: 10, wis: 13, cha: 15 }, traits: [],
+  actions: [
+    { name: "Hooves", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 3 (1d4) Bludgeoning damage." },
+    { name: "Ethereal Stride", text: "The nightmare and up to three willing creatures within 5 feet of it teleport to the Ethereal Plane from the Material Plane or vice versa." },
+  ],
+  reactions: [], legendary_actions: [],
+};
 /** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
 const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
 vi.mock("@/src/server/services/rouilleSolo", () => ({
@@ -323,7 +348,12 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
     effetsRetires.push(id);
   },
 }));
-vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
+vi.mock("@/src/server/services/runtimeState", () => ({
+  getEntityRuntimeState: async () => etatDuPj,
+  applyRuntimeStateChange: async (_s: unknown, p: { patch: unknown }) => {
+    changementsDuPj.push(p.patch);
+  },
+}));
 const expirations: unknown[] = [];
 vi.mock("@/src/server/services/effectExpiry", () => ({
   expireFeatureEffects: async (_s: unknown, p: { events: unknown }) => {
@@ -361,6 +391,10 @@ beforeEach(() => {
   ecrits.length = 0;
   expirations.length = 0;
   antennesJouees.length = 0;
+  testes = ["half_hp", "outnumbered", "ally_down"];
+  modDeMoral = 0;
+  etatDuPj = { concentration: null };
+  changementsDuPj.length = 0;
 });
 
 describe("V4-142 — le ver pourpre avale sa proie empoignée", () => {
@@ -749,5 +783,41 @@ describe("V4-184 — le Saut éthéré de l'araignée de phase (action bonus)", 
     expect(faits).toContain("l'araignée reparaît sur le plan matériel (Ethereal Jaunt, action bonus).");
     expect(faits).toContain("avec Bite");
     expect(faits).not.toContain("s'efface");
+  });
+});
+
+describe("V4-184 — le feu follet", () => {
+  const follet = (conditions: string[] = [], hp = 20): Ligne => ({ id: "p-follet", entity_id: "follet", label: "le feu follet", is_ally: false, initiative: 10, display_order: 1, hp_current: hp, hp_max: 27, ac: 19, conditions, pos_x: null, pos_y: null });
+  it("il frappe, puis s'éteint et disparaît (action bonus)", async () => {
+    lignes = [pj(), follet()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("avec Shock");
+    expect(faits).toContain("le feu follet s'éteint et disparaît (Vanish, action bonus)");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-follet", key: "invisible" });
+  });
+  it("invisible, il attaque avec l'avantage et reparaît", async () => {
+    lignes = [pj(), follet(["invisible", "disparu"])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("invisible : avantage, l'attaque le fait reparaître");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-follet", key: "invisible" });
+  });
+  it("le personnage tombé à son contact : sauvegarde de Constitution ratée, il meurt ; le feu follet regagne 3d6 PV", async () => {
+    etatDuPj = { hp: 0, death_saves: { success: 1, fail: 0 }, concentration: null };
+    lignes = [{ ...pj(["unconscious"]), hp_current: 0 }, follet()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le feu follet consume la vie de Ysolde (Consume Life, action bonus) : sauvegarde de Constitution : 10 (dé : 10) contre DD 11. Ysolde meurt ; le feu follet regagne 7 points de vie.");
+    expect(changementsDuPj).toContainEqual({ death_saves: { success: 1, fail: 3 } });
+  });
+});
+
+describe("V4-184 — la Foulée éthérée de l'horriflamme", () => {
+  it("son moral lâche : il s'efface dans le plan éthéré au lieu de courir, sans attaque d'opportunité", async () => {
+    testes = [];
+    modDeMoral = -20;
+    but = "survivre";
+    lignes = [pj(), { id: "p-horri", entity_id: "horriflamme", label: "l'horriflamme", is_ally: false, initiative: 10, display_order: 1, hp_current: 20, hp_max: 68, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("et s'efface dans le plan éthéré (Ethereal Stride) : il quitte le combat.");
+    expect(faits).not.toContain("peut le frapper au passage");
   });
 });

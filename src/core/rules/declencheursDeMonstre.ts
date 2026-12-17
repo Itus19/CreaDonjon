@@ -1133,6 +1133,51 @@ export function sautEthere(moment: "debut" | "apres", p: { etheree: boolean; bon
 }
 
 // ---------------------------------------------------------------------------
+// Le feu follet et l'horriflamme (V4-184)
+// ---------------------------------------------------------------------------
+
+/** V4-184 — Consumer la vie (feu follet, action bonus) : une créature vivante à 0 PV à son contact. */
+export interface ProfilDeConsumerLaVie {
+  nom: string;
+  ability: Ability;
+  dd: number;
+  metres: number;
+  /** Les PV qu'il regagne (« 10 (3d6) »). */
+  soin: { count: number; faces: number; bonus: number };
+}
+
+/** « Constitution Saving Throw: DC 10, one living creature the wisp can see within 5 feet that has 0 Hit Points. Failure: The target dies, and the wisp regains 10 (3d6) Hit Points. » */
+export function consumerLaVieDe(actions: readonly ActionDeFiche[]): ProfilDeConsumerLaVie | null {
+  for (const a of actions) {
+    const t = a.text.replace(/\s+/g, " ");
+    const m = /(Strength|Dexterity|Constitution|Wisdom) Saving Throw: DC (\d+), one living creature [^.]*?within (\d+) feet that has 0 Hit Points\. Failure: The target dies, and the [\w' -]+? regains \d+ \((\d+)d(\d+)(?:\s*\+\s*(\d+))?\) Hit Points/i.exec(t);
+    const ability = m ? CARACS[m[1]!.toLowerCase()] : undefined;
+    if (!m || !ability) continue;
+    return { nom: a.name, ability, dd: Number(m[2]), metres: pieds(Number(m[3])), soin: { count: Number(m[4]), faces: Number(m[5]), bonus: Number(m[6] ?? 0) } };
+  }
+  return null;
+}
+
+/** V4-184 — la marque de Disparition (feu follet) : Invisible jusqu'à son prochain jet d'attaque ou Consumer la vie. */
+export const MARQUE_DE_DISPARITION = "disparu";
+
+/** « The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life. » */
+export function disparitionDe(actions: readonly ActionDeFiche[]): { nom: string } | null {
+  for (const a of actions) {
+    if (/have the Invisible condition until the [\w' -]+?Concentration ends[^.]*ends early immediately after the [\w' -]+? makes an attack roll/i.test(a.text.replace(/\s+/g, " "))) return { nom: a.name };
+  }
+  return null;
+}
+
+/** V4-184 — la Foulée éthérée (horriflamme, une action) : « teleport to the Ethereal Plane from the Material Plane or vice versa ». Sa fuite. */
+export function fouleeEthereeDe(actions: readonly ActionDeFiche[]): { nom: string } | null {
+  for (const a of actions) {
+    if (/teleport to the Ethereal Plane from the Material Plane or vice versa/i.test(a.text)) return { nom: a.name };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -1157,6 +1202,9 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     protectionDe([a]) !== null ||
     piqueDe([a], 1) !== null ||
     sautEthereDe([a]) !== null ||
+    consumerLaVieDe([a]) !== null ||
+    disparitionDe([a]) !== null ||
+    fouleeEthereeDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

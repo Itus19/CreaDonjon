@@ -9,6 +9,9 @@ import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
   amulettesPortees,
+  consumerLaVieDe,
+  disparitionDe,
+  fouleeEthereeDe,
   MARQUE_ETHEREE,
   piqueDe,
   sautEthere,
@@ -641,5 +644,23 @@ describe("V4-184 — le Saut éthéré de l'araignée de phase", () => {
     expect(abriTotalDEngloutissement({ id: "a", conditions: [MARQUE_ETHEREE] }, { id: "pj", conditions: [] })).toBe(true);
     expect(abriTotalDEngloutissement({ id: "pj", conditions: [] }, { id: "a", conditions: [MARQUE_ETHEREE] })).toBe(true);
     expect(abriTotalDEngloutissement({ id: "pj", conditions: [] }, { id: "a", conditions: [] })).toBe(false);
+  });
+});
+
+describe("V4-184 — le feu follet et l'horriflamme", () => {
+  const CONSUMER = { name: "Consume Life", text: "Constitution Saving Throw: DC 10, one living creature the wisp can see within 5 feet that has 0 Hit Points. Failure: The target dies, and the wisp regains 10 (3d6) Hit Points." };
+  const DISPARITION = { name: "Vanish", text: "The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life." };
+  const FOULEE = { name: "Ethereal Stride", text: "The nightmare and up to three willing creatures within 5 feet of it teleport to the Ethereal Plane from the Material Plane or vice versa." };
+  it("Consumer la vie : Constitution DD 10, à 1,5 m, 3d6 PV regagnés", () => {
+    expect(consumerLaVieDe([CONSUMER])).toEqual({ nom: "Consume Life", ability: "con", dd: 10, metres: 1.5, soin: { count: 3, faces: 6, bonus: 0 } });
+  });
+  it("Disparition et Foulée éthérée lues ; le Saut éthéré de l'araignée n'est pas la Foulée", () => {
+    expect(disparitionDe([DISPARITION])).toEqual({ nom: "Vanish" });
+    expect(fouleeEthereeDe([FOULEE])).toEqual({ nom: "Ethereal Stride" });
+    expect(fouleeEthereeDe([{ name: "Ethereal Jaunt", text: "The spider teleports from the Material Plane to the Ethereal Plane or vice versa." }])).toBeNull();
+    expect(sautEthereDe([FOULEE])).toBeNull();
+  });
+  it("le relevé les compte jouées", () => {
+    expect([CONSUMER, DISPARITION, FOULEE].every(actionADeclencheur)).toBe(true);
   });
 });

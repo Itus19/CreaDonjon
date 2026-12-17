@@ -119,3 +119,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Le rukh ne redescend pas (sa hauteur n'est pas tenue en solo).
   - La Chute ralentie du moine ne joue pas contre le Piqué.
   - L'araignée revient là où elle est partie, puis marche ; elle ne se déplace pas dans l'éther.
+
+**Ce qui a été fait, suite (17 décembre 2026, 21e tour de la PR 381).**
+- **Consumer la vie du feu follet** (`consumerLaVieDe`) : en solo, son action bonus vise le personnage tombé à 0 PV, encore en vie, à son contact. Elle joue au début de son tour s'il est déjà tombé, sinon après ses attaques. Sur une sauvegarde de Constitution ratée, le personnage meurt : trois échecs aux jets contre la mort sont écrits sur son état de jeu. Le feu follet regagne alors 3d6 PV.
+- **Disparition** (`disparitionDe`, marque `disparu`) : ses attaques faites, son action bonus encore libre, le feu follet devient Invisible. Sa prochaine attaque a l'avantage et le fait reparaître ; Consumer la vie aussi.
+- **Foulée éthérée de l'horriflamme** (`fouleeEthereeDe`) : quand son moral lâche, il s'efface dans le plan éthéré au lieu de courir. C'est un téléport : pas d'attaque d'opportunité, et une prise sur lui ne le retient pas. Il quitte le combat.
+- **Limites** :
+  - Consumer la vie ne vise que le personnage : le moteur ne distingue pas un PNJ mort d'un PNJ tombé.
+  - La Disparition n'est pas tenue par une concentration, donc les coups ne la rompent pas.
+  - L'horriflamme part seule, sans les trois créatures consentantes (son cavalier), et ne revient pas.
