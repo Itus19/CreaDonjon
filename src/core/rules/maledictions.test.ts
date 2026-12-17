@@ -4,6 +4,8 @@ import { activeEffectsForSheet, expireEffects, type ActiveDurableEffect } from "
 import { dissiper } from "./dissiper";
 import {
   attireeEnZones,
+  bouclierSansPositions,
+  rayonDAttraction,
   tenirUnObjetMaudit,
   cibleAttireeParUnBouclier,
   effetDeFureur,
@@ -177,5 +179,13 @@ describe("un monstre sans fiche qui tient un objet maudit", () => {
   });
   it("une clé inconnue ne pose rien", () => {
     expect(tenirUnObjetMaudit("nope", { porteur: "p", source: "mj", tirage: 0 })).toBeNull();
+  });
+});
+
+describe("le Bouclier à la table sans positions", () => {
+  it("le rayon se lit sur la malédiction, et la phrase dit au MJ quoi rejouer", () => {
+    expect(rayonDAttraction([{ malediction: { cle: "shield-of-missile-attraction", objet: "s1" } }])).toBe(3);
+    expect(rayonDAttraction([{ malediction: { cle: "berserker-axe", objet: "h1" } }])).toBeNull();
+    expect(bouclierSansPositions("Aria", "le gobelin", 3)).toBe("Le bouclier maudit que porte Aria attire les tirs : si Aria est à 3 m de la cible (le gobelin), rejouez ce tir contre Aria.");
   });
 });

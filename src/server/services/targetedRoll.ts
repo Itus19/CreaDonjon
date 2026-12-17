@@ -45,7 +45,7 @@ import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSa
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
-import { cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
+import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
@@ -1374,6 +1374,17 @@ export async function resolveTargetedRoll(
         if (porteur) {
           return resolveTargetedRoll(supabase, { ...params, input: { ...input, targetId: porteur.id }, tirAttire: `Le tir visait ${target.label}, mais le bouclier maudit de ${porteur.label} l'attire à lui.` });
         }
+      }
+    } else if (aDistanceTot) {
+      // Sans positions, le moteur ne sait pas qui est à 3 m : il le dit au MJ, qui rejoue le tir contre le porteur s'il l'est.
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const tireurId = actorParticipant?.id ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId)?.id ?? "";
+      const pcs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const autres = lignes.filter((l) => l.entity_id !== null && pcs.has(l.entity_id) && l.id !== target.id && l.id !== tireurId && (l.hp_current ?? 1) > 0);
+      for (const l of autres) {
+        const maudits = (await listItemCurseEffectsForEntity(supabase, l.entity_id!)).flatMap((r) => effectFromRow(r, l.entity_id!) ?? []);
+        const rayon = rayonDAttraction(maudits);
+        if (rayon !== null) hintsBefore.push(bouclierSansPositions(l.label, target.label, rayon));
       }
     }
   }

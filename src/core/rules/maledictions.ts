@@ -313,6 +313,17 @@ export function attireeEnZones(p: {
   return p.zoneDeLaCible === "engaged" && rayon >= 1.5;
 }
 
+/** Le rayon (m) où le porteur attire les tirs, `null` s'il n'en attire aucun. */
+export function rayonDAttraction(maledictions: readonly Pick<ActiveDurableEffect, "malediction">[]): number | null {
+  const rayon = Math.max(0, ...maledictions.map((e) => maledictionDeLObjet(e.malediction?.cle ?? null)?.attire_les_tirs?.rayon_m ?? 0));
+  return rayon > 0 ? rayon : null;
+}
+
+/** À la table sans positions : la phrase qui dit au MJ de rejouer le tir contre le porteur s'il est assez près. */
+export function bouclierSansPositions(porteur: string, cible: string, rayon: number): string {
+  return `Le bouclier maudit que porte ${porteur} attire les tirs : si ${porteur} est à ${String(rayon).replace(".", ",")} m de la cible (${cible}), rejouez ce tir contre ${porteur}.`;
+}
+
 /** La malédiction attire-t-elle les tirs ? (Pour ne lire les positions que s'il le faut.) */
 export function attireLesTirs(e: Pick<ActiveDurableEffect, "malediction">): boolean {
   return maledictionDeLObjet(e.malediction?.cle ?? null)?.attire_les_tirs !== undefined;
