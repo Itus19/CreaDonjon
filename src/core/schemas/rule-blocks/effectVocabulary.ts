@@ -260,6 +260,11 @@ export const zZoneHit = z
     /** V4-181 : seule une créature qui voit (pas Aveuglée) est prise (« une autre créature qui voit le mur »). */
     needs_sight: z.boolean().optional(),
     /**
+     * V4-193 (Croissance d'épines) : un coup d'entrée qui frappe par tranche de `per_metres` mètres parcourus dans la
+     * zone (« 2d4 par tranche de 1,50 m »), à chaque déplacement, y compris celui qui y entre ; jamais limité au tour.
+     */
+    per_metres: z.number().positive().max(30).optional(),
+    /**
      * V4-181 — les états posés tiennent par un effet qui dure sur la créature : `rounds` (Aveuglé pendant 1 minute),
      * et une sauvegarde répétée (`repeat_save`) : à la fin de ses tours ou au début du tour du lanceur (`on`) ;
      * `needed` réussites la libèrent ; autant d'échecs posent `on_fail_limit` (Pétrifié) et, avec `leaves_plan`,

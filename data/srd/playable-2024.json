@@ -16992,7 +16992,7 @@
     }
   },
   "spike-growth": {
-    "_regle": "V4-192 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; y entrer inflige 2d4 perforants. Zone posée sur l'objet du sort (V4-108, D5, D6).",
+    "_regle": "V4-192, V4-193 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; une créature qui y entre ou s'y déplace subit 2d4 perforants par tranche de 1,50 m parcourue dedans. Zone posée sur l'objet du sort (V4-108, D5, D6), coup par distance (`per_metres`).",
     "activation": {
       "activations": [
         {
@@ -17073,7 +17073,8 @@
                     }
                   },
                   "damage_type": "piercing"
-                }
+                },
+                "per_metres": 1.5
               }
             ]
           }
@@ -17083,11 +17084,6 @@
     "coverage": {
       "gaps": [
         {
-          "text": "elle subit 2d4 dégâts perforants par tranche de 1,50 m qu’elle y parcourt",
-          "missing": "Les 2d4 frappent à l'entrée (une fois par tour) ; chaque 1,50 m parcouru en plus se compte à la main.",
-          "brick": "other"
-        },
-        {
           "text": "doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)",
           "missing": "Reconnaître le sol piégé se joue à la main.",
           "brick": "other"
@@ -17096,7 +17092,7 @@
     }
   },
   "conjure-animals": {
-    "_regle": "V4-192 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m ; une créature désignée qui entre à 3 m d'elle ou y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement.",
+    "_regle": "V4-192, V4-193 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m, déplacée de 9 m au plus à chaque tour ; une créature désignée qui entre à 3 m d'elle, dont la meute s'approche, ou qui y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement.",
     "activation": {
       "activations": [
         {
@@ -17191,11 +17187,6 @@
         {
           "text": "Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute",
           "missing": "L'Avantage du lanceur près de la meute se donne à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "vous pouvez également déplacer la meute d’un maximum de 9 m",
-          "missing": "La meute se déplace à la main sur le plan (son jeton) ; passer près d'une créature en la déplaçant ne la frappe pas encore.",
           "brick": "other"
         }
       ]

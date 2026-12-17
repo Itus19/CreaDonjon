@@ -5,9 +5,10 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
 import { briquesDeLEffet, instantiateDurableEffect } from "./durableEffects";
 import { profilDEtats, situationDAttaque } from "./etats";
-import { briquesDesZones, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
+import { briquesDesZones, coupsALEntree, coupsAuParcours, coupsDeLaZoneQuiArrive, figerZone, liberationsDesEffets, zonesPosees } from "./zones";
 import { resolveEffectList, type EffectNode, type TriggerContext } from "./triggers";
 import { TAILLES } from "./tailles";
+import { DEPLACEMENT_DES_OBJETS_DE_SORT } from "./targeting";
 
 /** V4-193 — les restes des sorts de paladin et de rôdeur (« Compléter d'abord » sur la PR 395). */
 const lire = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), `data/srd/${f}`), "utf-8")) as Record<string, Record<string, unknown>>;
@@ -76,5 +77,44 @@ describe("Frappe piégeuse : Avantage d'une grande cible, se libérer par une ac
       { zoneId: effet.instanceId, label: effet.label, ability: "str", skill: "athletics", dc: 14, conditions: ["restrained"], effet: true },
     ]);
     expect(liberationsDesEffets([effet], "participant:autre")).toEqual([]);
+  });
+});
+
+describe("Croissance d'épines : 2d4 par tranche de 1,50 m parcourue dedans", () => {
+  const bloc = zActivationBlockData.parse((PLAYABLE["spike-growth"] as { activation: unknown }).activation);
+  const fige = figerZone(bloc.durable_effects![0]!.zone!, {});
+  const zones = zonesPosees([{ instanceId: "e1", label: "Croissance d'épines", source: "rodeuse", bearer: "objet", zone: fige, ruleKey: "spike-growth" }], () => ({ x: 0, y: 0 }));
+  const creature = { id: "participant:gobelin", team: "adversaires" };
+  const camp = () => "adversaires";
+
+  it("3 m faits dedans : deux tranches, 2d4 + 2d4 lancés à part", () => {
+    const dus = coupsAuParcours({ zones, creature, avant: { x: 1, y: 0 }, apres: { x: 4, y: 0 }, campDe: camp });
+    expect(dus).toHaveLength(1);
+    expect(dus[0]!.coup.damage!.amount).toMatchObject({ op: "add" });
+  });
+
+  it("entrer et faire 1,50 m dedans : une tranche ; rester dehors : rien", () => {
+    expect(coupsAuParcours({ zones, creature, avant: { x: 7, y: 0 }, apres: { x: 4.5, y: 0 }, campDe: camp })[0]!.coup.damage!.amount).toMatchObject({ op: "dice" });
+    expect(coupsAuParcours({ zones, creature, avant: { x: 8, y: 0 }, apres: { x: 12, y: 0 }, campDe: camp })).toHaveLength(0);
+  });
+
+  it("le coup d'entrée ordinaire ne frappe plus une deuxième fois", () => {
+    expect(coupsALEntree({ zones, creature, avant: { x: 7, y: 0 }, apres: { x: 3, y: 0 }, campDe: camp, dejaFrappe: () => false })).toHaveLength(0);
+  });
+});
+
+describe("Invocation d'animaux : la meute se déplace et frappe qui elle approche", () => {
+  it("la meute se pose à 18 m et avance de 9 m par tour", () => {
+    expect(DEPLACEMENT_DES_OBJETS_DE_SORT["conjure-animals"]).toEqual({ placement: 18, parTour: 9 });
+  });
+
+  it("déplacée près d'un loup, elle le frappe (une fois par tour)", () => {
+    const bloc = zActivationBlockData.parse((PLAYABLE["conjure-animals"] as { activation: unknown }).activation);
+    const fige = figerZone(bloc.durable_effects![0]!.zone!, { spell_save_dc: 14, "slot.level": 3 });
+    const [zone] = zonesPosees([{ instanceId: "m1", label: "Meute", source: "rodeuse", bearer: "objet", zone: fige, ruleKey: "conjure-animals" }], () => ({ x: 0, y: 0 }));
+    const loup = { id: "participant:loup", team: "adversaires", pos: { x: 2, y: 0 } };
+    const camp = (id: string) => (id === "rodeuse" ? "allies" : "adversaires");
+    expect(coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: { x: -8, y: 0 }, creatures: [loup], campDe: camp, dejaFrappe: () => false })).toHaveLength(1);
+    expect(coupsDeLaZoneQuiArrive({ zone: zone!, centreAvant: { x: -8, y: 0 }, creatures: [loup], campDe: camp, dejaFrappe: () => true })).toHaveLength(0);
   });
 });

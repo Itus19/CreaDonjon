@@ -17,6 +17,7 @@ import type { TurnActor } from "@/src/core/rules/turn";
 import {
   coupsALApparition,
   coupsALEntree,
+  coupsAuParcours,
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   etatsQuiTombentEnSortant,
@@ -269,6 +270,8 @@ export async function zonesAuPas(
   // 1. Le pas de la créature (pas d'un objet de sort, qui n'est pas une créature).
   if (p.avant && !estObjetDeSort(mover)) {
     for (const du of coupsALEntree({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe, dejaFrappe: dejaFrappeSur(mover, stamp) })) coups.push({ ligne: mover, du });
+    // V4-193 (Croissance d'épines) : les tranches de distance parcourues dans la zone, à chaque pas.
+    for (const du of coupsAuParcours({ zones: p.scene.zones, creature: { id: cleMover, team: campDeLaLigne(mover, p.pcEntityIds), etats: etatsBruts(mover) }, avant: p.avant, apres: p.apres, campDe: p.scene.campDe })) coups.push({ ligne: mover, du });
   }
   // 2. Les zones qui ont bougé avec lui (il les porte, ou il est leur objet de sort).
   if (p.avant) {

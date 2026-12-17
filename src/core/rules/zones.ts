@@ -27,6 +27,8 @@ export interface CoupFige {
   when: (typeof ZONE_MOMENTS)[number][];
   save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
   damage?: { amount: FormulaNode; damage_type: string };
+  /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
+  per_metres?: number;
   conditions?: string[];
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
@@ -129,6 +131,7 @@ export const zZoneFigee = z.object({
         reach: z.number().positive().optional(),
         layer: z.string().min(1).optional(),
         needs_sight: z.boolean().optional(),
+        per_metres: z.number().positive().optional(),
         hold: z
           .object({
             rounds: z.number().int().positive().optional(),
@@ -229,6 +232,7 @@ export function figerZone(
             ...(h.reach !== undefined ? { reach: h.reach } : {}),
             ...(h.layer ? { layer: h.layer } : {}),
             ...(h.needs_sight ? { needs_sight: true } : {}),
+            ...(h.per_metres !== undefined ? { per_metres: h.per_metres } : {}),
             ...(h.hold
               ? {
                   hold: {
@@ -983,7 +987,8 @@ export function coupsALEntree(p: {
   const out: CoupDue[] = [];
   const points = echantillons(p.avant, p.apres);
   for (const z of p.zones) {
-    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && prendLaCreature(h, p.creature));
+    // V4-193 : un coup par distance parcourue se compte à part (`coupsAuParcours`).
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres === undefined && prendLaCreature(h, p.creature));
     if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
     // V4-143 : chaque coup a sa région (dans le mur, ou près de son côté actif).
     const entres = coups.filter((coup) => !dansLaRegionDuCoup(z, coup, p.avant) && points.some((pt) => dansLaRegionDuCoup(z, coup, pt)));
@@ -991,6 +996,41 @@ export function coupsALEntree(p: {
     const cle = cleDeZone(z.instanceId, p.creature.id);
     if (p.dejaFrappe(cle)) continue;
     for (const coup of entres) out.push({ zone: z, coup, cle });
+  }
+  return out;
+}
+
+/**
+ * V4-193 (Croissance d'épines) — les coups par distance parcourue : le trajet `avant → apres` compte les mètres
+ * faits dans la zone (échantillonnés tous les 0,5 m), et chaque tranche entière de `per_metres` frappe une fois ;
+ * les dégâts d'une tranche sont lancés à part (2d4 + 2d4 pour 3 m). Ni limite au tour, ni entrée requise.
+ */
+export function coupsAuParcours(p: {
+  zones: readonly ZonePosee[];
+  creature: CreatureEnZone;
+  avant: Point;
+  apres: Point;
+  campDe: (id: string) => string | null;
+}): CoupDue[] {
+  const out: CoupDue[] = [];
+  const points = echantillons(p.avant, p.apres);
+  for (const z of p.zones) {
+    const coups = coupsActifs(z).filter((h) => h.when.includes("enter") && h.per_metres !== undefined && prendLaCreature(h, p.creature));
+    if (coups.length === 0 || !toucheParLaZone(z, p.creature, p.campDe)) continue;
+    for (const coup of coups) {
+      let dedans = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]!;
+        const b = points[i]!;
+        if (dansLaRegionDuCoup(z, coup, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) dedans += Math.hypot(b.x - a.x, b.y - a.y);
+      }
+      const fois = Math.floor((dedans + 0.01) / coup.per_metres!);
+      if (fois <= 0 || !coup.damage) continue;
+      const de = coup.damage.amount;
+      let amount: FormulaNode = de;
+      for (let i = 1; i < fois; i++) amount = { op: "add", args: [amount, de] };
+      out.push({ zone: z, coup: { ...coup, damage: { ...coup.damage, amount } }, cle: cleDeZone(z.instanceId, p.creature.id) });
+    }
   }
   return out;
 }
