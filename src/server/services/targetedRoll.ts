@@ -12,6 +12,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
 import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
@@ -1307,7 +1308,7 @@ export async function resolveTargetedRoll(
     // V4-152 : la CA de la cible avec l'abri reçu d'une aura (Châtiment de protection).
     const abriLuAuJet = await caAvecAbri(tousParticipants);
     if (abriLuAuJet === "total") return { ok: false, reason: "total_cover" };
-    const caCible = abriLuAuJet;
+    let caCible = abriLuAuJet;
     // V4-138 (esquisse 1A) : un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui paie l'attaque
     // (une attaque cédée et la Réaction du familier, ou son action Bonus avec l'Engagement). Payé avant le jet, une fois.
     let familierPaye: PaiementALaTable | null = null;
@@ -1328,6 +1329,24 @@ export async function resolveTargetedRoll(
     }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-193 : ce que leurs effets qui durent donnent à un monstre qui attaque (Bénédiction : +1d4) et à un monstre
+    // visé (Bouclier de la foi, Peau d'écorce) ; un PJ les lit sur sa fiche. Coût (QUOTAS) : une lecture des effets
+    // du combat, seulement quand une créature sans fiche de PJ est en jeu.
+    const sansFiche = (l: CombatParticipantRow | undefined): l is CombatParticipantRow => l !== undefined && !(l.entity_id !== null && pcEntityIds.has(l.entity_id));
+    const attaquantSansFiche = action.kind === "monster_action" && sansFiche(attaquant);
+    const effetsSansFiche =
+      attaquantSansFiche || (sansFiche(target) && !panVise)
+        ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: tousParticipants, pcEntityIds, callerIsGm: !joueur })
+        : [];
+    const effetsDeLAttaquant = attaquantSansFiche && attaquant ? ceQueDonnentSesEffets(effetsSansFiche, porteurDeLaLigne(attaquant, pcEntityIds)) : null;
+    const effetsDeLaCible = sansFiche(target) && !panVise ? ceQueDonnentSesEffets(effetsSansFiche, porteurDeLaLigne(target, pcEntityIds)) : null;
+    if (effetsDeLaCible && !effetsDeLaCible.vide && caCible !== null && target.ac !== null) {
+      const enPlus = effetsDeLaCible.ca(target.ac) - target.ac;
+      if (enPlus !== 0) {
+        caCible += enPlus;
+        fait(`Les effets qui durent de ${target.label} : CA ${target.ac + enPlus}.`);
+      }
+    }
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
     const marques = advantageFromMarkers({ attackerSource: attaquant?.id ?? "", attackerConditions: etats(attaquant), targetConditions: etats(target), chosen: input.advantage });
     // V3.1-181 (ADR 0078) : qui voit qui. Une cible qu'on ne voit pas : désavantage ; un attaquant que la cible ne voit pas : avantage.
@@ -1486,7 +1505,17 @@ export async function resolveTargetedRoll(
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
       shown.push(attack);
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
-      attack = resolveAttackRoll({ abilityMod: 0, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
+      const parSesEffets = effetsDeLAttaquant && !effetsDeLAttaquant.vide ? effetsDeLAttaquant.attaque : null;
+      attack = resolveAttackRoll(
+        {
+          abilityMod: 0,
+          proficiencyBonus: monsterAction.attack_bonus,
+          proficient: true,
+          advantage: combineAdvantage(avantage, parSesEffets?.etat ?? "normal"),
+          ...(parSesEffets ? { bonus: parSesEffets.valeur, bonusDice: parSesEffets.des } : {}),
+        },
+        rngAttaque,
+      );
       label = monsterAction.name;
       shown.push(attack);
       await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}`, byHand: rngAttaque.servis().length > 0 });

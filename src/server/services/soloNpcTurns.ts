@@ -100,6 +100,8 @@ import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/react
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
+import { ceQueDonnentSesEffets, type CeQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { rollDice } from "@/src/core/dice/roll";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -762,6 +764,18 @@ export async function jouerTourDesPnj(
     if (marques.length === 0) return attaque;
     return attaqueDeLArme(lu.sheet, arme, { situations: [...new Set([...parFiche.situations, ...parLigne.situations])], cible: etatsActuels(cible), marques });
   };
+  /**
+   * V4-193 — ce que ses effets qui durent donnent à une ligne sans fiche de personnage (Bénédiction, Bouclier de la
+   * foi posés sur un PNJ). Le personnage et un compagnon à fiche les lisent déjà sur leur fiche. Coût (QUOTAS) : les
+   * effets du combat, lus une fois pour tout le tour des PNJ (`effetsDuCombatLus`).
+   */
+  const effetsDeLaLigne = async (l: CombatParticipantRow): Promise<CeQueDonnentSesEffets | null> => {
+    if (l.id === pj.id || (l.entity_id !== null && compagnons.has(l.entity_id))) return null;
+    const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+    const r = ceQueDonnentSesEffets(effetsDuCombatLus, porteurDeLaLigne(l, pcIds));
+    return r.vide ? null : r;
+  };
   if (!enAttente) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: null, endingSource: pj.id, round: combat.round, bearer: l.id })) retirerMarque(l, key);
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
@@ -1247,8 +1261,11 @@ export async function jouerTourDesPnj(
       return ((ficheDesSauvegardes ?? ficheDuPj)?.sheet.savingThrows[ability].mod ?? 0) + abri;
     }
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
+    // V4-193 : ses effets qui durent (Bénédiction : 1d4 lancé par le serveur à chaque sauvegarde).
+    const effets = (await effetsDeLaLigne(ligne))?.sauvegarde(ability);
+    const desDesEffets = (effets?.des ?? []).reduce((t, d) => t + rollDice(d.count, d.faces, serverRng).total, 0);
     // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
-    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
+    return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + (effets?.valeur ?? 0) + desDesEffets + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne)));
   };
   const etatFr = (cle: string) => (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
@@ -1361,7 +1378,9 @@ export async function jouerTourDesPnj(
         avant = "";
         continue;
       }
-      const ca = cible.ac === null ? null : cible.ac + abri + (cible.id === pj.id ? bonusCaPj : 0);
+      // V4-193 : la CA que ses effets donnent à un PNJ visé (Bouclier de la foi, Peau d'écorce).
+      const effetsCible = await effetsDeLaLigne(cible);
+      const ca = cible.ac === null ? null : (effetsCible ? effetsCible.ca(cible.ac) : cible.ac) + abri + (cible.id === pj.id ? bonusCaPj : 0);
       const sauvegardes: Partial<Record<Ability, number>> = {};
       for (const e of attaque.onHit ?? []) if (e.action === "saving_throw") sauvegardes[e.ability as Ability] = await sauvegardeDe(cible, e.ability as Ability);
       // V4-70 : un PNJ sapé (Sape du personnage) fait sa prochaine attaque avec le désavantage ; la marque est consommée.
@@ -1388,8 +1407,11 @@ export async function jouerTourDesPnj(
         traitsEnSituation.length > 0
           ? jetEnSituation(traitsEnSituation, ["attack", "attack.weapon"], { situations: await situationsDAttaque(pnj, cible, traitsEnSituation.some((m) => m.if?.op === "situation" && m.if.key === "in_sunlight")), cible: etatsActuels(cible) })
           : null;
+      // V4-193 : ce que ses effets qui durent donnent à son attaque (Bénédiction : +1d4, lancé avec le jet).
+      const effetsDuPnj = (await effetsDeLaLigne(pnj))?.attaque;
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
@@ -1420,10 +1442,13 @@ export async function jouerTourDesPnj(
       );
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
-      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj)));
-      const attaqueJouee = bonusEnPlus !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus } : attaque;
+      const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + (effetsDuPnj?.valeur ?? 0);
+      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+      const attaqueJouee =
+        bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
+      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : [])]);
       const optionsDuJet = {
-        attacksAgainst: { advantage: enSituation ? combinerTous(situation.avantage, enSituation.avantage) : situation.avantage, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
+        attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
       };
