@@ -2925,7 +2925,8 @@
         "sheer": "{n, plural, one {# case de paroi} other {# cases de paroi}}",
         "void": "{n, plural, one {# case de vide} other {# cases de vide}}",
         "low": "{n, plural, one {# obstacle bas} other {# obstacles bas}}",
-        "high": "{n, plural, one {# obstacle haut} other {# obstacles hauts}}"
+        "high": "{n, plural, one {# obstacle haut} other {# obstacles hauts}}",
+        "trap": "{n, plural, one {# case de piège repéré} other {# cases de piège repéré}}"
       }
     }
   },

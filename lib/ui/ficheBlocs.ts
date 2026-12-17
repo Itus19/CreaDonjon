@@ -15,7 +15,7 @@ export interface FamillePalette {
 
 /** Les quatre familles, dans l'ordre de la planche `Wiki-Fiche-Decide`. */
 export const FAMILLES_PALETTE: readonly FamillePalette[] = [
-  { cle: "recit", types: ["text", "infobox", "image", "custom_table", "timeline", "rooms"] },
+  { cle: "recit", types: ["text", "infobox", "image", "custom_table", "timeline", "rooms", "traps"] },
   { cle: "personnage", types: ["character", "inventory", "spellcasting", "resources", "statblock", "equippable"] },
   { cle: "psyche", types: ["personality", "relationship", "worldview", "relations_graph", "genealogy"] },
   { cle: "outils", types: ["random_table", "quest", "music", "map", "price_list", "settlement", "regime"] },
@@ -27,7 +27,7 @@ export const FAMILLES_PALETTE: readonly FamillePalette[] = [
  * `session_journal_meta` est posé par le Livre de sessions, `generated_world`
  * par l'import d'une carte (G-7b), comme `map_geometry` (V3.2-141).
  */
-export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world", "intrigue", "space_plan", "map_geometry", "traps"];
+export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world", "intrigue", "space_plan", "map_geometry"];
 
 /**
  * AG-9 — sur une fiche du Livre de sessions, le bloc « Séance » ne se

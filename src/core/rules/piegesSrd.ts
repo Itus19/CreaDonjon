@@ -23,7 +23,7 @@ const zFormule = z
       parseFormula(s);
       return true;
     } catch {
-      // Une formule illisible refuse la donnée : la raison est le message du refus.
+      // catch-attendu : une formule illisible refuse la donnée ; la raison est le message du refus.
       return false;
     }
   }, "formule illisible");

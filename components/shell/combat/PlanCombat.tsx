@@ -164,6 +164,8 @@ const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string;
   // V4-182 (esquisse A) : l'obstacle bas en briques basses (ocre), le haut en gris plein strié.
   low: { motif: "obstacle-bas", fond: "", trait: "stroke-accent", pointille: "6 2" },
   high: { motif: "obstacle-haut", fond: "", trait: "stroke-ink" },
+  // V4-96 (esquisse C) : un piège repéré, en pointillé rouge.
+  trap: { motif: null, fond: "fill-danger/15", trait: "stroke-danger", pointille: "3 3" },
 };
 const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", low: "bas", high: "haut", erase: "gomme" };
 

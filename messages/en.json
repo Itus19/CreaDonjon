@@ -2920,7 +2920,8 @@
         "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
         "void": "{n, plural, one {# void square} other {# void squares}}",
         "low": "{n, plural, one {# low obstacle} other {# low obstacles}}",
-        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}"
+        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}",
+        "trap": "{n, plural, one {# spotted trap square} other {# spotted trap squares}}"
       }
     }
   },

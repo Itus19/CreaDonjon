@@ -9,10 +9,19 @@ vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveri
 vi.mock("@/src/server/services/blocks", () => ({ createBlockWithData: vi.fn(async () => ({ ok: true })), updateBlockContent: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: vi.fn() }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: vi.fn() }));
-vi.mock("@/src/server/services/pieges", () => ({ lireLeBlocDesPieges: vi.fn(async () => null), apprendreDuPiege: vi.fn(), subirUnPiege: vi.fn() }));
+vi.mock("@/src/server/services/pieges", () => ({ lireLeBlocDesPieges: vi.fn(async () => null), apprendreDuPiege: vi.fn(), subirUnPiege: vi.fn(async () => ["Brann tombe dans la fosse : 4 dégâts contondants."]) }));
+vi.mock("@/src/server/repos/combats", () => ({ getActiveCombatForCampaign: vi.fn(async () => null), getCombatById: vi.fn(async () => null) }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksOfTypeForWorld: vi.fn(async () => []) }));
+vi.mock("@/src/server/services/obstaclesDuCombat", () => ({ lireObstacles: vi.fn(async () => []), ecrireObstacles: vi.fn(async () => ({ ok: true, count: 1 })) }));
 
 import { jouerUnGesteDePiege, vueDesPiegesDuMj, zCorpsDePiege } from "./piegesDuMj";
-import { isCampaignGm } from "@/src/server/repos/campaigns";
+import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { lireLeBlocDesPieges, subirUnPiege } from "@/src/server/services/pieges";
+import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { ecrireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import { listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { piegesDuCombat } from "./piegesDuMj";
 import { createBlockWithData } from "@/src/server/services/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 
@@ -49,5 +58,44 @@ describe("V4-96 — les pièges du MJ", () => {
     vi.mocked(isCampaignGm).mockResolvedValue(true);
     vi.mocked(listEntitiesByIds).mockResolvedValueOnce([{ id: "lieu", world_id: "autre" }] as never);
     expect(await vueDesPiegesDuMj(supabase, base)).toBe("not_found");
+  });
+
+  describe("esquisse C — sur le plan de bataille", () => {
+    const COMBAT = "9a1e2b7c-5d6e-4f90-8d4a-3f2b6c1e4c3b";
+    const BRANN = "1c3b9a1e-2b7c-4d6e-8f90-3f2b6c1e8d4a";
+    const fosse = { id: "fosse-1", cle: "hidden-pit", palier: 1, piece: null, objet: null, etat: "arme" as const, declenchements: 0, plan: { combatId: COMBAT, cases: [{ c: 2, r: 0 }] } };
+    const bloc = () => ({ row: { id: "b", version: 3, display: {}, visibility_level: "gm", visibility_scope_id: null }, data: { __v: 1 as const, traps: [{ ...fosse }] } });
+    beforeEach(() => {
+      vi.mocked(isCampaignGm).mockResolvedValue(true);
+      vi.mocked(lireLeBlocDesPieges).mockResolvedValue(bloc() as never);
+    });
+
+    it("un personnage joueur qui entre sur la fosse armée la subit ; ses cases rejoignent le plan de la table", async () => {
+      vi.mocked(listCampaignCharacters).mockResolvedValue([{ campaign_id: "c", entity_id: BRANN, user_id: "joueuse", is_pc: true }]);
+      vi.mocked(resolveCharacterActionContext).mockResolvedValue({ entityId: BRANN } as never);
+      const r = await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", entityId: BRANN } });
+      expect(r).toMatchObject({ faits: ["Brann tombe dans la fosse : 4 dégâts contondants."], bloc: { id: "b", version: 3 } });
+      expect(subirUnPiege).toHaveBeenCalledOnce();
+      expect(vi.mocked(ecrireObstacles).mock.calls[0]![1]).toMatchObject({ combatId: COMBAT, obstacles: [{ c: 2, r: 0, k: "trap" }] });
+    });
+
+    it("repérée par ce personnage, la fosse ne joue pas ; une créature du MJ ne la déclenche pas seule", async () => {
+      vi.mocked(listCampaignCharacters).mockResolvedValue([{ campaign_id: "c", entity_id: BRANN, user_id: "joueuse", is_pc: true }]);
+      vi.mocked(listFacetDiscoveries).mockResolvedValueOnce(new Map([[LIEU, new Set(["trap:fosse-1--fosse"])]]));
+      expect(await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", entityId: BRANN } })).toMatchObject({ faits: [expect.stringContaining("l'évite")] });
+      const gobelin = "2b7c5d6e-8f90-4c3b-9a1e-3f2b6c1e8d4a";
+      expect(await jouerUnGesteDePiege(supabase, { ...base, geste: { kind: "passage", trapId: "fosse-1", entityId: gobelin } })).toMatchObject({ faits: [expect.stringContaining("à toi de dire")] });
+      expect(subirUnPiege).not.toHaveBeenCalled();
+    });
+
+    it("l'écran de bataille ne lit que les pièges posés sur ce combat", async () => {
+      const autre = { ...fosse, id: "fosse-2", plan: { combatId: "5d6e8f90-3f2b-4c1e-8d4a-9a1e2b7c4c3b", cases: [] } };
+      vi.mocked(listBlocksOfTypeForWorld).mockResolvedValue([{ entity_id: LIEU, entity_name: "Crypte", data: { __v: 1, traps: [fosse, autre] } }] as never);
+      const { getCombatById } = await import("@/src/server/repos/combats");
+      vi.mocked(getCombatById).mockResolvedValue({ id: COMBAT, campaign_id: "c" } as never);
+      expect(await piegesDuCombat(supabase, { campaignId: "c", userId: "u", combatId: COMBAT })).toEqual({
+        pieges: [{ id: "fosse-1", locationId: LIEU, lieu: "Crypte", nom: "Fosse cachée", etat: "arme", cases: [{ c: 2, r: 0 }], repere: false }],
+      });
+    });
   });
 });

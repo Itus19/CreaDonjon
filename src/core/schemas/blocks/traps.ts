@@ -14,7 +14,21 @@ import { z } from "zod";
  * sol (« coffre », « porte »), en mots que la phrase du joueur nomme.
  * `etat` : `arme`, `neutralise` (désarmé, calé), `inerte` (il a joué et ne se
  * réarme plus). `declenchements` : combien de fois il a joué.
+ *
+ * `plan` (esquisse C, choisie par l'auteur le 17 décembre 2026) : le piège
+ * posé sur le plan d'un combat, ses cases de 1,50 m (la grille de V4-155).
+ * Facultatif et sans changer `__v`. Les cases d'un piège repéré se recopient
+ * dans `combats.obstacles` (sorte `trap`) : c'est ce que voit la table.
  */
+export const MAX_CASES_DE_PIEGE = 60;
+export const zCaseDePiege = z.object({ c: z.number().int().min(-700).max(700), r: z.number().int().min(-700).max(700) }).strict();
+export type CaseDePiege = z.infer<typeof zCaseDePiege>;
+export const zPiegeSurLePlan = z
+  .object({ combatId: z.string().uuid(), cases: z.array(zCaseDePiege).max(MAX_CASES_DE_PIEGE) })
+  .strict()
+  .refine((p) => new Set(p.cases.map((x) => `${x.c}:${x.r}`)).size === p.cases.length, { message: "Une case en double." });
+export type PiegeSurLePlan = z.infer<typeof zPiegeSurLePlan>;
+
 export const zTrapInstance = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
   cle: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -23,6 +37,7 @@ export const zTrapInstance = z.object({
   objet: z.string().trim().min(1).max(60).nullable(),
   etat: z.enum(["arme", "neutralise", "inerte"]),
   declenchements: z.number().int().min(0).max(999),
+  plan: zPiegeSurLePlan.optional(),
 });
 export type TrapInstance = z.infer<typeof zTrapInstance>;
 
