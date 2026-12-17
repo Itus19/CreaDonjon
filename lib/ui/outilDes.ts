@@ -243,6 +243,8 @@ export interface PreReglage {
    * liste et « Lancer » attend une cible : `lancer` reçoit son identifiant.
    */
   cibles?: CibleDeJet[];
+  /** V4-175 : la cible posée d'office (un sort de détection vise qui le lance) ; « Lancer » n'attend aucun choix. */
+  cibleImposee?: string;
   /**
    * V4-144 (esquisse A) : un sort de zone — « Cibler » liste des cases à cocher. La première cochée appelle
    * cette fonction, qui rend celles que la zone couvre sur le plan (elle comprise) ; ensuite, à la main.
@@ -309,6 +311,8 @@ export interface CibleDeJet {
   savoir?: string;
   /** V4-171 (Survivance, esquisse 1A) : ses PV quand l'écran les connaît (jamais ceux d'un adversaire pour une joueuse). */
   pv?: { current: number; max: number };
+  /** V4-175 (esquisse A) : une pastille après le nom (« dans le délai »), déjà traduite ; `ton` en donne la couleur. */
+  pastille?: { texte: string; ton: "ok" | "ko" | "neutre" };
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */

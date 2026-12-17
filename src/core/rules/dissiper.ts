@@ -140,3 +140,16 @@ export function faitsDeDissipation(sort: string, cible: string, r: DissipationRe
   if (faits.length === 0) faits.push(`${sort} : rien à lever sur ${cible}.`);
   return faits;
 }
+
+/**
+ * V4-175 — l'effet de fin de la fiche du sort résolu pour un PNJ qui le lance : le niveau de l'emplacement (Dissipation
+ * de la magie : tout sort de ce niveau ou moins) et le bonus de son test d'incantation (sa caractéristique d'incantation).
+ */
+export function finDuSortDUnPnj(
+  node: { action: "end_effect"; who: string; spells?: { max_level: unknown; check_bonus?: unknown }; tags?: string[]; conditions?: string[]; which: "all" | "one" },
+  niveau: number,
+  bonusDIncantation: number,
+): { action: "end_effect"; who: string; spells?: { max_level: number; check_bonus: number | null }; tags?: string[]; conditions?: string[]; which: "all" | "one" } {
+  const { spells, ...reste } = node;
+  return { ...reste, ...(spells ? { spells: { max_level: niveau, check_bonus: spells.check_bonus !== undefined ? bonusDIncantation : null } } : {}) };
+}

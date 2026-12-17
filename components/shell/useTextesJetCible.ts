@@ -36,5 +36,12 @@ export function useTextesJetCible(): TextesJetCible {
     faireEchouer: t("faireEchouer"),
     refusMj: t("refusMj"),
     blessure: (etat) => tJoueur(CLES_BLESSURE[etat]),
+    delai: {
+      dansLeDelai: t("delaiDansLeDelai"),
+      depasse: t("delaiDepasse"),
+      inconnu: t("delaiInconnu"),
+      enVie: t("delaiEnVie"),
+      encore: (n, unite) => t("delaiEncore", { n, unite }),
+    },
   };
 }

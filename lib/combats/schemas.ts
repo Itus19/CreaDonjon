@@ -268,7 +268,9 @@ const ITEM_SPELL_ID = z.string().max(300).regex(/^objet:[^:]+:[^:]+$/);
 function desDeLaTableSelonLeJet(v: { kind: string; tableDice?: readonly { faces: number }[] | undefined }, ctx: z.RefinementCtx): void {
   const d20 = (v.tableDice ?? []).filter((d) => d.faces === 20).length;
   const attaque = v.kind === "attack" || v.kind === "spell_attack";
-  if (d20 > (attaque ? 2 : 0)) ctx.addIssue({ code: "custom", path: ["tableDice"], message: attaque ? "Une attaque prend un ou deux d20." : "Ce jet ne prend pas de d20." });
+  // V4-175 : Dissipation de la magie prend un d20 par sort plus haut que l'emplacement (son test d'incantation).
+  const permis = attaque ? 2 : v.kind === "spell_effect" ? 9 : 0;
+  if (d20 > permis) ctx.addIssue({ code: "custom", path: ["tableDice"], message: attaque ? "Une attaque prend un ou deux d20." : permis > 0 ? "Neuf d20 au plus." : "Ce jet ne prend pas de d20." });
   if (v.kind === "attack" && (v.tableDice ?? []).some((d) => d.faces !== 20)) ctx.addIssue({ code: "custom", path: ["tableDice"], message: "Les dégâts se saisissent après la touche." });
 }
 

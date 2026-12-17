@@ -1632,7 +1632,9 @@
     "fermer": "Close",
     "enCours": "Working…",
     "fait": "done",
-    "echec": "error — {message}"
+    "echec": "error — {message}",
+    "pnjRevenus": "NPCs back from the dead: {n, plural, one {one penalty drops} other {# penalties drop}} by one.",
+    "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
     "bandeauConduite": {
@@ -2450,6 +2452,11 @@
     }
   },
   "initiative": {
+    "delaiDansLeDelai": "within the limit",
+    "delaiDepasse": "too late",
+    "delaiInconnu": "time unknown",
+    "delaiEnVie": "alive",
+    "delaiEncore": "{n} {unite, select, round {{n, plural, one {round} other {rounds}}} minute {{n, plural, one {minute} other {minutes}}} heure {{n, plural, one {hour} other {hours}}} other {{n, plural, one {day} other {days}}}} left",
     "groupeArmes": "Weapons",
     "sousForme": "In {nom} form",
     "redevenir": "Revert to normal form",
@@ -2629,6 +2636,9 @@
     "sauvegardeDd": "Saving throw DC {dd}",
     "soin": "Healing",
     "prononcer": "Speak",
+    "relever": "Raise",
+    "dissiper": "Dispel",
+    "deceler": "Detect",
     "surcharge": "Overchannel",
     "surchargeDetail": "maximum damage; no backlash the first time since a long rest, then necrotic d12s",
     "interventionDivine": "Divine Intervention",

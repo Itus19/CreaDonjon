@@ -48,6 +48,12 @@ export interface PlayerCombatRow {
   reactionAt?: string | null;
   /** V4-126 (esquisse A) : au round 1, le second tour d'un allié Voleur (son rang, et s'il est ouvert) ; absent : aucun. */
   secondTour?: { rang: number; ouvert: boolean };
+  /**
+   * V4-175 : la créature est morte (fiche à trois échecs, créature sans fiche à 0 PV), et depuis combien de minutes
+   * de jeu (`null` : moment inconnu). Absent : vivante, ou la vue ne le dit pas (avant la migration). Un aperçu pour
+   * « dans le délai » ; le serveur tranche au lancer.
+   */
+  mort?: { minutes: number | null };
 }
 
 export interface PlayerCombatParticipant extends PlayerCombatRow {

@@ -46,6 +46,7 @@ vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (des.l
 let des: number[] = [];
 let etatsDuPnj: string[] = [];
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ conditions: etatsDuPnj }) }));
+vi.mock("@/src/server/services/malusDuRetour", () => ({ malusDuRetourDuPnj: async () => 0 }));
 const appris: unknown[] = [];
 vi.mock("@/src/server/services/npcKnowledge", () => ({
   PC_OBSERVATION_CHECKS: { reperer: "perception" },

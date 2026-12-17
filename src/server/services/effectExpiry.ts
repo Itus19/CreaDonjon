@@ -2,7 +2,7 @@ import "server-only";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { effectFromRow, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { deleteFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect, type ActiveEffectRow } from "@/src/server/repos/activeEffects";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -151,6 +151,11 @@ export async function expireFeatureEffects(
       await updateFeatureEffect(supabase, e.instanceId, {
         duration: { remainingRounds: e.remainingRounds, untilTurnEnd: e.untilTurnEnd, untilRest: e.untilRest } as unknown as Json,
       });
+    }
+    // V4-175 : le malus du retour baissé par un repos long (son libellé dit la valeur du moment).
+    if (a.malusDuRetour !== e.malusDuRetour) {
+      const row = parId.get(e.instanceId);
+      await updateFeatureEffect(supabase, e.instanceId, { label: e.label, payload: effectToRow(e, row?.source_key ?? e.ruleKey ?? "").payload as unknown as Json });
     }
   }
   if (partis.length === 0) return [];

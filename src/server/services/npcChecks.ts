@@ -1,5 +1,6 @@
 import "server-only";
 import { malusDEpuisement } from "@/src/core/rules/epuisement";
+import { malusDuRetourDuPnj } from "@/src/server/services/malusDuRetour";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -69,7 +70,9 @@ export async function jouerJetDePnj(
   const soleil = jet.kind === "save" ? null : await soleilDuPnj(supabase, fiche, params.campaignId);
   const selonEtats = jet.kind === "save" ? sauvegardeSelonEtats(profil, jet.key) : combinerTous(testSelonEtats(profil, { ability: SKILL_ABILITIES[jet.key] }).avantage, soleil?.avantage ?? "normal");
   // V4-94 : son Épuisement (état de jeu du PNJ) retranche 2 par niveau.
-  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0), dc, serverRng, selonEtats);
+  // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 ; lu seulement dans une partie.
+  const retour = params.campaignId ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: params.npcId }) : 0;
+  const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0) + retour, dc, serverRng, selonEtats);
   // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
   const auSoleil = soleil && soleil.avantage === "disadvantage" ? ", en plein soleil, avec désavantage" : "";
   const nom = entites[0]?.name ?? "Le PNJ";
