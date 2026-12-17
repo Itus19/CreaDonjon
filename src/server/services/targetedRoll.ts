@@ -12,6 +12,8 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
 import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
@@ -37,7 +39,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
-import { creatureTypeOf, isValidTarget, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
+import { creatureTypeOf, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
@@ -48,7 +50,7 @@ import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
-import { effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -1337,7 +1339,7 @@ export async function resolveTargetedRoll(
     // V4-152 : la CA de la cible avec l'abri reçu d'une aura (Châtiment de protection).
     const abriLuAuJet = await caAvecAbri(tousParticipants);
     if (abriLuAuJet === "total") return { ok: false, reason: "total_cover" };
-    const caCible = abriLuAuJet;
+    let caCible = abriLuAuJet;
     // V4-138 (esquisse 1A) : un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui paie l'attaque
     // (une attaque cédée et la Réaction du familier, ou son action Bonus avec l'Engagement). Payé avant le jet, une fois.
     let familierPaye: PaiementALaTable | null = null;
@@ -1358,6 +1360,24 @@ export async function resolveTargetedRoll(
     }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
+    // V4-193 : ce que leurs effets qui durent donnent à un monstre qui attaque (Bénédiction : +1d4) et à un monstre
+    // visé (Bouclier de la foi, Peau d'écorce) ; un PJ les lit sur sa fiche. Coût (QUOTAS) : une lecture des effets
+    // du combat, seulement quand une créature sans fiche de PJ est en jeu.
+    const sansFiche = (l: CombatParticipantRow | undefined): l is CombatParticipantRow => l !== undefined && !(l.entity_id !== null && pcEntityIds.has(l.entity_id));
+    const attaquantSansFiche = action.kind === "monster_action" && sansFiche(attaquant);
+    const effetsSansFiche =
+      attaquantSansFiche || (sansFiche(target) && !panVise)
+        ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: tousParticipants, pcEntityIds, callerIsGm: !joueur })
+        : [];
+    const effetsDeLAttaquant = attaquantSansFiche && attaquant ? ceQueDonnentSesEffets(effetsSansFiche, porteurDeLaLigne(attaquant, pcEntityIds)) : null;
+    const effetsDeLaCible = sansFiche(target) && !panVise ? ceQueDonnentSesEffets(effetsSansFiche, porteurDeLaLigne(target, pcEntityIds)) : null;
+    if (effetsDeLaCible && !effetsDeLaCible.vide && caCible !== null && target.ac !== null) {
+      const enPlus = effetsDeLaCible.ca(target.ac) - target.ac;
+      if (enPlus !== 0) {
+        caCible += enPlus;
+        fait(`Les effets qui durent de ${target.label} : CA ${target.ac + enPlus}.`);
+      }
+    }
     const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
     const marques = advantageFromMarkers({ attackerSource: attaquant?.id ?? "", attackerConditions: etats(attaquant), targetConditions: etats(target), chosen: input.advantage });
     // V3.1-181 (ADR 0078) : qui voit qui. Une cible qu'on ne voit pas : désavantage ; un attaquant que la cible ne voit pas : avantage.
@@ -1373,9 +1393,15 @@ export async function resolveTargetedRoll(
     // V4-124 : les états du ruleset (leur fiche) ; lié à sa source (D10) : la fiche porte un lien (Charmé, Effrayé, Empoigné, ou un état maison).
     const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
     const lies = etats(attaquant).filter((c) => definitions[cleDansLesDefinitions(c, definitions)]?.source_link !== undefined);
+    // V4-193 : une joueuse lit les effets que porte son propre personnage (la source de ses états, ses protections selon
+    // la source), jamais ceux d'une autre ligne.
     const effetsAttaquant =
-      attaquant && !joueur && lies.length > 0
-        ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
+      attaquant && lies.length > 0
+        ? !joueur
+          ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: attaquant.entity_id ? [attaquant.entity_id] : [], participantIds: [attaquant.id] })
+          : attaquant.entity_id && pcEntityIds.has(attaquant.entity_id)
+            ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [attaquant.entity_id], participantIds: [] })).filter((r) => r.entity_id === attaquant.entity_id)
+            : []
         : [];
     const cibleEntite = targetIsPc ? target.entity_id : null;
     const briquesCible = cibleEntite
@@ -1386,13 +1412,22 @@ export async function resolveTargetedRoll(
             return e ? [briquesDeLEffet(e)] : [];
           })
       : [];
+    // V4-193 (Cercle magique) : les jets subis que donne la zone où se tient la cible (Désavantage des types retenus).
+    const briquesDeZoneCible = panVise ? [] : await briquesDesZonesPour(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, cible: target, callerIsGm: !joueur });
     // V4-146 : un état déjà posé dont un PJ ou un allié est immunisé (Aura de dévotion, de courage) ne compte pas.
     const immunites = await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: params.locale, participants: tousParticipants, pcEntityIds, lignes: [attaquant, target], ...(ctx ? { loaded: [ctx] } : {}) });
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
-      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [], definitions }),
+      assaillant: profilDEtats({
+        conditions: conditionsWithSource(etats(attaquant), effetsAttaquant),
+        sansPerception: vue !== null,
+        immunites: (attaquant && immunites[attaquant.id]) || [],
+        definitions,
+        // V4-193 : Charmé ou Effrayé par une source dont il est protégé (Protection contre le mal et le bien) : sans effet.
+        ...((await protectionsSelonLaSource(supabase, { porteur: attaquant, cles: etats(attaquant), effets: effetsAttaquant, lignes: tousParticipants, worldId: campaign.worldId, locale: params.locale })) ?? {}),
+      }),
       // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], definitions, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], definitions, ...(briquesCible.length + briquesDeZoneCible.length > 0 ? { effets: [...briquesCible, ...briquesDeZoneCible] } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,
@@ -1404,6 +1439,8 @@ export async function resolveTargetedRoll(
       }),
       // Ni un PJ ni un monstre ne porte encore les modificateurs de ses états sur sa fiche : ils sont lus ici.
       jetsPropres: true,
+      // V4-192 : le type de l'assaillant, pour les protections réservées à certains types (Protection contre le mal et le bien).
+      typeDeLAssaillant: monster?.statBlock ? typeDeCreatureSrd(monster.statBlock.creature_type) : null,
     });
     // V4-106 (E7) : les faits du jet, pour les modificateurs en situation de l'assaillant (Tactique de meute) : un de ses
     // alliés debout, non Neutralisé, au contact de la cible sur le plan ; la cible qui ne le voit pas ; les états de chacun.
@@ -1516,7 +1553,17 @@ export async function resolveTargetedRoll(
     } else if (action.kind === "monster_action" && monsterAction && monsterAction.attack_bonus !== undefined) {
       // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 (une lecture des effets de la ligne).
       const retour = actorParticipant ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, participantId: actorParticipant.id }) : 0;
-      attack = resolveAttackRoll({ abilityMod: retour, proficiencyBonus: monsterAction.attack_bonus, proficient: true, advantage: avantage }, rngAttaque);
+      const parSesEffets = effetsDeLAttaquant && !effetsDeLAttaquant.vide ? effetsDeLAttaquant.attaque : null;
+      attack = resolveAttackRoll(
+        {
+          abilityMod: retour,
+          proficiencyBonus: monsterAction.attack_bonus,
+          proficient: true,
+          advantage: combineAdvantage(avantage, parSesEffets?.etat ?? "normal"),
+          ...(parSesEffets ? { bonus: parSesEffets.valeur, bonusDice: parSesEffets.des } : {}),
+        },
+        rngAttaque,
+      );
       label = monsterAction.name;
       shown.push(attack);
       await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant?.entity_id ?? null, kind: "attack", secret: input.secret, roll: attack, who: actorName, what: `Attaque — ${label}`, byHand: rngAttaque.servis().length > 0 });

@@ -1,3 +1,6 @@
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -258,12 +261,38 @@ async function etatsPourLAttaque(
     liees && lignePj && params.ctx.campaignId
       ? await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [params.entityId], participantIds: [lignePj.id] })
       : [];
+  // V4-193 (Protection contre le mal et le bien) : un état posé par une source des types retenus n'a aucun effet ;
+  // le type de chaque source est lu sur sa fiche allégée, seulement quand le personnage porte une telle protection.
+  const protections = effets.flatMap((r) => {
+    const e = effectFromRow(r, params.entityId);
+    return e?.immuniteContre ? [{ sourceId: e.source, immuniteContre: e.immuniteContre }] : [];
+  });
+  const typesDesSources = new Map<string, string>();
+  if (protections.length > 0) {
+    const sources = conditionsWithSource(cles(lignePj), effets).flatMap((c) => (c.sourceId ? [c.sourceId] : []));
+    const lignesSources = sources.flatMap((id) => {
+      const nu = id.startsWith("participant:") ? id.slice("participant:".length) : id;
+      const l = lignes.find((x) => x.id === nu || x.entity_id === nu);
+      return l?.entity_id && l.entity_id !== params.entityId ? [{ id, entityId: l.entity_id }] : [];
+    });
+    const fiches = lignesSources.length > 0 ? await listBlocksByTypeForEntities(supabase, lignesSources.map((l) => l.entityId), "statblock") : [];
+    for (const l of lignesSources) {
+      const fiche = zStatblockBlockData.safeParse(fiches.find((b) => b.entity_id === l.entityId)?.data);
+      const type = fiche.success && fiche.data.creature_type ? typeDeCreatureSrd(fiche.data.creature_type) : null;
+      if (type) typesDesSources.set(l.id, type);
+    }
+  }
   const tenue = armeDuPersonnage(params.ctx, params.itemId);
   const arme = "error" in tenue ? null : tenue.weapon;
   const parSesEtats = situationDAttaque({
     // V4-125 : Caché (Se cacher, règles 2024) donne l'état Invisible : l'avantage à l'attaque.
     // V4-146 : un état dont sa fiche l'immunise (sa propre Aura de dévotion) ne compte pas.
-    assaillant: profilDEtats({ conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets), immunites: params.ctx.sheet.conditionImmunities, definitions }),
+    assaillant: profilDEtats({
+      conditions: conditionsWithSource(cles(lignePj).map((c) => (perceptionConditions([c])[0] === "hidden" ? "invisible" : c)), effets),
+      immunites: params.ctx.sheet.conditionImmunities,
+      definitions,
+      ...(protections.length > 0 ? { effets: protections, typeDeLaSource: (id: string) => typesDesSources.get(id) ?? null } : {}),
+    }),
     cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })), definitions }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),

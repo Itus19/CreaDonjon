@@ -1,4 +1,5 @@
 import "server-only";
+import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
@@ -38,6 +39,7 @@ import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import type { DurableEffect } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
@@ -246,6 +248,8 @@ export type SpellRefusal =
   | RefusIntervention
   /** V4-134 : une option de Métamagie nommée par la phrase et refusée (inconnue, inapplicable, une de trop, faute de points). */
   | "metamagic_refused"
+  /** V4-192 (Arme magique) : un effet « avec cette arme » et aucune arme en main. */
+  | "weapon_not_held"
   | ItemCastRefusal;
 
 
@@ -1074,11 +1078,34 @@ export async function castSoloSpell(
   } else if (spell.genre === "buff") {
     // V4-110 : un effet qui dure posé sur chaque cible nommée, jusqu'au nombre du sort, soi par défaut
     // (Respiration aquatique, Feuille morte, Marche sur l'onde).
-    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
-    if ("error" in cast) return { error: spellError(cast.error) };
     const resume = premierEffet?.summary ?? null;
-    const def = resume?.buff ?? null;
+    // V4-192 (Protection contre l'énergie) : le type nommé dans la phrase choisit la variante ; aucun nommé, l'effet de base.
+    const variantes = premierEffet?.variantesDuBuff ?? [];
+    const choix = variantes.length > 0 ? chooseDamageType(variantes.map((v) => v.id), params.text ?? "", null) : null;
+    const variante = choix?.by === "player" ? variantes.find((v) => v.id === choix.type) : undefined;
+    const def = variante?.def ?? resume?.buff ?? null;
+    // V4-192 (Arme magique) : un effet « avec cette arme » se lie à l'arme que le lanceur tient en main ; sans arme, rien n'est dépensé.
+    const armeLiee = def && lieAUneArme(def.modifiers) ? armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey))) : undefined;
+    if (armeLiee === null) return { error: "weapon_not_held" };
     const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
+    // V4-192 : ce que le sort fait en plus de l'effet qui dure (Aide : les points de vie actuels montent aussi), résolu
+    // par l'exécuteur avec les nombres du lanceur, pour chaque porteur.
+    const porteursDuJeu = nommees.length > 0 ? nommees.map((c) => c.id) : [ctx.entityId];
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, ...(variante ? { variant: variante.id } : {}), jeu: { casterId: ctx.entityId, cibles: porteursDuJeu.map((id) => ({ id, etat: { conditions: [], features: [], numbers: {} } })) } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    for (const e of cast.jeu?.effects ?? []) {
+      if ((e.action === "heal" || e.action === "temp_hp") && e.amount > 0) {
+        effects.push(e);
+        facts.push(`${spell.label} : ${nommees.find((c) => c.id === e.who)?.label ?? who} ${e.action === "heal" ? `regagne ${e.amount} PV` : `reçoit ${e.amount} PV temporaires`}.`);
+      }
+      // V4-192 (Protection contre le poison) : l'état que le sort fait cesser, par le même chemin que les Restaurations.
+      if (e.action === "end_effect" && params.campaignId) {
+        const visee = nommees.find((c) => c.id === e.who) ?? null;
+        facts.push(
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng })),
+        );
+      }
+    }
     facts.push(def?.zone?.aimed ? `${who} lance ${spell.label}.` : `${who} lance ${spell.label} sur ${nommees.length > 0 ? listeFr(nommees.map((c) => c.label)) : "soi-même"}.`);
     if (def?.zone?.aimed && params.campaignId) {
       // V4-187 (esquisse A) : une ligne de vent (Bourrasque) part du lanceur ; le moteur la dirige vers la cible nommée,
@@ -1096,7 +1123,13 @@ export async function castSoloSpell(
           ? { participantId: c.id.slice("participant:".length) }
           : { entityId: c.id.startsWith("entity:") ? c.id.slice("entity:".length) : ctx.entityId };
         const cle = "entityId" in porteur ? porteur.entityId : c.id;
-        const effet = instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        // V4-192 : l'effet tel que l'exécuteur l'a posé, figé avec les nombres du lanceur (l'effet de chaque tour,
+        // le DD de la sauvegarde refaite) ; sinon instancié ici.
+        const fige = cast.jeu?.applied.find((a) => a.effectId === def.id && (a.bearer === c.id || (c.id === `entity:${ctx.entityId}` && a.bearer === ctx.entityId)));
+        const effet = fige
+          ? { ...fige, bearer: cle, activationId: `cast:${spell.key}`, instanceId: `cast:${spell.key}:${def.id}:${cle}` }
+          : instantiateDurableEffect(def, { bearer: cle, source: ctx.entityId, activationId: `cast:${spell.key}`, round: running?.round ?? null, currentTurn: null, slotLevel });
+        if (armeLiee && cle === ctx.entityId) effet.item = `item:${armeLiee}`;
         const row = effectToRow({ ...effet, label: spell.label }, spell.key);
         await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: spell.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
         poses.push(c.label);
@@ -1329,12 +1362,22 @@ const DAMAGE_TYPE_FR: Record<string, string> = {
 };
 
 /** V3.2-213, V4-55 — ce que dit la charge d'effets du sort résolu (surcharges de la variante comprises), et son rebond (H14). */
-async function summaryOf(supabase: TypedClient, rulesetId: string, spellKey: string): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[] } | null> {
+async function summaryOf(
+  supabase: TypedClient,
+  rulesetId: string,
+  spellKey: string,
+): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[]; variantesDuBuff: { id: string; def: DurableEffect }[] } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
   if (!effets.success) return null;
+  // V4-192 (Protection contre l'énergie) : les variantes d'un sort qui pose un effet qui dure, chacune son effet.
+  const variantesDuBuff = (effets.data.variants ?? []).flatMap((v) => {
+    const premier = v.effects?.[0];
+    const def = premier?.action === "apply_effect" ? effets.data.durable_effects.find((d) => d.id === premier.effect) : undefined;
+    return def ? [{ id: v.id, def }] : [];
+  });
   // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
-  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data) };
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data), variantesDuBuff };
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

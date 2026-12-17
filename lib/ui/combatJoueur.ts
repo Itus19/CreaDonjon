@@ -23,6 +23,8 @@ export interface InfosCombatJoueur {
   obstacles?: unknown;
   /** V4-174 : le plan est montré aux joueuses (à distance, le MJ l'allume). Absent : montré. */
   planVisible?: boolean;
+  /** V4-170 (ADR 0177) : la table permet de finir son tour depuis son écran, et une demande attend l'écran du MJ. Absent : pas de bouton. */
+  finDeTour?: { permis: boolean; demandee: boolean };
 }
 
 export type VueCombatJoueur =

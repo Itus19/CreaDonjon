@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 144 | 13 | 182 | 339 | 42 % |
+| Sorts | 145 | 12 | 182 | 339 | 43 % |
 | Objets magiques | 28 | 0 | 275 | 303 | 9 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 680 | 257 | 553 | 1490 | 46 % |
+| **Ensemble** | 681 | 256 | 553 | 1490 | 46 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 24 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 27 |
+| `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
 
@@ -429,7 +429,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 27
+### `other` (Autre) — 26
 
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Invocation d’animaux (`conjure-animals`) : Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute
@@ -437,7 +437,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Lumière du jour (`daylight`) : vous pouvez lancer le sort sur un objet porté par personne
 - Lumière du jour (`daylight`) : Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur
-- Frappe piégeuse (`ensnaring-strike`) : ou une créature à portée d’allonge de celle-ci peut entreprendre une action
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
@@ -464,7 +463,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 91
+### Sorts non jouables, niveaux 0 à 3 — 90
 
 - niveau 2 : Métamorphose (`alter-self`), non évaluée
 - niveau 3 : Animation des morts (`animate-dead`), non évaluée
@@ -494,7 +493,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Druidisme (`druidcraft`), non évaluée
 - niveau 2 : Amélioration de caractéristique (`enhance-ability`), non évaluée
 - niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), non évaluée
-- niveau 1 : Frappe piégeuse (`ensnaring-strike`), partielle
 - niveau 1 : Enchevêtrement (`entangle`), non évaluée
 - niveau 2 : Discours captivant (`enthrall`), non évaluée
 - niveau 1 : Repli expéditif (`expeditious-retreat`), non évaluée
@@ -760,7 +758,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 26 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 22 jouable(s) sur 22 ; sorts : 27 jouable(s) sur 38
+aptitudes : 22 jouable(s) sur 22 ; sorts : 28 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -784,7 +782,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 27 jouable(s) sur 38
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 1 | 11 | 12 | 92 % |
+| 1 | 12 | 12 | 100 % |
 | 2 | 9 | 11 | 82 % |
 | 3 | 7 | 9 | 78 % |
 | 4 | 0 | 4 | 0 % |

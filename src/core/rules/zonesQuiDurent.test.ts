@@ -17,6 +17,7 @@ import {
   etatsQuiTombentALaFin,
   etatsQuiTombentEnSortant,
   lancerPeriodique,
+  effetDuPeriodique,
   liberationsPossibles,
   periodiquesDuMoment,
   resoudreCoup,
@@ -296,5 +297,38 @@ describe("V4-108 — l'effet de chaque tour (D11)", () => {
     expect(periodiquesDuMoment(effets, "autre", "turn_start")).toEqual([]);
     const relu = effectFromRow({ id: "row-2", ...effectToRow(effets[0]!, "feu") }, CLERC);
     expect(relu?.periodic).toEqual(effets[0]!.periodic);
+  });
+});
+
+describe("V4-192 — l'effet de chaque tour : des points de vie temporaires, et ce qu'il fait au porteur", () => {
+  it("des PV temporaires figés avec les nombres du lanceur (Héroïsme : le modificateur d'incantation)", () => {
+    const heroisme = zActivationBlockData.parse({
+      activations: [{ id: "h", label: { fr: "Héroïsme" }, cost: { action: "magic", resources: [] }, targets: { kind: "creature" }, effects: [{ action: "apply_effect", who: "target", effect: "heroism" }], variants: null }],
+      durable_effects: [
+        {
+          id: "heroism",
+          label: { fr: "Héroïsme" },
+          conditions: [],
+          modifiers: [],
+          duration: { unit: "minute", amount: 1 },
+          concentration: true,
+          ends_on: [],
+          token: null,
+          periodic: [{ when: "turn_start", kind: "temp_hp", amount: { op: "ref", name: "proficiency" } }],
+        },
+      ],
+    });
+    const r = planActivation({ ...base, block: heroisme, activationId: "h", targetIds: [CLERC], ctx, rng: des() });
+    if (!r.ok) throw new Error(r.reason);
+    const [du] = periodiquesDuMoment(r.plan.applied, CLERC, "turn_start");
+    expect(du!.effet).toEqual({ when: "turn_start", kind: "temp_hp", amount: { op: "num", value: 3 } });
+    expect(effetDuPeriodique(du!, "participant:x", des())).toEqual({ effet: { action: "temp_hp", who: "participant:x", amount: 3 }, montant: 3, phrase: "reçoit 3 PV temporaires" });
+  });
+
+  it("des dégâts typés et des soins se disent aussi", () => {
+    const degats = { instanceId: "i", label: "Châtiment", effet: { when: "turn_start" as const, kind: "damage" as const, amount: { op: "dice" as const, count: 1, faces: 6 }, damage_type: "fire" } };
+    expect(effetDuPeriodique(degats, "p", des(4))).toEqual({ effet: { action: "deal_damage", who: "p", amount: 4, damage_type: "fire" }, montant: 4, phrase: "4 dégâts (fire)" });
+    const soin = { instanceId: "i", label: "Soin", effet: { when: "turn_end" as const, kind: "heal" as const, amount: { op: "num" as const, value: 2 } } };
+    expect(effetDuPeriodique(soin, "p", des()).phrase).toBe("regagne 2 PV");
   });
 });

@@ -7,6 +7,7 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { actionsDeMonstre, type ActionAffichee } from "@/lib/ui/initiative";
 import { lireMaCreature } from "@/lib/ui/initiativeApi";
+import { demanderFinDeTour } from "@/lib/ui/finDeTourApi";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { actionDeMonstre, CHOIX_FAMILIER_PAR_DEFAUT, choixValide, familierPeutAttaquer, paiementsProposes, typesProposes, type ChoixFamilier, type FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
 
@@ -26,13 +27,19 @@ export default function CreaturePilotee({
   combatId,
   creature,
   participants,
+  finDeTour,
 }: {
   campaignId: string;
   combatId: string;
   creature: PlayerCombatParticipant;
   participants: PlayerCombatParticipant[];
+  /** V4-170 (ADR 0177) : à son tour et si la table le permet, « Finir son tour » (l'écran du MJ fait passer le tour). Absent : pas de bouton. */
+  finDeTour?: { round: number; turnIndex: number; demandee: boolean };
 }) {
   const t = useTranslations("combatJoueur");
+  const tv = useTranslations("voletCombat");
+  /** V4-170 : la demande partie pour ce tour-ci (« round:rang ») ; « Fin demandée… » s'affiche aussitôt. */
+  const [finEnvoyee, setFinEnvoyee] = useState<string | null>(null);
   const ti = useTranslations("initiative");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -83,6 +90,20 @@ export default function CreaturePilotee({
     );
   }
 
+  async function finirSonTour(tour: { round: number; turnIndex: number }) {
+    const cle = `${tour.round}:${tour.turnIndex}`;
+    setFinEnvoyee(cle);
+    setErreur(null);
+    try {
+      await demanderFinDeTour(campaignId, combatId, { participantId: creature.id, ...tour }, tv("finDemandeeErreur"));
+    } catch (e) {
+      console.error("Fin de tour de la créature pilotée non demandée", e);
+      setFinEnvoyee(null);
+      setErreur(e instanceof Error ? e.message : tv("finDemandeeErreur"));
+    }
+  }
+  const finDemandee = finDeTour !== undefined && (finDeTour.demandee || finEnvoyee === `${finDeTour.round}:${finDeTour.turnIndex}`);
+
   const attaques = Array.isArray(actions) ? actions.filter((a) => a.touche !== null) : [];
   const peutAttaquer = familierPeutAttaquer(familier);
   const maitre = familier?.maitre ?? "";
@@ -96,6 +117,16 @@ export default function CreaturePilotee({
         <button type="button" onClick={() => void ouvrir()} aria-expanded={Array.isArray(actions)} disabled={actions === "chargement"} className={BOUTON}>
           {t("faireAgir", { nom: creature.label })} {Array.isArray(actions) ? "▾" : "▸"}
         </button>
+        {finDeTour && finDemandee && (
+          <span title={tv("finDemandeeTitre")} className="rounded-full border border-edge px-3 py-1 text-sm italic text-ink-muted">
+            {tv("finDemandee")}
+          </span>
+        )}
+        {finDeTour && !finDemandee && (
+          <button type="button" onClick={() => void finirSonTour(finDeTour)} className={BOUTON}>
+            {tv("finirLeTourDe", { nom: creature.label })}
+          </button>
+        )}
         {erreur && (
           <span role="alert" className="text-xs text-danger">
             {erreur}

@@ -31,6 +31,15 @@ export const turnSchema = z.object({
   direction: z.enum(["next", "previous"]),
 });
 
+/** V4-170 (ADR 0177) : « Finir mon tour » d'une joueuse — sa ligne, et le round et le tour qu'elle a vus. Jamais de direction. */
+export const finirMonTourSchema = z
+  .object({
+    participantId: z.string().uuid(),
+    round: z.number().int().min(0).max(100000),
+    turnIndex: z.number().int().min(0).max(1000),
+  })
+  .strict();
+
 export const rollInitiativeSchema = z
   .object({
     participantId: z.string().trim().min(1).nullable().default(null),

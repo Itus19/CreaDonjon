@@ -8,6 +8,7 @@ import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
 import { brancheAvecDerobade } from "./roublard";
 import { REVEAL_KINDS, type RevealKind } from "./reveler";
+import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
@@ -186,6 +187,8 @@ export type EffectNode =
       on_pass?: EffectNode[];
       /** V4-180 (Domination) : la cible a l'Avantage si le lanceur ou ses alliés la combattent (lu par le lanceur, en combat). */
       advantage_if_fighting?: true;
+      /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
+      advantage_if_size_at_least?: Taille;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -508,6 +511,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_fail: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
+      advantage_if_size_at_least: z.enum(TAILLES).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -892,7 +896,10 @@ function resolveEffect(
           branch: effect.on_fail ?? [],
         };
       }
-      const roll = d20(rng, issue === "advantage" || issue === "disadvantage" ? issue : "normal");
+      // V4-193 : l'Avantage d'une grande cible (Frappe piégeuse : taille G ou plus), si sa taille est connue.
+      const parSaTaille = effect.advantage_if_size_at_least !== undefined && (porteur.numbers["size"] ?? -1) >= TAILLES.indexOf(effect.advantage_if_size_at_least);
+      const selonEtats = issue === "advantage" || issue === "disadvantage" ? issue : "normal";
+      const roll = d20(rng, parSaTaille ? (selonEtats === "disadvantage" ? "normal" : "advantage") : selonEtats);
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;

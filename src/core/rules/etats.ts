@@ -224,6 +224,8 @@ export interface BriquesDEffet {
   restrictions?: readonly ActionRestriction[];
   rolls?: RollsBrick;
   source_link?: SourceLinkBrick;
+  /** V4-193 : un état posé par une source de ces types n'a aucun effet (Protection contre le mal et le bien, Cercle magique). */
+  immuniteContre?: { conditions: readonly string[]; creature_types: readonly string[] };
 }
 
 /** D'où vient une restriction : la clé de l'état, ou `effect` pour un effet qui dure qui n'est pas un état. */
@@ -257,6 +259,8 @@ export function profilDEtats(p: {
    * déjà posé reste sur la ligne, mais n'a aucun effet tant que l'immunité dure ; ni lui ni ce qu'il inclut ne compte.
    */
   immunites?: readonly string[];
+  /** V4-193 : le type d'une source d'état (clé du SRD), pour les immunités réservées à certains types ; inconnu : `null`. */
+  typeDeLaSource?: (sourceId: string) => string | null;
 }): ProfilDEtats {
   const defs = p.definitions ?? SRD_CONDITION_EFFECTS;
   const profil: ProfilDEtats = {
@@ -294,6 +298,7 @@ export function profilDEtats(p: {
   const file: EtatPorte[] = [...p.conditions, ...(p.effets ?? []).flatMap((e) => (e.conditions ?? []).map((key) => ({ key, sourceId: e.sourceId })))];
   const vus = new Set<string>();
   const immunes = new Set((p.immunites ?? []).map((i) => cleDansLesDefinitions(i, defs)));
+  const contre = (p.effets ?? []).flatMap((e) => (e.immuniteContre ? e.immuniteContre.conditions.map((etat) => ({ etat, types: e.immuniteContre!.creature_types })) : []));
   while (file.length > 0) {
     const porte = file.shift()!;
     // « Empoisonné », « Poisoned » et « poisoned » sont le même état.
@@ -305,8 +310,14 @@ export function profilDEtats(p: {
       if (def?.source_link && sourceId !== null && !profil.liens.some((l) => l.sourceId === sourceId && l.lien === def.source_link)) lier(def.source_link, sourceId);
       continue;
     }
+    if (immunes.has(key)) {
+      vus.add(key);
+      continue;
+    }
+    // V4-193 : posé par une source contre laquelle le porteur est protégé, l'état n'a aucun effet (ni lui ni ce qu'il inclut).
+    const typeSource = sourceId !== null && p.typeDeLaSource ? p.typeDeLaSource(sourceId) : null;
+    if (typeSource && contre.some((c) => cleDansLesDefinitions(c.etat, defs) === key && c.types.includes(typeSource))) continue;
     vus.add(key);
-    if (immunes.has(key)) continue;
     profil.etats.push(key);
     if (!def) continue;
     const perception = p.sansPerception === true && ETATS_DE_PERCEPTION.has(key);
@@ -435,18 +446,26 @@ export function situationDAttaque(p: {
   jetsPropres: boolean;
   /** La source d'un lien est-elle en vue de l'assaillant ? Par défaut oui (sans plan, on la voit). */
   sourceEnVue?: (sourceId: string) => boolean;
+  /** V4-192 : le type de l'assaillant, clé du SRD, pour les jets subis réservés à certains types. Inconnu : ils ne jouent pas. */
+  typeDeLAssaillant?: string | null;
 }): SituationDAttaque {
   let avantages = 0;
   let desavantages = 0;
   const raisons: string[] = [];
   const nom = (k: string) => nomDEtat(k, p.cible.definitions);
+  let parLeType = false;
   for (const a of p.cible.attaquesContre) {
     const joue = a.range === "any" || (a.range === "contact") === p.auContact;
     if (!joue) continue;
+    if (a.from_creature_types) {
+      if (!p.typeDeLAssaillant || !a.from_creature_types.includes(p.typeDeLAssaillant)) continue;
+      parLeType = true;
+    }
     if (a.roll === "advantage") avantages++;
     else desavantages++;
   }
-  if (p.cible.attaquesContre.length > 0) raisons.push(`états de la cible (${p.cible.etats.map(nom).join(", ")})`);
+  if (p.cible.attaquesContre.some((a) => !a.from_creature_types) && p.cible.etats.length > 0) raisons.push(`états de la cible (${p.cible.etats.map(nom).join(", ")})`);
+  if (parLeType) raisons.push("la cible est protégée contre les créatures de ce type");
   if (p.jetsPropres) {
     for (const m of p.assaillant.modificateurs) {
       if (m.target !== "attack" && m.target !== "attack.weapon") continue;

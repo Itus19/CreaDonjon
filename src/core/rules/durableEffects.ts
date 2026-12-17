@@ -1,11 +1,13 @@
+import type { Ability } from "./abilities";
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
 import { libelleDuRetour, malusApresReposLong, modificateursDuRetour } from "./relever";
 import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
-import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, zEndsOn, zImmuniteSelonLaSource, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type ImmuniteSelonLaSource, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
+import type { FormulaNode } from "../formula/ast";
 import type { TriggerEvent } from "./triggers";
 import type { GameTime } from "./scene";
 import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
@@ -62,6 +64,10 @@ export interface ActiveDurableEffect {
   restrictions?: ActionRestriction[];
   rolls?: RollsBrick;
   sourceLink?: SourceLinkBrick;
+  /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état contre une source des types retenus. */
+  immuniteContre?: ImmuniteSelonLaSource;
+  /** V4-193 (Frappe piégeuse) : s'en libérer par une action et un test, DD figé à la pose. */
+  escape?: { ability: Ability; skill?: string; dc: number; others_within?: number };
   /** V4-108 (D5, D6) : la zone qui dure, figée à la pose avec les nombres de la source. */
   zone?: ZoneFigee;
   /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
@@ -111,7 +117,7 @@ export interface RepeatSave {
   escalate?: AggravationDEtat;
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
   /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
-  on?: "damage_taken" | "source_turn_start";
+  on?: "damage_taken" | "source_turn_start" | "turn_start";
   /**
    * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
    * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
@@ -172,6 +178,25 @@ export function localized(label: Readonly<Record<string, string>>, locale = "fr"
  * « jusqu'à la fin de votre PROCHAIN tour », posé pendant votre tour, doit
  * survivre à la fin du tour en cours.
  */
+/**
+ * V4-192 — un modificateur qui suit l'emplacement du lancer (Aide : 5 PV de plus par niveau au-delà du 2e,
+ * Arme magique : +1, +2 ou +3) se lit sur la fiche du PORTEUR, qui ne connaît pas l'emplacement : il est
+ * figé à la pose. Seule la référence `slot.level` est remplacée ; les autres restent lues par la fiche.
+ */
+function figerLEmplacement(n: FormulaNode, niveau: number): FormulaNode {
+  const cote = (c: number | FormulaNode): number | FormulaNode => (typeof c === "number" ? c : figerLEmplacement(c, niveau));
+  switch (n.op) {
+    case "num":
+      return n;
+    case "ref":
+      return n.name === "slot.level" ? { op: "num", value: niveau } : n;
+    case "dice":
+      return { ...n, count: cote(n.count), faces: cote(n.faces) };
+    default:
+      return { ...n, args: n.args.map((a) => figerLEmplacement(a, niveau)) } as FormulaNode;
+  }
+}
+
 export function instantiateDurableEffect(
   def: DurableEffect,
   at: {
@@ -183,6 +208,8 @@ export function instantiateDurableEffect(
     locale?: string;
     /** V3.1-195 : le DD du JS répété, déjà calculé avec les nombres de la source (`repeat_save.dc`). */
     repeatSaveDc?: number;
+    /** V4-193 : le DD de la libération, déjà calculé avec les nombres de la source (`escape.dc`). */
+    escapeDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
@@ -217,7 +244,7 @@ export function instantiateDurableEffect(
     bearer: at.bearer,
     source: at.source,
     conditions: [...def.conditions],
-    modifiers: [...def.modifiers],
+    modifiers: at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : [...def.modifiers],
     concentration: def.concentration,
     endsOn: [...def.ends_on],
     remainingRounds,
@@ -232,6 +259,8 @@ export function instantiateDurableEffect(
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
+    ...(def.condition_immunity_vs ? { immuniteContre: def.condition_immunity_vs } : {}),
+    ...(def.escape && at.escapeDc !== undefined ? { escape: { ability: def.escape.ability, ...(def.escape.skill ? { skill: def.escape.skill } : {}), dc: at.escapeDc, ...(def.escape.others_within ? { others_within: def.escape.others_within } : {}) } } : {}),
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
@@ -250,6 +279,7 @@ export function briquesDeLEffet(e: ActiveDurableEffect) {
     ...(e.restrictions ? { restrictions: e.restrictions } : {}),
     ...(e.rolls ? { rolls: e.rolls } : {}),
     ...(e.sourceLink ? { source_link: e.sourceLink } : {}),
+    ...(e.immuniteContre ? { immuniteContre: e.immuniteContre } : {}),
   };
 }
 
@@ -380,7 +410,7 @@ export function activationUnlocked(
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
-export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" = "turn_end"): ActiveDurableEffect[] {
+export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" | "turn_start" = "turn_end"): ActiveDurableEffect[] {
   // V4-181 : au début du tour de la source, ce sont les effets qu'elle a posés sur d'autres.
   if (quand === "source_turn_start") return effects.filter((e) => e.source === actor && e.repeatSave?.on === "source_turn_start");
   return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
@@ -551,7 +581,7 @@ export const zStoredEffectPayload = z.object({
     .object({
       ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
       dc: z.number().int(),
-      on: z.enum(["damage_taken", "source_turn_start"]).optional(),
+      on: z.enum(["damage_taken", "source_turn_start", "turn_start"]).optional(),
       /** V4-184 : absent des lignes antérieures. */
       escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
       /** V4-181 : absent des lignes antérieures. */
@@ -564,6 +594,9 @@ export const zStoredEffectPayload = z.object({
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   rolls: zRollsBrick.optional(),
   sourceLink: zSourceLinkBrick.optional(),
+  /** V4-193 : absent des lignes antérieures. */
+  immuniteContre: zImmuniteSelonLaSource.optional(),
+  escape: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), skill: z.string().min(1).optional(), dc: z.number().int(), others_within: z.number().positive().optional() }).optional(),
   /** V4-108 : absents des lignes antérieures. */
   zone: zZoneFigee.optional(),
   periodic: z.array(zPeriodiqueFige).optional(),
@@ -618,6 +651,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.restrictions ? { restrictions: e.restrictions } : {}),
       ...(e.rolls ? { rolls: e.rolls } : {}),
       ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
+      ...(e.immuniteContre ? { immuniteContre: e.immuniteContre } : {}),
+      ...(e.escape ? { escape: e.escape } : {}),
       ...(e.zone ? { zone: e.zone } : {}),
       ...(e.periodic ? { periodic: e.periodic } : {}),
       ...(e.item ? { item: e.item } : {}),
