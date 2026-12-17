@@ -32,6 +32,8 @@ export const WORLD_CAPABILITIES = [
   "fall.reduce",
   /** V4-172 (Autosubsistance, moine) : se passer de nourriture et d'eau ne donne pas d'Épuisement. */
   "sustenance.none",
+  /** V4-195 (Détection de l'invisibilité) : voir les créatures et objets Invisibles, à cette portée (mètres). */
+  "sight.invisible",
 ] as const;
 
 export type WorldCapability = (typeof WORLD_CAPABILITIES)[number];
@@ -50,6 +52,7 @@ export const LECTEUR_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "sight.darkness": "perception.ts (canSee)",
   "fall.reduce": "survival.ts (consequencesDuMilieu)",
   "sustenance.none": "survival.ts (finirLesJournees)",
+  "sight.invisible": "perception.ts (canSee)",
 };
 
 /** La capacité en mots, pour les faits du tour (le récit la raconte, l'écran l'affiche). */
@@ -63,6 +66,7 @@ export const PHRASE_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "sight.darkness": "voit dans les ténèbres, même magiques",
   "fall.reduce": "amortit ses chutes (Chute ralentie)",
   "sustenance.none": "se passe de manger et de boire sans s'épuiser",
+  "sight.invisible": "voit l'invisible",
 };
 
 export function estCapaciteDeMonde(cible: string): cible is WorldCapability {

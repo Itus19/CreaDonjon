@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attackSight, canSee, estSourd, lightAt, testDemandeLOuie, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
+import { attackSight, canSee, estSourd, lightAt, testDemandeLOuie, perceptionConditions, porteeDansLeNoir, porteeDeLInvisible, sensesFromStatBlock, targetingRefusal, type Perceiver, type PerceptionWorld } from "./perception";
 import { characterSheet } from "./sheet";
 
 /**
@@ -49,6 +49,12 @@ describe("canSee : qui voit qui", () => {
     expect(canSee(qui("lia", 0), invisible, jour)).toBe("unseen");
     expect(canSee(qui("lia", 0, { senses: { truesight: 18 } }), invisible, jour)).toBe("clear");
     expect(canSee(qui("lia", 0, { senses: { truesight: 6 } }), invisible, jour)).toBe("unseen");
+    // V4-195 (Détection de l'invisibilité) : `sight.invisible` voit l'Invisible à sa portée, sans percer les ténèbres.
+    expect(canSee(qui("lia", 0, { seesInvisible: 9 }), invisible, jour)).toBe("clear");
+    expect(canSee(qui("lia", 0, { seesInvisible: 6 }), invisible, jour)).toBe("unseen");
+    expect(canSee(qui("lia", 0, { seesInvisible: 9 }), invisible, nuit)).toBe("unseen");
+    expect(porteeDeLInvisible({ "sight.invisible": 9 })).toBe(9);
+    expect(porteeDeLInvisible({})).toBeUndefined();
   });
 
   it("dans les ténèbres, un nain (vision dans le noir 36 m) voit à 30 m comme en lumière faible, pas à 40 m", () => {

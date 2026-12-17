@@ -26,10 +26,19 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Import** : `scripts/ingest-srd.ts` pose aussi la montée en puissance saisie à côté d'une charge v2, et accepte l'axe `character_level` (`scaling_axis`) pour un sort mineur.
 - Test du noyau : `srdSpellEffectsData.test.ts` fixe le genre de chaque sort ajouté.
 
+## Compléter d'abord (17 décembre)
+
+Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fait dans la même PR :
+- **Dé retiré du jet** : une formule « 0 - 1d4 » donne un dé de bonus `soustrait`, lancé par le serveur et retiré du jet (attaque, sauvegarde, test, dégâts ; PJ, PNJ, compagnon ; `lancerUnDeDeBonus`). Imprécation, Rapetissement (−1d4 aux dégâts d'arme) et Rayon affaiblissant (−1d8 aux dégâts) sont jouables.
+- **Voir l'invisible** : capacité de monde `sight.invisible`, lue par `canSee`. Détection de l'invisibilité est jouable.
+- **Vitesse doublée** (`speed_doubled`, Hâte) et **une seule attaque par action Attaque** (`attacks_per_action.one`, Lenteur, pour un PJ).
+- Modification d'apparence est écrite (adaptation aquatique, changement d'aspect ; les armes naturelles restent à la main). Son nom et son texte français, faux en base (ceux de Métamorphose), se corrigent après fusion par les scripts de description avec `--only=alter-self --nom=…`.
+- Thaumaturgie : la Voix retentissante donne l'Avantage en Intimidation.
+
 ## Limites
 
 Reprises par **V4-195** :
-- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Modification d'apparence (la base lui donne à tort le nom « Métamorphose »), Souffle du dragon, Image miroir, Détection de l'invisibilité, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
-- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : bonus négatif en dé (Imprécation, Résistance, Rapetissement, Rayon affaiblissant), lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
+- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Souffle du dragon, Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : réduction des dégâts d'un dé (Résistance), lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

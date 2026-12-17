@@ -51,7 +51,7 @@ import { dcDetailFr, type DcDetail } from "@/src/core/rules/fineDc";
 import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
-import { rollDice } from "@/src/core/dice/roll";
+import { deDeBonusSigne, lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
@@ -1356,11 +1356,12 @@ interface PendingBasis {
   advantage?: AdvantageState;
 }
 
-const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+// V4-195 : un dé `soustrait` (Imprécation) garde son signe jusqu'au jet.
+const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
 /** V4-173 : les dés d'un autre type que l'arme gardent leur type ; la résolution les lance et les applique à part. */
 const desDeBonusTypes = (dice: readonly BonusDie[], typeDuJet: string | undefined) => {
   const { avecLeJet, aPart } = separerDesTypes(dice, typeDuJet);
-  return [...desDeBonus(avecLeJet), ...aPart.map((d) => ({ count: d.count, faces: d.faces, label: d.label, damage_type: d.damageType! }))];
+  return [...desDeBonus(avecLeJet), ...aPart.map((d) => ({ count: d.count, faces: d.faces, label: d.label, damage_type: d.damageType!, ...(d.soustrait ? { soustrait: true as const } : {}) }))];
 };
 
 /**
@@ -1925,7 +1926,7 @@ async function fromRoll(
 
   // V4-119 (esquisse B) : un d20 de test, d'attaque ou de sauvegarde, et l'Inspiration à dépenser : le tour s'arrête sur le dé.
   if (offrirInspiration && offrirRelance({ kind: pending.kind, naturel: natural, inspiration: state.inspiration })) {
-    const bonus = (pending.bonus_dice ?? []).reduce((s, d) => s + rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min)).total, 0);
+    const bonus = (pending.bonus_dice ?? []).reduce((s, d) => s + lancerUnDeDeBonus(d, flooredRng(serverRng, pending.die_min)).total, 0);
     const offre = { natural, total: natural + pending.modifier + bonus };
     const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
     await applyRuntimeStateChange(supabase, {
@@ -2020,17 +2021,17 @@ async function finishResolution(
   if (!preset && !tranche) {
     for (const d of pending.bonus_dice ?? []) {
       // ADR 0119 : le plancher des dés de dégâts vaut aussi pour les dés de bonus de l'attaque.
-      const r = rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min));
+      const r = lancerUnDeDeBonus(d, flooredRng(serverRng, pending.die_min));
       // V4-173 : un dé d'un autre type (la force de la Marque) s'applique à part, selon son type.
       if (d.damage_type) {
         const deja = desAPart.find((x) => x.damageType === d.damage_type);
         if (deja) deja.total += r.total;
         else desAPart.push({ damageType: d.damage_type, total: r.total });
-        trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")}), à part`, value: r.total });
+        trace.push({ text: `${deDeBonusSigne(d)} ${d.label} (${r.rolls.join(", ")}), à part`, value: r.total });
         continue;
       }
       bonusDice += r.total;
-      trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
+      trace.push({ text: `${deDeBonusSigne(d)} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
     }
   }
   let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
@@ -2062,7 +2063,7 @@ async function finishResolution(
   }
 
   const ast = parseFormula(String(Math.max(0, total)));
-  const expression = `${natural} (${originLabel}) + ${pending.modifier}${(pending.bonus_dice ?? []).map((d) => ` + ${d.count}d${d.faces}`).join("")}`;
+  const expression = `${natural} (${originLabel}) + ${pending.modifier}${(pending.bonus_dice ?? []).map((d) => ` ${d.soustrait ? "-" : "+"} ${d.count}d${d.faces}`).join("")}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // V3.1-89 : nature du jet et d20 gardé. Un naturel annoncé à la main (vrai dé

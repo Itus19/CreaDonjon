@@ -619,6 +619,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "death_save.crit_range": "Jet contre la mort : vaut un 20 à partir de",
   attacks_per_action: "Attaques par action Attaque",
   "attacks_per_action.pact": "Attaques par action Attaque avec l'arme de pacte",
+  "attacks_per_action.one": "Une seule attaque par action Attaque",
   "action_as_bonus.dash": "Foncer en action bonus",
   "action_as_bonus.disengage": "Se désengager en action bonus",
   "action_as_bonus.hide": "Se cacher en action bonus",
@@ -637,6 +638,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   empowered_strikes: "Frappes renforcées : dégâts de force à mains nues",
   "jump.double": "Distance de saut doublée",
   speed_halved: "Vitesse réduite de moitié",
+  speed_doubled: "Vitesse doublée",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
   "opportunity_attacks_against.disadvantage": "Désavantage aux attaques d'opportunité contre soi",
   "short_rest.exhaustion": "Un niveau d'Épuisement en moins à chaque repos court",
@@ -670,6 +672,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "hide.behind_larger": "Se cache derrière une créature plus grande",
   "hearing.none": "N'entend rien",
   "sight.darkness": "Voit dans les ténèbres, même magiques (m)",
+  "sight.invisible": "Voit l'invisible (m)",
 };
 
 

@@ -23,6 +23,7 @@ import { serverRng } from "@/src/server/services/rng";
 import type { Locale } from "@/src/i18n/request";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -239,10 +240,9 @@ export async function lireSauvegarde(
   const lu = await targetSaveBonus(supabase, { target: c, isPc: p.estPj, ability: p.ability, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale, source: { sort: true, etats: [...p.imposes] } });
   let ajout = 0;
   for (const d of lu.dice) {
-    let somme = 0;
-    for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
+    const somme = lancerUnDeDeBonus(d, serverRng).total;
     ajout += somme;
-    faits.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
+    faits.push(somme < 0 ? `${c.label} retire ${-somme} de sa sauvegarde (${d.label}).` : `${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
   }
   if (lu.hint) faits.push(lu.hint);
   const profil = profilDEtats({ conditions: etats.map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) });

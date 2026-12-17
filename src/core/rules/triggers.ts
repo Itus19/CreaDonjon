@@ -12,6 +12,7 @@ import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { lancerUnDeDeBonus } from "../dice/roll";
 
 /**
  * V3-A1 — Les declencheurs, en donnees (specs/moteur-de-jeu.md §4).
@@ -903,7 +904,7 @@ function resolveEffect(
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;
-      for (const d of porteur.saveDice?.[effect.ability] ?? []) for (let i = 0; i < d.count; i++) desBonus += rng.nextInt(d.faces) + 1;
+      for (const d of porteur.saveDice?.[effect.ability] ?? []) desBonus += lancerUnDeDeBonus(d, rng).total;
       const total = roll + bonus + desBonus;
       const rate = total < dc;
       const legendaire = rate && resiste();

@@ -50,6 +50,7 @@ import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 import { fenetresApresDegatsALaTable, type DegatsSurUnPj } from "@/src/server/services/reactionApresDegatsTable";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -172,7 +173,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
       const d2 = issue === "advantage" || issue === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
       const de = issue === "advantage" ? Math.max(d1, d2) : issue === "disadvantage" ? Math.min(d1, d2) : d1;
       let ajout = 0;
-      for (const d of lu.dice) for (let i = 0; i < d.count; i++) ajout += serverRng.nextInt(d.faces) + 1;
+      for (const d of lu.dice) ajout += lancerUnDeDeBonus(d, serverRng).total;
       total = issue === "fail" ? 0 : de + lu.bonus + lu.situation.bonus + ajout;
       restantes = (lu.legendaire ?? 0) - (employees.get(ligne.id) ?? 0);
       detail = issue === "fail" ? ` : JS de ${ABILITY_LABELS[ability]} raté d'office` : ` : JS de ${ABILITY_LABELS[ability]} ${total} contre DD ${du.coup.save.dc}`;

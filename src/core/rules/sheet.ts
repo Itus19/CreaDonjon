@@ -33,7 +33,7 @@ import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/p
 import type { ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
-import { additiveTerms, containsDice } from "../formula/inspect";
+import { containsDice } from "../formula/inspect";
 
 // --- Vocabulaire de base -------------------------------------------------
 
@@ -103,6 +103,8 @@ export interface BonusDie {
   source: string;
   /** V4-107 : des dégâts d'un autre type que ceux du jet, lancés et appliqués à part (`separerDesTypes`). */
   damageType?: string;
+  /** V4-195 : un dé qu'on retire du jet (Imprécation : « 0 - 1d4 »), lancé comme les autres. */
+  soustrait?: true;
 }
 
 export interface Source {
@@ -776,6 +778,13 @@ export function materialiserModificateurs(mods: readonly Modifier[], refs: Reado
   return mods.map((m) => materializeModifier(m, { ...refs }, ignores));
 }
 
+/** V4-195 — les termes d'une somme, avec leur signe : « 0 - 1d4 » donne 0 (+) et 1d4 (−). */
+function termesSignes(n: FormulaNode, signe: 1 | -1 = 1): { term: FormulaNode; signe: 1 | -1 }[] {
+  if (n.op === "add") return [...termesSignes(n.args[0], signe), ...termesSignes(n.args[1], signe)];
+  if (n.op === "sub") return [...termesSignes(n.args[0], signe), ...termesSignes(n.args[1], signe === 1 ? -1 : 1)];
+  return [{ term: n, signe }];
+}
+
 function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modifier {
   if (!m.formula) return m;
   const { formula, ...rest } = m;
@@ -783,17 +792,17 @@ function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modi
   let hasNumber = false;
   const dice: BonusDie[] = [];
   try {
-    for (const term of additiveTerms(formula)) {
+    for (const { term, signe } of termesSignes(formula)) {
       if (!containsDice(term)) {
-        value += evaluate(term, refs, SANS_DE, "average").value;
+        value += signe * evaluate(term, refs, SANS_DE, "average").value;
         hasNumber = true;
         continue;
       }
-      if (term.op !== "dice") throw new Error("un dé de bonus s'écrit seul, ou ajouté à un nombre (« 1d4 + 1 »)");
+      if (term.op !== "dice") throw new Error("un dé de bonus s'écrit seul, ajouté à un nombre (« 1d4 + 1 ») ou retiré (« 0 - 1d4 »)");
       const count = evalSide(term.count, refs);
       const faces = evalSide(term.faces, refs);
       if (faces < 1 || count < 0) throw new Error(`dé invalide (${count}d${faces})`);
-      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}) });
+      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}), ...(signe < 0 ? { soustrait: true as const } : {}) });
     }
   } catch (err) {
     warnings.push({ kind: "modifier_formula", source: m.source, message: `${m.label} : ${err instanceof Error ? err.message : String(err)}` });
@@ -1189,11 +1198,14 @@ export function characterSheet(
 
   const hitPoints = computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
   const vitesse = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
+  // V4-195 (Hâte) : la Vitesse doublée (cible `speed_doubled`), avant une éventuelle moitié.
+  const vitesseDoublee = allModifiers.find((m) => m.target === "speed_doubled" && (m.value ?? 0) > 0);
+  const vitesseAvantMoitie = vitesseDoublee ? { value: vitesse.value * 2, sources: [...vitesse.sources, { label: vitesseDoublee.label, value: vitesse.value }] } : vitesse;
   // V4-172 (Frappe étourdissante réussie) : la Vitesse réduite de moitié (cible `speed_halved`).
   const vitesseMoitie = allModifiers.find((m) => m.target === "speed_halved" && (m.value ?? 0) > 0);
   const speed = vitesseMoitie
-    ? { value: Math.floor(vitesse.value / 2), sources: [...vitesse.sources, { label: vitesseMoitie.label, value: Math.floor(vitesse.value / 2) - vitesse.value }] }
-    : vitesse;
+    ? { value: Math.floor(vitesseAvantMoitie.value / 2), sources: [...vitesseAvantMoitie.sources, { label: vitesseMoitie.label, value: Math.floor(vitesseAvantMoitie.value / 2) - vitesseAvantMoitie.value }] }
+    : vitesseAvantMoitie;
 
   // Temps 3 : les vitesses spéciales, qui peuvent lire la vitesse au sol (« vitesse de vol égale à votre vitesse »).
   allModifiers.push(...materialize(bruts.filter(pourVitessesSpeciales), { ...abilityRefs, speed: speed.value }));
@@ -1233,9 +1245,11 @@ export function characterSheet(
   const untargetable = defensesDe("untargetable.");
   const immuneSpells = defensesDe("immune.spell.");
   // V3.1-164 (ADR 0076) : le plus grand nombre d'attaques l'emporte (Attaque supplémentaire, puis au niveau 11).
-  const attacksPerAction = Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  // V4-195 (Lenteur) : une seule attaque par action Attaque, quoi que donnent les aptitudes (`attacks_per_action.one`).
+  const uneSeuleAttaque = allModifiers.some((m) => m.target === "attacks_per_action.one" && (m.value ?? 0) > 0);
+  const attacksPerAction = uneSeuleAttaque ? 1 : Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   // V4-137 : avec l'arme de pacte seulement (Lame assoiffée : 2, Lame dévorante : 3).
-  const pactAttacksPerAction = Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  const pactAttacksPerAction = uneSeuleAttaque ? 0 : Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
   // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);

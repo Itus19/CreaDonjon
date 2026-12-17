@@ -12,6 +12,7 @@ import type { TriggerEvent } from "./triggers";
 import type { GameTime } from "./scene";
 import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
 import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
+import { lancerUnDeDeBonus } from "../dice/roll";
 
 /**
  * V3.1-129 (ADR 0060 §3) — les effets qui DURENT, en fonctions pures.
@@ -391,7 +392,7 @@ export function rollRepeatSave(
   const dc = e.repeatSave?.dc ?? 0;
   const roll = rng.nextInt(20) + 1;
   let des = 0;
-  for (const d of save.dice) for (let i = 0; i < d.count; i++) des += rng.nextInt(d.faces) + 1;
+  for (const d of save.dice) des += lancerUnDeDeBonus(d, rng).total;
   const total = roll + save.bonus + des;
   return { roll, total, dc, passed: total >= dc };
 }

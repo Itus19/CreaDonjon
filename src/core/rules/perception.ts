@@ -60,6 +60,8 @@ export interface Perceiver {
   hiddenTotal?: number | null;
   /** V4-110 (capacité `sight.darkness`, Vision du diable) : voit normalement dans la lumière faible et les ténèbres jusqu'à cette portée (mètres). */
   seesInDarkness?: number;
+  /** V4-195 (capacité `sight.invisible`, Détection de l'invisibilité) : voit les créatures Invisibles jusqu'à cette portée (mètres). */
+  seesInvisible?: number;
 }
 
 export type Sight = "clear" | "obscured" | "unseen";
@@ -115,7 +117,8 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
     if (opts.perception === undefined || total === null || total === undefined || opts.perception < total) return "unseen";
   }
   if (observer.conditions.includes("blinded")) return sansYeux ? "clear" : "unseen";
-  if (target.conditions.includes("invisible") && !(aPortee("truesight") || sansYeux)) return "unseen";
+  const voitLInvisible = observer.seesInvisible !== undefined && observer.seesInvisible > 0 && (d === null || d <= observer.seesInvisible + EPS);
+  if (target.conditions.includes("invisible") && !(aPortee("truesight") || sansYeux || voitLInvisible)) return "unseen";
 
   // Sans plan, la lumière ne se mesure pas.
   if (!world.planned) return "clear";
@@ -251,6 +254,12 @@ export function testDemandeLOuie(p: { competence: string; texte: string }): bool
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   return OUIE.test(t);
+}
+
+/** V4-195 — la portée de Détection de l'invisibilité d'une fiche, pour `Perceiver.seesInvisible` (absente : pas de capacité). */
+export function porteeDeLInvisible(capacites?: WorldCapabilities | null): number | undefined {
+  const r = capacites?.["sight.invisible"];
+  return r !== undefined && r > 0 ? r : undefined;
 }
 
 /** La portée de la Vision du diable d'une fiche, pour `Perceiver.seesInDarkness` (absente : pas de capacité). */

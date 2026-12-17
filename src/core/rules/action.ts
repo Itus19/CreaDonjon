@@ -10,7 +10,8 @@ import { PROPRIETE_ARTS_MARTIAUX } from "./moine";
 /** V3.1-156 (ADR 0074) : les dés de bonus de la fiche, ajoutés à l'arbre du jet — lancés par le serveur, gardés au détail et dans l'historique. */
 function withBonusDice(ast: FormulaNode, dice: readonly BonusDie[] | undefined): FormulaNode {
   let out = ast;
-  for (const d of dice ?? []) out = { op: "add", args: [out, { op: "dice", count: d.count, faces: d.faces }] };
+  // V4-195 : un dé `soustrait` (Imprécation) se retire du jet.
+  for (const d of dice ?? []) out = { op: d.soustrait ? "sub" : "add", args: [out, { op: "dice", count: d.count, faces: d.faces }] };
   return out;
 }
 
@@ -247,7 +248,8 @@ export function resolveTypedBonusDice(dice: readonly BonusDie[], critical: boole
   for (const d of dice) if (d.damageType) parType.set(d.damageType, [...(parType.get(d.damageType) ?? []), d]);
   return [...parType].map(([damageType, des]) => {
     const [premier, ...reste] = des;
-    let ast: FormulaNode = withBonusDice({ op: "dice", count: premier!.count, faces: premier!.faces }, reste);
+    const de: FormulaNode = { op: "dice", count: premier!.count, faces: premier!.faces };
+    let ast: FormulaNode = withBonusDice(premier!.soustrait ? { op: "sub", args: [{ op: "num", value: 0 }, de] } : de, reste);
     if (critical) ast = doubleDiceCounts(ast);
     const r = evaluate(ast, {}, rng, "roll");
     return { damageType, roll: { total: r.value, trace: r.trace, ast, expression: formatFormulaNode(ast) } };

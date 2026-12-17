@@ -103,7 +103,7 @@ import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEv
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
 import { serverRng } from "@/src/server/services/rng";
 import { ceQueDonnentSesEffets, type CeQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
-import { rollDice } from "@/src/core/dice/roll";
+import { deDeBonusSigne, lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
 import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
@@ -1464,7 +1464,7 @@ async function jouerTourDesPnjSansSelles(
     const fiche = ligne.entity_id ? statblocks.get(ligne.entity_id) : undefined;
     // V4-193 : ses effets qui durent (Bénédiction : 1d4 lancé par le serveur à chaque sauvegarde).
     const effets = (await effetsDeLaLigne(ligne))?.sauvegarde(ability);
-    const desDesEffets = (effets?.des ?? []).reduce((t, d) => t + rollDice(d.count, d.faces, serverRng).total, 0);
+    const desDesEffets = (effets?.des ?? []).reduce((t, d) => t + lancerUnDeDeBonus(d, serverRng).total, 0);
     // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
     return (fiche ? bonusDeFicheAllegee(fiche)(ability) : 0) + (effets?.valeur ?? 0) + desDesEffets + malusDEpuisement(epuisementDesEtats(etatsActuels(ligne))) + malusDuRetourDe(ligne);
   };
@@ -1615,11 +1615,11 @@ async function jouerTourDesPnjSansSelles(
       const effetsDuPnj = (await effetsDeLaLigne(pnj))?.attaque;
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
-        ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
+        ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
         ...(cacheAvant.length > 0 ? ["caché : avantage, l'attaque le révèle"] : []),
         ...(dechirant.bonus > 0 ? ["garde déchirée : +5"] : []),
         // V4-177 : les dés de la fiche d'un compagnon lancés avec le jet (Bénédiction).
-        ...(attaque.attackDice ?? []).map((d) => `${d.label} : +${d.count}d${d.faces}`),
+        ...(attaque.attackDice ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
         ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
         ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
       ];
@@ -1647,7 +1647,7 @@ async function jouerTourDesPnjSansSelles(
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
       const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + malusDuRetourDe(pnj) + (effetsDuPnj?.valeur ?? 0);
-      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
       const attaqueJouee =
         bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
       const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : [])]);

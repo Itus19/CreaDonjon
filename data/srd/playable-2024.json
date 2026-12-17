@@ -17391,30 +17391,6 @@
       ]
     }
   },
-  "thaumaturgy": {
-    "_regle": "V4-194 — Thaumaturgie : ce que l'effet décrit ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Pour toute la durée, vous avez l’Avantage aux tests de Charisme (Intimidation)",
-          "missing": "L'Avantage de la Voix retentissante se donne à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "bane": {
-    "_regle": "V4-194 — Imprécation : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "elle soustrait 1d4 au résultat correspondant",
-          "missing": "Le d4 retranché des attaques et des sauvegardes se joue à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "dissonant-whispers": {
     "_regle": "V4-194 — Murmures dissonants : ce que la charge ne joue pas.",
     "coverage": {
@@ -18236,7 +18212,7 @@
       "gaps": [
         {
           "text": "Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.",
-          "missing": "Un état déjà posé n'est pas réprimé : la table le retire à la main (V4-195).",
+          "missing": "Chez un PJ, l'immunité réprime aussi l'état déjà posé ; chez un PNJ ou un monstre, l'état déjà posé se retire à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -18278,11 +18254,6 @@
         {
           "text": "Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.",
           "missing": "La sauvegarde d'une cible non consentante se joue à la main avant de poser l'effet (V4-195).",
-          "brick": "other"
-        },
-        {
-          "text": "infligent 1d4 dégâts de moins quand elles touchent (minimum de 1 dégât)",
-          "missing": "Le d4 retranché des dégâts se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18331,18 +18302,6 @@
         {
           "text": "une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques",
           "missing": "Les 2d8 psychiques, quand la cible est dans l'illusion ou à 1,50 m, se lancent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "ray-of-enfeeblement": {
-    "_regle": "V4-194 — Rayon affaiblissant : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "elle soustrait aussi 1d8 à tous ses jets de dégâts",
-          "missing": "Le d8 retranché des dégâts se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18420,11 +18379,6 @@
     "_regle": "V4-194 — Hâte : ce que la charge ne joue pas.",
     "coverage": {
       "gaps": [
-        {
-          "text": "la cible voit sa Vitesse doubler",
-          "missing": "La Vitesse doublée se compte à la main (V4-195).",
-          "brick": "other"
-        },
         {
           "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
           "missing": "L'action en plus (une attaque, Désengagement, Furtivité, Pointe ou Utilisation) se donne à la main (V4-195).",
@@ -18559,7 +18513,7 @@
       "gaps": [
         {
           "text": "elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque",
-          "missing": "Une seule attaque par action Attaque se compte à la main (V4-195).",
+          "missing": "Un PJ n'a plus qu'une attaque par action Attaque ; l'Attaque multiple d'un PNJ ou d'un monstre se réduit à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -18714,6 +18668,18 @@
         {
           "text": "Vous entreprenez l’action Pointe et",
           "missing": "La Pointe prise au lancer du sort (le déplacement en plus de ce tour) se compte à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "alter-self": {
+    "_regle": "V4-195 — Modification d'apparence : les armes naturelles attendent l'attaque à mains nues par la caractéristique d'incantation.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation",
+          "missing": "Les armes naturelles (1d6 du type choisi, caractéristique d'incantation à l'attaque et aux dégâts) se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]

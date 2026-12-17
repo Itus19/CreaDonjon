@@ -53,6 +53,7 @@ import { damageAfterSave } from "@/src/core/rules/targeting";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { reactionsDesAllies } from "@/src/server/services/rollWindows";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -301,10 +302,9 @@ async function jouer(
     if (source) situations.set(`${c.id}|${a}`, lu.situation.avantage);
     let ajout = 0;
     for (const d of lu.dice) {
-      let somme = 0;
-      for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
+      const somme = lancerUnDeDeBonus(d, serverRng).total;
       ajout += somme;
-      desAjoutes.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
+      desAjoutes.push(somme < 0 ? `${c.label} retire ${-somme} de sa sauvegarde (${d.label}).` : `${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
     }
     return lu.bonus + lu.situation.bonus + ajout;
   };
