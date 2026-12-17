@@ -232,6 +232,7 @@ export const GAME_SAVE_EXCLUDED_TABLES: Record<string, string> = {
   ai_usage_log: "Le journal de consommation de l'IA reste dans la base où les appels ont eu lieu (règle 13).",
   ai_providers: "Les fournisseurs d'IA portent des clés : aucun secret dans le fichier.",
   ai_provider_choices: "Réglage du compte, pas de la partie.",
+  inventory_item_secrets: "V4-95 : les objets inconnus que le MJ d'une table a marqués ; une partie solo n'en pose pas (la personne qui joue est son propre MJ).",
   account_reset_tokens: "Jetons de compte : aucun secret dans le fichier.",
   profiles: "Le compte, pas la partie : la personne qui importe garde le sien.",
   app_identity: "Réglage de l'app, pas de la partie.",
