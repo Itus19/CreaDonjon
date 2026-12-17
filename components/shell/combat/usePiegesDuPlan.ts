@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { basculerCase } from "@/src/core/rules/piegesDuPlan";
 import type { CaseDePiege } from "@/src/core/schemas/blocks/traps";
 import { jouerUnGesteDePiege, lireLesPiegesDuPlan, type PiegeDuPlan } from "@/lib/ui/piegesApi";
-import { passagesSurLesPieges, positionsDesLignes, type LigneSurLePlan } from "@/lib/ui/piegesDuPlan";
+import { jetonsSurUnPiege, passagesSurLesPieges, positionsDesLignes, type LigneSurLePlan, type Passage } from "@/lib/ui/piegesDuPlan";
 import type { PeintureDePiege } from "./PlanCombat";
 
 /**
@@ -17,19 +17,31 @@ import type { PeintureDePiege } from "./PlanCombat";
  * pas ni en boucle (docs/QUOTAS.md). Un passage coûte une requête, seulement
  * quand un jeton entre vraiment sur un piège armé.
  */
-export function usePiegesDuPlan(campaignId: string, combatId: string, cle: string, lignes: readonly LigneSurLePlan[]) {
+export function usePiegesDuPlan(campaignId: string, combatId: string, cle: string, lignes: readonly (LigneSurLePlan & { label: string })[]) {
   const [pieges, setPieges] = useState<PiegeDuPlan[]>([]);
   const [lecture, setLecture] = useState(0);
   const [faits, setFaits] = useState<string[]>([]);
   const [brouillon, setBrouillon] = useState<{ trapId: string; cases: CaseDePiege[] } | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // Esquisse C, rattrapage : à la première lecture, les jetons déjà sur un piège armé (entrés écran fermé), proposés au MJ.
+  const [enAttente, setEnAttente] = useState<(Passage & { qui: string; nom: string })[]>([]);
+  const departFait = useRef(false);
+  const lignesRef = useRef(lignes);
+  useEffect(() => {
+    lignesRef.current = lignes;
+  }, [lignes]);
 
   useEffect(() => {
     let vivant = true;
     lireLesPiegesDuPlan(campaignId, combatId).then(
       (p) => {
-        if (vivant) setPieges(p);
+        if (!vivant) return;
+        setPieges(p);
+        if (!departFait.current) {
+          departFait.current = true;
+          setEnAttente(jetonsSurUnPiege(lignesRef.current, p));
+        }
       },
       (e: unknown) => console.error("Lecture des pièges du plan en échec", e),
     );
@@ -98,7 +110,24 @@ export function usePiegesDuPlan(campaignId: string, combatId: string, cle: strin
       }
     : undefined;
 
+  function declencherEnAttente(a: Passage) {
+    setEnAttente((l) => l.filter((x) => !(x.participantId === a.participantId && x.trapId === a.trapId)));
+    jouerUnGesteDePiege(campaignId, a.locationId, { kind: "passage", trapId: a.trapId, participantId: a.participantId }).then(
+      (r) => {
+        if (r.faits.length > 0) setFaits((f) => [...f, ...r.faits].slice(-6));
+        setLecture((n) => n + 1);
+      },
+      (e: unknown) => {
+        console.error("Piège rattrapé en échec", e);
+        setFaits((f) => [...f, e instanceof Error ? e.message : "Le piège n'a pas pu jouer."].slice(-6));
+      },
+    );
+  }
+
   return {
+    enAttente,
+    declencherEnAttente,
+    ignorerEnAttente: (a: Passage) => setEnAttente((l) => l.filter((x) => !(x.participantId === a.participantId && x.trapId === a.trapId))),
     /** Pour le dessin : le brouillon remplace les cases du piège qu'on peint. */
     pieges: brouillon ? pieges.map((p) => (p.id === brouillon.trapId ? { ...p, cases: brouillon.cases } : p)) : pieges,
     peinture,

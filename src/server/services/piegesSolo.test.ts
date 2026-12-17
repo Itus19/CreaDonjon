@@ -13,6 +13,11 @@ vi.mock("@/src/server/services/afflictionsEnBase", () => ({
 }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: vi.fn() }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: vi.fn(() => 0) } }));
+vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: vi.fn(async () => ({ id: "c", worldId: "w" })) }));
+vi.mock("@/src/server/services/participantSave", () => ({
+  loadMonsterBlocks: vi.fn(async () => ({ statBlock: { size: "Small" } })),
+  targetSaveBonus: vi.fn(async () => ({ bonus: 2, dice: [], hint: null, situation: { avantage: "normal", bonus: 0, raisons: [] } })),
+}));
 
 import { piegesApresTour } from "./piegesSolo";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -20,7 +25,7 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { updateBlockContent } from "@/src/server/services/blocks";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
-import { jouerLaConsequence } from "@/src/server/services/afflictionsEnBase";
+import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
@@ -128,5 +133,23 @@ describe("V4-96 — les pièges au tour solo", () => {
     expect(await piegesApresTour(supabase, { ...base, text: "j'ouvre le coffre", aBouge: true })).toEqual([]);
     expect(resolveCharacterActionContext).not.toHaveBeenCalled();
     expect(MOTEUR_DES_AFFLICTIONS.appliquer).not.toHaveBeenCalled();
+  });
+
+  it("en solo, la pierre qui roule balaie aussi la créature du combat, puis s'arrête contre un mur", async () => {
+    const pierre = { id: "pierre", cle: "rolling-stone", palier: 11, piece: "Salle du trésor", objet: null, etat: "arme", declenchements: 0 };
+    vi.mocked(listBlocksByTypesForEntities).mockResolvedValue(bloc([pierre]) as never);
+    const gobelin = { id: "l-gob", entity_id: null, label: "Gobelin", rule_key: "goblin", conditions: [] };
+    vi.mocked(porteursDeLaCampagne).mockResolvedValue({
+      porteurs: [
+        { cle: "pj", nom: "Brann", entityId: "pj", participant: null, estPj: true },
+        { cle: "participant:l-gob", nom: "Gobelin", entityId: null, participant: gobelin as never, estPj: false },
+      ],
+      combatId: "combat",
+    });
+    const faits = await piegesApresTour(supabase, { ...base, text: "j'entre dans la salle du trésor", aBouge: true });
+    const frappes = vi.mocked(jouerLaConsequence).mock.calls.map((c) => c[1].consequence.degats[0]?.porteur);
+    expect(frappes).toEqual(["pj", "participant:l-gob"]);
+    expect(faits.at(-1)).toBe("Pierre qui roule finit sa course contre un mur.");
+    expect(ecrit().at(-1)!.find((t) => t.id === "pierre")).toMatchObject({ etat: "inerte", arrete: true });
   });
 });

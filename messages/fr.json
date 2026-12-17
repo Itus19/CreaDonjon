@@ -2744,6 +2744,10 @@
   },
   "bataille": {
     "pieges": {
+      "attente": "Jetons déjà sur un piège",
+      "surLePiege": "{qui} est sur {nom}.",
+      "declencher": "Déclencher",
+      "ignorer": "Ignorer",
       "lu": "Vu"
     },
     "obstaclesErreur": "Les obstacles n'ont pas pu être enregistrés.",

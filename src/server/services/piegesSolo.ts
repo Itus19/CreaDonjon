@@ -13,7 +13,8 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
-import { ecrireLePiege, lireLeBlocDesPieges, subirUnPiege } from "@/src/server/services/pieges";
+import { ecrireLePiege, frapperAvecLePiege, lireLeBlocDesPieges, subirUnPiege } from "@/src/server/services/pieges";
+import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
@@ -79,7 +80,20 @@ export async function piegesApresTour(
   const fiche = async () => (ctx ??= await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, "fr"));
   const subir = async (i: (typeof ici)[number]) => {
     const c = await fiche();
-    return c ? subirUnPiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, locationId, ctx: c, bloc, instance: i.instance, piege: i.piege, eventId: p.eventId }) : [];
+    if (!c) return [];
+    const faits = await subirUnPiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, locationId, ctx: c, bloc, instance: i.instance, piege: i.piege, eventId: p.eventId });
+    if (!i.piege.course) return faits;
+    // La pierre qui roule balaie la pièce : chaque créature du combat en cours (là, avec le personnage) est sur son chemin,
+    // puis elle s'arrête contre un mur. Le personnage, seul joué ici, ne la subit qu'une fois.
+    const [{ porteurs }, campagne] = await Promise.all([porteursDeLaCampagne(supabase, p.campaignId), getCampaign(supabase, p.campaignId)]);
+    for (const autre of porteurs) {
+      if (autre.estPj || !autre.participant || !campagne) continue;
+      faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: i.instance, piege: i.piege, victime: { kind: "ligne", ligne: autre.participant, worldId: campagne.worldId } })));
+    }
+    const apres = bloc.data.traps.find((t) => t.id === i.instance.id);
+    if (apres) await ecrireLePiege(supabase, { bloc, instance: { ...apres, arrete: true }, callerId: p.callerId });
+    faits.push(`${i.piege.nom} finit sa course contre un mur.`);
+    return faits;
   };
 
   if (tournure?.cle === "liberer") {
