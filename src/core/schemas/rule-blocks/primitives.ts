@@ -122,6 +122,8 @@ export const zEquipmentCondition = z
     wielding: z.union([z.string().min(1).max(40), z.array(z.string().min(1).max(40)).min(1).max(10)]).optional(),
     /** V4-59 (ADR 0157) : seulement les jets faits avec l'objet qui porte le modificateur (Arme +1). */
     this_item: z.literal(true).optional(),
+    /** V4-95 (Hache du berserker) : seulement les jets faits avec un AUTRE objet que celui qui porte le modificateur. */
+    other_item: z.literal(true).optional(),
   })
   .strict();
 export type EquipmentCondition = z.infer<typeof zEquipmentCondition>;

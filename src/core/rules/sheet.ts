@@ -863,6 +863,8 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
     .filter((m) => !m.when?.wielding || wieldingAllows(m.when.wielding, q.properties ?? []))
     // V4-59 (ADR 0157) : « avec cette arme » ne compte que pour un jet fait avec l'objet qui le porte.
     .filter((m) => !m.when?.this_item || (q.item !== undefined && m.source === q.item))
+    // V4-95 (Hache du berserker) : « avec une autre arme que celle-ci » ne compte que pour un jet fait avec un autre objet.
+    .filter((m) => !m.when?.other_item || (q.item !== undefined && m.source !== q.item))
     .map((m) => ({ ...m, target: "roll" }));
   const { value, sources } = resolveTargetStack("roll", matched, 0, null);
   const crits =

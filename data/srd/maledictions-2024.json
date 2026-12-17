@@ -1,0 +1,71 @@
+{
+  "_lisezmoi": "V4-95 — identifier un objet magique, objets maudits et malédictions (SRD 5.2.1 : « Identifying a Magic Item », « Cursed Items », « Curses and Magical Contagions », et les quatre objets maudits du SRD). Lu et validé par src/core/rules/identification.ts et src/core/rules/maledictions.ts. Écrit d'après le texte du SRD, CC-BY-4.0. Les apparences (« ce qu'on en voit ») sont un choix de l'auteur du jeu : le SRD n'en donne pas.",
+  "identification": {
+    "_regle": "Un Repos court passé au contact d'UN objet magique, ou le sort Identification, apprend ses propriétés, sans sa malédiction. Une gorgée suffit pour une potion.",
+    "objets_par_repos_court": 1,
+    "sort": "identify",
+    "gouter": ["Potions"]
+  },
+  "apparences": {
+    "_regle": "Le nom d'un objet magique sans objet de base (une potion, un anneau), tant qu'il n'est pas identifié. Une arme ou une armure magique garde le nom de son objet de base (« Épée longue »).",
+    "Potions": "Fiole au contenu inconnu",
+    "Rings": "Anneau",
+    "Wands": "Baguette",
+    "Staffs": "Bâton",
+    "Weapons": "Arme",
+    "Armor": "Armure",
+    "Wondrous Items": "Objet étrange",
+    "_defaut": "Objet étrange"
+  },
+  "objets_maudits": {
+    "armor-of-vulnerability": {
+      "_regle": "Armure de vulnérabilité : la malédiction se révèle à Identification ou à l'harmonisation ; s'harmoniser maudit le porteur jusqu'à Délivrance des malédictions ; ôter l'armure ne la lève pas. Vulnérabilité aux deux types de dégâts sur trois auxquels l'armure ne donne pas la Résistance.",
+      "nom": "Malédiction de l'Armure de vulnérabilité",
+      "declencheur": "attune",
+      "revelee_par": ["identify", "attune"],
+      "variantes": {
+        "bludgeoning": { "nom": "contondants", "modifiers": [{ "target": "vulnerable.piercing", "op": "set", "value": 1 }, { "target": "vulnerable.slashing", "op": "set", "value": 1 }] },
+        "piercing": { "nom": "perforants", "modifiers": [{ "target": "vulnerable.bludgeoning", "op": "set", "value": 1 }, { "target": "vulnerable.slashing", "op": "set", "value": 1 }] },
+        "slashing": { "nom": "tranchants", "modifiers": [{ "target": "vulnerable.bludgeoning", "op": "set", "value": 1 }, { "target": "vulnerable.piercing", "op": "set", "value": 1 }] }
+      },
+      "fait": "une malédiction se referme sur lui : les coups des deux autres sortes le blessent deux fois plus"
+    },
+    "berserker-axe": {
+      "_regle": "Hache du berserker : s'harmoniser étend la malédiction au porteur ; il refuse de se séparer de l'arme et a le Désavantage aux attaques faites avec une autre arme. La fureur (JS de Sagesse DD 15 quand on le blesse) reste à jouer.",
+      "nom": "Malédiction de la Hache du berserker",
+      "declencheur": "attune",
+      "revelee_par": ["attune"],
+      "modifiers": [{ "target": "attack.weapon", "op": "disadvantage", "when": { "other_item": true } }],
+      "garde_l_objet": true,
+      "fait": "il ne veut plus se séparer de la hache, et toute autre arme lui semble gauche dans la main"
+    },
+    "demon-armor": {
+      "_regle": "Armure démoniaque : une fois enfilée, on ne peut l'ôter avant Délivrance des malédictions. Le Désavantage contre les démons reste à jouer (le vocabulaire ne sait pas viser un démon).",
+      "nom": "Malédiction de l'Armure démoniaque",
+      "declencheur": "don",
+      "revelee_par": ["don"],
+      "modifiers": [],
+      "ne_s_ote_pas": true,
+      "fait": "les plaques se resserrent sur lui : l'armure ne s'ôtera plus"
+    },
+    "shield-of-missile-attraction": {
+      "_regle": "Bouclier d'attraction des projectiles : s'harmoniser maudit le porteur jusqu'à Délivrance des malédictions ; ôter le bouclier ne la lève pas. Un tir à distance visant une créature à 3 m de lui le vise à sa place (reste à jouer dans le ciblage).",
+      "nom": "Malédiction du Bouclier d'attraction des projectiles",
+      "declencheur": "attune",
+      "revelee_par": ["attune"],
+      "modifiers": [],
+      "fait": "une malédiction se referme sur lui : les tirs visant quelqu'un à 3 m de lui le viseront à sa place"
+    }
+  },
+  "maledictions": {
+    "_regle": "Malédictions prêtes à poser par le MJ ou par le moteur du monde (jamais par l'IA). Le MJ peut aussi en écrire une à la main, avec les mêmes champs.",
+    "demonic-possession": {
+      "_regle": "Possession démoniaque (malédiction de lieu) : JS de Charisme DD 15 à l'exposition ; après chaque Repos long, nouveau JS DD 15, une réussite y met fin ; Dissipation du mal et du bien ou ce qui lève une malédiction y met fin. La prise de contrôle sur un 1 au d20 reste à jouer.",
+      "nom": "Possession démoniaque",
+      "exposition": { "ability": "cha", "dc": 15 },
+      "modifiers": [],
+      "conditions": [],
+      "fin": { "delivrance": true, "apres_repos_long": { "ability": "cha", "dc": 15 } }
+    }
+  }
+}

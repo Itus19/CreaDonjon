@@ -27,6 +27,14 @@ const zItemCommon = z.object({
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */
   conjured: z.literal("pact").optional(),
+  /**
+   * V4-95 : `false`, un objet magique trouvé dont on ignore encore les propriétés. Le navigateur ne reçoit
+   * alors que ce qu'on en voit (`ligneVueParLeJoueur`) ; un Repos court passé à l'étudier, le sort
+   * Identification ou une gorgée (potion) le font connaître. Absent : connu (les objets d'avant ce ticket).
+   */
+  identified: z.boolean().optional(),
+  /** V4-95 : la malédiction de l'objet est connue de qui le porte (révélée par Identification ou par l'harmonisation). */
+  curse_known: z.literal(true).optional(),
 });
 
 /**
