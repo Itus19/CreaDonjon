@@ -103,6 +103,7 @@ export default function FenetreVigilant() {
                 <span>
                   {t("partenaire", { nom: p.label, rang: p.initiative })}
                   {p.neutralise && ` · ${t("neutralise")}`}
+                  {!p.neutralise && p.pnj && <span className="text-xs text-ink-muted"> · {t("leMjRepond")}</span>}
                 </span>
                 {!p.neutralise && (
                   <button type="button" disabled={occupe} onClick={() => void envoyer({ kind: "demander", ligneId: offre.ligneId, allieId: p.id })} className={PRIMAIRE}>

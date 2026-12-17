@@ -11,8 +11,16 @@ const ligne = (id: string, entityId: string | null, initiative: number | null, o
 
 describe("V4-191 — la vue Vigilant d'une joueuse à la table", () => {
   it("la joueuse au don voit sa fenêtre et tous ses alliés", () => {
-    const vue = vueVigilant([ligne("ilse", "e-ilse", 6, { "vigilant:offre": "1" }), ligne("brann", "e-brann", 17), ligne("ogre", null, 12, {}, { is_ally: false })], "e-ilse");
-    expect(vue?.offre).toEqual({ ligneId: "ilse", monInitiative: 6, partenaires: [{ id: "brann", label: "brann", initiative: 17, neutralise: false }], attente: null });
+    const vue = vueVigilant([ligne("ilse", "e-ilse", 6, { "vigilant:offre": "1" }), ligne("brann", "e-brann", 17), ligne("garde", "e-garde", 9), ligne("ogre", null, 12, {}, { is_ally: false })], "e-ilse", new Set(["e-ilse", "e-brann"]));
+    expect(vue?.offre).toEqual({
+      ligneId: "ilse",
+      monInitiative: 6,
+      partenaires: [
+        { id: "brann", label: "brann", initiative: 17, neutralise: false, pnj: false },
+        { id: "garde", label: "garde", initiative: 9, neutralise: false, pnj: true },
+      ],
+      attente: null,
+    });
     expect(vue?.demande).toBeUndefined();
   });
 

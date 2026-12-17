@@ -14,7 +14,7 @@ import {
   type LigneVigilant,
   type PartenaireVigilant,
 } from "@/src/core/rules/vigilant";
-import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -52,7 +52,7 @@ export function ligneVigilant(l: CombatParticipantRow): LigneVigilant {
 
 export interface VueVigilant {
   /** La fenêtre de la joueuse qui a Vigilant. `attente` : l'allié à qui la demande est partie. */
-  offre?: { ligneId: string; monInitiative: number | null; partenaires: PartenaireVigilant[]; attente: { id: string; label: string } | null };
+  offre?: { ligneId: string; monInitiative: number | null; partenaires: (PartenaireVigilant & { pnj: boolean })[]; attente: { id: string; label: string } | null };
   /** La demande reçue par la joueuse. */
   demande?: { allieId: string; de: { id: string; label: string; initiative: number | null }; monInitiative: number | null };
 }
@@ -65,12 +65,13 @@ export async function vueVigilantDeLaJoueuse(supabase: TypedClient, p: { campaig
   if (!fenetreVigilantOuverte(p.combat)) return null;
   const mien = await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId });
   if (!mien) return null;
-  const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combat.id });
-  return vueVigilant(lignes, mien);
+  const [lignes, personnages] = await Promise.all([readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combat.id }), listCampaignCharacters(supabase, p.campaignId)]);
+  return vueVigilant(lignes, mien, new Set(personnages.filter((c) => c.is_pc && c.user_id).map((c) => c.entity_id)));
 }
 
 /** Pur sur les lignes lues : exporté pour les tests. */
-export function vueVigilant(lignes: readonly CombatParticipantRow[], mien: string): VueVigilant | null {
+/** `pj` : les entités jouées par une personne ; un allié hors de cette liste est un PNJ (le MJ répond pour lui). */
+export function vueVigilant(lignes: readonly CombatParticipantRow[], mien: string, pj: ReadonlySet<string> = new Set()): VueVigilant | null {
   const moi = lignes.find((l) => l.entity_id === mien);
   if (!moi) return null;
   const once = turnUsageOf(moi.turn_usage).once;
@@ -78,7 +79,10 @@ export function vueVigilant(lignes: readonly CombatParticipantRow[], mien: strin
   const vues = lignes.map(ligneVigilant);
   if (once[CLE_OFFRE_VIGILANT]) {
     const vers = lignes.find((l) => turnUsageOf(l.turn_usage).once[CLE_DEMANDE_VIGILANT] === moi.id);
-    vue.offre = { ligneId: moi.id, monInitiative: moi.initiative, partenaires: partenairesVigilant(vues, moi.id), attente: vers ? { id: vers.id, label: vers.label } : null };
+    vue.offre = { ligneId: moi.id, monInitiative: moi.initiative, partenaires: partenairesVigilant(vues, moi.id).map((x) => {
+        const e = lignes.find((l) => l.id === x.id)?.entity_id;
+        return { ...x, pnj: !e || !pj.has(e) };
+      }), attente: vers ? { id: vers.id, label: vers.label } : null };
   }
   const de = once[CLE_DEMANDE_VIGILANT] ? lignes.find((l) => l.id === once[CLE_DEMANDE_VIGILANT]) : undefined;
   if (de) vue.demande = { allieId: moi.id, de: { id: de.id, label: de.label, initiative: de.initiative }, monInitiative: moi.initiative };

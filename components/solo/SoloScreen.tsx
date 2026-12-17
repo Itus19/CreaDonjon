@@ -316,6 +316,7 @@ export default function SoloScreen({
       return;
     }
     setPending(null);
+    if (reponse.vigilant) setVigilant(reponse.vigilant);
     if (reponse.narration !== null || reponse.sansNarration) {
       setNarrationEtat(reponse.narration !== null ? "repond" : (reponse.sansNarration ?? "echec"));
       setNarrationDetail(reponse.narration !== null ? undefined : reponse.sansNarrationDetail);
@@ -578,6 +579,7 @@ export default function SoloScreen({
           onPendingChange={setPending}
           onActed={apresGeste}
           onSceneMoved={apresChangementDeScene}
+          onVigilant={setVigilant}
           onEnCours={setTourEnCours}
           onNarration={(raison, detail) => {
             setNarrationEtat(raison ?? "repond");

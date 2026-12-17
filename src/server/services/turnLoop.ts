@@ -335,6 +335,8 @@ export async function playTurn(
   const marque = chronometre("playTurn");
   // V3.2-274 : la fiche (ruleset assemblé, fiche dérivée) est calculée UNE fois
   // ici, puis passée à la résolution et à l'application du tour.
+  // V4-191 : une question de Vigilant laissée sans réponse (embuscade) vaut « Garder » ; les plus rapides jouent d'abord.
+  const avantVigilant = await vigilantSansReponse(supabase, params);
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   marque("contexte du personnage");
   if (!ctx) return { error: "not_found" };
@@ -376,13 +378,23 @@ export async function playTurn(
     // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
     const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
     const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: imposee !== null || (params.choice.kind === "free" && estFinDeTour(params.text)), pjATerre });
-    if (!fin) return joue;
+    if (!fin) return avecAvant(joue, avantVigilant);
   }
   // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
+  // V4-191 : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
+  if (joue.embuscade) {
+    const vigilant = await ouvrirQuestionVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
+    if (vigilant) return { ...joue, vigilant };
+  }
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
-  return pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue;
+  return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
+}
+
+/** V4-191 : ce que les plus rapides ont fait avant la phrase (question de Vigilant restée sans réponse), dit en premier. */
+function avecAvant<T extends { changes: string[] }>(tour: T, avant: readonly string[]): T {
+  return avant.length > 0 ? { ...tour, changes: [...avant, ...tour.changes] } : tour;
 }
 
 /** V4-114 — le geste imposé du tour, joué (jeton déplacé, À terre) ; `null` si l'ordre laisse le tour libre. */

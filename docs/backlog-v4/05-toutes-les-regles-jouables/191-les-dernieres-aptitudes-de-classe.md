@@ -49,4 +49,4 @@ Choix de l'auteur (esquisse v2, `/mnt/project-files/dernieres-aptitudes/esquisse
 - Solo : `vigilantSolo.ts`, scène `vigilant`, route `POST /api/solo/vigilant` ; les plus rapides attendent la réponse ; un jet lancé sans réponse vaut « Garder ».
 - Écrans : `QuestionVigilant.tsx`, `FenetreVigilant.tsx`, `VigilantMj.tsx`.
 
-Limites : la fenêtre de la joueuse ne dit pas qu'un allié est un PNJ (le MJ répond pour lui depuis sa ligne) ; en solo, une ouverture en embuscade ne pose pas la question.
+Complété le 17 décembre (« Compléter d'abord ») : la fenêtre de la joueuse marque un allié PNJ « le MJ répond » ; en solo, l'ouverture en embuscade pose aussi la question, et une phrase jouée sans réponse vaut « Garder ».
